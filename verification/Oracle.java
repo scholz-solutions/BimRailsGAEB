@@ -52,6 +52,10 @@ class Oracle {
         documents.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
         documents.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
         var parser = documents.newDocumentBuilder();
+        parser.setErrorHandler(new DefaultHandler() {
+            @Override public void error(SAXParseException e) throws SAXException { throw e; }
+            @Override public void fatalError(SAXParseException e) throws SAXException { throw e; }
+        });
         Path numbers = Files.createDirectories(Path.of(args[1]).resolveSibling("decimals"));
         int index = 0;
         Schema schema = null;

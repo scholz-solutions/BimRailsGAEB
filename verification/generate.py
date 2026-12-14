@@ -8,6 +8,7 @@ from pathlib import Path
 import xmlschema
 from lxml import etree as ET
 from profiles import entries
+from robustness import mutations
 
 
 class Builder:
@@ -144,6 +145,10 @@ def build(job):
             "multiple",
         ):
             data = instance(root, family, ns, kind)
+            dest = out / f"{path.parent.name}-{version}-{phase}-{kind}.xml"
+            dest.write_bytes(data)
+            result.append((path, dest, version, phase, family, kind))
+        for kind, data in mutations(instance(root, family, ns, "valid"), phase):
             dest = out / f"{path.parent.name}-{version}-{phase}-{kind}.xml"
             dest.write_bytes(data)
             result.append((path, dest, version, phase, family, kind))

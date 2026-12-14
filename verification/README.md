@@ -129,3 +129,19 @@ A second version of the 3.2 bid exchanges two published prices and their
 corresponding totals for equal quantities in the same category. This checks
 column order without computing new reference amounts. Seven other variants
 change individual aspects of the reply while retaining XSD validity.
+
+## Damaged input and external identifiers
+
+Each generated entry point also gets a reproducible truncation, an invalid
+UTF-8 byte after a multibyte character, a forbidden DTD with an external
+entity, and a schema location hint pointing to the reserved .invalid domain.
+A local entry schema is always supplied separately. The JDK parser rejects
+DTDs before validation by design. That rejection is a parser policy result,
+not an XSD constraint. Both APIs must retain all original bytes even on
+failure. Canonicalization only runs on XML that can be parsed without a DTD.
+For X84 the generator additionally corrupts an ID and requires the error
+location to point to the attribute.
+
+[Mutation results for 9f1f8c2](mutations-9f1f8c2.txt) list missed and
+uncompilable mutations for the 666-case corpus on that revision. The
+subsequent additions to the bid and parser suites are outside that measurement.

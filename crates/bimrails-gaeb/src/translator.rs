@@ -93,7 +93,8 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
             column: valid
                 .rsplit(|&b| b == b'\n')
                 .next()
-                .map_or(1, |s| s.len() + 1),
+                .and_then(|line| std::str::from_utf8(line).ok())
+                .map_or(1, |s| s.chars().count() + 1),
         }
     })?;
     Xml::parse(source).map_err(|e| Diagnostic {

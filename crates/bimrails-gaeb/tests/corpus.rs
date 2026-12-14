@@ -28,7 +28,14 @@ fn conformance() {
         assert!(bytes == doc.as_bytes(), "round trip {file}");
         if matches!(
             kind,
-            "missing-header" | "phase" | "namespace" | "version" | "multiple"
+            "utf8"
+                | "entity"
+                | "truncated"
+                | "missing-header"
+                | "phase"
+                | "namespace"
+                | "version"
+                | "multiple"
         ) {
             assert!(!doc.diagnostics().is_empty(), "{file}");
             assert!(doc.profile().is_none(), "{file}");
@@ -78,7 +85,25 @@ fn verify_locations(
         let report = diagnostic.to_string();
         assert!(report.contains(diagnostic.code) && report.contains(&diagnostic.message));
     }
+    if kind == "utf8" {
+        let before = bytes.split(|&b| b == 0xff).next().ok_or("missing prefix")?;
+        let text = std::str::from_utf8(before).map_err(|_| "invalid prefix")?;
+        let line = text.split('\n').count();
+        let column = text
+            .rsplit('\n')
+            .next()
+            .ok_or("missing line")?
+            .chars()
+            .count()
+            + 1;
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.code == "xml.encoding" && (e.line, e.column) == (line, column))
+        );
+    }
     let tags: &[&str] = match kind {
+        "invalid-id" => &["ID=\"bad id\""],
         "version" => &["<Version>"],
         "phase" => &["<DP>"],
         "date" => &["<Date>"],

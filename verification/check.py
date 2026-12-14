@@ -14,6 +14,7 @@ import prices
 from generate import generate
 from lxml import etree as ET
 from profiles import entries
+from robustness import UNPARSABLE
 
 
 def entry(catalog, source, version, phase):
@@ -74,7 +75,8 @@ def oracle(root, cases):
             kind != "foreign"
             and (
                 kind in bids.EXPECTED
-                or kind in {"valid", "components", "components-legacy", "not-offered"}
+                or kind
+                in {"valid", "hint", "components", "components-legacy", "not-offered"}
             )
             != valid
         ):
@@ -97,7 +99,7 @@ def check_identity(doc, path, version, phase, family, kind):
     if (
         kind in prices.EXPECTATIONS
         or kind in bids.EXPECTED
-        or kind in ("valid", "foreign", "date")
+        or kind in ("valid", "foreign", "date", "hint", "invalid-id")
     ):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
@@ -123,6 +125,18 @@ def check_locations(kind, data, errors, path):
         "multiple": ("Version", "Date", "DP"),
     }
     positions = {(e.line, e.column) for e in errors}
+    if kind == "utf8":
+        prefix = data.split(b"\xff", 1)[0].decode("utf-8")
+        assert (
+            prefix.count("\n") + 1,
+            len(prefix.rsplit("\n", 1)[-1]) + 1,
+        ) in positions
+    if kind == "invalid-id":
+        prefix = data.split(b'ID="bad id"', 1)[0]
+        assert (
+            prefix.count(b"\n") + 1,
+            len(prefix.rsplit(b"\n", 1)[-1]) + 1,
+        ) in positions
     for name in tags.get(kind, ()):
         token = f"<{name}>".encode()
         offset = data.index(token)
@@ -154,7 +168,8 @@ def check_python(rows, root):
         for _, path, version, phase, family, kind, valid in group:
             data = path.read_bytes()
             doc = gaeb.Document(data)
-            assert canonical(doc.to_bytes()) == canonical(data), path
+            if kind not in UNPARSABLE:
+                assert canonical(doc.to_bytes()) == canonical(data), path
             assert doc.to_bytes() == data, path
             check_identity(doc, path, version, phase, family, kind)
             errors = schema.validate(doc)
