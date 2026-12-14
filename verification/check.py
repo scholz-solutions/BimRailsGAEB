@@ -14,6 +14,7 @@ import bimrails_gaeb as gaeb
 import conversion
 import costs
 import differences
+import handles
 import lexical
 import lump
 import numbering
@@ -205,6 +206,7 @@ def check_python(rows, root):
     tender.check(root)
     renumber.check(root)
     tree_edits.check(root)
+    handles.check(root)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")

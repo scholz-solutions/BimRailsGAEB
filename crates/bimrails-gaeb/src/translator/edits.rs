@@ -101,6 +101,7 @@ impl Document {
     }
 }
 
+pub(crate) mod editor;
 mod structure;
 
 #[derive(Clone, Copy)]

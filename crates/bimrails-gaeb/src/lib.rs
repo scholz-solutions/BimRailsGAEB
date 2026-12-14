@@ -44,7 +44,7 @@ pub use difference::Difference;
 pub use pricing::{ItemAmount, LineAmounts, line_amounts};
 pub use schema::Schema;
 pub use translator::{
-    Document, Field,
+    Document, Editor, Element, Field,
     conversion::{Conversion, Loss},
 };
 

@@ -475,6 +475,7 @@ pub(crate) mod conversion;
 mod costs;
 mod difference;
 mod edits;
+pub use edits::editor::{Editor, Element};
 mod order;
 mod parallel;
 mod rewrite;

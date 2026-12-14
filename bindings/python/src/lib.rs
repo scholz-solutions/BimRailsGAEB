@@ -1,6 +1,7 @@
 //! `CPython` bindings. Domain operations run without the GIL.
 mod bids;
 mod conversion;
+mod editor;
 mod pricing;
 use bimrails_gaeb as gaeb;
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
@@ -59,6 +60,10 @@ impl Document {
         let bytes = data.as_bytes();
         let core = py.detach(|| gaeb::Document::read(bytes));
         Self(core, data.clone().unbind())
+    }
+
+    fn editor(&self, py: Python<'_>) -> editor::Editor {
+        py.detach(|| editor::Editor(self.0.editor()))
     }
 
     /// Return the immutable serialized document.
@@ -342,6 +347,8 @@ mod _core {
     use super::bids::{BidRow, Offer, bid_subtotal};
     #[pymodule_export]
     use super::conversion::{Conversion, Derivation, Difference, Loss};
+    #[pymodule_export]
+    use super::editor::{Editor, Element};
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]
