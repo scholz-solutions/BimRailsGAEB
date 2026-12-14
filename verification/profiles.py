@@ -82,10 +82,13 @@ def generate(files: Path) -> None:
             f'Profile {{ version: "{version}", phase: "{phase}", namespace: "{ns}", family: "{family}" }},'
         )
     print("];")
-    print("pub(super) const DECIMALS: &[&str] = &[")
+    print('#[expect(clippy::too_many_lines, reason = "one arm per decimal XSD name")]')
+    print(
+        "pub(super) fn decimal_name(name: &str) -> Option<&'static str> { match name {"
+    )
     for name in decimal_names(files):
-        print(f'"{name}",')
-    print("];")
+        print(f'"{name}" => Some("{name}"),')
+    print("_ => None, } }")
 
 
 if __name__ == "__main__":

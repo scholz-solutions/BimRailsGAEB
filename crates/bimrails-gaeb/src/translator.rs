@@ -1,6 +1,7 @@
 use crate::{
     Decimal, Diagnostic, Profile,
-    profiles::{DECIMALS, PROFILES},
+    profiles::{PROFILES, decimal_name},
+    rules::ObservedItem,
 };
 use roxmltree::{Document as Xml, Node};
 use std::sync::Arc;
@@ -17,6 +18,41 @@ pub struct Field {
     pub number: Decimal,
 }
 
+/// Retain the immutable projection for the lifetime of the input. A partial
+/// document can still expose item observations when a bill is ambiguous.
+#[derive(Debug, Default)]
+struct Projection {
+    bid: Option<Result<crate::award::Award, Diagnostic>>,
+    other: Vec<ObservedItem>,
+}
+
+impl Projection {
+    fn read(root: Node<'_, '_>, profile: Profile) -> Self {
+        let bid = (profile.family == "Award" && matches!(profile.phase, "83" | "84"))
+            .then(|| award::project(root, profile));
+        let other = if matches!(bid, Some(Ok(_))) {
+            Vec::new()
+        } else {
+            items(root, profile.namespace)
+                .map(|node| observe(node, profile.namespace))
+                .collect()
+        };
+        Self { bid, other }
+    }
+
+    fn items(&self) -> impl Iterator<Item = &ObservedItem> {
+        self.other.iter().chain(
+            self.bid
+                .as_ref()
+                .and_then(|b| b.as_ref().ok())
+                .into_iter()
+                .flat_map(|b| b.positions.iter())
+                .filter(|p| p.markup.is_none())
+                .map(|p| &p.item),
+        )
+    }
+}
+
 /// Lossless translation result. Even malformed input can be recovered with
 /// [`Document::as_bytes`]. Identity checks are separate from XSD validation.
 #[derive(Clone, Debug)]
@@ -25,6 +61,7 @@ pub struct Document {
     profile: Option<Profile>,
     diagnostics: Vec<Diagnostic>,
     decimals: Vec<Field>,
+    content: Arc<Projection>,
     pub(crate) well_formed: bool,
 }
 
@@ -38,6 +75,7 @@ impl Document {
             profile: None,
             diagnostics: vec![],
             decimals: vec![],
+            content: Arc::default(),
             well_formed: false,
         };
         match parse(bytes) {
@@ -48,7 +86,7 @@ impl Document {
                 match detect(root) {
                     Ok(profile) => {
                         doc.profile = Some(profile);
-                        doc.decimals = fields(root, profile).collect();
+                        (doc.decimals, doc.content) = translate(root, profile);
                     }
                     Err(errors) => doc.diagnostics = errors,
                 }
@@ -61,6 +99,38 @@ impl Document {
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
+    }
+
+    /// Return the serialized XML in an owned immutable buffer. Cloning the
+    /// handle shares the bytes and leaves them valid after the document drops.
+    #[must_use]
+    pub fn to_bytes(&self) -> Arc<[u8]> {
+        Arc::clone(&self.bytes)
+    }
+
+    fn at(&self, offset: usize, code: &'static str, message: String) -> Diagnostic {
+        let prefix = &self.bytes[..offset];
+        let line = prefix.split(|b| *b == b'\n').count();
+        let column = prefix
+            .rsplit(|b| *b == b'\n')
+            .next()
+            .and_then(|s| std::str::from_utf8(s).ok())
+            .map_or(1, |s| s.chars().count() + 1);
+        Diagnostic {
+            code,
+            message,
+            line,
+            column,
+        }
+    }
+
+    fn identified(&self) -> Result<Profile, Diagnostic> {
+        self.profile.ok_or_else(|| {
+            self.diagnostics
+                .first()
+                .cloned()
+                .unwrap_or_else(|| self.at(0, "gaeb.identity", "no unambiguous phase".into()))
+        })
     }
 
     /// Identity, only when all header and phase values agree.
@@ -199,15 +269,32 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     selected.filter(|_| errors.is_empty()).ok_or(errors)
 }
 
+fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projection>) {
+    let decimals = || fields(root, profile).collect();
+    let content = || Arc::new(Projection::read(root, profile));
+    if root.range().len() < 256 * 1024 {
+        return (decimals(), content());
+    }
+    std::thread::scope(|scope| {
+        let worker = std::thread::Builder::new().spawn_scoped(scope, decimals);
+        let model = content();
+        let numbers = match worker {
+            Ok(thread) => thread.join().unwrap_or_else(|_| decimals()),
+            Err(_) => decimals(),
+        };
+        (numbers, model)
+    })
+}
+
 fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Field> + 'a {
     root.descendants()
         .filter(move |n| n.is_element() && n.tag_name().namespace() == Some(profile.namespace))
         .filter_map(move |node| {
-            let index = DECIMALS.binary_search(&node.tag_name().name()).ok()?;
+            let name = decimal_name(node.tag_name().name())?;
             // GAEB Lib: tgDimension/Length vs tgBoQBkdn and tgECBkdn;
             // tgCostApproach/Value vs the string in tgUserValue.
             let parent = node.parent_element()?;
-            let context = match DECIMALS[index] {
+            let context = match name {
                 "Length" => "Dimension",
                 "Value" => "CostApproach",
                 _ => "",
@@ -216,7 +303,7 @@ fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Fiel
                 return None;
             }
             Some(Field {
-                name: DECIMALS[index],
+                name,
                 offset: node.range().start,
                 number: Decimal::parse(&scalar(node)?)?,
             })
@@ -230,20 +317,16 @@ impl Document {
     /// # Errors
     /// Returns an error if the identity is ambiguous or an item lacks its ID.
     pub fn item_amounts(&self) -> Result<Vec<crate::ItemAmount>, Diagnostic> {
-        let xml = parse(self.as_bytes())?;
-        let root = xml.root_element();
-        let profile = self
-            .profile
-            .ok_or_else(|| error(root, "gaeb.identity", "no unambiguous phase"))?;
-        items(root, profile.namespace)
-            .map(|node| {
-                let id = node
-                    .attribute("ID")
-                    .ok_or_else(|| error(node, "gaeb.missing", "missing Item ID"))?;
-                let facts = item_facts(node, profile.namespace);
+        self.identified()?;
+        self.content
+            .items()
+            .map(|item| {
+                let id = item.id.as_ref().ok_or_else(|| {
+                    self.at(item.offset, "gaeb.missing", "missing Item ID".into())
+                })?;
                 Ok(crate::ItemAmount {
-                    id: id.to_owned(),
-                    total: crate::pricing::item_total(&facts),
+                    id: id.clone(),
+                    total: crate::pricing::item_total(&item.facts),
                 })
             })
             .collect()
@@ -254,20 +337,15 @@ impl Document {
     /// # Errors
     /// Invalid or conflicting identities prevent selection of a rule set.
     pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let xml = parse(self.as_bytes())?;
-        let root = xml.root_element();
-        let profile = self
-            .profile
-            .ok_or_else(|| error(root, "gaeb.identity", "no unambiguous phase"))?;
+        let profile = self.identified()?;
         let mut errors = vec![];
-        let ns = profile.namespace;
-        for node in items(root, ns) {
-            let item = item_facts(node, ns);
-            for rule in crate::rules::violations(profile, &item) {
-                errors.push(error(
-                    node,
+        let rules = crate::rules::applicable(profile);
+        for item in self.content.items() {
+            for rule in rules.iter().filter(|r| r.violated_by(&item.facts)) {
+                errors.push(self.at(
+                    item.offset,
                     rule.code,
-                    &format!("{} ({})", rule.message, rule.source),
+                    format!("{} ({})", rule.message, rule.source),
                 ));
             }
         }
@@ -281,6 +359,14 @@ fn items<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<
             && n.parent_element()
                 .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
     })
+}
+
+fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
+    ObservedItem {
+        id: node.attribute("ID").map(str::to_owned),
+        offset: node.range().start,
+        facts: item_facts(node, ns),
+    }
 }
 
 // GAEB Lib tgItem. Only direct children are price components of this item.

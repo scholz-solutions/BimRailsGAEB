@@ -12,6 +12,8 @@ import bids
 import bimrails_gaeb as gaeb
 import lexical
 import prices
+import scaling
+import threads
 from generate import generate
 from lxml import etree as ET
 from profiles import entries
@@ -32,7 +34,6 @@ def entry(catalog, source, version, phase):
 
 def foreign(files):
     catalog = list(entries(files))
-    # Source release from the publisher's archive, phase from the file extension.
     versions = {
         **dict.fromkeys(["34", "42", "86", "87", "88", "91", "92"], "3.1"),
         **dict.fromkeys(
@@ -79,6 +80,7 @@ def oracle(root, cases):
                 or kind
                 in {
                     "branch",
+                    "scale",
                     "valid",
                     "hint",
                     "components",
@@ -108,7 +110,16 @@ def check_identity(doc, path, version, phase, family, kind):
         kind in prices.EXPECTATIONS
         or kind in bids.EXPECTED
         or kind
-        in ("lexical", "branch", "valid", "foreign", "date", "hint", "invalid-id")
+        in (
+            "scale",
+            "lexical",
+            "branch",
+            "valid",
+            "foreign",
+            "date",
+            "hint",
+            "invalid-id",
+        )
     ):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
@@ -193,6 +204,7 @@ def check_python(rows, root):
             if valid:
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
     bids.check(root)
+    threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
     print(located, "datatype violations located independently by Xerces")
@@ -211,6 +223,7 @@ def run(root):
             *generate(root),
             *prices.variants(samples, root),
             *bids.variants(samples, root),
+            *scaling.inputs(samples, root),
         ]
     )
     rows = oracle(root, cases)

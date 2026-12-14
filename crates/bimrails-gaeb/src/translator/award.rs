@@ -1,8 +1,8 @@
 //! XML boundary for the X83 and X84 projections.
-use super::{Node, error, item_facts, parse, scalar};
+use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
-    award::{self, Award, Markup, Position},
+    award::{self, Award, Layout, Markup, Position},
 };
 use std::collections::HashSet;
 
@@ -66,7 +66,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     }
     Ok(Position {
         number,
-        facts: item_facts(node, ns),
+        item: observe(node, ns),
         markup: if node.has_tag_name((ns, "MarkupItem")) {
             Some(match text(node, "MarkupType").as_deref() {
                 Some("AllInCat") => Markup::All,
@@ -87,17 +87,11 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
                 .any(|a| a.has_tag_name((ns, "BoQCtgy")) && alternative(a, "ALNBSerNo")),
         comments,
         complements,
-        offset: node.range().start,
     })
 }
 
-fn project(doc: &Document, phase: &str) -> Result<Award, Diagnostic> {
-    let xml = parse(doc.as_bytes())?;
-    let root = xml.root_element();
-    let profile = doc
-        .profile()
-        .filter(|p| p.phase == phase && p.family == "Award")
-        .ok_or_else(|| error(root, "gaeb.phase", &format!("expected X{phase}")))?;
+pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
+    let phase = profile.phase;
     let ns = profile.namespace;
     let project = required(root, "PrjInfo")?;
     let bill = required(required(root, "Award")?, "BoQ")?;
@@ -118,9 +112,8 @@ fn project(doc: &Document, phase: &str) -> Result<Award, Diagnostic> {
                 .collect()
         })
         .collect();
-    let mut positions = Vec::new();
     let mut paths = Vec::new();
-    let mut seen = HashSet::new();
+    let mut nodes = Vec::new();
     for node in bill.descendants() {
         if node.has_tag_name((ns, "BoQCtgy")) {
             paths.push(categories(node, ns)?);
@@ -129,15 +122,23 @@ fn project(doc: &Document, phase: &str) -> Result<Award, Diagnostic> {
                 .parent_element()
                 .is_some_and(|n| n.has_tag_name((ns, "Itemlist")))
         {
-            let item = position(node, ns)?;
-            if phase == "83" && !seen.insert(item.number.clone()) {
+            nodes.push(node);
+        }
+    }
+    let positions = nodes
+        .iter()
+        .map(|&node| position(node, ns))
+        .collect::<Result<Vec<_>, _>>()?;
+    if phase == "83" {
+        let mut seen = HashSet::with_capacity(positions.len());
+        for (node, item) in nodes.into_iter().zip(&positions) {
+            if !seen.insert(&item.number) {
                 return Err(error(
                     node,
                     "gaeb.duplicate",
                     "ambiguous OZ in request (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
                 ));
             }
-            positions.push(item);
         }
     }
     Ok(Award {
@@ -146,6 +147,7 @@ fn project(doc: &Document, phase: &str) -> Result<Award, Diagnostic> {
         bill: scalar(required(info, "Name")?).unwrap_or_default(),
         breakdown,
         categories: paths,
+        layout: Layout::from_positions(&positions, phase == "83"),
         positions,
         offset: info.range().start,
         comments_allowed: text(project, "BidCommPerm").as_deref() == Some("Yes"),
@@ -158,34 +160,29 @@ fn issues(request: &Award, response: &Award, doc: &Document) -> Vec<Diagnostic> 
         .is_some_and(|p| matches!(p.version, "3.2" | "3.3" | "3.4"));
     award::check_bid(request, response, labels)
         .into_iter()
-        .map(|issue| {
-            let prefix = &doc.as_bytes()[..issue.offset];
-            let line = prefix.split(|b| *b == b'\n').count();
-            let column = prefix
-                .rsplit(|b| *b == b'\n')
-                .next()
-                .and_then(|s| std::str::from_utf8(s).ok())
-                .map_or(1, |s| s.chars().count() + 1);
-            Diagnostic {
-                code: issue.code,
-                message: issue.message,
-                line,
-                column,
-            }
-        })
+        .map(|issue| doc.at(issue.offset, issue.code, issue.message))
         .collect()
 }
 
 impl Document {
+    fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
+        if self.profile().is_some_and(|p| p.phase == phase)
+            && let Some(result) = &self.content.bid
+        {
+            return result.as_ref().map_err(Clone::clone);
+        }
+        Err(self.at(0, "gaeb.phase", format!("expected X{phase}")))
+    }
+
     /// Compare an X84 with this X83. Diagnostics refer to the response.
     /// Check schema validity and single-document rules separately.
     ///
     /// # Errors
     /// Returns an error for an incompatible profile or an ambiguous source bill.
     pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let request = project(self, "83")?;
-        let response = project(bid, "84")?;
-        Ok(issues(&request, &response, bid))
+        let request = self.bid_model("83")?;
+        let response = bid.bid_model("84")?;
+        Ok(issues(request, response, bid))
     }
 
     /// Compare item prices across X84 bids using this X83 as the basis.
@@ -195,15 +192,15 @@ impl Document {
     /// Returns the first mismatch or projection error. Use [`Self::check_bid`]
     /// to inspect all pair diagnostics before constructing the table.
     pub fn compare_bids(&self, bids: &[&Self]) -> Result<Vec<BidRow>, Diagnostic> {
-        let request = project(self, "83")?;
+        let request = self.bid_model("83")?;
         let mut responses = Vec::with_capacity(bids.len());
         for bid in bids {
-            let response = project(bid, "84")?;
-            if let Some(issue) = issues(&request, &response, bid).into_iter().next() {
+            let response = bid.bid_model("84")?;
+            if let Some(issue) = issues(request, response, bid).into_iter().next() {
                 return Err(issue);
             }
             responses.push(response);
         }
-        Ok(award::comparison(&request, &responses))
+        Ok(award::comparison(request, &responses))
     }
 }

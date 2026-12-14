@@ -4,7 +4,7 @@ use bigdecimal::BigDecimal;
 
 /// An item observation, including contradictory combinations for diagnostics.
 /// Invalid combinations must never be treated as an accepted price.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub(super) struct ItemFacts {
     pub unit_price: Option<Decimal>,
     pub components: Vec<Decimal>,
@@ -16,10 +16,17 @@ pub(super) struct ItemFacts {
     pub split_count: usize,
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub(super) struct OfferStatus {
     pub not_offered: bool,
     pub cancelled: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct ObservedItem {
+    pub id: Option<String>,
+    pub offset: usize,
+    pub facts: ItemFacts,
 }
 
 pub(super) struct Rule {
@@ -86,13 +93,15 @@ static RULES: &[Rule] = &[
     },
 ];
 
-pub(super) fn violations(
-    profile: Profile,
-    item: &ItemFacts,
-) -> impl Iterator<Item = &'static Rule> {
-    RULES.iter().filter(move |r| {
-        r.versions.contains(&profile.version)
-            && r.phases.contains(&profile.phase)
-            && (r.violated)(item)
-    })
+impl Rule {
+    pub(super) fn violated_by(&self, item: &ItemFacts) -> bool {
+        (self.violated)(item)
+    }
+}
+
+pub(super) fn applicable(profile: Profile) -> Vec<&'static Rule> {
+    RULES
+        .iter()
+        .filter(|r| r.versions.contains(&profile.version) && r.phases.contains(&profile.phase))
+        .collect()
 }

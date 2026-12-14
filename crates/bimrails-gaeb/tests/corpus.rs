@@ -25,7 +25,7 @@ fn conformance() {
         }
         let bytes = fs::read(file).expect("instance");
         let doc = Document::read(&bytes);
-        assert!(bytes == doc.as_bytes(), "round trip {file}");
+        verify_round_trip(&doc, &bytes, file);
         if matches!(
             kind,
             "utf8"
@@ -75,6 +75,11 @@ fn conformance() {
             "{file}"
         );
     }
+}
+
+fn verify_round_trip(doc: &Document, bytes: &[u8], file: &str) {
+    assert!(bytes == doc.as_bytes(), "round trip {file}");
+    assert!(bytes == doc.to_bytes().as_ref(), "owned round trip {file}");
 }
 
 fn verify_lexical(

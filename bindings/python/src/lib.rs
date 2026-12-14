@@ -5,7 +5,6 @@ use bimrails_gaeb as gaeb;
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 use std::path::PathBuf;
 
-/// Located diagnostic from the GAEB reader or validator.
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 struct Diagnostic {
     code: &'static str,
@@ -34,20 +33,23 @@ struct Field {
     value: Py<PyAny>,
 }
 
-/// Lossless GAEB input, including any diagnostics.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-struct Document(gaeb::Document);
+// CPython bytes are immutable. Retain the Python owner so to_bytes can
+// return an owned reference without allocating another copy under the GIL.
+struct Document(gaeb::Document, Py<PyBytes>);
 
 #[pymethods]
 impl Document {
     #[new]
-    fn new(py: Python<'_>, data: &[u8]) -> Self {
-        Self(py.detach(|| gaeb::Document::read(data)))
+    fn new(py: Python<'_>, data: &Bound<'_, PyBytes>) -> Self {
+        let bytes = data.as_bytes();
+        let core = py.detach(|| gaeb::Document::read(bytes));
+        Self(core, data.clone().unbind())
     }
 
-    /// Return a byte-for-byte copy.
-    fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
-        PyBytes::new(py, self.0.as_bytes())
+    /// Return the immutable serialized document.
+    fn to_bytes(&self, py: Python<'_>) -> Py<PyBytes> {
+        self.1.clone_ref(py)
     }
 
     #[getter]
@@ -176,7 +178,6 @@ impl Schema {
     }
 }
 
-/// Native extension module.
 #[pymodule]
 mod _core {
     #[pymodule_export]
@@ -187,7 +188,6 @@ mod _core {
     use super::{Diagnostic, Document, Field, Schema};
     use pyo3::prelude::*;
 
-    /// Return the version of the underlying Rust crate.
     #[pyfunction]
     fn version() -> &'static str {
         bimrails_gaeb::version()

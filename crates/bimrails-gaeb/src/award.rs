@@ -1,7 +1,7 @@
 //! Version-independent projection of invitations and bids.
-use crate::{Decimal, rules::ItemFacts};
+use crate::{Decimal, rules::ObservedItem};
 use bigdecimal::BigDecimal;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// A bill position, distinguished by all category parts and its optional index.
 /// The parts retain their original spelling, including leading zeroes.
@@ -16,6 +16,7 @@ pub struct PositionNumber {
     pub index: Option<String>,
 }
 
+#[derive(Debug)]
 pub(crate) struct Award {
     pub project: String,
     pub label: Option<String>,
@@ -24,25 +25,64 @@ pub(crate) struct Award {
     pub categories: Vec<Vec<String>>,
     pub comments_allowed: bool,
     pub positions: Vec<Position>,
+    pub layout: Layout,
     pub offset: usize,
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct Layout {
+    keys: Vec<u8>,
+    details: BTreeSet<usize>,
+    comments: Vec<usize>,
+}
+
+impl Layout {
+    pub fn from_positions(positions: &[Position], request: bool) -> Self {
+        let mut layout = Self::default();
+        for (i, p) in positions.iter().enumerate() {
+            // 0xfc..=0xff are impossible UTF-8 bytes. Distinct separators
+            // keep the OZ sequence unambiguous without relying on a hash.
+            for part in &p.number.categories {
+                layout.keys.extend_from_slice(part.as_bytes());
+                layout.keys.push(0xff);
+            }
+            layout.keys.extend_from_slice(p.number.item.as_bytes());
+            if let Some(index) = &p.number.index {
+                layout.keys.push(0xfe);
+                layout.keys.extend_from_slice(index.as_bytes());
+            }
+            layout
+                .keys
+                .push(if p.markup.is_some() { 0xfd } else { 0xfc });
+            if !p.complements.is_empty()
+                || (request && p.item.facts.free_quantity)
+                || (!request && p.item.facts.quantity.is_some())
+            {
+                layout.details.insert(i);
+            }
+            layout.comments.extend_from_slice(&p.comments);
+        }
+        layout
+    }
+}
+
+#[derive(Debug)]
 pub(crate) enum Markup {
     All,
     Marked,
     Other,
 }
 
+#[derive(Debug)]
 pub(crate) struct Position {
     pub number: PositionNumber,
-    pub facts: ItemFacts,
+    pub item: ObservedItem,
     pub markup: Option<Markup>,
     pub marked: bool,
     pub percentage: Option<Decimal>,
     pub unit_only: bool,
     pub comments: Vec<usize>,
     pub complements: Vec<(String, usize)>,
-    pub offset: usize,
 }
 
 pub(crate) struct Issue {
@@ -69,18 +109,18 @@ impl Issue {
 fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut Vec<Issue>) {
     if request.markup.is_some() != bid.markup.is_some() {
         errors.push(Issue::new(
-            bid.offset,
+            bid.item.offset,
             "bid.kind",
             "position kind changed",
             STRUCTURE,
         ));
     }
-    let fixed = request.facts.quantity.as_ref().map(Decimal::value);
-    let offered = bid.facts.quantity.as_ref().map(Decimal::value);
-    if request.facts.free_quantity {
-        if offered.is_none() && !bid.facts.status.not_offered {
+    let fixed = request.item.facts.quantity.as_ref().map(Decimal::value);
+    let offered = bid.item.facts.quantity.as_ref().map(Decimal::value);
+    if request.item.facts.free_quantity {
+        if offered.is_none() && !bid.item.facts.status.not_offered {
             errors.push(Issue::new(
-                bid.offset,
+                bid.item.offset,
                 "bid.quantity-missing",
                 "free quantity missing",
                 QUANTITY,
@@ -88,13 +128,13 @@ fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut
         }
     } else if offered.is_some() && offered != fixed {
         errors.push(Issue::new(
-            bid.offset,
+            bid.item.offset,
             "bid.quantity",
             "fixed quantity changed",
             QUANTITY,
         ));
     }
-    if labels {
+    if labels && (!request.complements.is_empty() || !bid.complements.is_empty()) {
         let mut expected: HashSet<_> = request.complements.iter().map(|(label, _)| label).collect();
         for (label, offset) in &bid.complements {
             if !expected.remove(label) {
@@ -109,7 +149,7 @@ fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut
         for (label, _) in &request.complements {
             if expected.contains(label) {
                 errors.push(Issue::new(
-                    bid.offset,
+                    bid.item.offset,
                     "bid.complement-missing",
                     &format!("missing bidder label {label}"),
                     COMPLEMENTS,
@@ -148,6 +188,32 @@ pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue
             errors.push(Issue::new(bid.offset, code, detail, STRUCTURE));
         }
     }
+    if !request.comments_allowed {
+        for offset in &bid.layout.comments {
+            errors.push(Issue::new(
+                *offset,
+                "bid.comment",
+                "bidder comments were not enabled",
+                COMMENTS,
+            ));
+        }
+    }
+    if request.layout.keys == bid.layout.keys {
+        for &i in request.layout.details.union(&bid.layout.details) {
+            check_position(
+                &request.positions[i],
+                &bid.positions[i],
+                labels,
+                &mut errors,
+            );
+        }
+    } else {
+        check_unmatched(request, bid, labels, &mut errors);
+    }
+    errors
+}
+
+fn check_unmatched(request: &Award, bid: &Award, labels: bool, errors: &mut Vec<Issue>) {
     let mut remaining: HashMap<_, _> = request
         .positions
         .iter()
@@ -155,20 +221,10 @@ pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue
         .map(|(n, item)| (&item.number, (n, item)))
         .collect();
     let mut last = None;
-    for item in &bid.positions {
-        if !request.comments_allowed {
-            for offset in &item.comments {
-                errors.push(Issue::new(
-                    *offset,
-                    "bid.comment",
-                    "bidder comments were not enabled",
-                    COMMENTS,
-                ));
-            }
-        }
-        let Some((index, original)) = remaining.remove(&item.number) else {
+    for reply in &bid.positions {
+        let Some((index, original)) = remaining.remove(&reply.number) else {
             errors.push(Issue::new(
-                item.offset,
+                reply.item.offset,
                 "bid.unexpected",
                 "unexpected or duplicate OZ",
                 STRUCTURE,
@@ -177,14 +233,14 @@ pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue
         };
         if last.is_some_and(|previous| index < previous) {
             errors.push(Issue::new(
-                item.offset,
+                reply.item.offset,
                 "bid.order",
                 "position order changed",
                 STRUCTURE,
             ));
         }
         last = Some(index);
-        check_position(original, item, labels, &mut errors);
+        check_position(original, reply, labels, errors);
     }
     for item in &request.positions {
         if remaining.contains_key(&item.number) {
@@ -196,7 +252,6 @@ pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue
             ));
         }
     }
-    errors
 }
 
 /// A price comparison row for a request item or markup.
@@ -224,13 +279,13 @@ pub struct Offer {
 }
 
 fn offer(request: &Position, bid: &Position) -> Offer {
-    let quantity = if request.facts.free_quantity {
-        &bid.facts.quantity
+    let quantity = if request.item.facts.free_quantity {
+        &bid.item.facts.quantity
     } else {
-        &request.facts.quantity
+        &request.item.facts.quantity
     };
-    let price = &bid.facts.unit_price;
-    let contribution = if bid.facts.status.not_offered || bid.facts.invalid_discount {
+    let price = &bid.item.facts.unit_price;
+    let contribution = if bid.item.facts.status.not_offered || bid.item.facts.invalid_discount {
         None
     } else if request.unit_only {
         // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
@@ -238,7 +293,7 @@ fn offer(request: &Position, bid: &Position) -> Offer {
         price.as_ref().map(|_| BigDecimal::from(0).with_scale(2))
     } else {
         quantity.as_ref().zip(price.as_ref()).map(|(qty, up)| {
-            crate::line_amounts(qty, up, bid.facts.discount.as_ref()).after_discount
+            crate::line_amounts(qty, up, bid.item.facts.discount.as_ref()).after_discount
         })
     };
     Offer {
@@ -289,14 +344,14 @@ impl Basis {
             let contribution = base
                 .zip(bid.percentage.as_ref())
                 .and_then(|(base, percent)| {
-                    if bid.facts.invalid_discount || bid.facts.status.not_offered {
+                    if bid.item.facts.invalid_discount || bid.item.facts.status.not_offered {
                         return None;
                     }
                     let rate = percent.value() * BigDecimal::new(1.into(), 2);
                     Some(
                         crate::pricing::rounded_amounts(
                             &(base * rate),
-                            bid.facts.discount.as_ref(),
+                            bid.item.facts.discount.as_ref(),
                         )
                         .after_discount,
                     )
@@ -321,7 +376,7 @@ impl Basis {
 }
 
 // Caller has checked one-to-one correspondence and order via check_bid.
-pub(crate) fn comparison(request: &Award, bids: &[Award]) -> Vec<BidRow> {
+pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
     let mut rows: Vec<_> = request
         .positions
         .iter()
