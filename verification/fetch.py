@@ -1,20 +1,37 @@
 """Reproduce the external test corpus without redistributing DIN or BVBS files."""
 
+import argparse
 import hashlib
+import http.client
 import shutil
-import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import ZipFile
 
 
+def download(url: str) -> bytes:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "BimRailsGAEB-conformance/0.1"}
+    )
+    for delay in (0, 3, 10, 30):
+        time.sleep(delay)
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                return response.read()
+        except (OSError, http.client.HTTPException) as exc:
+            print(f"Download failed for {url}: {exc}", flush=True)
+            if delay == 30:
+                raise
+    raise RuntimeError(url)
+
+
 def fetch(root: Path, record: str) -> None:
     name, digest, url = record.split("\t")
     archive = root / "downloads" / name
     if not archive.exists():
-        with urllib.request.urlopen(url, timeout=90) as response:
-            data = response.read()
+        data = download(url)
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f"Unexpected download for {url}")
         archive.write_bytes(data)
@@ -35,10 +52,12 @@ def fetch(root: Path, record: str) -> None:
                 (folder / leaf).write_bytes(source.read(item))
 
 
-def main(root: Path) -> None:
+def main(root: Path, inputs_only: bool) -> None:
     (root / "downloads").mkdir(exist_ok=True, parents=True)
     records = Path(__file__).with_name("sources.tsv").read_text().splitlines()
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    if inputs_only:
+        records = [r for r in records if not r.split("\t")[0].endswith(".pdf")]
+    with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda row: fetch(root, row), records))
     shutil.copyfile(
         Path(__file__).with_name("catalog.xml"), root / "downloads/catalog.xml"
@@ -49,4 +68,10 @@ def main(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--inputs-only", action="store_true", help="skip reference PDFs"
+    )
+    args = parser.parse_args()
+    main(args.directory, args.inputs_only)

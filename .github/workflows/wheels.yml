@@ -46,7 +46,7 @@ jobs:
       - run: uv sync --locked
       - name: Generate cases and check against Xerces
         run: |
-          uv run --no-sync python verification/fetch.py ../gaeb-data
+          uv run --no-sync python verification/fetch.py --inputs-only ../gaeb-data
           uv run --no-sync python verification/check.py ../gaeb-data
       - name: Build stable ABI wheel
         run: uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
