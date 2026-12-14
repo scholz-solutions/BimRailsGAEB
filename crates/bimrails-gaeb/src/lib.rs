@@ -22,6 +22,7 @@ mod tests {
     }
 }
 
+mod award;
 mod decimal;
 mod location;
 mod pricing;
@@ -30,6 +31,7 @@ mod rules;
 mod schema;
 mod translator;
 
+pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};
 pub use decimal::Decimal;
 pub use pricing::{ItemAmount, LineAmounts, line_amounts};
 pub use schema::Schema;

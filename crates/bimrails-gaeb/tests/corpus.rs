@@ -1,4 +1,6 @@
 //! Public API checks driven by the independently validated manifest.
+#[path = "corpus/bids.rs"]
+mod bids;
 use bimrails_gaeb::{Document, Schema};
 use std::fs;
 
@@ -9,6 +11,7 @@ fn conformance() {
     let path = std::path::Path::new(&path);
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
+    bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     let mut previous = "";
     let mut compiled = None;
     for (index, line) in manifest.lines().enumerate() {
@@ -37,6 +40,7 @@ fn conformance() {
                 doc.diagnostics()
             );
             let id = doc.profile().expect("identified");
+            assert!(bimrails_gaeb::profiles().contains(&id));
             assert_eq!(
                 (id.version, id.phase, id.family),
                 (version, phase, family),
@@ -70,6 +74,10 @@ fn verify_locations(
     bytes: &[u8],
     errors: &[bimrails_gaeb::Diagnostic],
 ) -> Result<(), &'static str> {
+    for diagnostic in errors {
+        let report = diagnostic.to_string();
+        assert!(report.contains(diagnostic.code) && report.contains(&diagnostic.message));
+    }
     let tags: &[&str] = match kind {
         "version" => &["<Version>"],
         "phase" => &["<DP>"],

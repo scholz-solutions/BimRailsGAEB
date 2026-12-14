@@ -1,4 +1,5 @@
 //! `CPython` bindings. Domain operations run without the GIL.
+mod bids;
 mod pricing;
 use bimrails_gaeb as gaeb;
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
@@ -88,6 +89,20 @@ impl Document {
             .collect()
     }
 
+    /// Compare an X84 response against this X83.
+    fn check_bid(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
+        bids::check(py, self, bid)
+    }
+
+    /// Compare item prices across X84 responses in input order.
+    fn compare_bids(
+        &self,
+        py: Python<'_>,
+        bids: &Bound<'_, pyo3::types::PyList>,
+    ) -> PyResult<Vec<bids::BidRow>> {
+        bids::compare(py, self, &bids.extract::<Vec<Py<Document>>>()?)
+    }
+
     /// Apply registered rules for the document's version and phase.
     fn check_rules(&self, py: Python<'_>) -> PyResult<Vec<Diagnostic>> {
         py.detach(|| {
@@ -164,6 +179,8 @@ impl Schema {
 /// Native extension module.
 #[pymodule]
 mod _core {
+    #[pymodule_export]
+    use super::bids::{BidRow, Offer, bid_subtotal};
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]

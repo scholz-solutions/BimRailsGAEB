@@ -108,3 +108,24 @@ rounding steps matter. The line calculation is also used on the earlier
 3.1 samples where no equivalent general rounding section was identified.
 These samples alone do not establish parity with independent AVA software
 for complete totals, price comparisons or cost analysis.
+
+## Invitations and bids
+
+The BVBS Bauausführung samples provide published IT, category and bill totals.
+The checks take the results directly from X84 and compare each row and each
+subtotal on both APIs. The application code calculates them from X83 quantities
+and X84 prices. The surcharge of EUR 85,000 in 3.3 is covered by BVBS criterion
+1.14 and the net total of EUR 2,000,000 by 2.4. The 3.1 files also run despite
+their independent schema failures. Pair consistency is a separate property.
+
+The 2024 X83 (source 52) requests bidder fields 60 and 61. The 2021 X84
+(source 53) also includes 62 and 63. We report both additional fields under
+GAEB 3.3 §4.6.16. A separate generated copy omits the description containing
+those extra fields so prices can be compared. Neither original is modified.
+The test records this as an interpretation of the different release dates,
+not a ruling by BVBS.
+
+A second version of the 3.2 bid exchanges two published prices and their
+corresponding totals for equal quantities in the same category. This checks
+column order without computing new reference amounts. Seven other variants
+change individual aspects of the reply while retaining XSD validity.

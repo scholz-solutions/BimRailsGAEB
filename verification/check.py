@@ -8,6 +8,7 @@ from decimal import Decimal
 from itertools import groupby
 from pathlib import Path
 
+import bids
 import bimrails_gaeb as gaeb
 import prices
 from generate import generate
@@ -71,7 +72,10 @@ def oracle(root, cases):
         valid = verdict == "valid"
         if (
             kind != "foreign"
-            and (kind in {"valid", "components", "components-legacy", "not-offered"})
+            and (
+                kind in bids.EXPECTED
+                or kind in {"valid", "components", "components-legacy", "not-offered"}
+            )
             != valid
         ):
             raise ValueError(f"{case[1]}: {verdict}")
@@ -90,7 +94,11 @@ def canonical(data):
 
 
 def check_identity(doc, path, version, phase, family, kind):
-    if kind in prices.EXPECTATIONS or kind in ("valid", "foreign", "date"):
+    if (
+        kind in prices.EXPECTATIONS
+        or kind in bids.EXPECTED
+        or kind in ("valid", "foreign", "date")
+    ):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
             version,
@@ -157,6 +165,7 @@ def check_python(rows, root):
             prices.check(doc, kind, phase, root, index)
             if valid:
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
+    bids.check(root)
     if compared == 0:
         raise AssertionError("no XSD-typed decimal fields compared")
     print(f"{compared} decimal fields checked against Xerces and java.math.BigDecimal")
@@ -166,9 +175,17 @@ def run(root):
     if not __debug__:
         raise RuntimeError("conformance checks require Python assertions")
     samples = list(foreign(root / "files"))
-    cases = sorted([*samples, *generate(root), *prices.variants(samples, root)])
+    cases = sorted(
+        [
+            *samples,
+            *generate(root),
+            *prices.variants(samples, root),
+            *bids.variants(samples, root),
+        ]
+    )
     rows = oracle(root, cases)
     prices.references(root, rows)
+    bids.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
     check_python(rows, root)
     subprocess.run(

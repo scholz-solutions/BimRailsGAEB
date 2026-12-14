@@ -24,8 +24,11 @@ pub fn line_amounts(
     unit_price: &Decimal,
     discount_percent: Option<&Decimal>,
 ) -> LineAmounts {
-    let before_discount =
-        (quantity.value() * unit_price.value()).with_scale_round(2, RoundingMode::HalfUp);
+    rounded_amounts(&(quantity.value() * unit_price.value()), discount_percent)
+}
+
+pub(crate) fn rounded_amounts(raw: &BigDecimal, discount_percent: Option<&Decimal>) -> LineAmounts {
+    let before_discount = raw.with_scale_round(2, RoundingMode::HalfUp);
     let after_discount = discount_percent.map_or_else(
         || before_discount.clone(),
         |percent| {

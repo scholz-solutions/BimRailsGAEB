@@ -1,0 +1,170 @@
+"""Public pair checks and projected prices from the BVBS Bauausführung samples."""
+
+from decimal import Decimal
+from pathlib import Path
+
+import bimrails_gaeb as gaeb
+from lxml import etree as ET
+
+# GAEB 3.2 §§4.5.5, 4.6.12, 4.6.15, 4.6.18 and 3.3 §§4.5.5,
+# 4.6.13, 4.6.16, 4.6.19. Each variant is a single change to an X84.
+EXPECTED = {
+    "pair-project": ["bid.project"],
+    "pair-structure": ["bid.breakdown"],
+    "pair-oz": ["bid.unexpected", "bid.missing"],
+    "pair-order": ["bid.order"],
+    "pair-comment": ["bid.comment"],
+    "pair-label": ["bid.complement", "bid.complement-missing"],
+    "pair-quantity": ["bid.quantity"],
+    "pair-aligned": [],
+    "pair-swap": [],
+}
+
+
+def modify(tree, kind):
+    items = tree.findall(".//{*}Itemlist/{*}Item")
+    first = items[0]
+    ns = ET.QName(first).namespace
+    if kind == "pair-project":
+        tree.find(".//{*}PrjInfo/{*}NamePrj").text = "Changed"
+    elif kind == "pair-structure":
+        tree.find(".//{*}BoQBkdn/{*}Length").text = "2"
+    elif kind == "pair-oz":
+        first.set("RNoPart", "0009")
+    elif kind == "pair-order":
+        first.addprevious(items[1])
+    elif kind == "pair-comment":
+        comment = ET.SubElement(first, f"{{{ns}}}BidComm")
+        paragraph = ET.SubElement(comment, f"{{{ns}}}p")
+        ET.SubElement(paragraph, f"{{{ns}}}span").text = "Comment"
+    elif kind == "pair-label":
+        tree.find(".//{*}TextComplement").set("MarkLbl", "70")
+    elif kind == "pair-quantity":
+        quantity = ET.Element(f"{{{ns}}}Qty")
+        quantity.text = "1234.000"
+        first.insert(0, quantity)
+    elif kind == "pair-swap":
+        # Equal quantities in the same category. Swap two published prices
+        # and their totals. The published subtotals stay unchanged.
+        for name in ("UP", "IT"):
+            left, right = [i.find("{*}" + name) for i in items[:2]]
+            left.text, right.text = right.text, left.text
+    elif kind == "pair-aligned":
+        # BVBS 2024 X83 no longer requests bidder labels 62 and 63.
+        (description,) = tree.xpath(
+            "//*[local-name()='Description'][.//*[@MarkLbl='62']]"
+        )
+        description.getparent().remove(description)
+
+
+def variants(samples, root):
+    for xsd, path, version, phase, family, _ in samples:
+        if path.parent.name not in {"72", "53"}:
+            continue
+        for kind in EXPECTED:
+            if (kind == "pair-aligned") != (version == "3.3"):
+                continue
+            tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+            modify(tree, kind)
+            target = root / "generated" / f"{version}-{kind}.xml"
+            tree.write(target, encoding="utf-8")
+            yield xsd, target, version, phase, family, kind
+
+
+def category(node):
+    return [
+        n.attrib["RNoPart"] for n in reversed(list(node.iterancestors("{*}BoQCtgy")))
+    ]
+
+
+def reference(response, target):
+    tree = ET.parse(response, ET.XMLParser(no_network=True, resolve_entities=False))
+    with target.open("w", encoding="utf-8") as out:
+        for item in tree.findall(".//{*}Itemlist/*"):
+            if ET.QName(item).localname not in {"Item", "MarkupItem"}:
+                continue
+            print(
+                "item",
+                ".".join(category(item)),
+                item.attrib["RNoPart"],
+                item.get("RNoIndex", ""),
+                item.findtext("{*}IT"),
+                sep="\t",
+                file=out,
+            )
+        for group in tree.findall(".//{*}BoQCtgy"):
+            path = ".".join([*category(group), group.attrib["RNoPart"]])
+            print("sum", path, group.findtext("{*}Totals/{*}Total"), sep="\t", file=out)
+        value = tree.findtext(".//{*}BoQInfo/{*}Totals/{*}Total")
+        print("sum", "", value, sep="\t", file=out)
+
+
+def references(root, rows):
+    sources = {
+        path.parent.name: path
+        for _, path, *_, kind, _valid in rows
+        if kind == "foreign"
+    }
+    pairs = [
+        (sources["91"], sources["92"], []),
+        (sources["71"], sources["72"], []),
+        (sources["52"], sources["53"], ["bid.complement", "bid.complement"]),
+    ]
+    for _, path, version, _, _, kind, _valid in rows:
+        if kind in EXPECTED:
+            pairs.append(
+                (sources["52" if version == "3.3" else "71"], path, EXPECTED[kind])
+            )
+    with (root / "pairs.tsv").open("w", encoding="utf-8") as out:
+        for index, (request, response, codes) in enumerate(pairs):
+            second = sources["72"] if request == sources["71"] else response
+            print(request, response, second, ",".join(codes) or "-", sep="\t", file=out)
+            if not codes:
+                for column, source in enumerate((response, second)):
+                    reference(source, root / f"bid-{index}-{column}.tsv")
+
+
+def check_table(table, path, column):
+    items = iter(table)
+    for line in path.read_text(encoding="utf-8").splitlines():
+        kind, prefix, *values = line.split("\t")
+        categories = prefix.split(".") if prefix else []
+        if kind == "item":
+            row = next(items)
+            item, index, amount = values
+            assert (row.categories, row.item, row.index) == (
+                categories,
+                item,
+                index or None,
+            )
+            assert len(row.offers) == 2
+            assert row.offers[column].contribution == Decimal(amount)
+        else:
+            assert kind == "sum"
+            assert gaeb.bid_subtotal(table, column, categories) == Decimal(values[0]), (
+                path,
+                prefix,
+            )
+    assert next(items, None) is None
+
+
+def check(root):
+    pairs = (root / "pairs.tsv").read_text(encoding="utf-8").splitlines()
+    assert pairs
+    for index, line in enumerate(pairs):
+        source, reply, second, expected = line.split("\t")
+        request = gaeb.Document(Path(source).read_bytes())
+        response = gaeb.Document(Path(reply).read_bytes())
+        issues = request.check_bid(response)
+        assert ([d.code for d in issues] or ["-"]) == expected.split(","), (
+            reply,
+            issues,
+        )
+        assert all(d.line > 0 and d.column > 0 and "§" in d.message for d in issues)
+        if not issues:
+            table = request.compare_bids(
+                [response, gaeb.Document(Path(second).read_bytes())]
+            )
+            for column in range(2):
+                check_table(table, root / f"bid-{index}-{column}.tsv", column)
+    print(len(pairs), "X83/X84 pairs checked")

@@ -52,6 +52,29 @@ assert amounts.after_discount == Decimal("710.11")
 Java is a verification dependency only. Neither the Python wheel nor the
 Rust library starts a JVM.
 
+## Checking a bid and comparing prices
+
+Use `request.check_bid(response)` on an X83 and X84. It checks project and
+bill names, hierarchy, position order, bidder comments, quantities and
+numbered bidder text complements (3.2 and later). It matches positions
+by category path, item number and index. Check each document's schema and
+business diagnostics separately.
+
+```python
+from bimrails_gaeb import bid_subtotal
+
+rows = request.compare_bids([first_bid, second_bid])
+first_subtotal = bid_subtotal(rows, 0, [])
+second_category = bid_subtotal(rows, 1, ["001", "002"])
+```
+
+The comparison calculates contributions from quantities and prices. It
+includes percentage surcharges on all or marked preceding items in a
+category. A missing operand or a surcharge with an explicit reference list
+leaves the contribution and affected subtotals open. A subtotal excludes
+category and bill discounts and VAT. The current matcher requires the same
+spelling of individual OZ parts and one unambiguous bill.
+
 ## Development setup
 
 Open the repository in the dev container (VS Code: *Reopen in Container*).

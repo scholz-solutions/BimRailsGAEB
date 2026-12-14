@@ -310,3 +310,4 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
     }
     facts
 }
+mod award;
