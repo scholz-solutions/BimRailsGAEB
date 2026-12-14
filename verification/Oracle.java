@@ -90,12 +90,14 @@ class Oracle {
             @Override public void error(SAXParseException e) throws SAXException { throw e; }
             @Override public void fatalError(SAXParseException e) throws SAXException { throw e; }
         });
-        Path numbers = Files.createDirectories(Path.of(args[1]).resolveSibling("decimals"));
-        Path positions = Files.createDirectories(Path.of(args[1]).resolveSibling("locations"));
+        Path manifest = Path.of(args[1]);
+        Path output = manifest.resolveSibling(manifest.getFileName() + ".data");
+        Path numbers = Files.createDirectories(output.resolve("decimals"));
+        Path positions = Files.createDirectories(output.resolve("locations"));
         int index = 0;
         Schema schema = null;
         String previous = "";
-        for (String line : Files.readAllLines(Path.of(args[1]))) {
+        for (String line : Files.readAllLines(manifest)) {
             String[] row = line.split("\t");
             if (!previous.equals(row[0])) {
                 schema = factory.newSchema(new File(row[0]));

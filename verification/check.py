@@ -30,7 +30,7 @@ import tender
 import threads
 import tree_edits
 import vat
-from foreign import foreign, reference_exports
+from foreign import foreign, other_edition, reference_exports
 from generate import generate
 from lxml import etree as ET
 from robustness import UNPARSABLE
@@ -124,6 +124,7 @@ def check_identity(doc, path, version, phase, family, kind):
             "branch",
             "valid",
             "foreign",
+            "wrong-edition",
             "date",
             "hint",
             "invalid-id",
@@ -205,7 +206,9 @@ def check_python(rows, root):
                 located += lexical.check(errors, root, index)
             prices.check(doc, kind, phase, root, index)
             if valid:
-                compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
+                compared += check_decimals(
+                    doc, root / "cases.tsv.data/decimals" / f"{index}.tsv"
+                )
     prices.check_rates()
     bids.check(root)
     orders.check(root)
@@ -235,6 +238,7 @@ def prepare(root):
     cases = sorted(
         [
             *samples,
+            *other_edition(samples, root / "files"),
             *reference_exports(root),
             *generate(root),
             *prices.variants(samples, root),

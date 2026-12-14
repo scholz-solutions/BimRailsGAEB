@@ -33,19 +33,7 @@ fn conformance() {
     let path = std::path::Path::new(&path);
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
-    check_rates().expect("DuckDB DECIMAL price reference");
-    differences::check(path.parent().expect("manifest directory")).expect("document differences");
-    reconcile::check(path.parent().expect("manifest directory")).expect("cost reconciliation");
-    orders::check(path.parent().expect("manifest directory")).expect("order pairs");
-    bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
-    conversion::check(path.parent().expect("manifest directory")).expect("version conversions");
-    renumber::check(path.parent().expect("manifest directory")).expect("OZ edits");
-    tree_edits::check(path.parent().expect("manifest directory")).expect("structural edits");
-    sequences::check(path.parent().expect("manifest directory")).expect("edit sequences");
-    handles::check(path.parent().expect("manifest directory")).expect("element lifetime");
-    relations::check(path.parent().expect("manifest directory")).expect("bill references");
-    tender::check(path.parent().expect("manifest directory")).expect("tender derivation");
-    preparation::check(path.parent().expect("manifest directory")).expect("bid preparation");
+    verify_operations(path.parent().expect("manifest directory")).expect("operation checks");
     let mut previous = "";
     let mut compiled = None;
     for (index, line) in manifest.lines().enumerate() {
@@ -90,7 +78,10 @@ fn conformance() {
         }
         let errors = compiled.as_ref().expect("compiled schema").validate(&doc);
         if verdict == "True" {
-            let reference = path.with_file_name("decimals").join(format!("{index}.tsv"));
+            let reference = path
+                .with_file_name("cases.tsv.data")
+                .join("decimals")
+                .join(format!("{index}.tsv"));
             let expected = fs::read_to_string(reference).expect("XSD decimal oracle");
             verify_decimals(&doc, &expected, file).expect("decimal reference");
         }
@@ -111,6 +102,23 @@ fn conformance() {
     }
 }
 
+fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    check_rates()?;
+    differences::check(root)?;
+    reconcile::check(root)?;
+    orders::check(root)?;
+    bids::check(root)?;
+    conversion::check(root)?;
+    renumber::check(root)?;
+    tree_edits::check(root)?;
+    sequences::check(root)?;
+    handles::check(root)?;
+    relations::check(root)?;
+    tender::check(root)?;
+    preparation::check(root)?;
+    Ok(())
+}
+
 fn verify_round_trip(doc: &Document, bytes: &[u8], file: &str) {
     assert!(bytes == doc.as_bytes(), "round trip {file}");
     assert!(bytes == doc.to_bytes().as_ref(), "owned round trip {file}");
@@ -127,7 +135,8 @@ fn verify_lexical(
         return Ok(());
     }
     let report = manifest
-        .with_file_name("locations")
+        .with_file_name("cases.tsv.data")
+        .join("locations")
         .join(format!("{index}.tsv"));
     let mut expected = BTreeSet::<(usize, usize)>::new();
     for row in fs::read_to_string(report)?.lines() {

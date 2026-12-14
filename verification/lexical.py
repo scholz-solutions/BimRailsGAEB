@@ -31,7 +31,7 @@ def corrupt(schema, source, rejected):
 
 
 def check(errors, root, index):
-    source = root / "locations" / f"{index}.tsv"
+    source = root / "cases.tsv.data/locations" / f"{index}.tsv"
     expected = {
         tuple(map(int, line.split("\t")))
         for line in source.read_text(encoding="utf-8").splitlines()

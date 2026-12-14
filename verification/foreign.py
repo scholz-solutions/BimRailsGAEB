@@ -5,11 +5,14 @@ from pathlib import Path
 
 from profiles import entries
 
+# Even GAEB's 2009-12 example archive (34) contains the 2007-06 edition.
+EARLY = {"34", "42", "86", "87", "88", "91", "92"}
+
 
 def entry(catalog, source, version, phase):
     candidates = [row for row in catalog if row[1:3] == (version, phase)]
     if version == "3.1":
-        old = source == "42"
+        old = source in EARLY
         archive = ("40" if old else "33") if phase == "84" else ("39" if old else "32")
         candidates = [row for row in candidates if row[0].parent.name == archive]
     elif phase == "31" and version == "3.3":
@@ -43,6 +46,14 @@ def foreign(files):
         # OpenCDE's .x86 declares DP 86 in a DA80 namespace.
         kind = "namespace" if source == "dangl-opencde" else "foreign"
         yield schema, doc, version, phase, family, kind
+
+
+def other_edition(samples, files):
+    catalog = list(entries(files))
+    for _, doc, version, phase, family, _ in samples:
+        if doc.parent.name in EARLY:
+            schema, _ = entry(catalog, None, version, phase)
+            yield schema, doc, version, phase, family, "wrong-edition"
 
 
 def reference_exports(root):
