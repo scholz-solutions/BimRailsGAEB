@@ -464,3 +464,4 @@ pub(crate) mod conversion;
 mod parallel;
 mod rewrite;
 mod shapes;
+pub(crate) mod transition;

@@ -1,0 +1,296 @@
+use super::{
+    parse, scalar,
+    shapes::{Edition, Shape},
+};
+use crate::{
+    Diagnostic, Document, IssueData,
+    transition::{self, Transition},
+};
+use quick_xml::escape::escape;
+use roxmltree::Node;
+use std::fmt::Write;
+
+/// A document for another exchange phase and outstanding issuer input.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct Derivation {
+    /// New document, independent of its source.
+    pub document: Document,
+    /// Missing fields, with locations in the source.
+    pub open: Vec<Diagnostic>,
+}
+
+fn member<'a>(node: Node<'a, 'a>, name: &str) -> Option<Node<'a, 'a>> {
+    let namespace = node.tag_name().namespace()?;
+    node.children().find(|n| n.has_tag_name((namespace, name)))
+}
+
+fn calendar(value: &str) -> bool {
+    let [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2] = *value.as_bytes() else {
+        return false;
+    };
+    if ![y1, y2, y3, y4, m1, m2, d1, d2]
+        .iter()
+        .all(u8::is_ascii_digit)
+    {
+        return false;
+    }
+    let year = value[..4].parse::<u32>().unwrap_or_default();
+    let month = value[5..7].parse::<u32>().unwrap_or_default();
+    let day = value[8..].parse::<u32>().unwrap_or_default();
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    let last = match month {
+        2 => 28 + u32::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => 0,
+    };
+    year > 0 && (1..=last).contains(&day)
+}
+
+impl Document {
+    /// Derive an X83 invitation from an X81 or X82 in the same edition.
+    ///
+    /// # Errors
+    /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
+    pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
+        let profile = self.identified()?;
+        let route = transition::find(profile.phase, phase).ok_or_else(|| {
+            self.at(
+                0,
+                "phase.transition",
+                format!(
+                    "no supported transition from X{} to X{phase} (GAEB 3.1 §4.3, 3.2–3.4 §3.3)",
+                    profile.phase
+                ),
+            )
+        })?;
+        let xml = parse(self.as_bytes())?;
+        let root = xml.root_element();
+        let release = member(root, "GAEBInfo")
+            .and_then(|h| member(h, "VersDate"))
+            .and_then(scalar)
+            .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
+        let target = Edition::find(profile.version, phase, Some(&release)).ok_or_else(|| {
+            self.at(
+                0,
+                "phase.edition",
+                format!(
+                    "X{phase} is unavailable for {} ({release})",
+                    profile.version
+                ),
+            )
+        })?;
+        let mut writer = Writer {
+            source: self,
+            target,
+            route,
+            data,
+            open: Vec::new(),
+            xml: String::with_capacity(self.as_bytes().len()),
+        };
+        writer.write(root)?;
+        let document = Self::read(writer.xml.as_bytes());
+        document.identified()?;
+        Ok(Derivation {
+            document,
+            open: writer.open,
+        })
+    }
+}
+
+struct Writer<'a> {
+    source: &'a Document,
+    target: Edition,
+    route: &'a Transition,
+    data: &'a IssueData<'a>,
+    open: Vec<Diagnostic>,
+    xml: String,
+}
+
+enum Step<'a> {
+    Start(Node<'a, 'a>, Shape),
+    End(&'a str),
+}
+
+impl Writer<'_> {
+    fn field(&mut self, name: &str, text: &str) {
+        let _ = write!(self.xml, "<{name}>{}</{name}>", escape(text));
+    }
+
+    // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
+    fn header(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
+        let offset = node.range().start;
+        self.field("Version", self.target.profile.version);
+        self.field("VersDate", self.target.date);
+        if self.data.date.is_empty() {
+            self.open.push(
+                self.source
+                    .at(offset, "phase.date", "missing GAEBInfo/Date".into()),
+            );
+        } else if calendar(self.data.date) {
+            self.field("Date", self.data.date);
+        } else {
+            return Err(self
+                .source
+                .at(offset, "phase.date", "invalid creation date".into()));
+        }
+        if self.data.program.chars().count() > 60 {
+            return Err(self.source.at(
+                offset,
+                "phase.program",
+                "ProgSystem exceeds 60 characters".into(),
+            ));
+        }
+        if !self.data.program.is_empty() {
+            self.field("ProgSystem", self.data.program);
+        }
+        Ok(())
+    }
+
+    fn key(&mut self, award: Node<'_, '_>, shape: Shape) -> Result<(), Diagnostic> {
+        let offset = award.range().start;
+        let enabled = shape
+            .child("AwardInfo")
+            .and_then(|a| a.child("BoQID"))
+            .is_some();
+        let info = member(award, "AwardInfo");
+        let original = info.and_then(|n| member(n, "BoQID")).and_then(scalar);
+        if let Some(key) = self.data.boq_id {
+            if !enabled
+                || key.trim().is_empty()
+                || (self.target.profile.version == "3.2" && key.chars().count() > 36)
+            {
+                return Err(self.source.at(
+                    offset,
+                    "phase.key",
+                    "unsupported or invalid AwardInfo/BoQID".into(),
+                ));
+            }
+            if original.as_deref().is_some_and(|id| id != key) {
+                return Err(self.source.at(
+                    offset,
+                    "phase.key",
+                    "conflicting AwardInfo/BoQID".into(),
+                ));
+            }
+            if info.is_none() {
+                self.xml.push_str("<AwardInfo>");
+                self.field("BoQID", key);
+                self.xml.push_str("</AwardInfo>");
+            }
+        } else if enabled && original.as_deref().is_none_or(|id| id.trim().is_empty()) {
+            self.open.push(self.source.at(
+                offset,
+                "phase.key",
+                "missing AwardInfo/BoQID (GAEB 3.2–3.4 §4.6.1)".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn open_tag(&mut self, node: Node<'_, '_>, shape: Shape) {
+        let name = node.tag_name().name();
+        self.xml.push('<');
+        self.xml.push_str(name);
+        if node.parent_element().is_none() {
+            let _ = write!(self.xml, r#" xmlns="{}""#, self.target.profile.namespace);
+        }
+        for attr in node.attributes() {
+            let field = match attr.namespace() {
+                None => attr.name().to_owned(),
+                Some("http://www.w3.org/XML/1998/namespace") => format!("xml:{}", attr.name()),
+                _ => continue,
+            };
+            if shape.child(&format!("@{field}")).is_some() {
+                let _ = write!(self.xml, r#" {field}="{}""#, escape(attr.value()));
+            }
+        }
+        self.xml.push('>');
+    }
+
+    fn contents<'a>(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
+        let ns = node.tag_name().namespace();
+        let name = node.tag_name().name();
+        let free = name == "Item" && member(node, "QtyTBD").is_some();
+        let mut retained = Vec::new();
+        for child in node.children().rev() {
+            if child.is_text() {
+                stack.push(Step::Start(child, shape));
+                continue;
+            }
+            if !child.is_element() || child.tag_name().namespace() != ns {
+                continue;
+            }
+            let tag = child.tag_name().name();
+            if self.route.omit.contains(&tag) || (free && tag == "Qty") {
+                continue;
+            }
+            if let Some(kind) = shape.child(tag) {
+                retained.push(tag);
+                if name != "Award" || tag != "DP" {
+                    stack.push(Step::Start(child, kind));
+                }
+            }
+        }
+        for key in shape.required() {
+            let present = match key.strip_prefix('@') {
+                Some(attr) => node.has_attribute(attr),
+                None => key.split('|').any(|tag| retained.contains(&tag)),
+            };
+            if !present {
+                self.open.push(self.source.at(
+                    node.range().start,
+                    "phase.required",
+                    format!("missing {name}/{key}"),
+                ));
+            }
+        }
+    }
+
+    fn start<'a>(
+        &mut self,
+        node: Node<'a, 'a>,
+        shape: Shape,
+        stack: &mut Vec<Step<'a>>,
+    ) -> Result<(), Diagnostic> {
+        if node.is_text() {
+            self.xml.push_str(&escape(node.text().unwrap_or_default()));
+            return Ok(());
+        }
+        let name = node.tag_name().name();
+        self.open_tag(node, shape);
+        stack.push(Step::End(name));
+        match name {
+            "GAEBInfo" => self.header(node)?,
+            "Award" => {
+                self.field("DP", self.route.target);
+                self.key(node, shape)?;
+                self.contents(node, shape, stack);
+            }
+            "AwardInfo" => {
+                if let Some(key) = self.data.boq_id
+                    && member(node, "BoQID").is_none()
+                {
+                    self.field("BoQID", key);
+                }
+                self.contents(node, shape, stack);
+            }
+            _ => self.contents(node, shape, stack),
+        }
+        Ok(())
+    }
+
+    fn write(&mut self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
+        let mut stack = vec![Step::Start(root, self.target.root)];
+        while let Some(step) = stack.pop() {
+            match step {
+                Step::Start(n, shape) => self.start(n, shape, &mut stack)?,
+                Step::End(name) => {
+                    let _ = write!(self.xml, "</{name}>");
+                }
+            }
+        }
+        Ok(())
+    }
+}

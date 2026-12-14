@@ -3,6 +3,8 @@
 mod bids;
 #[path = "corpus/conversion.rs"]
 mod conversion;
+#[path = "corpus/tender.rs"]
+mod tender;
 use bimrails_gaeb::{Document, Schema};
 use std::fs;
 
@@ -16,6 +18,7 @@ fn conformance() {
     check_rates().expect("DuckDB DECIMAL price reference");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     conversion::check(path.parent().expect("manifest directory")).expect("version conversions");
+    tender::check(path.parent().expect("manifest directory")).expect("tender derivation");
     let mut previous = "";
     let mut compiled = None;
     for (index, line) in manifest.lines().enumerate() {

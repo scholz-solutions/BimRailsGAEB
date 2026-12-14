@@ -227,7 +227,7 @@ def additional(doc, kind, version):
         yield "oz.category-zero"
     if kind == "category-padding" and version == "3.2":
         yield "oz.leading-zero"
-    if kind in {"foreign", "free"} or kind.startswith("pair-"):
+    if kind in {"foreign", "free"} or kind.startswith(("pair-", "key-")):
         yield from imported_numbers(doc, version)
     if kind == "pair-order":
         yield "oz.order"

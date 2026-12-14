@@ -8,3 +8,4 @@ gaeb = "gaeb"
 [default.extend-identifiers]
 # Official GAEB XML spelling
 WeigthPartValue = "WeigthPartValue"
+ProvisAccpt = "ProvisAccpt"

@@ -17,6 +17,7 @@ import lump
 import numbering
 import prices
 import scaling
+import tender
 import threads
 import vat
 from foreign import foreign, reference_exports
@@ -189,6 +190,7 @@ def check_python(rows, root):
     prices.check_rates()
     bids.check(root)
     conversion.check(root)
+    tender.check(root)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
@@ -228,6 +230,7 @@ def prepare(root):
 def run(root):
     rows = prepare(root)
     conversion.audit(root, verdicts)
+    tender.run(root, rows, verdicts)
     check_python(rows, root)
     subprocess.run(
         [

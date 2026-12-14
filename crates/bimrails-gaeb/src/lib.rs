@@ -29,7 +29,10 @@ mod pricing;
 mod profiles;
 mod rules;
 mod schema;
+mod transition;
 mod translator;
+pub use transition::IssueData;
+pub use translator::transition::Derivation;
 
 pub use award::totals::BillTotal;
 pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};

@@ -66,6 +66,30 @@ impl Document {
         self.1.clone_ref(py)
     }
 
+    #[pyo3(signature=(phase, date, program, *, boq_id=None))]
+    fn derive(
+        &self,
+        py: Python<'_>,
+        phase: &str,
+        date: &str,
+        program: &str,
+        boq_id: Option<&str>,
+    ) -> PyResult<conversion::Derivation> {
+        let result = py
+            .detach(|| {
+                self.0.derive(
+                    phase,
+                    &gaeb::IssueData {
+                        date,
+                        program,
+                        boq_id,
+                    },
+                )
+            })
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        conversion::derive(py, result)
+    }
+
     fn convert(&self, py: Python<'_>, version: &str) -> PyResult<conversion::Conversion> {
         conversion::wrap(py, py.detach(|| self.0.convert(version)))
     }
@@ -225,7 +249,7 @@ mod _core {
     #[pymodule_export]
     use super::bids::{BidRow, Offer, bid_subtotal};
     #[pymodule_export]
-    use super::conversion::{Conversion, Loss};
+    use super::conversion::{Conversion, Derivation, Loss};
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]

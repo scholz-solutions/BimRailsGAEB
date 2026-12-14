@@ -48,3 +48,20 @@ pub(super) fn wrap(
         open,
     })
 }
+
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+pub(super) struct Derivation {
+    document: Py<Document>,
+    open: Vec<Py<Diagnostic>>,
+}
+
+pub(super) fn derive(py: Python<'_>, result: gaeb::Derivation) -> PyResult<Derivation> {
+    Ok(Derivation {
+        document: Py::new(py, Document::from_core(py, result.document))?,
+        open: result
+            .open
+            .iter()
+            .map(|issue| Py::new(py, Diagnostic::from(issue)))
+            .collect::<PyResult<_>>()?,
+    })
+}
