@@ -37,11 +37,24 @@ def entries(files: Path):
 
 def decimal_names(files: Path) -> list[str]:
     roots = [ET.parse(p) for p in files.glob("*/GAEB*xsd")]
+    # XSD 1.0 §3.4.2. A complex type with simple content can extend
+    # a decimal with attributes (e.g. tgCtlgAssignQuantity/Type).
+    derivations = [
+        "./{*}simpleType/{*}restriction",
+        "./{*}complexType/{*}simpleContent/{*}extension",
+        "./{*}complexType/{*}simpleContent/{*}restriction",
+    ]
     restrictions = [
-        (s.get("name"), r.get("base"))
+        (decl.attrib["name"], base.get("base"))
         for root in roots
-        for s in root.findall(".//{*}simpleType[@name]")
-        for r in s.findall("./{*}restriction")
+        for decl in root.findall("./*[@name]")
+        if decl.tag.endswith(("}simpleType", "}complexType"))
+        for rule in (
+            "./{*}restriction",
+            "./{*}simpleContent/{*}extension",
+            "./{*}simpleContent/{*}restriction",
+        )
+        for base in decl.findall(rule)
     ]
     types = {"xs:decimal"}
     while additional := {s for s, base in restrictions if base in types} - types:
@@ -53,8 +66,7 @@ def decimal_names(files: Path) -> list[str]:
             for e in root.findall(".//{*}element[@name]")
             if e.get("type") in types
             or any(
-                r.get("base") in types
-                for r in e.findall("./{*}simpleType/{*}restriction")
+                r.get("base") in types for rule in derivations for r in e.findall(rule)
             )
         }
     )

@@ -5,6 +5,8 @@ from concurrent.futures import ProcessPoolExecutor
 from itertools import count, groupby
 from pathlib import Path
 
+import branches
+import reach
 import xmlschema
 from lxml import etree as ET
 from profiles import entries
@@ -31,6 +33,8 @@ class Builder:
             t = t.content
         if t.local_name == "ID":
             return f"id{next(self.ids)}"
+        if t.local_name == "IDREF":
+            return "id1"
         if t.enumeration:
             return str(t.enumeration[0])
         for token in (
@@ -48,6 +52,10 @@ class Builder:
             "AA",
             "12345",
             "aGk=",
+            "2",
+            "",
+            "DE00A",
+            " " * 11 + "1" * 69,
         ):
             if t.is_valid(token):
                 return token
@@ -56,7 +64,7 @@ class Builder:
     def children(self, group, ancestors):
         if not group.min_occurs:
             return []
-        parts = list(group)
+        parts = [part for part in group if part.max_occurs != 0]
         if group.model == "choice":
             # Prefer terminating branches in the recursive BoQ/description types.
             parts.sort(
@@ -95,15 +103,19 @@ class Builder:
     def node(self, decl, ancestors=()):
         if decl.type in ancestors:
             raise ValueError("recursive branch")
-        node = ET.Element(decl.name, nsmap={None: self.ns})
-        for name, attr in decl.attributes.items():
-            if attr.use == "required":
-                node.set(name, self.literal(attr))
+        node = self.element(decl)
         t = decl.type
         if t.is_simple() or t.has_simple_content():
             node.text = self.literal(decl)
         elif t.content is not None:
             node.extend(self.children(t.content, (*ancestors, t)))
+        return node
+
+    def element(self, decl):
+        node = ET.Element(decl.name, nsmap={None: self.ns})
+        for name, attr in decl.attributes.items():
+            if attr.use == "required":
+                node.set(name, self.literal(attr))
         return node
 
 
@@ -129,12 +141,16 @@ def build(job):
     # for traversal. Xerces compiles the original XSD and judges every case.
     schema = xmlschema.XMLSchema10(path, validation="lax", allow="local")
     result = []
+    measurements = []
+    entry = schema.elements["GAEB"]
+    plans = branches.plans(branches.paths(entry))
     for _, version, phase, ns, family in rows:
         try:
             root = Builder(version, phase, ns).node(schema.elements["GAEB"])
         except Exception as error:
             print("GENERATION ERROR", path, phase, repr(error), flush=True)
             raise
+        stem = f"{path.parent.name}-{version}-{phase}"
         for kind in (
             "valid",
             "missing-header",
@@ -145,14 +161,24 @@ def build(job):
             "multiple",
         ):
             data = instance(root, family, ns, kind)
-            dest = out / f"{path.parent.name}-{version}-{phase}-{kind}.xml"
+            dest = out / f"{stem}-{kind}.xml"
             dest.write_bytes(data)
             result.append((path, dest, version, phase, family, kind))
         for kind, data in mutations(instance(root, family, ns, "valid"), phase):
-            dest = out / f"{path.parent.name}-{version}-{phase}-{kind}.xml"
+            dest = out / f"{stem}-{kind}.xml"
             dest.write_bytes(data)
             result.append((path, dest, version, phase, family, kind))
-    return result
+        expanded = []
+        for number, plan in enumerate(plans):
+            builder = Builder(version, phase, ns)
+            doc = branches.node(builder, plan, (entry,))
+            dest = out / f"{stem}-branch-{number}.xml"
+            dest.write_bytes(ET.tostring(doc))
+            expanded.append(dest)
+            result.append((path, dest, version, phase, family, "branch"))
+        counts = reach.measure(schema, out / f"{stem}-valid.xml", expanded)
+        measurements.append((path.parent.name, version, phase, *counts))
+    return result, measurements
 
 
 def generate(root):
@@ -163,7 +189,9 @@ def generate(root):
         for p, items in groupby(entries(root / "files"), lambda e: e[0])
     ]
     with ProcessPoolExecutor(max_workers=4) as pool:
-        return [case for group in pool.map(build, jobs) for case in group]
+        cases, counts = zip(*pool.map(build, jobs), strict=True)
+    reach.report(root, [row for group in counts for row in group])
+    return [case for group in cases for case in group]
 
 
 if __name__ == "__main__":

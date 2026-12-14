@@ -17,7 +17,10 @@ class Oracle {
     // from xs:decimal too, but hierarchy lengths are not GAEB decimals.
     static boolean decimal(TypeInfo type) {
         String xs = XMLConstants.W3C_XML_SCHEMA_NS_URI;
-        return type.isDerivedFrom(xs, "decimal", 0) && !type.isDerivedFrom(xs, "integer", 0);
+        // With a zero mask Xerces also reports xs:integer for the anonymous
+        // simpleContent extension of tgDecimal_13_2 (3.1 OrderItem/Qty).
+        int methods = TypeInfo.DERIVATION_RESTRICTION | TypeInfo.DERIVATION_EXTENSION;
+        return type.isDerivedFrom(xs, "decimal", methods) && !type.isDerivedFrom(xs, "integer", methods);
     }
 
     static void values(Document source, Document typed, Path file) throws IOException {

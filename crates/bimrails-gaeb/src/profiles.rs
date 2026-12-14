@@ -516,6 +516,7 @@ pub(super) const DECIMALS: &[&str] = &[
     "PriceTo",
     "Qty",
     "QtyPcnt",
+    "Quantity",
     "RedPriceComp",
     "SubQty",
     "Threshold",

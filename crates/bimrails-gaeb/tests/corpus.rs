@@ -161,7 +161,15 @@ fn check_business(
     path: &std::path::Path,
     index: usize,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let branch;
+    let codes;
     let expected: &[&str] = match kind {
+        "branch" => {
+            branch =
+                fs::read_to_string(path.with_file_name("prices").join(format!("{index}.rules")))?;
+            codes = branch.lines().collect::<Vec<_>>();
+            &codes
+        }
         "free" => &["item.free-quantity", "item.free-split"],
         "components" => &["item.price-components"],
         "not-offered" => &["item.not-offered"],

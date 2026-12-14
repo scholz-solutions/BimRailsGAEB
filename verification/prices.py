@@ -54,11 +54,42 @@ def mutate(doc, kind):
         ET.SubElement(first, f"{{{ns}}}QtySplit")
 
 
+def branch_issues(doc, version, phase):
+    """Expected violations in dense test cases with unit operands set to one."""
+    tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
+    for item in tree.findall(".//{*}Itemlist/{*}Item"):
+        # GAEB 3.1 §2.8.2.8. In later X83 schemas the choice itself
+        # prevents combining the free quantity flag and a fixed quantity.
+        if (
+            phase == "83"
+            and item.findtext("{*}QtyTBD") == "Yes"
+            and item.find("{*}Qty") is not None
+        ):
+            yield "item.free-quantity"
+        if version == "3.1" or item.find("{*}UP") is None:
+            continue
+        # 3.2 §§4.6.3–4, 3.3/3.4 §§4.6.4–5. In this generated scenario
+        # six unit-valued components cannot sum to the unit price of one.
+        if phase == "84" and item.findtext("{*}NotOffered") == "Yes":
+            yield "item.not-offered"
+        if (
+            phase in {"80", "81", "82", "83", "84", "85", "86", "87"}
+            and item.find("{*}UPComp1") is not None
+        ):
+            assert item.findtext("{*}UP") == "1"
+            assert all(item.findtext("{*}UPComp" + str(n)) == "1" for n in range(1, 7))
+            yield "item.price-components"
+
+
 def references(root, rows):
     folder = root / "prices"
     folder.mkdir(exist_ok=True)
     total = 0
-    for index, (_, doc, _, phase, _, kind, _) in enumerate(rows):
+    for index, (_, doc, version, phase, _, kind, _) in enumerate(rows):
+        if kind == "branch":
+            (folder / f"{index}.rules").write_text(
+                "\n".join(branch_issues(doc, version, phase)), encoding="utf-8"
+            )
         if phase != "86" or kind != "foreign":
             continue
         tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
@@ -74,9 +105,16 @@ def references(root, rows):
 
 
 def check(doc, kind, phase, root, index):
-    if kind in EXPECTATIONS or kind in ("valid", "foreign"):
+    if kind in EXPECTATIONS or kind in ("branch", "valid", "foreign"):
+        expected = EXPECTATIONS.get(kind, [])
+        if kind == "branch":
+            expected = (
+                (root / "prices" / f"{index}.rules")
+                .read_text(encoding="utf-8")
+                .splitlines()
+            )
         issues = doc.check_rules()
-        assert [issue.code for issue in issues] == EXPECTATIONS.get(kind, []), (
+        assert [issue.code for issue in issues] == expected, (
             index,
             kind,
             issues,

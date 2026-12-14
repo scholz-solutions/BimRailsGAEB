@@ -21,8 +21,8 @@ outside Git. Use only a trusted schema bundle. The library does no downloading.
 - The generator walks the effective element, group, attribute and type
   declarations. It constructs small instances for every entry schema and
   phase, then alters namespace, header, date, version or DP. Combined mutations
-  require exact source positions for three errors in one document. This covers entry points.
-  Optional branches, all types and all facets are not yet covered.
+  require exact source positions for three errors in one document.
+  Separate branch cases cover optional declarations and alternatives.
 - Python xmlschema runs in lax mode solely to traverse the components because
   it rejects some GAEB restriction chains in strict mode. The independent
   JDK XSD 1.0 validator compiles the unmodified schemas, treats compilation
@@ -42,6 +42,30 @@ outside Git. Use only a trusted schema bundle. The library does no downloading.
 - The Rust integration test is invoked explicitly by the checker, after
   producing the independent verdicts. Normal offline cargo tests require
   no copyrighted inputs. No aggregate pass for K1–K16 is inferred.
+
+## Reachable declarations
+
+For each release and phase, `branches.py` follows a shortest path to each
+declaring type, including recursive edges, and combines paths when their
+choice constraints allow it. Other mandatory content is completed with
+terminating branches. The generator excludes particles with maxOccurs zero.
+It assigns optional attributes as well as required attributes.
+
+`reach.py` separately enumerates declarations from the effective content
+models. It then walks the serialized XML again with schema defaults disabled.
+A missing declaration fails the run. `coverage.tsv` compares the original
+minimal case with the additional branch suite for each archive and phase.
+A type is counted once per entry point even if used by several declarations.
+Direct types include anonymous types and the types of attributes. Adding rows
+counts a shared declaration again in each release and phase that uses it.
+
+The denominator is the set reachable from GAEB in that profile. A library
+also defines types for other phases. Named types outside the observed type
+and base-type chains are listed in the last column. Imported signature
+content and unconstrained wildcards are outside the GAEB traversal.
+Coverage of declarations does not establish coverage of all facet values,
+business rules or combinations. The independent validator must accept
+every branch document before either product API is checked.
 
 ## Rebuilding the identity table
 
@@ -79,7 +103,10 @@ element. The oracle selects decimal types excluding integer descendants,
 records the original character data and evaluates the number with Java
 BigDecimal. Both APIs check field order, count, name, lexical form and value.
 This also catches omitted fields. The projection in the reader disambiguates
-Length and Value using the declaring parent element.
+Length and Value using the declaring parent element. The generated list
+includes simple-content extensions such as tgCtlgAssignQuantity. The JDK
+probe uses both restriction and extension when checking decimal ancestry
+because the 3.1 OrderItem quantity has an anonymous extension type.
 
 After generating the cases, run cargo-mutants against the public Rust corpus
 test. Set GAEB_CASES to an absolute path because mutants run in temporary

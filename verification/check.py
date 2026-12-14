@@ -76,7 +76,14 @@ def oracle(root, cases):
             and (
                 kind in bids.EXPECTED
                 or kind
-                in {"valid", "hint", "components", "components-legacy", "not-offered"}
+                in {
+                    "branch",
+                    "valid",
+                    "hint",
+                    "components",
+                    "components-legacy",
+                    "not-offered",
+                }
             )
             != valid
         ):
@@ -99,7 +106,7 @@ def check_identity(doc, path, version, phase, family, kind):
     if (
         kind in prices.EXPECTATIONS
         or kind in bids.EXPECTED
-        or kind in ("valid", "foreign", "date", "hint", "invalid-id")
+        or kind in ("branch", "valid", "foreign", "date", "hint", "invalid-id")
     ):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
