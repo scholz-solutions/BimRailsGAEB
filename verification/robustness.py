@@ -26,7 +26,9 @@ def mutations(data, phase):
     if phase == "84":
         # XML Schema Part 2 §3.3.8, ID is an NCName. Put a second
         # attribute before ID to distinguish attribute location from tag.
-        assert b' ID="id1"' in data
+        tag = data.rindex(b"<", 0, data.index(b' ID="id1"'))
+        comment = b"<!--" + "ä€𐍈".encode() * rng.randrange(120, 240) + b"-->"
+        data = data[:tag] + comment + data[tag:]
         yield (
             "invalid-id",
             data.replace(b' ID="id1"', b' xmlns:a="urn:id" ID="bad id"', 1),

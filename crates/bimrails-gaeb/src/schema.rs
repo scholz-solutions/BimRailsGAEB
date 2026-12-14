@@ -63,7 +63,8 @@ impl Schema {
             .map(|e| {
                 let (line, column) = e
                     .instance_path()
-                    .and_then(|path| locations.as_ref()?.position(path))
+                    .and_then(|path| locations.as_ref()?.offset(path))
+                    .map(|offset| document.position(offset))
                     .or_else(|| e.location.as_ref().map(|l| (l.line, l.column)))
                     .unwrap_or((1, 1));
                 Diagnostic {

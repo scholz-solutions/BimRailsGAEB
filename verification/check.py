@@ -149,17 +149,12 @@ def check_locations(kind, data, errors, path):
         "multiple": ("Version", "Date", "DP"),
     }
     positions = {(e.line, e.column) for e in errors}
-    if kind == "utf8":
-        prefix = data.split(b"\xff", 1)[0].decode("utf-8")
+    if kind in {"utf8", "invalid-id"}:
+        token = b"\xff" if kind == "utf8" else b'ID="bad id"'
+        prefix = data[: data.index(token)].decode("utf-8")
         assert (
             prefix.count("\n") + 1,
             len(prefix.rsplit("\n", 1)[-1]) + 1,
-        ) in positions
-    if kind == "invalid-id":
-        prefix = data.split(b'ID="bad id"', 1)[0]
-        assert (
-            prefix.count(b"\n") + 1,
-            len(prefix.rsplit(b"\n", 1)[-1]) + 1,
         ) in positions
     for name in tags.get(kind, ()):
         token = f"<{name}>".encode()

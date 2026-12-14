@@ -30,7 +30,7 @@ impl<'a> Locations<'a> {
         }
     }
 
-    pub(super) fn position(&self, path: &InstancePath) -> Option<(usize, usize)> {
+    pub(super) fn offset(&self, path: &InstancePath) -> Option<usize> {
         let mut node = self.root;
         let mut offset = None;
         for step in path.steps() {
@@ -46,7 +46,45 @@ impl<'a> Locations<'a> {
                 offset = Some(attr.range().start);
             }
         }
-        let pos = node.document().text_pos_at(offset?);
-        Some((pos.row as usize, pos.col as usize))
+        offset
+    }
+}
+
+// Bound the scan per diagnostic even for compact XML without newlines.
+// UTF-8 continuation bytes do not start a new character column.
+const BLOCK: usize = 512;
+
+#[derive(Debug)]
+pub(super) struct Coordinates(Vec<(usize, usize)>);
+
+fn advance((mut line, mut column): (usize, usize), bytes: &[u8]) -> (usize, usize) {
+    for &byte in bytes {
+        match byte {
+            b'\n' => {
+                line += 1;
+                column = 1;
+            }
+            0x80..=0xbf => {}
+            _ => column += 1,
+        }
+    }
+    (line, column)
+}
+
+impl Coordinates {
+    pub fn new(bytes: &[u8]) -> Self {
+        let mut points = Vec::with_capacity(bytes.len() / BLOCK + 1);
+        let mut pos = (1, 1);
+        points.push(pos);
+        for block in bytes.as_chunks::<BLOCK>().0 {
+            pos = advance(pos, block);
+            points.push(pos);
+        }
+        Self(points)
+    }
+
+    pub fn position(&self, bytes: &[u8], offset: usize) -> (usize, usize) {
+        let index = offset / BLOCK;
+        advance(self.0[index], &bytes[index * BLOCK..offset])
     }
 }

@@ -1,10 +1,11 @@
+use crate::location::Coordinates;
 use crate::{
     Decimal, Diagnostic, Profile,
     profiles::{PROFILES, decimal_name},
     rules::ObservedItem,
 };
 use roxmltree::{Document as Xml, Node};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// A decimal occurrence in a translated document, in source order.
 #[derive(Debug, Clone)]
@@ -24,6 +25,7 @@ pub struct Field {
 struct Projection {
     bid: Option<Result<crate::award::Award, Diagnostic>>,
     other: Vec<ObservedItem>,
+    coordinates: OnceLock<Coordinates>,
 }
 
 impl Projection {
@@ -37,7 +39,11 @@ impl Projection {
                 .map(|node| observe(node, profile.namespace))
                 .collect()
         };
-        Self { bid, other }
+        Self {
+            bid,
+            other,
+            coordinates: OnceLock::new(),
+        }
     }
 
     fn items(&self) -> impl Iterator<Item = &ObservedItem> {
@@ -108,14 +114,15 @@ impl Document {
         Arc::clone(&self.bytes)
     }
 
+    pub(super) fn position(&self, offset: usize) -> (usize, usize) {
+        self.content
+            .coordinates
+            .get_or_init(|| Coordinates::new(&self.bytes))
+            .position(&self.bytes, offset)
+    }
+
     fn at(&self, offset: usize, code: &'static str, message: String) -> Diagnostic {
-        let prefix = &self.bytes[..offset];
-        let line = prefix.split(|b| *b == b'\n').count();
-        let column = prefix
-            .rsplit(|b| *b == b'\n')
-            .next()
-            .and_then(|s| std::str::from_utf8(s).ok())
-            .map_or(1, |s| s.chars().count() + 1);
+        let (line, column) = self.position(offset);
         Diagnostic {
             code,
             message,
