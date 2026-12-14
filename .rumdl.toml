@@ -1,0 +1,5 @@
+[global]
+exclude = ["target", ".venv"]
+
+[MD013]
+enabled = false

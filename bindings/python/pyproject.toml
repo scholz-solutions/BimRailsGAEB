@@ -1,0 +1,59 @@
+[project]
+name = "bimrails-gaeb"
+description = "Python bindings for the bimrails-gaeb Rust library"
+requires-python = ">=3.11"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Rust",
+  "Typing :: Typed",
+]
+dynamic = ["version"]
+
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+module-name = "bimrails_gaeb._core"
+python-source = "python"
+
+[tool.pytest]
+addopts = ["-ra"]
+minversion = "9.0"
+strict = true
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+extend-select = [
+  "ANN",
+  "C90",
+  "D",
+  "N",
+  "PLR09",
+  "PT",
+  "PTH",
+  "TRY",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "src/**/*.rs" },
+  { file = "../../Cargo.toml" },
+  { file = "../../Cargo.lock" },
+  { file = "../../crates/**/*.rs" },
+  { file = "../../crates/**/Cargo.toml" },
+]

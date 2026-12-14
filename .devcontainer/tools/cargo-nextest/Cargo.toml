@@ -1,0 +1,13 @@
+[package]
+name = "pin-cargo-nextest"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+cargo-nextest = "=0.9.152"
+
+[workspace]

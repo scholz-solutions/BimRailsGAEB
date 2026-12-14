@@ -1,0 +1,11 @@
+excessive-nesting-threshold = 5
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 6
+cognitive-complexity-threshold = 15
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-methods = [
+  { path = "std::process::exit", reason = "return an error instead of exiting the process" },
+]

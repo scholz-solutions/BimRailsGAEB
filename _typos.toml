@@ -1,0 +1,5 @@
+[files]
+extend-exclude = ["*.lock", "target/", ".venv/"]
+
+[default.extend-words]
+gaeb = "gaeb"

@@ -1,0 +1,7 @@
+toml-version = "v1.0.0"
+
+[files]
+exclude = ["target/**", ".venv/**", "**/uv.lock", "**/Cargo.lock"]
+
+[format.rules]
+indent-width = 2

@@ -1,0 +1,38 @@
+[project]
+name = "bimrails-gaeb-workspace"
+version = "0"
+requires-python = ">=3.11"
+
+[dependency-groups]
+dev = [
+  "bimrails-gaeb",
+  "import-linter>=2.17",
+  "maturin>=1.16,<2",
+  "pytest>=9.2",
+  "ty>=1.4.0",
+]
+
+[tool.complexipy]
+paths = ["bindings/python/python", "bindings/python/tests"]
+max-complexity-allowed = 15
+
+[tool.importlinter]
+root_package = "bimrails_gaeb"
+
+[[tool.importlinter.contracts]]
+name = "Private modules (e.g. _core) are only imported by their parent package"
+type = "private_modules"
+
+[[tool.importlinter.contracts]]
+name = "Sibling subpackages do not import each other in cycles"
+type = "acyclic_siblings"
+ancestors = ["bimrails_gaeb"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+bimrails-gaeb = { workspace = true }
+
+[tool.uv.workspace]
+members = ["bindings/python"]

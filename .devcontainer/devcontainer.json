@@ -1,0 +1,61 @@
+{
+	"name": "BimRailsGAEB",
+
+	"build": {
+		"dockerfile": "Dockerfile"
+	},
+
+	"features": {
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
+
+	"containerEnv": {
+		// uv cache and the bind-mounted workspace are on different filesystems.
+		"UV_LINK_MODE": "copy",
+		"UV_PYTHON_PREFERENCE": "only-managed"
+	},
+
+	"postCreateCommand": "rustup toolchain install && uv sync && prek install",
+
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"-tamasfe.even-better-toml",
+				"fill-labs.dependi",
+				"ms-python.python",
+				"charliermarsh.ruff",
+				"astral-sh.ty",
+				"tombi-toml.tombi",
+				"rvben.rumdl",
+				"tekumara.typos-vscode",
+				"nefrob.vscode-just-syntax",
+				"editorconfig.editorconfig"
+			],
+			"settings": {
+				"editor.formatOnSave": true,
+
+				"[rust]": {
+					"editor.defaultFormatter": "rust-lang.rust-analyzer"
+				},
+				"rust-analyzer.check.command": "clippy",
+
+				"[python]": {
+					"editor.defaultFormatter": "charliermarsh.ruff",
+					"editor.codeActionsOnSave": {
+						"source.fixAll.ruff": "explicit",
+						"source.organizeImports.ruff": "explicit"
+					}
+				},
+				"python.testing.pytestEnabled": true,
+				"python.testing.pytestArgs": ["bindings/python"],
+
+				"[toml]": {
+					"editor.defaultFormatter": "tombi-toml.tombi"
+				},
+				"[markdown]": {
+					"editor.defaultFormatter": "rvben.rumdl"
+				}
+			}
+		}
+	}
+}

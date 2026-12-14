@@ -1,0 +1,10 @@
+/target/
+.venv/
+__pycache__/
+*.so
+.pytest_cache/
+.ruff_cache/
+*.pyd
+lcov.info
+/dist/
+/.devcontainer/tools/*/Cargo.lock

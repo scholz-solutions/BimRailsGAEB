@@ -1,0 +1,53 @@
+# BimRailsGAEB
+
+Rust library for GAEB data with Python bindings (PyO3 + maturin).
+
+| Path | Content |
+| --- | --- |
+| `crates/bimrails-gaeb` | Rust core library |
+| `bindings/python` | Python package `bimrails_gaeb` (native module `_core`) |
+
+## Development setup
+
+Open the repository in the dev container (VS Code: *Reopen in Container*).
+The container provides the pinned Rust toolchain, uv, prek, just and the
+Rust CLI tools; `postCreateCommand` runs `uv sync` and installs the Git hooks.
+
+Outside the container you need [rustup](https://rustup.rs),
+[uv](https://docs.astral.sh/uv/) and the tools from
+[.devcontainer/requirements-tools.txt](.devcontainer/requirements-tools.txt),
+then:
+
+```bash
+uv tool install prek==0.6.1 && uv tool install rust-just==1.59.0
+uv sync      # Python env with pytest, ty, maturin; builds the extension
+just hooks   # install the Git hooks
+```
+
+## Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `just` | List all recipes |
+| `just dev` | Rebuild the Python extension after Rust changes |
+| `just fmt` | Format Rust, Python, TOML and Markdown |
+| `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
+| `just test` | nextest, Rust doctests and pytest |
+| `just check` | Everything CI runs (lint, test, deny, shear) |
+
+## CI
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs only what a change
+needs:
+
+- **prek hooks** run on the changed files of a pull request; each hook selects
+  its files by type (for example rumdl only for Markdown).
+- **Rust**, **Python** (3.11 and 3.14) and **Dependencies** (cargo-deny,
+  cargo-shear) run only when their paths change. Pushes to `main`, the merge
+  queue and manual runs execute everything. New advisories for existing
+  dependencies are reported by Dependabot alerts.
+- **CI OK** is the only check to mark as required: it passes when every job
+  passed or was skipped.
+
+Tool versions come from the dev container pins, so `just check` runs the same
+checks locally. Actions are pinned to commit SHAs and updated by Dependabot.
