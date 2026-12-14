@@ -61,6 +61,8 @@ name = "bimrails-gaeb"
 version = "0.1.0"
 dependencies = [
  "bigdecimal",
+ "quick-xml",
+ "regex",
  "roxmltree 0.21.3",
  "xsd-schema",
 ]

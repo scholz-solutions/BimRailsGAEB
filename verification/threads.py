@@ -49,7 +49,10 @@ def check(rows):
         progress(lambda: gaeb.Document(data))
         progress(lambda: schema.validate(doc))
         progress(doc.check_rules)
+        progress(lambda: doc.convert("3.4"))
         progress(lambda: doc.compare_bids([bid]))
     finally:
         sys.setswitchinterval(interval)
-    print("Python thread progressed during read, validation, rule checks and pricing")
+    print(
+        "Python thread progressed during read, validation, rule checks, conversion and pricing"
+    )

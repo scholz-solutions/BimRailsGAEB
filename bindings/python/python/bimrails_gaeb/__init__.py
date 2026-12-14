@@ -2,10 +2,12 @@
 
 from bimrails_gaeb._core import (
     BidRow,
+    Conversion,
     Diagnostic,
     Document,
     Field,
     LineAmounts,
+    Loss,
     Offer,
     Schema,
     bid_subtotal,
@@ -15,10 +17,12 @@ from bimrails_gaeb._core import (
 
 __all__ = [
     "BidRow",
+    "Conversion",
     "Diagnostic",
     "Document",
     "Field",
     "LineAmounts",
+    "Loss",
     "Offer",
     "Schema",
     "bid_subtotal",

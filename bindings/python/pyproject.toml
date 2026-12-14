@@ -56,5 +56,6 @@ cache-keys = [
   { file = "../../Cargo.toml" },
   { file = "../../Cargo.lock" },
   { file = "../../crates/**/*.rs" },
+  { file = "../../crates/**/*.tsv" },
   { file = "../../crates/**/Cargo.toml" },
 ]

@@ -1,5 +1,6 @@
 //! `CPython` bindings. Domain operations run without the GIL.
 mod bids;
+mod conversion;
 mod pricing;
 use bimrails_gaeb as gaeb;
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
@@ -50,6 +51,19 @@ impl Document {
     /// Return the immutable serialized document.
     fn to_bytes(&self, py: Python<'_>) -> Py<PyBytes> {
         self.1.clone_ref(py)
+    }
+
+    fn convert(&self, py: Python<'_>, version: &str) -> PyResult<conversion::Conversion> {
+        conversion::wrap(py, py.detach(|| self.0.convert(version)))
+    }
+
+    fn convert_release(
+        &self,
+        py: Python<'_>,
+        version: &str,
+        release: &str,
+    ) -> PyResult<conversion::Conversion> {
+        conversion::wrap(py, py.detach(|| self.0.convert_release(version, release)))
     }
 
     #[getter]
@@ -134,6 +148,11 @@ impl Document {
     }
 }
 impl Document {
+    fn from_core(py: Python<'_>, core: gaeb::Document) -> Self {
+        let data = PyBytes::new(py, core.as_bytes()).unbind();
+        Self(core, data)
+    }
+
     fn profile(&self) -> PyResult<gaeb::Profile> {
         self.0.profile().ok_or_else(|| {
             PyValueError::new_err(
@@ -182,6 +201,8 @@ impl Schema {
 mod _core {
     #[pymodule_export]
     use super::bids::{BidRow, Offer, bid_subtotal};
+    #[pymodule_export]
+    use super::conversion::{Conversion, Loss};
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]

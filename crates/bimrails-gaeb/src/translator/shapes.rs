@@ -1,0 +1,133 @@
+use crate::{Profile, profiles::PROFILES};
+use regex::Regex;
+use std::sync::LazyLock;
+
+#[derive(Clone, Copy)]
+pub(super) struct Edition {
+    pub profile: Profile,
+    pub date: &'static str,
+    pub root: Shape,
+}
+
+impl Edition {
+    pub fn find(version: &str, phase: &str, date: Option<&str>) -> Option<Self> {
+        let profile = *PROFILES
+            .iter()
+            .find(|p| p.version == version && p.phase == phase)?;
+        DATA.lines()
+            .take_while(|line| !line.is_empty())
+            .filter_map(|line| {
+                let mut fields = line.split('\t');
+                if fields.next()? != version || fields.next()? != phase {
+                    return None;
+                }
+                let release = fields.next()?;
+                if date.is_some_and(|d| d != release) {
+                    return None;
+                }
+                Some(Self {
+                    profile,
+                    date: release,
+                    root: Shape(fields.next()?.parse().ok()?),
+                })
+            })
+            .max_by_key(|e| e.date)
+    }
+}
+
+const DATA: &str = include_str!("shapes.tsv");
+
+#[derive(Clone, Copy)]
+pub(super) struct Shape(usize);
+
+struct Member {
+    name: &'static str,
+    required: bool,
+    kind: Shape,
+}
+
+#[derive(Default)]
+struct Definition {
+    members: Vec<Member>,
+    choices: Vec<&'static str>,
+    enumeration: Option<&'static str>,
+    pattern: Option<Regex>,
+    decimal: bool,
+}
+
+impl Definition {
+    fn read(line: &'static str) -> Self {
+        let mut def = Self::default();
+        for field in line.split('\t').skip(1) {
+            let Some((name, kind)) = field.rsplit_once('=') else {
+                continue;
+            };
+            if let Some(alternatives) = name.strip_prefix('?') {
+                def.choices.push(alternatives.trim_end_matches('!'));
+            } else if let Some(values) = name.strip_prefix("#enum:") {
+                def.enumeration = Some(values);
+            } else if let Some(pattern) = name.strip_prefix("#pattern:") {
+                def.pattern = Regex::new(&format!(r"\A(?:{pattern})\z")).ok();
+            } else if name == "#decimal" {
+                def.decimal = true;
+            } else if let Ok(index) = kind.parse() {
+                def.members.push(Member {
+                    name: name.trim_end_matches('!'),
+                    required: name.ends_with('!'),
+                    kind: Shape(index),
+                });
+            }
+        }
+        def
+    }
+
+    fn accepts(&self, value: &str) -> bool {
+        (!self.decimal || crate::Decimal::parse(value).is_some())
+            && self
+                .enumeration
+                .is_none_or(|e| e.split('|').any(|v| v == value))
+            && self.pattern.as_ref().is_none_or(|p| p.is_match(value))
+    }
+}
+
+static SHAPES: LazyLock<Vec<Definition>> = LazyLock::new(|| {
+    DATA.lines()
+        .skip_while(|line| !line.is_empty())
+        .skip(1)
+        .map(Definition::read)
+        .collect()
+});
+
+impl Shape {
+    pub fn child(self, name: &str) -> Option<Shape> {
+        SHAPES
+            .get(self.0)?
+            .members
+            .iter()
+            .find(|member| member.name == name)
+            .map(|member| member.kind)
+    }
+
+    pub fn required(self) -> impl Iterator<Item = &'static str> {
+        SHAPES.get(self.0).into_iter().flat_map(|def| {
+            def.members
+                .iter()
+                .filter(|m| m.required)
+                .map(|m| m.name)
+                .chain(def.choices.iter().copied())
+        })
+    }
+
+    pub fn incompatible(self, old: Self, value: impl FnOnce() -> Option<String>) -> bool {
+        if self.0 == old.0 {
+            return false;
+        }
+        let (Some(new), Some(source)) = (SHAPES.get(self.0), SHAPES.get(old.0)) else {
+            return false;
+        };
+        if !new.decimal && new.enumeration.is_none() && new.pattern.is_none() {
+            return false;
+        }
+        value().is_some_and(|s| !new.accepts(&s) && source.accepts(&s))
+    }
+}

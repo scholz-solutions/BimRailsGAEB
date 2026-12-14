@@ -1,0 +1,996 @@
+3.1	81	2007-06	819
+3.1	81	2009-12	749
+3.1	82	2007-06	819
+3.1	82	2009-12	749
+3.1	83	2007-06	819
+3.1	83	2009-12	749
+3.1	84	2007-06	861
+3.1	84	2009-12	800
+3.1	85	2007-06	819
+3.1	85	2009-12	749
+3.1	86	2007-06	819
+3.1	86	2009-12	749
+3.1	87	2009-12	749
+3.1	88	2007-06	819
+3.1	93	2007-06	862
+3.1	94	2007-06	862
+3.1	96	2007-06	862
+3.1	97	2007-06	862
+3.2	31	2013-10	681
+3.2	52	2013-10	668
+3.2	80	2013-10	532
+3.2	81	2013-10	579
+3.2	82	2013-10	589
+3.2	83	2013-10	591
+3.2	83Z	2014-03	702
+3.2	84	2013-10	606
+3.2	84Z	2014-03	726
+3.2	85	2013-10	623
+3.2	86	2013-10	637
+3.2	86ZE	2014-03	729
+3.2	86ZR	2014-03	731
+3.2	87	2013-10	651
+3.2	89	2013-10	688
+3.2	93	2013-10	658
+3.2	94	2013-10	658
+3.2	96	2013-10	658
+3.2	97	2013-10	658
+3.3	31	2021-05	529
+3.3	31	2023-01	325
+3.3	50.1	2021-05	267
+3.3	50.2	2021-05	300
+3.3	51.1	2021-05	308
+3.3	51.2	2021-05	316
+3.3	52	2021-05	322
+3.3	80	2021-05	1
+3.3	81	2021-05	138
+3.3	82	2021-05	151
+3.3	83	2021-05	154
+3.3	83Z	2021-05	365
+3.3	84	2021-05	171
+3.3	84Z	2021-05	397
+3.3	85	2021-05	200
+3.3	86	2021-05	215
+3.3	86ZE	2021-05	413
+3.3	86ZR	2021-05	429
+3.3	87	2021-05	230
+3.3	89	2021-05	354
+3.3	89B	2021-05	337
+3.3	93	2021-05	239
+3.3	94	2021-05	239
+3.3	96	2021-05	239
+3.3	97	2021-05	239
+3.4	31	2026-09	876
+3.4	50.1	2026-09	828
+3.4	50.2	2026-09	843
+3.4	51.1	2026-09	848
+3.4	51.2	2026-09	854
+3.4	52	2026-09	859
+3.4	80	2026-09	443
+3.4	81	2026-09	470
+3.4	82	2026-09	480
+3.4	83	2026-09	482
+3.4	83Z	2026-09	890
+3.4	84	2026-09	491
+3.4	84Z	2026-09	897
+3.4	85	2026-09	503
+3.4	86	2026-09	511
+3.4	86ZE	2026-09	900
+3.4	86ZR	2026-09	902
+3.4	87	2026-09	522
+3.4	89	2026-09	887
+3.4	89B	2026-09	878
+3.4	93	2026-09	744
+3.4	94	2026-09	744
+3.4	96	2026-09	744
+3.4	97	2026-09	744
+
+0
+1	GAEBInfo!=2	PrjInfo=3	Award!=4	AddText=5
+2	Version!=6	VersDate!=0	Date!=0	Time=0	ProgSystem=0	ProgName=0	Certific=7
+3	NamePrj=0	PrjID=0	LblPrj=0	Descrip=8	Cur=0	CurLbl=0	BidCommPerm=9	AlterBidPerm=10	AddText=5	UPFracDig=11	CtlgAssign=12
+4	DP!=13	AwardInfo=14	OWN=15	Requester=16	CTR=17	CnstSite=18	NotifSite=19	AddText=5	BoQ=20	WgChange=21
+5	OutlineAddText=22	DetailAddText!=8
+6	#enum:3.3=0
+7	#enum:Available=0
+8	@style=0	@textWidth=0	p=23	div=24	span=25	ul=26	ol=27	table=28	br=0	page=0	Image=29
+9	#enum:Yes|No=0
+10	#enum:Yes=0
+11	#decimal=0
+12	CtlgID!=0	CtlgCode!=0	Quantity=30
+13	#enum:80=0
+14	BoQID=0	Cat=31	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	CashDiscount=36	CtlgAssign=12
+15	Address=37	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=5
+16	Address=37	RequestIDNo=0	RequestName=0	AddText=5
+17	Address=37	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+18	Address=37	CnstSiteIDNo=0	CnstSiteName=0	AddText=5
+19	Address=37	NotifSiteIDNo=0	NotifSiteName=0	AddText=5
+20	@ID!=43	BoQInfo!=44	BoQBody!=45	LotGrp=46
+21	?RefBoQ|RefLotNo|RefLotGrNo|RefItem!=0	LblRefWage!=0	RedPriceComp=11	RefBoQ=47	RefLotNo=47	RefLotGrNo=47	RefItem=47	WgChangeRate=11
+22	@style=0	@textWidth=0	p=24	div=24	span=25	br=0
+23	@class=0	@style=0	span=25	br=0	image=29
+24	@class=0	@style=0	span=25	br=0
+25	@class=0	@style=0
+26	@class=0	@style=0	li!=48
+27	@class=0	@style=0	@start=0	li!=48
+28	@class=0	@style=0	@align=49	@border=11	@cellpadding=0	@frame=50	@height=0	@width=0	@org=51	tr!=52
+29	@align=53	@border=11	@hspace=0	@vspace=0	@width=0	@Type!=54	@Name=0	@Encoding=55
+30	@Type=56	#decimal=0
+31	#enum:OpenProc|ClosedProc|NegProc|OpenCall|SelectCall|NegCont|IntNATO|SelectCallPostOpen|NegProcOpen|CompetDialog|InnovationPartnership=0
+32	#enum:Maint|MastAgree|MastMaintAgree=0
+33	#enum:Years|Months=0
+34	CONo!=11	COPhase=57	COStatus=58	COInit=59	COReas=8	RefBoQCOInfo=0	CODate=0
+35	MaintType!=60	ProcessType!=61	ContrTransDate=0	ContrTransTime=0	ContrLaw=62	Deadline=63
+36	?CashDiscDays|CashDiscDate!=0	CashDiscDays=64	CashDiscDate=0	DiscountPcnt!=11
+37	Name1!=0	Name2=0	Name3=0	Name4=0	Street!=0	PCode!=0	City!=0	Country=0	ILN=0	CtlgAssign=12	Contact=0	Phone=0	Fax=0	Email=0	VATID=0	Bank=65
+38	#enum:EEA|Other=0
+39	#enum:Crafts|Industry|Dealer|UtilityComp|Other=0
+40	#enum:DisplPers|Refugee|Persecutee|WrkShopForDis|WrkShopForBli|Other=0
+41	#enum:InHouseWrk|DespInHouseCap|LackOfInHouseCap=0
+42	InsAsName!=0	InsAsDate!=0	InsAsNo!=0
+43	#pattern:[\i-[:]][\c-[:]]*=0
+44	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	CostType=73	QtyDetermInfo=74
+45	Remark=75	PerfDescr=76	BoQCtgy=77	Itemlist=78
+46	@ID!=43	LotGrNo!=0	RefLotNo=47	Totals=71	CtlgAssign=12
+47	@IDRef!=43
+48	@class=0	@style=0	p=23	div=24	span=25	br=0	ul=26	ol=27
+49	#enum:left|center|right=0
+50	#enum:box|hsides|void|vsides=0
+51	#enum:TAB=0
+52	@class=0	@style=0	@align=53	@valign=79	th=80	td=81
+53	#enum:left|center|right|justify=0
+54	#enum:image/jpeg|image/gif|image/png=0
+55	#enum:base64=0
+56	#enum:Absolut|Pct=0
+57	#enum:CallChangOrder|SupplBid|SupplAgree=0
+58	#enum:Recog|Filed|Offered|Withdrawn|Rejected|ObjToRecj|FormAckn|Approved=0
+59	#enum:Owner|Contractor=0
+60	#enum:Maint|Repair|Modern|Warr|Cancelorder=0
+61	#enum:StandCon|InsurClaim|InvoicToTen|FinApartInsp|ThirdPartyBill=0
+62	#enum:OwnForOwn|OwnForThi|ThiForThi=0
+63	#enum:Imm|Rush|AsArr=0
+64	@TypeOfDays=82	@Days=11
+65	LblBank!=0	BRNo!=0	AcctNo!=0	BIC=0	IBAN=83
+66	CPVNo!=0	CPVText!=0
+67	#enum:AllTxt|OutTxt|DetailTxt=0
+68	Type!=84	LblBoQBkdn=0	Length!=11	Num!=9	Alignment=85
+69	#enum:0|2|3|4|5|6=0
+70	@Type!=86
+71	Total!=11	DiscountPcnt=11	DiscountAmt=11	TotAfterDisc=11	TotalLSUM=11	VAT=11	TotalNet=11	TotalNetUpComp=87	VATPart=88	VATAmount=11	TotalGross=11
+72	CtlgID!=0	CtlgType!=0	CtlgName!=0	CtlgAssignType=89
+73	@Key!=0	CostDescription=24	CostTypeUnit=0	Markup=11
+74	@ID=0	MethodDescription!=90	OrdDescr=0	ProjDescr=0	ServiceProvisionStartDate=0	ServiceProvisionEndDate=0	Creator=37	Profiler=37	CtlgAssign=12
+75	@ID!=43	Description!=91	CONo=11	AlterBidStatus=92	CtlgAssign=12
+76	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=93	CONo=11	AlterBidStatus=92	CtlgAssign=12
+77	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=45	Totals=71	AlterBidStatus=92
+78	Remark=75	PerfDescr=76	Item=96	MarkupItem=97
+79	#enum:bottom|middle|top=0
+80	@class=0	@style=0	@align=53	@valign=79	p=23	div=24	span=25	br=0	table=28	ul=26	ol=27
+81	@class=0	@style=0	@align=53	@colspan=11	@rowspan=11	@valign=79	p=23	div=24	span=25	br=0	table=28	ol=27	ul=26
+82	#enum:work days|week days|calendar days=0
+83	#pattern:[a-zA-Z0-9]*=0
+84	#enum:Lot|BoQLevel|Item|Index=0
+85	#enum:left|right=0
+86	#enum:Wages|Materials|Plant|Miscellaneous|Unknown=0
+87	UpComp1=11	UpComp2=11	UpComp3=11	UpComp4=11	UpComp5=11	UpComp6=11
+88	@VATPcnt=11	TotalNetPart!=11	VATAmount!=11
+89	#enum:Unique|Multi|Percentaged|Absolute|PctAbs=0
+90	#enum:REB23003-1979|REB23003-2009=0
+91	@ID=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=100	OutlineText=101	SubmissionComment=22
+92	#enum:Identical|N/A|Modified|New=0
+93	@ID=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=100	OutlineText=101	SubmissionComment=22	CtlgAssign=12
+94	#pattern:(_|[0-9]|[A-Z]|[a-z]){1,14}=0
+95	#enum:AltAccept|BasReject=0
+96	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	BillQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=91	BidComm=22	SumDescr=10	SubDescr=109	Product=110	AlterBidStatus=92	CostApproach=111	QtyDeterm=112
+97	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=91	CtlgAssign=12	AlterBidStatus=92
+98	STLBBauCtlg!=115	STLBBauID=116
+99	@Type=117	#pattern:[0-9]{0,17}=0
+100	ComplTSA=9	ComplTSB=9	DetailTxt!=118	OutlineText=101
+101	OutlTSA=9	OutlTxt!=119
+102	#pattern:(_|[0-9]|[A-Z]|[a-z]){1,1}=0
+103	#enum:WithoutTotal|WithTotal=0
+104	#enum:Ref|Rep=0
+105	#enum:BaseUseItem|ExtUseItem|RentUseItem=0
+106	#enum:minute|hour|day|week|month=0
+107	?QtyPcnt|Qty!=0	QtyPcnt=11	Qty=11	CtlgAssign=12
+108	#enum:scope|to|approx|lump=0
+109	SubDNo!=11	Description!=91	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	CtlgAssign=12
+110	Address=37	AddText=5	Article!=120
+111	@Key!=0	CostApproachQty!=11	CostApproachQU=0	Performance=11	Value!=11
+112	Qty=11	QDetermItem=121
+113	#enum:IdentAsMark|AllInCat|ListInSubQty=0
+114	RefItem!=47	SubQty=11
+115	CtlgName!=0	VersDate=0	WCtg=0	Group!=11	CostGrp=0
+116	ArtChrIdent!=11	ArtChIdx=11	ChVIdent=11	OutlTextPart=10
+117	#enum:STLB-BauZ|StLB|StLK=0
+118	@style=0	Style=122	Text=123	TextComplement=124	attachment=0
+119	@style=0	Style=122	TextOutlTxt=22	TextComplement=124
+120	Brand=0	ArtNo=0	Qty=11	QU=0	ArtOutline=22	AddText=5
+121	QTakeoff!=125	CtlgAssign=12
+122	@type=126
+123	@style=0	@textWidth=0	p=127	div=128	span=25	ul=129	ol=130	table=131	br=0	page=0	Image=29	TextComplement=124
+124	@ID=0	@MarkLbl!=11	@Kind!=132	@Empty=10	@ArtChrIdent=11	ComplCaption=22	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=22	ComplTail=22	CtlgAssign=12
+125	@Row!=134
+126	#enum:text/css=0
+127	@class=0	@style=0	span=25	br=0	image=29	TextComplement=124
+128	@class=0	@style=0	span=25	br=0	TextComplement=124
+129	@class=0	@style=0	li!=135
+130	@class=0	@style=0	@start=0	li!=135
+131	@class=0	@style=0	@align=49	@border=11	@cellpadding=0	@frame=50	@height=0	@width=0	@org=51	tr!=136
+132	#enum:Bidder|Owner=0
+133	@Value=11
+134	#pattern: {2,2} {9,9}.{69,69}=0
+135	@class=0	@style=0	p=127	div=128	span=25	br=0	ul=129	ol=130	TextComplement=124
+136	@class=0	@style=0	@align=53	@valign=79	th=80	td=137
+137	@class=0	@style=0	@align=53	@colspan=11	@rowspan=11	@valign=79	p=127	div=128	span=25	br=0	table=131	ol=130	ul=129	TextComplement=124
+138	GAEBInfo!=2	PrjInfo=3	Award!=139	AddText=5
+139	DP!=140	AwardInfo=141	IndivAgrInfo=142	OWN=15	Requester=16	CTR=17	CnstSite=18	NotifSite=19	AddText=5	BoQ=143	WgChange=21
+140	#enum:81=0
+141	BoQID=0	Cat=31	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=144	CashDiscount=36	CtlgAssign=12
+142	InfoPerson=0	AttestPerson=0	CnstSiteLoc=22
+143	@ID!=43	BoQInfo!=145	BoQBody!=146	LotGrp=46
+144	BidUpDown=10	MastAgrLbl=22	MastAgrNo=0	Descrip=8	MastAgrBeg=0	MastAgrDur=11	MastAgrEnd=0	MastAgrDate=0	MastAgrVers=0	TotContrVal=11	MinContrVal=11	MinContrAwd=11	MaxContrVal=11	ContrValCode=147	AwardAgencyAdr=37	CostResponsible=22
+145	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	QtyDetermInfo=74
+146	Remark=75	PerfDescr=76	BoQCtgy=148	Itemlist=149
+147	Percent!=11	Number!=11
+148	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=146	Totals=71	AlterBidStatus=92
+149	Remark=75	PerfDescr=76	Item=150	MarkupItem=97
+150	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	BillQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=91	BidComm=22	SumDescr=10	SubDescr=109	Product=110	AlterBidStatus=92	QtyDeterm=112
+151	GAEBInfo!=2	PrjInfo=3	Award!=152	AddText=5
+152	DP!=153	AwardInfo=141	IndivAgrInfo=142	OWN=15	Requester=16	CTR=17	CnstSite=18	NotifSite=19	AddText=5	BoQ=143	WgChange=21
+153	#enum:82=0
+154	GAEBInfo!=2	PrjInfo=3	Award!=155	AddText=5
+155	DP!=156	AwardInfo=157	OWN=15	Requester=16	CnstSite=18	NotifSite=19	AddText=5	BoQ=158	WgChange=21
+156	#enum:83=0
+157	BoQID=0	Cat=31	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=144	CtlgAssign=12
+158	@ID!=43	BoQInfo!=159	BoQBody!=160	LotGrp=161
+159	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Ctlg=72	QtyDetermInfo=74
+160	Remark=162	PerfDescr=163	BoQCtgy=164	Itemlist=165
+161	@ID!=43	LotGrNo!=0	RefLotNo!=47	CtlgAssign=12
+162	@ID!=43	Description!=166	CONo=11	CtlgAssign=12
+163	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=167	CONo=11	CtlgAssign=12
+164	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	NotApplBoQ=9	CtlgAssign=12	BoQBody=160
+165	Remark=162	PerfDescr=163	Item=168	MarkupItem=169
+166	@ID=0	?CompleteText|OutlineText!=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=100	OutlineText=101
+167	@ID=0	?CompleteText|OutlineText!=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=100	OutlineText=101	CtlgAssign=12
+168	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	QU!=0	CtlgAssign=12	VAT=11	Description=166	SumDescr=10	SubDescr=170	Product=110	QtyDeterm=112
+169	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	Description!=166	CtlgAssign=12
+170	SubDNo!=11	Description!=166	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	CtlgAssign=12
+171	GAEBInfo!=2	PrjInfo=172	Award!=173
+172	NamePrj!=0	PrjID=0	LblPrj=0
+173	DP!=174	AwardInfo=175	CTR!=176	BoQ!=177	WgChange=21
+174	#enum:84|84Z=0
+175	BoQID=0	Cur=0	CurLbl=0	BidDate=0	CashDiscount=36
+176	Address!=37	DPNo=0	AwardNo=0	AcctsPayNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+177	@ID!=43	BoQInfo!=178	BoQBody!=179	LotGrp=180
+178	Name!=0	BoQBkdn!=68	Totals=71	QtyDetermInfo=74
+179	Remark=181	PerfDescr=182	BoQCtgy=183	Itemlist=184
+180	@ID!=43	LotGrNo!=0	Totals!=71
+181	@ID!=43	Description=185
+182	@ID!=43	PerfNo!=11	Description=185
+183	@ID!=43	@RNoPart!=94	BoQBody=179	Totals!=71
+184	Remark=181	PerfDescr=182	Item=186	MarkupItem=187
+185	@ID=0	?CompleteText!=0	CompleteText=188
+186	@ID!=43	@RNoPart!=94	@RNoIndex=102	NotOffered=10	Qty=11	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=185	BidComm=22	SubDescr=189	Product=110	QtyDeterm=112
+187	@ID!=43	@RNoPart!=94	@RNoIndex=102	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description=185
+188	DetailTxt!=190
+189	SubDNo!=11	Description=185	Qty=11	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+190	@style=0	Style=122	Text=191	TextComplement=192
+191	@style=0	@textWidth=0	p=193	div=193	ul=194	ol=195	table=196	TextComplement=192
+192	@ID=0	@MarkLbl!=11	@Kind!=132	@Empty=10	@ArtChrIdent=11	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=22
+193	@class=0	@style=0	TextComplement=192
+194	@class=0	@style=0	li!=197
+195	@class=0	@style=0	@start=0	li!=197
+196	@class=0	@style=0	@align=49	@border=11	@cellpadding=0	@frame=50	@height=0	@width=0	@org=51	tr!=198
+197	@class=0	@style=0	p=193	div=193	ul=194	ol=195	TextComplement=192
+198	@class=0	@style=0	@align=53	@valign=79	td=199
+199	@class=0	@style=0	@align=53	@colspan=11	@rowspan=11	@valign=79	p=193	div=193	table=196	ol=195	ul=194	TextComplement=192
+200	GAEBInfo!=2	PrjInfo=201	Award!=202	AddText=5
+201	NamePrj=0	PrjID=0	LblPrj=0	Descrip=8	Cur=0	CurLbl=0	BidCommPerm=9	AddText=5	CtlgAssign=12
+202	DP!=203	AwardInfo=204	CTR=17	AddText=5	BoQ=205	WgChange=21
+203	#enum:85=0
+204	Cur=0	CurLbl=0	BidDate=0	CashDiscount=36	CtlgAssign=12
+205	@ID!=43	BoQInfo!=206	BoQBody!=207	LotGrp=46
+206	Name!=0	LblBoQ!=0	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	QtyDetermInfo=74
+207	Remark=208	PerfDescr=209	BoQCtgy=210	Itemlist=211
+208	@ID!=43	Description!=166	AlterBidStatus=92	CtlgAssign=12
+209	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=167	AlterBidStatus=92	CtlgAssign=12
+210	@ID!=43	@RNoPart!=94	LblTx!=22	ALNBGroupNo=11	ALNBSerNo=11	CtlgAssign=12	BoQBody=207	Totals=71	AlterBidStatus=92
+211	Remark=208	PerfDescr=209	Item=212	MarkupItem=213
+212	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	Qty=11	QtySplit=107	QU!=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=166	BidComm=22	SumDescr=10	SubDescr=214	Product=110	AlterBidStatus=92	QtyDeterm=112
+213	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	HourIt=9	KeyIt=9	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=166	CtlgAssign=12	AlterBidStatus=92
+214	SubDNo!=11	Description!=166	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	CtlgAssign=12
+215	GAEBInfo!=2	PrjInfo=3	Award!=216	AddText=5
+216	DP!=217	AwardInfo=218	OWN!=219	Requester=16	CTR!=220	CnstSite=221	NotifSite=19	AddText=5	BoQ=222	WgChange=21
+217	#enum:86=0
+218	Cur=0	CurLbl=0	BidDate=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=144	CashDiscount=36	CtlgAssign=12
+219	Address!=37	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=5
+220	Address!=37	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+221	Address!=37	CnstSiteIDNo=0	CnstSiteName=0	AddText=5
+222	@ID!=43	BoQInfo!=145	BoQBody!=223	LotGrp=46
+223	Remark=224	PerfDescr=225	BoQCtgy=226	Itemlist=227
+224	@ID!=43	Description!=166	CONo=11	AlterBidStatus=92	CtlgAssign=12
+225	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=167	CONo=11	AlterBidStatus=92	CtlgAssign=12
+226	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=223	Totals!=71	AlterBidStatus=92
+227	Remark=224	PerfDescr=225	Item=228	MarkupItem=229
+228	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=166	BidComm=22	SumDescr=10	SubDescr=214	Product=110	AlterBidStatus=92	QtyDeterm=112
+229	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup!=11	Markup!=11	DiscountPcnt=11	IT=11	Description!=166	CtlgAssign=12	AlterBidStatus=92
+230	GAEBInfo!=2	PrjInfo=3	Award!=231	AddText=5
+231	DP!=232	AwardInfo=233	OWN!=219	Requester=16	CTR!=220	CnstSite=221	NotifSite=19	AddText=5	BoQ=234	WgChange=21
+232	#enum:87=0
+233	Cur=0	CurLbl=0	BidDate=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=144	CashDiscount=36
+234	@ID!=43	BoQInfo!=145	BoQBody!=235	LotGrp=46
+235	Remark=224	PerfDescr=225	BoQCtgy=236	Itemlist=237
+236	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=235	Totals!=71	AlterBidStatus=92
+237	Remark=224	PerfDescr=225	Item=228	MarkupItem=238
+238	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT!=11	Description!=166	CtlgAssign=12	AlterBidStatus=92
+239	GAEBInfo!=2	PrjInfo=3	Order!=240	AddText=5
+240	DP!=241	OrderInfo=242	SupplierInfo=243	CustomerInfo=244	DeliveryPlaceInfo=244	PlannerInfo=244	InvoiceInfo=245	OrderItem=246
+241	#enum:93|94|96|97|98|99=0
+242	Inquiry=247	CallOrder=248	RepOrder=0	InquiryNo=0	OfferNo=0	PartNo=0	OrderConfNo=0	TenderDate=0	DeliveryType=249	DeliveryWeek=11	DeliveryDate=0	DeliveryTime=0	FixedPriceDate=0	ModeOfShipment=0	Cur=250	CurLbl=0	AddText=5	OfferFixedPriceDate=0	OfferFixedPriceWeek=11	CustomerBoQBkdn=68	SupplierBoQBkdn=68	PriceModification=251	VAT=11	CashDiscount=36	Quotation=252	SpecialPayTime=0	Ctlg=72	CustomerReferenceNo=0	SupplierReferenceNo=0	DeliveryNo=0	DeliveryNoteVoucherDate=0	TotalWeight=11	UW=0	ProvisionDate=0	CtlgAssign=12
+243	IDNo=0	Address!=37	TaxNo!=0	RegNo!=0
+244	IDNo=0	Address!=37
+245	InvoiceNo!=0	InvoiceDate!=0	Cur!=250	CurLbl=0	StandardText=0	ValutaDate=0	AddText=5	Totals=253	InvoiceTotalsGross!=11	CashDiscount=36
+246	@ID!=43	ItemChara=254	ItemType=255	RepOrder=0	RefItems=256	DeliveryChara=257	Service=9	EAN=11	ArtNoID=0	ArtNo=0	SupplierArtNoID=0	SupplierArtNo=0	CustomerArtNo=0	CatalogArtNo=0	CatalogNo=0	Qty=11	QU=0	StorageGoods=9	Description=91	BidComm=22	OfferPrice=11	NetPrice=11	PriceBasis=11	AQU=0	Address=37	ModeOfShipment=0	KindOfDate=258	DeliveryDate=0	DeliveryTime=0	DeliveryWeek=11	PriceModification=251	PriceChara=0	VAT=11	ProvisionDate=0	UserValue=259	Dimension=260	Weight=11	UW=0	TechnClarification=9	OrderPosNo=0	CountryOfOrigin=0	Discountable=9	MetalResources=261	CtlgAssign=12
+247	#enum:project-inquires|immediate needs|exhibition=0
+248	#enum:V|CO|COfromCO|COfromOffer|CreateCOfromOffer=0
+249	#enum:fixed|delivery|collection|way=0
+250	@ISO=0
+251	?DiscountPcnt|DiscountAbs|MarkupPcnt|MarkupAbs|Multiplicator!=0	Type=262	SubQty=11	Threshold=11	Name=0	Quotation=263	DiscountPcnt=11	DiscountAbs=11	MarkupPcnt=11	MarkupAbs=11	Multiplicator=11
+252	Kind!=264	PriceFrom!=11	PriceTo=11	Cur=250	CurLbl=0	ConversionRate=11	Weight!=11	UW!=0	WeightPart=265
+253	VATRate!=11	ItemTotal!=11
+254	#enum:normal|alternate|provis=0
+255	#enum:jumbo-main|jumbo-sub|articel-main|lump=0
+256	Customer=0	CustomerSubNo=0	CustomerCtlgAssign=12	Supplier=0	SupplierSubNo=0	SupplierCtlgAssign=12
+257	#enum:no supply|addition|change|alternate|delivered partly, more follows|delivered partly, more not applicable=0
+258	#enum:fixed=0
+259	Name!=0	Value=0
+260	UM!=0	Height=11	Width=11	Length=11
+261	Resource!=266	WeigthPartValue!=11	WPU!=0	BaseValue!=11	BU!=0	BaseDELQuotation!=11	CurDELQuotation!=11
+262	#enum:info=0
+263	@IDRef=43
+264	@ID=43
+265	Weight!=11	UW!=0	Base=11	UnitBase=0
+266	#enum:AL|PB|CR|AU|CD|CU|MG|NI|PL|AG|W|ZN|SN|CUZN=0
+267	GAEBInfo!=2	PrjInfo=3	ElementalCosting!=268	AddText=5
+268	@ID!=43	DP!=269	BoQ=270	ECInfo!=271	ECBody!=272
+269	#enum:50.1=0
+270	@ID!=43	BoQInfo!=273	BoQBody!=274	LotGrp=46
+271	Name!=0	LblEC=0	ECType=275	ECMethod=276	Date=0	Cur=0	CurLbl=0	DateOfInformation=277	DateOfPrice=0	ECBkdn=278	Ctlg=72	ConsortiumMember=279	CtlgAssign=12	Totals=71	AddText=5
+272	ECCtgy=280	CostElement=281	DimensionElement=282	CategoryElement=283
+273	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	CostType=73
+274	Remark=224	PerfDescr=225	BoQCtgy=284	Itemlist=285
+275	#enum:cost estimate|cost determination|cost planning|cost estimation|other=0
+276	#enum:cost by area method|cost by object comparison|cost by elements|other=0
+277	Date!=0	AddText=5
+278	Type!=286	LblOutline=0	Length!=11	Num!=9	Alignment=85
+279	@ID=43	Description=0	Address=37
+280	@ID!=43	@ElePart=0	Descr!=22	ECBody=272	Property=287	Portion=11	Totals=71	CtlgAssign=12
+281	@ID!=43	@ElePart!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=288
+282	@ID!=43	@ElePart!=0	Descr!=22	CatID=0	CtlgAssign=12	Remark=22	Property=287	Qty=11	QU!=0	Markup=11
+283	@ID!=43	@ElePart!=0	Descr!=22	CatID=0	CtlgAssign=12	Remark=22	Property=287	Markup=11
+284	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=274	Totals=71	AlterBidStatus=92
+285	Remark=224	PerfDescr=225	Item=289	MarkupItem=290	MastAgrItems=291
+286	#enum:CELevel|Element|Index=0
+287	@ID=43	Name!=0	LblProp=22	ArithmeticQuantityApproach=0	ValueQuantityApproach=11	QU!=0	Type=292	CAD_ID=0
+288	Title=0	BoQItemRef=293	BoQCtgyRef=294	CostElementRef=294	CategoryElementRef=294	DimensionElementRef=294	ConsortiumMemberRef=47
+289	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	BillQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=166	BidComm=22	SumDescr=10	SubDescr=214	Product=110	AlterBidStatus=92	CostApproach=111
+290	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=166	CtlgAssign=12	AlterBidStatus=92
+291	HourItem=295	MaterialItem=296	MarkupItemOWN=297	MarkupItemCTR=297
+292	#enum:manual value|cad value=0
+293	@IDRef=43	@Type=298	Portion=11	AddItem=289
+294	@IDRef!=43	@Type=298	Portion=11
+295	@ID!=43	@RNoPart!=94	@RNoIndex=102	MarkupIt=9	Qty=11	PredQty=11	QU=299	UP=11	IT=11	Description=166	CtlgAssign=12
+296	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT=11	Description=166	BidUpDownPct=11	CtlgAssign=12
+297	@ID!=43	@RNoPart!=94	@RNoIndex=102	RefItem=47	Markup=11	Description=166	CtlgAssign=12
+298	#enum:base|alternative|optional=0
+299	#enum:h=0
+300	GAEBInfo!=2	PrjInfo=3	ElementalCosting!=301	AddText=5
+301	@ID!=43	DP!=302	BoQ=270	ECInfo!=271	ECBody!=303
+302	#enum:50.2=0
+303	ECCtgy=304	CostElement=305	DimensionElement=306	CategoryElement=307
+304	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	ECBody=303	Property=287	Portion=11	Totals=71	CtlgAssign=12
+305	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=288	CostElement=305
+306	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	CatID=0	CtlgAssign=12	Remark=22	Property=287	Qty=11	QU!=0	Markup=11
+307	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	CatID=0	CtlgAssign=12	Remark=22	Property=287	Markup=11
+308	GAEBInfo!=2	PrjInfo=3	ElementalCosting!=309	AddText=5
+309	@ID!=43	DP!=310	BoQ=270	ECInfo!=271	ECBody!=311
+310	#enum:51.1=0
+311	ECCtgy=312	CostElement=313	DimensionElement=282	CategoryElement=283
+312	@ID!=43	@ElePart=0	Descr!=22	ECBody=311	Property=287	Portion=11	Totals=71	CtlgAssign=12
+313	@ID!=43	@ElePart!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=314	CostElement=313
+314	Title=0	BoQItemRef=293	BoQCtgyRef=294	CostElementRef=294	CategoryElementRef=294	DimensionElementRef=294	ConsortiumMemberRef=47	ProjectBoQItemRef=315
+315	BoQName!=0	BoQItemRNo!=0	CtlgAssign=12
+316	GAEBInfo!=2	PrjInfo=3	ElementalCosting!=317	AddText=5
+317	@ID!=43	DP!=318	BoQ=270	ECInfo!=271	ECBody!=319
+318	#enum:51.2=0
+319	ECCtgy=320	CostElement=321	DimensionElement=306	CategoryElement=307
+320	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	ECBody=319	Property=287	Portion=11	Totals=71	CtlgAssign=12
+321	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=314	CostElement=321
+322	GAEBInfo!=2	PrjInfo=3	Award!=323	AddText=5
+323	DP!=324	AwardInfo=141	IndivAgrInfo=142	OWN=15	Requester=16	CTR=17	CnstSite=18	NotifSite=19	AddText=5	BoQ=270	WgChange=21
+324	#enum:52=0
+325	GAEBInfo!=2	QtyDeterm!=326
+326	PrjInfo=327	QtyDetermInfo!=74	DP!=328	OWN=15	CTR=17	BoQ!=329
+327	RefPrjName=0	RefPrjID=0
+328	#enum:31=0
+329	@ID!=43	RefBoQName=0	RefBoQID=0	BoQBkdn!=68	Ctlg=72	BoQBody!=330	CtlgAssign=12	CtlgAttachment=331
+330	BoQCtgy=332	Itemlist=333
+331	Attachment=334
+332	@ID!=43	@RNoPart!=94	CtlgAssign=12	BoQBody=330
+333	Item=335
+334	Name!=0	Text=0	Descrip=0	Type!=336	Data!=0
+335	@ID!=43	@RNoPart!=94	@RNoIndex=102	QtyDeterm=112	CtlgAssign=12
+336	#enum:jpeg|gif|png|jpg|bmp|pdf=0
+337	GAEBInfo!=2	PrjInfo=338	Invoice!=339	AddText=5
+338	NamePrj=0	PrjID=0	LblPrj=0	Descrip=8	Cur=0	CurLbl=0	AddText=5	UPFracDig=11	CtlgAssign=12
+339	DP!=340	OWN=15	Requester=16	CTR=17	CnstSite=18	NotifSite=19	AddText=5	BoQ=341	InvoiceHeader=342	InvoiceCreator!=343
+340	#enum:89B=0
+341	@ID!=43	BoQInfo!=344	BoQBody!=345	LotGrp=346
+342	RefInvoiceNo=0	ServiceProvisionStartDate!=0	ServiceProvisionEndDate!=0
+343	Address!=37	TaxNo!=0
+344	Name!=0	LblBoQ!=0	CPVCode=66	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals!=71	Ctlg=72	QtyDetermInfo=74
+345	Remark=162	PerfDescr=163	BoQCtgy=347	Itemlist=348
+346	@ID!=43	LotGrNo!=0	RefLotNo!=47	Totals!=71	CtlgAssign=12
+347	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	CtlgAssign=12	BoQBody=345	Totals!=71
+348	Remark=162	PerfDescr=163	Item=349	MarkupItem=350
+349	@ID!=43	@RNoPart!=94	@RNoIndex=102	?BillQty!=0	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	BillQty=11	QU!=0	CtlgAssign=12	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT!=11	VAT=11	PriceInfo=108	TimeQu=11	Description!=166	SumDescr=10	SubDescr=351	Product=110	CheckNote=352	QtyDeterm=112
+350	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup!=11	Markup!=11	DiscountPcnt=11	IT!=11	Description!=166	CtlgAssign=12	CheckNote=352
+351	SubDNo!=11	Description=166	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	CtlgAssign=12
+352	State!=353	CheckDate!=0	Annotation!=0
+353	#enum:approved|partially approved|unapproved=0
+354	GAEBInfo!=2	PrjInfo=338	Invoice!=355	AddText=5
+355	DP!=356	OWN=15	Requester=16	CTR=17	CnstSite=18	NotifSite=19	AddText=5	BoQ=341	InvoiceHeader!=357	InvoiceCreator!=343	InvoiceRecipient!=358	CheckNote=352	BudgetDept=0	BookingNo=0	QuantityDeterminationRemark=0	InvoiceShare!=359	Terms=36	PaymentMade=360	InvoiceMadeOut=361	TotalGross!=11
+356	#enum:89=0
+357	InvoiceNo!=0	InvoiceDate!=0	InvoiceType!=362	CreditNote=10	SettlementType=363	SequentialNo=11	ServiceProvisionStartDate!=0	ServiceProvisionEndDate!=0
+358	Address!=37	TaxNo=0
+359	?Total|Percent!=0	InvoiceShareType!=364	Description!=0	Total=11	Percent=11	CounterClaim=10
+360	TotalVAT!=11	DiscountAmt=11	DiscountVATAmt=11	Total!=11	PaymentDate!=0	InvoiceType=362	InvoiceNo!=0	PaymentNo=0	PaymentNote=0
+361	TotalVAT!=11	Total!=11	InvoiceDate!=0	InvoiceType!=362	InvoiceNo!=0
+362	#enum:deduction|final account|part final account|advance payment|single invoice|pro forma invoice|reviewed invoice=0
+363	#enum:accumulated|periodic=0
+364	#enum:basic amount|security deposit for fulfillment of a contract|security deposit for requirements off defects|security deposit|contract penalty|construction sign building-blackboard|power consumed on site|water|preparation|insurance against builder's risk|construction withholding tax|other type of discount|amount payments received|amount invoices|outstanding amount|subtotal|small contract extra amount|percentage extra or deduction amount|discount|VAT=0
+365	GAEBInfo!=366	Award!=367
+366	Version!=6	VersDate!=0	Date!=0	Time!=0	ProgSystem!=0	ProgName!=0	Certific=7
+367	DP!=368	AwardInfo!=369	OWN!=370	CnstSite=371	BoQ!=372
+368	#enum:83Z=0
+369	Cat!=373	Cur!=374	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	MastAgrInfo!=375	CtlgAssign=12
+370	Address!=37	AwardNo!=0
+371	Address!=37	CnstSiteIDNo=0	CnstSiteName=0
+372	@ID!=43	BoQInfo!=376	BoQBody!=377
+373	#enum:OpenCall|SelectCall|NegCont|SelectCallPostOpen=0
+374	#enum:EUR=0
+375	?MastAgrEnd!=0	BidUpDown!=10	MastAgrLbl!=22	MastAgrNo=0	Descrip!=8	MastAgrBeg!=0	MastAgrEnd=0	MinContrVal=11	MinContrAwd=11	AwardAgencyAdr=37	CostResponsible=22
+376	Name!=0	LblBoQ=0	BoQBkdn!=378	CtlgAssign=12	Ctlg=72
+377	Remark=379	BoQCtgy=380	Itemlist=381
+378	Type!=382	LblBoQBkdn=0	Length!=11	Num!=10
+379	@ID!=43	Description!=383	CtlgAssign=12
+380	@ID!=43	@RNoPart!=94	?BidUpDownReq!=0	LblTx!=22	CtlgAssign=12	BoQBody=377	BidUpDownReq=9
+381	Remark=379	Item=384	MastAgrItems=385
+382	#enum:BoQLevel|Item=0
+383	?CompleteText!=0	STLBBau=98	StLNo=99	CompleteText=386
+384	@ID!=43	@RNoPart!=94	@RNoIndex=102	?BidUpDownReq!=0	QU!=0	CtlgAssign=12	UP!=11	Description!=383	BidUpDownReq=9
+385	HourItem=387	MaterialItem=388	MarkupItemOWN=389	MarkupItemCTR=390
+386	ComplTSA=9	DetailTxt!=391	OutlineText!=392
+387	@ID!=43	@RNoPart!=94	@RNoIndex=102	?PredQty!=0	PredQty=11	QU!=299	Description!=383	CtlgAssign=12
+388	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT!=11	Description!=383	CtlgAssign=12
+389	@ID!=43	@RNoPart!=94	@RNoIndex=102	Markup!=11	Description!=383	CtlgAssign=12
+390	@ID!=43	@RNoPart!=94	@RNoIndex=102	Description!=383	CtlgAssign=12
+391	@style=0	Style=122	Text=393
+392	OutlTSA=9	OutlTxt!=394
+393	@style=0	@textWidth=0	p=24	div=24	span=25	br=0	TextComplement=395
+394	@style=0	Style=122	TextOutlTxt=22
+395	@ID=0	@MarkLbl!=11	@Kind!=396	@Empty=10	@ArtChrIdent=11	ComplCaption=22	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=22	ComplTail=22	CtlgAssign=12
+396	#enum:Owner=0
+397	GAEBInfo!=366	Award!=398
+398	DP!=399	AwardInfo!=400	OWN!=401	CTR!=402	BoQ!=403
+399	#enum:84Z=0
+400	BidDate!=0
+401	AwardNo!=0
+402	Address!=37
+403	@ID!=43	BoQInfo!=404	BoQBody!=405
+404	BoQBkdn!=378
+405	BoQCtgy=406	Itemlist=407
+406	@ID!=43	@RNoPart!=94	BoQBody=405	BidUpDownPct=11
+407	Item=408	MastAgrItems=409
+408	@ID!=43	@RNoPart!=94	@RNoIndex=102	?BidUpDownPct!=0	BidUpDownPct=11
+409	HourItem=410	MaterialItem=411	MarkupItemCTR=412
+410	@ID!=43	@RNoPart!=94	@RNoIndex=102	UP!=11
+411	@ID!=43	@RNoPart!=94	@RNoIndex=102	BidUpDownPct!=11
+412	@ID!=43	@RNoPart!=94	@RNoIndex=102	Markup!=11
+413	GAEBInfo!=366	Award!=414
+414	DP!=415	AwardInfo!=416	IndivAgrInfo!=142	OWN!=417	CnstSite!=402	BoQ!=418
+415	#enum:86ZE=0
+416	CnstStart=0	CnstEnd=0	ContrNo!=0	ContrDate!=0
+417	AwardNo!=0	AcctRecNo=0
+418	@ID!=43	BoQInfo!=419	BoQBody!=420
+419	Name!=0	LblBoQ=0	Date!=0	BoQBkdn!=378
+420	BoQCtgy=421	Itemlist=422
+421	@ID!=43	@RNoPart!=94	BoQBody=420
+422	Item=423	MastAgrItems=424
+423	@ID!=43	@RNoPart!=94	@RNoIndex=102	?Qty!=0	Qty=11	Description!=425
+424	HourItem=423	MaterialItem=426	MarkupItemOWN=427	MarkupItemCTR=427
+425	WICNo!=428
+426	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT!=11	Description!=425
+427	@ID!=43	@RNoPart!=94	@RNoIndex=102	RefItem!=47	Description!=425
+428	#pattern:\d+(\.\d+)*=0
+429	GAEBInfo!=366	Award!=430
+430	DP!=431	AwardInfo!=432	OWN!=433	CTR!=402	CnstSite=371	BoQ!=434
+431	#enum:86ZR=0
+432	Cat!=373	Cur!=374	BidDate!=0	MastAgrInfo!=435
+433	Address!=37	AwardNo!=0	AcctRecNo=0
+434	@ID!=43	BoQInfo!=376	BoQBody!=436
+435	?MastAgrEnd!=0	BidUpDown!=10	MastAgrLbl!=22	MastAgrNo=0	Descrip!=8	MastAgrBeg!=0	MastAgrEnd=0	MastAgrDate!=0	MinContrVal=11	MinContrAwd=11	AwardAgencyAdr=37	CostResponsible=22
+436	Remark=379	BoQCtgy=437	Itemlist=438
+437	@ID!=43	@RNoPart!=94	LblTx!=22	CtlgAssign=12	BoQBody=436	BidUpDownPct=11
+438	Remark=379	Item=439	MastAgrItems=440
+439	@ID!=43	@RNoPart!=94	@RNoIndex=102	QU!=0	CtlgAssign=12	UP!=11	Description!=383	BidUpDownPct=11
+440	HourItem=441	MaterialItem=442	MarkupItemOWN=389	MarkupItemCTR=389
+441	@ID!=43	@RNoPart!=94	@RNoIndex=102	?PredQty!=0	PredQty=11	QU!=299	UP!=11	Description!=383	CtlgAssign=12
+442	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT!=11	Description!=383	BidUpDownPct!=11	CtlgAssign=12
+443	GAEBInfo!=444	PrjInfo=3	Award!=445	AddText=5
+444	Version!=446	VersDate!=0	Date!=0	Time=0	ProgSystem=0	ProgName=0	Certific=7
+445	DP!=13	AwardInfo=14	OWN=447	Requester=448	CTR=449	CnstSite=450	NotifSite=451	AddText=5	BoQ=452	WgChange=21
+446	#enum:3.4=0
+447	Address=453	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=5
+448	Address=453	RequestIDNo=0	RequestName=0	AddText=5
+449	Address=453	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+450	Address=453	CnstSiteIDNo=0	CnstSiteName=0	AddText=5
+451	Address=453	NotifSiteIDNo=0	NotifSiteName=0	AddText=5
+452	@ID!=43	BoQInfo!=454	BoQBody!=455	LotGrp=46
+453	Name1!=0	Name2=0	Name3=0	Name4=0	Street!=0	PCode!=0	City!=0	Country=0	ILN=0	CtlgAssign=12	Contact=0	Phone=0	Fax=0	Email=0	VATID=0	Bank=456
+454	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	CtlgSustainability=457	CostType=73	QtyDetermInfo=458
+455	Remark=75	PerfDescr=76	BoQCtgy=459	Itemlist=460
+456	LblBank!=0	BRNo=0	AcctNo=0	BIC=0	IBAN=461
+457	@Key!=0	IndicatorInfo!=462
+458	@ID=0	MethodDescription!=90	OrdDescr=0	ProjDescr=0	ServiceProvisionStartDate=0	ServiceProvisionEndDate=0	Creator=453	Profiler=453	CtlgAssign=12
+459	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=455	Totals=71	AlterBidStatus=92
+460	Remark=75	PerfDescr=76	Item=463	MarkupItem=97
+461	#pattern:[A-Z]{2}[0-9]{2}[A-Z0-9]{1,30}=0
+462	Desc=0
+463	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	BillQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=91	BidComm=22	SumDescr=10	SubDescr=109	Product=465	AlterBidStatus=92	CostApproach=111	QtyDeterm=112	Sustainability=466
+464	#enum:BaseUseItem|ExtUseItem|RentUseItem|DismantleUseItem=0
+465	Address=453	AddText=5	Article!=120
+466	Indicator!=467
+467	@Key!=0	@Value=468	@UoM=0	@ConversionFactor=468	Source=0	Comment=0	Stage=469
+468	#pattern:(\+|-)?([0-9]+(\.[0-9]*)?|\.[0-9]+)([Ee](\+|-)?[0-9]+)?|INF|-INF|NaN=0
+469	@Key!=0	@Value=468
+470	GAEBInfo!=444	PrjInfo=3	Award!=471	AddText=5
+471	DP!=140	AwardInfo=472	IndivAgrInfo=142	OWN=447	Requester=448	CTR=449	CnstSite=450	NotifSite=451	AddText=5	BoQ=473	WgChange=21
+472	BoQID=0	Cat=31	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=474	CashDiscount=36	CtlgAssign=12
+473	@ID!=43	BoQInfo!=475	BoQBody!=476	LotGrp=46
+474	BidUpDown=10	MastAgrLbl=22	MastAgrNo=0	Descrip=8	MastAgrBeg=0	MastAgrDur=11	MastAgrEnd=0	MastAgrDate=0	MastAgrVers=0	TotContrVal=11	MinContrVal=11	MinContrAwd=11	MaxContrVal=11	ContrValCode=147	AwardAgencyAdr=453	CostResponsible=22
+475	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	CtlgSustainability=457	QtyDetermInfo=458
+476	Remark=75	PerfDescr=76	BoQCtgy=477	Itemlist=478
+477	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=476	Totals=71	AlterBidStatus=92
+478	Remark=75	PerfDescr=76	Item=479	MarkupItem=97
+479	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	BillQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=91	BidComm=22	SumDescr=10	SubDescr=109	Product=465	AlterBidStatus=92	QtyDeterm=112	Sustainability=466
+480	GAEBInfo!=444	PrjInfo=3	Award!=481	AddText=5
+481	DP!=153	AwardInfo=472	IndivAgrInfo=142	OWN=447	Requester=448	CTR=449	CnstSite=450	NotifSite=451	AddText=5	BoQ=473	WgChange=21
+482	GAEBInfo!=444	PrjInfo=3	Award!=483	AddText=5
+483	DP!=156	AwardInfo=484	OWN=447	Requester=448	CnstSite=450	NotifSite=451	AddText=5	BoQ=485	WgChange=21
+484	BoQID=0	Cat=31	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=474	CtlgAssign=12
+485	@ID!=43	BoQInfo!=486	BoQBody!=487	LotGrp=161
+486	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Ctlg=72	CtlgSustainability=457	QtyDetermInfo=458
+487	Remark=162	PerfDescr=163	BoQCtgy=488	Itemlist=489
+488	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	NotApplBoQ=9	CtlgAssign=12	BoQBody=487
+489	Remark=162	PerfDescr=163	Item=490	MarkupItem=169
+490	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	QU!=0	CtlgAssign=12	VAT=11	Description=166	SumDescr=10	SubDescr=170	Product=465	QtyDeterm=112	Sustainability=466
+491	GAEBInfo!=444	PrjInfo=172	Award!=492
+492	DP!=174	AwardInfo=175	CTR!=493	BoQ!=494	WgChange=21
+493	Address!=453	DPNo=0	AwardNo=0	AcctsPayNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+494	@ID!=43	BoQInfo!=495	BoQBody!=496	LotGrp=180
+495	Name!=0	BoQBkdn!=68	Totals=71	QtyDetermInfo=458
+496	Remark=181	PerfDescr=182	BoQCtgy=497	Itemlist=498
+497	@ID!=43	@RNoPart!=94	BoQBody=496	Totals!=71
+498	Remark=181	PerfDescr=182	Item=499	MarkupItem=187
+499	@ID!=43	@RNoPart!=94	@RNoIndex=102	NotOffered=10	Qty=11	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=185	BidComm=22	SubDescr=189	Product=465	QtyDeterm=112	Sustainability=500
+500	Indicator!=501
+501	@Key!=0	@Value!=468	@UoM!=0	@ConversionFactor=468	Source=0	Comment=0	Stage=502
+502	@Key!=0	@Value!=468
+503	GAEBInfo!=444	PrjInfo=201	Award!=504	AddText=5
+504	DP!=203	AwardInfo=204	CTR=449	AddText=5	BoQ=505	WgChange=21
+505	@ID!=43	BoQInfo!=506	BoQBody!=507	LotGrp=46
+506	Name!=0	LblBoQ!=0	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	CtlgSustainability=457	QtyDetermInfo=458
+507	Remark=208	PerfDescr=209	BoQCtgy=508	Itemlist=509
+508	@ID!=43	@RNoPart!=94	LblTx!=22	ALNBGroupNo=11	ALNBSerNo=11	CtlgAssign=12	BoQBody=507	Totals=71	AlterBidStatus=92
+509	Remark=208	PerfDescr=209	Item=510	MarkupItem=213
+510	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	Qty=11	QtySplit=107	QU!=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=166	BidComm=22	SumDescr=10	SubDescr=214	Product=465	AlterBidStatus=92	QtyDeterm=112	Sustainability=466
+511	GAEBInfo!=444	PrjInfo=3	Award!=512	AddText=5
+512	DP!=217	AwardInfo=513	OWN!=514	Requester=448	CTR!=515	CnstSite=516	NotifSite=451	AddText=5	BoQ=517	WgChange=21
+513	Cur=0	CurLbl=0	BidDate=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=474	CashDiscount=36	CtlgAssign=12
+514	Address!=453	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=5
+515	Address!=453	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+516	Address!=453	CnstSiteIDNo=0	CnstSiteName=0	AddText=5
+517	@ID!=43	BoQInfo!=475	BoQBody!=518	LotGrp=46
+518	Remark=224	PerfDescr=225	BoQCtgy=519	Itemlist=520
+519	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=518	Totals!=71	AlterBidStatus=92
+520	Remark=224	PerfDescr=225	Item=521	MarkupItem=229
+521	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=166	BidComm=22	SumDescr=10	SubDescr=214	Product=465	AlterBidStatus=92	QtyDeterm=112	Sustainability=466
+522	GAEBInfo!=444	PrjInfo=3	Award!=523	AddText=5
+523	DP!=232	AwardInfo=524	OWN!=514	Requester=448	CTR!=515	CnstSite=516	NotifSite=451	AddText=5	BoQ=525	WgChange=21
+524	Cur=0	CurLbl=0	BidDate=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=474	CashDiscount=36
+525	@ID!=43	BoQInfo!=475	BoQBody!=526	LotGrp=46
+526	Remark=224	PerfDescr=225	BoQCtgy=527	Itemlist=528
+527	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=526	Totals!=71	AlterBidStatus=92
+528	Remark=224	PerfDescr=225	Item=521	MarkupItem=238
+529	GAEBInfo!=2	QtyDeterm!=530
+530	PrjInfo=327	QtyDetermInfo!=74	DP!=328	OWN=15	CTR=17	BoQ!=531
+531	@ID!=43	RefBoQName=0	RefBoQID=0	BoQBkdn!=68	Ctlg=72	BoQBody!=330	CtlgAssign=12
+532	GAEBInfo!=533	PrjInfo=534	Award!=535	AddText=5
+533	Version!=536	VersDate!=0	Date!=0	Time=0	ProgSystem=0	ProgName=0	Certific=7
+534	NamePrj=0	LblPrj=0	Descrip=8	Cur=0	CurLbl=0	BidCommPerm=9	AlterBidPerm=10	AddText=5	UPFracDig=11
+535	DP!=13	AwardInfo=537	OWN=538	Requester=539	CTR=540	CnstSite=541	NotifSite=542	AddText=5	BoQ=543	WgChange=21
+536	#enum:3.2=0
+537	BoQID=0	Cat=544	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	CashDiscount=36
+538	Address=545	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=5
+539	Address=545	RequestIDNo=0	RequestName=0	AddText=5
+540	Address=545	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+541	Address=545	CnstSiteIDNo=0	CnstSiteName=0	AddText=5
+542	Address=545	NotifSiteIDNo=0	NotifSiteName=0	AddText=5
+543	@ID!=43	BoQInfo!=546	BoQBody!=547	LotGrp=548
+544	#enum:OpenProc|ClosedProc|NegProc|OpenCall|SelectCall|NegCont|IntNATO|SelectCallPostOpen|NegProcOpen|CompetDialog=0
+545	Name1!=0	Name2=0	Name3=0	Name4=0	Street!=0	PCode!=0	City!=0	Country=0	ILN=0	CtlgAssign=549	Contact=0	Phone=0	Fax=0	Email=0	VATID=0	Bank=65
+546	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=549	Totals=71	Ctlg=550	CostType=73	QtyDetermInfo=551
+547	Remark=552	PerfDescr=553	BoQCtgy=554	Itemlist=555
+548	@ID!=43	LotGrNo!=0	RefLotNo=47	Totals=71
+549	CtlgID!=0	CtlgCode!=0
+550	CtlgID!=0	CtlgType!=556	CtlgName!=0
+551	MethodDescription!=90	OrdDescr=0	ProjDescr=0	ServiceProvisionStartDate=0	ServiceProvisionEndDate=0	Creator=545	Profiler=545
+552	@ID!=43	Description!=557	CONo=11	AlterBidStatus=92
+553	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=557	CONo=11	AlterBidStatus=92
+554	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=549	BoQBody=547	Totals=71	AlterBidStatus=92
+555	Remark=552	PerfDescr=553	Item=558	MarkupItem=559
+556	#enum:cost group DIN 276-81|cost group DIN 276-93|cost group DIN 276-06|cost group DIN 276-1 2008-12|locality|work category|cost unit|miscellaneous=0
+557	@ID=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=560	OutlineText=561	SubmissionComment=22
+558	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=562	PredQty=11	BillQty=11	QU=0	CtlgAssign=549	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=557	BidComm=22	SumDescr=10	SubDescr=563	Product=564	AlterBidStatus=92	CostApproach=111	QtyDeterm=565
+559	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=557	CtlgAssign=549	AlterBidStatus=92
+560	ComplTSA=9	ComplTSB=9	DetailTxt!=566	OutlineText=561
+561	OutlTSA=9	OutlTxt!=567
+562	?QtyPcnt|Qty!=0	QtyPcnt=11	Qty=11	CtlgAssign!=549
+563	SubDNo!=11	Description!=557	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+564	Address=545	AddText=5	Article!=120
+565	Qty=11	QDetermItem=568
+566	@style=0	Style=122	Text=569	TextComplement=570	attachment=0
+567	@style=0	Style=122	TextOutlTxt=22	TextComplement=570
+568	QTakeoff!=125	CtlgAssign=549
+569	@style=0	@textWidth=0	p=571	div=572	span=25	ul=573	ol=574	table=575	br=0	page=0	Image=29	TextComplement=570
+570	@ID=0	@MarkLbl!=11	@Kind!=132	@Empty=10	@ArtChrIdent=11	ComplCaption=22	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=22	ComplTail=22
+571	@class=0	@style=0	span=25	br=0	image=29	TextComplement=570
+572	@class=0	@style=0	span=25	br=0	TextComplement=570
+573	@class=0	@style=0	li!=576
+574	@class=0	@style=0	@start=0	li!=576
+575	@class=0	@style=0	@align=49	@border=11	@cellpadding=0	@frame=50	@height=0	@width=0	@org=51	tr!=577
+576	@class=0	@style=0	p=571	div=572	span=25	br=0	ul=573	ol=574	TextComplement=570
+577	@class=0	@style=0	@align=53	@valign=79	th=80	td=578
+578	@class=0	@style=0	@align=53	@colspan=11	@rowspan=11	@valign=79	p=571	div=572	span=25	br=0	table=575	ol=574	ul=573	TextComplement=570
+579	GAEBInfo!=533	PrjInfo=534	Award!=580	AddText=5
+580	DP!=140	AwardInfo=581	IndivAgrInfo=142	OWN=538	Requester=539	CTR=540	CnstSite=541	NotifSite=542	AddText=5	BoQ=582	WgChange=21
+581	BoQID=0	Cat=544	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=583	CashDiscount=36
+582	@ID!=43	BoQInfo!=584	BoQBody!=585	LotGrp=548
+583	BidUpDown=10	MastAgrLbl=22	MastAgrNo=0	Descrip=8	MastAgrBeg=0	MastAgrDur=11	MastAgrEnd=0	MastAgrDate=0	MastAgrVers=0	TotContrVal=11	MinContrVal=11	MinContrAwd=11	MaxContrVal=11	ContrValCode=147	AwardAgencyAdr=545	CostResponsible=22
+584	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=549	Totals=71	Ctlg=550	QtyDetermInfo=551
+585	Remark=552	PerfDescr=553	BoQCtgy=586	Itemlist=587
+586	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=549	BoQBody=585	Totals=71	AlterBidStatus=92
+587	Remark=552	PerfDescr=553	Item=588	MarkupItem=559
+588	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=562	PredQty=11	BillQty=11	QU=0	CtlgAssign=549	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=557	BidComm=22	SumDescr=10	SubDescr=563	Product=564	AlterBidStatus=92	QtyDeterm=565
+589	GAEBInfo!=533	PrjInfo=534	Award!=590	AddText=5
+590	DP!=153	AwardInfo=581	IndivAgrInfo=142	OWN=538	Requester=539	CTR=540	CnstSite=541	NotifSite=542	AddText=5	BoQ=582	WgChange=21
+591	GAEBInfo!=533	PrjInfo=534	Award!=592	AddText=5
+592	DP!=156	AwardInfo=593	OWN=538	Requester=539	CnstSite=541	NotifSite=542	AddText=5	BoQ=594	WgChange=21
+593	BoQID=0	Cat=544	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=583
+594	@ID!=43	BoQInfo!=595	BoQBody!=596	LotGrp=597
+595	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=549	Ctlg=550	QtyDetermInfo=551
+596	Remark=598	PerfDescr=599	BoQCtgy=600	Itemlist=601
+597	@ID!=43	LotGrNo!=0	RefLotNo!=47
+598	@ID!=43	Description!=602	CONo=11
+599	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=602	CONo=11
+600	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	NotApplBoQ=9	CtlgAssign=549	BoQBody=596
+601	Remark=598	PerfDescr=599	Item=603	MarkupItem=604
+602	@ID=0	?CompleteText|OutlineText!=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=560	OutlineText=561
+603	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=562	QU!=0	CtlgAssign=549	VAT=11	Description=602	SumDescr=10	SubDescr=605	Product=564	QtyDeterm=565
+604	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	Description!=602	CtlgAssign=549
+605	SubDNo!=11	Description!=602	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9
+606	GAEBInfo!=533	PrjInfo=607	Award!=608
+607	NamePrj!=0	LblPrj=0
+608	DP!=174	AwardInfo=175	CTR!=609	BoQ!=610	WgChange=21
+609	Address!=545	DPNo=0	AwardNo=0	AcctsPayNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+610	@ID!=43	BoQInfo!=611	BoQBody!=612	LotGrp=180
+611	Name!=0	BoQBkdn!=68	Totals=71	QtyDetermInfo=551
+612	Remark=613	PerfDescr=614	BoQCtgy=615	Itemlist=616
+613	@ID!=43	Description=617
+614	@ID!=43	PerfNo!=11	Description=617
+615	@ID!=43	@RNoPart!=94	BoQBody=612	Totals!=71
+616	Remark=613	PerfDescr=614	Item=618	MarkupItem=619
+617	@ID=0	?CompleteText!=0	CompleteText=620
+618	@ID!=43	@RNoPart!=94	@RNoIndex=102	NotOffered=10	Qty=11	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=617	BidComm=22	SubDescr=621	Product=564	QtyDeterm=565
+619	@ID!=43	@RNoPart!=94	@RNoIndex=102	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description=617
+620	DetailTxt!=622
+621	SubDNo!=11	Description=617	Qty=11	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+622	@style=0	TextComplement=192
+623	GAEBInfo!=533	PrjInfo=624	Award!=625	AddText=5
+624	NamePrj=0	LblPrj=0	Descrip=8	Cur=0	CurLbl=0	BidCommPerm=9	AddText=5
+625	DP!=203	AwardInfo=626	CTR=540	AddText=5	BoQ=627	WgChange=21
+626	Cur=0	CurLbl=0	BidDate=0	CashDiscount=36
+627	@ID!=43	BoQInfo!=628	BoQBody!=629	LotGrp=548
+628	Name!=0	LblBoQ!=0	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=549	Totals=71	Ctlg=550	QtyDetermInfo=551
+629	Remark=630	PerfDescr=631	BoQCtgy=632	Itemlist=633
+630	@ID!=43	Description!=602	AlterBidStatus=92
+631	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=602	AlterBidStatus=92
+632	@ID!=43	@RNoPart!=94	LblTx!=22	ALNBGroupNo=11	ALNBSerNo=11	CtlgAssign=549	BoQBody=629	Totals=71	AlterBidStatus=92
+633	Remark=630	PerfDescr=631	Item=634	MarkupItem=635
+634	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	Qty=11	QtySplit=562	QU!=0	CtlgAssign=549	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=602	BidComm=22	SumDescr=10	SubDescr=636	Product=564	AlterBidStatus=92	QtyDeterm=565
+635	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Provis=103	HourIt=9	KeyIt=9	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=602	CtlgAssign=549	AlterBidStatus=92
+636	SubDNo!=11	Description!=602	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+637	GAEBInfo!=533	PrjInfo=534	Award!=638	AddText=5
+638	DP!=217	AwardInfo=639	OWN!=640	Requester=539	CTR!=641	CnstSite=642	NotifSite=542	AddText=5	BoQ=643	WgChange=21
+639	Cur=0	CurLbl=0	BidDate=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=34	MaintInfo=35	MastAgrInfo=583	CashDiscount=36
+640	Address!=545	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=5
+641	Address!=545	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=5
+642	Address!=545	CnstSiteIDNo=0	CnstSiteName=0	AddText=5
+643	@ID!=43	BoQInfo!=584	BoQBody!=644	LotGrp=548
+644	Remark=645	PerfDescr=646	BoQCtgy=647	Itemlist=648
+645	@ID!=43	Description!=602	CONo=11	AlterBidStatus=92
+646	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=602	CONo=11	AlterBidStatus=92
+647	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=549	BoQBody=644	Totals!=71	AlterBidStatus=92
+648	Remark=645	PerfDescr=646	Item=649	MarkupItem=650
+649	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=562	PredQty=11	QU=0	CtlgAssign=549	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=602	BidComm=22	SumDescr=10	SubDescr=636	Product=564	AlterBidStatus=92	QtyDeterm=565
+650	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup!=11	Markup!=11	DiscountPcnt=11	IT=11	Description!=602	CtlgAssign=549	AlterBidStatus=92
+651	GAEBInfo!=533	PrjInfo=534	Award!=652	AddText=5
+652	DP!=232	AwardInfo=639	OWN!=640	Requester=539	CTR!=641	CnstSite=642	NotifSite=542	AddText=5	BoQ=653	WgChange=21
+653	@ID!=43	BoQInfo!=584	BoQBody!=654	LotGrp=548
+654	Remark=645	PerfDescr=646	BoQCtgy=655	Itemlist=656
+655	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=549	BoQBody=654	Totals!=71	AlterBidStatus=92
+656	Remark=645	PerfDescr=646	Item=649	MarkupItem=657
+657	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT!=11	Description!=602	CtlgAssign=549	AlterBidStatus=92
+658	GAEBInfo!=533	PrjInfo=534	Order!=659	AddText=5
+659	DP!=241	OrderInfo=660	SupplierInfo=661	CustomerInfo=662	DeliveryPlaceInfo=662	PlannerInfo=662	InvoiceInfo=245	OrderItem=663
+660	Inquiry=247	CallOrder=248	RepOrder=0	InquiryNo=0	OfferNo=0	PartNo=0	OrderConfNo=0	TenderDate=0	DeliveryType=249	DeliveryWeek=11	DeliveryDate=0	DeliveryTime=0	FixedPriceDate=0	ModeOfShipment=0	Cur=250	CurLbl=0	AddText=5	OfferFixedPriceDate=0	OfferFixedPriceWeek=11	CustomerBoQBkdn=68	SupplierBoQBkdn=68	PriceModification=251	VAT=11	CashDiscount=36	Quotation=664	SpecialPayTime=0	Ctlg=550	CustomerReferenceNo=0	SupplierReferenceNo=0	DeliveryNo=0	DeliveryNoteVoucherDate=0	TotalWeight=11	UW=0	ProvisionDate=0
+661	IDNo=0	Address!=545	TaxNo!=0	RegNo!=0
+662	IDNo=0	Address!=545
+663	@ID!=43	ItemChara=254	ItemType=255	RepOrder=0	RefItems=665	DeliveryChara=257	Service=9	EAN=11	ArtNoID=0	ArtNo=0	SupplierArtNoID=0	SupplierArtNo=0	CustomerArtNo=0	CatalogArtNo=0	CatalogNo=0	Qty=11	QU=0	StorageGoods=9	Description=557	BidComm=22	OfferPrice=11	NetPrice=11	PriceBasis=11	AQU=0	Address=545	ModeOfShipment=0	KindOfDate=258	DeliveryDate=0	DeliveryTime=0	DeliveryWeek=11	PriceModification=251	PriceChara=0	VAT=11	ProvisionDate=0	UserValue=259	Dimension=260	Weight=11	UW=0	TechnClarification=9	OrderPosNo=0	CountryOfOrigin=0	Discountable=9	MetalResources=666
+664	Kind!=264	PriceFrom!=11	PriceTo=11	Cur=250	CurLbl=0	ConversionRate=11	Weight!=11	UW!=0	WeigthPart=265
+665	Customer=0	CustomerSubNo=0	Supplier=0	SupplierSubNo=0
+666	Resource!=667	WeigthPartValue!=11	WPU!=0	BaseValue!=11	BU!=0	BaseDELQuotation!=11	CurDELQuotation!=11
+667	#enum:AL|PB|CR|AU|CD|CU|MG|NI|PL|AG|W|ZN|SN=0
+668	GAEBInfo!=533	PrjInfo=534	Award!=669	AddText=5
+669	DP!=324	AwardInfo=581	IndivAgrInfo=142	OWN=538	Requester=539	CTR=540	CnstSite=541	NotifSite=542	AddText=5	BoQ=670	WgChange=21
+670	@ID!=43	BoQInfo!=671	BoQBody!=672	LotGrp=548
+671	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=549	Totals=71	Ctlg=550	CostType=73
+672	Remark=645	PerfDescr=646	BoQCtgy=673	Itemlist=674
+673	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=549	BoQBody=672	Totals=71	AlterBidStatus=92
+674	Remark=645	PerfDescr=646	Item=675	MarkupItem=676	MastAgrItems=677
+675	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=562	PredQty=11	BillQty=11	QU=0	CtlgAssign=549	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=602	BidComm=22	SumDescr=10	SubDescr=636	Product=564	AlterBidStatus=92	CostApproach=111
+676	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=602	CtlgAssign=549	AlterBidStatus=92
+677	HourItem=678	MaterialItem=679	MarkupItemOWN=680	MarkupItemCTR=680
+678	@ID!=43	@RNoPart!=94	@RNoIndex=102	MarkupIt=9	Qty=11	PredQty=11	QU=299	UP=11	IT=11	Description=602
+679	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT=11	Description=602	BidUpDownPct=11
+680	@ID!=43	@RNoPart!=94	@RNoIndex=102	RefItem=47	Markup=11	Description=602	CtlgAssign=549
+681	GAEBInfo!=533	QtyDeterm!=682
+682	QtyDetermInfo!=551	DP!=328	OWN=538	CTR=540	BoQ!=683
+683	@ID!=43	BoQBkdn!=68	Ctlg=550	BoQBody!=684
+684	BoQCtgy=685	Itemlist=686
+685	@ID!=43	@RNoPart!=94	CtlgAssign=549	BoQBody=684
+686	Item=687
+687	@ID!=43	@RNoPart!=94	@RNoIndex=102	QtyDeterm=565
+688	GAEBInfo!=533	PrjInfo=689	Invoice=690	AddText=5
+689	NamePrj=0	LblPrj=0	Descrip=8	Cur=0	CurLbl=0	AddText=5	UPFracDig=11
+690	DP!=356	OWN=538	Requester=539	CTR=540	CnstSite=541	NotifSite=542	AddText=5	BoQ=691	InvoiceHeader!=357	InvoiceCreator!=692	InvoiceRecipient!=693	CheckNote=352	BudgetDept=0	BookingNo=0	QuantityDeterminationRemark=0	InvoiceShare!=359	Terms=36	PaymentMade=360	InvoiceMadeOut=361	TotalGross!=11
+691	@ID!=43	BoQInfo!=694	BoQBody!=695	LotGrp=696
+692	Address!=545	TaxNo!=0
+693	Address!=545	TaxNo=0
+694	Name!=0	LblBoQ!=0	CPVCode=66	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=549	Totals!=71	Ctlg=550	QtyDetermInfo=551
+695	Remark=598	PerfDescr=599	BoQCtgy=697	Itemlist=698
+696	@ID!=43	LotGrNo!=0	RefLotNo!=47	Totals!=71
+697	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	CtlgAssign=549	BoQBody=695	Totals!=71
+698	Remark=598	PerfDescr=599	Item=699	MarkupItem=700
+699	@ID!=43	@RNoPart!=94	@RNoIndex=102	?BillQty!=0	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=105	UseDur=11	UseDurLblTime=106	RefBaseItem=47	BillQty=11	QU!=0	CtlgAssign=549	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT!=11	VAT=11	PriceInfo=108	TimeQu=11	Description!=602	SumDescr=10	SubDescr=701	Product=564	CheckNote=352	QtyDeterm=565
+700	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup!=11	Markup!=11	DiscountPcnt=11	IT!=11	Description!=602	CtlgAssign=549	CheckNote=352
+701	SubDNo!=11	Description=602	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+702	GAEBInfo!=703	Award!=704
+703	Version!=536	VersDate!=0	Date!=0	Time!=0	ProgSystem!=0	ProgName!=0	Certific=7
+704	DP!=368	AwardInfo!=705	OWN!=706	CnstSite=707	BoQ!=708
+705	Cat!=373	Cur!=374	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	MastAgrInfo!=709
+706	Address!=545	AwardNo!=0
+707	Address!=545	CnstSiteIDNo=0	CnstSiteName=0
+708	@ID!=43	BoQInfo!=710	BoQBody!=711
+709	?MastAgrEnd!=0	BidUpDown!=10	MastAgrLbl!=22	MastAgrNo=0	Descrip!=8	MastAgrBeg!=0	MastAgrEnd=0	MinContrVal=11	MinContrAwd=11	AwardAgencyAdr=545	CostResponsible=22
+710	Name!=0	LblBoQ=0	BoQBkdn!=378	CtlgAssign=549	Ctlg=550
+711	Remark=712	BoQCtgy=713	Itemlist=714
+712	@ID!=43	Description!=715
+713	@ID!=43	@RNoPart!=94	?BidUpDownReq!=0	LblTx!=22	CtlgAssign=549	BoQBody=711	BidUpDownReq=9
+714	Remark=712	Item=716	MastAgrItems=717
+715	?CompleteText!=0	STLBBau=98	StLNo=99	CompleteText=718
+716	@ID!=43	@RNoPart!=94	@RNoIndex=102	?BidUpDownReq!=0	QU!=0	CtlgAssign=549	UP!=11	Description!=715	BidUpDownReq=9
+717	HourItem=719	MaterialItem=720	MarkupItemOWN=721	MarkupItemCTR=722
+718	ComplTSA=9	DetailTxt!=723	OutlineText!=392
+719	@ID!=43	@RNoPart!=94	@RNoIndex=102	?PredQty!=0	PredQty=11	QU!=299	Description!=715
+720	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT!=11	Description!=715
+721	@ID!=43	@RNoPart!=94	@RNoIndex=102	Markup!=11	Description!=715	CtlgAssign=549
+722	@ID!=43	@RNoPart!=94	@RNoIndex=102	Description!=715	CtlgAssign=549
+723	@style=0	Style=122	Text=724
+724	@style=0	@textWidth=0	p=24	div=24	span=25	br=0	TextComplement=725
+725	@ID=0	@MarkLbl!=11	@Kind!=396	@Empty=10	@ArtChrIdent=11	ComplCaption=22	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=22	ComplTail=22
+726	GAEBInfo!=703	Award!=727
+727	DP!=399	AwardInfo!=400	OWN!=401	CTR!=728	BoQ!=403
+728	Address!=545
+729	GAEBInfo!=703	Award!=730
+730	DP!=415	AwardInfo!=416	IndivAgrInfo!=142	OWN!=417	CnstSite!=728	BoQ!=418
+731	GAEBInfo!=703	Award!=732
+732	DP!=431	AwardInfo!=733	OWN!=734	CTR!=728	CnstSite=707	BoQ!=735
+733	Cat!=373	Cur!=374	BidDate!=0	MastAgrInfo!=736
+734	Address!=545	AwardNo!=0	AcctRecNo=0
+735	@ID!=43	BoQInfo!=710	BoQBody!=737
+736	?MastAgrEnd!=0	BidUpDown!=10	MastAgrLbl!=22	MastAgrNo=0	Descrip!=8	MastAgrBeg!=0	MastAgrEnd=0	MastAgrDate!=0	MinContrVal=11	MinContrAwd=11	AwardAgencyAdr=545	CostResponsible=22
+737	Remark=712	BoQCtgy=738	Itemlist=739
+738	@ID!=43	@RNoPart!=94	LblTx!=22	CtlgAssign=549	BoQBody=737	BidUpDownPct=11
+739	Remark=712	Item=740	MastAgrItems=741
+740	@ID!=43	@RNoPart!=94	@RNoIndex=102	QU!=0	CtlgAssign=549	UP!=11	Description!=715	BidUpDownPct=11
+741	HourItem=742	MaterialItem=743	MarkupItemOWN=721	MarkupItemCTR=721
+742	@ID!=43	@RNoPart!=94	@RNoIndex=102	?PredQty!=0	PredQty=11	QU!=299	UP!=11	Description!=715
+743	@ID!=43	@RNoPart!=94	@RNoIndex=102	PredIT!=11	Description!=715	BidUpDownPct!=11
+744	GAEBInfo!=444	PrjInfo=3	Order!=745	AddText=5
+745	DP!=241	OrderInfo=242	SupplierInfo=746	CustomerInfo=747	DeliveryPlaceInfo=747	PlannerInfo=747	InvoiceInfo=245	OrderItem=748
+746	IDNo=0	Address!=453	TaxNo!=0	RegNo!=0
+747	IDNo=0	Address!=453
+748	@ID!=43	ItemChara=254	ItemType=255	RepOrder=0	RefItems=256	DeliveryChara=257	Service=9	EAN=11	ArtNoID=0	ArtNo=0	SupplierArtNoID=0	SupplierArtNo=0	CustomerArtNo=0	CatalogArtNo=0	CatalogNo=0	Qty=11	QU=0	StorageGoods=9	Description=91	BidComm=22	OfferPrice=11	NetPrice=11	PriceBasis=11	AQU=0	Address=453	ModeOfShipment=0	KindOfDate=258	DeliveryDate=0	DeliveryTime=0	DeliveryWeek=11	PriceModification=251	PriceChara=0	VAT=11	ProvisionDate=0	UserValue=259	Dimension=260	Weight=11	UW=0	TechnClarification=9	OrderPosNo=0	CountryOfOrigin=0	Discountable=9	MetalResources=261	CtlgAssign=12
+749	@xml:space=750	GAEBInfo!=751	PrjInfo=752	Award!=753	AddText=754
+750	#enum:default|preserve=0	#pattern:[\i-[:]][\c-[:]]*=0
+751	Version!=755	VersDate!=0	Date!=0	Time=0	ProgSystem=0	ProgName=0	Certific=7
+752	NamePrj!=0	LblPrj=0	Descrip=756	Cur=0	CurLbl=0	BidCommPerm=9	AlterBidPerm=10	Communication=757	AddText=754	UPFracDig=11
+753	DP!=758	AwardInfo=759	OWN=760	Requester=761	CTR=762	CnstSite=763	NotifSite=764	AddText=754	BoQ!=765	WgChange=21
+754	OutlineAddText=766	DetailAddText!=756
+755	#enum:3.0|3.1=0
+756	@textWidth=0	p=767	div=768	span=769	ul=770	ol=770	table=771	br=0	page=0	Image=29
+757	Question!=0	Response=0
+758	#enum:81|82|83|84|85|86|87=0
+759	Cat=772	SpecialType=32	Cur=0	CurLbl=0	BidDate=0	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	CnstStart=0	CnstEnd=0	ContrNo=0	ContrDate=0	AcceptType=0	AcceptDate=0	WarrDur=11	WarrUnit=33	WarrEnd=0	PerformPcnt=11	WarrantPcnt=11	COInfo=773	MaintInfo=35	MastAgrInfo=774	CashDiscount=36
+760	Address!=775	DPNo=0	AwardNo=0	AcctRecNo=0	CntryType=38	CntryName=0	AddText=754
+761	Address!=775	RequestIDNo=0	RequestName=0	AddText=754
+762	Address!=775	DPNo=0	AwardNo=0	AcctsPayNo=0	BidderNo=0	CntryType=38	CntryName=0	SectorType=39	PrefBidType=40	SCType=41	InsAs=42	AddText=754
+763	Address!=775	CnstSiteIDNo=0	CnstSiteName=0	AddText=754
+764	Address!=775	NotifSiteIDNo=0	NotifSiteName=0	AddText=754
+765	@ID!=43	BoQInfo!=776	BoQBody!=777	LotGrp=778
+766	@textWidth=0	p=768	div=768	span=769	br=0
+767	@style=0	span=769	br=0	image=29
+768	@style=0	span=769	br=0
+769	@style=0
+770	@style=0	li=779	ul=770	ol=770
+771	@align=49	@border=11	@cellpadding=0	@frame=50	@height=0	@style=0	@width=0	@org=51	tr!=780
+772	#enum:OpenProc|ClosedProc|NegProc|OpenCall|SelectCall|NegCont|IntNATO=0
+773	CONo!=11	COPhase=57	COStatus=58	COInit=59	COReas=756	RefBoQCOInfo=0	CODate=0
+774	?MastAgrDur|MastAgrEnd!=0	BidUpDown=9	MastAgrLbl!=0	MastAgrBeg!=0	MastAgrDur=11	MastAgrEnd=0	MastAgrDate=0	MastAgrVers=0	TotContrVal=11	MinContrVal=11	MinContrAwd=11	MaxContrVal=11	ContrValCode=147
+775	Name1!=0	Name2=0	Name3=0	Name4=0	Street=0	PCode!=0	City=0	Country=0	ILN=0	CtlgAssign=549	Contact=0	Phone=0	Fax=0	Email=0	VATID=0	Bank=781
+776	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=0	LblUPComp2=0	LblUPComp3=0	LblUPComp4=0	LblUPComp5=0	LblUPComp6=0	LblTime=0	CtlgAssign=549	Totals=782	Ctlg=550
+777	Remark=783	PerfDescr=784	BoQCtgy=785	Itemlist=786
+778	@ID!=43	LotGrNo!=0	RefLotNo!=47	Totals=782
+779	@style=0	p=767	div=768	span=769	br=0
+780	@align=53	@style=0	@valign=79	th=787	td=788
+781	LblBank!=0	BRNo!=0	AcctNo!=0
+782	Total!=11	DiscountPcnt=11	DiscountAmt=11	TotAfterDisc=11	TotalLSUM=11	VAT=11	TotalGross=11
+783	@ID!=43	Description!=789	CONo=11	AlterBidStatus=92
+784	@ID!=43	PerfNo!=11	PerfLbl!=0	Description!=789	CONo=11	AlterBidStatus=92
+785	@ID!=43	@RNoPart!=94	LblTx!=766	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=549	BoQBody=777	Totals=782	AlterBidStatus=92
+786	Remark=783	PerfDescr=784	Item=790	MarkupItem=791
+787	@align=53	@style=0	@valign=79	p=767	div=768	span=769	br=0	table=771
+788	@align=53	@colspan=11	@rowspan=11	@style=0	@valign=79	p=767	div=768	span=769	br=0	table=771
+789	?CompleteText|OutlineText!=0	STLBBau=98	StLNo=99	WICNo=0	CompleteText=792	OutlineText=793
+790	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	QtyTBD=10	Qty=11	QtySplit=562	PredQty=11	BillQty=11	QU=0	CtlgAssign=549	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=789	BidComm=766	SumDescr=10	SubDescr=794	Product=795	AlterBidStatus=92
+791	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	NotAppl=9	HourIt=9	KeyIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	MarkupType!=113	MarkupSubQty=114	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description!=789	CtlgAssign=549	AlterBidStatus=92
+792	ComplTSA=9	ComplTSB=9	DetailTxt!=796	OutlineText=793
+793	OutlTSA=9	OutlTxt!=797
+794	SubDNo!=11	Description!=789	QtySpec=10	QtyTBD=10	Qty=11	QU=0	UPSpec=9	UPBkdn=9	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+795	Address=775	AddText=754	Article!=798
+796	Text=756	TextComplement=799	attachment=0
+797	TextOutlTxt=766	TextComplement=799
+798	Brand=0	ArtNo=0	Qty=11	QU=0	ArtOutline!=766	AddText=754
+799	@MarkLbl!=11	@Kind!=132	@Empty=10	@ArtChrIdent=11	ComplCaption!=766	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=766	ComplTail!=766
+800	@xml:space=750	GAEBInfo!=751	PrjInfo=801	Award!=802
+801	NamePrj!=0	LblPrj=0	Communication=757
+802	DP!=803	AwardInfo=626	CTR=762	BoQ!=804	WgChange=805
+803	#enum:84=0
+804	@ID!=43	BoQInfo!=806	BoQBody!=807	LotGrp=778
+805	?RefBoQ|RefLotNo|RefLotGrNo|RefItem!=0	LblRefWage!=0	RedPriceComp=11	RefBoQ=47	RefLotNo=47	RefLotGrNo=47	RefItem=47	WgChangeRate!=11
+806	Name!=0	BoQBkdn!=68	Totals!=782
+807	Remark=808	PerfDescr=809	BoQCtgy=810	Itemlist=811
+808	@ID!=43	Description=812
+809	@ID!=43	PerfNo!=11	Description=812
+810	@ID!=43	@RNoPart!=94	BoQBody=807	Totals!=782
+811	Remark=808	PerfDescr=809	Item=813	MarkupItem=814
+812	CompleteText=815
+813	@ID!=43	@RNoPart!=94	@RNoIndex=102	Qty=11	QU=0	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT=11	VAT=11	TimeQu=11	Description=812	BidComm=766	SubDescr=816	Product=795
+814	@ID!=43	@RNoPart!=94	@RNoIndex=102	ITMarkup=11	Markup=11	DiscountPcnt=11	IT=11	Description=812
+815	DetailTxt!=817
+816	SubDNo!=11	Description=812	Qty=11	QU=0	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11
+817	TextComplement=818
+818	@MarkLbl!=11	@Kind!=132	@Empty=10	@ArtChrIdent=11	ComplBodyDec=133	ComplBodyInt=133	ComplBody!=766
+819	@xml:space=750	GAEBInfo!=820	PrjInfo=752	Award!=821	AddText=754
+820	Version!=822	VersDate!=0	Date!=0	Time=0	ProgSystem=0	ProgName=0	Certific=7
+821	DP!=823	AwardInfo=759	OWN=760	Requester=761	CTR=762	CnstSite=763	NotifSite=764	AddText=754	BoQ!=824	WgChange=21
+822	#enum:3.1=0
+823	#enum:81|82|83|84|85|86|88=0
+824	@ID!=43	BoQInfo!=825	BoQBody!=777	LotGrp=778
+825	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=0	LblUPComp2=0	LblUPComp3=0	LblUPComp4=0	LblUPComp5=0	LblUPComp6=0	LblTime=0	CtlgAssign=549	Totals=782	Ctlg=826
+826	CtlgID!=0	CtlgType!=827	CtlgName!=0
+827	#enum:cost group DIN 276-81|cost group DIN 276-93|cost group DIN 276-06|locality|work category|cost unit|miscellaneous=0
+828	GAEBInfo!=444	PrjInfo=3	ElementalCosting!=829	AddText=5
+829	@ID!=43	DP!=269	BoQ=830	ECInfo!=831	ECBody!=832
+830	@ID!=43	BoQInfo!=833	BoQBody!=834	LotGrp=46
+831	Name!=0	LblEC=0	ECType=275	ECMethod=276	Date=0	Cur=0	CurLbl=0	DateOfInformation=277	DateOfPrice=0	ECBkdn=278	Ctlg=72	ConsortiumMember=835	CtlgAssign=12	Totals=71	AddText=5
+832	ECCtgy=836	CostElement=837	DimensionElement=282	CategoryElement=283
+833	Name!=0	LblBoQ!=0	CPVCode=66	CONo=11	COStatus=58	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals=71	Ctlg=72	CtlgSustainability=457	CostType=73
+834	Remark=224	PerfDescr=225	BoQCtgy=838	Itemlist=839
+835	@ID=43	Description=0	Address=453
+836	@ID!=43	@ElePart=0	Descr!=22	ECBody=832	Property=287	Portion=11	Totals=71	CtlgAssign=12
+837	@ID!=43	@ElePart!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=840
+838	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	CONo=11	COStatus=58	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	NotApplBoQ=9	CtlgAssign=12	BoQBody=834	Totals=71	AlterBidStatus=92
+839	Remark=224	PerfDescr=225	Item=841	MarkupItem=290	MastAgrItems=291
+840	Title=0	BoQItemRef=842	BoQCtgyRef=294	CostElementRef=294	CategoryElementRef=294	DimensionElementRef=294	ConsortiumMemberRef=47
+841	@ID!=43	@RNoPart!=94	@RNoIndex=102	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	NotAppl=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	QtyTBD=10	Qty=11	QtySplit=107	PredQty=11	BillQty=11	QU=0	CtlgAssign=12	UP=11	UP110=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	UPFrom=11	UPAvg=11	UPTo=11	UPWgFrom=11	UPWgAvg=11	UPWgTo=11	IT=11	VAT=11	PriceInfo=108	TimeQu=11	Description=166	BidComm=22	SumDescr=10	SubDescr=214	Product=465	AlterBidStatus=92	CostApproach=111	Sustainability=466
+842	@IDRef=43	@Type=298	Portion=11	AddItem=841
+843	GAEBInfo!=444	PrjInfo=3	ElementalCosting!=844	AddText=5
+844	@ID!=43	DP!=302	BoQ=830	ECInfo!=831	ECBody!=845
+845	ECCtgy=846	CostElement=847	DimensionElement=306	CategoryElement=307
+846	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	ECBody=845	Property=287	Portion=11	Totals=71	CtlgAssign=12
+847	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=840	CostElement=847
+848	GAEBInfo!=444	PrjInfo=3	ElementalCosting!=849	AddText=5
+849	@ID!=43	DP!=310	BoQ=830	ECInfo!=831	ECBody!=850
+850	ECCtgy=851	CostElement=852	DimensionElement=282	CategoryElement=283
+851	@ID!=43	@ElePart=0	Descr!=22	ECBody=850	Property=287	Portion=11	Totals=71	CtlgAssign=12
+852	@ID!=43	@ElePart!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=853	CostElement=852
+853	Title=0	BoQItemRef=842	BoQCtgyRef=294	CostElementRef=294	CategoryElementRef=294	DimensionElementRef=294	ConsortiumMemberRef=47	ProjectBoQItemRef=315
+854	GAEBInfo!=444	PrjInfo=3	ElementalCosting!=855	AddText=5
+855	@ID!=43	DP!=318	BoQ=830	ECInfo!=831	ECBody!=856
+856	ECCtgy=857	CostElement=858	DimensionElement=306	CategoryElement=307
+857	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	ECBody=856	Property=287	Portion=11	Totals=71	CtlgAssign=12
+858	@ID!=43	@ElePart=0	EleNo!=0	Descr!=22	CatID=0	CtlgAssign=12	Description=166	Remark=22	Property=287	BillElement=10	Qty=11	QU!=0	UP=11	Markup=11	IT=11	UPFrom=11	UPAvg=11	UPTo=11	RefGroup=853	CostElement=858
+859	GAEBInfo!=444	PrjInfo=3	Award!=860	AddText=5
+860	DP!=324	AwardInfo=472	IndivAgrInfo=142	OWN=447	Requester=448	CTR=449	CnstSite=450	NotifSite=451	AddText=5	BoQ=830	WgChange=21
+861	@xml:space=750	GAEBInfo!=820	PrjInfo=801	Award!=802
+862	@xml:space=750	GAEBInfo!=820	PrjInfo=752	Order!=863	AddText=754
+863	DP!=864	OrderInfo=865	SupplierInfo=866	CostumerInfo=866	DeliveryPlaceInfo=866	PlannerInfo=866	InvoiceInfo=866	OrderItem=867
+864	#enum:93|94|96|97=0
+865	Inquiry!=247	CallOrder=248	RepOrder=0	InquiryNo=0	OfferNo=0	PartNo=0	OrderConfNo=0	TenderDate=0	DeliveryType=258	DeliveryWeek=11	DeliveryDate=0	DeliveryTime=0	FixedPriceDate=0	ModeOfShipment=0	Cur=250	CurLbl=0	AddText=754	OfferFixedPriceDate=0	OfferFixedPriceWeek=11	CustomerBoQBkdn=68	SupplierBoQBkdn=68	PriceModification=868	VAT=11	CashDiscount=36	Quotation=869	SpecialPayTime=0	Ctlg=826
+866	IDNo=0	Address!=775
+867	@ID!=43	ItemChara=254	ItemType=870	RepOrder=0	RefItems=871	DeliveryChara=872	EAN=11	ArtNoID=0	ArtNo=0	SupplierArtNoID=0	SupplierArtNo=0	CustumerArtNo=0	CatalogArtNo=0	CatalogNo=0	Qty!=11	QU!=250	StorageGoods=9	Description=873	BidComm=766	OfferPrice=11	NetPrice=11	PriceBasis=11	AQU=0	Address=775	ModeOfShipment=0	KindOfDate=258	DeliveryDate=0	DeliveryTime=0	DeliveryWeek=11	PriceModification=868	PriceChara=0	VAT=11	UserValue=259	Dimension=260	Weight=11	UW=0	TechnClarification=9
+868	?DiscountPcnt|DiscountAbs|MarkupPcnt|MarkupAbs|Multiplicator!=0	Type=262	SubQty=11	Threshold=11	Name=0	Quotation=264	DiscountPcnt=11	DiscountAbs=11	MarkupPcnt=11	MarkupAbs=11	Multiplicator=0
+869	Kind!=264	PriceFrom!=11	PriceTo=11	Cur=250	CurLbl=0	ConversionRate=11	Weight=11	UW=0
+870	#enum:jumbo-main|jumbo-sub|articel-main=0
+871	Costumer=0	CostumerSubNo=0	Supplier=0	SupplierSubNo=0
+872	#enum:no supply|addition|change|alternate=0
+873	?CompleteText|OutlineText!=0	STLBBau=874	StLNo=99	WICNo=0	CompleteText=792	OutlineText=793
+874	STLBBauCtlg!=115	STLBBauID=875
+875	ArtChrIdent!=11	ArtChIdx=11	ChVIdent=11
+876	GAEBInfo!=444	QtyDeterm!=877
+877	PrjInfo=327	QtyDetermInfo!=458	DP!=328	OWN=447	CTR=449	BoQ!=329
+878	GAEBInfo!=444	PrjInfo=338	Invoice!=879	AddText=5
+879	DP!=340	OWN=447	Requester=448	CTR=449	CnstSite=450	NotifSite=451	AddText=5	BoQ=880	InvoiceHeader=342	InvoiceCreator!=881
+880	@ID!=43	BoQInfo!=882	BoQBody!=883	LotGrp=346
+881	Address!=453	TaxNo!=0
+882	Name!=0	LblBoQ!=0	CPVCode=66	Date=0	OutlCompl!=67	BoQBkdn!=68	NoUPComps=69	LblUPComp1=70	LblUPComp2=70	LblUPComp3=70	LblUPComp4=70	LblUPComp5=70	LblUPComp6=70	LblTime=0	CtlgAssign=12	Totals!=71	Ctlg=72	CtlgSustainability=457	QtyDetermInfo=458
+883	Remark=162	PerfDescr=163	BoQCtgy=884	Itemlist=885
+884	@ID!=43	@RNoPart!=94	LblTx!=22	CPVCode=66	ALNBGroupNo=11	ALNBSerNo=11	Accepted=95	CtlgAssign=12	BoQBody=883	Totals!=71
+885	Remark=162	PerfDescr=163	Item=886	MarkupItem=350
+886	@ID!=43	@RNoPart!=94	@RNoIndex=102	?BillQty!=0	ALNGroupNo=11	ALNSerNo=11	Accepted=95	Provis=103	ProvisAccpt=9	LumpSumItem=9	HourIt=9	KeyIt=9	UPBkdn=9	MarkupIt=9	CONo=11	COStatus=58	RefDescr=104	RefRNo=47	RefPerfNo=47	HoldOutType=464	UseDur=11	UseDurLblTime=106	RefBaseItem=47	BillQty=11	QU!=0	CtlgAssign=12	UP=11	UPComp1=11	UPComp2=11	UPComp3=11	UPComp4=11	UPComp5=11	UPComp6=11	DiscountPcnt=11	IT!=11	VAT=11	PriceInfo=108	TimeQu=11	Description!=166	SumDescr=10	SubDescr=351	Product=465	CheckNote=352	QtyDeterm=112
+887	GAEBInfo!=444	PrjInfo=338	Invoice!=888	AddText=5
+888	DP!=356	OWN=447	Requester=448	CTR=449	CnstSite=450	NotifSite=451	AddText=5	BoQ=880	InvoiceHeader!=357	InvoiceCreator!=881	InvoiceRecipient!=889	CheckNote=352	BudgetDept=0	BookingNo=0	QuantityDeterminationRemark=0	InvoiceShare!=359	Terms=36	PaymentMade=360	InvoiceMadeOut=361	TotalGross!=11
+889	Address!=453	TaxNo=0
+890	GAEBInfo!=891	Award!=892
+891	Version!=446	VersDate!=0	Date!=0	Time!=0	ProgSystem!=0	ProgName!=0	Certific=7
+892	DP!=368	AwardInfo!=893	OWN!=894	CnstSite=895	BoQ!=372
+893	Cat!=373	Cur!=374	OpenDate=0	OpenTime=0	EvalEnd=0	SubmLoc=0	MastAgrInfo!=896	CtlgAssign=12
+894	Address!=453	AwardNo!=0
+895	Address!=453	CnstSiteIDNo=0	CnstSiteName=0
+896	?MastAgrEnd!=0	BidUpDown!=10	MastAgrLbl!=22	MastAgrNo=0	Descrip!=8	MastAgrBeg!=0	MastAgrEnd=0	MinContrVal=11	MinContrAwd=11	AwardAgencyAdr=453	CostResponsible=22
+897	GAEBInfo!=891	Award!=898
+898	DP!=399	AwardInfo!=400	OWN!=401	CTR!=899	BoQ!=403
+899	Address!=453
+900	GAEBInfo!=891	Award!=901
+901	DP!=415	AwardInfo!=416	IndivAgrInfo!=142	OWN!=417	CnstSite!=899	BoQ!=418
+902	GAEBInfo!=891	Award!=903
+903	DP!=431	AwardInfo!=904	OWN!=905	CTR!=899	CnstSite=895	BoQ!=906
+904	Cat!=373	Cur!=374	BidDate!=0	MastAgrInfo!=907
+905	Address!=453	AwardNo!=0	AcctRecNo=0
+906	@ID!=43	BoQInfo!=908	BoQBody!=436
+907	?MastAgrEnd!=0	BidUpDown!=10	MastAgrLbl!=22	MastAgrNo=0	Descrip!=8	MastAgrBeg!=0	MastAgrEnd=0	MastAgrDate!=0	MinContrVal=11	MinContrAwd=11	AwardAgencyAdr=453	CostResponsible=22
+908	Name!=0	LblBoQ=0	BoQBkdn!=378	CtlgAssign=12	Ctlg=72	CtlgSustainability=457

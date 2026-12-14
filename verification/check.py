@@ -10,6 +10,7 @@ from pathlib import Path
 
 import bids
 import bimrails_gaeb as gaeb
+import conversion
 import lexical
 import lump
 import numbering
@@ -180,6 +181,7 @@ def check_python(rows, root):
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
     prices.check_rates()
     bids.check(root)
+    conversion.check(root)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
@@ -189,7 +191,7 @@ def check_python(rows, root):
     print(f"{compared} decimal fields checked against Xerces and java.math.BigDecimal")
 
 
-def run(root):
+def prepare(root):
     if not __debug__:
         raise RuntimeError("conformance checks require Python assertions")
     samples = list(foreign(root / "files"))
@@ -209,6 +211,13 @@ def run(root):
     prices.references(root, rows)
     bids.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
+    conversion.run(root, rows, verdicts)
+    return rows
+
+
+def run(root):
+    rows = prepare(root)
+    conversion.audit(root, verdicts)
     check_python(rows, root)
     subprocess.run(
         [

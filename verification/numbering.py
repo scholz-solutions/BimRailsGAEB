@@ -1,14 +1,15 @@
-"""GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1. Isolate OZ layout violations."""
+"""GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, tgBoQBkdn/Num and Alignment."""
 
 from copy import deepcopy
 
 from lxml import etree as ET
 
-# GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, tgBoQBkdn/Num and Alignment.
 # Colons separate the position number from the optional index.
 POSITIONS = {
     "position-width": (["1234567"], ["oz.position-width"]),
     "position-digit": (["A1"], ["oz.position-characters"]),
+    "position-legacy-index-valid": (["1:1"], []),
+    "position-legacy-index-invalid": (["1:A"], ["oz.position-index"]),
     "position-no-index": (["1:A"], ["oz.position-index"]),
     "position-numeric": (["0", "9", "10", "999999"], []),
     "position-order": (["10", "9"], ["oz.order"]),
@@ -79,7 +80,11 @@ def attributes(kind, role, pos):
     if role == "Item" and kind.startswith("position-alpha"):
         return "No", "right" if kind.endswith("-right") else "left"
     if role == "Index":
-        numeric = "Yes" if kind == "oz-numeric" else "No"
+        numeric = (
+            "Yes"
+            if kind == "oz-numeric" or kind.startswith("position-legacy-")
+            else "No"
+        )
         return numeric, "right" if kind == "oz-alignment" else "left"
     if pos == 0 and kind in ("category-underscore", "category-alpha-zero"):
         return "No", None
@@ -105,6 +110,8 @@ def replace(info, kind):
 
 def supported(version):
     for test in CASES:
+        if test.startswith("position-legacy-") and version != "3.1":
+            continue
         if test == "position-group-duplicate" and version == "3.2":
             continue
         if test == "oz-numeric" and version == "3.1":
@@ -189,18 +196,16 @@ def missing(path, family):
 def additional(doc, kind, version):
     if kind == "category-alpha-zero" and version != "3.1":
         yield "oz.category-zero"
-    if version == "3.2":
-        yield from numeric_levels(doc, kind)
+    if kind == "category-padding" and version == "3.2":
+        yield "oz.leading-zero"
+    if kind in {"foreign", "free"} or kind.startswith("pair-"):
+        yield from imported_numbers(doc, version)
     if kind == "pair-order":
         yield "oz.order"
 
 
 # Only GAEB 3.2 §4.2.1 bans leading zeros on numeric hierarchy levels.
-def numeric_levels(doc, kind):
-    if kind == "category-padding":
-        yield "oz.leading-zero"
-    if kind not in {"foreign", "free"} and not kind.startswith("pair-"):
-        return
+def imported_numbers(doc, version):
     tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
     for bill in tree.findall("{*}Award/{*}BoQ"):
         mask = bill.findall("{*}BoQInfo/{*}BoQBkdn")
@@ -209,5 +214,12 @@ def numeric_levels(doc, kind):
             part = node.get("RNoPart")
             if len(part) > int(level.findtext("{*}Length")):
                 yield "oz.category-width"
-            if level.findtext("{*}Num") == "Yes" and part != str(int(part)):
+            if (
+                version == "3.2"
+                and level.findtext("{*}Num") == "Yes"
+                and part != str(int(part))
+            ):
                 yield "oz.leading-zero"
+        if not any(level.findtext("{*}Type") == "Index" for level in mask):
+            for _ in bill.findall(".//{*}Itemlist/*[@RNoIndex]"):
+                yield "oz.position-index"

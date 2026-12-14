@@ -1,6 +1,8 @@
 //! Public API checks driven by the independently validated manifest.
 #[path = "corpus/bids.rs"]
 mod bids;
+#[path = "corpus/conversion.rs"]
+mod conversion;
 use bimrails_gaeb::{Document, Schema};
 use std::fs;
 
@@ -13,6 +15,7 @@ fn conformance() {
     assert_ne!(manifest, "");
     check_rates().expect("DuckDB DECIMAL price reference");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
+    conversion::check(path.parent().expect("manifest directory")).expect("version conversions");
     let mut previous = "";
     let mut compiled = None;
     for (index, line) in manifest.lines().enumerate() {

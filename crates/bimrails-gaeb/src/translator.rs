@@ -78,6 +78,11 @@ impl Document {
     /// No URI in an instance is ever dereferenced.
     #[must_use]
     pub fn read(bytes: &[u8]) -> Self {
+        if bytes.len() > 512 * 1024
+            && let Some(doc) = parallel::read(bytes)
+        {
+            return doc;
+        }
         let mut doc = Self {
             bytes: bytes.into(),
             profile: None,
@@ -438,3 +443,7 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
     facts
 }
 mod award;
+pub(crate) mod conversion;
+mod parallel;
+mod rewrite;
+mod shapes;

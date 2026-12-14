@@ -1,0 +1,321 @@
+"""Cross-version references from Xerces-validated GAEB witnesses."""
+
+from collections import Counter
+from itertools import groupby, permutations
+from pathlib import Path
+from typing import NamedTuple
+
+import bimrails_gaeb as gaeb
+from lxml import etree as ET
+
+SPACE = b' xml:space="default"'
+PROJECT = b"<PrjID>12345678901234567890123456789012</PrjID>"
+
+
+class Header(NamedTuple):
+    version: str
+    release: str
+    namespace: str
+
+
+def header(path):
+    tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+    info = tree.find("{*}GAEBInfo")
+    return Header(
+        info.findtext("{*}Version"),
+        info.findtext("{*}VersDate"),
+        ET.QName(tree.getroot()).namespace,
+    )
+
+
+def rebase(data, old, new):
+    # BoQ references have their own VersDate. Only GAEBInfo changes.
+    for pattern, before, after in zip(
+        ("<Version>{}</Version>", "<VersDate>{}</VersDate>", 'xmlns="{}"'),
+        old,
+        new,
+        strict=True,
+    ):
+        token = pattern.format(before).encode()
+        assert token in data
+        data = data.replace(token, pattern.format(after).encode(), 1)
+    return data
+
+
+def catalog(rows):
+    targets = {}
+    for schema, path, version, phase, _, kind, valid in rows:
+        if kind == "valid":
+            assert valid
+            key = version, phase
+            witness = header(path), schema, path
+            # 3.1 also lists X84 in the broader Award schema.
+            targets[key] = max(
+                witness,
+                targets.get(key, witness),
+                key=lambda row: (row[0].release, "_84 " in row[1].name),
+            )
+    return targets
+
+
+def unsupported(targets, stage):
+    # tgGAEB/@xml:space in 3.1 and tgPrjInfo/PrjID from 3.3 onwards.
+    base, _, path = targets["3.1", "83"]
+    raw = path.read_bytes()
+    for version, loss in (("3.1", SPACE), ("3.3", PROJECT), ("3.4", PROJECT)):
+        current, schema, _ = targets[version, "83"]
+        data = rebase(raw, base, current)
+        if loss == SPACE:
+            data = data.replace(b">", loss + b">", 1)
+            destinations = ["3.2", "3.3", "3.4"]
+        else:
+            project = (
+                b"<PrjInfo><NamePrj>Test</NamePrj>" + loss + b"<Cur>EUR</Cur></PrjInfo>"
+            )
+            data = data.replace(b"<Award>", project + b"<Award>")
+            destinations = ["3.1", "3.2"]
+        source = stage(schema, data, True)
+        stage(schema, data.replace(loss, b""), True)
+        for version in destinations:
+            target, schema, _ = targets[version, "83"]
+            full = rebase(data, current, target)
+            stage(schema, full.replace(loss, b""), True)
+            yield (
+                source,
+                current,
+                "83",
+                target,
+                stage(schema, full, False),
+                loss.decode(),
+            )
+
+
+def candidates(rows, targets, stage):
+    versions = {v for v, _ in targets}
+    for _, path, version, phase, _, kind, valid in rows:
+        if kind not in {"valid", "branch", "foreign"}:
+            continue
+        current = header(path)
+        assert current.version == version
+        mode = "valid" if valid else "foreign"
+        raw = path.read_bytes()
+        for other in sorted(versions - {version}):
+            if (other, phase) not in targets:
+                yield path, current, phase, Header(other, "-", "-"), "-", "missing"
+                continue
+            target, schema, _ = targets[other, phase]
+            data = rebase(raw, current, target)
+            required = kind == "valid" and phase == "83" and other == "3.1"
+            yield (
+                path,
+                current,
+                phase,
+                target,
+                stage(schema, data),
+                "required" if required else mode,
+            )
+    yield from unsupported(targets, stage)
+
+
+def classify(result, valid_source):
+    if result == "valid":
+        return "preserve"
+    if valid_source and result.startswith(
+        ("invalid\tcvc-complex-type.3.2.2:", "invalid\tcvc-type.3.1.1:")
+    ):
+        return "forbidden"
+    return "project"
+
+
+def run(root, rows, verdicts):
+    folder = root / "conversion"
+    folder.mkdir(exist_ok=True)
+    witnesses = {}
+    checks = []
+
+    def stage(schema, data, expected=None):
+        key = schema, data
+        if key not in witnesses:
+            path = folder / f"{len(witnesses)}.xml"
+            path.write_bytes(data)
+            witnesses[key] = path
+        if expected is not None:
+            checks.append((witnesses[key], expected))
+        return witnesses[key]
+
+    cases = list(candidates(rows, catalog(rows), stage))
+    inputs = sorted((xsd, file) for (xsd, _), file in witnesses.items())
+    witnesses.clear()
+    manifest = folder / "cases.tsv"
+    with manifest.open("w", encoding="utf-8") as out:
+        for schema, path in inputs:
+            print(schema, path, "-", "-", "-", "conversion", sep="\t", file=out)
+    judgments = {}
+    with (folder / "controls.tsv").open("w", encoding="utf-8") as out:
+        for (schema, path), result in zip(
+            inputs, verdicts(root, manifest), strict=True
+        ):
+            judgments[path] = result
+            print(schema, path, result == "valid", sep="\t", file=out)
+    for path, expected in checks:
+        assert (judgments[path] == "valid") == expected, (path, judgments[path])
+    directions = set()
+    with (root / "conversions.tsv").open("w", encoding="utf-8") as out:
+        for source, old, phase, new, reference, mode in cases:
+            if mode in {"valid", "foreign"}:
+                mode = classify(judgments[reference], mode == "valid")
+            if mode == "preserve":
+                directions.add((old.version, new.version))
+            if mode == "required":
+                assert judgments[reference] != "valid"
+            print(
+                source,
+                old.version,
+                phase,
+                old.release,
+                new.version,
+                reference,
+                mode,
+                sep="\t",
+                file=out,
+            )
+    assert directions == set(permutations(("3.1", "3.2", "3.3", "3.4"), 2))
+
+
+def rows_of(path):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        yield line.split("\t")
+
+
+def distinct(controls):
+    for _, group in groupby(sorted(controls), key=lambda row: row[0]):
+        seen = {}
+        for schema, file, verdict in group:
+            data = Path(file).read_bytes()
+            if data in seen:
+                assert seen[data] == verdict, file
+            else:
+                seen[data] = verdict
+                yield schema, file, verdict
+
+
+def audit(root, verdicts):
+    folder = root / "conversion"
+    dest = folder / "audit"
+    dest.mkdir(exist_ok=True)
+    controls = list(rows_of(folder / "controls.tsv"))
+    schemas = {file: xsd for xsd, file, _ in controls}
+    cases = []
+    for index, row in enumerate(rows_of(root / "conversions.tsv")):
+        source, _, _, _, target, reference, mode = row
+        if mode == "missing":
+            continue
+        result = gaeb.Document(Path(source).read_bytes()).convert(target)
+        path = dest / f"{index}.xml"
+        path.write_bytes(result.document.to_bytes())
+        status = "open" if result.open else "loss" if result.losses else "no-loss"
+        cases.append(
+            (schemas[reference], path, source, target, status, mode, reference)
+        )
+    cases.sort()
+    manifest = dest / "cases.tsv"
+    with manifest.open("w", encoding="utf-8") as out:
+        for row in cases:
+            print(*row, sep="\t", file=out)
+    counts = Counter()
+    with (dest / "results.tsv").open("w", encoding="utf-8") as out:
+        for row, result in zip(cases, verdicts(root, manifest), strict=True):
+            schema, path, _, _, status, _, _ = row
+            print(*row, result, sep="\t", file=out)
+            counts[status, result.split("\t")[0]] += 1
+            controls.append([schema, str(path), str(result == "valid")])
+    with (folder / "schema.tsv").open("w", encoding="utf-8") as out:
+        for row in distinct(controls):
+            print(*row, sep="\t", file=out)
+    print("Converted XSD verdicts", counts, flush=True)
+
+
+def check_schemas(root):
+    controls = rows_of(root / "conversion" / "schema.tsv")
+    for xsd, group in groupby(controls, key=lambda row: row[0]):
+        schema = gaeb.Schema(xsd)
+        for _, path, verdict in group:
+            errors = schema.validate(gaeb.Document(Path(path).read_bytes()))
+            assert (not errors) == (verdict == "True"), (path, errors)
+            assert all(e.line and e.column and e.code for e in errors), path
+
+
+def retained(raw, projected, result, context):
+    expected = bytearray(projected)
+    source = bytearray(raw)
+    end = len(raw)
+    for loss in reversed(result.losses):
+        i = loss.offset
+        j = i + len(loss.original)
+        assert loss.path and loss.reason and i < j <= end, context
+        assert raw[i:j] == loss.original, context
+        # The namespace precedes these fields. Version and VersDate have fixed width.
+        shift = len(projected) - len(raw)
+        assert projected[i + shift : j + shift] == loss.original, context
+        del expected[i + shift : j + shift]
+        del source[i:j]
+        end = i
+    assert result.document.to_bytes() == expected, context
+    return bytes(source)
+
+
+def check_case(verdict, source, version, phase, release, target, reference, mode):
+    raw = Path(source).read_bytes()
+    doc = gaeb.Document(raw)
+    context = source, target
+    if mode == "missing":
+        try:
+            doc.convert(target)
+        except ValueError as exc:
+            assert phase in str(exc) and target in str(exc), (context, exc)
+            return
+        raise AssertionError(context)
+    result = doc.convert(target)
+    assert doc.to_bytes() == raw, context
+    output = result.document
+    path, valid = verdict
+    assert output.to_bytes() == path.read_bytes(), context
+    assert (not result.open) == valid, context
+    assert all(d.line and d.column and d.code for d in result.open), context
+    assert (output.version, output.phase) == (target, phase), context
+    if mode == "preserve":
+        assert not result.losses and not result.open, context
+    elif mode == "required":
+        assert not result.losses and any(
+            "BoQ" in d.message and d.line and d.column for d in result.open
+        ), context
+    elif mode == "forbidden":
+        assert result.losses, context
+    elif mode != "project":
+        path = "/GAEB/@xml:space" if mode.encode() == SPACE else "/GAEB/PrjInfo/PrjID"
+        assert [(loss.path, loss.original) for loss in result.losses] == [
+            (path, mode.encode())
+        ], context
+        assert not result.open, context
+    kept = retained(raw, Path(reference).read_bytes(), result, context)
+    back = output.convert_release(version, release)
+    if mode not in {"project", "forbidden"}:
+        assert not back.losses, context
+    retained(output.to_bytes(), kept, back, context)
+
+
+def check(root):
+    counts = Counter()
+    judgments = {
+        int(Path(row[1]).stem): (Path(row[1]), row[7] == "valid")
+        for row in rows_of(root / "conversion/audit/results.tsv")
+    }
+    for i, fields in enumerate(rows_of(root / "conversions.tsv")):
+        check_case(judgments.get(i), *fields)
+        counts[fields[-1] if fields[-1].isalpha() else "loss"] += 1
+    assert all(
+        counts[mode]
+        for mode in ("preserve", "forbidden", "loss", "missing", "required")
+    )
+    check_schemas(root)
+    print("Version conversions", counts)

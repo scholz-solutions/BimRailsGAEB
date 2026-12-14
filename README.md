@@ -14,8 +14,9 @@ if not doc.diagnostics:
 ```
 
 `to_bytes()` preserves the input even on errors. Supply a trusted local schema
-with its companion files. X83/X84 comparisons match exact OZ parts.
-Subtotals exclude category and bill discounts and VAT.
+with its companion files. `convert("3.3")` selects the latest release for
+that phase. Review `losses` and `open`, then validate the target document.
+X83/X84 subtotals exclude category and bill discounts and VAT.
 
 ## Development
 

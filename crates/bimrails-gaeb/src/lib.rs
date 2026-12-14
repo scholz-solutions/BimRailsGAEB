@@ -35,7 +35,10 @@ pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};
 pub use decimal::Decimal;
 pub use pricing::{ItemAmount, LineAmounts, line_amounts};
 pub use schema::Schema;
-pub use translator::{Document, Field};
+pub use translator::{
+    Document, Field,
+    conversion::{Conversion, Loss},
+};
 
 /// An identity from the GAEB entry schemas (targetNamespace, tgGAEB and DP).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,5 +1,6 @@
 [files]
-extend-exclude = ["*.lock", "target/", ".venv/"]
+# The generated table contains literal GAEB field names and enumeration values.
+extend-exclude = ["*.lock", "target/", ".venv/", "crates/bimrails-gaeb/src/translator/shapes.tsv"]
 
 [default.extend-words]
 gaeb = "gaeb"

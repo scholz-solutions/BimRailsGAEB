@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 bigdecimal = "0.4"
+quick-xml = "0.42"
+regex = "1"
 roxmltree = "0.21"
 xsd-schema = "0.4"
 

@@ -1,0 +1,138 @@
+"""Generate version and phase profiles for structural translation from the GAEB XSD."""
+
+import sys
+from itertools import groupby
+from pathlib import Path
+
+import xmlschema
+from profiles import entries
+
+
+def children(group, required=True):
+    mandatory = required and group.min_occurs > 0 and group.model != "choice"
+    for part in group:
+        if part.max_occurs == 0:
+            continue
+        if isinstance(part, xmlschema.validators.XsdGroup):
+            yield from children(part, mandatory)
+        elif part.name:
+            yield part, mandatory and part.min_occurs > 0
+
+
+def choices(group, namespace):
+    if group.min_occurs == 0:
+        return
+    if group.model == "choice":
+        if not group.is_emptiable():
+            names = [
+                e.local_name
+                for e in group.iter_elements()
+                if e.name and e.target_namespace == namespace and e.max_occurs
+            ]
+            if names:
+                yield "?" + "|".join(names), True, None
+        return
+    for part in group:
+        if isinstance(part, xmlschema.validators.XsdGroup):
+            yield from choices(part, namespace)
+
+
+def constraints(t):
+    if t.is_complex():
+        if not t.has_simple_content():
+            return
+        t = t.content
+    if getattr(getattr(t, "primitive_type", None), "local_name", None) == "decimal":
+        yield "#decimal", False, None
+    if getattr(t, "enumeration", None) and all(
+        isinstance(s, str) for s in t.enumeration
+    ):
+        yield "#enum:" + "|".join(t.enumeration), False, None
+    patterns = getattr(t, "patterns", None)
+    if patterns:
+        yield "#pattern:" + "|".join(patterns.regexps), False, None
+
+
+def members(element, namespace):
+    for attr in getattr(element, "attributes", {}).values():
+        if attr.name and attr.use != "prohibited":
+            name = attr.name.replace("{http://www.w3.org/XML/1998/namespace}", "xml:")
+            yield "@" + name, attr.use == "required", attr
+    t = element.type
+    yield from constraints(t)
+    if t.is_complex() and not t.has_simple_content():
+        yield from choices(t.content, namespace)
+        for child, required in children(t.content):
+            if child.target_namespace == namespace:
+                yield child.local_name, required, child
+
+
+def add_schema(graph, schema):
+    root = schema.elements["GAEB"]
+    work = [root]
+    start = len(graph)
+    indices = {root.type: start}
+
+    def index(element):
+        if element is None:
+            return 0
+        if element.type not in indices:
+            indices[element.type] = start + len(work)
+            work.append(element)
+        return indices[element.type]
+
+    for e in work:
+        edges = {}
+        for name, required, child in members(e, root.target_namespace):
+            value = index(child)
+            if name in edges and edges[name][1] != value:
+                raise ValueError(f"{schema.url}: ambiguous child {name}")
+            edges[name] = required, value
+        graph.append(edges)
+    info = next(
+        c for c in root.type.content.iter_elements() if c.local_name == "GAEBInfo"
+    )
+    date = next(
+        c for c in info.type.content.iter_elements() if c.local_name == "VersDate"
+    )
+    # The 2007 distribution (archives 39–41) uses unrestricted tgVersDate.
+    (release,) = date.type.enumeration or ["2007-06"]
+    return str(release), start
+
+
+def compact(graph):
+    # Recursive types (e.g. BoQCtgy) need a fixed point, not a bottom-up hash.
+    labels = [0] * len(graph)
+    while True:
+        groups = {}
+        refined = []
+        for edges in graph:
+            key = tuple((name, req, labels[v]) for name, (req, v) in edges.items())
+            refined.append(groups.setdefault(key, len(groups)))
+        if refined == labels:
+            return groups, labels
+        labels = refined
+
+
+def generate(files):
+    releases = {}
+    graph = [{}]
+    for path, rows in groupby(entries(files), key=lambda r: r[0]):
+        schema = xmlschema.XMLSchema10(path, validation="lax", allow="local")
+        date, index = add_schema(graph, schema)
+        for _, version, phase, *_ in rows:
+            key = (version, phase, date)
+            # Phase 84 in 3.1 has its own narrower entry schema.
+            if key not in releases or "_84" in path.name:
+                releases[key] = index
+    groups, labels = compact(graph)
+    for (version, phase, date), root in sorted(releases.items()):
+        print(version, phase, date, labels[root], sep="\t")
+    print()
+    for edges, label in groups.items():
+        fields = [f"{name}{'!' if req else ''}={v}" for name, req, v in edges]
+        print(label, *fields, sep="\t")
+
+
+if __name__ == "__main__":
+    generate(Path(sys.argv[1]) / "files")

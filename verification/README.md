@@ -16,6 +16,7 @@ uv run --no-sync mypy --strict bindings/python/python
 [Checksums](sources.tsv) pin the inputs. Xerces checks the original XSD.
 `coverage.tsv` counts reachable declarations per release and phase and lists
 unused named types. Relative namespaces in two samples require C14N 2.0.
+`conversion/audit/results.tsv` contains Xerces verdicts for converted outputs.
 
 The 2021 BVBS X84 includes bidder labels 62 and 63 absent from the 2024 X83.
 The original pair must report both. A separate copy omits them for pricing.

@@ -206,7 +206,7 @@ pub(crate) static POSITION_RULES: &[Rule<PositionFacts>] = &[
     },
     Rule {
         code: "oz.position-index",
-        source: SOURCE,
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
         message: "a position index requires a declared index and one permitted character",
         versions: ALL,
         phases: PHASES,
@@ -267,7 +267,7 @@ impl Level {
 pub(crate) struct Sequence<'a> {
     hierarchy: &'a [Level],
     item: &'a Level,
-    indexed: bool,
+    index: Option<&'a Level>,
     previous: Option<Key>,
     seen: HashSet<Key>,
 }
@@ -283,7 +283,7 @@ impl<'a> Sequence<'a> {
         Some(Self {
             hierarchy,
             item,
-            indexed: !suffix.is_empty(),
+            index: suffix.first(),
             previous: None,
             seen: HashSet::new(),
         })
@@ -311,7 +311,8 @@ impl<'a> Sequence<'a> {
         number: &str,
         index: Option<&str>,
     ) -> PositionFacts {
-        let invalid_index = index.is_some_and(|s| !self.indexed || s.len() != 1 || !allowed(s));
+        let invalid_index =
+            index.is_some_and(|s| s.len() != 1 || self.index.is_none_or(|level| !level.accepts(s)));
         let mut order = Order::default();
         if !invalid_index && let Some(key) = self.key(path, number, index) {
             order.duplicate = !self.seen.insert(key);
