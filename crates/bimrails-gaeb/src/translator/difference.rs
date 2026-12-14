@@ -67,6 +67,79 @@ impl Branch for Element<'_> {
     }
 }
 
+// At each depth only earlier siblings and the current element affect XPath indices.
+fn text_path(names: &[&[u8]], levels: &[usize]) -> Option<String> {
+    use std::fmt::Write;
+    let mut path = String::new();
+    let mut start = 0;
+    for &end in levels {
+        let siblings = names.get(start..end)?;
+        let name = siblings.last()?;
+        let index = siblings.iter().filter(|n| *n == name).count();
+        write!(path, "/{}[{index}]", std::str::from_utf8(name).ok()?).ok()?;
+        start = end;
+    }
+    path.push_str("/text()[1]");
+    Some(path)
+}
+
+fn plain(bytes: &[u8]) -> Option<String> {
+    let value = std::str::from_utf8(bytes).ok()?;
+    (!value.trim().is_empty() && !value.contains(['<', '&', '\r'])).then(|| value.to_owned())
+}
+
+// Both documents are already well-formed. A shared opening tag, one plain text
+// event and byte-identical closing tag through EOF prove there is no other edit.
+fn text_change(left: &[u8], right: &[u8]) -> Option<Difference> {
+    use quick_xml::{Reader, events::Event};
+    let mismatch = left.iter().zip(right).position(|(a, b)| a != b)?;
+    let mut reader = Reader::from_reader(left);
+    let mut names = Vec::new();
+    let mut levels = Vec::new();
+    let mut opened = false;
+    loop {
+        let start = left.len() - reader.get_ref().len();
+        let event = reader.read_event().ok()?;
+        let end = left.len() - reader.get_ref().len();
+        if opened && end >= mismatch && matches!(event, Event::Text(_)) {
+            let tail = &left[end..];
+            let other_end = right.len().checked_sub(tail.len())?;
+            if other_end < mismatch
+                || right[other_end..] != *tail
+                || !matches!(reader.read_event().ok()?, Event::End(_))
+            {
+                return None;
+            }
+            return Some(Difference {
+                path: text_path(&names, &levels)?,
+                before: Some(plain(&left[start..end])?),
+                after: Some(plain(right.get(start..other_end)?)?),
+            });
+        }
+        if end > mismatch {
+            return None;
+        }
+        opened = matches!(event, Event::Start(_));
+        match event {
+            Event::Start(tag) | Event::Empty(tag) => {
+                if tag.name().prefix().is_some()
+                    || (!levels.is_empty() && tag.attributes_raw().contains("xmlns"))
+                {
+                    return None;
+                }
+                let name = tag.name().into_inner().as_bytes();
+                names.push(&left[left.subslice_range(name)?]);
+                if opened {
+                    levels.push(names.len());
+                }
+            }
+            Event::End(_) => names.truncate(levels.pop()?),
+            Event::DocType(_) | Event::Eof => return None,
+            _ => {}
+        }
+    }
+}
+
 impl Document {
     /// Compare attributes, nonblank text and empty elements by indexed path.
     /// Namespace prefixes, indentation, comments and processing instructions are ignored.
@@ -78,6 +151,11 @@ impl Document {
         let b = other.identified()?;
         if self.as_bytes() == other.as_bytes() {
             return Ok(vec![]);
+        }
+        if a.namespace == b.namespace
+            && let Some(change) = text_change(self.as_bytes(), other.as_bytes())
+        {
+            return Ok(vec![change]);
         }
         let (left, right) = if self.as_bytes().len().min(other.as_bytes().len()) < 256 * 1024 {
             (parse(self.as_bytes())?, parse(other.as_bytes())?)
