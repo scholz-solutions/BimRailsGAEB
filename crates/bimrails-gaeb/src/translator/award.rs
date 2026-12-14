@@ -169,6 +169,11 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     Ok(Position {
         number,
         item: observe(node, ns),
+        references: if node.has_tag_name((ns, "MarkupItem")) {
+            totals::references(node, ns)?
+        } else {
+            Vec::new()
+        },
         markup: if node.has_tag_name((ns, "MarkupItem")) {
             Some(match text(node, "MarkupType").as_deref() {
                 Some("AllInCat") => Markup::All,

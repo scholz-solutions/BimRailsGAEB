@@ -86,6 +86,7 @@ pub(crate) struct Position {
     pub number: PositionNumber,
     pub item: ObservedItem,
     pub markup: Option<Markup>,
+    pub references: Vec<totals::Reference>,
     pub marked: bool,
     pub percentage: Option<Decimal>,
     pub unit_only: bool,
@@ -414,15 +415,22 @@ pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
         .collect();
     for bid in bids {
         let mut categories = HashMap::new();
+        let items: HashMap<_, _> = request
+            .positions
+            .iter()
+            .zip(&bid.positions)
+            .filter_map(|(req, reply)| Some((req.item.id.as_deref()?, (req, &reply.item.facts))))
+            .collect();
         for ((request, response), row) in
             request.positions.iter().zip(&bid.positions).zip(&mut rows)
         {
             let basis: &mut Basis = categories.entry(&request.number.categories).or_default();
+            let list = totals::referenced(&request.references, |id| items.get(id).copied());
             row.offers.push(basis.price(
                 request,
                 &response.item.facts,
                 response.percentage.as_ref(),
-                None,
+                list.as_ref(),
             ));
         }
     }

@@ -40,7 +40,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn table(rows: &[BidRow], expected: &str, column: usize) -> Result<(), Box<dyn Error>> {
+pub(super) fn table(rows: &[BidRow], expected: &str, column: usize) -> Result<(), Box<dyn Error>> {
     let mut items = rows.iter();
     for line in expected.lines() {
         let fields: Vec<_> = line.split('\t').collect();

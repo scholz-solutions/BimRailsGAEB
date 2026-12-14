@@ -1,3 +1,4 @@
+mod markup;
 mod reconcile;
 use gaebboss_core::{
     Document,
@@ -161,6 +162,9 @@ fn order(doc: &Document) -> Result<(String, Decimal)> {
 
 fn main() -> Result<()> {
     let root = PathBuf::from(env::args_os().nth(1).ok_or("missing corpus path")?);
+    if env::args_os().nth(2).is_some_and(|mode| mode == "markup") {
+        return markup::run(&root);
+    }
     let out = root.join("ava");
     fs::create_dir_all(&out)?;
     reconcile::run(&root, &out)?;

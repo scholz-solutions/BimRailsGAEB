@@ -33,9 +33,8 @@ fn adjustment(totals: Node<'_, '_>) -> Result<Option<Adjustment>, Diagnostic> {
     }
 }
 
-fn line(node: Node<'_, '_>, ns: &str) -> Result<Line, Diagnostic> {
-    let references = node
-        .children()
+pub(super) fn references(node: Node<'_, '_>, ns: &str) -> Result<Vec<Reference>, Diagnostic> {
+    node.children()
         .filter(|n| n.has_tag_name((ns, "MarkupSubQty")))
         .map(|n| {
             let id = child(n, "RefItem")
@@ -46,11 +45,13 @@ fn line(node: Node<'_, '_>, ns: &str) -> Result<Line, Diagnostic> {
                 quantity: number(n, "SubQty")?,
             })
         })
-        .collect::<Result<_, Diagnostic>>()?;
+        .collect()
+}
+
+fn line(node: Node<'_, '_>, ns: &str) -> Result<Line, Diagnostic> {
     Ok(Line {
         position: position(node, ns)?,
         vat: number(node, "VAT")?,
-        references,
     })
 }
 

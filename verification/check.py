@@ -18,6 +18,7 @@ import differences
 import handles
 import lexical
 import lump
+import markup
 import numbering
 import orders
 import preparation
@@ -219,6 +220,7 @@ def check_python(rows, root):
     tender.check(root)
     preparation.check(root)
     bvbs_offer.check(root)
+    markup.check(root)
     renumber.check(root)
     tree_edits.check(root)
     sequences.check(root)
@@ -277,6 +279,7 @@ def run(root):
     tender.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
+    markup.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     sequences.run(root, verdicts)

@@ -21,6 +21,7 @@ pub(crate) enum Adjustment {
     Lump(Decimal),
 }
 
+#[derive(Debug)]
 pub(crate) struct Reference {
     pub id: String,
     pub quantity: Option<Decimal>,
@@ -29,7 +30,6 @@ pub(crate) struct Reference {
 pub(crate) struct Line {
     pub position: Position,
     pub vat: Option<Decimal>,
-    pub references: Vec<Reference>,
 }
 
 pub(crate) struct Section {
@@ -46,16 +46,21 @@ pub(crate) struct Contract {
 
 // GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4, 3.4 §12.2.3 MarkupItem 3–4.
 // A reference can point into an earlier category of the same bill.
-fn referenced(lines: &[Reference], items: &HashMap<&str, &Position>) -> Option<BigDecimal> {
+pub(super) fn referenced<'a>(
+    lines: &[Reference],
+    lookup: impl Fn(&str) -> Option<(&'a Position, &'a super::ItemFacts)>,
+) -> Option<BigDecimal> {
     if lines.is_empty() {
         return None;
     }
     lines
         .iter()
         .map(|reference| {
-            let line = items.get(reference.id.as_str())?;
-            let facts = &line.item.facts;
-            if facts.status.cancelled || line.unit_only {
+            let (line, facts) = lookup(&reference.id)?;
+            if line.markup.is_some() {
+                return None;
+            }
+            if line.item.facts.status.cancelled || line.unit_only {
                 return Some(BigDecimal::from(0));
             }
             if let Some(qty) = &reference.quantity {
@@ -67,7 +72,7 @@ fn referenced(lines: &[Reference], items: &HashMap<&str, &Position>) -> Option<B
                         .after_discount,
                 );
             }
-            crate::pricing::item_total(facts)
+            super::offer(line, facts).contribution
         })
         .sum()
 }
@@ -182,7 +187,9 @@ impl Contract {
             let mut basis = Basis::default();
             for line in &section.lines {
                 let p = &line.position;
-                let list = referenced(&line.references, &items);
+                let list = referenced(&p.references, |id| {
+                    items.get(id).map(|&item| (item, &item.item.facts))
+                });
                 let value = basis
                     .price(p, &p.item.facts, p.percentage.as_ref(), list.as_ref())
                     .contribution?;

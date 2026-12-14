@@ -9,6 +9,8 @@ mod conversion;
 mod differences;
 #[path = "corpus/handles.rs"]
 mod handles;
+#[path = "corpus/markup.rs"]
+mod markup;
 #[path = "corpus/orders.rs"]
 mod orders;
 #[path = "corpus/preparation.rs"]
@@ -119,6 +121,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     tender::check(root)?;
     preparation::check(root)?;
     bvbs_offer::check(root)?;
+    markup::check(root)?;
     Ok(())
 }
 

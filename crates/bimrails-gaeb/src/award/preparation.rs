@@ -1,7 +1,7 @@
 use super::{Award, Basis, Issue, ItemFacts, Offer, Position, add};
 use crate::Decimal;
 use bigdecimal::BigDecimal;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 /// Bidder's address for the X84 contractor block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,23 +68,30 @@ fn terms(position: &Position, id: &str, data: &BidData) -> Result<ItemFacts, Iss
     })
 }
 
+struct Quote<'a> {
+    id: &'a str,
+    position: &'a Position,
+    input: ItemFacts,
+    percentage: Option<&'a Decimal>,
+}
+
 impl Plan {
     fn line(
         &mut self,
-        position: &Position,
+        quote: &Quote<'_>,
         basis: &mut Basis,
-        id: &str,
-        data: &BidData,
-        pending: &mut BTreeMap<(String, String), String>,
-    ) -> Result<(), Issue> {
-        let input = terms(position, id, data)?;
-        let percentage = data.markups.get(id);
+        listed: Option<&BigDecimal>,
+        texts: Vec<(String, String)>,
+    ) {
+        let position = quote.position;
+        let percentage = quote.percentage;
+        let input = &quote.input;
         let base = position
             .markup
             .as_ref()
-            .and_then(|kind| basis.base(kind, None))
+            .and_then(|kind| basis.base(kind, listed))
             .cloned();
-        let offer = basis.price(position, &input, percentage, None);
+        let offer = basis.price(position, input, percentage, listed);
         let offset = position.item.offset;
         let free = position.item.facts.free_quantity;
         if free && input.quantity.is_none() {
@@ -116,7 +123,6 @@ impl Plan {
             self.open
                 .push(Issue::new(offset, "phase.price", "missing unit price", BID));
         }
-        let texts = self.complements(position, id, pending);
         // GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17. Only complete
         // subtrees may carry totals. A missing price never implies a zero price.
         let path = &position.number.categories;
@@ -137,7 +143,6 @@ impl Plan {
                 texts,
             },
         );
-        Ok(())
     }
 
     fn complements(
@@ -169,13 +174,14 @@ impl Plan {
         let mut plan = Self::default();
         let mut pending = data.complements.clone();
         let mut groups = HashMap::new();
-        let mut ids = HashSet::new();
+        let mut ids = HashMap::new();
+        let mut quotes = Vec::with_capacity(award.positions.len());
         for position in &award.positions {
             let id = position
                 .item
                 .id
                 .as_deref()
-                .filter(|id| ids.insert(*id))
+                .filter(|id| ids.insert(*id, quotes.len()).is_none())
                 .ok_or_else(|| {
                     Issue::new(
                         position.item.offset,
@@ -184,8 +190,22 @@ impl Plan {
                         BID,
                     )
                 })?;
+            quotes.push(Quote {
+                id,
+                position,
+                input: terms(position, id, data)?,
+                percentage: data.markups.get(id),
+            });
+        }
+        for quote in &quotes {
+            let position = quote.position;
             let basis = groups.entry(&position.number.categories).or_default();
-            plan.line(position, basis, id, data, &mut pending)?;
+            let list = super::totals::referenced(&position.references, |key| {
+                let item = quotes.get(*ids.get(key)?)?;
+                Some((item.position, &item.input))
+            });
+            let texts = plan.complements(position, quote.id, &mut pending);
+            plan.line(quote, basis, list.as_ref(), texts);
         }
         for id in data
             .prices
@@ -193,7 +213,7 @@ impl Plan {
             .chain(data.quantities.keys())
             .chain(data.markups.keys())
         {
-            if !ids.contains(id.as_str()) {
+            if !ids.contains_key(id.as_str()) {
                 return Err(Issue::new(
                     award.offset,
                     "phase.id",
