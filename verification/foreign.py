@@ -1,5 +1,8 @@
 """Expected profiles from the publisher's archives and file names."""
 
+import subprocess
+from pathlib import Path
+
 from profiles import entries
 
 
@@ -38,3 +41,35 @@ def foreign(files):
         # OpenCDE's .x86 declares DP 86 in a DA80 namespace.
         kind = "namespace" if source == "dangl-opencde" else "foreign"
         yield schema, doc, version, phase, family, kind
+
+
+def reference_exports(root):
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "--locked",
+            "--no-build",
+            "--python",
+            "3.14",
+            "--script",
+            Path(__file__).with_name("ava.py"),
+            root,
+        ],
+        check=True,
+    )
+    catalog = list(entries(root / "files"))
+    for number, version in (("71", "3.2"), ("52", "3.3")):
+        schema, family = entry(catalog, None, version, "84")
+        for column in range(2):
+            yield (
+                schema,
+                root / "ava" / f"{number}-{column}.X84",
+                version,
+                "84",
+                family,
+                "foreign",
+            )
+    for number, version in (("58", "3.3"), ("77", "3.2"), ("dangl-avacloud", "3.2")):
+        schema, family = entry(catalog, None, version, "83")
+        yield schema, root / "ava" / f"{number}.X83", version, "83", family, "foreign"

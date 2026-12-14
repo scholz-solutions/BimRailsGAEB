@@ -114,9 +114,34 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
 #[derive(Debug)]
 pub(crate) struct Category {
     pub offset: usize,
-    pub number: String,
-    pub width: u8,
-    pub numeric: bool,
+    number: String,
+    width: u8,
+    numeric: bool,
+    duplicate: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct CategoryNumbers(HashSet<(usize, Key)>);
+
+impl CategoryNumbers {
+    pub fn observe(
+        &mut self,
+        parent: usize,
+        level: &Level,
+        offset: usize,
+        number: &str,
+    ) -> Category {
+        let mut key = [b' '; 14];
+        let duplicate =
+            level.encode(&mut key, Some(number)).is_some() && !self.0.insert((parent, key));
+        Category {
+            offset,
+            number: number.to_owned(),
+            width: level.width,
+            numeric: level.numeric,
+            duplicate,
+        }
+    }
 }
 
 pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
@@ -155,6 +180,14 @@ pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
                 && c.number.contains('0')
                 && c.number.bytes().all(|b| matches!(b, b' ' | b'_' | b'0'))
         },
+    },
+    Rule {
+        code: "oz.category-duplicate",
+        source: "GAEB 3.1 §2.7.2.3, 3.2–3.4 §4.2.3 and tgBoQBkdn/Num",
+        message: "a sibling category already uses this number",
+        versions: ALL,
+        phases: PHASES,
+        violated: |c| c.duplicate,
     },
     Rule {
         code: "oz.leading-zero",

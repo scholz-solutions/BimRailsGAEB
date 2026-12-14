@@ -23,10 +23,19 @@ POSITIONS = {
     "position-alpha-right": (["Z", "A1"], []),
     "position-alpha-left": (["Z", "A1"], ["oz.order"]),
 }
+# GAEB 3.1 §§2.7.2.3, 2.7.3.4 and 3.2–3.4 §§4.2.3, 4.3.4.
 GROUPS = {
     "position-groups": (("9", "10"), []),
     "position-group-order": (("10", "9"), ["oz.order"]),
-    "position-group-duplicate": (("1", "01"), ["oz.duplicate"]),
+    "position-group-duplicate": (
+        ("1", "01"),
+        ["oz.category-duplicate", "oz.duplicate"],
+    ),
+    "position-group-same": (("1", "1"), ["oz.category-duplicate"]),
+    "position-group-repeated": (("1", "1"), ["oz.category-duplicate"]),
+    "position-group-alpha": (("01", "1"), []),
+    "position-group-parents": (("1", "2"), []),
+    "position-group-short": (("1", "2"), []),
 }
 CASES = {
     **{test: codes for test, (_, codes) in GROUPS.items()},
@@ -77,6 +86,8 @@ def mask(kind):
 
 
 def attributes(kind, role, pos):
+    if role == "BoQLevel" and kind == "position-group-alpha":
+        return "No", "left"
     if role == "Item" and kind.startswith("position-alpha"):
         return "No", "right" if kind.endswith("-right") else "left"
     if role == "Index":
@@ -138,14 +149,32 @@ def position_list(tree, test):
             item.set("RNoIndex", index)
         items.append(item)
     if test in GROUPS:
-        left, right = GROUPS[test][0]
-        group = next(items.iterancestors("{*}BoQCtgy"))
-        earlier = deepcopy(group)
-        earlier.set("ID", "priorGroup")
-        earlier.find(".//{*}Item").set("ID", "priorItem")
-        earlier.set("RNoPart", left)
-        group.set("RNoPart", right)
-        group.addprevious(earlier)
+        siblings(items, test)
+
+
+def siblings(items, test):
+    left, right = GROUPS[test][0]
+    group = next(items.iterancestors("{*}BoQCtgy"))
+    if test in {"position-group-parents", "position-group-short"}:
+        group = next(group.iterancestors("{*}BoQCtgy"))
+    earlier = deepcopy(group)
+    earlier.set("ID", "priorGroup")
+    for i, node in enumerate(earlier.xpath(".//*[@ID]")):
+        node.set("ID", f"prior{i}")
+    earlier.set("RNoPart", left)
+    group.set("RNoPart", right)
+    group.set("ID", "ozGroup")
+    group.addprevious(earlier)
+    if test == "position-group-same":
+        items.find("{*}Item").set("RNoPart", "2")
+    if test == "position-group-short":
+        earlier.find("{*}BoQBody")[:] = [earlier.find(".//{*}Itemlist")]
+    if test == "position-group-repeated":
+        earlier.find("{*}BoQBody")[:] = []
+        middle = deepcopy(earlier)
+        middle.set("ID", "middleGroup")
+        middle.set("RNoPart", "2")
+        group.addprevious(middle)
 
 
 def example(tree, test):
@@ -223,3 +252,16 @@ def imported_numbers(doc, version):
         if not any(level.findtext("{*}Type") == "Index" for level in mask):
             for _ in bill.findall(".//{*}Itemlist/*[@RNoIndex]"):
                 yield "oz.position-index"
+
+
+def location(xml, kind, code):
+    if code == "oz.category-duplicate":
+        tag = '<BoQCtgy ID="ozGroup"'
+    elif kind.startswith("category-"):
+        tag = "<BoQCtgy "
+    elif kind.startswith("position-"):
+        tag = '<Item ID="ozTest"'
+    else:
+        tag = "<BoQInfo>"
+    prefix = xml[: xml.index(tag)]
+    return prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1

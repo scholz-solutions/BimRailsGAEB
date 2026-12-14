@@ -1,5 +1,6 @@
 """Public pair checks and projected prices from the BVBS Bauausführung samples."""
 
+import shutil
 from decimal import Decimal
 from pathlib import Path
 
@@ -146,13 +147,31 @@ def references(root, rows):
             pairs.append(
                 (sources["52" if version == "3.3" else "71"], path, EXPECTED[kind])
             )
+    ava = root / "ava"
+    for number in ("71", "52"):
+        pairs.append((sources[number], ava / f"{number}-0.X84", []))
+    write_pairs(root, pairs, sources)
+
+
+def write_pairs(root, pairs, sources):
     with (root / "pairs.tsv").open("w", encoding="utf-8") as out:
         for index, (request, response, codes) in enumerate(pairs):
             second = sources["72"] if request == sources["71"] else response
+            if response.parent == root / "ava":
+                second = root / "ava" / f"{request.parent.name}-1.X84"
             print(request, response, second, ",".join(codes) or "-", sep="\t", file=out)
             if not codes:
                 for column, source in enumerate((response, second)):
-                    reference(source, root / f"bid-{index}-{column}.tsv")
+                    save_table(source, root / f"bid-{index}-{column}.tsv")
+
+
+def save_table(source, output):
+    if source.parent.name == "ava":
+        shutil.copyfile(source.with_suffix(".tsv"), output)
+    elif source.parent.name == "92":
+        shutil.copyfile(output.parent / "ava" / "91-0.tsv", output)
+    else:
+        reference(source, output)
 
 
 def check_table(table, path, column):

@@ -164,6 +164,19 @@ def rule_codes(doc, version, phase, family, kind):
     yield from numbering.additional(doc, kind, version)
 
 
+def verify_recalculated(oracle, published):
+    def amounts(path):
+        return [
+            (key, Decimal(value))
+            for key, value in (
+                row.split("\t") for row in path.read_text(encoding="utf-8").splitlines()
+            )
+        ]
+
+    assert amounts(oracle) == amounts(published), published
+    published.write_bytes(oracle.read_bytes())
+
+
 def references(root, rows):
     folder = root / "prices"
     folder.mkdir(exist_ok=True)
@@ -186,6 +199,10 @@ def references(root, rows):
                     raise ValueError(f"No IT in {doc} on {item.get('ID')}")
                 print(item.attrib["ID"], value, sep="\t", file=out)
                 total += 1
+        if doc.parent.name in {"58", "77", "dangl-avacloud"}:
+            verify_recalculated(
+                root / "ava" / f"{doc.parent.name}.tsv", folder / f"{index}.tsv"
+            )
     print(f"{total} X86 totals from publisher data", flush=True)
 
 
@@ -208,12 +225,11 @@ def check(doc, kind, phase, root, index):
             for issue in issues
         )
         if kind in numbering.CASES and issues:
-            tag = "<BoQCtgy " if kind.startswith("category-") else "<BoQInfo>"
-            if kind.startswith("position-"):
-                tag = '<Item ID="ozTest"'
-            prefix = doc.to_bytes().decode("utf-8").split(tag, 1)[0]
-            position = (prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1)
-            assert [(e.line, e.column) for e in issues] == [position] * len(issues)
+            xml = doc.to_bytes().decode("utf-8")
+            for issue in issues:
+                assert (issue.line, issue.column) == numbering.location(
+                    xml, kind, issue.code
+                )
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")
         amounts = doc.item_amounts()

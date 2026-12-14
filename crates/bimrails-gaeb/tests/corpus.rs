@@ -211,25 +211,29 @@ fn check_business(
         && !issues.is_empty()
     {
         let xml = std::str::from_utf8(doc.as_bytes())?;
-        let tag = if kind.starts_with("category-") {
-            "<BoQCtgy "
-        } else if kind.starts_with("position-") {
-            r#"<Item ID="ozTest""#
-        } else {
-            "<BoQInfo>"
-        };
-        let (prefix, _) = xml.split_once(tag).ok_or("missing bill")?;
-        let expected = (
-            prefix.split('\n').count(),
-            prefix
-                .rsplit('\n')
-                .next()
-                .unwrap_or_default()
-                .chars()
-                .count()
-                + 1,
-        );
-        assert!(issues.iter().all(|d| (d.line, d.column) == expected));
+        for issue in &issues {
+            let tag = if issue.code == "oz.category-duplicate" {
+                r#"<BoQCtgy ID="ozGroup""#
+            } else if kind.starts_with("category-") {
+                "<BoQCtgy "
+            } else if kind.starts_with("position-") {
+                r#"<Item ID="ozTest""#
+            } else {
+                "<BoQInfo>"
+            };
+            let (prefix, _) = xml.split_once(tag).ok_or("missing OZ tag")?;
+            let expected = (
+                prefix.split('\n').count(),
+                prefix
+                    .rsplit('\n')
+                    .next()
+                    .unwrap_or_default()
+                    .chars()
+                    .count()
+                    + 1,
+            );
+            assert_eq!((issue.line, issue.column), expected);
+        }
     }
     if phase == "86" && matches!(kind, "foreign" | "rounding" | "lump-implicit") {
         let reference =

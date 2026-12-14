@@ -17,7 +17,7 @@ import numbering
 import prices
 import scaling
 import threads
-from foreign import foreign
+from foreign import foreign, reference_exports
 from generate import generate
 from lxml import etree as ET
 from robustness import UNPARSABLE
@@ -198,6 +198,7 @@ def prepare(root):
     cases = sorted(
         [
             *samples,
+            *reference_exports(root),
             *generate(root),
             *prices.variants(samples, root),
             *prices.rounding_cases(samples, root),

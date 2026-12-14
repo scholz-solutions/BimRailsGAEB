@@ -3,7 +3,7 @@ use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
     award::{self, Award, Layout, Markup, Position},
-    rules::numbering::{Category, Level, Mask, Part, Sequence},
+    rules::numbering::{CategoryNumbers, Level, Mask, Part, Sequence},
 };
 use std::collections::HashSet;
 
@@ -41,22 +41,19 @@ fn token(s: &str) -> &str {
 }
 
 fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
-    let mut pending = vec![(bill, 0)];
+    let mut pending = vec![(bill, 0, bill.range().start)];
+    let mut groups = CategoryNumbers::default();
     let mut path = Vec::new();
     let mut sequence = Sequence::new(&mask.levels);
-    while let Some((parent, depth)) = pending.pop() {
+    while let Some((parent, depth, scope)) = pending.pop() {
         if depth != 0 {
             let level = &mask.levels[depth - 1];
             let number = parent.attribute("RNoPart").map(token);
             path.truncate(depth - 1);
             path.push(number.unwrap_or_default());
             if let Some(number) = number {
-                mask.categories.push(Category {
-                    offset: parent.range().start,
-                    number: number.to_owned(),
-                    width: level.width,
-                    numeric: level.numeric,
-                });
+                mask.categories
+                    .push(groups.observe(scope, level, parent.range().start, number));
             }
         }
         let Some(body) = child(parent, "BoQBody") else {
@@ -88,7 +85,7 @@ fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
                 body.children()
                     .rev()
                     .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
-                    .map(|n| (n, depth + 1)),
+                    .map(|n| (n, depth + 1, body.range().start)),
             );
         }
     }
