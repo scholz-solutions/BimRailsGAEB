@@ -192,8 +192,11 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
     let phase = profile.phase;
     let ns = profile.namespace;
-    let project = required(root, "PrjInfo")?;
-    let bill = required(required(root, "Award")?, "BoQ")?;
+    let project = child(root, "PrjInfo");
+    let award = required(root, "Award")?;
+    let details = child(award, "AwardInfo");
+    let key = details.and_then(|info| child(info, "BoQID"));
+    let bill = required(award, "BoQ")?;
     let info = required(bill, "BoQInfo")?;
     let breakdown = info
         .children()
@@ -241,15 +244,17 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         }
     }
     Ok(Award {
-        project: scalar(required(project, "NamePrj")?).unwrap_or_default(),
-        label: text(project, "LblPrj"),
+        project: project.and_then(|p| text(p, "NamePrj")),
+        key: key.and_then(scalar),
+        key_offset: key.or(details).unwrap_or(award).range().start,
+        label: project.and_then(|p| text(p, "LblPrj")),
         bill: scalar(required(info, "Name")?).unwrap_or_default(),
         breakdown,
         categories: paths,
         layout: Layout::from_positions(&positions, phase == "83"),
         positions,
         offset: info.range().start,
-        comments_allowed: text(project, "BidCommPerm").as_deref() == Some("Yes"),
+        comments_allowed: project.and_then(|p| text(p, "BidCommPerm")).as_deref() == Some("Yes"),
     })
 }
 

@@ -19,7 +19,9 @@ pub struct PositionNumber {
 
 #[derive(Debug)]
 pub(crate) struct Award {
-    pub project: String,
+    pub project: Option<String>,
+    pub key: Option<String>,
+    pub key_offset: usize,
     pub label: Option<String>,
     pub bill: String,
     pub breakdown: Vec<Vec<(String, String)>>,
@@ -166,6 +168,14 @@ fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut
 
 pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue> {
     let mut errors = Vec::new();
+    if request.key != bid.key {
+        errors.push(Issue::new(
+            bid.key_offset,
+            "bid.key",
+            "award key missing or changed",
+            "GAEB 3.2–3.4 §4.6.1",
+        ));
+    }
     for (changed, code, detail) in [
         (
             request.project != bid.project,

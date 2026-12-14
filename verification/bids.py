@@ -81,7 +81,33 @@ def quantities(samples, root):
             yield xsd, target, version, phase, family, "pair-" + name
 
 
+# GAEB 3.2–3.4 §4.6.1
+KEYS = {"key-83": "71", "key-84": "72", "key-changed": "72"}
+
+
+def keyed(samples, root):
+    sources = {row[1].parent.name: row for row in samples}
+    for kind, archive in KEYS.items():
+        xsd, path, version, phase, family, _ = sources[archive]
+        tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+        award = tree.find("{*}Award")
+        ns = ET.QName(award).namespace
+        info = award.find("{*}AwardInfo")
+        if info is None:
+            info = ET.Element(f"{{{ns}}}AwardInfo")
+            award.find("{*}DP").addnext(info)
+        key = ET.Element(f"{{{ns}}}BoQID")
+        key.text = "71122c0f-5238-4d45-a0c5-8a42eecccce" + (
+            "2" if kind == "key-changed" else "1"
+        )
+        info.insert(0, key)
+        target = root / "generated" / f"{kind}.xml"
+        tree.write(target, encoding="utf-8")
+        yield xsd, target, version, phase, family, kind
+
+
 def variants(samples, root):
+    yield from keyed(samples, root)
     yield from quantities(samples, root)
     for xsd, path, version, phase, family, _ in samples:
         if path.parent.name not in {"72", "53"}:
@@ -132,7 +158,12 @@ def references(root, rows):
     }
     qty = {kind: path for _, path, *_, kind, _valid in rows if kind in Q_CASES}
     free, lump, one = qty["pair-QtyTBD"], qty["pair-LumpSumItem"], qty["pair-Qty"]
+    keys = {kind: path for _, path, *_, kind, _valid in rows if kind in KEYS}
     pairs = [
+        (keys["key-83"], keys["key-84"], []),
+        (keys["key-83"], keys["key-changed"], ["bid.key"]),
+        (keys["key-83"], sources["72"], ["bid.key"]),
+        (sources["71"], keys["key-84"], ["bid.key"]),
         (free, sources["72"], ["bid.quantity-missing"]),
         (free, one, []),
         (lump, one, []),
