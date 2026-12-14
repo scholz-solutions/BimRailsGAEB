@@ -83,13 +83,13 @@ impl Document {
     }
 }
 
-fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
+pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
     let source = std::str::from_utf8(bytes).map_err(|e| {
         let valid = &bytes[..e.valid_up_to()];
         Diagnostic {
             code: "xml.encoding",
             message: e.to_string(),
-            line: valid.split(|&b| b == 10).count(),
+            line: valid.split(|&b| b == b'\n').count(),
             column: valid
                 .rsplit(|&b| b == b'\n')
                 .next()

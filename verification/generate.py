@@ -110,9 +110,11 @@ def instance(root, family, ns, kind):
     doc = ET.fromstring(ET.tostring(root))
     if kind == "missing-header":
         doc.remove(doc.find("{*}GAEBInfo"))
-    if kind == "version":
+    if kind in ("date", "multiple"):
+        doc.find("{*}GAEBInfo/{*}Date").text = "2023-02-29"
+    if kind in ("version", "multiple"):
         doc.find("{*}GAEBInfo/{*}Version").text = "0.0"
-    if kind == "phase":
+    if kind in ("phase", "multiple"):
         doc.find("{*}" + family + "/{*}DP").text = "00"
     data = ET.tostring(doc, pretty_print=True)
     if kind == "namespace":
@@ -132,7 +134,15 @@ def build(job):
         except Exception as error:
             print("GENERATION ERROR", path, phase, repr(error), flush=True)
             raise
-        for kind in ("valid", "missing-header", "version", "phase", "namespace"):
+        for kind in (
+            "valid",
+            "missing-header",
+            "version",
+            "phase",
+            "namespace",
+            "date",
+            "multiple",
+        ):
             data = instance(root, family, ns, kind)
             dest = out / f"{path.parent.name}-{version}-{phase}-{kind}.xml"
             dest.write_bytes(data)

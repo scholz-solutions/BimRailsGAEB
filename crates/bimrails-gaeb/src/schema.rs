@@ -1,4 +1,4 @@
-use crate::{Diagnostic, Document};
+use crate::{Diagnostic, Document, location::Locations, translator::parse};
 use std::path::Path;
 use xsd_schema::{
     SchemaSet, load_and_process_schema,
@@ -52,10 +52,20 @@ impl Schema {
         });
         let outcome = drive_quick_xml(document.as_bytes(), &mut run, &self.0);
         drop(run);
+        let xml = if errors.is_empty() {
+            None
+        } else {
+            parse(document.as_bytes()).ok()
+        };
+        let locations = xml.as_ref().map(Locations::new);
         let mut diagnostics: Vec<_> = errors
             .into_iter()
             .map(|e| {
-                let (line, column) = e.location.as_ref().map_or((1, 1), |l| (l.line, l.column));
+                let (line, column) = e
+                    .instance_path()
+                    .and_then(|path| locations.as_ref()?.position(path))
+                    .or_else(|| e.location.as_ref().map(|l| (l.line, l.column)))
+                    .unwrap_or((1, 1));
                 Diagnostic {
                     code: e.constraint,
                     message: e.to_string(),

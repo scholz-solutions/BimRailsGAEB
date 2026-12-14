@@ -85,7 +85,7 @@ def canonical(data):
 
 
 def check_identity(doc, path, version, phase, family, kind):
-    if kind in ("valid", "foreign"):
+    if kind in ("valid", "foreign", "date"):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
             version,
@@ -102,6 +102,24 @@ def check_identity(doc, path, version, phase, family, kind):
             raise AssertionError(path)
 
 
+def check_locations(kind, data, errors, path):
+    tags = {
+        "version": ("Version",),
+        "phase": ("DP",),
+        "date": ("Date",),
+        "multiple": ("Version", "Date", "DP"),
+    }
+    positions = {(e.line, e.column) for e in errors}
+    for name in tags.get(kind, ()):
+        token = f"<{name}>".encode()
+        offset = data.index(token)
+        expected = (
+            data[:offset].count(b"\n") + 1,
+            offset - data.rfind(b"\n", 0, offset),
+        )
+        assert expected in positions, (path, name, expected, positions)
+
+
 def check_python(rows):
     for xsd, group in groupby(rows, lambda row: row[0]):
         schema = gaeb.Schema(xsd)
@@ -114,6 +132,7 @@ def check_python(rows):
             errors = schema.validate(doc)
             assert (not errors) == valid, (path, valid, [e.message for e in errors[:3]])
             assert all(e.line > 0 and e.column > 0 and e.code for e in errors), path
+            check_locations(kind, data, errors, path)
             for field in doc.decimals:
                 assert isinstance(field.value, Decimal)
                 assert field.value.as_tuple() == Decimal(field.lexical).as_tuple()

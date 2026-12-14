@@ -20,7 +20,8 @@ outside Git. Use only a trusted schema bundle. The library does no downloading.
 
 - The generator walks the effective element, group, attribute and type
   declarations. It constructs small instances for every entry schema and
-  phase, then alters namespace, header, version or DP. This covers entry points.
+  phase, then alters namespace, header, date, version or DP. Combined mutations
+  require exact source positions for three errors in one document. This covers entry points.
   Optional branches, all types and all facets are not yet covered.
 - Python xmlschema runs in lax mode solely to traverse the components because
   it rejects some GAEB restriction chains in strict mode. The independent

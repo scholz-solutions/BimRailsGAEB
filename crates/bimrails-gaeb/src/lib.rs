@@ -23,6 +23,7 @@ mod tests {
 }
 
 mod decimal;
+mod location;
 mod profiles;
 mod schema;
 mod translator;
