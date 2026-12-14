@@ -4,6 +4,7 @@ from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
+import allocations
 import bimrails_gaeb as gaeb
 import lump
 import numbering
@@ -14,6 +15,7 @@ from profiles import entries
 # NotOffered is defined in 3.2 §4.6.3 and 3.3 §4.6.4.
 # Free quantity is defined in 3.2 §4.6.10 and 3.3 §4.6.11.
 EXPECTATIONS = {
+    **allocations.EXPECTED,
     **lump.EXPECTED,
     **numbering.CASES,
     "components-legacy": [],
@@ -138,6 +140,7 @@ def branch_issues(doc, version, phase):
             and item.find("{*}Qty") is not None
         ):
             yield "item.free-quantity"
+        yield from allocations.branch(item, phase)
         yield from lump.branch(item, version)
         if version == "3.1" or item.find("{*}UP") is None:
             continue
@@ -159,6 +162,8 @@ def rule_codes(doc, version, phase, family, kind):
         yield from branch_issues(doc, version, phase)
     else:
         yield from EXPECTATIONS.get(kind, [])
+    if kind == "foreign":
+        yield from allocations.foreign(doc, phase)
     if kind in {"valid", "branch", "hint", "date", "invalid-id", "foreign"}:
         yield from numbering.missing(doc, family)
     yield from numbering.additional(doc, kind, version)
@@ -203,6 +208,16 @@ def check_contract(doc, root, index):
         assert isinstance(result.gross, Decimal) and result.gross == Decimal(gross)
 
 
+def generated_totals(folder, index, doc, kind):
+    if kind == "vat":
+        (folder / f"{index}.bill").write_bytes(
+            (folder / f"{doc.stem}.bill").read_bytes()
+        )
+    if kind == "rounding":
+        refs = [f"round{n}\t{row[-1]}" for n, row in enumerate(rates(), 1)]
+        (folder / f"{index}.tsv").write_text("\n".join(refs) + "\n", encoding="utf-8")
+
+
 def references(root, rows):
     folder = root / "prices"
     folder.mkdir(exist_ok=True)
@@ -216,11 +231,7 @@ def references(root, rows):
     for index, (_, doc, version, phase, family, kind, _) in enumerate(rows):
         codes = rule_codes(doc, version, phase, family, kind)
         (folder / f"{index}.rules").write_text("\n".join(codes), encoding="utf-8")
-        if kind == "rounding":
-            refs = [f"round{n}\t{row[-1]}" for n, row in enumerate(rates(), 1)]
-            (folder / f"{index}.tsv").write_text(
-                "\n".join(refs) + "\n", encoding="utf-8"
-            )
+        generated_totals(folder, index, doc, kind)
         if phase != "86" or kind not in {"foreign", "lump-implicit"}:
             continue
         tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
@@ -264,7 +275,7 @@ def check(doc, kind, phase, root, index):
                 assert (issue.line, issue.column) == numbering.location(
                     xml, kind, issue.code
                 )
-    if phase == "86" and kind == "foreign":
+    if phase == "86" and kind in {"foreign", "vat"}:
         check_contract(doc, root, index)
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")

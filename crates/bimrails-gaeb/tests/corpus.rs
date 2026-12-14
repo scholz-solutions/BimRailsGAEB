@@ -208,7 +208,7 @@ fn check_business(
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
     check_oz_locations(doc, kind, &issues)?;
-    if phase == "86" && kind == "foreign" {
+    if phase == "86" && matches!(kind, "foreign" | "vat") {
         check_contract(
             doc,
             &path.with_file_name("prices").join(format!("{index}.bill")),

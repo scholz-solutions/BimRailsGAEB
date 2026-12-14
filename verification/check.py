@@ -8,6 +8,7 @@ from decimal import Decimal
 from itertools import groupby
 from pathlib import Path
 
+import allocations
 import bids
 import bimrails_gaeb as gaeb
 import conversion
@@ -17,6 +18,7 @@ import numbering
 import prices
 import scaling
 import threads
+import vat
 from foreign import foreign, reference_exports
 from generate import generate
 from lxml import etree as ET
@@ -51,7 +53,8 @@ def oracle(root, cases):
         if (
             kind != "foreign"
             and (
-                kind in numbering.CASES
+                kind in allocations.EXPECTED
+                or kind in numbering.CASES
                 or kind in lump.EXPECTED
                 or kind in bids.EXPECTED
                 or kind in bids.Q_CASES
@@ -60,6 +63,7 @@ def oracle(root, cases):
                     "branch",
                     "scale",
                     "rounding",
+                    "vat",
                     "valid",
                     "hint",
                     "components",
@@ -93,6 +97,7 @@ def check_identity(doc, path, version, phase, family, kind):
         in (
             "scale",
             "rounding",
+            "vat",
             "lexical",
             "branch",
             "valid",
@@ -202,10 +207,12 @@ def prepare(root):
             *generate(root),
             *prices.variants(samples, root),
             *prices.rounding_cases(samples, root),
+            *vat.variants(samples, root),
             *bids.variants(samples, root),
             *scaling.inputs(samples, root),
         ]
     )
+    cases = sorted([*cases, *allocations.variants(cases, root)])
     cases = sorted([*cases, *lump.variants(cases, root)])
     cases = sorted([*cases, *numbering.variants(cases, root)])
     rows = oracle(root, cases)

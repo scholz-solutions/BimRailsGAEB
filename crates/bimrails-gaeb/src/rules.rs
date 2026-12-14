@@ -15,7 +15,13 @@ pub(super) struct ItemFacts {
     pub status: OfferStatus,
     pub discount: Option<Decimal>,
     pub invalid_discount: bool,
-    pub split_count: usize,
+    pub allocations: Vec<Option<Allocation>>,
+}
+
+#[derive(Debug)]
+pub(super) enum Allocation {
+    Quantity(Decimal),
+    Percent(Decimal),
 }
 
 #[derive(Default, Debug)]
@@ -71,11 +77,28 @@ fn inconsistent_components(item: &ItemFacts) -> bool {
     })
 }
 
+fn inconsistent_split(item: &ItemFacts) -> bool {
+    let Some(qty) = item.quantity.as_ref().map(Decimal::value) else {
+        return false;
+    };
+    let mut assigned = BigDecimal::from(0);
+    for part in &item.allocations {
+        assigned += match part {
+            Some(Allocation::Quantity(q)) => q.value() * 100,
+            Some(Allocation::Percent(p)) => qty * p.value(),
+            None => return false,
+        };
+    }
+    !item.allocations.is_empty() && assigned != qty * 100
+}
+
 const AWARD_PHASES: &[&str] = &[
     "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
 const ALL: &[&str] = &["3.1", "3.2", "3.3", "3.4"];
 const SINCE_32: &[&str] = &["3.2", "3.3", "3.4"];
+const ITEM_RULES_80_86: &str = "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3";
+const ORDINARY_BILLS: &[&str] = &["80", "81", "82", "83", "84", "85", "86"];
 const FREE_QUANTITY: &str = "GAEB 3.1 §2.8.2.8, 3.2 §4.6.10, 3.3/3.4 §4.6.11";
 
 const LUMP_SUM: &str = "GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1";
@@ -95,11 +118,19 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
     },
     Rule {
         code: "item.free-split",
-        source: FREE_QUANTITY,
+        source: ITEM_RULES_80_86,
         message: "a free quantity must not require a split",
         versions: ALL,
-        phases: &["83", "83Z"],
-        violated: |i| i.free_quantity && i.split_count > 0,
+        phases: ORDINARY_BILLS,
+        violated: |i| i.free_quantity && !i.allocations.is_empty(),
+    },
+    Rule {
+        code: "item.split-total",
+        source: ITEM_RULES_80_86,
+        message: "allocated quantities must sum to the position quantity",
+        versions: ALL,
+        phases: ORDINARY_BILLS,
+        violated: inconsistent_split,
     },
     Rule {
         code: "item.lump-free",

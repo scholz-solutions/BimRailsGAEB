@@ -406,6 +406,23 @@ fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
     }
 }
 
+fn allocation(node: Node<'_, '_>, ns: &str) -> Option<crate::rules::Allocation> {
+    use crate::rules::Allocation;
+    let mut parts = node
+        .children()
+        .filter(|n| n.has_tag_name((ns, "Qty")) || n.has_tag_name((ns, "QtyPcnt")));
+    let part = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let amount = Decimal::parse(&scalar(part)?)?;
+    Some(if part.tag_name().name() == "Qty" {
+        Allocation::Quantity(amount)
+    } else {
+        Allocation::Percent(amount)
+    })
+}
+
 // GAEB Lib tgItem. Only direct children are price components of this item.
 // SubDescr has its own fields which must not be added to the main price.
 fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
@@ -426,7 +443,7 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
                 facts.lump_sum.without_total = scalar(child).as_deref() == Some("WithoutTotal");
             }
             "QtyTBD" => facts.free_quantity = scalar(child).as_deref() == Some("Yes"),
-            "QtySplit" => facts.split_count += 1,
+            "QtySplit" => facts.allocations.push(allocation(child, ns)),
             "NotOffered" => facts.status.not_offered = scalar(child).as_deref() == Some("Yes"),
             "NotAppl" => facts.status.cancelled = scalar(child).as_deref() == Some("Yes"),
             "DiscountPcnt" => {
