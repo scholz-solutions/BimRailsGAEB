@@ -65,3 +65,20 @@ pub(super) fn derive(py: Python<'_>, result: gaeb::Derivation) -> PyResult<Deriv
             .collect::<PyResult<_>>()?,
     })
 }
+
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+pub(super) struct Difference {
+    path: String,
+    before: Option<String>,
+    after: Option<String>,
+}
+
+impl From<gaeb::Difference> for Difference {
+    fn from(change: gaeb::Difference) -> Self {
+        Self {
+            path: change.path,
+            before: change.before,
+            after: change.after,
+        }
+    }
+}

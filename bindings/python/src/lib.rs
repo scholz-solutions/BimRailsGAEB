@@ -152,6 +152,19 @@ impl Document {
             .collect()
     }
 
+    fn differences(
+        &self,
+        py: Python<'_>,
+        other: &Document,
+    ) -> PyResult<Vec<conversion::Difference>> {
+        py.detach(|| {
+            self.0
+                .differences(&other.0)
+                .map(|rows| rows.into_iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     fn check_order(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
         py.detach(|| {
             self.0
@@ -257,7 +270,7 @@ mod _core {
     #[pymodule_export]
     use super::bids::{BidRow, Offer, bid_subtotal};
     #[pymodule_export]
-    use super::conversion::{Conversion, Derivation, Loss};
+    use super::conversion::{Conversion, Derivation, Difference, Loss};
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]

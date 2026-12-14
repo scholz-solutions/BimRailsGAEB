@@ -24,7 +24,9 @@ mod tests {
 
 mod award;
 mod decimal;
+mod difference;
 mod location;
+mod order;
 mod pricing;
 mod profiles;
 mod rules;
@@ -37,6 +39,7 @@ pub use translator::transition::Derivation;
 pub use award::totals::BillTotal;
 pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};
 pub use decimal::Decimal;
+pub use difference::Difference;
 pub use pricing::{ItemAmount, LineAmounts, line_amounts};
 pub use schema::Schema;
 pub use translator::{
@@ -89,5 +92,3 @@ impl std::fmt::Display for Diagnostic {
 }
 
 impl std::error::Error for Diagnostic {}
-
-mod order;

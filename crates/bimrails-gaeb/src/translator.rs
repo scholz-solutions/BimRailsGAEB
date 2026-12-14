@@ -473,9 +473,9 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
 mod award;
 pub(crate) mod conversion;
 mod costs;
+mod difference;
+mod order;
 mod parallel;
 mod rewrite;
 mod shapes;
 pub(crate) mod transition;
-
-mod order;

@@ -13,6 +13,7 @@ dev = [
   "mypy>=2.4.1",
   "pytest>=9.2",
   "ty>=1.4.0",
+  "xmldiff==2.7.0",
   "xmlschema>=4.3.2",
 ]
 

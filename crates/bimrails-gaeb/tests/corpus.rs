@@ -3,6 +3,8 @@
 mod bids;
 #[path = "corpus/conversion.rs"]
 mod conversion;
+#[path = "corpus/differences.rs"]
+mod differences;
 #[path = "corpus/orders.rs"]
 mod orders;
 #[path = "corpus/tender.rs"]
@@ -18,6 +20,7 @@ fn conformance() {
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
     check_rates().expect("DuckDB DECIMAL price reference");
+    differences::check(path.parent().expect("manifest directory")).expect("document differences");
     orders::check(path.parent().expect("manifest directory")).expect("order pairs");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     conversion::check(path.parent().expect("manifest directory")).expect("version conversions");

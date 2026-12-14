@@ -13,6 +13,7 @@ import bids
 import bimrails_gaeb as gaeb
 import conversion
 import costs
+import differences
 import lexical
 import lump
 import numbering
@@ -195,6 +196,7 @@ def check_python(rows, root):
     prices.check_rates()
     bids.check(root)
     orders.check(root)
+    differences.check(root)
     conversion.check(root)
     tender.check(root)
     threads.check(rows)
@@ -232,6 +234,7 @@ def prepare(root):
     prices.references(root, rows)
     bids.references(root, rows)
     orders.references(root, rows)
+    differences.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
     conversion.run(root, rows, verdicts)
     return rows
