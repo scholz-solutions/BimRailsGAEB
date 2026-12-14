@@ -13,6 +13,7 @@ struct Case {
     data: Vec<u8>,
     doc: Document,
     bid: Document,
+    changed: Document,
 }
 
 fn load(
@@ -23,6 +24,8 @@ fn load(
 ) -> Result<Case, Box<dyn std::error::Error>> {
     let data = std::fs::read(root.join(format!("scale-83-{size}.xml")))?;
     let reply = std::fs::read(root.join(format!("scale-84-{size}.xml")))?;
+    let edited = std::fs::read(root.join(format!("scale-change-83-{size}.xml")))?;
+    let changed = Document::read(&edited);
     let doc = Document::read(&data);
     let bid = Document::read(&reply);
     let empty: [bimrails_gaeb::Diagnostic; 0] = [];
@@ -30,6 +33,10 @@ fn load(
     assert_eq!(response.validate(&bid), empty);
     assert_eq!(doc.check_rules()?, empty);
     assert_eq!(bid.check_rules()?, empty);
+    assert_eq!(request.validate(&changed), empty);
+    assert_eq!(changed.check_rules()?, empty);
+    assert_eq!(changed.to_bytes().as_ref(), edited);
+    check_difference(&doc, &changed, size)?;
     assert_eq!(doc.check_bid(&bid)?, empty);
     assert_eq!(doc.compare_bids(&[&bid])?.len(), size);
     assert_eq!(doc.to_bytes().as_ref(), data);
@@ -39,7 +46,25 @@ fn load(
         data,
         doc,
         bid,
+        changed,
     })
+}
+
+fn check_difference(
+    doc: &Document,
+    changed: &Document,
+    size: usize,
+) -> Result<(), bimrails_gaeb::Diagnostic> {
+    let results = doc.differences(changed)?;
+    assert_eq!(results.len(), 1);
+    let path = format!(
+        "/GAEB[1]/Award[1]/BoQ[1]/BoQBody[1]/BoQCtgy[1]/BoQBody[1]\
+         /BoQCtgy[1]/BoQBody[1]/Itemlist[1]/Item[{size}]/Qty[1]/text()[1]"
+    );
+    assert_eq!(results[0].path, path);
+    assert_eq!(results[0].before.as_deref(), Some("1.000"));
+    assert_eq!(results[0].after.as_deref(), Some("2.000"));
+    Ok(())
 }
 
 fn batch<T>(case: &Case, op: &impl Fn(&Case) -> T, calls: u64) -> u128 {
@@ -97,6 +122,9 @@ fn scaling() -> Result<(), Box<dyn std::error::Error>> {
     measure(&mut out, &cases, "schema", |c| request.validate(&c.doc))?;
     measure(&mut out, &cases, "rules", |c| c.doc.check_rules())?;
     measure(&mut out, &cases, "check_bid", |c| c.doc.check_bid(&c.bid))?;
+    measure(&mut out, &cases, "differences", |c| {
+        c.doc.differences(&c.changed)
+    })?;
     measure(&mut out, &cases, "write", |c| c.doc.to_bytes())?;
     measure(&mut out, &cases, "copy", |c| {
         c.doc.to_bytes().as_ref().to_vec()

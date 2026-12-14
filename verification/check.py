@@ -69,6 +69,7 @@ def oracle(root, cases):
                 in {
                     "branch",
                     "scale",
+                    "scale-change",
                     "rounding",
                     "vat",
                     "valid",
@@ -105,6 +106,7 @@ def check_identity(doc, path, version, phase, family, kind):
         or kind
         in (
             "scale",
+            "scale-change",
             "rounding",
             "vat",
             "lexical",

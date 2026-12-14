@@ -16,9 +16,16 @@ from foreign import foreign
 from lxml import etree as ET
 
 SIZES = (28, 2800)
-OPERATIONS = ("read", "schema", "rules", "check_bid", "write", "copy")
+OPERATIONS = ("read", "schema", "rules", "check_bid", "differences", "write", "copy")
 ROUNDS = 9
 TARGET_NS = 40_000_000
+
+
+def quantity_path(count):
+    return (
+        "/GAEB[1]/Award[1]/BoQ[1]/BoQBody[1]/BoQCtgy[1]/BoQBody[1]"
+        f"/BoQCtgy[1]/BoQBody[1]/Itemlist[1]/Item[{count}]/Qty[1]"
+    )
 
 
 def build(path, phase, count):
@@ -40,16 +47,23 @@ def build(path, phase, count):
         item.set("ID", f"item{phase}_{number:04d}")
         item.set("RNoPart", str(number))
         items.append(item)
-    return ET.tostring(tree, encoding="utf-8")
+    yield "scale", ET.tostring(tree, encoding="utf-8")
+    if phase == "83":
+        xpath = quantity_path(count).replace("/", "/g:")
+        (qty,) = tree.xpath(xpath, namespaces={"g": ET.QName(first).namespace})
+        if qty.getparent() != items[-1] or qty.text != "1.000":
+            raise ValueError("unexpected BVBS quantity or position")
+        qty.text = "2.000"
+        yield "scale-change", ET.tostring(tree, encoding="utf-8")
 
 
 def fixtures(samples, root):
     for xsd, path, version, phase, family, _ in samples:
         if (path.parent.name, phase) in {("71", "83"), ("72", "84")}:
             for n in SIZES:
-                target = root / "generated" / f"scale-{phase}-{n}.xml"
-                row = xsd, target, version, phase, family, "scale"
-                yield row, build(path, phase, n)
+                for kind, data in build(path, phase, n):
+                    target = root / "generated" / f"{kind}-{phase}-{n}.xml"
+                    yield (xsd, target, version, phase, family, kind), data
 
 
 def inputs(samples, root):
@@ -60,7 +74,11 @@ def inputs(samples, root):
 
 def verified_schemas(root):
     with (root / "cases.tsv").open(encoding="utf-8") as file:
-        rows = [row for row in csv.reader(file, delimiter="\t") if row[5] == "scale"]
+        rows = [
+            row
+            for row in csv.reader(file, delimiter="\t")
+            if row[5] in {"scale", "scale-change"}
+        ]
     expected = []
     schemas = {}
     for row, data in fixtures(foreign(root / "files"), root):
@@ -70,12 +88,12 @@ def verified_schemas(root):
         expected.append([*map(str, row), "True"])
         schemas[phase] = xsd
     if (
-        len(rows) != 4
+        len(rows) != 3 * len(SIZES)
         or set(schemas) != {"83", "84"}
         or sorted(rows) != sorted(expected)
     ):
         raise ValueError(
-            "expected independent XSD verdicts for both sizes of X83 and X84"
+            "expected XSD verdicts for both sizes of X83, modified X83 and X84"
         )
     return schemas
 
@@ -98,10 +116,17 @@ def calibrate(op):
 def operations(root, count, request, response):
     data = (root / "generated" / f"scale-83-{count}.xml").read_bytes()
     reply = (root / "generated" / f"scale-84-{count}.xml").read_bytes()
+    edited = (root / "generated" / f"scale-change-83-{count}.xml").read_bytes()
+    changed = gaeb.Document(edited)
     doc = gaeb.Document(data)
     bid = gaeb.Document(reply)
     assert not request.validate(doc) and not response.validate(bid)
     assert not doc.check_rules() and not bid.check_rules()
+    assert not request.validate(changed) and not changed.check_rules()
+    assert changed.to_bytes() == edited
+    assert [(d.path, d.before, d.after) for d in doc.differences(changed)] == [
+        (quantity_path(count) + "/text()[1]", "1.000", "2.000")
+    ]
     assert not doc.check_bid(bid)
     assert len(doc.compare_bids([bid])) == count
     assert doc.to_bytes() == data and bid.to_bytes() == reply
@@ -110,6 +135,7 @@ def operations(root, count, request, response):
         "schema": lambda: request.validate(doc),
         "rules": doc.check_rules,
         "check_bid": lambda: doc.check_bid(bid),
+        "differences": lambda: doc.differences(changed),
         "write": doc.to_bytes,
         "copy": lambda: memoryview(doc.to_bytes()).tobytes(),
     }

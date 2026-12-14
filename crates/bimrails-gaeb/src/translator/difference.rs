@@ -79,8 +79,20 @@ impl Document {
         if self.as_bytes() == other.as_bytes() {
             return Ok(vec![]);
         }
-        let left = parse(self.as_bytes())?;
-        let right = parse(other.as_bytes())?;
+        let (left, right) = if self.as_bytes().len().min(other.as_bytes().len()) < 256 * 1024 {
+            (parse(self.as_bytes())?, parse(other.as_bytes())?)
+        } else {
+            std::thread::scope(|scope| {
+                let worker =
+                    std::thread::Builder::new().spawn_scoped(scope, || parse(other.as_bytes()));
+                let left = parse(self.as_bytes());
+                let right = worker
+                    .ok()
+                    .and_then(|h| h.join().ok())
+                    .unwrap_or_else(|| parse(other.as_bytes()));
+                Ok::<_, Diagnostic>((left?, right?))
+            })?
+        };
         Ok(difference::compare(
             Element {
                 node: left.root_element(),
