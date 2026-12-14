@@ -11,7 +11,6 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: cargo
     directory: /
-    versioning-strategy: increase-if-necessary
     schedule:
       interval: weekly
       day: monday
@@ -115,7 +114,6 @@ updates:
 
   - package-ecosystem: cargo
     directories: ["/.devcontainer/tools/*"]
-    versioning-strategy: increase
     multi-ecosystem-group: dev-environment
     patterns: ["*"]
     cooldown:
