@@ -9,6 +9,8 @@ mod differences;
 mod handles;
 #[path = "corpus/orders.rs"]
 mod orders;
+#[path = "corpus/reconcile.rs"]
+mod reconcile;
 #[path = "corpus/renumber.rs"]
 mod renumber;
 #[path = "corpus/sequences.rs"]
@@ -29,6 +31,7 @@ fn conformance() {
     assert_ne!(manifest, "");
     check_rates().expect("DuckDB DECIMAL price reference");
     differences::check(path.parent().expect("manifest directory")).expect("document differences");
+    reconcile::check(path.parent().expect("manifest directory")).expect("cost reconciliation");
     orders::check(path.parent().expect("manifest directory")).expect("order pairs");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     conversion::check(path.parent().expect("manifest directory")).expect("version conversions");

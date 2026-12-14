@@ -1,3 +1,4 @@
+mod reconcile;
 use gaebboss_core::{
     Document,
     bid::{Bid, Bidder},
@@ -162,6 +163,7 @@ fn main() -> Result<()> {
     let root = PathBuf::from(env::args_os().nth(1).ok_or("missing corpus path")?);
     let out = root.join("ava");
     fs::create_dir_all(&out)?;
+    reconcile::run(&root, &out)?;
     for n in [91, 71, 52] {
         bids(&root, &out, n)?;
     }

@@ -59,6 +59,8 @@ def reference_exports(root):
         check=True,
     )
     catalog = list(entries(root / "files"))
+    schema, family = entry(catalog, "sortsys", "3.3", "86")
+    yield schema, root / "ava/reconcile.X86", "3.3", "86", family, "reconcile"
     for number, version in (("71", "3.2"), ("52", "3.3")):
         schema, family = entry(catalog, None, version, "84")
         for column in range(2):

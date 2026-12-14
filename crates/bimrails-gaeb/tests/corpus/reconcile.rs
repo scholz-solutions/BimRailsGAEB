@@ -1,0 +1,44 @@
+use bimrails_gaeb::Document;
+use std::{error::Error, fs, path::Path};
+
+pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
+    let pairs = fs::read_to_string(root.join("reconcile.tsv"))?;
+    assert_eq!(pairs.lines().count(), 108);
+    for pair in pairs.lines() {
+        let fields: Vec<_> = pair.split('\t').collect();
+        let &[source, target, table] = fields.as_slice() else {
+            return Err("invalid reconciliation pair".into());
+        };
+        let left = Document::read(&fs::read(source)?);
+        let right = Document::read(&fs::read(target)?);
+        let rows = left.reconcile_items(&right)?;
+        let expected = fs::read_to_string(table)?;
+        assert_ne!(rows.len(), 0);
+        assert_eq!(rows.len(), expected.lines().count());
+        for (row, line) in rows.iter().zip(expected.lines()) {
+            let fields: Vec<_> = line.split('\t').collect();
+            let &[path, part, index, a, b, difference] = fields.as_slice() else {
+                return Err("invalid reconciliation row".into());
+            };
+            assert_eq!(row.number.categories.join("."), path);
+            assert_eq!(row.number.item, part);
+            assert_eq!(
+                row.number.index.as_deref(),
+                (!index.is_empty()).then_some(index)
+            );
+            for (actual, value) in [
+                (&row.left, a),
+                (&row.right, b),
+                (&row.difference, difference),
+            ] {
+                let amount = if value == "-" {
+                    None
+                } else {
+                    Some(value.parse()?)
+                };
+                assert_eq!(actual, &amount, "{line}");
+            }
+        }
+    }
+    Ok(())
+}

@@ -42,6 +42,16 @@ struct BillTotal {
     gross: Option<Py<PyAny>>,
 }
 
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+struct Reconciliation {
+    categories: Vec<String>,
+    item: String,
+    index: Option<String>,
+    left: Option<Py<PyAny>>,
+    right: Option<Py<PyAny>>,
+    difference: Option<Py<PyAny>>,
+}
+
 fn amount(decimal: &Bound<'_, PyAny>, value: Option<String>) -> PyResult<Option<Py<PyAny>>> {
     value
         .map(|text| decimal.call1((text,)).map(Bound::unbind))
@@ -230,6 +240,25 @@ impl Document {
     }
 
     /// Compare item prices across X84 responses in input order.
+    fn reconcile_items(&self, py: Python<'_>, other: &Document) -> PyResult<Vec<Reconciliation>> {
+        let rows = py
+            .detach(|| self.0.reconcile_items(&other.0))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(Reconciliation {
+                    categories: row.number.categories,
+                    item: row.number.item,
+                    index: row.number.index,
+                    left: amount(&decimal, row.left.map(|v| v.to_plain_string()))?,
+                    right: amount(&decimal, row.right.map(|v| v.to_plain_string()))?,
+                    difference: amount(&decimal, row.difference.map(|v| v.to_plain_string()))?,
+                })
+            })
+            .collect()
+    }
+
     fn compare_bids(
         &self,
         py: Python<'_>,
@@ -352,7 +381,7 @@ mod _core {
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]
-    use super::{BillTotal, Diagnostic, Document, Field, Schema};
+    use super::{BillTotal, Diagnostic, Document, Field, Reconciliation, Schema};
     use pyo3::prelude::*;
 
     #[pyfunction]

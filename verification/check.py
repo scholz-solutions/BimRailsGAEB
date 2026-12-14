@@ -20,6 +20,7 @@ import lump
 import numbering
 import orders
 import prices
+import reconcile
 import renumber
 import scaling
 import sequences
@@ -74,6 +75,8 @@ def oracle(root, cases):
                     "branch",
                     "scale",
                     "scale-change",
+                    "reconcile",
+                    "embedded",
                     "rounding",
                     "vat",
                     "valid",
@@ -111,6 +114,8 @@ def check_identity(doc, path, version, phase, family, kind):
         in (
             "scale",
             "scale-change",
+            "reconcile",
+            "embedded",
             "rounding",
             "vat",
             "lexical",
@@ -202,6 +207,7 @@ def check_python(rows, root):
     prices.check_rates()
     bids.check(root)
     orders.check(root)
+    reconcile.check(root)
     differences.check(root)
     conversion.check(root)
     tender.check(root)
@@ -236,7 +242,12 @@ def prepare(root):
         ]
     )
     cases = sorted(
-        [*cases, *allocations.variants(cases, root), *costs.variants(cases, root)]
+        [
+            *cases,
+            *allocations.variants(cases, root),
+            *costs.variants(cases, root),
+            *reconcile.variants(cases, root),
+        ]
     )
     cases = sorted([*cases, *lump.variants(cases, root)])
     cases = sorted([*cases, *numbering.variants(cases, root)])
@@ -244,6 +255,7 @@ def prepare(root):
     prices.references(root, rows)
     bids.references(root, rows)
     orders.references(root, rows)
+    reconcile.references(root, rows)
     differences.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
     conversion.run(root, rows, verdicts)
