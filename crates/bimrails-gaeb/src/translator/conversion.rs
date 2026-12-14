@@ -123,7 +123,7 @@ impl Document {
 struct Plan<'a> {
     doc: &'a Document,
     target: Edition,
-    additions: Vec<Edit>,
+    additions: Vec<Edit<'static>>,
     losses: Vec<Loss>,
     open: Vec<Diagnostic>,
 }

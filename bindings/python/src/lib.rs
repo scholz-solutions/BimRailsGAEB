@@ -152,6 +152,27 @@ impl Document {
             .collect()
     }
 
+    #[pyo3(signature=(schema,id,number,index=None))]
+    fn renumber(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        id: &str,
+        number: &str,
+        index: Option<&str>,
+    ) -> PyResult<Self> {
+        let result = py.detach(|| {
+            let validator = schema
+                .0
+                .lock()
+                .map_err(|_| PyValueError::new_err("schema unavailable"))?;
+            self.0
+                .renumber(&validator, id, number, index)
+                .map_err(|e| PyValueError::new_err(e.to_string()))
+        })?;
+        Ok(Self::from_core(py, result))
+    }
+
     fn differences(
         &self,
         py: Python<'_>,

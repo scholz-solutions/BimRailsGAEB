@@ -1,0 +1,109 @@
+use super::{
+    Document, Node, error, parse,
+    rewrite::{self, Edit},
+};
+use crate::{Diagnostic, Schema};
+use quick_xml::escape::escape;
+
+fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
+    let mut matches = root.descendants().filter(|n| n.attribute("ID") == Some(id));
+    let element = matches
+        .next()
+        .ok_or_else(|| error(root, "edit.id", "unknown ID"))?;
+    if matches.next().is_some() {
+        return Err(error(element, "edit.id", "ambiguous ID"));
+    }
+    let parent = element.parent_element();
+    let numbered = match element.tag_name().name() {
+        "BoQCtgy" => parent.is_some_and(|n| n.has_tag_name((ns, "BoQBody"))),
+        "Item" | "MarkupItem" => parent.is_some_and(|n| n.has_tag_name((ns, "Itemlist"))),
+        _ => false,
+    };
+    if element.tag_name().namespace() != Some(ns) || !numbered {
+        return Err(error(
+            element,
+            "edit.kind",
+            "expected a category or position",
+        ));
+    }
+    Ok(element)
+}
+
+impl Document {
+    fn accept_edit(&self, schema: &Schema, changes: Vec<Edit<'_>>) -> Result<Self, Diagnostic> {
+        let result = rewrite::write(self, changes)?;
+        if let Some(issue) = schema.validate(&result).into_iter().next() {
+            return Err(issue);
+        }
+        if let Some(issue) = result
+            .check_rules()?
+            .into_iter()
+            .find(|d| d.code.starts_with("oz."))
+        {
+            return Err(issue);
+        }
+        Ok(result)
+    }
+
+    /// Return a copy with a new OZ part (and optional index) at the given XML ID.
+    /// An omitted index removes the existing one. All references keep their IDs.
+    ///
+    /// # Errors
+    /// The ID must resolve uniquely and the result must satisfy the XSD and OZ rules.
+    pub fn renumber(
+        &self,
+        schema: &Schema,
+        id: &str,
+        number: &str,
+        index: Option<&str>,
+    ) -> Result<Self, Diagnostic> {
+        let profile = self.identified()?;
+        if profile.family != "Award" || profile.phase == "84" {
+            return Err(self.at(
+                0,
+                "edit.phase",
+                "requires a bill with editable OZ (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)".into(),
+            ));
+        }
+        let xml = parse(self.as_bytes())?;
+        let element = target(xml.root_element(), id, profile.namespace)?;
+        let part = element
+            .attribute_node("RNoPart")
+            .ok_or_else(|| error(element, "edit.oz", "missing RNoPart"))?;
+        let value = escape(number);
+        let mut changes = vec![];
+        if part.value() != number {
+            changes.push(Edit {
+                range: part.range_value(),
+                value: &value,
+            });
+        }
+        let new_index;
+        match (element.attribute_node("RNoIndex"), index) {
+            (Some(attr), Some(s)) if attr.value() != s => {
+                new_index = escape(s).into_owned();
+                changes.push(Edit {
+                    range: attr.range_value(),
+                    value: &new_index,
+                });
+            }
+            (None, Some(s)) => {
+                new_index = format!(r#" RNoIndex="{}""#, escape(s));
+                let end = part.range().end;
+                changes.push(Edit {
+                    range: end..end,
+                    value: &new_index,
+                });
+            }
+            (Some(attr), None) => {
+                let mut range = attr.range();
+                if range.start != 0 && self.as_bytes()[range.start - 1] == b' ' {
+                    range.start -= 1;
+                }
+                changes.push(Edit { range, value: "" });
+            }
+            _ => {}
+        }
+        self.accept_edit(schema, changes)
+    }
+}

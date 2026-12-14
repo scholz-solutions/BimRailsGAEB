@@ -474,6 +474,7 @@ mod award;
 pub(crate) mod conversion;
 mod costs;
 mod difference;
+mod edits;
 mod order;
 mod parallel;
 mod rewrite;

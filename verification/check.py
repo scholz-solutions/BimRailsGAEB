@@ -19,6 +19,7 @@ import lump
 import numbering
 import orders
 import prices
+import renumber
 import scaling
 import tender
 import threads
@@ -201,6 +202,7 @@ def check_python(rows, root):
     differences.check(root)
     conversion.check(root)
     tender.check(root)
+    renumber.check(root)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
@@ -246,6 +248,7 @@ def run(root):
     rows = prepare(root)
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
+    renumber.run(root, rows, verdicts)
     check_python(rows, root)
     subprocess.run(
         [

@@ -7,6 +7,8 @@ mod conversion;
 mod differences;
 #[path = "corpus/orders.rs"]
 mod orders;
+#[path = "corpus/renumber.rs"]
+mod renumber;
 #[path = "corpus/tender.rs"]
 mod tender;
 use bimrails_gaeb::{Document, Schema};
@@ -24,6 +26,7 @@ fn conformance() {
     orders::check(path.parent().expect("manifest directory")).expect("order pairs");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     conversion::check(path.parent().expect("manifest directory")).expect("version conversions");
+    renumber::check(path.parent().expect("manifest directory")).expect("OZ edits");
     tender::check(path.parent().expect("manifest directory")).expect("tender derivation");
     let mut previous = "";
     let mut compiled = None;

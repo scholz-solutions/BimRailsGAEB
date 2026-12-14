@@ -3,12 +3,12 @@ use quick_xml::{Reader, XmlVersion, events::Event};
 use roxmltree::Node;
 use std::ops::Range;
 
-pub(super) struct Edit {
+pub(super) struct Edit<'a> {
     pub range: Range<usize>,
-    pub value: &'static str,
+    pub value: &'a str,
 }
 
-pub(super) fn write(doc: &Document, mut edits: Vec<Edit>) -> Result<Document, Diagnostic> {
+pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document, Diagnostic> {
     edits.sort_unstable_by_key(|e| (e.range.start, e.range.end));
     let bytes = doc.as_bytes();
     let mut output = Vec::with_capacity(bytes.len());
@@ -38,7 +38,7 @@ pub(super) fn namespaces(
     old: &str,
     new: &'static str,
     removed: &[super::conversion::Loss],
-    edits: &mut Vec<Edit>,
+    edits: &mut Vec<Edit<'_>>,
 ) -> Result<(), Diagnostic> {
     if old == new {
         return Ok(());
@@ -85,7 +85,7 @@ pub(super) fn scalar(
     doc: &Document,
     node: Node<'_, '_>,
     value: &'static str,
-    edits: &mut Vec<Edit>,
+    edits: &mut Vec<Edit<'_>>,
 ) -> Result<(), Diagnostic> {
     if super::scalar(node).as_deref() == Some(value) {
         return Ok(());
