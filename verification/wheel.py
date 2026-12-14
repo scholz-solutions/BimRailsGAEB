@@ -35,5 +35,5 @@ if __name__ == "__main__":
     rows = list(cases(Path(sys.argv[1]) / "cases.tsv"))
     if not rows:
         raise ValueError("empty manifest")
-    check_python(rows)
+    check_python(rows, Path(sys.argv[1]))
     print(sys.version, bimrails_gaeb.__file__, len(rows), "cases passed")

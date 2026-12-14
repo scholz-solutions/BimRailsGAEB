@@ -120,7 +120,22 @@ def check_locations(kind, data, errors, path):
         assert expected in positions, (path, name, expected, positions)
 
 
-def check_python(rows):
+def check_decimals(doc, source):
+    fields = doc.decimals
+    expected = source.read_text(encoding="utf-8").splitlines()
+    for field, row in zip(fields, expected, strict=True):
+        name, lexical, numeric = row.split("\t")
+        assert field.name == name
+        assert field.lexical == lexical.encode("ascii").decode("unicode_escape")
+        assert isinstance(field.value, Decimal)
+        assert field.value == Decimal(numeric)
+        assert field.value.as_tuple() == Decimal(field.lexical).as_tuple()
+    return len(fields)
+
+
+def check_python(rows, root):
+    indices = iter(range(len(rows)))
+    compared = 0
     for xsd, group in groupby(rows, lambda row: row[0]):
         schema = gaeb.Schema(xsd)
         for _, path, version, phase, family, kind, valid in group:
@@ -133,9 +148,12 @@ def check_python(rows):
             assert (not errors) == valid, (path, valid, [e.message for e in errors[:3]])
             assert all(e.line > 0 and e.column > 0 and e.code for e in errors), path
             check_locations(kind, data, errors, path)
-            for field in doc.decimals:
-                assert isinstance(field.value, Decimal)
-                assert field.value.as_tuple() == Decimal(field.lexical).as_tuple()
+            index = next(indices)
+            if valid:
+                compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
+    if compared == 0:
+        raise AssertionError("no XSD-typed decimal fields compared")
+    print(f"{compared} decimal fields checked against Xerces and java.math.BigDecimal")
 
 
 def run(root):
@@ -144,7 +162,7 @@ def run(root):
     cases = sorted([*foreign(root / "files"), *generate(root)])
     rows = oracle(root, cases)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
-    check_python(rows)
+    check_python(rows, root)
     subprocess.run(
         [
             "cargo",

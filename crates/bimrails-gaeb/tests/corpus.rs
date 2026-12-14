@@ -6,11 +6,12 @@ use std::fs;
 #[ignore = "requires verification/check.py and external GAEB/BVBS archives"]
 fn conformance() {
     let path = std::env::var("GAEB_CASES").expect("GAEB_CASES");
+    let path = std::path::Path::new(&path);
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
     let mut previous = "";
     let mut compiled = None;
-    for line in manifest.lines() {
+    for (index, line) in manifest.lines().enumerate() {
         let row: Vec<_> = line.split('\t').collect();
         let &[xsd, file, version, phase, family, kind, verdict] = row.as_slice() else {
             panic!("bad manifest row {line}")
@@ -39,6 +40,11 @@ fn conformance() {
             assert!(doc.profile().is_none(), "{file}");
         }
         let errors = compiled.as_ref().expect("compiled schema").validate(&doc);
+        if verdict == "True" {
+            let reference = path.with_file_name("decimals").join(format!("{index}.tsv"));
+            let expected = fs::read_to_string(reference).expect("XSD decimal oracle");
+            verify_decimals(&doc, &expected, file).expect("decimal reference");
+        }
         verify_locations(kind, &bytes, &errors).expect("generated source");
         assert_eq!(
             errors.is_empty(),
@@ -81,6 +87,31 @@ fn verify_locations(
         assert!(
             errors.iter().any(|e| (e.line, e.column) == (line, column)),
             "{tag} at {line}:{column}, got {errors:?}"
+        );
+    }
+    Ok(())
+}
+
+fn verify_decimals(doc: &Document, expected: &str, file: &str) -> Result<(), &'static str> {
+    assert_eq!(doc.decimals().len(), expected.lines().count(), "{file}");
+    for (field, row) in doc.decimals().iter().zip(expected.lines()) {
+        let columns: Vec<_> = row.split('\t').collect();
+        let &[name, lexical, value] = columns.as_slice() else {
+            panic!("oracle row {row}")
+        };
+        assert_eq!(field.name, name);
+        assert_eq!(
+            field.number.lexical(),
+            lexical
+                .replace("\\n", "\n")
+                .replace("\\r", "\r")
+                .replace("\\t", "\t")
+        );
+        assert_eq!(
+            field.number.value(),
+            &value
+                .parse::<bigdecimal::BigDecimal>()
+                .map_err(|_| "oracle number")?
         );
     }
     Ok(())

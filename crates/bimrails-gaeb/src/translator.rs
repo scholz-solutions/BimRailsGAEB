@@ -201,8 +201,19 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
 fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Field> + 'a {
     root.descendants()
         .filter(move |n| n.is_element() && n.tag_name().namespace() == Some(profile.namespace))
-        .filter_map(|node| {
+        .filter_map(move |node| {
             let index = DECIMALS.binary_search(&node.tag_name().name()).ok()?;
+            // GAEB Lib: tgDimension/Length vs tgBoQBkdn and tgECBkdn;
+            // tgCostApproach/Value vs the string in tgUserValue.
+            let parent = node.parent_element()?;
+            let context = match DECIMALS[index] {
+                "Length" => "Dimension",
+                "Value" => "CostApproach",
+                _ => "",
+            };
+            if !context.is_empty() && !parent.has_tag_name((profile.namespace, context)) {
+                return None;
+            }
             Some(Field {
                 name: DECIMALS[index],
                 offset: node.range().start,

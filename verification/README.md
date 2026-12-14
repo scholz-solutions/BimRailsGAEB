@@ -71,3 +71,25 @@ the generator, independent validator, Rust corpus test and Python checks.
 The four others replay the same cases against the installed wheel. This
 avoids a second editable build and a sixth Python corpus run. A separate
 free-threaded build would require a compatible ABI.
+
+## Decimal oracle and mutation testing
+
+For each schema-valid instance, Xerces supplies the effective type of each
+element. The oracle selects decimal types excluding integer descendants,
+records the original character data and evaluates the number with Java
+BigDecimal. Both APIs check field order, count, name, lexical form and value.
+This also catches omitted fields. The projection in the reader disambiguates
+Length and Value using the declaring parent element.
+
+After generating the cases, run cargo-mutants against the public Rust corpus
+test. Set GAEB_CASES to an absolute path because mutants run in temporary
+checkouts.
+
+```sh
+export GAEB_CASES="$(realpath ../gaeb-data/cases.tsv)"
+cargo mutants -p bimrails-gaeb --profile release --jobs 3 \
+    --output ../gaeb-data --cargo-test-arg=--test=corpus -- -- --ignored
+```
+
+See `mutants.out/missed.txt`, `unviable.txt` and `timeout.txt` under the
+output directory. Uncompilable mutations do not count as detected.
