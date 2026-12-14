@@ -1,0 +1,145 @@
+use super::{ALL, Rule, SINCE_32};
+use std::collections::{HashMap, HashSet};
+
+pub(crate) const PHASES: &[&str] = &[
+    "52", "80", "81", "82", "83", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
+];
+
+#[derive(Debug)]
+pub(crate) enum Observation {
+    Level {
+        actual: usize,
+        limit: usize,
+    },
+    Unpaired,
+    MissingVariant,
+    Repetition {
+        preceding_base: bool,
+        same_unit: bool,
+    },
+    Description {
+        duplicate: bool,
+    },
+    Performance {
+        preceding: bool,
+    },
+    Markup {
+        is_item: bool,
+    },
+}
+
+pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "oz.depth",
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1",
+        message: "category exceeds the declared levels",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Level { actual, limit } if actual > limit),
+    },
+    Rule {
+        code: "oz.alternative",
+        source: "GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2",
+        message: "base and alternatives require the same scope, with the base first",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Unpaired),
+    },
+    Rule {
+        code: "oz.alternative",
+        source: "GAEB 3.2–3.4 §4.5.2",
+        message: "a base must have at least one alternative",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::MissingVariant),
+    },
+    Rule {
+        code: "ref.repetition",
+        source: "GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4",
+        message: "a repetition requires a preceding base with the same unit",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Repetition { preceding_base, same_unit } if !preceding_base || !same_unit),
+    },
+    Rule {
+        code: "ref.performance",
+        source: "GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3",
+        message: "a performance description must precede its uses and have a unique number of at most four digits",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| match v {
+            Observation::Description { duplicate } => *duplicate,
+            Observation::Performance { preceding } => !*preceding,
+            _ => false,
+        },
+    },
+    Rule {
+        code: "ref.item",
+        source: "GAEB 3.1 §2.7.5.4, 3.2–3.4 §4.5.4 and Lib MarkupSubQty/RefItem",
+        message: "markup must reference an item",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Markup { is_item: false }),
+    },
+];
+
+#[derive(Debug, Eq, PartialEq, Hash)]
+pub(crate) enum Scope {
+    Position(usize),
+    Category(usize),
+}
+
+#[derive(Default)]
+struct Group {
+    bases: Vec<usize>,
+    paired: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Structure {
+    groups: HashMap<(Scope, u16), Group>,
+    descriptions: HashSet<u32>,
+    pub observations: Vec<(usize, Observation)>,
+}
+
+impl Structure {
+    pub fn alternative(
+        &mut self,
+        offset: usize,
+        scope: Scope,
+        group: Option<u16>,
+        series: Option<u8>,
+    ) {
+        let (Some(n), Some(serial)) = (group, series) else {
+            return;
+        };
+        let members = self.groups.entry((scope, n)).or_default();
+        if serial == 0 && members.paired || serial != 0 && members.bases.is_empty() {
+            self.observations.push((offset, Observation::Unpaired));
+        }
+        if serial == 0 {
+            members.bases.push(offset);
+        } else {
+            members.paired = true;
+        }
+    }
+
+    pub fn description(&mut self, offset: usize, number: Option<u32>) {
+        let duplicate = number.is_some_and(|n| !self.descriptions.insert(n));
+        self.observations
+            .push((offset, Observation::Description { duplicate }));
+    }
+
+    pub fn complete(mut self) -> Vec<(usize, Observation)> {
+        for group in self.groups.into_values().filter(|g| !g.paired) {
+            self.observations.extend(
+                group
+                    .bases
+                    .into_iter()
+                    .map(|at| (at, Observation::MissingVariant)),
+            );
+        }
+        self.observations.sort_by_key(|(at, _)| *at);
+        self.observations
+    }
+}

@@ -27,12 +27,13 @@ def fragments(raw):
     return found
 
 
-def published(parts, ids):
+def published(parts, ids, version):
     for key in ("2.1.1.20.A", "1.20", "1.30.20.50"):
         yield "remove", key, "", "ok"
     for key in ("1.20.10", "1.10.30"):
         yield "remove", key, "", "xsd"
-    yield "remove", "1.10.40", "", "no-alternative"
+    # 3.1 §2.7.5.2 permits an unpaired base. From 3.2 §4.5.2 it requires a variant.
+    yield "remove", "1.10.40", "", "ok" if version == "3.1" else "no-alternative"
 
     area = parts["1.20"].replace(b'RNoPart="20"', b'RNoPart="19"', 1)
     for i, oz in enumerate(("1.20", "1.20.10", "1.20.20", "1.20.40", "1.20.50")):
@@ -88,7 +89,7 @@ def flat(item, key):
     yield "insert_before", "1", added.replace(attr, b""), "xsd"
 
 
-def proposals(source, mode):
+def proposals(source, mode, version):
     raw = source.read_bytes()
     ids = {
         renumber.oz(n): n.get("ID") for n in renumber.xml(raw).xpath("//*[@RNoPart]")
@@ -96,7 +97,9 @@ def proposals(source, mode):
     found = fragments(raw)
     parts = {oz: found[i] for oz, i in ids.items()}
     steps = (
-        flat(parts["1"], ids["1"]) if mode == renumber.FLAT else published(parts, ids)
+        flat(parts["1"], ids["1"])
+        if mode == renumber.FLAT
+        else published(parts, ids, version)
     )
     for op, key, arg, status in steps:
         part = parts[key]
@@ -121,7 +124,7 @@ def run(root, rows, verdicts):
         for xsd, source, version, mode in sorted(renumber.inputs(rows, out)):
             print(xsd, source, version, "81", "Award", "source", sep="\t", file=stream)
             checks.append((source, True))
-            for op, key, arg, status, data in proposals(source, mode):
+            for op, key, arg, status, data in proposals(source, mode, version):
                 target = out / f"{len(cases)}-{status}.X81"
                 target.write_bytes(data)
                 if isinstance(arg, bytes):

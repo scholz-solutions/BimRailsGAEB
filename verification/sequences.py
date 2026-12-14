@@ -11,7 +11,6 @@ import tree_edits
 ACTIONS = {
     ("remove", "1.30.20.50", "ok"),
     ("remove", "1.10.30", "xsd"),
-    ("remove", "1.10.40", "no-alternative"),
     ("replace", "1.20.10", "ok"),
     ("replace", "1.20.40", "chain"),
     ("move_before", "1.30.30.40", "ok"),
@@ -28,6 +27,7 @@ def selected(root, xsd, src, version, raw):
     oz = {n.get("ID"): renumber.oz(n) for n in renumber.xml(raw).xpath("//*[@RNoPart]")}
     inserted = "ok" if version in {"3.1", "3.3"} else "xsd"
     actions = ACTIONS | {("insert_before", "2.1.1.20.A", inserted)}
+    actions.add(("remove", "1.10.40", "ok" if version == "3.1" else "no-alternative"))
     for _, source, op, key, arg, status, target in records(
         root / "tree_edits/cases.tsv"
     ):

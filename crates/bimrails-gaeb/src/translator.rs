@@ -27,6 +27,7 @@ struct Projection {
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
     costs: Vec<(usize, crate::rules::costs::Observation)>,
+    structure: Vec<(usize, crate::rules::structure::Observation)>,
     masks: Vec<crate::rules::numbering::Mask>,
 }
 
@@ -46,6 +47,7 @@ impl Projection {
             other,
             coordinates: OnceLock::new(),
             costs: costs::observe(root, profile),
+            structure: structure::observe(root, profile),
             masks: award::masks(root, profile.namespace),
         }
     }
@@ -395,6 +397,15 @@ impl Document {
                 .costs
                 .iter()
                 .map(|(offset, facts)| (*offset, facts)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::structure::RULES,
+            self.content
+                .structure
+                .iter()
+                .map(|(offset, facts)| (*offset, facts)),
             report,
         );
         Ok(errors)
@@ -475,6 +486,7 @@ pub(crate) mod conversion;
 mod costs;
 mod difference;
 mod edits;
+mod structure;
 pub use edits::editor::{Editor, Element};
 mod order;
 mod parallel;

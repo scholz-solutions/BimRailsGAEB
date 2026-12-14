@@ -38,7 +38,7 @@ impl Document {
         if let Some(issue) = result
             .check_rules()?
             .into_iter()
-            .find(|d| d.code.starts_with("oz."))
+            .find(|d| d.code.starts_with("oz.") || d.code.starts_with("ref."))
         {
             return Err(issue);
         }
@@ -102,7 +102,6 @@ impl Document {
 }
 
 pub(crate) mod editor;
-mod structure;
 
 #[derive(Clone, Copy)]
 enum Change<'a> {
@@ -193,9 +192,7 @@ impl Document {
                 ]
             }
         };
-        let result = self.accept_edit(schema, changes)?;
-        structure::check(&result)?;
-        Ok(result)
+        self.accept_edit(schema, changes)
     }
 
     /// Delete the subtree with this ID in a new document.

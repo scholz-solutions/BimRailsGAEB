@@ -9,3 +9,5 @@ gaeb = "gaeb"
 # Official GAEB XML spelling
 WeigthPartValue = "WeigthPartValue"
 ProvisAccpt = "ProvisAccpt"
+ALNBSerNo = "ALNBSerNo"
+ALNSerNo = "ALNSerNo"

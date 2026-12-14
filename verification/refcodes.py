@@ -1,0 +1,123 @@
+"""Independent checks for references and hierarchy in Award bills."""
+
+from collections import defaultdict
+
+from lxml import etree as ET
+
+PHASES = {"52", "80", "81", "82", "83", "85", "86", "87", "88"} | {
+    "83Z",
+    "84Z",
+    "86ZR",
+    "86ZE",
+}
+
+
+def number(node, name):
+    try:
+        return int(node.findtext(name, ""))
+    except ValueError:
+        return None
+
+
+# GAEB 3.1 §§2.7.2.1, 2.7.5.2 and 3.2–3.4 §§4.2.1, 4.5.2.
+def hierarchy(bill, ns, version):
+    levels = [
+        row.findtext(ns + "Type") for row in bill.findall(f"{ns}BoQInfo/{ns}BoQBkdn")
+    ]
+    readable = levels and set(levels) <= {"Lot", "BoQLevel", "Item", "Index"}
+    limit = levels.count("Lot") + levels.count("BoQLevel")
+    groups = defaultdict(list)
+    for node in bill.iter(ns + "BoQCtgy", ns + "Item", ns + "MarkupItem"):
+        if node.tag == ns + "BoQCtgy":
+            scope = 1 + sum(1 for _ in node.iterancestors(node.tag))
+            if readable and scope > limit:
+                yield node, "oz.depth"
+            group_tag, serial_tag = "ALNBGroupNo", "ALNBSerNo"
+        else:
+            scope = node.getparent()
+            group_tag, serial_tag = "ALNGroupNo", "ALNSerNo"
+        group = number(node, ns + group_tag)
+        serial = number(node, ns + serial_tag)
+        if group is not None and serial is not None:
+            groups[scope, group].append((node, serial == 0))
+    for members in groups.values():
+        for member in orphans(members, version):
+            yield member, "oz.alternative"
+
+
+def orphans(members, version):
+    base_seen = alternative_seen = False
+    for node, is_base in members:
+        if (is_base and alternative_seen) or (not is_base and not base_seen):
+            yield node
+        base_seen |= is_base
+        alternative_seen |= not is_base
+    # 3.1 says "kann", later editions say "muss".
+    if not alternative_seen and version != "3.1":
+        yield from (node for node, _ in members)
+
+
+# GAEB 3.1 §§2.7.4.3, 5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3.
+def descriptions(bill, ns):
+    seen, earlier = set(), set()
+    for node in bill.iter(ns + "PerfDescr", ns + "RefPerfNo"):
+        if node.tag == ns + "RefPerfNo":
+            if node.get("IDRef", "").strip() not in earlier:
+                yield node, "ref.performance"
+            continue
+        number_id = number(node, ns + "PerfNo")
+        if number_id is not None and number_id in seen:
+            yield node, "ref.performance"
+        seen.add(number_id)
+        if node.get("ID"):
+            earlier.add(node.get("ID").strip())
+
+
+# GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4 and tgMarkupSubQty/RefItem.
+def references(bill, ns):
+    items = {n.get("ID").strip() for n in bill.iter(ns + "Item") if n.get("ID")}
+    for link in bill.iter(ns + "RefItem"):
+        if link.get("IDRef", "").strip() not in items:
+            yield link, "ref.item"
+    bases = {}
+    for node in bill.iter(ns + "Item", ns + "MarkupItem"):
+        unit = node.findtext(ns + "QU")
+        link = node.find(ns + "RefRNo")
+        if link is not None:
+            ref = link.get("IDRef", "").strip()
+            if ref not in bases or bases[ref] != unit:
+                yield link, "ref.repetition"
+        elif (
+            node.tag == ns + "Item"
+            and node.get("ID")
+            and node.findtext(ns + "RefDescr") == "Ref"
+        ):
+            bases[node.get("ID").strip()] = unit
+
+
+def codes(tree, version, phase):
+    if phase not in PHASES:
+        return
+    for bill in tree.findall("{*}Award/{*}BoQ"):
+        ns = f"{{{ET.QName(bill).namespace}}}"
+        by_node = defaultdict(list)
+        for node, code in [
+            *hierarchy(bill, ns, version),
+            *descriptions(bill, ns),
+            *references(bill, ns),
+        ]:
+            by_node[node].append(code)
+        if by_node:
+            for node in bill.iter():
+                yield from by_node.get(node, ())
+
+
+def additional(path, version, phase, family, kind):
+    if (
+        family != "Award"
+        or phase not in PHASES
+        or kind in {"truncated", "entity", "utf8"}
+    ):
+        return
+    tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+    yield from codes(tree, version, phase)

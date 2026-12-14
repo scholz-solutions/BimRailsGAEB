@@ -33,7 +33,6 @@ mod reconcile;
 pub use reconcile::Reconciliation;
 mod rules;
 mod schema;
-mod structure;
 mod transition;
 mod translator;
 pub use transition::IssueData;

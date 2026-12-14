@@ -1,0 +1,131 @@
+use super::{
+    Node,
+    award::{child, text},
+};
+use crate::{
+    Profile,
+    rules::structure::{Observation, PHASES, Scope, Structure},
+};
+use std::collections::HashMap;
+
+fn reference(node: Node<'_, '_>, target: Option<Node<'_, '_>>) -> Observation {
+    let before = target.filter(|n| n.range().start < node.range().start);
+    match node.tag_name().name() {
+        "RefPerfNo" => Observation::Performance {
+            preceding: before.is_some_and(|n| n.tag_name().name() == "PerfDescr"),
+        },
+        "RefRNo" => Observation::Repetition {
+            preceding_base: before.is_some_and(|n| {
+                n.tag_name().name() == "Item"
+                    && child(n, "RefRNo").is_none()
+                    && text(n, "RefDescr").as_deref() == Some("Ref")
+            }),
+            same_unit: node.parent_element().and_then(|n| text(n, "QU"))
+                == target.and_then(|n| text(n, "QU")),
+        },
+        _ => Observation::Markup {
+            is_item: target.is_some_and(|n| n.tag_name().name() == "Item"),
+        },
+    }
+}
+
+fn number<T: std::str::FromStr>(node: Node<'_, '_>, name: &str) -> Option<T> {
+    text(node, name)?.trim().parse().ok()
+}
+
+fn levels(bill: Node<'_, '_>, ns: &str) -> Option<usize> {
+    let info = child(bill, "BoQInfo")?;
+    let mut parts = info
+        .children()
+        .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
+        .peekable();
+    parts.peek()?;
+    let mut count = 0;
+    for part in parts {
+        match text(part, "Type")?.as_str() {
+            "Lot" | "BoQLevel" => count += 1,
+            "Item" | "Index" => {}
+            _ => return None,
+        }
+    }
+    Some(count)
+}
+
+fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> {
+    let limit = levels(bill, ns);
+    let mut layout = Structure::default();
+    let mut references = vec![];
+    for node in bill
+        .descendants()
+        .filter(|n| n.tag_name().namespace() == Some(ns))
+    {
+        let offset = node.range().start;
+        match node.tag_name().name() {
+            "BoQCtgy" => {
+                let actual = node
+                    .ancestors()
+                    .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
+                    .count();
+                if let Some(limit) = limit {
+                    layout
+                        .observations
+                        .push((offset, Observation::Level { actual, limit }));
+                }
+                if child(node, "ALNBGroupNo").is_some() || child(node, "ALNBSerNo").is_some() {
+                    layout.alternative(
+                        offset,
+                        Scope::Category(actual),
+                        number(node, "ALNBGroupNo"),
+                        number(node, "ALNBSerNo"),
+                    );
+                }
+            }
+            "ALNGroupNo" | "ALNSerNo" => {
+                if let Some(item) = node.parent_element()
+                    && let Some(parent) = item.parent_element()
+                    && (node.tag_name().name() == "ALNGroupNo"
+                        || child(item, "ALNGroupNo").is_none())
+                {
+                    layout.alternative(
+                        item.range().start,
+                        Scope::Position(parent.range().start),
+                        number(item, "ALNGroupNo"),
+                        number(item, "ALNSerNo"),
+                    );
+                }
+            }
+            "PerfDescr" => layout.description(offset, number(node, "PerfNo")),
+            "RefItem" | "RefRNo" | "RefPerfNo" => references.push(node),
+            _ => {}
+        }
+    }
+    if !references.is_empty() {
+        let ids: HashMap<_, _> = bill
+            .descendants()
+            .filter(|n| n.tag_name().namespace() == Some(ns))
+            .filter_map(|n| Some((n.attribute("ID")?.trim(), n)))
+            .collect();
+        for node in references {
+            let target = node
+                .attribute("IDRef")
+                .and_then(|id| ids.get(id.trim()))
+                .copied();
+            layout
+                .observations
+                .push((node.range().start, reference(node, target)));
+        }
+    }
+    layout.complete()
+}
+
+pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
+    if !PHASES.contains(&profile.phase) {
+        return vec![];
+    }
+    let ns = profile.namespace;
+    root.children()
+        .filter(|n| n.has_tag_name((ns, "Award")))
+        .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
+        .flat_map(|bill| bill_observations(bill, ns))
+        .collect()
+}

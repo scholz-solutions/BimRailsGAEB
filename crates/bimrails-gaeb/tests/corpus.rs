@@ -11,6 +11,8 @@ mod handles;
 mod orders;
 #[path = "corpus/reconcile.rs"]
 mod reconcile;
+#[path = "corpus/relations.rs"]
+mod relations;
 #[path = "corpus/renumber.rs"]
 mod renumber;
 #[path = "corpus/sequences.rs"]
@@ -39,6 +41,7 @@ fn conformance() {
     tree_edits::check(path.parent().expect("manifest directory")).expect("structural edits");
     sequences::check(path.parent().expect("manifest directory")).expect("edit sequences");
     handles::check(path.parent().expect("manifest directory")).expect("element lifetime");
+    relations::check(path.parent().expect("manifest directory")).expect("bill references");
     tender::check(path.parent().expect("manifest directory")).expect("tender derivation");
     let mut previous = "";
     let mut compiled = None;

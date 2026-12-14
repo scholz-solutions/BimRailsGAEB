@@ -21,6 +21,7 @@ import numbering
 import orders
 import prices
 import reconcile
+import relations
 import renumber
 import scaling
 import sequences
@@ -215,6 +216,7 @@ def check_python(rows, root):
     tree_edits.check(root)
     sequences.check(root)
     handles.check(root)
+    relations.check(root)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")

@@ -9,6 +9,7 @@ import bimrails_gaeb as gaeb
 import costs
 import lump
 import numbering
+import refcodes
 from lxml import etree as ET
 from profiles import entries
 
@@ -170,6 +171,7 @@ def rule_codes(doc, version, phase, family, kind):
         yield from numbering.missing(doc, family)
     yield from numbering.additional(doc, kind, version)
     yield from costs.additional(doc, phase, kind)
+    yield from refcodes.additional(doc, version, phase, family, kind)
 
 
 def verify_recalculated(oracle, published):
