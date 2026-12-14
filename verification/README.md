@@ -55,3 +55,19 @@ or the DP enumeration in the shared legacy schemas. X50 and X51 are bases
 for the .1 and .2 entry schemas. The decimal name list projects possible
 decimal fields for inspection. It does not resolve ambiguous local names
 to a context-specific type or imply that an instance is valid.
+
+## CI scope
+
+Routine development uses the repository's existing path-filtered Ubuntu
+26.04 checks. The separate platform workflow runs on explicit dispatch.
+[GitHub requires the workflow on the default branch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+before dispatch is available. Pin the revision under test when comparing
+results across platforms.
+
+[PyO3's stable ABI](https://pyo3.rs/main/building-and-distribution)
+allows one wheel per OS and architecture for regular CPython 3.11–3.15.
+Each of the three platform jobs builds it once. The first interpreter runs
+the generator, independent validator, Rust corpus test and Python checks.
+The four others replay the same cases against the installed wheel. This
+avoids a second editable build and a sixth Python corpus run. A separate
+free-threaded build would require a compatible ABI.
