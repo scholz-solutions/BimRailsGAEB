@@ -183,7 +183,9 @@ impl Contract {
             for line in &section.lines {
                 let p = &line.position;
                 let list = referenced(&line.references, &items);
-                let value = basis.price(p, p, list.as_ref()).contribution?;
+                let value = basis
+                    .price(p, &p.item.facts, p.percentage.as_ref(), list.as_ref())
+                    .contribution?;
                 subtotal.add(line.vat.as_ref().or(section.vat.as_ref()), &value);
             }
             if let Some(change) = &section.adjustment {

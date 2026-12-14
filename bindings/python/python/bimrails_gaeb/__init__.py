@@ -1,6 +1,7 @@
 """Python bindings for the bimrails-gaeb Rust library."""
 
 from bimrails_gaeb._core import (
+    Bidder,
     BidRow,
     BillTotal,
     Conversion,
@@ -23,6 +24,7 @@ from bimrails_gaeb._core import (
 
 __all__ = [
     "BidRow",
+    "Bidder",
     "BillTotal",
     "Conversion",
     "Derivation",

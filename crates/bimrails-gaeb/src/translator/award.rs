@@ -124,7 +124,7 @@ fn part(node: Node<'_, '_>) -> Result<String, Diagnostic> {
         .ok_or_else(|| error(node, "gaeb.missing", "missing RNoPart"))
 }
 
-fn categories(node: Node<'_, '_>, ns: &str) -> Result<Vec<String>, Diagnostic> {
+pub(super) fn categories(node: Node<'_, '_>, ns: &str) -> Result<Vec<String>, Diagnostic> {
     let mut parts = node
         .ancestors()
         .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
@@ -273,7 +273,7 @@ fn issues(request: &Award, response: &Award, doc: &Document) -> Vec<Diagnostic> 
 }
 
 impl Document {
-    fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
+    pub(super) fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
         if self.profile().is_some_and(|p| p.phase == phase)
             && let Some(result) = &self.content.bid
         {

@@ -3,7 +3,9 @@ use bimrails_gaeb as gaeb;
 use pyo3::{
     exceptions::{PyTypeError, PyValueError},
     prelude::*,
+    types::PyDict,
 };
+use std::collections::BTreeMap;
 
 /// Rounded monetary amounts before and after the signed discount.
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
@@ -19,6 +21,21 @@ fn from_decimal(class: &Bound<'_, PyAny>, obj: &Bound<'_, PyAny>) -> PyResult<ga
     }
     let text: String = obj.call_method1("__format__", ("f",))?.extract()?;
     gaeb::Decimal::parse(&text).ok_or_else(|| PyValueError::new_err("expected a finite decimal"))
+}
+
+pub(super) fn amounts(
+    decimal: &Bound<'_, PyAny>,
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<String, gaeb::Decimal>> {
+    let Some(values) = values else {
+        return Ok(BTreeMap::new());
+    };
+    // A Decimal subclass can modify its source dictionary during __format__.
+    values
+        .copy()?
+        .into_iter()
+        .map(|(key, value)| Ok((key.extract()?, from_decimal(decimal, &value)?)))
+        .collect()
 }
 
 /// Price a quantity with an optional signed percentage.

@@ -19,6 +19,7 @@ import lexical
 import lump
 import numbering
 import orders
+import preparation
 import prices
 import reconcile
 import relations
@@ -212,6 +213,7 @@ def check_python(rows, root):
     differences.check(root)
     conversion.check(root)
     tender.check(root)
+    preparation.check(root)
     renumber.check(root)
     tree_edits.check(root)
     sequences.check(root)
@@ -268,6 +270,7 @@ def run(root):
     rows = prepare(root)
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
+    preparation.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     sequences.run(root, verdicts)

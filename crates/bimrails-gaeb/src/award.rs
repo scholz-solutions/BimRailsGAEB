@@ -1,6 +1,10 @@
 //! Version-independent projection of invitations and bids.
+pub(crate) mod preparation;
 pub(crate) mod totals;
-use crate::{Decimal, rules::ObservedItem};
+use crate::{
+    Decimal,
+    rules::{ItemFacts, ObservedItem},
+};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -293,16 +297,16 @@ pub struct Offer {
     pub contribution: Option<BigDecimal>,
 }
 
-fn offer(request: &Position, bid: &Position) -> Offer {
+fn offer(request: &Position, bid: &ItemFacts) -> Offer {
     let quantity = if request.item.facts.free_quantity {
-        &bid.item.facts.quantity
+        &bid.quantity
     } else {
         &request.item.facts.quantity
     };
-    let price = &bid.item.facts.unit_price;
+    let price = &bid.unit_price;
     let contribution = if request.item.facts.status.cancelled {
         Some(BigDecimal::from(0).with_scale(2))
-    } else if bid.item.facts.status.not_offered || bid.item.facts.invalid_discount {
+    } else if bid.status.not_offered || bid.invalid_discount {
         None
     } else if request.unit_only {
         // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
@@ -310,13 +314,13 @@ fn offer(request: &Position, bid: &Position) -> Offer {
         price.as_ref().map(|_| BigDecimal::from(0).with_scale(2))
     } else if request.item.facts.implicit_one() {
         price.as_ref().map(|p| {
-            crate::pricing::rounded_amounts(p.value(), bid.item.facts.discount.as_ref())
-                .after_discount
+            crate::pricing::rounded_amounts(p.value(), bid.discount.as_ref()).after_discount
         })
     } else {
-        quantity.as_ref().zip(price.as_ref()).map(|(qty, up)| {
-            crate::line_amounts(qty, up, bid.item.facts.discount.as_ref()).after_discount
-        })
+        quantity
+            .as_ref()
+            .zip(price.as_ref())
+            .map(|(qty, up)| crate::line_amounts(qty, up, bid.discount.as_ref()).after_discount)
     };
     Offer {
         quantity: quantity.clone(),
@@ -355,34 +359,39 @@ fn add(total: &mut Option<BigDecimal>, value: Option<&BigDecimal>) {
 }
 
 impl Basis {
-    fn price(&mut self, request: &Position, bid: &Position, listed: Option<&BigDecimal>) -> Offer {
+    fn base<'a>(&'a self, kind: &Markup, listed: Option<&'a BigDecimal>) -> Option<&'a BigDecimal> {
+        match kind {
+            Markup::All => self.all.as_ref(),
+            Markup::Marked => self.marked.as_ref(),
+            Markup::Listed => listed,
+            Markup::Other => None,
+        }
+    }
+
+    fn price(
+        &mut self,
+        request: &Position,
+        bid: &ItemFacts,
+        percentage: Option<&Decimal>,
+        listed: Option<&BigDecimal>,
+    ) -> Offer {
         if let Some(kind) = &request.markup {
             self.after_markup = true;
-            let base = match kind {
-                Markup::All => self.all.as_ref(),
-                Markup::Marked => self.marked.as_ref(),
-                Markup::Listed => listed,
-                Markup::Other => None,
-            };
-            let contribution = base
-                .zip(bid.percentage.as_ref())
-                .and_then(|(base, percent)| {
-                    if bid.item.facts.invalid_discount || bid.item.facts.status.not_offered {
-                        return None;
-                    }
-                    let rate = percent.value() * BigDecimal::new(1.into(), 2);
-                    Some(
-                        crate::pricing::rounded_amounts(
-                            &(base * rate),
-                            bid.item.facts.discount.as_ref(),
-                        )
+            let base = self.base(kind, listed);
+            let contribution = base.zip(percentage).and_then(|(base, percent)| {
+                if bid.invalid_discount || bid.status.not_offered {
+                    return None;
+                }
+                let rate = percent.value() * BigDecimal::new(1.into(), 2);
+                Some(
+                    crate::pricing::rounded_amounts(&(base * rate), bid.discount.as_ref())
                         .after_discount,
-                    )
-                });
+                )
+            });
             return Offer {
                 quantity: None,
                 unit_price: None,
-                markup_percent: bid.percentage.clone(),
+                markup_percent: percentage.cloned(),
                 contribution,
             };
         }
@@ -414,7 +423,12 @@ pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
             request.positions.iter().zip(&bid.positions).zip(&mut rows)
         {
             let basis: &mut Basis = categories.entry(&request.number.categories).or_default();
-            row.offers.push(basis.price(request, response, None));
+            row.offers.push(basis.price(
+                request,
+                &response.item.facts,
+                response.percentage.as_ref(),
+                None,
+            ));
         }
     }
     rows

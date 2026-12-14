@@ -9,6 +9,8 @@ mod differences;
 mod handles;
 #[path = "corpus/orders.rs"]
 mod orders;
+#[path = "corpus/preparation.rs"]
+mod preparation;
 #[path = "corpus/reconcile.rs"]
 mod reconcile;
 #[path = "corpus/relations.rs"]
@@ -43,6 +45,7 @@ fn conformance() {
     handles::check(path.parent().expect("manifest directory")).expect("element lifetime");
     relations::check(path.parent().expect("manifest directory")).expect("bill references");
     tender::check(path.parent().expect("manifest directory")).expect("tender derivation");
+    preparation::check(path.parent().expect("manifest directory")).expect("bid preparation");
     let mut previous = "";
     let mut compiled = None;
     for (index, line) in manifest.lines().enumerate() {

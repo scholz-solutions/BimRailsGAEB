@@ -1,0 +1,183 @@
+use super::{Award, Basis, Issue, ItemFacts, Offer, Position, add};
+use crate::Decimal;
+use bigdecimal::BigDecimal;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// Bidder's address for the X84 contractor block.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Bidder {
+    /// Address/Name1.
+    pub name: String,
+    /// Street and house number.
+    pub street: String,
+    /// Postal code, including leading zeros.
+    pub postal_code: String,
+    /// City.
+    pub city: String,
+}
+
+/// Values keyed by the invitation's item IDs. Omission leaves an open field.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BidData {
+    /// Contractor supplied by the bidder.
+    pub bidder: Option<Bidder>,
+    /// Unit prices.
+    pub prices: BTreeMap<String, Decimal>,
+    /// Quantities requested via `QtyTBD`.
+    pub quantities: BTreeMap<String, Decimal>,
+    /// Surcharge percentages for markup items.
+    pub markups: BTreeMap<String, Decimal>,
+}
+
+pub(crate) struct Line {
+    pub offer: Offer,
+    pub base: Option<BigDecimal>,
+    pub free: bool,
+    pub unit_only: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Plan {
+    pub lines: HashMap<usize, Line>,
+    pub totals: HashMap<Vec<String>, Option<BigDecimal>>,
+    pub open: Vec<Issue>,
+}
+
+const BID: &str = "GAEB 3.1 §4.3 and DA84, 3.2–3.4 §3.3, X84 Item and MarkupItem";
+
+fn terms(position: &Position, id: &str, data: &BidData) -> Result<ItemFacts, Issue> {
+    let unit_price = data.prices.get(id).cloned();
+    let quantity = data.quantities.get(id).cloned();
+    let bad_kind = position.markup.is_some() && unit_price.is_some()
+        || position.markup.is_none() && data.markups.contains_key(id);
+    if bad_kind || (quantity.is_some() && !position.item.facts.free_quantity) {
+        return Err(Issue::new(
+            position.item.offset,
+            "phase.input",
+            "bidder input does not match the requested field",
+            BID,
+        ));
+    }
+    Ok(ItemFacts {
+        unit_price,
+        quantity,
+        ..ItemFacts::default()
+    })
+}
+
+impl Plan {
+    fn line(
+        &mut self,
+        position: &Position,
+        basis: &mut Basis,
+        id: &str,
+        data: &BidData,
+    ) -> Result<(), Issue> {
+        let input = terms(position, id, data)?;
+        let percentage = data.markups.get(id);
+        let base = position
+            .markup
+            .as_ref()
+            .and_then(|kind| basis.base(kind, None))
+            .cloned();
+        let offer = basis.price(position, &input, percentage, None);
+        let offset = position.item.offset;
+        let free = position.item.facts.free_quantity;
+        if free && input.quantity.is_none() {
+            self.open.push(Issue::new(
+                offset,
+                "phase.quantity",
+                "missing bidder quantity",
+                super::QUANTITY,
+            ));
+        }
+        if position.markup.is_some() {
+            if percentage.is_none() {
+                self.open.push(Issue::new(
+                    offset,
+                    "phase.markup",
+                    "missing surcharge percentage",
+                    BID,
+                ));
+            }
+            if base.is_none() {
+                self.open.push(Issue::new(
+                    offset,
+                    "phase.basis",
+                    "unresolved surcharge base",
+                    BID,
+                ));
+            }
+        } else if input.unit_price.is_none() && !position.item.facts.status.cancelled {
+            self.open
+                .push(Issue::new(offset, "phase.price", "missing unit price", BID));
+        }
+        for (_, at) in &position.complements {
+            self.open.push(Issue::new(
+                *at,
+                "phase.complement",
+                "missing bidder text",
+                super::COMPLEMENTS,
+            ));
+        }
+        // GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17. Only complete
+        // subtrees may carry totals. A missing price never implies a zero price.
+        let path = &position.number.categories;
+        for level in 0..=path.len() {
+            let total = self
+                .totals
+                .entry(path[..level].to_vec())
+                .or_insert_with(|| Some(BigDecimal::from(0).with_scale(2)));
+            add(total, offer.contribution.as_ref());
+        }
+        self.lines.insert(
+            offset,
+            Line {
+                offer,
+                base,
+                free,
+                unit_only: position.unit_only,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn prepare(award: &Award, data: &BidData) -> Result<Self, Issue> {
+        let mut plan = Self::default();
+        let mut groups = HashMap::new();
+        let mut ids = HashSet::new();
+        for position in &award.positions {
+            let id = position
+                .item
+                .id
+                .as_deref()
+                .filter(|id| ids.insert(*id))
+                .ok_or_else(|| {
+                    Issue::new(
+                        position.item.offset,
+                        "phase.id",
+                        "missing or ambiguous item ID",
+                        BID,
+                    )
+                })?;
+            let basis = groups.entry(&position.number.categories).or_default();
+            plan.line(position, basis, id, data)?;
+        }
+        for id in data
+            .prices
+            .keys()
+            .chain(data.quantities.keys())
+            .chain(data.markups.keys())
+        {
+            if !ids.contains(id.as_str()) {
+                return Err(Issue::new(
+                    award.offset,
+                    "phase.id",
+                    &format!("unknown item ID {id}"),
+                    BID,
+                ));
+            }
+        }
+        Ok(plan)
+    }
+}

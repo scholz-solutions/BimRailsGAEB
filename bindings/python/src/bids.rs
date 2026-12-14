@@ -4,6 +4,38 @@ use bimrails_gaeb as gaeb;
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+pub(super) struct Bidder {
+    name: String,
+    street: String,
+    postal_code: String,
+    city: String,
+}
+
+#[pymethods]
+impl Bidder {
+    #[new]
+    fn new(name: String, street: String, postal_code: String, city: String) -> Self {
+        Self {
+            name,
+            street,
+            postal_code,
+            city,
+        }
+    }
+}
+
+impl From<&Bidder> for gaeb::Bidder {
+    fn from(value: &Bidder) -> Self {
+        Self {
+            name: value.name.clone(),
+            street: value.street.clone(),
+            postal_code: value.postal_code.clone(),
+            city: value.city.clone(),
+        }
+    }
+}
+
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 pub(super) struct Offer {
     quantity: Option<Py<PyAny>>,
     unit_price: Option<Py<PyAny>>,

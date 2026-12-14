@@ -6,6 +6,7 @@ from typing import final
 
 __all__ = [
     "BidRow",
+    "Bidder",
     "BillTotal",
     "Conversion",
     "Derivation",
@@ -49,6 +50,18 @@ class Field:
     def lexical(self) -> str: ...
     @property
     def value(self) -> Decimal: ...
+
+@final
+class Bidder:
+    def __new__(cls, name: str, street: str, postal_code: str, city: str) -> Bidder: ...
+    @property
+    def name(self) -> str: ...
+    @property
+    def street(self) -> str: ...
+    @property
+    def postal_code(self) -> str: ...
+    @property
+    def city(self) -> str: ...
 
 @final
 class Offer:
@@ -139,6 +152,16 @@ class Document:
     def to_bytes(self) -> bytes: ...
     def derive(
         self, phase: str, date: str, program: str, *, boq_id: str | None = None
+    ) -> Derivation: ...
+    def prepare_bid(
+        self,
+        date: str,
+        program: str,
+        *,
+        bidder: Bidder | None = None,
+        prices: dict[str, Decimal] | None = None,
+        quantities: dict[str, Decimal] | None = None,
+        markups: dict[str, Decimal] | None = None,
     ) -> Derivation: ...
     def convert(self, version: str) -> Conversion: ...
     def convert_release(self, version: str, release: str) -> Conversion: ...

@@ -4,7 +4,11 @@ mod conversion;
 mod editor;
 mod pricing;
 use bimrails_gaeb as gaeb;
-use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
+use pyo3::{
+    exceptions::PyValueError,
+    prelude::*,
+    types::{PyBytes, PyDict},
+};
 use std::path::PathBuf;
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
@@ -102,6 +106,36 @@ impl Document {
                 )
             })
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
+    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None))]
+    fn prepare_bid(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        bidder: Option<&bids::Bidder>,
+        prices: Option<&Bound<'_, PyDict>>,
+        quantities: Option<&Bound<'_, PyDict>>,
+        markups: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<conversion::Derivation> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let bid = gaeb::BidData {
+            bidder: bidder.map(Into::into),
+            prices: pricing::amounts(&decimal, prices)?,
+            quantities: pricing::amounts(&decimal, quantities)?,
+            markups: pricing::amounts(&decimal, markups)?,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_bid(&issue, &bid))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
         conversion::derive(py, result)
     }
 
@@ -373,7 +407,7 @@ impl Schema {
 #[pymodule]
 mod _core {
     #[pymodule_export]
-    use super::bids::{BidRow, Offer, bid_subtotal};
+    use super::bids::{BidRow, Bidder, Offer, bid_subtotal};
     #[pymodule_export]
     use super::conversion::{Conversion, Derivation, Difference, Loss};
     #[pymodule_export]
