@@ -152,7 +152,15 @@ impl Document {
             .collect()
     }
 
-    /// Compare an X84 response against this X83.
+    fn check_order(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_order(&reply.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     fn check_bid(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
         bids::check(py, self, bid)
     }

@@ -3,6 +3,8 @@
 mod bids;
 #[path = "corpus/conversion.rs"]
 mod conversion;
+#[path = "corpus/orders.rs"]
+mod orders;
 #[path = "corpus/tender.rs"]
 mod tender;
 use bimrails_gaeb::{Document, Schema};
@@ -16,6 +18,7 @@ fn conformance() {
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
     check_rates().expect("DuckDB DECIMAL price reference");
+    orders::check(path.parent().expect("manifest directory")).expect("order pairs");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     conversion::check(path.parent().expect("manifest directory")).expect("version conversions");
     tender::check(path.parent().expect("manifest directory")).expect("tender derivation");

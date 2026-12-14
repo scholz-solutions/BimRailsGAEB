@@ -16,6 +16,7 @@ import costs
 import lexical
 import lump
 import numbering
+import orders
 import prices
 import scaling
 import tender
@@ -57,6 +58,7 @@ def oracle(root, cases):
             and (
                 kind in allocations.EXPECTED
                 or kind in numbering.CASES
+                or kind in orders.CASES
                 or kind in costs.EXPECTED
                 or kind in lump.EXPECTED
                 or kind in bids.EXPECTED
@@ -95,6 +97,7 @@ def canonical(data):
 def check_identity(doc, path, version, phase, family, kind):
     if (
         kind in prices.EXPECTATIONS
+        or kind in orders.CASES
         or kind in bids.EXPECTED
         or kind in bids.KEYS
         or kind in bids.Q_CASES
@@ -191,6 +194,7 @@ def check_python(rows, root):
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
     prices.check_rates()
     bids.check(root)
+    orders.check(root)
     conversion.check(root)
     tender.check(root)
     threads.check(rows)
@@ -215,6 +219,7 @@ def prepare(root):
             *prices.rounding_cases(samples, root),
             *vat.variants(samples, root),
             *bids.variants(samples, root),
+            *orders.variants(samples, root),
             *scaling.inputs(samples, root),
         ]
     )
@@ -226,6 +231,7 @@ def prepare(root):
     rows = oracle(root, cases)
     prices.references(root, rows)
     bids.references(root, rows)
+    orders.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
     conversion.run(root, rows, verdicts)
     return rows
