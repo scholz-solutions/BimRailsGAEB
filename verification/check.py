@@ -81,6 +81,7 @@ def oracle(root, cases):
                 kind in numbering.CASES
                 or kind in lump.EXPECTED
                 or kind in bids.EXPECTED
+                or kind in bids.Q_CASES
                 or kind
                 in {
                     "branch",
@@ -114,6 +115,7 @@ def check_identity(doc, path, version, phase, family, kind):
     if (
         kind in prices.EXPECTATIONS
         or kind in bids.EXPECTED
+        or kind in bids.Q_CASES
         or kind
         in (
             "scale",

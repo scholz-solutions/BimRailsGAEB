@@ -57,7 +57,31 @@ def modify(tree, kind):
         description.getparent().remove(description)
 
 
+# GAEB 3.2 §§4.5.1 and 4.5.5. The published first quantity is
+# exactly one, so both permitted substitutions preserve the reference totals.
+QUANTITIES = {"71": ("QtyTBD", "LumpSumItem"), "72": ("Qty",)}
+Q_CASES = {"pair-" + name for names in QUANTITIES.values() for name in names}
+
+
+def quantities(samples, root):
+    for xsd, path, version, phase, family, _ in samples:
+        for name in QUANTITIES.get(path.parent.name, ()):
+            tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+            first = tree.find(".//{*}Itemlist/{*}Item")
+            added = ET.Element(f"{{{ET.QName(first).namespace}}}{name}")
+            added.text = "1.000" if name == "Qty" else "Yes"
+            if phase == "83":
+                qty = first.find("{*}Qty")
+                assert Decimal(qty.text) == 1
+                first.remove(qty)
+            first.insert(0, added)
+            target = root / "generated" / f"pair-{name}.xml"
+            tree.write(target, encoding="utf-8")
+            yield xsd, target, version, phase, family, "pair-" + name
+
+
 def variants(samples, root):
+    yield from quantities(samples, root)
     for xsd, path, version, phase, family, _ in samples:
         if path.parent.name not in {"72", "53"}:
             continue
@@ -105,7 +129,14 @@ def references(root, rows):
         for _, path, *_, kind, _valid in rows
         if kind == "foreign"
     }
+    qty = {kind: path for _, path, *_, kind, _valid in rows if kind in Q_CASES}
+    free, lump, one = qty["pair-QtyTBD"], qty["pair-LumpSumItem"], qty["pair-Qty"]
     pairs = [
+        (free, sources["72"], ["bid.quantity-missing"]),
+        (free, one, []),
+        (lump, one, []),
+        (lump, sources["72"], []),
+        (sources["71"], one, []),
         (sources["91"], sources["92"], []),
         (sources["71"], sources["72"], []),
         (sources["52"], sources["53"], ["bid.complement", "bid.complement"]),
