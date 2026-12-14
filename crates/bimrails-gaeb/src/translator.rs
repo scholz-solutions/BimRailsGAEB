@@ -379,7 +379,15 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
     {
         let number = || scalar(child).as_deref().and_then(Decimal::parse);
         match child.tag_name().name() {
-            "Qty" => facts.quantity = number(),
+            "Qty" | "BillQty" => {
+                facts.quantity = number();
+                facts.lump_sum.malformed_quantity = facts.quantity.is_none();
+            }
+            "LumpSumItem" => facts.lump_sum.declared = scalar(child).as_deref() == Some("Yes"),
+            "QU" => facts.lump_sum.unit = scalar(child),
+            "Provis" => {
+                facts.lump_sum.without_total = scalar(child).as_deref() == Some("WithoutTotal");
+            }
             "QtyTBD" => facts.free_quantity = scalar(child).as_deref() == Some("Yes"),
             "QtySplit" => facts.split_count += 1,
             "NotOffered" => facts.status.not_offered = scalar(child).as_deref() == Some("Yes"),

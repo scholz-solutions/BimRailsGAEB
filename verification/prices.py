@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+import lump
 from lxml import etree as ET
 from profiles import entries
 
@@ -12,6 +13,7 @@ from profiles import entries
 # NotOffered is defined in 3.2 §4.6.3 and 3.3 §4.6.4.
 # Free quantity is defined in 3.2 §4.6.10 and 3.3 §4.6.11.
 EXPECTATIONS = {
+    **lump.EXPECTED,
     "components-legacy": [],
     "components": ["item.price-components"],
     "not-offered": ["item.not-offered"],
@@ -134,6 +136,7 @@ def branch_issues(doc, version, phase):
             and item.find("{*}Qty") is not None
         ):
             yield "item.free-quantity"
+        yield from lump.branch(item, version)
         if version == "3.1" or item.find("{*}UP") is None:
             continue
         # 3.2 §§4.6.3–4, 3.3/3.4 §§4.6.4–5. In this generated scenario
@@ -163,7 +166,7 @@ def references(root, rows):
             (folder / f"{index}.tsv").write_text(
                 "\n".join(refs) + "\n", encoding="utf-8"
             )
-        if phase != "86" or kind != "foreign":
+        if phase != "86" or kind not in {"foreign", "lump-implicit"}:
             continue
         tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
         with (folder / f"{index}.tsv").open("w", encoding="utf-8") as out:
@@ -173,7 +176,7 @@ def references(root, rows):
                     raise ValueError(f"No IT in {doc} on {item.get('ID')}")
                 print(item.attrib["ID"], value, sep="\t", file=out)
                 total += 1
-    print(f"{total} publisher X86 item totals", flush=True)
+    print(f"{total} X86 totals from publisher data", flush=True)
 
 
 def check(doc, kind, phase, root, index):
@@ -195,7 +198,7 @@ def check(doc, kind, phase, root, index):
             "§" in issue.message and issue.line > 0 and issue.column > 0
             for issue in issues
         )
-    if phase == "86" and kind in ("foreign", "rounding"):
+    if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")
         amounts = doc.item_amounts()
         for (item_id, total), row in zip(amounts, reference.splitlines(), strict=True):

@@ -126,7 +126,10 @@ fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut
                 QUANTITY,
             ));
         }
-    } else if offered.is_some() && offered != fixed {
+    } else if offered.is_some()
+        && offered != fixed
+        && !(request.item.facts.implicit_one() && offered.is_some_and(|q| q == 1))
+    {
         errors.push(Issue::new(
             bid.item.offset,
             "bid.quantity",
@@ -291,6 +294,11 @@ fn offer(request: &Position, bid: &Position) -> Offer {
         // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
         // provisional item without a total contributes zero to the base bid.
         price.as_ref().map(|_| BigDecimal::from(0).with_scale(2))
+    } else if request.item.facts.implicit_one() {
+        price.as_ref().map(|p| {
+            crate::pricing::rounded_amounts(p.value(), bid.item.facts.discount.as_ref())
+                .after_discount
+        })
     } else {
         quantity.as_ref().zip(price.as_ref()).map(|(qty, up)| {
             crate::line_amounts(qty, up, bid.item.facts.discount.as_ref()).after_discount

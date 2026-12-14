@@ -11,6 +11,7 @@ from pathlib import Path
 import bids
 import bimrails_gaeb as gaeb
 import lexical
+import lump
 import prices
 import scaling
 import threads
@@ -76,7 +77,8 @@ def oracle(root, cases):
         if (
             kind != "foreign"
             and (
-                kind in bids.EXPECTED
+                kind in lump.EXPECTED
+                or kind in bids.EXPECTED
                 or kind
                 in {
                     "branch",
@@ -230,6 +232,7 @@ def run(root):
             *scaling.inputs(samples, root),
         ]
     )
+    cases = sorted([*cases, *lump.variants(cases, root)])
     rows = oracle(root, cases)
     prices.references(root, rows)
     bids.references(root, rows)

@@ -204,6 +204,11 @@ fn check_business(
             codes = branch.lines().collect::<Vec<_>>();
             &codes
         }
+        "lump-quantity" => &["item.lump-quantity"],
+        "lump-excess" => &["item.lump-invoice"],
+        "lump-unit" => &["item.lump-unit"],
+        "lump-free" => &["item.lump-free"],
+        "lump-provisional" => &["item.lump-provisional"],
         "free" => &["item.free-quantity", "item.free-split"],
         "components" => &["item.price-components"],
         "not-offered" => &["item.not-offered"],
@@ -216,7 +221,7 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
-    if phase == "86" && matches!(kind, "foreign" | "rounding") {
+    if phase == "86" && matches!(kind, "foreign" | "rounding" | "lump-implicit") {
         let reference =
             fs::read_to_string(path.with_file_name("prices").join(format!("{index}.tsv")))?;
         let amounts = doc.item_amounts()?;

@@ -64,6 +64,12 @@ pub(super) fn item_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
     if item.status.not_offered || item.invalid_discount {
         return None;
     }
+    if item.implicit_one() {
+        return Some(
+            rounded_amounts(item.unit_price.as_ref()?.value(), item.discount.as_ref())
+                .after_discount,
+        );
+    }
     Some(
         line_amounts(
             item.quantity.as_ref()?,

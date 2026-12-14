@@ -9,11 +9,31 @@ pub(super) struct ItemFacts {
     pub unit_price: Option<Decimal>,
     pub components: Vec<Decimal>,
     pub free_quantity: bool,
+    pub lump_sum: LumpSum,
     pub quantity: Option<Decimal>,
     pub status: OfferStatus,
     pub discount: Option<Decimal>,
     pub invalid_discount: bool,
     pub split_count: usize,
+}
+
+#[derive(Default, Debug)]
+pub(super) struct LumpSum {
+    pub declared: bool,
+    pub without_total: bool,
+    pub unit: Option<String>,
+    pub malformed_quantity: bool,
+}
+
+impl ItemFacts {
+    // GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1. A missing lump-sum quantity
+    // implies one for pricing without adding a Qty element to the source.
+    pub fn implicit_one(&self) -> bool {
+        self.lump_sum.declared
+            && self.quantity.is_none()
+            && !self.lump_sum.malformed_quantity
+            && !self.free_quantity
+    }
 }
 
 #[derive(Default, Debug)]
@@ -51,11 +71,17 @@ fn inconsistent_components(item: &ItemFacts) -> bool {
 }
 
 const AWARD_PHASES: &[&str] = &[
-    "80", "81", "82", "83", "84", "85", "86", "87", "83Z", "84Z", "86ZR", "86ZE",
+    "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
 const ALL: &[&str] = &["3.1", "3.2", "3.3", "3.4"];
 const SINCE_32: &[&str] = &["3.2", "3.3", "3.4"];
 const FREE_QUANTITY: &str = "GAEB 3.1 §2.8.2.8, 3.2 §4.6.10, 3.3/3.4 §4.6.11";
+
+const LUMP_SUM: &str = "GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1";
+const BILLS: &[&str] = &[
+    "50.1", "50.2", "51.1", "51.2", "52", "80", "81", "82", "83", "84", "85", "86", "87", "88",
+    "89", "89B", "83Z", "84Z", "86ZR", "86ZE",
+];
 
 static RULES: &[Rule] = &[
     Rule {
@@ -73,6 +99,54 @@ static RULES: &[Rule] = &[
         versions: ALL,
         phases: &["83", "83Z"],
         violated: |i| i.free_quantity && i.split_count > 0,
+    },
+    Rule {
+        code: "item.lump-free",
+        source: "GAEB 3.1 §2.7.5.5, 3.2–3.4 §4.5.5",
+        message: "a lump sum cannot have a free quantity",
+        versions: ALL,
+        phases: BILLS,
+        violated: |i| i.lump_sum.declared && i.free_quantity,
+    },
+    Rule {
+        code: "item.lump-quantity",
+        source: LUMP_SUM,
+        message: "an explicit lump-sum quantity must be one",
+        versions: ALL,
+        phases: AWARD_PHASES,
+        violated: |i| i.lump_sum.declared && i.quantity.as_ref().is_some_and(|q| q.value() != 1),
+    },
+    Rule {
+        code: "item.lump-invoice",
+        source: LUMP_SUM,
+        message: "an invoiced lump-sum quantity must not exceed one",
+        versions: ALL,
+        phases: &["89", "89B"],
+        violated: |i| {
+            i.lump_sum.declared
+                && i.quantity
+                    .as_ref()
+                    .is_some_and(|q| q.value() > &BigDecimal::from(1))
+        },
+    },
+    Rule {
+        code: "item.lump-unit",
+        source: "GAEB 3.1 §2.7.5.1",
+        message: "a lump-sum unit must be psch, PSCH or Psch",
+        versions: &["3.1"],
+        phases: AWARD_PHASES,
+        violated: |i| {
+            i.lump_sum.declared
+                && !matches!(i.lump_sum.unit.as_deref(), Some("psch" | "PSCH" | "Psch"))
+        },
+    },
+    Rule {
+        code: "item.lump-provisional",
+        source: "GAEB 3.1 §2.7.5.1",
+        message: "a provisional lump sum without total requires an explicit quantity",
+        versions: &["3.1"],
+        phases: AWARD_PHASES,
+        violated: |i| i.lump_sum.declared && i.lump_sum.without_total && i.quantity.is_none(),
     },
     Rule {
         code: "item.not-offered",
