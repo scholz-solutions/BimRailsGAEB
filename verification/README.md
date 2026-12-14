@@ -93,3 +93,18 @@ cargo mutants -p bimrails-gaeb --profile release --jobs 3 \
 
 See `mutants.out/missed.txt`, `unviable.txt` and `timeout.txt` under the
 output directory. Uncompilable mutations do not count as detected.
+
+## Price checks
+
+The test harness reads X86 item IDs and published IT values directly from
+GAEB and BVBS samples. Both APIs must compute those values from the other
+fields, including positions marked as cancelled. Different releases can
+contain copies of a bill. Counts are occurrences, not unique contracts.
+The tests also modify copies of X83 and X84 inputs to exercise individual
+business rules. Xerces validates the modified XML independently.
+
+The published example in GAEB 3.4 section 4.6.17 illustrates why the two
+rounding steps matter. The line calculation is also used on the earlier
+3.1 samples where no equivalent general rounding section was identified.
+These samples alone do not establish parity with independent AVA software
+for complete totals, price comparisons or cost analysis.

@@ -221,3 +221,92 @@ fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Fiel
             })
         })
 }
+
+impl Document {
+    /// Compute unit-price totals for ordinary Item elements in source order.
+    /// This does not sum categories or include `MarkupItem` elements.
+    ///
+    /// # Errors
+    /// Returns an error if the identity is ambiguous or an item lacks its ID.
+    pub fn item_amounts(&self) -> Result<Vec<crate::ItemAmount>, Diagnostic> {
+        let xml = parse(self.as_bytes())?;
+        let root = xml.root_element();
+        let profile = self
+            .profile
+            .ok_or_else(|| error(root, "gaeb.identity", "no unambiguous phase"))?;
+        items(root, profile.namespace)
+            .map(|node| {
+                let id = node
+                    .attribute("ID")
+                    .ok_or_else(|| error(node, "gaeb.missing", "missing Item ID"))?;
+                let facts = item_facts(node, profile.namespace);
+                Ok(crate::ItemAmount {
+                    id: id.to_owned(),
+                    total: crate::pricing::item_total(&facts),
+                })
+            })
+            .collect()
+    }
+
+    /// Apply registered business rules to the original document.
+    ///
+    /// # Errors
+    /// Invalid or conflicting identities prevent selection of a rule set.
+    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
+        let xml = parse(self.as_bytes())?;
+        let root = xml.root_element();
+        let profile = self
+            .profile
+            .ok_or_else(|| error(root, "gaeb.identity", "no unambiguous phase"))?;
+        let mut errors = vec![];
+        let ns = profile.namespace;
+        for node in items(root, ns) {
+            let item = item_facts(node, ns);
+            for rule in crate::rules::violations(profile, &item) {
+                errors.push(error(
+                    node,
+                    rule.code,
+                    &format!("{} ({})", rule.message, rule.source),
+                ));
+            }
+        }
+        Ok(errors)
+    }
+}
+
+fn items<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
+    root.descendants().filter(move |n| {
+        n.has_tag_name((ns, "Item"))
+            && n.parent_element()
+                .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
+    })
+}
+
+// GAEB Lib tgItem. Only direct children are price components of this item.
+// SubDescr has its own fields which must not be added to the main price.
+fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
+    let mut facts = crate::rules::ItemFacts::default();
+    for child in node
+        .children()
+        .filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns))
+    {
+        let number = || scalar(child).as_deref().and_then(Decimal::parse);
+        match child.tag_name().name() {
+            "Qty" => facts.quantity = number(),
+            "QtyTBD" => facts.free_quantity = scalar(child).as_deref() == Some("Yes"),
+            "QtySplit" => facts.split_count += 1,
+            "NotOffered" => facts.status.not_offered = scalar(child).as_deref() == Some("Yes"),
+            "NotAppl" => facts.status.cancelled = scalar(child).as_deref() == Some("Yes"),
+            "DiscountPcnt" => {
+                facts.discount = number();
+                facts.invalid_discount = facts.discount.is_none();
+            }
+            "UP" => facts.unit_price = number(),
+            "UPComp1" | "UPComp2" | "UPComp3" | "UPComp4" | "UPComp5" | "UPComp6" => {
+                facts.components.extend(number());
+            }
+            _ => {}
+        }
+    }
+    facts
+}

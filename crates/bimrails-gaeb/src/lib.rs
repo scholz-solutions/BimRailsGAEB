@@ -24,11 +24,14 @@ mod tests {
 
 mod decimal;
 mod location;
+mod pricing;
 mod profiles;
+mod rules;
 mod schema;
 mod translator;
 
 pub use decimal::Decimal;
+pub use pricing::{ItemAmount, LineAmounts, line_amounts};
 pub use schema::Schema;
 pub use translator::{Document, Field};
 

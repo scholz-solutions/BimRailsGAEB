@@ -23,7 +23,14 @@ fn conformance() {
         let bytes = fs::read(file).expect("instance");
         let doc = Document::read(&bytes);
         assert!(bytes == doc.as_bytes(), "round trip {file}");
-        if matches!(kind, "valid" | "foreign" | "date") {
+        if matches!(
+            kind,
+            "missing-header" | "phase" | "namespace" | "version" | "multiple"
+        ) {
+            assert!(!doc.diagnostics().is_empty(), "{file}");
+            assert!(doc.profile().is_none(), "{file}");
+        } else {
+            check_business(&doc, kind, phase, path, index).expect("business reference");
             assert!(
                 doc.diagnostics().is_empty(),
                 "{file}: {:?}",
@@ -35,9 +42,6 @@ fn conformance() {
                 (version, phase, family),
                 "{file}"
             );
-        } else {
-            assert!(!doc.diagnostics().is_empty(), "{file}");
-            assert!(doc.profile().is_none(), "{file}");
         }
         let errors = compiled.as_ref().expect("compiled schema").validate(&doc);
         if verdict == "True" {
@@ -113,6 +117,40 @@ fn verify_decimals(doc: &Document, expected: &str, file: &str) -> Result<(), &'s
                 .parse::<bigdecimal::BigDecimal>()
                 .map_err(|_| "oracle number")?
         );
+    }
+    Ok(())
+}
+
+fn check_business(
+    doc: &Document,
+    kind: &str,
+    phase: &str,
+    path: &std::path::Path,
+    index: usize,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let expected: &[&str] = match kind {
+        "free" => &["item.free-quantity", "item.free-split"],
+        "components" => &["item.price-components"],
+        "not-offered" => &["item.not-offered"],
+        _ => &[],
+    };
+    let issues = doc.check_rules()?;
+    assert_eq!(issues.iter().map(|d| d.code).collect::<Vec<_>>(), expected);
+    assert!(
+        issues
+            .iter()
+            .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
+    );
+    if phase == "86" && kind == "foreign" {
+        let reference =
+            fs::read_to_string(path.with_file_name("prices").join(format!("{index}.tsv")))?;
+        let amounts = doc.item_amounts()?;
+        assert_eq!(amounts.len(), reference.lines().count());
+        for (item, row) in amounts.iter().zip(reference.lines()) {
+            let (id, amount) = row.split_once('\t').ok_or("invalid price reference")?;
+            assert_eq!(item.id, id);
+            assert_eq!(item.total, Some(amount.parse()?));
+        }
     }
     Ok(())
 }

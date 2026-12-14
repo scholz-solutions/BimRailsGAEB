@@ -4,7 +4,15 @@ from decimal import Decimal
 from os import PathLike
 from typing import final
 
-__all__ = ["Diagnostic", "Document", "Field", "Schema", "version"]
+__all__ = [
+    "Diagnostic",
+    "Document",
+    "Field",
+    "LineAmounts",
+    "Schema",
+    "line_amounts",
+    "version",
+]
 
 def version() -> str:
     """Return the version of the underlying Rust crate."""
@@ -35,6 +43,8 @@ class Field:
 class Document:
     def __new__(cls, data: bytes) -> Document: ...
     def to_bytes(self) -> bytes: ...
+    def item_amounts(self) -> list[tuple[str, Decimal | None]]: ...
+    def check_rules(self) -> list[Diagnostic]: ...
     @property
     def version(self) -> str: ...
     @property
@@ -50,3 +60,16 @@ class Document:
 class Schema:
     def __new__(cls, path: str | PathLike[str]) -> Schema: ...
     def validate(self, document: Document) -> list[Diagnostic]: ...
+
+@final
+class LineAmounts:
+    @property
+    def before_discount(self) -> Decimal: ...
+    @property
+    def discount(self) -> Decimal: ...
+    @property
+    def after_discount(self) -> Decimal: ...
+
+def line_amounts(
+    quantity: Decimal, unit_price: Decimal, discount_percent: Decimal | None = None
+) -> LineAmounts: ...

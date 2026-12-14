@@ -1,4 +1,5 @@
 //! `CPython` bindings. Domain operations run without the GIL.
+mod pricing;
 use bimrails_gaeb as gaeb;
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 use std::path::PathBuf;
@@ -63,6 +64,38 @@ impl Document {
     #[getter]
     fn diagnostics(&self) -> Vec<Diagnostic> {
         self.0.diagnostics().iter().map(Into::into).collect()
+    }
+
+    /// Compute the unit-price total per Item ID, in original order.
+    fn item_amounts(&self, py: Python<'_>) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
+        let amounts = py
+            .detach(|| self.0.item_amounts())
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        amounts
+            .into_iter()
+            .map(|item| {
+                let result = item
+                    .total
+                    .map(|amount| {
+                        decimal
+                            .call1((amount.to_plain_string(),))
+                            .map(Bound::unbind)
+                    })
+                    .transpose()?;
+                Ok((item.id, result))
+            })
+            .collect()
+    }
+
+    /// Apply registered rules for the document's version and phase.
+    fn check_rules(&self, py: Python<'_>) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_rules()
+                .map(|issues| issues.iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
     #[getter]
@@ -131,6 +164,8 @@ impl Schema {
 /// Native extension module.
 #[pymodule]
 mod _core {
+    #[pymodule_export]
+    use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]
     use super::{Diagnostic, Document, Field, Schema};
     use pyo3::prelude::*;

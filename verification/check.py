@@ -9,6 +9,7 @@ from itertools import groupby
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+import prices
 from generate import generate
 from lxml import etree as ET
 from profiles import entries
@@ -68,7 +69,11 @@ def oracle(root, cases):
     for case, verdict in zip(cases, result.stdout.splitlines(), strict=True):
         kind = case[-1]
         valid = verdict == "valid"
-        if kind != "foreign" and (kind == "valid") != valid:
+        if (
+            kind != "foreign"
+            and (kind in {"valid", "components", "components-legacy", "not-offered"})
+            != valid
+        ):
             raise ValueError(f"{case[1]}: {verdict}")
         rows.append((*case, valid))
     with manifest.open("w", encoding="utf-8") as stream:
@@ -85,7 +90,7 @@ def canonical(data):
 
 
 def check_identity(doc, path, version, phase, family, kind):
-    if kind in ("valid", "foreign", "date"):
+    if kind in prices.EXPECTATIONS or kind in ("valid", "foreign", "date"):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
             version,
@@ -149,6 +154,7 @@ def check_python(rows, root):
             assert all(e.line > 0 and e.column > 0 and e.code for e in errors), path
             check_locations(kind, data, errors, path)
             index = next(indices)
+            prices.check(doc, kind, phase, root, index)
             if valid:
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
     if compared == 0:
@@ -159,8 +165,10 @@ def check_python(rows, root):
 def run(root):
     if not __debug__:
         raise RuntimeError("conformance checks require Python assertions")
-    cases = sorted([*foreign(root / "files"), *generate(root)])
+    samples = list(foreign(root / "files"))
+    cases = sorted([*samples, *generate(root), *prices.variants(samples, root)])
     rows = oracle(root, cases)
+    prices.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
     check_python(rows, root)
     subprocess.run(

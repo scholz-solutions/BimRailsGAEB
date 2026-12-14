@@ -32,6 +32,26 @@ Use `Document::read`, `Document::as_bytes`, `Schema::compile` and
 for independent tests, inputs and limitations. The current reader and validator
 are an initial implementation. Full domain conformance is still in progress.
 
+## Checking prices
+
+`Document.check_rules()` currently checks free quantities in requests,
+prices on non-offered positions and the sum of price components. Use
+`Document.item_amounts()` for ordinary unit-price items in source order.
+The return value contains each item ID and a Decimal amount, or None
+when pricing data is unavailable. It excludes markup items. It does not
+represent the contract sum.
+
+```python
+from decimal import Decimal
+from bimrails_gaeb import line_amounts
+
+amounts = line_amounts(Decimal("73.789"), Decimal("9.77"), Decimal("1.5"))
+assert amounts.after_discount == Decimal("710.11")
+```
+
+Java is a verification dependency only. Neither the Python wheel nor the
+Rust library starts a JVM.
+
 ## Development setup
 
 Open the repository in the dev container (VS Code: *Reopen in Container*).
