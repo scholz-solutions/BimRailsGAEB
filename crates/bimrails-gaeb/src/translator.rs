@@ -26,6 +26,7 @@ struct Projection {
     bid: Option<Result<crate::award::Award, Diagnostic>>,
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
+    costs: Vec<(usize, crate::rules::costs::Observation)>,
     masks: Vec<crate::rules::numbering::Mask>,
 }
 
@@ -44,6 +45,7 @@ impl Projection {
             bid,
             other,
             coordinates: OnceLock::new(),
+            costs: costs::observe(root, profile),
             masks: award::masks(root, profile.namespace),
         }
     }
@@ -384,6 +386,15 @@ impl Document {
                 .iter()
                 .flat_map(|m| &m.positions)
                 .map(|p| (p.offset, p)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::costs::RULES,
+            self.content
+                .costs
+                .iter()
+                .map(|(offset, facts)| (*offset, facts)),
             report,
         );
         Ok(errors)
@@ -461,6 +472,7 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
 }
 mod award;
 pub(crate) mod conversion;
+mod costs;
 mod parallel;
 mod rewrite;
 mod shapes;

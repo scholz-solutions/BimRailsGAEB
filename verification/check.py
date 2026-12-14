@@ -12,6 +12,7 @@ import allocations
 import bids
 import bimrails_gaeb as gaeb
 import conversion
+import costs
 import lexical
 import lump
 import numbering
@@ -56,6 +57,7 @@ def oracle(root, cases):
             and (
                 kind in allocations.EXPECTED
                 or kind in numbering.CASES
+                or kind in costs.EXPECTED
                 or kind in lump.EXPECTED
                 or kind in bids.EXPECTED
                 or kind in bids.KEYS
@@ -216,7 +218,9 @@ def prepare(root):
             *scaling.inputs(samples, root),
         ]
     )
-    cases = sorted([*cases, *allocations.variants(cases, root)])
+    cases = sorted(
+        [*cases, *allocations.variants(cases, root), *costs.variants(cases, root)]
+    )
     cases = sorted([*cases, *lump.variants(cases, root)])
     cases = sorted([*cases, *numbering.variants(cases, root)])
     rows = oracle(root, cases)

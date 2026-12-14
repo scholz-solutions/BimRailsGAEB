@@ -6,6 +6,7 @@ from pathlib import Path
 
 import allocations
 import bimrails_gaeb as gaeb
+import costs
 import lump
 import numbering
 from lxml import etree as ET
@@ -16,6 +17,7 @@ from profiles import entries
 # Free quantity is defined in 3.2 §4.6.10 and 3.3 §4.6.11.
 EXPECTATIONS = {
     **allocations.EXPECTED,
+    **costs.EXPECTED,
     **lump.EXPECTED,
     **numbering.CASES,
     "components-legacy": [],
@@ -167,6 +169,7 @@ def rule_codes(doc, version, phase, family, kind):
     if kind in {"valid", "branch", "hint", "date", "invalid-id", "foreign"}:
         yield from numbering.missing(doc, family)
     yield from numbering.additional(doc, kind, version)
+    yield from costs.additional(doc, phase, kind)
 
 
 def verify_recalculated(oracle, published):
@@ -269,12 +272,7 @@ def check(doc, kind, phase, root, index):
             "§" in issue.message and issue.line > 0 and issue.column > 0
             for issue in issues
         )
-        if kind in numbering.CASES and issues:
-            xml = doc.to_bytes().decode("utf-8")
-            for issue in issues:
-                assert (issue.line, issue.column) == numbering.location(
-                    xml, kind, issue.code
-                )
+        locations(doc, kind, issues)
     if phase == "86" and kind in {"foreign", "vat"}:
         check_contract(doc, root, index)
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
@@ -287,4 +285,17 @@ def check(doc, kind, phase, root, index):
                 item_id,
                 total,
                 expected,
+            )
+
+
+def locations(doc, kind, issues):
+    if kind in costs.EXPECTED and issues:
+        assert (issues[0].line, issues[0].column) == costs.location(
+            doc.to_bytes().decode("utf-8"), kind
+        )
+    if kind in numbering.CASES and issues:
+        xml = doc.to_bytes().decode("utf-8")
+        for issue in issues:
+            assert (issue.line, issue.column) == numbering.location(
+                xml, kind, issue.code
             )
