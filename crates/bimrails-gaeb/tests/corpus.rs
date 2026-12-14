@@ -204,9 +204,14 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
-    if kind.starts_with("oz-") && !issues.is_empty() {
+    if (kind.starts_with("oz-") || kind.starts_with("category-")) && !issues.is_empty() {
         let xml = std::str::from_utf8(doc.as_bytes())?;
-        let (prefix, _) = xml.split_once("<BoQInfo>").ok_or("missing bill")?;
+        let tag = if kind.starts_with("category-") {
+            "<BoQCtgy "
+        } else {
+            "<BoQInfo>"
+        };
+        let (prefix, _) = xml.split_once(tag).ok_or("missing bill")?;
         let expected = (
             prefix.split('\n').count(),
             prefix

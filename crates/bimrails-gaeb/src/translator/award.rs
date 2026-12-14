@@ -3,7 +3,7 @@ use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
     award::{self, Award, Layout, Markup, Position},
-    rules::numbering::{Level, Mask, Part},
+    rules::numbering::{Category, Level, Mask, Part},
 };
 use std::collections::HashSet;
 
@@ -35,12 +35,45 @@ fn level(node: Node<'_, '_>) -> Option<Level> {
     })
 }
 
+fn category_numbers(bill: Node<'_, '_>, ns: &str, levels: &[Level]) -> Vec<Category> {
+    let mut result = Vec::new();
+    let mut pending = vec![(bill, 0)];
+    while let Some((parent, depth)) = pending.pop() {
+        if depth != 0
+            && let Some(number) = parent.attribute("RNoPart")
+        {
+            let level = &levels[depth - 1];
+            result.push(Category {
+                offset: parent.range().start,
+                number: number.to_owned(),
+                width: level.width,
+                numeric: level.numeric,
+            });
+        }
+        let Some(body) = child(parent, "BoQBody") else {
+            continue;
+        };
+        if levels
+            .get(depth)
+            .is_some_and(|l| matches!(l.part, Part::Lot | Part::Category))
+        {
+            pending.extend(
+                body.children()
+                    .rev()
+                    .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
+                    .map(|n| (n, depth + 1)),
+            );
+        }
+    }
+    result
+}
+
 pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
     root.children()
         .filter(|n| n.has_tag_name((ns, "Award")))
         .flat_map(|award| award.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
-        .filter_map(|bill| child(bill, "BoQInfo"))
-        .filter_map(|info| {
+        .filter_map(|bill| {
+            let info = child(bill, "BoQInfo")?;
             let levels = info
                 .children()
                 .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
@@ -48,6 +81,7 @@ pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
                 .collect::<Option<Vec<_>>>()?;
             (!levels.is_empty()).then(|| Mask {
                 offset: info.range().start,
+                categories: category_numbers(bill, ns, &levels),
                 levels,
             })
         })

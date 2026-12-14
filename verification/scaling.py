@@ -21,6 +21,7 @@ def build(path, phase, count):
     items = first.getparent()
     for category in list(first.iterancestors("{*}BoQCtgy")):
         category.getparent()[:] = [category]
+        category.set("RNoPart", "1")
     items[:] = []
     if phase == "84":
         first.find("{*}UP").text = "0.000"

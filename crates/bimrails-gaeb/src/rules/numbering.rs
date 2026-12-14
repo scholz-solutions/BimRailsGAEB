@@ -20,6 +20,7 @@ pub(crate) struct Level {
 pub(crate) struct Mask {
     pub offset: usize,
     pub levels: Vec<Level>,
+    pub categories: Vec<Category>,
 }
 
 const SOURCE: &str = "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1";
@@ -105,5 +106,40 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
                 .iter()
                 .any(|l| l.part == Part::Index && l.right_aligned)
         },
+    },
+];
+
+#[derive(Debug)]
+pub(crate) struct Category {
+    pub offset: usize,
+    pub number: String,
+    pub width: u8,
+    pub numeric: bool,
+}
+
+pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
+    Rule {
+        code: "oz.category-width",
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length",
+        message: "category number exceeds its declared width",
+        versions: ALL,
+        phases: PHASES,
+        violated: |c| c.number.chars().count() > usize::from(c.width),
+    },
+    Rule {
+        code: "oz.category-digits",
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
+        message: "numeric categories require decimal digits",
+        versions: ALL,
+        phases: PHASES,
+        violated: |c| c.numeric && !c.number.bytes().all(|b| b.is_ascii_digit()),
+    },
+    Rule {
+        code: "oz.leading-zero",
+        source: "GAEB 3.2 §4.2.1",
+        message: "numeric hierarchy levels must not have leading zeros",
+        versions: &["3.2"],
+        phases: PHASES,
+        violated: |c| c.numeric && c.number.len() > 1 && c.number.starts_with('0'),
     },
 ];

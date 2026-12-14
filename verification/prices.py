@@ -161,6 +161,8 @@ def rule_codes(doc, version, phase, family, kind):
         yield from EXPECTATIONS.get(kind, [])
     if kind in {"valid", "branch", "hint", "date", "invalid-id", "foreign"}:
         yield from numbering.missing(doc, family)
+    if version == "3.2":
+        yield from numbering.numeric_levels(doc, kind)
 
 
 def references(root, rows):
@@ -207,7 +209,8 @@ def check(doc, kind, phase, root, index):
             for issue in issues
         )
         if kind in numbering.CASES and issues:
-            prefix = doc.to_bytes().decode("utf-8").split("<BoQInfo>", 1)[0]
+            tag = "<BoQCtgy " if kind.startswith("category-") else "<BoQInfo>"
+            prefix = doc.to_bytes().decode("utf-8").split(tag, 1)[0]
             position = (prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1)
             assert [(e.line, e.column) for e in issues] == [position]
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):

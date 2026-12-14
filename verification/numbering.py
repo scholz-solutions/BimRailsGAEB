@@ -5,6 +5,10 @@ from copy import deepcopy
 from lxml import etree as ET
 
 CASES = {
+    "category-width": ["oz.category-width"],
+    "category-digit": ["oz.category-digits"],
+    "category-padding": [],
+    "category-zero": [],
     "oz-boundary": [],
     "oz-width": ["oz.width"],
     "oz-depth": ["oz.depth"],
@@ -32,7 +36,7 @@ def mask(kind):
         hierarchy.append(("BoQLevel", 1))
         index = []
     if kind == "oz-lot":
-        hierarchy[1] = ("Lot", 1)
+        hierarchy[1] = ("Lot", 2)
     if kind == "oz-item":
         item = [("Item", 4), ("Item", 3)]
         index = []
@@ -70,18 +74,37 @@ def supported(version):
         yield test
 
 
+def example(tree, test):
+    copy = deepcopy(tree)
+    for level in copy.findall(".//{*}BoQCtgy"):
+        level.set("RNoPart", str(int(level.get("RNoPart"))))
+    info = copy.find(".//{*}BoQInfo")
+    replace(info, test)
+    values = {
+        "category-digit": "A",
+        "category-width": "12",
+        "category-padding": "01",
+        "category-zero": "0",
+    }
+    if test in values:
+        copy.find(".//{*}BoQCtgy").set("RNoPart", values[test])
+    if test == "category-padding":
+        levels = info.findall("{*}BoQBkdn")
+        levels[0].find("{*}Length").text = "2"
+        levels[-2].find("{*}Length").text = "5"
+    return copy
+
+
 def variants(cases, root):
     for xsd, path, version, phase, family, kind in cases:
         if kind != "rounding" and not (kind == "lump-implicit" and version == "3.1"):
             continue
         tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
         for test in supported(version):
-            copy = deepcopy(tree)
-            for level in copy.findall(".//{*}BoQCtgy"):
-                level.set("RNoPart", str(int(level.get("RNoPart"))))
-            replace(copy.find(".//{*}BoQInfo"), test)
+            if test == "category-zero" and version != "3.2":
+                continue
             target = root / "generated" / f"{version}-{test}.xml"
-            copy.write(target, encoding="utf-8")
+            example(tree, test).write(target, encoding="utf-8")
             yield xsd, target, version, phase, family, test
 
 
@@ -95,3 +118,21 @@ def missing(path, family):
         if roles and "Item" not in roles:
             result.append("oz.item")
     return result
+
+
+# Only GAEB 3.2 §4.2.1 bans leading zeros on numeric hierarchy levels.
+def numeric_levels(doc, kind):
+    if kind == "category-padding":
+        yield "oz.leading-zero"
+    if kind not in {"foreign", "free"} and not kind.startswith("pair-"):
+        return
+    tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
+    for bill in tree.findall("{*}Award/{*}BoQ"):
+        mask = bill.findall("{*}BoQInfo/{*}BoQBkdn")
+        for node in bill.findall(".//{*}BoQCtgy"):
+            level = mask[len(list(node.iterancestors("{*}BoQCtgy")))]
+            part = node.get("RNoPart")
+            if len(part) > int(level.findtext("{*}Length")):
+                yield "oz.category-width"
+            if level.findtext("{*}Num") == "Yes" and part != str(int(part)):
+                yield "oz.leading-zero"

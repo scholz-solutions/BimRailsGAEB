@@ -359,6 +359,16 @@ impl Document {
             profile,
             crate::rules::numbering::MASK_RULES,
             self.content.masks.iter().map(|m| (m.offset, m)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::numbering::CATEGORY_RULES,
+            self.content
+                .masks
+                .iter()
+                .flat_map(|m| &m.categories)
+                .map(|c| (c.offset, c)),
             report,
         );
         Ok(errors)
