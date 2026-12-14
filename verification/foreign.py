@@ -13,7 +13,8 @@ def entry(catalog, source, version, phase):
         archive = ("40" if old else "33") if phase == "84" else ("39" if old else "32")
         candidates = [row for row in candidates if row[0].parent.name == archive]
     elif phase == "31" and version == "3.3":
-        candidates = [row for row in candidates if row[0].parent.name == "20"]
+        archive = "15" if source == "sortsys" else "20"
+        candidates = [row for row in candidates if row[0].parent.name == archive]
     ((schema, _, _, _, family),) = candidates
     return schema, family
 
@@ -30,6 +31,7 @@ def foreign(files):
         "billie-carport": "3.1",
         "dangl-avacloud": "3.2",
         "dangl-opencde": "3.2",
+        "sortsys": "3.3",
     }
     for doc in sorted(files.glob("*/*")):
         if doc.name.startswith("._") or not doc.match("*.[Xx][0-9][0-9]*"):

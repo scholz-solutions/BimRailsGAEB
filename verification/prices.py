@@ -227,7 +227,7 @@ def references(root, rows):
         line.split("\t")
         for line in (root / "ava/net.tsv").read_text(encoding="utf-8").splitlines()
     )
-    assert len(net) == 14
+    assert len(net) == 15
     for index, (_, doc, version, phase, family, kind, _) in enumerate(rows):
         codes = rule_codes(doc, version, phase, family, kind)
         (folder / f"{index}.rules").write_text("\n".join(codes), encoding="utf-8")
@@ -244,9 +244,9 @@ def references(root, rows):
                 total += 1
         if kind == "foreign":
             independent += contract(root, net, doc, tree, index)
-    assert not net and independent == 5544
+    assert not net and independent == 5555
     print(
-        f"{total} X86 line amounts, {independent} lines and 14 net totals independently recalculated",
+        f"{total} X86 line amounts, {independent} lines and 15 net totals independently recalculated",
         flush=True,
     )
 

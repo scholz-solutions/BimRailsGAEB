@@ -166,7 +166,17 @@ fn main() -> Result<()> {
         bids(&root, &out, n)?;
     }
     let mut net = String::new();
-    for source in ["34", "42", "49", "58", "68", "77", "88", "dangl-avacloud"] {
+    for source in [
+        "34",
+        "42",
+        "49",
+        "58",
+        "68",
+        "77",
+        "88",
+        "dangl-avacloud",
+        "sortsys",
+    ] {
         for path in files(&root, source, "X86")? {
             let doc = Document::open(&path)?;
             assert_eq!(doc.phase(), Some(Phase::X86));
