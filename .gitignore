@@ -1,4 +1,5 @@
 /target/
+/verification/ava/target/
 .venv/
 __pycache__/
 *.so

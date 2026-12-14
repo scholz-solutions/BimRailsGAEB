@@ -46,14 +46,12 @@ def foreign(files):
 def reference_exports(root):
     subprocess.run(
         [
-            "uv",
+            "cargo",
             "run",
             "--locked",
-            "--no-build",
-            "--python",
-            "3.14",
-            "--script",
-            Path(__file__).with_name("ava.py"),
+            "--manifest-path",
+            Path(__file__).with_name("ava") / "Cargo.toml",
+            "--",
             root,
         ],
         check=True,

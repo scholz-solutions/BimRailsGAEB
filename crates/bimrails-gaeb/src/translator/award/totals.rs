@@ -1,0 +1,125 @@
+use super::{Document, Node, alternative, child, error, position, scalar, text};
+use crate::{
+    BillTotal, Decimal, Diagnostic,
+    award::totals::{Adjustment, Contract, Line, Reference, Section},
+};
+
+fn number(parent: Node<'_, '_>, name: &str) -> Result<Option<Decimal>, Diagnostic> {
+    child(parent, name)
+        .map(|field| {
+            scalar(field)
+                .as_deref()
+                .and_then(Decimal::parse)
+                .ok_or_else(|| error(field, "gaeb.decimal", name))
+        })
+        .transpose()
+}
+
+fn adjustment(totals: Node<'_, '_>) -> Result<Option<Adjustment>, Diagnostic> {
+    match (
+        number(totals, "DiscountPcnt")?,
+        number(totals, "DiscountAmt")?,
+        number(totals, "TotalLSUM")?,
+    ) {
+        (None, None, None) => Ok(None),
+        (Some(p), None, None) => Ok(Some(Adjustment::Percent(p))),
+        (None, Some(a), None) => Ok(Some(Adjustment::Amount(a))),
+        (None, None, Some(lump)) => Ok(Some(Adjustment::Lump(lump))),
+        _ => Err(error(
+            totals,
+            "gaeb.adjustment",
+            "tgTotals permits only one adjustment",
+        )),
+    }
+}
+
+fn line(node: Node<'_, '_>, ns: &str) -> Result<Line, Diagnostic> {
+    let references = node
+        .children()
+        .filter(|n| n.has_tag_name((ns, "MarkupSubQty")))
+        .map(|n| {
+            let id = child(n, "RefItem")
+                .and_then(|r| r.attribute("IDRef"))
+                .ok_or_else(|| error(n, "gaeb.missing", "missing RefItem/@IDRef"))?;
+            Ok(Reference {
+                id: id.to_owned(),
+                quantity: number(n, "SubQty")?,
+            })
+        })
+        .collect::<Result<_, Diagnostic>>()?;
+    Ok(Line {
+        position: position(node, ns)?,
+        vat: number(node, "VAT")?,
+        references,
+    })
+}
+
+fn contract(bill: Node<'_, '_>, ns: &str) -> Result<Contract, Diagnostic> {
+    let id = bill
+        .attribute("ID")
+        .ok_or_else(|| error(bill, "gaeb.missing", "missing BoQ ID"))?;
+    let mut pending = vec![(bill, None, None)];
+    let mut sections = Vec::new();
+    while let Some((node, parent, inherited)) = pending.pop() {
+        let totals = if parent.is_none() {
+            child(node, "BoQInfo").and_then(|n| child(n, "Totals"))
+        } else {
+            child(node, "Totals")
+        };
+        let vat = totals
+            .map(|t| number(t, "VAT"))
+            .transpose()?
+            .flatten()
+            .or(inherited);
+        let mut lines = vec![];
+        if let Some(body) = child(node, "BoQBody") {
+            for group in body.children().filter(|n| n.has_tag_name((ns, "BoQCtgy"))) {
+                // GAEB 3.1 §2.7.5.3, 3.2–3.4 §4.5.3 and tgBoQCtgy/NotApplBoQ.
+                if !alternative(group, "ALNBSerNo")
+                    && text(group, "NotApplBoQ").as_deref() != Some("Yes")
+                {
+                    pending.push((group, Some(sections.len()), vat.clone()));
+                }
+            }
+            if let Some(list) = child(body, "Itemlist") {
+                for n in list
+                    .children()
+                    .filter(|n| n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
+                {
+                    lines.push(line(n, ns)?);
+                }
+            }
+        }
+        sections.push(Section {
+            parent,
+            vat,
+            adjustment: totals.map(adjustment).transpose()?.flatten(),
+            lines,
+        });
+    }
+    Ok(Contract {
+        id: id.to_owned(),
+        sections,
+    })
+}
+
+impl Document {
+    /// Recalculate X86 net and gross values for each bill in document order.
+    ///
+    /// # Errors
+    /// Requires an identifiable X86 with unambiguous amounts and identifiers.
+    pub fn bill_totals(&self) -> Result<Vec<BillTotal>, Diagnostic> {
+        let profile = self.identified()?;
+        if profile.phase != "86" {
+            return Err(self.at(0, "gaeb.phase", "contract totals require X86".into()));
+        }
+        let ns = profile.namespace;
+        let xml = super::super::parse(self.as_bytes())?;
+        xml.root_element()
+            .children()
+            .filter(|n| n.has_tag_name((ns, "Award")))
+            .flat_map(|award| award.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
+            .map(|bill| contract(bill, ns).map(Contract::total))
+            .collect()
+    }
+}

@@ -177,10 +177,42 @@ def verify_recalculated(oracle, published):
     published.write_bytes(oracle.read_bytes())
 
 
+def contract(root, net, path, tree, index):
+    name = path.parent.name
+    if name in {"34", "42"}:
+        name += "-" + path.stem.rsplit("-", 1)[1]
+    file = name + ".tsv"
+    calculated = root / "ava" / file
+    verify_recalculated(calculated, root / "prices" / f"{index}.tsv")
+    (bill,) = tree.findall("{*}Award/{*}BoQ")
+    gross = bill.findtext("{*}BoQInfo/{*}Totals/{*}TotalGross")
+    summary = "\t".join((bill.attrib["ID"], net.pop(file), gross or "-"))
+    (root / "prices" / f"{index}.bill").write_text(summary, encoding="utf-8")
+    return len(calculated.read_text(encoding="utf-8").splitlines())
+
+
+def check_contract(doc, root, index):
+    summary = (root / "prices" / f"{index}.bill").read_text(encoding="utf-8")
+    key, net, gross = summary.split("\t")
+    (result,) = doc.bill_totals()
+    assert result.id == key and isinstance(result.net, Decimal)
+    assert result.net == Decimal(net)
+    if gross == "-":
+        assert result.gross is None
+    else:
+        assert isinstance(result.gross, Decimal) and result.gross == Decimal(gross)
+
+
 def references(root, rows):
     folder = root / "prices"
     folder.mkdir(exist_ok=True)
     total = 0
+    independent = 0
+    net = dict(
+        line.split("\t")
+        for line in (root / "ava/net.tsv").read_text(encoding="utf-8").splitlines()
+    )
+    assert len(net) == 14
     for index, (_, doc, version, phase, family, kind, _) in enumerate(rows):
         codes = rule_codes(doc, version, phase, family, kind)
         (folder / f"{index}.rules").write_text("\n".join(codes), encoding="utf-8")
@@ -199,11 +231,13 @@ def references(root, rows):
                     raise ValueError(f"No IT in {doc} on {item.get('ID')}")
                 print(item.attrib["ID"], value, sep="\t", file=out)
                 total += 1
-        if doc.parent.name in {"58", "77", "dangl-avacloud"}:
-            verify_recalculated(
-                root / "ava" / f"{doc.parent.name}.tsv", folder / f"{index}.tsv"
-            )
-    print(f"{total} X86 totals from publisher data", flush=True)
+        if kind == "foreign":
+            independent += contract(root, net, doc, tree, index)
+    assert not net and independent == 5544
+    print(
+        f"{total} X86 line amounts, {independent} lines and 14 net totals independently recalculated",
+        flush=True,
+    )
 
 
 def check(doc, kind, phase, root, index):
@@ -230,6 +264,8 @@ def check(doc, kind, phase, root, index):
                 assert (issue.line, issue.column) == numbering.location(
                     xml, kind, issue.code
                 )
+    if phase == "86" and kind == "foreign":
+        check_contract(doc, root, index)
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")
         amounts = doc.item_amounts()

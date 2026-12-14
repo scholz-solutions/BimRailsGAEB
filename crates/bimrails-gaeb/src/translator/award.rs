@@ -169,6 +169,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
             Some(match text(node, "MarkupType").as_deref() {
                 Some("AllInCat") => Markup::All,
                 Some("IdentAsMark") => Markup::Marked,
+                Some("ListInSubQty") => Markup::Listed,
                 _ => Markup::Other,
             })
         } else {
@@ -302,3 +303,5 @@ impl Document {
         Ok(award::comparison(request, &responses))
     }
 }
+
+mod totals;

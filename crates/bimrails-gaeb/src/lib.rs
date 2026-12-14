@@ -31,6 +31,7 @@ mod rules;
 mod schema;
 mod translator;
 
+pub use award::totals::BillTotal;
 pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};
 pub use decimal::Decimal;
 pub use pricing::{ItemAmount, LineAmounts, line_amounts};

@@ -207,11 +207,37 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
+    check_oz_locations(doc, kind, &issues)?;
+    if phase == "86" && kind == "foreign" {
+        check_contract(
+            doc,
+            &path.with_file_name("prices").join(format!("{index}.bill")),
+        )?;
+    }
+    if phase == "86" && matches!(kind, "foreign" | "rounding" | "lump-implicit") {
+        let reference =
+            fs::read_to_string(path.with_file_name("prices").join(format!("{index}.tsv")))?;
+        let amounts = doc.item_amounts()?;
+        assert_eq!(amounts.len(), reference.lines().count());
+        for (item, row) in amounts.iter().zip(reference.lines()) {
+            let (id, amount) = row.split_once('\t').ok_or("invalid price reference")?;
+            assert_eq!(item.id, id);
+            assert_eq!(item.total, Some(amount.parse()?));
+        }
+    }
+    Ok(())
+}
+
+fn check_oz_locations(
+    doc: &Document,
+    kind: &str,
+    issues: &[bimrails_gaeb::Diagnostic],
+) -> Result<(), Box<dyn std::error::Error>> {
     if (kind.starts_with("oz-") || kind.starts_with("category-") || kind.starts_with("position-"))
         && !issues.is_empty()
     {
         let xml = std::str::from_utf8(doc.as_bytes())?;
-        for issue in &issues {
+        for issue in issues {
             let tag = if issue.code == "oz.category-duplicate" {
                 r#"<BoQCtgy ID="ozGroup""#
             } else if kind.starts_with("category-") {
@@ -235,17 +261,32 @@ fn check_business(
             assert_eq!((issue.line, issue.column), expected);
         }
     }
-    if phase == "86" && matches!(kind, "foreign" | "rounding" | "lump-implicit") {
-        let reference =
-            fs::read_to_string(path.with_file_name("prices").join(format!("{index}.tsv")))?;
-        let amounts = doc.item_amounts()?;
-        assert_eq!(amounts.len(), reference.lines().count());
-        for (item, row) in amounts.iter().zip(reference.lines()) {
-            let (id, amount) = row.split_once('\t').ok_or("invalid price reference")?;
-            assert_eq!(item.id, id);
-            assert_eq!(item.total, Some(amount.parse()?));
+    Ok(())
+}
+
+fn check_contract(
+    doc: &Document,
+    path: &std::path::Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let reference = fs::read_to_string(path)?;
+    let fields = reference.split('\t').collect::<Vec<_>>();
+    let &[id, net, gross] = fields.as_slice() else {
+        return Err("invalid contract reference".into());
+    };
+    let totals = doc.bill_totals()?;
+    let [total] = totals.as_slice() else {
+        return Err("expected one bill".into());
+    };
+    assert_eq!(total.id, id);
+    assert_eq!(total.net, Some(net.parse()?));
+    assert_eq!(
+        total.gross,
+        if gross == "-" {
+            None
+        } else {
+            Some(gross.parse()?)
         }
-    }
+    );
     Ok(())
 }
 

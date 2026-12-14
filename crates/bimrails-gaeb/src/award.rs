@@ -1,4 +1,5 @@
 //! Version-independent projection of invitations and bids.
+pub(crate) mod totals;
 use crate::{Decimal, rules::ObservedItem};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -70,6 +71,7 @@ impl Layout {
 pub(crate) enum Markup {
     All,
     Marked,
+    Listed,
     Other,
 }
 
@@ -288,7 +290,9 @@ fn offer(request: &Position, bid: &Position) -> Offer {
         &request.item.facts.quantity
     };
     let price = &bid.item.facts.unit_price;
-    let contribution = if bid.item.facts.status.not_offered || bid.item.facts.invalid_discount {
+    let contribution = if request.item.facts.status.cancelled {
+        Some(BigDecimal::from(0).with_scale(2))
+    } else if bid.item.facts.status.not_offered || bid.item.facts.invalid_discount {
         None
     } else if request.unit_only {
         // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
@@ -341,12 +345,13 @@ fn add(total: &mut Option<BigDecimal>, value: Option<&BigDecimal>) {
 }
 
 impl Basis {
-    fn price(&mut self, request: &Position, bid: &Position) -> Offer {
+    fn price(&mut self, request: &Position, bid: &Position, listed: Option<&BigDecimal>) -> Offer {
         if let Some(kind) = &request.markup {
             self.after_markup = true;
             let base = match kind {
                 Markup::All => self.all.as_ref(),
                 Markup::Marked => self.marked.as_ref(),
+                Markup::Listed => listed,
                 Markup::Other => None,
             };
             let contribution = base
@@ -399,7 +404,7 @@ pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
             request.positions.iter().zip(&bid.positions).zip(&mut rows)
         {
             let basis: &mut Basis = categories.entry(&request.number.categories).or_default();
-            row.offers.push(basis.price(request, response));
+            row.offers.push(basis.price(request, response, None));
         }
     }
     rows

@@ -34,6 +34,19 @@ struct Field {
     value: Py<PyAny>,
 }
 
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+struct BillTotal {
+    id: String,
+    net: Option<Py<PyAny>>,
+    gross: Option<Py<PyAny>>,
+}
+
+fn amount(decimal: &Bound<'_, PyAny>, value: Option<String>) -> PyResult<Option<Py<PyAny>>> {
+    value
+        .map(|text| decimal.call1((text,)).map(Bound::unbind))
+        .transpose()
+}
+
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 // CPython bytes are immutable. Retain the Python owner so to_bytes can
 // return an owned reference without allocating another copy under the GIL.
@@ -92,15 +105,25 @@ impl Document {
         amounts
             .into_iter()
             .map(|item| {
-                let result = item
-                    .total
-                    .map(|amount| {
-                        decimal
-                            .call1((amount.to_plain_string(),))
-                            .map(Bound::unbind)
-                    })
-                    .transpose()?;
-                Ok((item.id, result))
+                let total = amount(&decimal, item.total.map(|v| v.to_plain_string()))?;
+                Ok((item.id, total))
+            })
+            .collect()
+    }
+
+    fn bill_totals(&self, py: Python<'_>) -> PyResult<Vec<BillTotal>> {
+        let bills = py
+            .detach(|| self.0.bill_totals())
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        bills
+            .into_iter()
+            .map(|bill| {
+                Ok(BillTotal {
+                    id: bill.id,
+                    net: amount(&decimal, bill.net.map(|v| v.to_plain_string()))?,
+                    gross: amount(&decimal, bill.gross.map(|v| v.to_plain_string()))?,
+                })
             })
             .collect()
     }
@@ -206,7 +229,7 @@ mod _core {
     #[pymodule_export]
     use super::pricing::{LineAmounts, line_amounts};
     #[pymodule_export]
-    use super::{Diagnostic, Document, Field, Schema};
+    use super::{BillTotal, Diagnostic, Document, Field, Schema};
     use pyo3::prelude::*;
 
     #[pyfunction]
