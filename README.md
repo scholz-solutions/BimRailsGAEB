@@ -35,23 +35,6 @@ just hooks   # install the Git hooks
 | `just test` | nextest, Rust doctests and pytest |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
 
-## CI
-
-[.github/workflows/ci.yml](.github/workflows/ci.yml) runs only what a change
-needs:
-
-- **prek hooks** run on the changed files of a pull request; each hook selects
-  its files by type (for example rumdl only for Markdown).
-- **Rust**, **Python** (3.11 and 3.14) and **Dependencies** (cargo-deny,
-  cargo-shear) run only when their paths change. Pushes to `main`, the merge
-  queue and manual runs execute everything. New advisories for existing
-  dependencies are reported by Dependabot alerts.
-- **CI OK** is the only check to mark as required: it passes when every job
-  passed or was skipped.
-
-Tool versions come from the dev container pins, so `just check` runs the same
-checks locally. Actions are pinned to commit SHAs and updated by Dependabot.
-
 ## License
 
 Licensed under either of
