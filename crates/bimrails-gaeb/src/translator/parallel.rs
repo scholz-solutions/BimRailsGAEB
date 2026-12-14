@@ -17,32 +17,18 @@ fn descriptions(input: &str) -> Option<Vec<Range<usize>>> {
 
 // A boundary found in character data, comments or CDATA cannot substitute
 // for a whole element. Both parses must agree on every byte range.
-fn plain(input: &str, ranges: &[Range<usize>]) -> Option<()> {
-    let mut batch = String::with_capacity(
-        ranges.iter().map(Range::len).sum::<usize>() + "<batch></batch>".len(),
-    );
-    batch.push_str("<batch>");
-    for r in ranges {
-        batch.push_str(&input[r.clone()]);
-    }
-    batch.push_str("</batch>");
-    if batch.contains("xmlns") {
+fn plain(fragment: &str) -> Option<()> {
+    if fragment.contains("xmlns") {
         return None;
     }
-    let xml = Xml::parse(&batch).ok()?;
-    let mut children = xml.root_element().children();
-    let mut offset = "<batch>".len();
-    for r in ranges {
-        let node = children.next()?;
-        if !node.has_tag_name("Description") || node.range() != (offset..offset + r.len()) {
-            return None;
-        }
-        offset += r.len();
+    let xml = Xml::parse(fragment).ok()?;
+    let root = xml.root_element();
+    if !root.has_tag_name("Description") || root.range() != (0..fragment.len()) {
+        return None;
     }
     // GAEB Lib tgCompleteText/tgOutlTxt. Keep extensions and semantic
     // elements (e.g. TextComplement) in the full projection.
-    for node in xml
-        .root_element()
+    for node in root
         .descendants()
         .skip(1)
         .filter(roxmltree::Node::is_element)
@@ -76,7 +62,9 @@ fn plain(input: &str, ranges: &[Range<usize>]) -> Option<()> {
 fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     let mut masked = input.as_bytes().to_vec();
     for r in ranges {
-        masked[r.start + OPEN.len()..r.end - CLOSE.len()].fill(b' ');
+        // Keep the byte offsets but avoid creating a large whitespace text node.
+        masked[r.start + OPEN.len() - 1..r.end - 2].fill(b' ');
+        masked[r.end - 2] = b'/';
     }
     let xml = Xml::parse(std::str::from_utf8(&masked).ok()?).ok()?;
     let root = xml.root_element();
@@ -120,7 +108,9 @@ pub(super) fn read(bytes: &[u8]) -> Option<Document> {
     thread::scope(|scope| {
         let mut handles = vec![];
         for group in ranges.chunks(ranges.len().div_ceil(workers)) {
-            handles.push(thread::Builder::new().spawn_scoped(scope, move || plain(input, group)));
+            handles.push(thread::Builder::new().spawn_scoped(scope, move || {
+                group.iter().try_for_each(|r| plain(&input[r.clone()]))
+            }));
         }
         let mut doc = project(input, &ranges);
         // Join all workers even if a previous chunk needs the full parser.
