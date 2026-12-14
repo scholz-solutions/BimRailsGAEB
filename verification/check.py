@@ -12,6 +12,7 @@ import bids
 import bimrails_gaeb as gaeb
 import lexical
 import lump
+import numbering
 import prices
 import scaling
 import threads
@@ -77,7 +78,8 @@ def oracle(root, cases):
         if (
             kind != "foreign"
             and (
-                kind in lump.EXPECTED
+                kind in numbering.CASES
+                or kind in lump.EXPECTED
                 or kind in bids.EXPECTED
                 or kind
                 in {
@@ -228,6 +230,7 @@ def run(root):
         ]
     )
     cases = sorted([*cases, *lump.variants(cases, root)])
+    cases = sorted([*cases, *numbering.variants(cases, root)])
     rows = oracle(root, cases)
     prices.references(root, rows)
     bids.references(root, rows)

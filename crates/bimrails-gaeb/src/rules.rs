@@ -1,4 +1,5 @@
 //! Business checks on values projected by the translator.
+pub(super) mod numbering;
 use crate::{Decimal, Profile};
 use bigdecimal::BigDecimal;
 
@@ -49,13 +50,13 @@ pub(crate) struct ObservedItem {
     pub facts: ItemFacts,
 }
 
-pub(super) struct Rule {
+pub(crate) struct Rule<T> {
     pub code: &'static str,
     pub source: &'static str,
     pub message: &'static str,
     versions: &'static [&'static str],
     phases: &'static [&'static str],
-    violated: fn(&ItemFacts) -> bool,
+    violated: fn(&T) -> bool,
 }
 
 fn inconsistent_components(item: &ItemFacts) -> bool {
@@ -83,7 +84,7 @@ const BILLS: &[&str] = &[
     "89", "89B", "83Z", "84Z", "86ZR", "86ZE",
 ];
 
-static RULES: &[Rule] = &[
+pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
     Rule {
         code: "item.free-quantity",
         source: FREE_QUANTITY,
@@ -167,15 +168,23 @@ static RULES: &[Rule] = &[
     },
 ];
 
-impl Rule {
-    pub(super) fn violated_by(&self, item: &ItemFacts) -> bool {
-        (self.violated)(item)
-    }
-}
-
-pub(super) fn applicable(profile: Profile) -> Vec<&'static Rule> {
-    RULES
+pub(super) fn check<'a, T: 'static>(
+    profile: Profile,
+    rules: &'static [Rule<T>],
+    observations: impl Iterator<Item = (usize, &'a T)>,
+    mut report: impl FnMut(usize, &'static str, String),
+) {
+    let applicable: Vec<_> = rules
         .iter()
         .filter(|r| r.versions.contains(&profile.version) && r.phases.contains(&profile.phase))
-        .collect()
+        .collect();
+    for (offset, facts) in observations {
+        for rule in applicable.iter().filter(|r| (r.violated)(facts)) {
+            report(
+                offset,
+                rule.code,
+                format!("{} ({})", rule.message, rule.source),
+            );
+        }
+    }
 }

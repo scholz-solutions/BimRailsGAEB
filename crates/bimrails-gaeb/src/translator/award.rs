@@ -3,6 +3,7 @@ use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
     award::{self, Award, Layout, Markup, Position},
+    rules::numbering::{Level, Mask, Part},
 };
 use std::collections::HashSet;
 
@@ -17,6 +18,40 @@ fn text(parent: Node<'_, '_>, name: &str) -> Option<String> {
 
 fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     child(parent, name).ok_or_else(|| error(parent, "gaeb.missing", &format!("missing {name}")))
+}
+
+fn level(node: Node<'_, '_>) -> Option<Level> {
+    Some(Level {
+        part: match text(node, "Type")?.as_str() {
+            "Lot" => Part::Lot,
+            "BoQLevel" => Part::Category,
+            "Item" => Part::Item,
+            "Index" => Part::Index,
+            _ => return None,
+        },
+        width: text(node, "Length")?.trim().parse().ok()?,
+        numeric: text(node, "Num").as_deref() == Some("Yes"),
+        right_aligned: text(node, "Alignment").as_deref() == Some("right"),
+    })
+}
+
+pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
+    root.children()
+        .filter(|n| n.has_tag_name((ns, "Award")))
+        .flat_map(|award| award.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
+        .filter_map(|bill| child(bill, "BoQInfo"))
+        .filter_map(|info| {
+            let levels = info
+                .children()
+                .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
+                .map(level)
+                .collect::<Option<Vec<_>>>()?;
+            (!levels.is_empty()).then(|| Mask {
+                offset: info.range().start,
+                levels,
+            })
+        })
+        .collect()
 }
 
 fn part(node: Node<'_, '_>) -> Result<String, Diagnostic> {

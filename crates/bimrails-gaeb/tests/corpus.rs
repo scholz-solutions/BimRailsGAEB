@@ -195,25 +195,8 @@ fn check_business(
     path: &std::path::Path,
     index: usize,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let branch;
-    let codes;
-    let expected: &[&str] = match kind {
-        "branch" => {
-            branch =
-                fs::read_to_string(path.with_file_name("prices").join(format!("{index}.rules")))?;
-            codes = branch.lines().collect::<Vec<_>>();
-            &codes
-        }
-        "lump-quantity" => &["item.lump-quantity"],
-        "lump-excess" => &["item.lump-invoice"],
-        "lump-unit" => &["item.lump-unit"],
-        "lump-free" => &["item.lump-free"],
-        "lump-provisional" => &["item.lump-provisional"],
-        "free" => &["item.free-quantity", "item.free-split"],
-        "components" => &["item.price-components"],
-        "not-offered" => &["item.not-offered"],
-        _ => &[],
-    };
+    let codes = fs::read_to_string(path.with_file_name("prices").join(format!("{index}.rules")))?;
+    let expected = codes.lines().collect::<Vec<_>>();
     let issues = doc.check_rules()?;
     assert_eq!(issues.iter().map(|d| d.code).collect::<Vec<_>>(), expected);
     assert!(
@@ -221,6 +204,21 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
+    if kind.starts_with("oz-") && !issues.is_empty() {
+        let xml = std::str::from_utf8(doc.as_bytes())?;
+        let (prefix, _) = xml.split_once("<BoQInfo>").ok_or("missing bill")?;
+        let expected = (
+            prefix.split('\n').count(),
+            prefix
+                .rsplit('\n')
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .count()
+                + 1,
+        );
+        assert!(issues.iter().all(|d| (d.line, d.column) == expected));
+    }
     if phase == "86" && matches!(kind, "foreign" | "rounding" | "lump-implicit") {
         let reference =
             fs::read_to_string(path.with_file_name("prices").join(format!("{index}.tsv")))?;

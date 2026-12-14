@@ -6,6 +6,7 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 import lump
+import numbering
 from lxml import etree as ET
 from profiles import entries
 
@@ -14,6 +15,7 @@ from profiles import entries
 # Free quantity is defined in 3.2 §4.6.10 and 3.3 §4.6.11.
 EXPECTATIONS = {
     **lump.EXPECTED,
+    **numbering.CASES,
     "components-legacy": [],
     "components": ["item.price-components"],
     "not-offered": ["item.not-offered"],
@@ -152,15 +154,22 @@ def branch_issues(doc, version, phase):
             yield "item.price-components"
 
 
+def rule_codes(doc, version, phase, family, kind):
+    if kind == "branch":
+        yield from branch_issues(doc, version, phase)
+    else:
+        yield from EXPECTATIONS.get(kind, [])
+    if kind in {"valid", "branch", "hint", "date", "invalid-id", "foreign"}:
+        yield from numbering.missing(doc, family)
+
+
 def references(root, rows):
     folder = root / "prices"
     folder.mkdir(exist_ok=True)
     total = 0
-    for index, (_, doc, version, phase, _, kind, _) in enumerate(rows):
-        if kind == "branch":
-            (folder / f"{index}.rules").write_text(
-                "\n".join(branch_issues(doc, version, phase)), encoding="utf-8"
-            )
+    for index, (_, doc, version, phase, family, kind, _) in enumerate(rows):
+        codes = rule_codes(doc, version, phase, family, kind)
+        (folder / f"{index}.rules").write_text("\n".join(codes), encoding="utf-8")
         if kind == "rounding":
             refs = [f"round{n}\t{row[-1]}" for n, row in enumerate(rates(), 1)]
             (folder / f"{index}.tsv").write_text(
@@ -180,24 +189,27 @@ def references(root, rows):
 
 
 def check(doc, kind, phase, root, index):
-    if kind in EXPECTATIONS or kind in ("branch", "valid", "foreign", "rounding"):
-        expected = EXPECTATIONS.get(kind, [])
-        if kind == "branch":
-            expected = (
-                (root / "prices" / f"{index}.rules")
-                .read_text(encoding="utf-8")
-                .splitlines()
-            )
+    if not doc.diagnostics:
+        expected = (
+            (root / "prices" / f"{index}.rules")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
         issues = doc.check_rules()
         assert [issue.code for issue in issues] == expected, (
             index,
             kind,
-            issues,
+            [issue.code for issue in issues],
+            expected,
         )
         assert all(
             "§" in issue.message and issue.line > 0 and issue.column > 0
             for issue in issues
         )
+        if kind in numbering.CASES and issues:
+            prefix = doc.to_bytes().decode("utf-8").split("<BoQInfo>", 1)[0]
+            position = (prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1)
+            assert [(e.line, e.column) for e in issues] == [position]
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")
         amounts = doc.item_amounts()

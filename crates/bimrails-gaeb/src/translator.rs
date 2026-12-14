@@ -26,6 +26,7 @@ struct Projection {
     bid: Option<Result<crate::award::Award, Diagnostic>>,
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
+    masks: Vec<crate::rules::numbering::Mask>,
 }
 
 impl Projection {
@@ -43,6 +44,7 @@ impl Projection {
             bid,
             other,
             coordinates: OnceLock::new(),
+            masks: award::masks(root, profile.namespace),
         }
     }
 
@@ -346,16 +348,19 @@ impl Document {
     pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let profile = self.identified()?;
         let mut errors = vec![];
-        let rules = crate::rules::applicable(profile);
-        for item in self.content.items() {
-            for rule in rules.iter().filter(|r| r.violated_by(&item.facts)) {
-                errors.push(self.at(
-                    item.offset,
-                    rule.code,
-                    format!("{} ({})", rule.message, rule.source),
-                ));
-            }
-        }
+        let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
+        crate::rules::check(
+            profile,
+            crate::rules::ITEM_RULES,
+            self.content.items().map(|i| (i.offset, &i.facts)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::numbering::MASK_RULES,
+            self.content.masks.iter().map(|m| (m.offset, m)),
+            report,
+        );
         Ok(errors)
     }
 }
