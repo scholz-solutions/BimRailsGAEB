@@ -61,6 +61,7 @@ fn conformance() {
             verify_decimals(&doc, &expected, file).expect("decimal reference");
         }
         verify_locations(kind, &bytes, &errors).expect("generated source");
+        verify_lexical(kind, path, index, &errors).expect("Xerces locations");
         assert_eq!(
             errors.is_empty(),
             verdict == "True",
@@ -74,6 +75,33 @@ fn conformance() {
             "{file}"
         );
     }
+}
+
+fn verify_lexical(
+    kind: &str,
+    manifest: &std::path::Path,
+    index: usize,
+    errors: &[bimrails_gaeb::Diagnostic],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::collections::BTreeSet;
+    if kind != "lexical" {
+        return Ok(());
+    }
+    let report = manifest
+        .with_file_name("locations")
+        .join(format!("{index}.tsv"));
+    let mut expected = BTreeSet::<(usize, usize)>::new();
+    for row in fs::read_to_string(report)?.lines() {
+        let (line, column) = row.split_once('\t').ok_or("bad error position")?;
+        expected.insert((line.parse()?, column.parse()?));
+    }
+    let actual = errors
+        .iter()
+        .map(|e| (e.line, e.column))
+        .collect::<BTreeSet<_>>();
+    assert_ne!(expected, BTreeSet::new());
+    assert_eq!(actual, expected, "case {index}");
+    Ok(())
 }
 
 fn verify_locations(

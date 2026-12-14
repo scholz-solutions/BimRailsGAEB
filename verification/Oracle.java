@@ -1,5 +1,8 @@
 import java.io.*;
 import java.nio.file.*;
+import java.util.*;
+import java.util.regex.*;
+import javax.xml.transform.stream.StreamSource;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.dom.DOMSource;
@@ -39,6 +42,35 @@ class Oracle {
         }
     }
 
+    // The branch fixtures are compact single-line ASCII XML. Xerces reports
+    // the column after a closing tag. GAEB diagnostics point to its start tag.
+    static final Pattern MARKER = Pattern.compile("<[^/!?<>][^<>]*>!invalid!</[^>]+>");
+
+    static int lexical(Validator validator, Path source, Path report) throws Exception {
+        String xml = Files.readString(source);
+        if (!xml.chars().allMatch(c -> c >= 32 && c < 127) || xml.contains("<!DOCTYPE")) {
+            throw new IllegalArgumentException("Expected compact generated XML: " + source);
+        }
+        Map<Integer, Integer> columns = new TreeMap<>();
+        Matcher matcher = MARKER.matcher(xml);
+        while (matcher.find()) columns.put(matcher.end() + 1, matcher.start() + 1);
+        Set<Integer> errors = new TreeSet<>();
+        validator.setErrorHandler(new DefaultHandler() {
+            @Override public void error(SAXParseException e) throws SAXException {
+                if (e.getLineNumber() != 1) throw e;
+                errors.add(e.getColumnNumber());
+            }
+        });
+        validator.validate(new StreamSource(new StringReader(xml)));
+        if (errors.isEmpty() || !errors.equals(columns.keySet())) {
+            throw new IllegalStateException("Mutation locations differ from Xerces: " + source);
+        }
+        try (BufferedWriter output = Files.newBufferedWriter(report)) {
+            for (int end : errors) output.write("1\t" + columns.get(end) + "\n");
+        }
+        return errors.size();
+    }
+
     public static void main(String[] args) throws Exception {
         SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -60,6 +92,7 @@ class Oracle {
             @Override public void fatalError(SAXParseException e) throws SAXException { throw e; }
         });
         Path numbers = Files.createDirectories(Path.of(args[1]).resolveSibling("decimals"));
+        Path positions = Files.createDirectories(Path.of(args[1]).resolveSibling("locations"));
         int index = 0;
         Schema schema = null;
         String previous = "";
@@ -72,7 +105,13 @@ class Oracle {
             Validator validator = schema.newValidator();
             validator.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
             validator.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            Path data = numbers.resolve((index++) + ".tsv");
+            String filename = (index++) + ".tsv";
+            if ("lexical".equals(row[5])) {
+                int count = lexical(validator, Path.of(row[1]), positions.resolve(filename));
+                System.out.println("invalid\t" + count + " invalid values");
+                continue;
+            }
+            Path data = numbers.resolve(filename);
             try {
                 Document document = parser.parse(new File(row[1]));
                 Document original = (Document)document.cloneNode(true);

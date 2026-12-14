@@ -10,6 +10,7 @@ from pathlib import Path
 
 import bids
 import bimrails_gaeb as gaeb
+import lexical
 import prices
 from generate import generate
 from lxml import etree as ET
@@ -106,7 +107,8 @@ def check_identity(doc, path, version, phase, family, kind):
     if (
         kind in prices.EXPECTATIONS
         or kind in bids.EXPECTED
-        or kind in ("branch", "valid", "foreign", "date", "hint", "invalid-id")
+        or kind
+        in ("lexical", "branch", "valid", "foreign", "date", "hint", "invalid-id")
     ):
         assert not doc.diagnostics, (path, [d.message for d in doc.diagnostics])
         assert (doc.version, doc.phase, doc.family) == (
@@ -170,6 +172,7 @@ def check_decimals(doc, source):
 def check_python(rows, root):
     indices = iter(range(len(rows)))
     compared = 0
+    located = 0
     for xsd, group in groupby(rows, lambda row: row[0]):
         schema = gaeb.Schema(xsd)
         for _, path, version, phase, family, kind, valid in group:
@@ -184,10 +187,15 @@ def check_python(rows, root):
             assert all(e.line > 0 and e.column > 0 and e.code for e in errors), path
             check_locations(kind, data, errors, path)
             index = next(indices)
+            if kind == "lexical":
+                located += lexical.check(errors, root, index)
             prices.check(doc, kind, phase, root, index)
             if valid:
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
     bids.check(root)
+    if located == 0:
+        raise AssertionError("no individual datatype violations checked")
+    print(located, "datatype violations located independently by Xerces")
     if compared == 0:
         raise AssertionError("no XSD-typed decimal fields compared")
     print(f"{compared} decimal fields checked against Xerces and java.math.BigDecimal")

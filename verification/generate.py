@@ -6,6 +6,7 @@ from itertools import count, groupby
 from pathlib import Path
 
 import branches
+import lexical
 import reach
 import xmlschema
 from lxml import etree as ET
@@ -143,6 +144,7 @@ def build(job):
     result = []
     measurements = []
     entry = schema.elements["GAEB"]
+    rejected = {}
     plans = branches.plans(branches.paths(entry))
     for _, version, phase, ns, family in rows:
         try:
@@ -176,6 +178,9 @@ def build(job):
             dest.write_bytes(ET.tostring(doc))
             expanded.append(dest)
             result.append((path, dest, version, phase, family, "branch"))
+            invalid = out / f"{stem}-lexical-{number}.xml"
+            invalid.write_bytes(lexical.corrupt(schema, dest, rejected))
+            result.append((path, invalid, version, phase, family, "lexical"))
         counts = reach.measure(schema, out / f"{stem}-valid.xml", expanded)
         measurements.append((path.parent.name, version, phase, *counts))
     return result, measurements

@@ -172,3 +172,14 @@ location to point to the attribute.
 [Mutation results for 9f1f8c2](mutations-9f1f8c2.txt) list missed and
 uncompilable mutations for the 666-case corpus on that revision. The
 subsequent additions to the bid and parser suites are outside that measurement.
+
+## Multiple datatype violations
+
+Each branch document produces a second instance with invalid simple values.
+The generator replaces values only when the effective type rejects a fixed
+marker. It leaves Version and DP intact. Xerces collects all errors with a
+SAX error handler. Its end-tag positions must coincide exactly with the
+marked fields. For these compact ASCII instances, the oracle translates
+those columns to the corresponding opening tags. The two public APIs must
+each report precisely the same set of affected positions. Multiple violated
+facets at a single field count as one position in this measurement.
