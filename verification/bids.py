@@ -159,7 +159,11 @@ def references(root, rows):
     qty = {kind: path for _, path, *_, kind, _valid in rows if kind in Q_CASES}
     free, lump, one = qty["pair-QtyTBD"], qty["pair-LumpSumItem"], qty["pair-Qty"]
     keys = {kind: path for _, path, *_, kind, _valid in rows if kind in KEYS}
+    native = {
+        phase: path for _, path, _, phase, *_ in rows if path.parent.name == "sortsys"
+    }
     pairs = [
+        (native["83"], native["84"], []),
         (keys["key-83"], keys["key-84"], []),
         (keys["key-83"], keys["key-changed"], ["bid.key"]),
         (keys["key-83"], sources["72"], ["bid.key"]),

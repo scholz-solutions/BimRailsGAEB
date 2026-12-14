@@ -31,4 +31,4 @@ cargo mutants -p bimrails-gaeb --profile release --jobs 3 \
   --output ../gaeb-data --cargo-test-arg=--test=corpus -- -- --ignored
 ```
 
-[Results for 9f1f8c2](mutations-9f1f8c2.txt) cover the earlier 666 cases.
+[Results for 92947b1](mutations-92947b1.txt) cover 1,907 cases.

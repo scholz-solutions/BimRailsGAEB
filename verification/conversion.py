@@ -1,5 +1,6 @@
 """Cross-version references from Xerces-validated GAEB witnesses."""
 
+import re
 from collections import Counter
 from itertools import groupby, permutations
 from pathlib import Path
@@ -10,6 +11,8 @@ from lxml import etree as ET
 
 SPACE = b' xml:space="default"'
 PROJECT = b"<PrjID>12345678901234567890123456789012</PrjID>"
+LABEL = re.compile(rb"<(LblUPComp[1-6])([/>])")
+UNKNOWN = b' Type="Unknown"'
 
 
 class Header(NamedTuple):
@@ -90,6 +93,27 @@ def unsupported(targets, stage):
             )
 
 
+def labels(targets, stage):
+    # 3.1 tgBoQInfo has plain labels. From 3.2 tgLblUpComp requires
+    # tgUpCompType, with "Unknown" for unclassified components.
+    base, schema, path = targets["3.1", "83"]
+
+    def sample(attribute):
+        parts = b"<NoUPComps>6</NoUPComps>" + b"".join(
+            b"<LblUPComp%d%s>Part &amp; %d</LblUPComp%d>" % (i, attribute, i, i)
+            for i in range(1, 7)
+        )
+        return path.read_bytes().replace(b"</BoQInfo>", parts + b"</BoQInfo>", 1)
+
+    raw = sample(b"")
+    source = stage(schema, raw, True)
+    for version in ("3.2", "3.3", "3.4"):
+        target, schema, _ = targets[version, "83"]
+        reference = stage(schema, rebase(raw, base, target), False)
+        stage(schema, rebase(sample(UNKNOWN), base, target), True)
+        yield source, base, "83", target, reference, "labels"
+
+
 def candidates(rows, targets, stage):
     versions = {v for v, _ in targets}
     for _, path, version, phase, _, kind, valid in rows:
@@ -115,6 +139,7 @@ def candidates(rows, targets, stage):
                 "required" if required else mode,
             )
     yield from unsupported(targets, stage)
+    yield from labels(targets, stage)
 
 
 def classify(result, valid_source):
@@ -245,7 +270,7 @@ def check_schemas(root):
             assert all(e.line and e.column and e.code for e in errors), path
 
 
-def retained(raw, projected, result, context):
+def retained(raw, projected, result, context, upgrade):
     expected = bytearray(projected)
     source = bytearray(raw)
     end = len(raw)
@@ -260,8 +285,28 @@ def retained(raw, projected, result, context):
         del expected[i + shift : j + shift]
         del source[i:j]
         end = i
+    if upgrade:
+        expected = LABEL.sub(rb'<\1 Type="Unknown"\2', expected)
+        source = LABEL.sub(rb'<\1 Type="Unknown"\2', source)
     assert result.document.to_bytes() == expected, context
     return bytes(source)
+
+
+def check_report(result, mode, context):
+    if mode in {"preserve", "labels"}:
+        assert not result.losses and not result.open, context
+    elif mode == "required":
+        assert not result.losses and any(
+            "BoQ" in d.message and d.line and d.column for d in result.open
+        ), context
+    elif mode == "forbidden":
+        assert result.losses, context
+    elif mode != "project":
+        path = "/GAEB/@xml:space" if mode.encode() == SPACE else "/GAEB/PrjInfo/PrjID"
+        assert [(loss.path, loss.original) for loss in result.losses] == [
+            (path, mode.encode())
+        ], context
+        assert not result.open, context
 
 
 def check_case(verdict, source, version, phase, release, target, reference, mode):
@@ -283,25 +328,27 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
     assert (not result.open) == valid, context
     assert all(d.line and d.column and d.code for d in result.open), context
     assert (output.version, output.phase) == (target, phase), context
-    if mode == "preserve":
-        assert not result.losses and not result.open, context
-    elif mode == "required":
-        assert not result.losses and any(
-            "BoQ" in d.message and d.line and d.column for d in result.open
-        ), context
-    elif mode == "forbidden":
-        assert result.losses, context
-    elif mode != "project":
-        path = "/GAEB/@xml:space" if mode.encode() == SPACE else "/GAEB/PrjInfo/PrjID"
-        assert [(loss.path, loss.original) for loss in result.losses] == [
-            (path, mode.encode())
-        ], context
-        assert not result.open, context
-    kept = retained(raw, Path(reference).read_bytes(), result, context)
+    check_report(result, mode, context)
+    upgrade = version == "3.1" and phase != "84"
+    kept = retained(raw, Path(reference).read_bytes(), result, context, upgrade)
     back = output.convert_release(version, release)
-    if mode not in {"project", "forbidden"}:
+    if upgrade:
+        expected = [
+            (f"/GAEB/Award/BoQ/BoQInfo/{name.decode()}/@Type", UNKNOWN)
+            for name, _ in LABEL.findall(raw)
+        ]
+        actual = [
+            (loss.path, loss.original)
+            for loss in back.losses
+            if "/LblUPComp" in loss.path
+        ]
+        assert actual == expected, context
+    if mode == "labels":
+        assert len(back.losses) == 6 and not back.open, context
+        assert back.document.to_bytes() == raw, context
+    elif mode not in {"project", "forbidden"}:
         assert not back.losses, context
-    retained(output.to_bytes(), kept, back, context)
+    retained(output.to_bytes(), kept, back, context, target == "3.1" and phase != "84")
 
 
 def check(root):
@@ -315,7 +362,7 @@ def check(root):
         counts[fields[-1] if fields[-1].isalpha() else "loss"] += 1
     assert all(
         counts[mode]
-        for mode in ("preserve", "forbidden", "loss", "missing", "required")
+        for mode in ("preserve", "forbidden", "loss", "missing", "required", "labels")
     )
     check_schemas(root)
     print("Version conversions", counts)

@@ -1,7 +1,9 @@
 use bimrails_gaeb::{Conversion, Document, Schema};
+use regex::bytes::Regex;
 use std::{collections::HashMap, error::Error, fs, path::Path};
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
+    let labels = Regex::new(r"<(LblUPComp[1-6])([/>])")?;
     let cases = fs::read_to_string(root.join("conversions.tsv"))?;
     assert_ne!(cases, "");
     let folder = root.join("conversion/audit");
@@ -52,14 +54,32 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             "{line}"
         );
         report(&forward, mode, line);
-        let kept = retained(&raw, &fs::read(reference)?, &forward, line);
+        let upgrade = (version == "3.1" && phase != "84").then_some(&labels);
+        let kept = retained(&raw, &fs::read(reference)?, &forward, line, upgrade);
         let back = output.convert_release(version, release)?;
-        if !matches!(mode, "project" | "forbidden") {
-            assert!(back.losses.is_empty(), "{line}");
-        }
-        retained(output.as_bytes(), &kept, &back, line);
+        check_return(&raw, &back, mode, upgrade, line);
+        retained(
+            output.as_bytes(),
+            &kept,
+            &back,
+            line,
+            (target == "3.1" && phase != "84").then_some(&labels),
+        );
     }
     check_schemas(root)
+}
+
+fn check_return(raw: &[u8], back: &Conversion, mode: &str, upgrade: Option<&Regex>, line: &str) {
+    if let Some(pattern) = upgrade {
+        check_labels(pattern, raw, back, line);
+    }
+    if mode == "labels" {
+        assert_eq!(back.losses.len(), 6, "{line}");
+        assert!(back.open.is_empty(), "{line}");
+        assert!(back.document.as_bytes() == raw, "{line}");
+    } else if !matches!(mode, "project" | "forbidden") {
+        assert!(back.losses.is_empty(), "{line}");
+    }
 }
 
 fn check_schemas(root: &Path) -> Result<(), Box<dyn Error>> {
@@ -96,7 +116,7 @@ fn check_schemas(root: &Path) -> Result<(), Box<dyn Error>> {
 
 fn report(result: &Conversion, mode: &str, context: &str) {
     match mode {
-        "preserve" | "required" => {
+        "preserve" | "required" | "labels" => {
             assert!(result.losses.is_empty(), "{context}");
             if mode == "required" {
                 assert!(
@@ -126,7 +146,31 @@ fn report(result: &Conversion, mode: &str, context: &str) {
     }
 }
 
-fn retained(raw: &[u8], projected: &[u8], result: &Conversion, context: &str) -> Vec<u8> {
+fn check_labels(labels: &Regex, raw: &[u8], back: &Conversion, context: &str) {
+    let expected = labels.captures_iter(raw).map(|label| {
+        format!(
+            "/GAEB/Award/BoQ/BoQInfo/{}/@Type",
+            String::from_utf8_lossy(&label[1])
+        )
+    });
+    let actual = back
+        .losses
+        .iter()
+        .filter(|loss| loss.path.contains("/LblUPComp"))
+        .map(|loss| {
+            assert_eq!(loss.original, br#" Type="Unknown""#, "{context}");
+            loss.path.as_str()
+        });
+    assert!(actual.eq(expected), "{context}");
+}
+
+fn retained(
+    raw: &[u8],
+    projected: &[u8],
+    result: &Conversion,
+    context: &str,
+    upgrade: Option<&Regex>,
+) -> Vec<u8> {
     let mut source = Vec::with_capacity(raw.len());
     let mut expected = Vec::with_capacity(projected.len());
     let (mut original, mut target) = (0, 0);
@@ -152,6 +196,15 @@ fn retained(raw: &[u8], projected: &[u8], result: &Conversion, context: &str) ->
     }
     source.extend_from_slice(&raw[original..]);
     expected.extend_from_slice(&projected[target..]);
+    if let Some(labels) = upgrade {
+        let enrich = |data: &[u8]| {
+            labels
+                .replace_all(data, &br#"<$1 Type="Unknown"$2"#[..])
+                .into_owned()
+        };
+        expected = enrich(&expected);
+        source = enrich(&source);
+    }
     assert!(result.document.as_bytes() == expected, "{context}");
     source
 }

@@ -91,13 +91,14 @@ impl Document {
         let mut plan = Plan {
             doc: self,
             target,
+            additions: vec![],
             losses: vec![],
             open: vec![],
         };
         plan.project(root, source);
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
-        let mut edits = Vec::new();
+        let mut edits = plan.additions;
         rewrite::namespaces(
             self,
             profile.namespace,
@@ -122,6 +123,7 @@ impl Document {
 struct Plan<'a> {
     doc: &'a Document,
     target: Edition,
+    additions: Vec<Edit>,
     losses: Vec<Loss>,
     open: Vec<Diagnostic>,
 }
@@ -176,13 +178,33 @@ impl Plan<'_> {
         }
     }
 
-    fn required(&mut self, node: Node<'_, '_>, to: Shape, retained: &[&str]) {
+    fn required(&mut self, node: Node<'_, '_>, from: Shape, to: Shape, retained: &[&str]) {
         for name in to.required() {
             let found = match name.strip_prefix('@') {
                 Some(attribute) => node.has_attribute(attribute),
                 None => name.split('|').any(|n| retained.contains(&n)),
             };
-            if !found {
+            if !found
+                && name == "@Type"
+                && from.child(name).is_none()
+                && matches!(
+                    node.tag_name().name().strip_prefix("LblUPComp"),
+                    Some("1" | "2" | "3" | "4" | "5" | "6")
+                )
+            {
+                // GAEB 3.2–3.4 tgLblUpComp/tgUpCompType: a legacy
+                // component label carries no classification.
+                let range = node.range();
+                let start = range.start
+                    + self.doc.as_bytes()[range]
+                        .iter()
+                        .position(|&b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'))
+                        .unwrap_or_default();
+                self.additions.push(Edit {
+                    range: start..start,
+                    value: r#" Type="Unknown""#,
+                });
+            } else if !found {
                 self.open.push(self.doc.at(
                     node.range().start,
                     "gaeb.required",
@@ -260,7 +282,7 @@ impl Plan<'_> {
                     self.omit(path(child), child.range());
                 }
             }
-            self.required(node, to, &retained);
+            self.required(node, from, to, &retained);
         }
     }
 }
