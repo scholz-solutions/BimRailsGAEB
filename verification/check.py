@@ -22,6 +22,7 @@ import orders
 import prices
 import renumber
 import scaling
+import sequences
 import tender
 import threads
 import tree_edits
@@ -206,6 +207,7 @@ def check_python(rows, root):
     tender.check(root)
     renumber.check(root)
     tree_edits.check(root)
+    sequences.check(root)
     handles.check(root)
     threads.check(rows)
     if located == 0:
@@ -254,6 +256,7 @@ def run(root):
     tender.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
+    sequences.run(root, verdicts)
     check_python(rows, root)
     subprocess.run(
         [
