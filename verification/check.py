@@ -11,6 +11,7 @@ from pathlib import Path
 import allocations
 import bids
 import bimrails_gaeb as gaeb
+import bvbs_offer
 import conversion
 import costs
 import differences
@@ -217,6 +218,7 @@ def check_python(rows, root):
     conversion.check(root)
     tender.check(root)
     preparation.check(root)
+    bvbs_offer.check(root)
     renumber.check(root)
     tree_edits.check(root)
     sequences.check(root)
@@ -238,7 +240,6 @@ def prepare(root):
     cases = sorted(
         [
             *samples,
-            *other_edition(samples, root / "files"),
             *reference_exports(root),
             *generate(root),
             *prices.variants(samples, root),
@@ -259,7 +260,7 @@ def prepare(root):
     )
     cases = sorted([*cases, *lump.variants(cases, root)])
     cases = sorted([*cases, *numbering.variants(cases, root)])
-    rows = oracle(root, cases)
+    rows = oracle(root, sorted([*cases, *other_edition(samples, root / "files")]))
     prices.references(root, rows)
     bids.references(root, rows)
     orders.references(root, rows)
@@ -275,6 +276,7 @@ def run(root):
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
+    bvbs_offer.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     sequences.run(root, verdicts)

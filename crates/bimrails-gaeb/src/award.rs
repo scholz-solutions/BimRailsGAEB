@@ -101,7 +101,7 @@ pub(crate) struct Issue {
 
 const STRUCTURE: &str = "GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19";
 const COMMENTS: &str = "GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13";
-const COMPLEMENTS: &str = "GAEB 3.2 §4.6.15, 3.3/3.4 §4.6.16";
+const COMPLEMENTS: &str = "GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16";
 const QUANTITY: &str = "GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84";
 
 impl Issue {
@@ -114,7 +114,7 @@ impl Issue {
     }
 }
 
-fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut Vec<Issue>) {
+fn check_position(request: &Position, bid: &Position, errors: &mut Vec<Issue>) {
     if request.markup.is_some() != bid.markup.is_some() {
         errors.push(Issue::new(
             bid.item.offset,
@@ -145,7 +145,7 @@ fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut
             QUANTITY,
         ));
     }
-    if labels && (!request.complements.is_empty() || !bid.complements.is_empty()) {
+    if !request.complements.is_empty() || !bid.complements.is_empty() {
         let mut expected: HashSet<_> = request.complements.iter().map(|(label, _)| label).collect();
         for (label, offset) in &bid.complements {
             if !expected.remove(label) {
@@ -170,7 +170,7 @@ fn check_position(request: &Position, bid: &Position, labels: bool, errors: &mut
     }
 }
 
-pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue> {
+pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
     let mut errors = Vec::new();
     if request.key != bid.key {
         errors.push(Issue::new(
@@ -219,20 +219,15 @@ pub(crate) fn check_bid(request: &Award, bid: &Award, labels: bool) -> Vec<Issue
     }
     if request.layout.keys == bid.layout.keys {
         for &i in request.layout.details.union(&bid.layout.details) {
-            check_position(
-                &request.positions[i],
-                &bid.positions[i],
-                labels,
-                &mut errors,
-            );
+            check_position(&request.positions[i], &bid.positions[i], &mut errors);
         }
     } else {
-        check_unmatched(request, bid, labels, &mut errors);
+        check_unmatched(request, bid, &mut errors);
     }
     errors
 }
 
-fn check_unmatched(request: &Award, bid: &Award, labels: bool, errors: &mut Vec<Issue>) {
+fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
     let mut remaining: HashMap<_, _> = request
         .positions
         .iter()
@@ -259,7 +254,7 @@ fn check_unmatched(request: &Award, bid: &Award, labels: bool, errors: &mut Vec<
             ));
         }
         last = Some(index);
-        check_position(original, reply, labels, errors);
+        check_position(original, reply, errors);
     }
     for item in &request.positions {
         if remaining.contains_key(&item.number) {

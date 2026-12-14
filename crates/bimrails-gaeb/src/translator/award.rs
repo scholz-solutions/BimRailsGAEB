@@ -263,10 +263,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
 }
 
 fn issues(request: &Award, response: &Award, doc: &Document) -> Vec<Diagnostic> {
-    let labels = doc
-        .profile()
-        .is_some_and(|p| matches!(p.version, "3.2" | "3.3" | "3.4"));
-    award::check_bid(request, response, labels)
+    award::check_bid(request, response)
         .into_iter()
         .map(|issue| doc.at(issue.offset, issue.code, issue.message))
         .collect()

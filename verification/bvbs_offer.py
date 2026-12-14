@@ -1,0 +1,146 @@
+"""BVBS Bauausführung 3.3, 04.04.2024, nos. 1.9–1.16, 1.22 and 2.3–2.7."""
+
+from decimal import Decimal
+from pathlib import Path
+
+import bimrails_gaeb as gaeb
+from bids import category, check_table
+from foreign import entry
+from preparation import ADDRESS
+from profiles import entries
+from tender import DATE, PROGRAM, name, xml
+
+FIELDS = {"UP", "IT", "ITMarkup", "Markup", "Total"}
+PAIRS = [("3.1", "91", "92"), ("3.2", "71", "72"), ("3.3", "52", "53")]
+
+
+def positions(doc):
+    return {
+        (*category(e), e.get("RNoPart"), e.get("RNoIndex")): e
+        for e in doc.findall(".//{*}Itemlist/*")
+        if name(e) in {"Item", "MarkupItem"}
+    }
+
+
+def labels(item):
+    return {
+        t.attrib["MarkLbl"]: "".join(t.find("{*}ComplBody").itertext()).strip()
+        for t in item.findall(".//{*}TextComplement[@Kind='Bidder']")
+    }
+
+
+def amounts(doc):
+    for n in doc.iter():
+        if isinstance(n.tag, str) and name(n) in FIELDS:
+            yield name(n), Decimal(n.text)
+
+
+def inputs(source, reply):
+    request, published = positions(source), positions(reply)
+    assert request.keys() == published.keys() and len(request) == 28
+    address = [reply.findtext(".//{*}CTR/{*}Address/{*}" + k, "") for k in ADDRESS]
+    yield "bidder", *address
+    for oz, item in request.items():
+        ref = published[oz]
+        field = "UP" if name(item) == "Item" else "Markup"
+        yield field, item.attrib["ID"], ref.findtext("{*}" + field)
+        # The June 2021 X84 also answers 62/63, no longer asked in April 2024.
+        for label in labels(item):
+            yield "text", item.attrib["ID"], label, labels(ref)[label]
+    # BVBS 1.11, offer p.4: only UP. The sample writes a zero contribution.
+    alt = published["001", "002", "0050", None]
+    assert Decimal(alt.findtext("{*}IT")) == 0
+    alt.remove(alt.find("{*}IT"))
+    for key, value in amounts(reply):
+        yield "amount", key, str(value)
+
+
+def prepare(source, reply):
+    raw = source.read_bytes()
+    invitation = xml(raw)
+    rows = list(inputs(invitation, xml(reply.read_bytes())))
+    doc = gaeb.Document(raw)
+    options = {
+        "bidder": gaeb.Bidder(*rows[0][1:]),
+        "prices": {r[1]: Decimal(r[2]) for r in rows if r[0] == "UP"},
+        "markups": {r[1]: Decimal(r[2]) for r in rows if r[0] == "Markup"},
+    }
+    texts = {(r[1], r[2]): r[3] for r in rows if r[0] == "text"}
+    assert len(texts) == (2 if doc.version == "3.3" else 4)
+    pending = doc.prepare_bid(DATE, PROGRAM, **options)
+    assert [e.code for e in pending.open] == ["phase.complement"] * len(texts)
+    missing = doc.check_bid(pending.document)
+    assert [e.code for e in missing] == ["bid.complement-missing"] * len(texts)
+    done = doc.prepare_bid(DATE, PROGRAM, **options, complements=texts)
+    assert not done.open and not doc.check_bid(done.document)
+    assert doc.to_bytes() == raw
+    verify(invitation, xml(done.document.to_bytes()), rows, texts)
+    return [("open", pending.document), ("full", done.document)], rows
+
+
+def verify(source, result, rows, texts):
+    assert result.findtext("{*}GAEBInfo/{*}ProgSystem") == PROGRAM
+    assert result.findtext("{*}Award/{*}AwardInfo/{*}Cur") == "EUR"
+    assert list(amounts(result)) == [
+        (r[1], Decimal(r[2])) for r in rows if r[0] == "amount"
+    ]
+    nodes = ".//*[@RNoPart]"
+    assert [n.attrib for n in source.findall(nodes)] == [
+        n.attrib for n in result.findall(nodes)
+    ]
+    assert {
+        (n.attrib["ID"], k): v
+        for n in positions(result).values()
+        for k, v in labels(n).items()
+    } == texts
+    assert len(result.findall(".//{*}TextComplement")) == len(texts)
+
+
+def run(root, rows, verdicts):
+    out = root / "bvbs-offer"
+    out.mkdir(exist_ok=True)
+    files = {p.parent.name: p for _, p, *_, kind, _ in rows if kind == "foreign"}
+    catalog = list(entries(root / "files"))
+    manifest = out / "probe.tsv"
+    with (
+        manifest.open("w", encoding="utf-8") as probe,
+        (out / "cases.tsv").open("w", encoding="utf-8") as cases,
+    ):
+        for version, a, b in PAIRS:
+            source, reply = files[a], files[b]
+            x, y = (entry(catalog, a, version, phase)[0] for phase in ("83", "84"))
+            print(x, source, version, "83", "Award", "bvbs", sep="\t", file=probe)
+            print(y, reply, version, "84", "Award", "bvbs", sep="\t", file=probe)
+            results, expected = prepare(source, reply)
+            with (out / f"{a}.tsv").open("w", encoding="utf-8") as stream:
+                for row in expected:
+                    print(*row, sep="\t", file=stream)
+            for suffix, doc in results:
+                path = out / f"{a}-{suffix}.X84"
+                path.write_bytes(doc.to_bytes())
+                print(y, path, version, "84", "Award", "bvbs", sep="\t", file=probe)
+            print(a, source, reply, version, y, sep="\t", file=cases)
+    answers = verdicts(root, manifest)
+    assert answers == ["valid"] * 12, answers
+
+
+def check(root):
+    out = root / "bvbs-offer"
+    cases = (out / "cases.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(cases) == 3
+    for row in cases:
+        a, source, reply, version, xsd = row.split("\t")
+        source, reply = Path(source), Path(reply)
+        results, _ = prepare(source, reply)
+        schema = gaeb.Schema(Path(xsd))
+        for suffix, doc in results:
+            assert (doc.version, doc.phase) == (version, "84")
+            assert doc.to_bytes() == (out / f"{a}-{suffix}.X84").read_bytes()
+            assert not schema.validate(doc)
+        other = reply if a == "91" else root / "ava" / f"{a}-0.X84"
+        req = gaeb.Document(source.read_bytes())
+        offers = req.compare_bids(
+            [dict(results)["full"], gaeb.Document(other.read_bytes())]
+        )
+        check_table(offers, root / "ava" / f"{a}-0.tsv", 0)
+    print("3 BVBS offers checked against published X84 and gaebboss-core")

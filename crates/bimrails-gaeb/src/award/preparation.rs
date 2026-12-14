@@ -27,6 +27,8 @@ pub struct BidData {
     pub quantities: BTreeMap<String, Decimal>,
     /// Surcharge percentages for markup items.
     pub markups: BTreeMap<String, Decimal>,
+    /// Plain bidder text keyed by (item ID, requested `MarkLbl`).
+    pub complements: BTreeMap<(String, String), String>,
 }
 
 pub(crate) struct Line {
@@ -34,6 +36,7 @@ pub(crate) struct Line {
     pub base: Option<BigDecimal>,
     pub free: bool,
     pub unit_only: bool,
+    pub texts: Vec<(String, String)>,
 }
 
 #[derive(Default)]
@@ -72,6 +75,7 @@ impl Plan {
         basis: &mut Basis,
         id: &str,
         data: &BidData,
+        pending: &mut BTreeMap<(String, String), String>,
     ) -> Result<(), Issue> {
         let input = terms(position, id, data)?;
         let percentage = data.markups.get(id);
@@ -112,14 +116,7 @@ impl Plan {
             self.open
                 .push(Issue::new(offset, "phase.price", "missing unit price", BID));
         }
-        for (_, at) in &position.complements {
-            self.open.push(Issue::new(
-                *at,
-                "phase.complement",
-                "missing bidder text",
-                super::COMPLEMENTS,
-            ));
-        }
+        let texts = self.complements(position, id, pending);
         // GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17. Only complete
         // subtrees may carry totals. A missing price never implies a zero price.
         let path = &position.number.categories;
@@ -137,13 +134,40 @@ impl Plan {
                 base,
                 free,
                 unit_only: position.unit_only,
+                texts,
             },
         );
         Ok(())
     }
 
+    fn complements(
+        &mut self,
+        position: &Position,
+        id: &str,
+        pending: &mut BTreeMap<(String, String), String>,
+    ) -> Vec<(String, String)> {
+        let mut texts = Vec::new();
+        for (label, at) in &position.complements {
+            if let Some(text) = pending
+                .remove(&(id.into(), label.clone()))
+                .filter(|v| !v.trim().is_empty())
+            {
+                texts.push((label.clone(), text));
+            } else {
+                self.open.push(Issue::new(
+                    *at,
+                    "phase.complement",
+                    &format!("missing bidder text {label}"),
+                    super::COMPLEMENTS,
+                ));
+            }
+        }
+        texts
+    }
+
     pub fn prepare(award: &Award, data: &BidData) -> Result<Self, Issue> {
         let mut plan = Self::default();
+        let mut pending = data.complements.clone();
         let mut groups = HashMap::new();
         let mut ids = HashSet::new();
         for position in &award.positions {
@@ -161,7 +185,7 @@ impl Plan {
                     )
                 })?;
             let basis = groups.entry(&position.number.categories).or_default();
-            plan.line(position, basis, id, data)?;
+            plan.line(position, basis, id, data, &mut pending)?;
         }
         for id in data
             .prices
@@ -177,6 +201,14 @@ impl Plan {
                     BID,
                 ));
             }
+        }
+        if let Some(((id, label), _)) = pending.first_key_value() {
+            return Err(Issue::new(
+                award.offset,
+                "phase.complement",
+                &format!("unexpected bidder text {id}/{label}"),
+                super::COMPLEMENTS,
+            ));
         }
         Ok(plan)
     }

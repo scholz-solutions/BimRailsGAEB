@@ -1,6 +1,8 @@
 //! Public API checks driven by the independently validated manifest.
 #[path = "corpus/bids.rs"]
 mod bids;
+#[path = "corpus/bvbs_offer.rs"]
+mod bvbs_offer;
 #[path = "corpus/conversion.rs"]
 mod conversion;
 #[path = "corpus/differences.rs"]
@@ -116,6 +118,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     relations::check(root)?;
     tender::check(root)?;
     preparation::check(root)?;
+    bvbs_offer::check(root)?;
     Ok(())
 }
 

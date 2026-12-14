@@ -110,7 +110,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None))]
+    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None,complements=None))]
     fn prepare_bid(
         &self,
         py: Python<'_>,
@@ -120,6 +120,7 @@ impl Document {
         prices: Option<&Bound<'_, PyDict>>,
         quantities: Option<&Bound<'_, PyDict>>,
         markups: Option<&Bound<'_, PyDict>>,
+        complements: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let bid = gaeb::BidData {
@@ -127,6 +128,10 @@ impl Document {
             prices: pricing::amounts(&decimal, prices)?,
             quantities: pricing::amounts(&decimal, quantities)?,
             markups: pricing::amounts(&decimal, markups)?,
+            complements: complements
+                .map(|c| c.extract())
+                .transpose()?
+                .unwrap_or_default(),
         };
         let issue = gaeb::IssueData {
             date,

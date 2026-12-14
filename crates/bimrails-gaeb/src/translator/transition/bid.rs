@@ -4,6 +4,7 @@ use crate::{
     award::{Issue, preparation::Plan},
     translator::{award::categories, error},
 };
+use quick_xml::escape::escape;
 use std::fmt::Write;
 
 pub(super) struct Response<'a> {
@@ -87,6 +88,19 @@ impl<'a> Writer<'a> {
             && let Some(amount) = &offer.contribution
         {
             super::field(&mut self.xml, "IT", &amount.to_plain_string());
+        }
+        if !line.texts.is_empty() {
+            self.xml.push_str("<Description><CompleteText><DetailTxt>");
+            for (label, text) in &line.texts {
+                let _ = write!(
+                    self.xml,
+                    r#"<TextComplement MarkLbl="{}" Kind="Bidder"><ComplBody><span>{}</span></ComplBody></TextComplement>"#,
+                    escape(label),
+                    escape(text)
+                );
+            }
+            self.xml
+                .push_str("</DetailTxt></CompleteText></Description>");
         }
         Ok(())
     }
