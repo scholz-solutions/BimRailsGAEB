@@ -21,7 +21,6 @@ def corrupt(schema, source, rejected):
             targets.append(node)
         return False
 
-    # Resolve each local declaration on the original, then mutate its text.
     for error in schema.iter_errors(doc, validation_hook=visit, use_defaults=False):
         raise ValueError(f"{source}: cannot traverse valid sample: {error.reason}")
     if not targets:

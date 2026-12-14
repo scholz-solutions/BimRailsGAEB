@@ -14,7 +14,6 @@ import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 
-// Use the JDK's XSD 1.0 implementation, independent of both Rust and the generator.
 class Oracle {
     // Use the effective declaration after validation. xs:integer derives
     // from xs:decimal too, but hierarchy lengths are not GAEB decimals.

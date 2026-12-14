@@ -51,8 +51,6 @@ def observe(schema, documents):
         return False
 
     for document in documents:
-        # Only collect declaration identities from this traversal. Xerces
-        # independently judges every document, including the branch suite.
         for _ in schema.iter_errors(
             document, validation_hook=visit, use_defaults=False
         ):
@@ -73,8 +71,6 @@ def measure(schema, minimal, expanded):
     observed = {d.type for d in after}
     if not direct <= observed:
         raise ValueError(f"{minimal.name}: unvisited types {direct - observed}")
-    # Report named definitions from the whole library separately. The same
-    # library includes types used only by other profiles.
     unused = sorted(t.local_name for t in set(schema.types.values()) - bases(observed))
     return (
         len(expanded),

@@ -95,7 +95,6 @@ def references(root, rows):
         tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
         with (folder / f"{index}.tsv").open("w", encoding="utf-8") as out:
             for item in tree.findall(".//{*}Itemlist/{*}Item"):
-                # IT comes directly from the publisher. No recomputation here.
                 value = item.findtext("{*}IT")
                 if value is None:
                     raise ValueError(f"No IT in {doc} on {item.get('ID')}")
