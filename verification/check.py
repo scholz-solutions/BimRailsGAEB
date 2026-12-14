@@ -16,49 +16,13 @@ import numbering
 import prices
 import scaling
 import threads
+from foreign import foreign
 from generate import generate
 from lxml import etree as ET
-from profiles import entries
 from robustness import UNPARSABLE
 
 
-def entry(catalog, source, version, phase):
-    candidates = [row for row in catalog if row[1:3] == (version, phase)]
-    if version == "3.1":
-        old = source == "42"
-        archive = ("40" if old else "33") if phase == "84" else ("39" if old else "32")
-        candidates = [row for row in candidates if row[0].parent.name == archive]
-    elif phase == "31" and version == "3.3":
-        candidates = [row for row in candidates if row[0].parent.name == "20"]
-    ((schema, _, _, _, family),) = candidates
-    return schema, family
-
-
-def foreign(files):
-    catalog = list(entries(files))
-    versions = {
-        **dict.fromkeys(["34", "42", "86", "87", "88", "91", "92"], "3.1"),
-        **dict.fromkeys(
-            ["28", "66", "67", "68", "71", "72", "76", "77", "82", "83"], "3.2"
-        ),
-        **dict.fromkeys(["47", "48", "49", "52", "53", "57", "58", "62", "63"], "3.3"),
-    }
-    for doc in sorted(files.glob("*/*")):
-        ext = doc.suffix.upper()
-        if doc.name.startswith("._") or not ext.startswith(".X") or ext == ".XSD":
-            continue
-        source = doc.parent.name
-        version = versions[source]
-        phase = ext[2:]
-        schema, family = entry(catalog, source, version, phase)
-        yield schema, doc, version, phase, family, "foreign"
-
-
-def oracle(root, cases):
-    manifest = root / "cases.tsv"
-    with manifest.open("w", encoding="utf-8") as stream:
-        for row in cases:
-            print(*row, sep="\t", file=stream)
+def verdicts(root, manifest):
     result = subprocess.run(
         [
             "java",
@@ -71,8 +35,16 @@ def oracle(root, cases):
         stdout=subprocess.PIPE,
         text=True,
     )
+    return result.stdout.splitlines()
+
+
+def oracle(root, cases):
+    manifest = root / "cases.tsv"
+    with manifest.open("w", encoding="utf-8") as stream:
+        for row in cases:
+            print(*row, sep="\t", file=stream)
     rows = []
-    for case, verdict in zip(cases, result.stdout.splitlines(), strict=True):
+    for case, verdict in zip(cases, verdicts(root, manifest), strict=True):
         kind = case[-1]
         valid = verdict == "valid"
         if (

@@ -1,0 +1,40 @@
+"""Expected profiles from the publisher's archives and file names."""
+
+from profiles import entries
+
+
+def entry(catalog, source, version, phase):
+    candidates = [row for row in catalog if row[1:3] == (version, phase)]
+    if version == "3.1":
+        old = source == "42"
+        archive = ("40" if old else "33") if phase == "84" else ("39" if old else "32")
+        candidates = [row for row in candidates if row[0].parent.name == archive]
+    elif phase == "31" and version == "3.3":
+        candidates = [row for row in candidates if row[0].parent.name == "20"]
+    ((schema, _, _, _, family),) = candidates
+    return schema, family
+
+
+def foreign(files):
+    catalog = list(entries(files))
+    versions = {
+        **dict.fromkeys(["34", "42", "86", "87", "88", "91", "92"], "3.1"),
+        **dict.fromkeys(
+            ["28", "66", "67", "68", "71", "72", "76", "77", "82", "83"], "3.2"
+        ),
+        **dict.fromkeys(["47", "48", "49", "52", "53", "57", "58", "62", "63"], "3.3"),
+        # Both carport/MultiModel.xml manifests specify formatVersion="3.1".
+        "billie-carport": "3.1",
+        "dangl-avacloud": "3.2",
+        "dangl-opencde": "3.2",
+    }
+    for doc in sorted(files.glob("*/*")):
+        if doc.name.startswith("._") or not doc.match("*.[Xx][0-9][0-9]*"):
+            continue
+        source = doc.parent.name
+        version = versions[source]
+        phase = doc.suffix[2:]
+        schema, family = entry(catalog, source, version, phase)
+        # OpenCDE's .x86 declares DP 86 in a DA80 namespace.
+        kind = "namespace" if source == "dangl-opencde" else "foreign"
+        yield schema, doc, version, phase, family, kind

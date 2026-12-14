@@ -68,5 +68,12 @@
 88.zip	de2c2ca3decf143194fcee6f6cb8953179fc794cc2b01d62ea0d43951b2742b9	https://bvbs.de/wp-content/uploads/2018/04/2008-001.X86.zip
 91.zip	1c45409f2b8f70c82fe219a982cb2f2146725ab0aef2bb05d0fb9c49af38e6e6	https://bvbs.de/wp-content/uploads/2018/04/Pruefdatei-GAEB-DA-XML-Schnittstelle-3.1-Bauausfuehrung-V-01-07-2010.zip
 92.zip	99007dc12091ed6971c05e9b181cd448622ad3ce61ed6a8404163f3f453240fb	https://bvbs.de/wp-content/uploads/2018/04/Pruefdatei-GAEB-DA-XML-3.1-Bauausfuehrung-V-01-07-2010.zip
+billie-carport.LICENSE	db296f2f7f35bca3a174efb0eb392b3b17bd94b341851429a3dff411b1c2fc73	https://raw.githubusercontent.com/hlg/billie/1882e9d563f919cc54ec798c3a641cbf6e47a03f/LICENSE.md
+billie-carport.X81	f1744df5de9b69e20a87da004316bef81a67ac3b5089275d0bbeeada0e1cbad2	https://raw.githubusercontent.com/hlg/billie/1882e9d563f919cc54ec798c3a641cbf6e47a03f/vis.configurations/test/resources/carport/BoQ/gaebxml/LV_1.X81
+billie-carport.X84	74ce03389847c5108b5376687bc711fcd54026a5854130ed190a71a238795272	https://raw.githubusercontent.com/hlg/billie/1882e9d563f919cc54ec798c3a641cbf6e47a03f/vis.data.multimodel/test/resources/carport/BoQ/gaebxml/LV_1.X84
+dangl-avacloud.LICENSE	48171c7b676a3a6a5db39c2f9965b96d48d1126595bbc20a5e232bafecab8859	https://raw.githubusercontent.com/Dangl-IT/avacloud-demo-dart/357743b4279035fefde5863f652b593dbf4ec3ef/LICENSE
+dangl-avacloud.X86	fccfd5e461cde560c8bb76aeca5bcd33f06494e2dd9b9d8e598fff5be0fe0986	https://raw.githubusercontent.com/Dangl-IT/avacloud-demo-dart/357743b4279035fefde5863f652b593dbf4ec3ef/GAEBXML_EN.X86
+dangl-opencde.LICENSE	6bea1a3766e659a0c54e1efd345655e05420f3bd984e552c60185807bf57be92	https://raw.githubusercontent.com/Dangl-IT/Dangl.OpenCDE/312f4204becf5b90b826b821b4db7d5b0beffd41/LICENSE
+dangl-opencde.X86	4d3faa22508740976695fafdbaa832e7e3be0490c9ca235bcf55ce8d850eec71	https://raw.githubusercontent.com/Dangl-IT/Dangl.OpenCDE/312f4204becf5b90b826b821b4db7d5b0beffd41/tests/Dangl.OpenCDE.TestUtilities/Resources/Files/GAEBXML_EN_Minimal_x86.x86
 XMLSchema.dtd	2032ead9fd47a61b22fe56aa02be1840bd9bb9015b0c0d3f1e8aac75dd91c3b9	https://www.w3.org/2001/XMLSchema.dtd
 datatypes.dtd	6946432ca7af2e9584f91b48564111fd2c73c8debbbcd9a0e3f5ddd382eeb51c	https://www.w3.org/2001/datatypes.dtd

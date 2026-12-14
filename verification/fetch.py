@@ -1,4 +1,4 @@
-"""Reproduce the external test corpus without redistributing DIN or BVBS files."""
+"""Reproduce the external test corpus from pinned publisher files."""
 
 import argparse
 import hashlib
@@ -37,19 +37,26 @@ def fetch(root: Path, record: str) -> None:
         archive.write_bytes(data)
     if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
         raise ValueError(f"Unexpected local file {archive}")
-    if archive.suffix == ".zip":
-        folder = root / "files" / archive.stem
+    folder = root / "files" / archive.stem
+    if archive.match("*.[Xx][0-9][0-9]*"):
         folder.mkdir(exist_ok=True, parents=True)
-        with ZipFile(archive) as source:
-            names = set()
-            for item in source.infolist():
-                leaf = Path(item.filename).name
-                if item.is_dir() or leaf.startswith("._"):
-                    continue
-                if leaf in names or leaf in {"", ".", ".."} or "\\" in leaf:
-                    raise ValueError(item.filename)
-                names.add(leaf)
-                (folder / leaf).write_bytes(source.read(item))
+        shutil.copyfile(archive, folder / archive.name)
+    elif archive.suffix == ".zip":
+        extract(archive, folder)
+
+
+def extract(archive: Path, folder: Path) -> None:
+    folder.mkdir(exist_ok=True, parents=True)
+    with ZipFile(archive) as source:
+        names = set()
+        for item in source.infolist():
+            leaf = Path(item.filename).name
+            if item.is_dir() or leaf.startswith("._"):
+                continue
+            if leaf in names or leaf in {"", ".", ".."} or "\\" in leaf:
+                raise ValueError(item.filename)
+            names.add(leaf)
+            (folder / leaf).write_bytes(source.read(item))
 
 
 def main(root: Path, inputs_only: bool) -> None:
