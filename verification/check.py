@@ -81,6 +81,7 @@ def oracle(root, cases):
                 in {
                     "branch",
                     "scale",
+                    "rounding",
                     "valid",
                     "hint",
                     "components",
@@ -112,6 +113,7 @@ def check_identity(doc, path, version, phase, family, kind):
         or kind
         in (
             "scale",
+            "rounding",
             "lexical",
             "branch",
             "valid",
@@ -203,6 +205,7 @@ def check_python(rows, root):
             prices.check(doc, kind, phase, root, index)
             if valid:
                 compared += check_decimals(doc, root / "decimals" / f"{index}.tsv")
+    prices.check_rates()
     bids.check(root)
     threads.check(rows)
     if located == 0:
@@ -222,6 +225,7 @@ def run(root):
             *samples,
             *generate(root),
             *prices.variants(samples, root),
+            *prices.rounding_cases(samples, root),
             *bids.variants(samples, root),
             *scaling.inputs(samples, root),
         ]

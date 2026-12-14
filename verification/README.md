@@ -19,7 +19,8 @@ unused named types. Relative namespaces in two samples require C14N 2.0.
 
 The 2021 BVBS X84 includes bidder labels 62 and 63 absent from the 2024 X83.
 The original pair must report both. A separate copy omits them for pricing.
-Published X84 and X86 totals cover selected cases only.
+Published X84 and X86 totals cover selected cases only. Regenerate the
+DuckDB reference with `uv run verification/rounding.py > verification/rounding.tsv`.
 
 ## Mutations
 

@@ -1,8 +1,12 @@
 """External X86 results and isolated field mutations based on official item rules."""
 
+from copy import deepcopy
 from decimal import Decimal
+from pathlib import Path
 
+import bimrails_gaeb as gaeb
 from lxml import etree as ET
+from profiles import entries
 
 # GAEB 3.1 §2.8.2.1 explicitly differs from 3.2 §4.6.4 and 3.3 §4.6.5.
 # NotOffered is defined in 3.2 §4.6.3 and 3.3 §4.6.4.
@@ -13,6 +17,70 @@ EXPECTATIONS = {
     "not-offered": ["item.not-offered"],
     "free": ["item.free-quantity", "item.free-split"],
 }
+
+
+def rates():
+    lines = (
+        Path(__file__)
+        .with_name("rounding.tsv")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    assert len(lines) == 24
+    return [line.split("\t") for line in lines]
+
+
+def rounding_cases(samples, root):
+    sources = {path.parent.name: path for _, path, *_ in samples}
+    for xsd, version, phase, namespace, family in entries(root / "files"):
+        if phase != "86" or version == "3.1":
+            continue
+        tree = ET.parse(
+            sources["77" if version == "3.2" else "58"],
+            ET.XMLParser(no_network=True, resolve_entities=False),
+        )
+        tree.find("{*}GAEBInfo/{*}Version").text = version
+        tree.find("{*}GAEBInfo/{*}VersDate").text = xsd.stem.split("_")[-1]
+        ns = ET.QName(tree.getroot()).namespace
+        first = tree.find(".//{*}Itemlist/{*}Item")
+        items = first.getparent()
+        rows = rates()
+        for category in list(first.iterancestors("{*}BoQCtgy")):
+            category.getparent()[:] = [category]
+            category.set("RNoPart", "1")
+            category.find("{*}Totals/{*}Total").text = str(
+                sum(Decimal(r[-1]) for r in rows)
+            )
+        items[:] = []
+        for n, (qty, price, rate, _, _, total) in enumerate(rows, 1):
+            item = deepcopy(first)
+            item.set("ID", f"round{n}")
+            item.set("RNoPart", str(n))
+            item.find("{*}Qty").text = qty
+            item.find("{*}UP").text = price
+            discount = ET.Element(f"{{{ns}}}DiscountPcnt")
+            discount.text = rate
+            it = item.find("{*}IT")
+            it.addprevious(discount)
+            it.text = total
+            items.append(item)
+        target = root / "generated" / f"rounding-{version}.xml"
+        data = ET.tostring(tree, encoding="utf-8").replace(
+            ns.encode(), namespace.encode(), 1
+        )
+        target.write_bytes(data)
+        yield xsd, target, version, phase, family, "rounding"
+
+
+def check_rates():
+    for row in rates():
+        qty, price, rate, before, discount, after = map(Decimal, row)
+        result = gaeb.line_amounts(qty, price, rate)
+        assert (result.before_discount, result.discount, result.after_discount) == (
+            before,
+            discount,
+            after,
+        ), row
 
 
 def variants(cases, root):
@@ -90,6 +158,11 @@ def references(root, rows):
             (folder / f"{index}.rules").write_text(
                 "\n".join(branch_issues(doc, version, phase)), encoding="utf-8"
             )
+        if kind == "rounding":
+            refs = [f"round{n}\t{row[-1]}" for n, row in enumerate(rates(), 1)]
+            (folder / f"{index}.tsv").write_text(
+                "\n".join(refs) + "\n", encoding="utf-8"
+            )
         if phase != "86" or kind != "foreign":
             continue
         tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
@@ -104,7 +177,7 @@ def references(root, rows):
 
 
 def check(doc, kind, phase, root, index):
-    if kind in EXPECTATIONS or kind in ("branch", "valid", "foreign"):
+    if kind in EXPECTATIONS or kind in ("branch", "valid", "foreign", "rounding"):
         expected = EXPECTATIONS.get(kind, [])
         if kind == "branch":
             expected = (
@@ -122,7 +195,7 @@ def check(doc, kind, phase, root, index):
             "§" in issue.message and issue.line > 0 and issue.column > 0
             for issue in issues
         )
-    if phase == "86" and kind == "foreign":
+    if phase == "86" and kind in ("foreign", "rounding"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")
         amounts = doc.item_amounts()
         for (item_id, total), row in zip(amounts, reference.splitlines(), strict=True):

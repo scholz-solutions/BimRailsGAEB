@@ -11,6 +11,7 @@ fn conformance() {
     let path = std::path::Path::new(&path);
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
+    check_rates().expect("DuckDB DECIMAL price reference");
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     let mut previous = "";
     let mut compiled = None;
@@ -215,7 +216,7 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
-    if phase == "86" && kind == "foreign" {
+    if phase == "86" && matches!(kind, "foreign" | "rounding") {
         let reference =
             fs::read_to_string(path.with_file_name("prices").join(format!("{index}.tsv")))?;
         let amounts = doc.item_amounts()?;
@@ -225,6 +226,27 @@ fn check_business(
             assert_eq!(item.id, id);
             assert_eq!(item.total, Some(amount.parse()?));
         }
+    }
+    Ok(())
+}
+
+fn check_rates() -> Result<(), Box<dyn std::error::Error>> {
+    use bimrails_gaeb::{Decimal, line_amounts};
+    let rows = include_str!("../../../verification/rounding.tsv");
+    assert_eq!(rows.lines().count(), 24);
+    for row in rows.lines() {
+        let values = row
+            .split('\t')
+            .map(Decimal::parse)
+            .collect::<Option<Vec<_>>>()
+            .ok_or("invalid price")?;
+        let [qty, price, rate, before, discount, after] = values.as_slice() else {
+            return Err("invalid price row".into());
+        };
+        let actual = line_amounts(qty, price, Some(rate));
+        assert_eq!(&actual.before_discount, before.value(), "{row}");
+        assert_eq!(&actual.discount, discount.value(), "{row}");
+        assert_eq!(&actual.after_discount, after.value(), "{row}");
     }
     Ok(())
 }
