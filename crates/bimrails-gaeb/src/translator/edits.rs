@@ -57,16 +57,9 @@ impl Document {
         number: &str,
         index: Option<&str>,
     ) -> Result<Self, Diagnostic> {
-        let profile = self.identified()?;
-        if profile.family != "Award" || profile.phase == "84" {
-            return Err(self.at(
-                0,
-                "edit.phase",
-                "requires a bill with editable OZ (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)".into(),
-            ));
-        }
+        let ns = self.editable_namespace()?;
         let xml = parse(self.as_bytes())?;
-        let element = target(xml.root_element(), id, profile.namespace)?;
+        let element = target(xml.root_element(), id, ns)?;
         let part = element
             .attribute_node("RNoPart")
             .ok_or_else(|| error(element, "edit.oz", "missing RNoPart"))?;
@@ -105,5 +98,144 @@ impl Document {
             _ => {}
         }
         self.accept_edit(schema, changes)
+    }
+}
+
+mod structure;
+
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    Remove,
+    Replace(&'a [u8]),
+    Insert(&'a [u8]),
+    Move(&'a str),
+}
+
+fn fragment<'a>(
+    bytes: &'a [u8],
+    ns: &str,
+    previous: Option<Node<'_, '_>>,
+) -> Result<&'a str, Diagnostic> {
+    let xml = parse(bytes)?;
+    let root = xml.root_element();
+    let tag = root.tag_name();
+    let text = xml.input_text();
+    if !matches!(tag.name(), "Item" | "MarkupItem" | "BoQCtgy")
+        || tag.namespace().is_some_and(|uri| uri != ns)
+        || text.trim() != &text[root.range()]
+    {
+        return Err(error(
+            root,
+            "edit.fragment",
+            "expected one GAEB position or category",
+        ));
+    }
+    if let Some(node) = previous
+        && (root.attribute("ID") != node.attribute("ID") || tag.name() != node.tag_name().name())
+    {
+        return Err(error(
+            node,
+            "edit.kind",
+            "replacement must keep the ID and element kind",
+        ));
+    }
+    Ok(text)
+}
+
+impl Document {
+    fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
+        let profile = self.identified()?;
+        if profile.family != "Award" || profile.phase == "84" {
+            return Err(self.at(
+                0,
+                "edit.phase",
+                "requires a bill with editable OZ (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)".into(),
+            ));
+        }
+        Ok(profile.namespace)
+    }
+
+    fn change(&self, schema: &Schema, id: &str, change: Change<'_>) -> Result<Self, Diagnostic> {
+        let ns = self.editable_namespace()?;
+        let xml = parse(self.as_bytes())?;
+        let root = xml.root_element();
+        let node = target(root, id, ns)?;
+        let range = node.range();
+        let changes = match change {
+            Change::Remove => vec![Edit { range, value: "" }],
+            Change::Replace(bytes) => {
+                vec![Edit {
+                    range,
+                    value: fragment(bytes, ns, Some(node))?,
+                }]
+            }
+            Change::Insert(bytes) => vec![Edit {
+                range: range.start..range.start,
+                value: fragment(bytes, ns, None)?,
+            }],
+            Change::Move(anchor_id) => {
+                let anchor = target(root, anchor_id, ns)?.range().start;
+                if range.contains(&anchor) {
+                    return Err(error(
+                        node,
+                        "edit.move",
+                        "destination lies inside the moved subtree",
+                    ));
+                }
+                let value = &xml.input_text()[range.clone()];
+                vec![
+                    Edit { range, value: "" },
+                    Edit {
+                        range: anchor..anchor,
+                        value,
+                    },
+                ]
+            }
+        };
+        let result = self.accept_edit(schema, changes)?;
+        structure::check(&result)?;
+        Ok(result)
+    }
+
+    /// Delete the subtree with this ID in a new document.
+    ///
+    /// # Errors
+    /// Rejects unknown IDs, broken references, invalid schemas or OZ.
+    pub fn remove(&self, schema: &Schema, id: &str) -> Result<Self, Diagnostic> {
+        self.change(schema, id, Change::Remove)
+    }
+
+    /// Insert one XML position or category immediately before the given ID.
+    ///
+    /// # Errors
+    /// Rejects invalid fragments and invalid resulting bills.
+    pub fn insert_before(
+        &self,
+        schema: &Schema,
+        id: &str,
+        fragment: &[u8],
+    ) -> Result<Self, Diagnostic> {
+        self.change(schema, id, Change::Insert(fragment))
+    }
+
+    /// Replace an XML subtree, retaining its ID and element kind.
+    ///
+    /// # Errors
+    /// Rejects invalid fragments and invalid resulting bills.
+    pub fn replace(&self, schema: &Schema, id: &str, fragment: &[u8]) -> Result<Self, Diagnostic> {
+        self.change(schema, id, Change::Replace(fragment))
+    }
+
+    /// Move a subtree before another ID, including across categories.
+    ///
+    /// # Errors
+    /// Rejects cyclic moves and invalid resulting bills.
+    pub fn move_before(
+        &self,
+        schema: &Schema,
+        id: &str,
+        anchor_id: &str,
+    ) -> Result<Self, Diagnostic> {
+        self.change(schema, id, Change::Move(anchor_id))
     }
 }

@@ -7,12 +7,12 @@ use crate::{
 };
 use std::collections::HashSet;
 
-fn child<'a>(parent: Node<'a, 'a>, name: &str) -> Option<Node<'a, 'a>> {
+pub(super) fn child<'a>(parent: Node<'a, 'a>, name: &str) -> Option<Node<'a, 'a>> {
     let ns = parent.tag_name().namespace()?;
     parent.children().find(|n| n.has_tag_name((ns, name)))
 }
 
-fn text(parent: Node<'_, '_>, name: &str) -> Option<String> {
+pub(super) fn text(parent: Node<'_, '_>, name: &str) -> Option<String> {
     child(parent, name).and_then(scalar)
 }
 

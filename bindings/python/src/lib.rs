@@ -161,16 +161,41 @@ impl Document {
         number: &str,
         index: Option<&str>,
     ) -> PyResult<Self> {
-        let result = py.detach(|| {
-            let validator = schema
-                .0
-                .lock()
-                .map_err(|_| PyValueError::new_err("schema unavailable"))?;
-            self.0
-                .renumber(&validator, id, number, index)
-                .map_err(|e| PyValueError::new_err(e.to_string()))
-        })?;
-        Ok(Self::from_core(py, result))
+        schema.edit(py, |s| self.0.renumber(s, id, number, index))
+    }
+
+    fn remove(&self, py: Python<'_>, schema: &Schema, id: &str) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.remove(s, id))
+    }
+
+    fn replace(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        id: &str,
+        fragment: &[u8],
+    ) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.replace(s, id, fragment))
+    }
+
+    fn insert_before(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        id: &str,
+        fragment: &[u8],
+    ) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.insert_before(s, id, fragment))
+    }
+
+    fn move_before(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        id: &str,
+        anchor_id: &str,
+    ) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.move_before(s, id, anchor_id))
     }
 
     fn differences(
@@ -261,6 +286,31 @@ impl Document {
 // The validator interns names in a RefCell. Share it only under a lock,
 // acquired while detached from the interpreter.
 struct Schema(std::sync::Mutex<gaeb::Schema>);
+
+impl Schema {
+    fn apply<T: Send>(
+        &self,
+        py: Python<'_>,
+        operation: impl FnOnce(&gaeb::Schema) -> Result<T, gaeb::Diagnostic> + Send,
+    ) -> PyResult<T> {
+        py.detach(|| {
+            let validator = self
+                .0
+                .lock()
+                .map_err(|_| PyValueError::new_err("schema unavailable"))?;
+            operation(&validator).map_err(|e| PyValueError::new_err(e.to_string()))
+        })
+    }
+
+    fn edit(
+        &self,
+        py: Python<'_>,
+        operation: impl FnOnce(&gaeb::Schema) -> Result<gaeb::Document, gaeb::Diagnostic> + Send,
+    ) -> PyResult<Document> {
+        self.apply(py, operation)
+            .map(|doc| Document::from_core(py, doc))
+    }
+}
 
 #[pymethods]
 impl Schema {

@@ -23,6 +23,7 @@ import renumber
 import scaling
 import tender
 import threads
+import tree_edits
 import vat
 from foreign import foreign, reference_exports
 from generate import generate
@@ -203,6 +204,7 @@ def check_python(rows, root):
     conversion.check(root)
     tender.check(root)
     renumber.check(root)
+    tree_edits.check(root)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
@@ -249,6 +251,7 @@ def run(root):
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
+    tree_edits.run(root, rows, verdicts)
     check_python(rows, root)
     subprocess.run(
         [

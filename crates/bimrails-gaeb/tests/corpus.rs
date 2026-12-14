@@ -11,6 +11,8 @@ mod orders;
 mod renumber;
 #[path = "corpus/tender.rs"]
 mod tender;
+#[path = "corpus/tree_edits.rs"]
+mod tree_edits;
 use bimrails_gaeb::{Document, Schema};
 use std::fs;
 
@@ -27,6 +29,7 @@ fn conformance() {
     bids::check(path.parent().expect("manifest directory")).expect("bid comparison");
     conversion::check(path.parent().expect("manifest directory")).expect("version conversions");
     renumber::check(path.parent().expect("manifest directory")).expect("OZ edits");
+    tree_edits::check(path.parent().expect("manifest directory")).expect("structural edits");
     tender::check(path.parent().expect("manifest directory")).expect("tender derivation");
     let mut previous = "";
     let mut compiled = None;
