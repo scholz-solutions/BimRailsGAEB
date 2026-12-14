@@ -1,4 +1,5 @@
 use super::{ALL, Rule};
+use std::collections::HashSet;
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Part {
@@ -21,6 +22,7 @@ pub(crate) struct Mask {
     pub offset: usize,
     pub levels: Vec<Level>,
     pub categories: Vec<Category>,
+    pub positions: Vec<PositionFacts>,
 }
 
 const SOURCE: &str = "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1";
@@ -135,6 +137,26 @@ pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
         violated: |c| c.numeric && !c.number.bytes().all(|b| b.is_ascii_digit()),
     },
     Rule {
+        code: "oz.category-characters",
+        source: SOURCE,
+        message: "invalid characters in the category number",
+        versions: ALL,
+        phases: PHASES,
+        violated: |c| !allowed(&c.number) || c.number.bytes().all(|b| matches!(b, b' ' | b'_')),
+    },
+    Rule {
+        code: "oz.category-zero",
+        source: "GAEB 3.2–3.4 §4.2.1, BVBS 3.3 Bauausführung 002.000.0000",
+        message: "an alphanumeric hierarchy level requires a character besides zero, space and underscore",
+        versions: super::SINCE_32,
+        phases: PHASES,
+        violated: |c| {
+            !c.numeric
+                && c.number.contains('0')
+                && c.number.bytes().all(|b| matches!(b, b' ' | b'_' | b'0'))
+        },
+    },
+    Rule {
         code: "oz.leading-zero",
         source: "GAEB 3.2 §4.2.1",
         message: "numeric hierarchy levels must not have leading zeros",
@@ -143,3 +165,164 @@ pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
         violated: |c| c.numeric && c.number.len() > 1 && c.number.starts_with('0'),
     },
 ];
+
+fn allowed(number: &str) -> bool {
+    number
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'_'))
+}
+
+#[derive(Debug)]
+pub(crate) struct PositionFacts {
+    pub offset: usize,
+    too_wide: bool,
+    invalid_number: bool,
+    invalid_index: bool,
+    order: Order,
+}
+
+#[derive(Debug, Default)]
+struct Order {
+    duplicate: bool,
+    descending: bool,
+}
+
+pub(crate) static POSITION_RULES: &[Rule<PositionFacts>] = &[
+    Rule {
+        code: "oz.position-width",
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length",
+        message: "position number exceeds its declared width",
+        versions: ALL,
+        phases: PHASES,
+        violated: |p| p.too_wide,
+    },
+    Rule {
+        code: "oz.position-characters",
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
+        message: "position number contains characters outside its declared alphabet",
+        versions: ALL,
+        phases: PHASES,
+        violated: |p| p.invalid_number,
+    },
+    Rule {
+        code: "oz.position-index",
+        source: SOURCE,
+        message: "a position index requires a declared index and one permitted character",
+        versions: ALL,
+        phases: PHASES,
+        violated: |p| p.invalid_index,
+    },
+    Rule {
+        code: "oz.duplicate",
+        source: SOURCE,
+        message: "position number including hierarchy and index is not unique",
+        versions: ALL,
+        phases: PHASES,
+        violated: |p| p.order.duplicate,
+    },
+    Rule {
+        code: "oz.order",
+        source: SOURCE,
+        message: "position number precedes the previous position in OZ order",
+        versions: ALL,
+        phases: PHASES,
+        violated: |p| p.order.descending,
+    },
+];
+
+type Key = [u8; 14];
+
+impl Level {
+    fn accepts(&self, part: &str) -> bool {
+        !part.is_empty()
+            && if self.numeric {
+                part.bytes().all(|b| b.is_ascii_digit())
+            } else {
+                allowed(part)
+            }
+    }
+
+    // tgBoQBkdn/Num and Alignment: only numeric parts ignore leading zeros.
+    fn encode<'a>(&self, dest: &'a mut [u8], part: Option<&str>) -> Option<&'a mut [u8]> {
+        let (field, rest) = dest.split_at_mut_checked(usize::from(self.width))?;
+        if let Some(part) = part {
+            let padding = field.len().checked_sub(part.len())?;
+            if !self.accepts(part) {
+                return None;
+            }
+            if self.numeric {
+                field[..padding].fill(b'0');
+            }
+            let start = if self.numeric || self.right_aligned {
+                padding
+            } else {
+                0
+            };
+            field[start..start + part.len()].copy_from_slice(part.as_bytes());
+        }
+        Some(rest)
+    }
+}
+
+pub(crate) struct Sequence<'a> {
+    hierarchy: &'a [Level],
+    item: &'a Level,
+    indexed: bool,
+    previous: Option<Key>,
+    seen: HashSet<Key>,
+}
+
+impl<'a> Sequence<'a> {
+    pub fn new(levels: &'a [Level]) -> Option<Self> {
+        let pos = levels.iter().position(|l| l.part == Part::Item)?;
+        let (hierarchy, tail) = levels.split_at(pos);
+        let (item, suffix) = tail.split_first()?;
+        if hierarchy.len() > 5 || suffix.iter().any(|l| l.part != Part::Index) {
+            return None;
+        }
+        Some(Self {
+            hierarchy,
+            item,
+            indexed: !suffix.is_empty(),
+            previous: None,
+            seen: HashSet::new(),
+        })
+    }
+
+    // GAEB 3.1 §2.7.3.4, 3.2–3.4 §4.3.4: lower levels may be unoccupied.
+    // The OZ alphabet has the same ordering as ASCII.
+    fn key(&self, path: &[&str], number: &str, index: Option<&str>) -> Option<Key> {
+        let mut key = [b' '; 14];
+        let mut rest = &mut key[..];
+        for (i, level) in self.hierarchy.iter().enumerate() {
+            rest = level.encode(rest, path.get(i).copied())?;
+        }
+        rest = self.item.encode(rest, Some(number))?;
+        if let Some(index) = index {
+            *rest.first_mut()? = *index.as_bytes().first()?;
+        }
+        Some(key)
+    }
+
+    pub fn observe(
+        &mut self,
+        offset: usize,
+        path: &[&str],
+        number: &str,
+        index: Option<&str>,
+    ) -> PositionFacts {
+        let invalid_index = index.is_some_and(|s| !self.indexed || s.len() != 1 || !allowed(s));
+        let mut order = Order::default();
+        if !invalid_index && let Some(key) = self.key(path, number, index) {
+            order.duplicate = !self.seen.insert(key);
+            order.descending = self.previous.replace(key).is_some_and(|prev| key < prev);
+        }
+        PositionFacts {
+            offset,
+            too_wide: number.chars().count() > usize::from(self.item.width),
+            invalid_number: !self.item.accepts(number),
+            invalid_index,
+            order,
+        }
+    }
+}

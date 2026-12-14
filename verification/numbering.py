@@ -4,7 +4,34 @@ from copy import deepcopy
 
 from lxml import etree as ET
 
+# GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, tgBoQBkdn/Num and Alignment.
+# Colons separate the position number from the optional index.
+POSITIONS = {
+    "position-width": (["1234567"], ["oz.position-width"]),
+    "position-digit": (["A1"], ["oz.position-characters"]),
+    "position-no-index": (["1:A"], ["oz.position-index"]),
+    "position-numeric": (["0", "9", "10", "999999"], []),
+    "position-order": (["10", "9"], ["oz.order"]),
+    "position-duplicate": ([" 10 ", "000010"], ["oz.duplicate"]),
+    "position-reused": (["1", "2", "1"], ["oz.duplicate", "oz.order"]),
+    "position-index": (["1", "1:0", "1:Z", "1:_", "1:a", "2"], []),
+    "position-index-order": (["1:a", "1:_"], ["oz.order"]),
+    "position-index-duplicate": (["1:A", "01:A"], ["oz.duplicate"]),
+    "position-alpha": (["01", "1", "A", "A1", "_1", "a"], []),
+    "position-alpha-order": (["A1", "A"], ["oz.order"]),
+    "position-alpha-right": (["Z", "A1"], []),
+    "position-alpha-left": (["Z", "A1"], ["oz.order"]),
+}
+GROUPS = {
+    "position-groups": (("9", "10"), []),
+    "position-group-order": (("10", "9"), ["oz.order"]),
+    "position-group-duplicate": (("1", "01"), ["oz.duplicate"]),
+}
 CASES = {
+    **{test: codes for test, (_, codes) in GROUPS.items()},
+    **{test: codes for test, (_, codes) in POSITIONS.items()},
+    "category-underscore": ["oz.category-characters"],
+    "category-alpha-zero": [],
     "category-width": ["oz.category-width"],
     "category-digit": ["oz.category-digits"],
     "category-padding": [],
@@ -30,6 +57,8 @@ def mask(kind):
     ]
     item = [("Item", 6)]
     index = [("Index", 1)]
+    if kind == "position-no-index":
+        index = []
     if kind == "oz-width":
         item = [("Item", 7)]
     if kind == "oz-depth":
@@ -46,6 +75,17 @@ def mask(kind):
     return [*hierarchy, *item, *index]
 
 
+def attributes(kind, role, pos):
+    if role == "Item" and kind.startswith("position-alpha"):
+        return "No", "right" if kind.endswith("-right") else "left"
+    if role == "Index":
+        numeric = "Yes" if kind == "oz-numeric" else "No"
+        return numeric, "right" if kind == "oz-alignment" else "left"
+    if pos == 0 and kind in ("category-underscore", "category-alpha-zero"):
+        return "No", None
+    return "Yes", None
+
+
 def replace(info, kind):
     ns = ET.QName(info).namespace
     original = info.findall("{*}BoQBkdn")
@@ -56,17 +96,17 @@ def replace(info, kind):
         node = ET.Element(f"{{{ns}}}BoQBkdn")
         ET.SubElement(node, f"{{{ns}}}Type").text = role
         ET.SubElement(node, f"{{{ns}}}Length").text = str(width)
-        numeric = role != "Index" or kind == "oz-numeric"
-        ET.SubElement(node, f"{{{ns}}}Num").text = "Yes" if numeric else "No"
-        if role == "Index":
-            ET.SubElement(node, f"{{{ns}}}Alignment").text = (
-                "right" if kind == "oz-alignment" else "left"
-            )
+        numeric, alignment = attributes(kind, role, pos)
+        ET.SubElement(node, f"{{{ns}}}Num").text = numeric
+        if alignment:
+            ET.SubElement(node, f"{{{ns}}}Alignment").text = alignment
         info.insert(start + pos, node)
 
 
 def supported(version):
     for test in CASES:
+        if test == "position-group-duplicate" and version == "3.2":
+            continue
         if test == "oz-numeric" and version == "3.1":
             continue
         if test == "oz-alignment" and version != "3.2":
@@ -74,13 +114,41 @@ def supported(version):
         yield test
 
 
+def position_list(tree, test):
+    first = tree.find(".//{*}Itemlist/{*}Item")
+    for level in first.iterancestors("{*}BoQCtgy"):
+        level.getparent()[:] = [level]
+        level.set("RNoPart", "1")
+    items = first.getparent()
+    items[:] = []
+    numbers = POSITIONS.get(test, (["1"], []))[0]
+    for i, value in enumerate(numbers, 1):
+        item = deepcopy(first)
+        number, _, index = value.partition(":")
+        item.set("ID", "ozTest" if i == len(numbers) else f"oz{i}")
+        item.set("RNoPart", number)
+        if index:
+            item.set("RNoIndex", index)
+        items.append(item)
+    if test in GROUPS:
+        left, right = GROUPS[test][0]
+        group = next(items.iterancestors("{*}BoQCtgy"))
+        earlier = deepcopy(group)
+        earlier.set("ID", "priorGroup")
+        earlier.find(".//{*}Item").set("ID", "priorItem")
+        earlier.set("RNoPart", left)
+        group.set("RNoPart", right)
+        group.addprevious(earlier)
+
+
 def example(tree, test):
     copy = deepcopy(tree)
-    for level in copy.findall(".//{*}BoQCtgy"):
-        level.set("RNoPart", str(int(level.get("RNoPart"))))
+    position_list(copy, test)
     info = copy.find(".//{*}BoQInfo")
     replace(info, test)
     values = {
+        "category-underscore": "_",
+        "category-alpha-zero": "0",
         "category-digit": "A",
         "category-width": "12",
         "category-padding": "01",
@@ -101,8 +169,6 @@ def variants(cases, root):
             continue
         tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
         for test in supported(version):
-            if test == "category-zero" and version != "3.2":
-                continue
             target = root / "generated" / f"{version}-{test}.xml"
             example(tree, test).write(target, encoding="utf-8")
             yield xsd, target, version, phase, family, test
@@ -118,6 +184,15 @@ def missing(path, family):
         if roles and "Item" not in roles:
             result.append("oz.item")
     return result
+
+
+def additional(doc, kind, version):
+    if kind == "category-alpha-zero" and version != "3.1":
+        yield "oz.category-zero"
+    if version == "3.2":
+        yield from numeric_levels(doc, kind)
+    if kind == "pair-order":
+        yield "oz.order"
 
 
 # Only GAEB 3.2 §4.2.1 bans leading zeros on numeric hierarchy levels.

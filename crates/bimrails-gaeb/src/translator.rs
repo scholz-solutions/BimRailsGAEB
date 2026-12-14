@@ -369,6 +369,16 @@ impl Document {
                 .iter()
                 .flat_map(|m| &m.categories)
                 .map(|c| (c.offset, c)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::numbering::POSITION_RULES,
+            self.content
+                .masks
+                .iter()
+                .flat_map(|m| &m.positions)
+                .map(|p| (p.offset, p)),
             report,
         );
         Ok(errors)

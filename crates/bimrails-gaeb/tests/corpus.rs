@@ -204,10 +204,14 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
-    if (kind.starts_with("oz-") || kind.starts_with("category-")) && !issues.is_empty() {
+    if (kind.starts_with("oz-") || kind.starts_with("category-") || kind.starts_with("position-"))
+        && !issues.is_empty()
+    {
         let xml = std::str::from_utf8(doc.as_bytes())?;
         let tag = if kind.starts_with("category-") {
             "<BoQCtgy "
+        } else if kind.starts_with("position-") {
+            r#"<Item ID="ozTest""#
         } else {
             "<BoQInfo>"
         };

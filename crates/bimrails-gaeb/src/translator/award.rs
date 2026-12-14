@@ -3,7 +3,7 @@ use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
     award::{self, Award, Layout, Markup, Position},
-    rules::numbering::{Category, Level, Mask, Part},
+    rules::numbering::{Category, Level, Mask, Part, Sequence},
 };
 use std::collections::HashSet;
 
@@ -35,25 +35,52 @@ fn level(node: Node<'_, '_>) -> Option<Level> {
     })
 }
 
-fn category_numbers(bill: Node<'_, '_>, ns: &str, levels: &[Level]) -> Vec<Category> {
-    let mut result = Vec::new();
+// tgRNoPart and tgRNoIndex derive from xs:token. The source stays untouched.
+fn token(s: &str) -> &str {
+    s.trim_matches([' ', '\n', '\r', '\t'])
+}
+
+fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
     let mut pending = vec![(bill, 0)];
+    let mut path = Vec::new();
+    let mut sequence = Sequence::new(&mask.levels);
     while let Some((parent, depth)) = pending.pop() {
-        if depth != 0
-            && let Some(number) = parent.attribute("RNoPart")
-        {
-            let level = &levels[depth - 1];
-            result.push(Category {
-                offset: parent.range().start,
-                number: number.to_owned(),
-                width: level.width,
-                numeric: level.numeric,
-            });
+        if depth != 0 {
+            let level = &mask.levels[depth - 1];
+            let number = parent.attribute("RNoPart").map(token);
+            path.truncate(depth - 1);
+            path.push(number.unwrap_or_default());
+            if let Some(number) = number {
+                mask.categories.push(Category {
+                    offset: parent.range().start,
+                    number: number.to_owned(),
+                    width: level.width,
+                    numeric: level.numeric,
+                });
+            }
         }
         let Some(body) = child(parent, "BoQBody") else {
             continue;
         };
-        if levels
+        if let Some(sequence) = sequence.as_mut()
+            && let Some(list) = child(body, "Itemlist")
+        {
+            for node in list
+                .children()
+                .filter(|n| n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
+            {
+                if let Some(number) = node.attribute("RNoPart") {
+                    mask.positions.push(sequence.observe(
+                        node.range().start,
+                        &path,
+                        token(number),
+                        node.attribute("RNoIndex").map(token),
+                    ));
+                }
+            }
+        }
+        if mask
+            .levels
             .get(depth)
             .is_some_and(|l| matches!(l.part, Part::Lot | Part::Category))
         {
@@ -65,7 +92,6 @@ fn category_numbers(bill: Node<'_, '_>, ns: &str, levels: &[Level]) -> Vec<Categ
             );
         }
     }
-    result
 }
 
 pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
@@ -79,11 +105,17 @@ pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
                 .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
                 .map(level)
                 .collect::<Option<Vec<_>>>()?;
-            (!levels.is_empty()).then(|| Mask {
+            if levels.is_empty() {
+                return None;
+            }
+            let mut mask = Mask {
                 offset: info.range().start,
-                categories: category_numbers(bill, ns, &levels),
+                categories: Vec::new(),
+                positions: Vec::new(),
                 levels,
-            })
+            };
+            numbers(bill, ns, &mut mask);
+            Some(mask)
         })
         .collect()
 }

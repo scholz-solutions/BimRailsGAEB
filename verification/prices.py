@@ -161,8 +161,7 @@ def rule_codes(doc, version, phase, family, kind):
         yield from EXPECTATIONS.get(kind, [])
     if kind in {"valid", "branch", "hint", "date", "invalid-id", "foreign"}:
         yield from numbering.missing(doc, family)
-    if version == "3.2":
-        yield from numbering.numeric_levels(doc, kind)
+    yield from numbering.additional(doc, kind, version)
 
 
 def references(root, rows):
@@ -210,9 +209,11 @@ def check(doc, kind, phase, root, index):
         )
         if kind in numbering.CASES and issues:
             tag = "<BoQCtgy " if kind.startswith("category-") else "<BoQInfo>"
+            if kind.startswith("position-"):
+                tag = '<Item ID="ozTest"'
             prefix = doc.to_bytes().decode("utf-8").split(tag, 1)[0]
             position = (prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1)
-            assert [(e.line, e.column) for e in issues] == [position]
+            assert [(e.line, e.column) for e in issues] == [position] * len(issues)
     if phase == "86" and kind in ("foreign", "rounding", "lump-implicit"):
         reference = (root / "prices" / f"{index}.tsv").read_text(encoding="utf-8")
         amounts = doc.item_amounts()
