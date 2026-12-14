@@ -120,15 +120,14 @@ pub(super) fn read(bytes: &[u8]) -> Option<Document> {
     thread::scope(|scope| {
         let mut handles = vec![];
         for group in ranges.chunks(ranges.len().div_ceil(workers)) {
-            handles.push(
-                thread::Builder::new()
-                    .spawn_scoped(scope, move || plain(input, group))
-                    .ok()?,
-            );
+            handles.push(thread::Builder::new().spawn_scoped(scope, move || plain(input, group)));
         }
-        let doc = project(input, &ranges);
-        for handle in handles {
-            handle.join().ok()??;
+        let mut doc = project(input, &ranges);
+        // Join all workers even if a previous chunk needs the full parser.
+        for worker in handles {
+            if worker.ok().and_then(|h| h.join().ok()).flatten().is_none() {
+                doc = None;
+            }
         }
         doc
     })

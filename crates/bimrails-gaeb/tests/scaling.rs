@@ -1,59 +1,105 @@
-//! Release-build timings for the independently validated X83 and X84 pair.
+//! Release timings for the independently validated BVBS X83/X84 pair.
 use bimrails_gaeb::{Document, Schema};
 use std::hint::black_box;
 use std::io::Write;
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::time::Instant;
 
-fn measure<T>(op: impl Fn() -> T) -> u128 {
-    black_box(op());
-    let mut samples = [0; 7];
-    for sample in &mut samples {
-        let mut iterations = 0;
-        let start = Instant::now();
-        loop {
-            black_box(op());
-            iterations += 1;
-            let elapsed = start.elapsed();
-            if elapsed >= Duration::from_millis(40) {
-                *sample = elapsed.as_nanos() / iterations;
-                break;
-            }
+const ROUNDS: usize = 9;
+const TARGET_NS: u128 = 40_000_000;
+
+struct Case {
+    size: usize,
+    data: Vec<u8>,
+    doc: Document,
+    bid: Document,
+}
+
+fn load(
+    root: &Path,
+    size: usize,
+    request: &Schema,
+    response: &Schema,
+) -> Result<Case, Box<dyn std::error::Error>> {
+    let data = std::fs::read(root.join(format!("scale-83-{size}.xml")))?;
+    let reply = std::fs::read(root.join(format!("scale-84-{size}.xml")))?;
+    let doc = Document::read(&data);
+    let bid = Document::read(&reply);
+    let empty: [bimrails_gaeb::Diagnostic; 0] = [];
+    assert_eq!(request.validate(&doc), empty);
+    assert_eq!(response.validate(&bid), empty);
+    assert_eq!(doc.check_rules()?, empty);
+    assert_eq!(bid.check_rules()?, empty);
+    assert_eq!(doc.check_bid(&bid)?, empty);
+    assert_eq!(doc.compare_bids(&[&bid])?.len(), size);
+    assert_eq!(doc.to_bytes().as_ref(), data);
+    assert_eq!(bid.to_bytes().as_ref(), reply);
+    Ok(Case {
+        size,
+        data,
+        doc,
+        bid,
+    })
+}
+
+fn batch<T>(case: &Case, op: &impl Fn(&Case) -> T, calls: u64) -> u128 {
+    let start = Instant::now();
+    for _ in 0..calls {
+        black_box(op(black_box(case)));
+    }
+    start.elapsed().as_nanos()
+}
+
+fn calibrate<T>(case: &Case, op: &impl Fn(&Case) -> T) -> u64 {
+    black_box(op(black_box(case)));
+    let mut calls = 1;
+    loop {
+        let ns = batch(case, op, calls);
+        if ns >= 2_000_000 {
+            let target = (u128::from(calls) * TARGET_NS).div_ceil(ns);
+            return u64::try_from(target).unwrap_or(calls).max(3);
+        }
+        calls *= 2;
+    }
+}
+
+fn measure<T>(
+    out: &mut impl Write,
+    cases: &[Case; 2],
+    name: &str,
+    op: impl Fn(&Case) -> T,
+) -> std::io::Result<()> {
+    let calls = cases.each_ref().map(|case| calibrate(case, &op));
+    for round in 0..ROUNDS {
+        let order = if round % 2 == 0 { [0, 1] } else { [1, 0] };
+        for i in order {
+            let case = &cases[i];
+            let count = calls[i];
+            let elapsed = batch(case, &op, count);
+            writeln!(out, "{name}\t{}\t{round}\t{count}\t{elapsed}", case.size)?;
         }
     }
-    samples.sort_unstable();
-    samples[3]
+    Ok(())
 }
 
 #[test]
-#[ignore = "run with verification/scaling.py after independent schema validation"]
+#[ignore = "run via verification/scaling.py after independent XSD validation"]
 fn scaling() -> Result<(), Box<dyn std::error::Error>> {
-    let base = std::path::PathBuf::from(std::env::var("GAEB_SCALE")?);
-    let mut out = std::fs::File::create(base.join("rust-times.tsv"))?;
-    let schema = Schema::compile(std::env::var("GAEB_SCHEMA")?)?;
-    for n in [28, 2800] {
-        let data = std::fs::read(base.join(format!("generated/scale-83-{n}.xml")))?;
-        let doc = Document::read(&data);
-        let bid = Document::read(&std::fs::read(
-            base.join(format!("generated/scale-84-{n}.xml")),
-        )?);
-        assert_eq!(schema.validate(&doc), [] as [bimrails_gaeb::Diagnostic; 0]);
-        assert_eq!(doc.check_rules()?, [] as [bimrails_gaeb::Diagnostic; 0]);
-        assert_eq!(doc.check_bid(&bid)?, [] as [bimrails_gaeb::Diagnostic; 0]);
-        assert_eq!(doc.compare_bids(&[&bid])?.len(), n);
-        assert_eq!(doc.as_bytes(), data);
-        for (name, ns) in [
-            ("read", measure(|| Document::read(black_box(&data)))),
-            ("schema", measure(|| schema.validate(black_box(&doc)))),
-            ("rules", measure(|| black_box(&doc).check_rules())),
-            (
-                "compare",
-                measure(|| black_box(&doc).check_bid(black_box(&bid))),
-            ),
-            ("write", measure(|| black_box(&doc).to_bytes())),
-            ("copy", measure(|| black_box(&doc).as_bytes().to_vec())),
-        ] {
-            writeln!(out, "{name}\t{n}\t{ns}")?;
-        }
-    }
+    let root = std::path::PathBuf::from(std::env::var("GAEB_SCALE")?).join("generated");
+    let request = Schema::compile(std::env::var("GAEB_SCHEMA")?)?;
+    let response = Schema::compile(std::env::var("GAEB_BID_SCHEMA")?)?;
+    let cases = [
+        load(&root, 28, &request, &response)?,
+        load(&root, 2800, &request, &response)?,
+    ];
+    let mut out = std::fs::File::create_new(std::env::var("GAEB_TIMINGS")?)?;
+    measure(&mut out, &cases, "read", |c| Document::read(&c.data))?;
+    measure(&mut out, &cases, "schema", |c| request.validate(&c.doc))?;
+    measure(&mut out, &cases, "rules", |c| c.doc.check_rules())?;
+    measure(&mut out, &cases, "check_bid", |c| c.doc.check_bid(&c.bid))?;
+    measure(&mut out, &cases, "write", |c| c.doc.to_bytes())?;
+    measure(&mut out, &cases, "copy", |c| {
+        c.doc.to_bytes().as_ref().to_vec()
+    })?;
     Ok(())
 }

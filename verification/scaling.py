@@ -5,14 +5,20 @@ import os
 import subprocess
 import sys
 from copy import deepcopy
+from fractions import Fraction
 from pathlib import Path
 from statistics import median
+from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
 import bimrails_gaeb as gaeb
+from foreign import foreign
 from lxml import etree as ET
 
 SIZES = (28, 2800)
+OPERATIONS = ("read", "schema", "rules", "check_bid", "write", "copy")
+ROUNDS = 9
+TARGET_NS = 40_000_000
 
 
 def build(path, phase, count):
@@ -37,90 +43,175 @@ def build(path, phase, count):
     return ET.tostring(tree, encoding="utf-8")
 
 
-def inputs(samples, root):
+def fixtures(samples, root):
     for xsd, path, version, phase, family, _ in samples:
-        if path.parent.name in {"71", "72"}:
+        if (path.parent.name, phase) in {("71", "83"), ("72", "84")}:
             for n in SIZES:
                 target = root / "generated" / f"scale-{phase}-{n}.xml"
-                target.write_bytes(build(path, phase, n))
-                yield xsd, target, version, phase, family, "scale"
+                row = xsd, target, version, phase, family, "scale"
+                yield row, build(path, phase, n)
 
 
-def duration(operation):
-    operation()
-    samples = []
-    for _ in range(7):
-        iterations = 0
-        start = perf_counter_ns()
-        while True:
-            operation()
-            iterations += 1
-            elapsed = perf_counter_ns() - start
-            if elapsed >= 40_000_000:
-                break
-        samples.append(elapsed / iterations)
-    return median(samples)
+def inputs(samples, root):
+    for row, data in fixtures(samples, root):
+        row[1].write_bytes(data)
+        yield row
 
 
-def measure(root, schema_file):
-    schema = gaeb.Schema(schema_file)
-    for count in SIZES:
-        data = (root / "generated" / f"scale-83-{count}.xml").read_bytes()
-        doc = gaeb.Document(data)
-        bid = gaeb.Document((root / "generated" / f"scale-84-{count}.xml").read_bytes())
-        assert len(doc.compare_bids([bid])) == count
-        assert (
-            not schema.validate(doc)
-            and not doc.check_rules()
-            and not doc.check_bid(bid)
+def verified_schemas(root):
+    with (root / "cases.tsv").open(encoding="utf-8") as file:
+        rows = [row for row in csv.reader(file, delimiter="\t") if row[5] == "scale"]
+    expected = []
+    schemas = {}
+    for row, data in fixtures(foreign(root / "files"), root):
+        xsd, path, _, phase, _, _ = row
+        if path.read_bytes() != data:
+            raise ValueError(f"changed scale fixture: {path}")
+        expected.append([*map(str, row), "True"])
+        schemas[phase] = xsd
+    if (
+        len(rows) != 4
+        or set(schemas) != {"83", "84"}
+        or sorted(rows) != sorted(expected)
+    ):
+        raise ValueError(
+            "expected independent XSD verdicts for both sizes of X83 and X84"
         )
-        assert doc.to_bytes() == data
-        for name, operation in [
-            ("read", lambda data=data: gaeb.Document(data)),
-            ("schema", lambda doc=doc: schema.validate(doc)),
-            ("rules", doc.check_rules),
-            ("compare", lambda doc=doc, bid=bid: doc.check_bid(bid)),
-            ("write", doc.to_bytes),
-            ("copy", lambda doc=doc: memoryview(doc.to_bytes()).tobytes()),
-        ]:
-            yield (name, count), duration(operation)
+    return schemas
+
+
+def batch(op, calls):
+    start = perf_counter_ns()
+    for _ in range(calls):
+        op()
+    return perf_counter_ns() - start
+
+
+def calibrate(op):
+    op()
+    calls = 1
+    while (elapsed := batch(op, calls)) < 2_000_000:
+        calls *= 2
+    return max(3, (TARGET_NS * calls + elapsed - 1) // elapsed)
+
+
+def operations(root, count, request, response):
+    data = (root / "generated" / f"scale-83-{count}.xml").read_bytes()
+    reply = (root / "generated" / f"scale-84-{count}.xml").read_bytes()
+    doc = gaeb.Document(data)
+    bid = gaeb.Document(reply)
+    assert not request.validate(doc) and not response.validate(bid)
+    assert not doc.check_rules() and not bid.check_rules()
+    assert not doc.check_bid(bid)
+    assert len(doc.compare_bids([bid])) == count
+    assert doc.to_bytes() == data and bid.to_bytes() == reply
+    return {
+        "read": lambda: gaeb.Document(data),
+        "schema": lambda: request.validate(doc),
+        "rules": doc.check_rules,
+        "check_bid": lambda: doc.check_bid(bid),
+        "write": doc.to_bytes,
+        "copy": lambda: memoryview(doc.to_bytes()).tobytes(),
+    }
+
+
+def rounds():
+    for index in range(ROUNDS):
+        for size in SIZES if index % 2 == 0 else reversed(SIZES):
+            yield size, index
+
+
+def measure_python(root, schemas):
+    request = gaeb.Schema(schemas["83"])
+    response = gaeb.Schema(schemas["84"])
+    cases = {n: operations(root, n, request, response) for n in SIZES}
+    for name in OPERATIONS:
+        calls = {n: calibrate(cases[n][name]) for n in SIZES}
+        for n, index in rounds():
+            yield name, n, index, calls[n], batch(cases[n][name], calls[n])
+
+
+def measure_rust(root, schemas):
+    with TemporaryDirectory(dir=root) as tmp:
+        timings = Path(tmp) / "rust-times.tsv"
+        subprocess.run(
+            [
+                "cargo",
+                "test",
+                "--locked",
+                "--release",
+                "-p",
+                "bimrails-gaeb",
+                "--test",
+                "scaling",
+                "--",
+                "--ignored",
+                "--exact",
+                "scaling",
+            ],
+            env={
+                **os.environ,
+                "GAEB_SCALE": str(root),
+                "GAEB_SCHEMA": str(schemas["83"]),
+                "GAEB_BID_SCHEMA": str(schemas["84"]),
+                "GAEB_TIMINGS": str(timings),
+            },
+            check=True,
+        )
+        with timings.open(encoding="utf-8") as file:
+            for name, *values in csv.reader(file, delimiter="\t"):
+                yield name, *map(int, values)
+
+
+def matrix(rows):
+    expected = ((name, n, i) for name in OPERATIONS for n, i in rounds())
+    times = {}
+    calls = {}
+    for row, key in zip(rows, expected, strict=True):
+        name, size, index, count, elapsed = row
+        if (name, size, index) != key or count < 3 or elapsed <= 0:
+            raise ValueError(f"invalid measurement {row}, expected {key}")
+        if calls.setdefault((name, size), count) != count:
+            raise ValueError(f"batch size changed for {name} at {size}")
+        times.setdefault((name, size), []).append(Fraction(elapsed, count))
+    return times
+
+
+def summary(name, rust, python):
+    samples = [times[name, n] for times in (rust, python) for n in SIZES]
+    centers = [median(values) for values in samples]
+    deviations = [
+        median(abs(value - center) for value in values) / 1000
+        for values, center in zip(samples, centers, strict=True)
+    ]
+    a, b, c, d = (value / 1000 for value in centers)
+    return a, b, c, d, b / a, d / c, c - a, d - b, *deviations
 
 
 def run(root):
     if not __debug__:
         raise RuntimeError("benchmark correctness checks require assertions")
-    with (root / "cases.tsv").open(encoding="utf-8") as file:
-        rows = [row for row in csv.reader(file, delimiter="\t") if row[5] == "scale"]
-    if len(rows) != 4 or not all(row[6] == "True" for row in rows):
-        raise ValueError("the scale fixtures require four independent XSD verdicts")
-    xsd = next(row[0] for row in rows if row[3] == "83")
-    subprocess.run(
-        [
-            "cargo",
-            "test",
-            "--release",
-            "-p",
-            "bimrails-gaeb",
-            "--test",
-            "scaling",
-            "--",
-            "--ignored",
-        ],
-        env={**os.environ, "GAEB_SCALE": str(root), "GAEB_SCHEMA": xsd},
-        check=True,
-    )
-    with (root / "rust-times.tsv").open(encoding="utf-8") as file:
-        rust = {
-            (name, int(count)): float(ns)
-            for name, count, ns in csv.reader(file, delimiter="\t")
-        }
-    python = dict(measure(root, xsd))
-    report = (
-        root
-        / f"timing-{sys.platform}-{sys.version_info.major}.{sys.version_info.minor}.tsv"
-    )
+    schemas = verified_schemas(root)
+    stem = f"timing-{sys.platform}-{sys.version_info.major}.{sys.version_info.minor}"
+    measurements = []
+    with (root / f"{stem}-samples.tsv").open("w", encoding="utf-8") as file:
+        print(
+            "api",
+            "operation",
+            "items",
+            "round",
+            "calls",
+            "elapsed_ns",
+            sep="\t",
+            file=file,
+        )
+        for api, measure in (("rust", measure_rust), ("python", measure_python)):
+            rows = list(measure(root, schemas))
+            measurements.append(matrix(rows))
+            for row in rows:
+                print(api, *row, sep="\t", file=file)
     failures = []
-    with report.open("w", encoding="utf-8") as file:
+    with (root / f"{stem}.tsv").open("w", encoding="utf-8") as file:
         for output in (sys.stdout, file):
             print(
                 "operation",
@@ -130,18 +221,22 @@ def run(root):
                 "python_us_100",
                 "rust_ratio",
                 "python_ratio",
-                "python_extra_us_1",
-                "python_extra_us_100",
+                "python_minus_rust_us_1",
+                "python_minus_rust_us_100",
+                "rust_mad_us_1",
+                "rust_mad_us_100",
+                "python_mad_us_1",
+                "python_mad_us_100",
                 sep="\t",
                 file=output,
             )
-        for name in dict.fromkeys(key[0] for key in rust):
-            a, b = (rust[name, n] / 1000 for n in SIZES)
-            c, d = (python[name, n] / 1000 for n in SIZES)
-            figures = (a, b, c, d, b / a, d / c, c - a, d - b)
+        for name in OPERATIONS:
+            figures = summary(name, *measurements)
             for output in (sys.stdout, file):
-                print(name, *(f"{v:.3f}" for v in figures), sep="\t", file=output)
-            if name != "copy" and (b / a > 100 or d / c > 100):
+                print(
+                    name, *(f"{float(v):.6f}" for v in figures), sep="\t", file=output
+                )
+            if name != "copy" and max(figures[4:6]) > 100:
                 failures.append(name)
     if failures:
         raise SystemExit(f"K14: scaling exceeded 100x for {', '.join(failures)}")
