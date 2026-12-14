@@ -7,6 +7,31 @@ Rust library for GAEB data with Python bindings (PyO3 + maturin).
 | `crates/bimrails-gaeb` | Rust core library |
 | `bindings/python` | Python package `bimrails_gaeb` (native module `_core`) |
 
+## Reading and validating an instance
+
+The current API retains the original UTF-8 bytes even on parse errors.
+Inspect diagnostics before using the detected identity. The caller selects
+a trusted entry XSD with its companion files from the official release.
+Validation reports schema violations independently of the identity checks.
+
+```python
+from pathlib import Path
+from bimrails_gaeb import Document, Schema
+
+doc = Document(Path("example.X83").read_bytes())
+if not doc.diagnostics:
+    print(doc.version, doc.phase, doc.family)
+schema = Schema(Path("GAEB_DA_XML_83_3.3_2021-05.xsd"))
+for issue in [*doc.diagnostics, *schema.validate(doc)]:
+    print(issue.code, issue.line, issue.column, issue.message)
+assert doc.to_bytes() == Path("example.X83").read_bytes()
+```
+
+Use `Document::read`, `Document::as_bytes`, `Schema::compile` and
+`Schema::validate` from Rust. See the [verification guide](verification/README.md)
+for independent tests, inputs and limitations. The current reader and validator
+are an initial implementation. Full domain conformance is still in progress.
+
 ## Development setup
 
 Open the repository in the dev container (VS Code: *Reopen in Container*).

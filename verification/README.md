@@ -1,0 +1,56 @@
+# Conformance checks
+
+From the checkout, with Rust, uv and a JDK (tested with 21), choose an
+external directory for the original documents and generated cases.
+
+```sh
+uv sync --locked
+uv run --no-sync python verification/fetch.py ../gaeb-data
+uv run --no-sync python verification/check.py ../gaeb-data
+uv run --no-sync python -m mypy.stubtest bimrails_gaeb
+uv run --no-sync mypy --strict bindings/python/python
+```
+
+[GAEB downloads](https://www.gaeb.de/de/service/downloads/gaeb-datenaustausch/)
+and [BVBS certification](https://bvbs.de/zertifizierungen/) are the sources
+for the SHA-256 manifest. The numbers are local source IDs. Keep this directory
+outside Git. Use only a trusted schema bundle. The library does no downloading.
+
+## Test design and scope
+
+- The generator walks the effective element, group, attribute and type
+  declarations. It constructs small instances for every entry schema and
+  phase, then alters namespace, header, version or DP. This covers entry points.
+  Optional branches, all types and all facets are not yet covered.
+- Python xmlschema runs in lax mode solely to traverse the components because
+  it rejects some GAEB restriction chains in strict mode. The independent
+  JDK XSD 1.0 validator compiles the unmodified schemas, treats compilation
+  warnings as failures, and judges each case. Unexpected generation results
+  fail the run. The Rust validator uses xsd-schema in XSD 1.0 mode.
+- For GAEB 3.1 the X84 archive from 2007 references the two companion
+  schemas included in the general 2007 archive. The verification setup
+  supplies those files locally. The JDK catalog resolves the signature
+  schema's W3C DTD locally. Instance documents cannot load external resources.
+- A 3.1 sample is checked against the release under which it is published.
+  Archives 34 and 42 contain some identical documents. Retain both occurrences
+  because the schema releases differ. BVBS X31 from 2021 uses that year's XSD.
+  Schema validity and consistency of the phase indicators are separate results.
+- Python checks C14N 2.0 with comments. C14N 1.0 in libxml2 rejects the
+  relative MWM namespace in two BVBS samples. Both APIs additionally require
+  byte equality, including comments, BOM, whitespace and unknown content.
+- The Rust integration test is invoked explicitly by the checker, after
+  producing the independent verdicts. Normal offline cargo tests require
+  no copyrighted inputs. No aggregate pass for K1–K16 is inferred.
+
+## Rebuilding the identity table
+
+```sh
+uv run --no-sync python verification/profiles.py ../gaeb-data > crates/bimrails-gaeb/src/profiles.rs
+cargo fmt
+```
+
+The phase identifier comes from the official entry file and its namespace,
+or the DP enumeration in the shared legacy schemas. X50 and X51 are bases
+for the .1 and .2 entry schemas. The decimal name list projects possible
+decimal fields for inspection. It does not resolve ambiguous local names
+to a context-specific type or imply that an instance is valid.

@@ -3,3 +3,7 @@ extend-exclude = ["*.lock", "target/", ".venv/"]
 
 [default.extend-words]
 gaeb = "gaeb"
+
+[default.extend-identifiers]
+# Official GAEB XML spelling
+WeigthPartValue = "WeigthPartValue"

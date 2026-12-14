@@ -21,3 +21,58 @@ mod tests {
         assert_eq!(version(), env!("CARGO_PKG_VERSION"));
     }
 }
+
+mod decimal;
+mod profiles;
+mod schema;
+mod translator;
+
+pub use decimal::Decimal;
+pub use schema::Schema;
+pub use translator::{Document, Field};
+
+/// An identity from the GAEB entry schemas (targetNamespace, tgGAEB and DP).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Profile {
+    /// DA XML version, such as "3.3".
+    pub version: &'static str,
+    /// Exchange phase without the X prefix, e.g. "86ZR".
+    pub phase: &'static str,
+    /// Exact namespace URI, including legacy shared namespaces.
+    pub namespace: &'static str,
+    /// Direct child of GAEB containing the phase.
+    pub family: &'static str,
+}
+
+/// Returns the distinct phase identities supported by the translators.
+#[must_use]
+pub fn profiles() -> &'static [Profile] {
+    profiles::PROFILES
+}
+
+/// A diagnostic with one-based source coordinates.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct Diagnostic {
+    /// Stable check identifier or XSD constraint.
+    pub code: &'static str,
+    /// Human-readable description.
+    pub message: String,
+    /// Source line.
+    pub line: usize,
+    /// Source column.
+    pub column: usize,
+}
+
+impl std::fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} at {}:{}: {}",
+            self.code, self.line, self.column, self.message
+        )
+    }
+}
+
+impl std::error::Error for Diagnostic {}
