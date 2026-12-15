@@ -36,12 +36,27 @@ fn part(node: Node<'_, '_>) -> Result<String, Diagnostic> {
         .ok_or_else(|| error(node, "gaeb.missing", "missing RNoPart"))
 }
 
+// GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1: an OZ has at most five levels including
+// the lot and at most 14 characters, so no numbered position lies below more
+// than 13 categories. Every position copies its ancestors' parts, so deeper
+// nesting would cost memory quadratic in the depth. The bound leaves room for
+// the `oz.depth` rule to report moderately over-nested bills.
+const MAX_CATEGORY_DEPTH: usize = 16;
+
 pub(super) fn categories(node: Node<'_, '_>, ns: &str) -> Result<Vec<String>, Diagnostic> {
     let mut parts = node
         .ancestors()
         .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
+        .take(MAX_CATEGORY_DEPTH.saturating_add(1))
         .map(part)
         .collect::<Result<Vec<_>, _>>()?;
+    if parts.len() > MAX_CATEGORY_DEPTH {
+        return Err(error(
+            node,
+            "gaeb.depth",
+            &format!("more than {MAX_CATEGORY_DEPTH} nested categories"),
+        ));
+    }
     parts.reverse();
     Ok(parts)
 }
