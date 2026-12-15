@@ -342,6 +342,16 @@ MUTATIONS = [
         "used.len() != data.section_discounts.len() + data.section_amounts.len()",
         "false",
     ),
+    ("invoice_totals", "rules/invoice", "v.value() != &sum", "false"),
+    ("invoice_totals", "rules/invoice", "v.value() != &net", "false"),
+    ("invoice_totals", "rules/invoice", "change.apply(&sum)", "sum.clone()"),
+    ("invoice_totals", "rules/invoice", "sum + value?", "sum - value?"),
+    (
+        "invoice_totals",
+        "translator/invoice",
+        "computed.remove(&row.range().start)",
+        "None",
+    ),
 ]
 
 
