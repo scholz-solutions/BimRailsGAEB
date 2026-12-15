@@ -1,5 +1,6 @@
 use super::{
-    BillEdit, Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse, token, unique,
+    BillEdit, BillEntry, Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse,
+    token, unique,
 };
 use std::{
     collections::HashMap,
@@ -9,18 +10,25 @@ use std::{
 
 /// A working copy. Clones and element references share the same edits.
 #[derive(Clone, Debug)]
-pub struct Editor(Arc<Mutex<Current>>);
+pub struct Editor<V> {
+    state: WorkingCopy,
+    schema: V,
+}
+
+#[derive(Clone, Debug)]
+struct WorkingCopy(Arc<Mutex<Current>>);
 
 /// A live GAEB element in one working copy.
 #[derive(Clone, Debug)]
 pub struct Element {
-    owner: Editor,
+    owner: WorkingCopy,
     id: String,
     token: Weak<()>,
 }
 
 #[derive(Debug)]
 struct Current {
+    validated: bool,
     doc: Document,
     links: HashMap<String, Link>,
 }
@@ -43,29 +51,37 @@ fn inherited(node: Node<'_, '_>) -> (usize, String) {
 }
 
 impl Document {
-    /// Start an independent working copy without modifying this document.
+    /// Start an independent working copy with the official schema for this profile.
+    /// After the first successful validation, changing existing OZ attributes
+    /// uses the GAEB token restrictions without another XSD pass.
     #[must_use]
-    pub fn editor(&self) -> Editor {
-        Editor(Arc::new(Mutex::new(Current {
-            doc: self.clone(),
-            links: HashMap::new(),
-        })))
+    pub fn editor<V: SchemaValidator>(&self, schema: V) -> Editor<V> {
+        Editor {
+            schema,
+            state: WorkingCopy(Arc::new(Mutex::new(Current {
+                validated: false,
+                doc: self.clone(),
+                links: HashMap::new(),
+            }))),
+        }
     }
 }
 
-impl Editor {
+impl WorkingCopy {
     fn current(&self) -> Result<MutexGuard<'_, Current>, Diagnostic> {
         self.0
             .lock()
             .map_err(|_| Diagnostic::new("edit.lock", "working copy unavailable", 1, 1))
     }
+}
 
+impl<V: SchemaValidator> Editor<V> {
     /// Snapshot of the last successful edit.
     ///
     /// # Errors
     /// Fails if the working copy lock has been poisoned.
     pub fn document(&self) -> Result<Document, crate::Error> {
-        Ok(self.current()?.doc.clone())
+        Ok(self.state.current()?.doc.clone())
     }
 
     /// Track a GAEB element by ID, even in a read-only phase.
@@ -74,7 +90,7 @@ impl Editor {
     /// The document must be identifiable and the ID must resolve uniquely.
     pub fn element(&self, id: &str) -> Result<Element, crate::Error> {
         let id = token(id);
-        let mut current = self.current()?;
+        let mut current = self.state.current()?;
         current.doc.identified()?;
         let xml = parse(&current.doc)?;
         let node = unique(xml.root_element(), id)?;
@@ -88,18 +104,72 @@ impl Editor {
             token: Arc::new(()),
         });
         Ok(Element {
-            owner: self.clone(),
+            owner: self.state.clone(),
             id: id.into(),
             token: Arc::downgrade(&link.token),
         })
     }
 
-    fn update(
+    /// Delete the subtree and invalidate all its element handles.
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn remove(&self, id: &str) -> Result<(), crate::Error> {
+        self.apply_edits(&[BillEdit::Remove(id.into())])
+    }
+
+    /// Insert a position or category before the given ID.
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn insert_before(&self, id: &str, entry: BillEntry) -> Result<(), crate::Error> {
+        self.apply_edits(&[BillEdit::InsertBefore(id.into(), entry)])
+    }
+
+    /// Add a position or category to a bill or category.
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn append(&self, parent_id: &str, entry: BillEntry) -> Result<(), crate::Error> {
+        self.apply_edits(&[BillEdit::Append(parent_id.into(), entry)])
+    }
+
+    /// Move a subtree to the end of the given bill or category.
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn move_to(&self, id: &str, parent_id: &str) -> Result<(), crate::Error> {
+        self.apply_edits(&[BillEdit::MoveTo(id.into(), parent_id.into())])
+    }
+
+    /// Replace a subtree while retaining its ID and kind.
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn replace(&self, id: &str, entry: BillEntry) -> Result<(), crate::Error> {
+        self.apply_edits(&[BillEdit::Replace(id.into(), entry)])
+    }
+
+    /// Move a subtree before another ID, including across categories.
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn move_before(&self, id: &str, anchor_id: &str) -> Result<(), crate::Error> {
+        self.apply_edits(&[BillEdit::MoveBefore(id.into(), anchor_id.into())])
+    }
+
+    /// Commit one batch and refresh live elements only on success.
+    ///
+    /// # Errors
+    /// Rejected batches leave the document and all handles untouched.
+    pub fn apply_edits<'e>(
         &self,
-        edit: impl FnOnce(&Document) -> Result<Document, crate::Error>,
+        edits: impl IntoIterator<Item = &'e BillEdit>,
     ) -> Result<(), crate::Error> {
-        let mut current = self.current()?;
-        let doc = edit(&current.doc)?;
+        let mut current = self.state.current()?;
+        let doc = current
+            .doc
+            .apply_edits(&self.schema, current.validated, edits)?;
         if !current.links.is_empty() {
             let xml = parse(&doc)?;
             let ns = doc.editable_namespace()?;
@@ -122,98 +192,8 @@ impl Editor {
             current.links = live;
         }
         current.doc = doc;
+        current.validated = true;
         Ok(())
-    }
-
-    /// Delete the subtree and invalidate all its element handles.
-    ///
-    /// # Errors
-    /// Invalid edits leave the working copy unchanged.
-    pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<(), crate::Error> {
-        self.apply_edits(schema, &[BillEdit::Remove(id.into())])
-    }
-
-    /// Insert a position or category before the given ID.
-    ///
-    /// # Errors
-    /// Invalid edits leave the working copy unchanged.
-    pub fn insert_before(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        fragment: &[u8],
-    ) -> Result<(), crate::Error> {
-        self.apply_edits(
-            schema,
-            &[BillEdit::InsertBefore(id.into(), fragment.to_vec())],
-        )
-    }
-
-    /// Add a position or category to a bill or category.
-    ///
-    /// # Errors
-    /// Invalid edits leave the working copy unchanged.
-    pub fn append(
-        &self,
-        schema: &dyn SchemaValidator,
-        parent_id: &str,
-        fragment: &[u8],
-    ) -> Result<(), crate::Error> {
-        self.apply_edits(
-            schema,
-            &[BillEdit::Append(parent_id.into(), fragment.to_vec())],
-        )
-    }
-
-    /// Move a subtree to the end of the given bill or category.
-    ///
-    /// # Errors
-    /// Invalid edits leave the working copy unchanged.
-    pub fn move_to(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        parent_id: &str,
-    ) -> Result<(), crate::Error> {
-        self.apply_edits(schema, &[BillEdit::MoveTo(id.into(), parent_id.into())])
-    }
-
-    /// Replace a subtree while retaining its ID and kind.
-    ///
-    /// # Errors
-    /// Invalid edits leave the working copy unchanged.
-    pub fn replace(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        fragment: &[u8],
-    ) -> Result<(), crate::Error> {
-        self.apply_edits(schema, &[BillEdit::Replace(id.into(), fragment.to_vec())])
-    }
-
-    /// Move a subtree before another ID, including across categories.
-    ///
-    /// # Errors
-    /// Invalid edits leave the working copy unchanged.
-    pub fn move_before(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        anchor_id: &str,
-    ) -> Result<(), crate::Error> {
-        self.apply_edits(schema, &[BillEdit::MoveBefore(id.into(), anchor_id.into())])
-    }
-
-    /// Commit one batch and refresh live elements only on success.
-    ///
-    /// # Errors
-    /// Rejected batches leave the document and all handles untouched.
-    pub fn apply_edits<'e>(
-        &self,
-        schema: &dyn SchemaValidator,
-        edits: impl IntoIterator<Item = &'e BillEdit>,
-    ) -> Result<(), crate::Error> {
-        self.update(|doc| doc.apply_edits(schema, edits))
     }
 
     /// Set a local OZ part and optional final index, keeping its ID.
@@ -222,23 +202,32 @@ impl Editor {
     /// Invalid edits leave the working copy unchanged.
     pub fn renumber(
         &self,
-        schema: &dyn SchemaValidator,
         id: &str,
         number: &str,
         index: Option<&str>,
     ) -> Result<(), crate::Error> {
-        self.apply_edits(
-            schema,
-            &[BillEdit::Renumber(
-                id.into(),
-                number.into(),
-                index.map(str::to_owned),
-            )],
-        )
+        self.apply_edits(&[BillEdit::Renumber(
+            id.into(),
+            number.into(),
+            index.map(str::to_owned),
+        )])
     }
 }
 
 impl Element {
+    /// Copy the position or category with a new identity and local OZ.
+    ///
+    /// # Errors
+    /// Requires a live, numbered position or category.
+    pub fn entry(
+        &self,
+        id: &str,
+        number: &str,
+        index: Option<&str>,
+    ) -> Result<BillEntry, crate::Error> {
+        BillEntry::parse(&self.to_bytes()?, Some((id, number, index))).map_err(Into::into)
+    }
+
     /// UTF-8 XML fragment of the current subtree, suitable for editing.
     ///
     /// # Errors

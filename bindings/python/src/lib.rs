@@ -189,8 +189,8 @@ impl Document {
         Self(core, data.clone().unbind())
     }
 
-    fn editor(&self, py: Python<'_>) -> editor::Editor {
-        py.detach(|| editor::Editor(self.0.editor()))
+    fn editor(&self, py: Python<'_>, schema: &Schema) -> editor::Editor {
+        py.detach(|| editor::Editor(self.0.editor(schema.0.clone())))
     }
 
     /// Return the immutable serialized document.
@@ -680,18 +680,6 @@ impl Document {
             .collect()
     }
 
-    fn apply_edits(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        edits: Vec<Py<editor::BillEdit>>,
-    ) -> PyResult<Self> {
-        schema.edit(py, move |s| {
-            self.0
-                .apply_edits(s, edits.iter().map(|edit| &edit.get().0))
-        })
-    }
-
     fn differences(
         &self,
         py: Python<'_>,
@@ -1068,7 +1056,7 @@ mod _core {
     #[pymodule_export]
     use super::conversion::{Conversion, Derivation, Difference, Loss};
     #[pymodule_export]
-    use super::editor::{BillEdit, Editor, Element};
+    use super::editor::{BillEdit, BillEntry, Editor, Element};
     #[pymodule_export]
     use super::measurements::{Measurement, Takeoff};
     #[pymodule_export]

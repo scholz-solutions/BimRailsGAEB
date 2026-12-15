@@ -76,7 +76,7 @@ pub trait SchemaValidator {
 #[cfg(feature = "libxml")]
 pub use schema::Schema;
 pub use translator::{
-    BillEdit, Document, Editor, Element, Field,
+    BillEdit, BillEntry, Document, Editor, Element, Field,
     conversion::{Conversion, Loss},
 };
 

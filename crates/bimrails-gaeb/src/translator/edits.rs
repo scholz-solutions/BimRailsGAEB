@@ -71,11 +71,13 @@ impl Document {
 
     fn accept_edit(
         &self,
-        schema: &dyn SchemaValidator,
+        schema: Option<&dyn SchemaValidator>,
         changes: &Changes,
     ) -> Result<Self, Diagnostic> {
         let result = rewrite::apply(self, changes)?;
-        if let Some(issue) = schema.validate(&result).into_iter().next() {
+        if let Some(schema) = schema
+            && let Some(issue) = schema.validate(&result).into_iter().next()
+        {
             return Err(issue);
         }
         if let Some(issue) = result.content.observations.check_edit(
@@ -101,11 +103,11 @@ pub enum BillEdit {
     /// ID of a position or category.
     Remove(String),
     /// ID and a replacement preserving its kind and ID.
-    Replace(String, Vec<u8>),
+    Replace(String, BillEntry),
     /// Anchor ID and a new position or category.
-    InsertBefore(String, Vec<u8>),
+    InsertBefore(String, BillEntry),
     /// Parent ID and a new position or category.
-    Append(String, Vec<u8>),
+    Append(String, BillEntry),
     /// Source and anchor IDs.
     MoveBefore(String, String),
     /// Source and parent IDs.
@@ -146,35 +148,21 @@ fn renumber(
     Ok(())
 }
 
-fn fragment<'a>(
-    bytes: &'a [u8],
-    ns: &str,
-    previous: Option<Node<'_, '_>>,
-) -> Result<(&'a str, &'static str), Diagnostic> {
-    let xml = super::parse_bytes(bytes, None)?;
-    let root = xml.root_element();
-    let tag = root.tag_name();
-    let text = xml.input_text();
-    let parent = container(tag.name())
-        .filter(|_| tag.namespace().is_none_or(|uri| uri == ns) && text.trim() == super::raw(root))
-        .ok_or_else(|| {
-            error(
-                root,
-                "edit.fragment",
-                "expected one GAEB position or category",
-            )
-        })?;
-    if let Some(node) = previous
-        && (root.attribute("ID").map(token) != node.attribute("ID").map(token)
-            || tag.name() != node.tag_name().name())
-    {
-        return Err(error(
-            node,
-            "edit.kind",
-            "replacement must keep the ID and element kind",
-        ));
-    }
-    Ok((text, parent))
+mod entry;
+pub use entry::BillEntry;
+
+// All GAEB XSD define tgRNoPart and tgRNoIndex as restricted xs:token.
+// Replacing existing attributes cannot change the element's content model.
+fn preserves_schema(node: Node<'_, '_>, part: &str, index: Option<&str>) -> bool {
+    let valid = |text: &str, limit| {
+        let value = token(text);
+        !value.is_empty()
+            && value.len() <= limit
+            && value
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    };
+    valid(part, 14) && index.is_none_or(|i| node.has_attribute("RNoIndex") && valid(i, 1))
 }
 
 // Namespaces in XML §6. A move can leave inherited bindings behind.
@@ -345,14 +333,10 @@ impl Document {
         Ok(profile.namespace)
     }
 
-    /// Apply non-overlapping edits atomically. Only the combined result
-    /// must satisfy XSD and OZ constraints, so numbers can be exchanged.
-    ///
-    /// # Errors
-    /// Rejects ambiguous IDs, conflicting edits, and invalid results.
-    pub fn apply_edits<'e>(
+    fn apply_edits<'e>(
         &self,
         schema: &dyn SchemaValidator,
+        mut validated: bool,
         edits: impl IntoIterator<Item = &'e BillEdit>,
     ) -> Result<Self, crate::Error> {
         use BillEdit::{Append, InsertBefore, MoveBefore, MoveTo, Remove, Renumber, Replace};
@@ -387,24 +371,29 @@ impl Document {
             Ok(node)
         };
         for edit in edits {
+            if !matches!(edit, Renumber(..)) {
+                validated = false;
+            }
             match edit {
-                Append(parent, bytes) => {
+                Append(parent, entry) => {
                     let parent = append::destination(lookup(parent)?, ns)?;
-                    let (text, kind) = fragment(bytes, ns, None)?;
+                    let (text, kind) = entry.for_target(ns, parent, false)?;
                     changes.push(append::addition(parent, kind, text, None)?);
                 }
                 Renumber(id, number, index) => {
-                    renumber(change(id)?, number, index.as_deref(), &mut changes)?;
+                    let node = change(id)?;
+                    validated = validated && preserves_schema(node, number, index.as_deref());
+                    renumber(node, number, index.as_deref(), &mut changes)?;
                 }
                 Remove(id) => changes.push((change(id)?.range(), String::new())),
-                Replace(id, bytes) | InsertBefore(id, bytes) => {
+                Replace(id, entry) | InsertBefore(id, entry) => {
                     let replace = matches!(edit, Replace(..));
                     let node = if replace {
                         change(id)?
                     } else {
                         target(lookup(id)?, ns)?
                     };
-                    let (text, kind) = fragment(bytes, ns, replace.then_some(node))?;
+                    let (text, kind) = entry.for_target(ns, node, replace)?;
                     let (at, content) = placement(node, kind, text, None)?;
                     changes.push((
                         if replace { node.range() } else { at..at },
@@ -419,6 +408,7 @@ impl Document {
                 }
             }
         }
-        self.accept_edit(schema, &changes).map_err(Into::into)
+        self.accept_edit((!validated).then_some(schema), &changes)
+            .map_err(Into::into)
     }
 }

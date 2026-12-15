@@ -1,11 +1,24 @@
-use super::{Document, Schema, gaeb};
+use super::{Document, gaeb};
 use pyo3::{exceptions::PyReferenceError, prelude::*, types::PyBytes};
 
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-pub(crate) struct Editor(pub gaeb::Editor);
+pub(crate) struct Editor(pub gaeb::Editor<gaeb::Schema>);
 
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(crate) struct Element(gaeb::Element);
+
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct BillEntry(gaeb::BillEntry);
+
+#[pymethods]
+impl BillEntry {
+    #[staticmethod]
+    fn read(py: Python<'_>, data: &[u8]) -> PyResult<Self> {
+        py.detach(|| gaeb::BillEntry::read(data))
+            .map(Self)
+            .map_err(crate::failure)
+    }
+}
 
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct BillEdit(pub(super) gaeb::BillEdit);
@@ -22,16 +35,16 @@ impl BillEdit {
         Self(gaeb::BillEdit::Remove(id))
     }
     #[staticmethod]
-    fn insert_before(id: String, fragment: Vec<u8>) -> Self {
-        Self(gaeb::BillEdit::InsertBefore(id, fragment))
+    fn insert_before(id: String, entry: &BillEntry) -> Self {
+        Self(gaeb::BillEdit::InsertBefore(id, entry.0.clone()))
     }
     #[staticmethod]
-    fn replace(id: String, fragment: Vec<u8>) -> Self {
-        Self(gaeb::BillEdit::Replace(id, fragment))
+    fn replace(id: String, entry: &BillEntry) -> Self {
+        Self(gaeb::BillEdit::Replace(id, entry.0.clone()))
     }
     #[staticmethod]
-    fn append(parent_id: String, fragment: Vec<u8>) -> Self {
-        Self(gaeb::BillEdit::Append(parent_id, fragment))
+    fn append(parent_id: String, entry: &BillEntry) -> Self {
+        Self(gaeb::BillEdit::Append(parent_id, entry.0.clone()))
     }
     #[staticmethod]
     fn move_before(id: String, anchor_id: String) -> Self {
@@ -45,16 +58,9 @@ impl BillEdit {
 
 #[pymethods]
 impl Editor {
-    fn apply_edits(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        edits: Vec<Py<BillEdit>>,
-    ) -> PyResult<()> {
-        schema.apply(py, move |s| {
-            self.0
-                .apply_edits(s, edits.iter().map(|edit| &edit.get().0))
-        })
+    fn apply_edits(&self, py: Python<'_>, edits: Vec<Py<BillEdit>>) -> PyResult<()> {
+        py.detach(move || self.0.apply_edits(edits.iter().map(|edit| &edit.get().0)))
+            .map_err(crate::failure)
     }
 
     fn document(&self, py: Python<'_>) -> PyResult<Document> {
@@ -67,59 +73,58 @@ impl Editor {
             .map(Element)
             .map_err(crate::failure)
     }
-    #[pyo3(signature=(schema,id,number,index=None))]
+    #[pyo3(signature=(id,number,index=None))]
     fn renumber(
         &self,
         py: Python<'_>,
-        schema: &Schema,
         id: &str,
         number: &str,
         index: Option<&str>,
     ) -> PyResult<()> {
-        schema.apply(py, |s| self.0.renumber(s, id, number, index))
+        py.detach(|| self.0.renumber(id, number, index))
+            .map_err(crate::failure)
     }
-    fn remove(&self, py: Python<'_>, schema: &Schema, id: &str) -> PyResult<()> {
-        schema.apply(py, |s| self.0.remove(s, id))
+    fn remove(&self, py: Python<'_>, id: &str) -> PyResult<()> {
+        py.detach(|| self.0.remove(id)).map_err(crate::failure)
     }
-    fn insert_before(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        id: &str,
-        fragment: &[u8],
-    ) -> PyResult<()> {
-        schema.apply(py, |s| self.0.insert_before(s, id, fragment))
+    fn insert_before(&self, py: Python<'_>, id: &str, entry: &BillEntry) -> PyResult<()> {
+        py.detach(|| self.0.insert_before(id, entry.0.clone()))
+            .map_err(crate::failure)
     }
-    fn replace(&self, py: Python<'_>, schema: &Schema, id: &str, fragment: &[u8]) -> PyResult<()> {
-        schema.apply(py, |s| self.0.replace(s, id, fragment))
+    fn replace(&self, py: Python<'_>, id: &str, entry: &BillEntry) -> PyResult<()> {
+        py.detach(|| self.0.replace(id, entry.0.clone()))
+            .map_err(crate::failure)
     }
-    fn append(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        parent_id: &str,
-        fragment: &[u8],
-    ) -> PyResult<()> {
-        schema.apply(py, |s| self.0.append(s, parent_id, fragment))
+    fn append(&self, py: Python<'_>, parent_id: &str, entry: &BillEntry) -> PyResult<()> {
+        py.detach(|| self.0.append(parent_id, entry.0.clone()))
+            .map_err(crate::failure)
     }
 
-    fn move_to(&self, py: Python<'_>, schema: &Schema, id: &str, parent_id: &str) -> PyResult<()> {
-        schema.apply(py, |s| self.0.move_to(s, id, parent_id))
+    fn move_to(&self, py: Python<'_>, id: &str, parent_id: &str) -> PyResult<()> {
+        py.detach(|| self.0.move_to(id, parent_id))
+            .map_err(crate::failure)
     }
 
-    fn move_before(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        id: &str,
-        anchor_id: &str,
-    ) -> PyResult<()> {
-        schema.apply(py, |s| self.0.move_before(s, id, anchor_id))
+    fn move_before(&self, py: Python<'_>, id: &str, anchor_id: &str) -> PyResult<()> {
+        py.detach(|| self.0.move_before(id, anchor_id))
+            .map_err(crate::failure)
     }
 }
 
 #[pymethods]
 impl Element {
+    #[pyo3(signature=(id,number,index=None))]
+    fn entry(
+        &self,
+        py: Python<'_>,
+        id: &str,
+        number: &str,
+        index: Option<&str>,
+    ) -> PyResult<BillEntry> {
+        py.detach(|| self.0.entry(id, number, index))
+            .map(BillEntry)
+            .map_err(crate::failure)
+    }
     fn to_bytes(&self, py: Python<'_>) -> PyResult<Py<PyBytes>> {
         py.detach(|| self.0.to_bytes())
             .map(|bytes| PyBytes::new(py, &bytes).unbind())

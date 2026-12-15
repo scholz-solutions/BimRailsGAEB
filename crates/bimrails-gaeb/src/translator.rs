@@ -708,7 +708,7 @@ mod text;
 mod utf16;
 mod version;
 pub use edits::{
-    BillEdit,
+    BillEdit, BillEntry,
     editor::{Editor, Element},
 };
 mod measurements;

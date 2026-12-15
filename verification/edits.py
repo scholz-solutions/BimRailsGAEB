@@ -79,10 +79,28 @@ def effect(root, action, key, args):
         assert args[1] in nodes[ids.index(key)].xpath("ancestor::*/@ID")
 
 
+def apply(editor, handle, action, args, draw):
+    inputs = args
+    if action in ("replace", "insert_before", "append"):
+        fragment = ET.fromstring(args[1])
+        entry = (
+            handle.entry(*(fragment.get(k) for k in ("ID", "RNoPart", "RNoIndex")))
+            if draw(st.booleans())
+            else gaeb.BillEntry.read(args[1])
+        )
+        inputs = args[0], entry
+    if action == "apply_edits":
+        editor.apply_edits([gaeb.BillEdit.renumber(*a) for a in args])
+    elif draw(st.booleans()):
+        editor.apply_edits([getattr(gaeb.BillEdit, action)(*inputs)])
+    else:
+        getattr(editor, action)(*inputs)
+
+
 def sequence(doc, draw, schema, validate):
     original = doc.to_bytes()
     root = ET.fromstring(original)
-    editor = doc.editor()
+    editor = doc.editor(schema)
     handles = []
     for action in draw(st.lists(st.sampled_from(actions), min_size=1, max_size=8)):
         nodes = root.xpath("//*[@ID and @RNoPart]")
@@ -94,12 +112,7 @@ def sequence(doc, draw, schema, validate):
         args = draw_args(root, node, action, draw)
         before = editor.document().to_bytes()
         try:
-            if action == "apply_edits":
-                editor.apply_edits(schema, [gaeb.BillEdit.renumber(*a) for a in args])
-            elif draw(st.booleans()):
-                editor.apply_edits(schema, [getattr(gaeb.BillEdit, action)(*args)])
-            else:
-                getattr(editor, action)(schema, *args)
+            apply(editor, handles[-1][1], action, args, draw)
         except gaeb.GaebError as exc:
             assert exc.code and exc.message and exc.line > 0 and exc.column > 0
             assert editor.document().to_bytes() == before

@@ -16,7 +16,7 @@ use std::{
 type Request = (Arc<[u8]>, mpsc::Sender<Vec<Diagnostic>>);
 
 /// A compiled, reusable XSD 1.0 schema. Validation never follows instance hints.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Schema(mpsc::SyncSender<Request>);
 
 impl Schema {
