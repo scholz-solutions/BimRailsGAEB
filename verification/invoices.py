@@ -5,7 +5,25 @@ from pathlib import Path
 from xml.parsers import expat
 
 import bimrails_gaeb as gaeb
+from lxml import etree as ET
 from profiles import entries
+
+
+def additional(path, phase, kind):
+    if phase not in {"89", "89B"} or kind in {"truncated", "entity", "utf8"}:
+        return
+    tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+    ns = {"g": ET.QName(tree.getroot()).namespace}
+    # GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8. XSD tgCONo reserves
+    # 0 for the main contract and 999 for the entire order.
+    for change in tree.xpath(
+        "/g:GAEB/g:Invoice//g:Itemlist/*[self::g:Item or self::g:MarkupItem]"
+        "[not(g:COStatus='Approved')]/g:CONo",
+        namespaces=ns,
+    ):
+        number = (change.text or "").strip()
+        if re.fullmatch(r"[+]?[0-9]+", number) and 1 <= int(number) < 999:
+            yield "invoice.approval"
 
 
 def adapt(raw, schema, version):

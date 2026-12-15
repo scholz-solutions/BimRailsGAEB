@@ -8,6 +8,7 @@ import allocations
 import bimrails_gaeb as gaeb
 import costs
 import descriptions
+import invoices
 import lump
 import numbering
 import refcodes
@@ -206,6 +207,7 @@ def rule_codes(doc, version, phase, family, kind):
         yield from numbering.missing(doc, family)
     yield from numbering.additional(doc, kind, version)
     yield from costs.additional(doc, phase, kind)
+    yield from invoices.additional(doc, phase, kind)
     yield from refcodes.additional(doc, version, phase, family, kind)
     yield from descriptions.additional(doc, version, phase, family, kind)
 
