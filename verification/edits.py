@@ -388,13 +388,28 @@ def entries(
             editor.replace(key, entry)
         except gaeb.GaebError as exc:
             # A shorter subtree may remove referenced IDs or required OZ levels.
-            assert exc.code.startswith(("oz.", "ref.", "total.category-tax")), exc
+            allowed: tuple[str, ...] = ("oz.", "ref.", "total.category-tax")
+            if referenced(tree, node):
+                allowed += ("xsd.validation",)
+            assert exc.code.startswith(allowed), exc
             event(f"blocked {name} by {exc.code}")
             yield f"blocked {name}"
             continue
         result = validate(editor.document().to_bytes())
         inspect_entry(result, key, number, field, text, qty, unit)
         yield f"replaced {name}"
+
+
+def referenced(tree: ET._Element, node: ET._Element) -> bool:
+    """Whether an IDRef outside `node` names an ID strictly inside it.
+
+    Replacing the subtree then leaves the reference dangling, which XSD 1.0
+    Part 1 §3.3.4 (Validation Root Valid (ID/IDREF)) rejects.
+    """
+    inside = set(node.iter("*"))
+    ids = {n.get("ID") for n in inside if n is not node}
+    refs = {n.get("IDRef") for n in tree.iter("*") if n not in inside}
+    return bool((ids & refs) - {None})
 
 
 def inspect_entry(
