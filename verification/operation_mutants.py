@@ -280,6 +280,27 @@ MUTATIONS = [
         "amounts.get(reference.id.as_str()).copied()",
         "None",
     ),
+    ("cost_approaches", "cost", "mills(value?) * factor", "mills(value?)"),
+    (
+        "cost_approaches",
+        "cost",
+        "numerator.abs() + &denominator / 2u8",
+        "numerator.abs()",
+    ),
+    (
+        "cost_approaches",
+        "cost",
+        "numerator.is_negative() != qty.is_negative()",
+        "false",
+    ),
+    ("cost_approaches", "cost", "factor.is_zero()", "false"),
+    (
+        "cost_approaches",
+        "translator/costs",
+        'text(node, "CostApproachQU")',
+        "None::<String>",
+    ),
+    ("cost_approaches", "translator/costs", "catalog.get(key)?.clone()", "None"),
 ]
 
 
