@@ -4,6 +4,31 @@ use crate::{
     order::{self, Customer, Order},
 };
 
+use crate::rules::order::Observation;
+
+pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize, Observation)> {
+    if profile.family != "Order" {
+        return vec![];
+    }
+    let ns = profile.namespace;
+    root.children()
+        .filter(|n| n.has_tag_name((ns, "Order")))
+        .flat_map(|order| order.children())
+        .filter(|n| n.has_tag_name((ns, "OrderInfo")) || n.has_tag_name((ns, "OrderItem")))
+        .flat_map(|part| part.children())
+        .filter_map(|node| {
+            let value = if node.has_tag_name((ns, "DeliveryChara")) {
+                Observation::Delivery
+            } else if node.has_tag_name((ns, "CallOrder")) && scalar(node).as_deref() == Some("V") {
+                Observation::CallPermitted
+            } else {
+                return None;
+            };
+            Some((node.range().start, value))
+        })
+        .collect()
+}
+
 impl Document {
     fn orders(&self, field: &str) -> Result<Vec<Order>, Diagnostic> {
         let profile = self.identified()?;

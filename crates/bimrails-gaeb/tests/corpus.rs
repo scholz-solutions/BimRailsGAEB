@@ -17,6 +17,8 @@ mod markup;
 mod moving;
 #[path = "corpus/order_reply.rs"]
 mod order_reply;
+#[path = "corpus/order_rules.rs"]
+mod order_rules;
 #[path = "corpus/orders.rs"]
 mod orders;
 #[path = "corpus/preparation.rs"]
@@ -123,6 +125,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     tree_edits::check(root)?;
     moving::check(root)?;
     order_reply::check(root)?;
+    order_rules::check(root)?;
     sequences::check(root)?;
     handles::check(root)?;
     relations::check(root)?;

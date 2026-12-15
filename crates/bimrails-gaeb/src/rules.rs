@@ -1,6 +1,7 @@
 //! Business checks on values projected by the translator.
 pub(super) mod costs;
 pub(super) mod numbering;
+pub(super) mod order;
 pub(super) mod structure;
 use crate::{Decimal, Profile};
 use bigdecimal::BigDecimal;

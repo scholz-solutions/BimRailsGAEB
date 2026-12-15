@@ -131,9 +131,20 @@ def mutate(doc, kind):
         ET.SubElement(first, f"{{{ns}}}QtySplit")
 
 
+def order_issues(tree, phase):
+    # GAEB 3.1 Order and 3.2–3.4 Lib, tgOrderInfo/CallOrder and tgOrderItem 2.
+    for order in tree.findall("{*}Order"):
+        if phase in {"94", "96"} and order.findtext("{*}OrderInfo/{*}CallOrder") == "V":
+            yield "order.call"
+        if phase == "93":
+            for _ in order.findall("{*}OrderItem/{*}DeliveryChara"):
+                yield "order.delivery"
+
+
 def branch_issues(doc, version, phase):
     """Expected violations in dense test cases with unit operands set to one."""
     tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
+    yield from order_issues(tree, phase)
     for item in tree.findall(".//{*}Itemlist/{*}Item"):
         # GAEB 3.1 §2.8.2.8. In later X83 schemas the choice itself
         # prevents combining the free quantity flag and a fixed quantity.

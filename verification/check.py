@@ -23,6 +23,7 @@ import markup
 import moving
 import numbering
 import order_reply
+import order_rules
 import orders
 import preparation
 import prices
@@ -218,6 +219,7 @@ def check_python(rows, root):
     bids.check(root)
     orders.check(root)
     order_reply.check(root)
+    order_rules.check(root)
     reconcile.check(root)
     differences.check(root)
     conversion.check(root)
@@ -285,6 +287,7 @@ def run(root):
     tender.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)
+    order_rules.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     components.run(root, rows, verdicts)

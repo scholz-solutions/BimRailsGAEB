@@ -1,4 +1,5 @@
 use super::{Diagnostic, Node, Shape, Step, Writer, member, scalar};
+use crate::rules::order::{CALL, Observation};
 use crate::{
     OrderReply,
     order::{
@@ -83,9 +84,8 @@ impl<'a> Writer<'a> {
                 continue;
             }
             for child in node.children().rev().filter(|c| c.has_tag_name((ns, tag))) {
-                // GAEB tgOrderInfo/CallOrder permits V only in D93 and D97.
                 if tag == "CallOrder"
-                    && reply.exchange.quote
+                    && CALL.rejects(self.target.profile, &Observation::CallPermitted)
                     && scalar(child).as_deref() == Some("V")
                 {
                     continue;
