@@ -132,6 +132,12 @@ REQUIRED = {
     "editing": [f"accepted {action}" for action in edits.actions],
     "rules": ["detected duplicate OZ"],
     "difference": ["localized change"],
+    "pairs": [f"confirmed {kind}" for kind in ("bid", "measurements", "call off")],
+    "generated pairs": [
+        f"confirmed {kind}"
+        for kind in ("confirmation", "quotation", "purchase", "order confirmation")
+    ],
+    "printouts": ["compared totals", "compared category sums", "compared item totals"],
 }
 
 
