@@ -168,6 +168,7 @@ impl<T: crate::TakeoffSource> crate::Translated<'_, T> {
         } else {
             unparsed_changes(xml.root_element(), source, reply)?
         };
-        Ok(reply.report(pair::check(&bill, response, unparsed)))
+        let issues = reply.report(pair::check(&bill, response, unparsed));
+        Ok(Document::with_header(issues, reply, &[self.source]))
     }
 }

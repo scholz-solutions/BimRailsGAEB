@@ -202,7 +202,7 @@ impl crate::Translated<'_, crate::Award> {
                 .into_iter()
                 .map(|i| contract.diagnostic(i)),
         );
-        Ok(errors)
+        Ok(Document::with_header(errors, contract, &[self.source, bid]))
     }
 }
 

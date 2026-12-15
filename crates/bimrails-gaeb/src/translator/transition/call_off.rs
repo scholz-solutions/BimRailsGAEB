@@ -85,7 +85,11 @@ impl crate::Translated<'_, crate::Award> {
             &project(award, target.namespace)?,
             &entries,
         );
-        Ok(order.report(issues))
+        Ok(Document::with_header(
+            order.report(issues),
+            order,
+            &[self.source],
+        ))
     }
 }
 

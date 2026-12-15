@@ -208,11 +208,14 @@ impl crate::Translated<'_, crate::Award> {
             return Err(Diagnostic::unlocated("gaeb.phase", "expected X86 and X89 or X89B").into());
         }
         let findings = self.source.invoice_model()?.compare(reply.invoice_model()?);
-        Ok(reply.report(
-            reply
-                .content
-                .observations
-                .check_invoice(target.rules(), &findings),
+        let issues = reply
+            .content
+            .observations
+            .check_invoice(target.rules(), &findings);
+        Ok(Document::with_header(
+            reply.report(issues),
+            reply,
+            &[self.source],
         ))
     }
 }

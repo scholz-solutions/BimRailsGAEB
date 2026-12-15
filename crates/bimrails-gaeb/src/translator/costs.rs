@@ -279,11 +279,14 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
         let right = parse(calculation)?;
         let findings = calculation_bill(left.root_element(), source)?
             .compare(&calculation_bill(right.root_element(), target)?);
-        Ok(calculation.report(
-            calculation
-                .content
-                .observations
-                .check_costs(target.rules(), &findings),
+        let issues = calculation
+            .content
+            .observations
+            .check_costs(target.rules(), &findings);
+        Ok(Document::with_header(
+            calculation.report(issues),
+            calculation,
+            &[self.source],
         ))
     }
 

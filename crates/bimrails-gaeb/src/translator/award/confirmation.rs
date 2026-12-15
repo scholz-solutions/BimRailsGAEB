@@ -120,6 +120,7 @@ impl crate::Translated<'_, crate::Award> {
         if source.phase != "86" || target.phase != "87" {
             return Err(Diagnostic::unlocated("gaeb.phase", "expected X86 and X87").into());
         }
-        Ok(reply.report(confirmation::check(&terms(self.source)?, &terms(reply)?)))
+        let issues = reply.report(confirmation::check(&terms(self.source)?, &terms(reply)?));
+        Ok(Document::with_header(issues, reply, &[self.source]))
     }
 }

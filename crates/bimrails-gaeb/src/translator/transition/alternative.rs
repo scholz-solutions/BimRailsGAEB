@@ -100,14 +100,15 @@ impl Document {
         let root = xml.root_element();
         let reply = bid.bid_model(crate::transition::ALTERNATIVE.target)?;
         let entries: Vec<_> = items(root).map(entry).collect();
-        Ok(bid.report(alternative::check(
+        let issues = bid.report(alternative::check(
             source,
             reply,
             &entries,
             &reference(root, target.version),
             expected,
             self.unparsed_change(source, bid, reply)?,
-        )))
+        ));
+        Ok(Self::with_header(issues, bid, &[self]))
     }
 }
 

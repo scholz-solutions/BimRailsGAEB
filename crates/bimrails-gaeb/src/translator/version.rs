@@ -112,6 +112,9 @@ pub(super) struct Translator {
     pub(super) bill: BillFormat,
     pub(super) discount: (usize, usize),
     pub(super) difference_bids: bool,
+    // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2: an export names its own
+    // program and must not copy GAEBInfo from the imported document.
+    pub(super) own_header: bool,
     unrestricted: Option<&'static str>,
     pub(super) optional_phase: Option<&'static str>,
     release_change: Option<(&'static str, &'static str, &'static str, &'static str)>,
@@ -171,6 +174,7 @@ const XML31: Translator = Translator {
     discount: (5, 2),
     // GAEB 3.1 §2.8.2.12 and 3.2 §4.6.14.
     difference_bids: true,
+    own_header: false,
     unrestricted: Some("2007-06"),
     optional_phase: None,
     release_change: Some(("83", "93", "2009-12", "2007-06")),
@@ -198,6 +202,7 @@ const XML32: Translator = Translator {
     },
     discount: (9, 6),
     difference_bids: true,
+    own_header: true,
     unrestricted: None,
     // GAEB_DA_XML_89_3.2_2013-10.xsd, tgGAEB/Invoice minOccurs=0.
     optional_phase: Some("89"),

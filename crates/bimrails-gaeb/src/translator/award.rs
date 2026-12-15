@@ -495,12 +495,13 @@ impl crate::Translated<'_, crate::Award> {
     pub fn check_bid(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
         let request = self.source.bid_model("83")?;
         let response = bid.bid_model("84")?;
-        Ok(bid.report(award::check_bid(
+        let issues = bid.report(award::check_bid(
             request,
             response,
             self.source.unparsed_change(request, bid, response)?,
             check_prices,
-        )))
+        ));
+        Ok(Document::with_header(issues, bid, &[self.source]))
     }
 
     /// Compare item prices across X84 bids using this X83 as the basis.

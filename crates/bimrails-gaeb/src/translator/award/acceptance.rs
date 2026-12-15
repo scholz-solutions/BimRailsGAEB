@@ -287,6 +287,10 @@ impl crate::Translated<'_, crate::Award> {
             &ordered(bid)?,
             &ordered(contract)?,
         );
-        Ok(contract.report(findings))
+        Ok(Document::with_header(
+            contract.report(findings),
+            contract,
+            &[self.source, bid],
+        ))
     }
 }

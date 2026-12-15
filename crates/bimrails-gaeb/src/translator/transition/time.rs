@@ -133,10 +133,11 @@ impl crate::Translated<'_, crate::Award> {
             let xml = parse(doc)?;
             project(required(xml.root_element(), "Award")?, ns)
         };
-        Ok(bid.report(time::check(
+        let issues = bid.report(time::check(
             &read(self.source, source.namespace)?,
             &read(bid, target.namespace)?,
-        )))
+        ));
+        Ok(Document::with_header(issues, bid, &[self.source]))
     }
 }
 
