@@ -1,8 +1,13 @@
-use crate::{
-    Profile,
-    rules::costs::{Catalog, Definition, Observation, PHASES},
+use super::{
+    Node,
+    award::{child, position_number, required},
+    error, parse, positions, scalar,
+    text::label,
 };
-use roxmltree::Node;
+use crate::{
+    Diagnostic, Document, Profile,
+    rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES, RULES},
+};
 
 fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {
     node.children()
@@ -50,4 +55,75 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         }
     }
     observations
+}
+
+fn project<'a>(root: Node<'a, 'a>, profile: Profile) -> Result<Bill<'a>, Diagnostic> {
+    let ns = profile.namespace;
+    let family = required(root, profile.family)?;
+    let info = match profile.family {
+        "Award" => "AwardInfo",
+        "ElementalCosting" => "ECInfo",
+        _ => return Err(error(family, "gaeb.phase", "expected a bill of quantities")),
+    };
+    let currency = child(family, info)
+        .and_then(|n| child(n, "Cur"))
+        .and_then(|n| Some((n.range().start, scalar(n)?)));
+    let bill = required(family, "BoQ")?;
+    if let Some(extra) = bill
+        .next_siblings()
+        .skip(1)
+        .find(|n| n.has_tag_name((ns, "BoQ")))
+    {
+        return Err(error(extra, "bill.ambiguous", "expected one bill"));
+    }
+    let mut lines = vec![];
+    for node in positions(bill, ns) {
+        let approaches = node
+            .children()
+            .filter(|n| n.has_tag_name((ns, "CostApproach")))
+            .map(|n| n.range().start)
+            .collect();
+        let complements = node
+            .descendants()
+            .filter(|n| {
+                n.has_tag_name((ns, "TextComplement")) && n.attribute("Kind") == Some("Bidder")
+            })
+            .filter_map(|n| Some((n.range().start, label(n.attribute("MarkLbl")?))))
+            .collect();
+        lines.push(Line {
+            number: position_number(node, ns)?,
+            offset: node.range().start,
+            surcharge: node.has_tag_name((ns, "MarkupItem")),
+            approaches,
+            complements,
+        });
+    }
+    Ok(Bill { currency, lines })
+}
+
+impl Document {
+    /// Check X52 cost types, cost approaches and bidder additions against this bill.
+    /// Diagnostics refer to the calculation.
+    ///
+    /// # Errors
+    /// Requires a single identifiable bill on each side and an X52 as the second document.
+    pub fn check_calculation(&self, calculation: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+        let source = self.identified()?;
+        let target = calculation.identified()?;
+        if target.phase != "52" {
+            return Err(calculation.at(0, "gaeb.phase", "expected X52".into()));
+        }
+        let left = parse(self.as_bytes())?;
+        let right = parse(calculation.as_bytes())?;
+        let findings =
+            project(left.root_element(), source)?.compare(&project(right.root_element(), target)?);
+        let mut errors = vec![];
+        crate::rules::check(
+            target,
+            RULES,
+            super::located(&findings).chain(super::located(&calculation.content.costs)),
+            |offset, code, message| errors.push(calculation.at(offset, code, message)),
+        );
+        Ok(errors)
+    }
 }

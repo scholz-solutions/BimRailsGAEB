@@ -1,5 +1,6 @@
 use super::{Rule, SINCE_32};
-use std::collections::HashSet;
+use crate::PositionNumber;
+use std::collections::{HashMap, HashSet};
 
 pub(crate) const PHASES: &[&str] = &["50.1", "50.2", "51.1", "51.2", "52", "80"];
 const SOURCE: &str = "GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem";
@@ -15,6 +16,10 @@ pub(crate) struct Definition {
 pub(crate) enum Observation {
     Type { duplicate: bool, fields: Definition },
     Reference { known: bool },
+    Currency,
+    Position,
+    Surcharge,
+    Complement,
 }
 
 #[derive(Default)]
@@ -34,7 +39,100 @@ impl<'a> Catalog<'a> {
     }
 }
 
+type Label<'a> = (bool, &'a str);
+
+pub(crate) struct Line<'a> {
+    pub number: PositionNumber,
+    pub offset: usize,
+    pub surcharge: bool,
+    pub approaches: Vec<usize>,
+    pub complements: Vec<(usize, Label<'a>)>,
+}
+
+pub(crate) struct Bill<'a> {
+    pub currency: Option<(usize, String)>,
+    pub lines: Vec<Line<'a>>,
+}
+
+impl Bill<'_> {
+    pub fn compare(&self, calculation: &Self) -> Vec<(usize, Observation)> {
+        let mut findings = Vec::new();
+        if let (Some((_, expected)), Some((at, actual))) = (&self.currency, &calculation.currency)
+            && expected != actual
+        {
+            findings.push((*at, Observation::Currency));
+        }
+        let mut positions = HashMap::new();
+        for line in &self.lines {
+            positions
+                .entry(&line.number)
+                .and_modify(|p| *p = None)
+                .or_insert(Some(line));
+        }
+        // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: approaches and bidder additions are optional.
+        for line in &calculation.lines {
+            if line.approaches.is_empty() && line.complements.is_empty() {
+                continue;
+            }
+            let Some(Some(original)) = positions.remove(&line.number) else {
+                findings.push((line.offset, Observation::Position));
+                continue;
+            };
+            if original.surcharge || line.surcharge {
+                findings.extend(
+                    line.approaches
+                        .iter()
+                        .map(|&at| (at, Observation::Surcharge)),
+                );
+            }
+            let mut labels: HashSet<_> = original
+                .complements
+                .iter()
+                .map(|&(_, label)| label)
+                .collect();
+            for &(at, label) in &line.complements {
+                if !labels.remove(&label) {
+                    findings.push((at, Observation::Complement));
+                }
+            }
+        }
+        findings
+    }
+}
+
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "cost.currency",
+        source: "GAEB 3.2 §§4.6.17, 10.2, 3.3/3.4 §§4.6.18, 10.3.2",
+        message: "cost values must use the bill currency",
+        versions: SINCE_32,
+        phases: &["52"],
+        violated: |v| matches!(v, Observation::Currency),
+    },
+    Rule {
+        code: "cost.position",
+        source: "GAEB 3.2 §§4.2.1, 10.2, 3.3/3.4 §§4.2.1, 10.3.2",
+        message: "calculation requires a unique existing bill position",
+        versions: SINCE_32,
+        phases: &["52"],
+        violated: |v| matches!(v, Observation::Position),
+    },
+    Rule {
+        code: "cost.surcharge",
+        source: SOURCE,
+        message: "a surcharge position cannot receive cost approaches",
+        versions: SINCE_32,
+        phases: &["52"],
+        violated: |v| matches!(v, Observation::Surcharge),
+    },
+    Rule {
+        code: "cost.complement",
+        source: "GAEB 3.2 §§4.6.15, 10.2, 3.3/3.4 §§4.6.16, 10.3.2",
+        message: "unexpected or repeated bidder addition",
+        versions: SINCE_32,
+        phases: &["52"],
+        violated: |v| matches!(v, Observation::Complement),
+    },
     Rule {
         code: "cost.key-duplicate",
         source: SOURCE,

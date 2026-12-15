@@ -6,7 +6,7 @@ use crate::{Profile, rules::text::Observation};
 use std::collections::HashSet;
 
 // tgInteger is unbounded. "+01" and "1" identify the same addition.
-fn label(raw: &str) -> (bool, &str) {
+pub(super) fn label(raw: &str) -> (bool, &str) {
     let token = raw.trim();
     let digits = token
         .strip_prefix(['+', '-'])

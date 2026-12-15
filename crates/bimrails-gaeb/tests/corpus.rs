@@ -17,6 +17,8 @@ mod bvbs_offer;
 mod bvbs_tender;
 #[path = "corpus/bvbs_text.rs"]
 mod bvbs_text;
+#[path = "corpus/calculations.rs"]
+mod calculations;
 #[path = "corpus/components.rs"]
 mod components;
 #[path = "corpus/confirmation.rs"]
@@ -174,6 +176,7 @@ operations!(
     bvbs_offer,
     bvbs_tender,
     bvbs_text,
+    calculations,
     components,
     confirmation,
     conversion,

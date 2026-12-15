@@ -1,21 +1,13 @@
 use super::{
     Node,
     award::{child, position_number, required, text},
-    parse,
+    parse, positions,
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
     invoice::{Line, Statement},
     rules::invoice::{Observation, RULES},
 };
-
-fn positions<'a>(parent: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
-    parent.descendants().filter(move |n| {
-        (n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
-            && n.parent_element()
-                .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
-    })
-}
 
 fn change(n: Node<'_, '_>) -> Option<u16> {
     text(n, "CONo")?.trim().parse().ok()

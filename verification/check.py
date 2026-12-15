@@ -20,6 +20,7 @@ import bvbs_import
 import bvbs_offer
 import bvbs_tender
 import bvbs_text
+import calculations
 import components
 import confirmation
 import conversion
@@ -87,6 +88,7 @@ OPERATIONS = {
         bvbs_text,
         markup,
         measurements,
+        calculations,
         components,
         awards,
         award_pairs,
@@ -389,6 +391,7 @@ def run(root):
     purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
     invoices.run(root, verdicts)
+    calculations.run(root, rows, verdicts)
     billing.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
     bvbs_ava.run(root, rows, verdicts)

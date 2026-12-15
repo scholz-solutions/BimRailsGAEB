@@ -503,8 +503,12 @@ fn located<T>(entries: &[(usize, T)]) -> impl Iterator<Item = (usize, &T)> {
 }
 
 fn items<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
+    positions(root, ns).filter(move |n| n.has_tag_name((ns, "Item")))
+}
+
+fn positions<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
     root.descendants().filter(move |n| {
-        n.has_tag_name((ns, "Item"))
+        (n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
             && n.parent_element()
                 .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
     })

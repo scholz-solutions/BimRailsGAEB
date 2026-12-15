@@ -533,6 +533,19 @@ impl Document {
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
+    fn check_calculation(
+        &self,
+        py: Python<'_>,
+        calculation: &Document,
+    ) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_calculation(&calculation.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     fn check_invoice(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
         py.detach(|| {
             self.0
