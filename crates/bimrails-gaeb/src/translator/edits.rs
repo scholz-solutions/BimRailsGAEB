@@ -12,8 +12,10 @@ use std::{borrow::Cow, fmt::Write};
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let id = token(id);
+    let ns = root.tag_name().namespace();
     let mut matches = root
         .descendants()
+        .filter(|n| n.tag_name().namespace() == ns)
         .filter(|n| n.attribute("ID").map(token) == Some(id));
     let element = matches
         .next()
@@ -39,7 +41,7 @@ fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Di
             .parent_element()
             .is_some_and(|n| n.has_tag_name((ns, parent)))
     });
-    if element.tag_name().namespace() != Some(ns) || !numbered {
+    if !numbered {
         return Err(error(
             element,
             "edit.kind",
@@ -288,7 +290,14 @@ fn placement<'a>(
 impl Document {
     fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
         let profile = self.identified()?;
-        if profile.family != "Award" || profile.phase == "84" {
+        if profile.phase == "84" {
+            return Err(self.at(
+                0,
+                "edit.phase",
+                "X84 must retain the X83 bill structure (GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19)".into(),
+            ));
+        }
+        if profile.family != "Award" {
             return Err(self.at(
                 0,
                 "edit.phase",

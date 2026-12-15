@@ -13,6 +13,7 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 import branches
+import edits
 import reach
 import xmlschema
 from foreign import edition, foreign, select
@@ -27,6 +28,7 @@ class Reference:
     def __init__(self, process):
         self.process = process
         self.count = Counter()
+        self.edits = Counter()
 
     def validate(self, xsd, raw):
         request = [str(xsd), base64.b64encode(raw).decode("ascii")]
@@ -132,6 +134,14 @@ def render(row, entry, sample, pick):
     return branches.node(builder, plan, (entry,))
 
 
+def editing(oracle, xsd, doc, data):
+    oracle.edits.update(
+        edits.sequence(
+            doc, data.draw, schema(xsd), lambda raw: check(oracle, xsd, raw)[1]
+        )
+    )
+
+
 def explore(oracle, row, entry, samples, attempts):
     x, v, h, ns, family = row
     catalog = list(entries(x.parent.parent))
@@ -151,6 +161,7 @@ def explore(oracle, row, entry, samples, attempts):
             round_trip(
                 oracle, x, doc, tree, data.draw(st.sampled_from(sorted(versions)))
             )
+            editing(oracle, x, doc, data)
         for path, options in (("GAEBInfo/Version", versions), (f"{family}/DP", phases)):
             field = tree.find(path, namespaces={None: ns})
             original = field.text
@@ -219,7 +230,12 @@ def amounts(oracle, xsd, tree):
     return len(expected)
 
 
-def originals(oracle, files, match):
+def originals(oracle, files, match, attempts):
+    @settings(max_examples=attempts, deadline=None, print_blob=True)
+    @given(data=st.data())
+    def edit_original(path, document, data):
+        editing(oracle, path, document, data)
+
     inputs = list(foreign(files))
     assert inputs
     collect(r[-1] for r in inputs)
@@ -227,20 +243,22 @@ def originals(oracle, files, match):
     for x, p, v, h, family, tree in inputs:
         if match not in x.name:
             continue
-        doc, _ = check(oracle, x, p.read_bytes(), (v, h, family))
+        doc, valid = check(oracle, x, p.read_bytes(), (v, h, family))
         assert not doc.diagnostics, p
         parser = ET.XMLParser(no_network=True, resolve_entities=False)
         saved = ET.fromstring(doc.to_bytes(), parser)
         assert ET.canonicalize(tree) == ET.canonicalize(saved.getroottree())
         for version in sorted({r[1] for r in entries(files)} - {v}):
             round_trip(oracle, x, doc, tree, version)
+        if valid:
+            edit_original(x, doc)
         prices += amounts(oracle, x, tree)
     print(f"{prices} item totals from source files")
 
 
 def run(oracle, root, attempts, match):
     files = root / "files"
-    originals(oracle, files, match)
+    originals(oracle, files, match, attempts)
     folder = root / "types"
     folder.mkdir(exist_ok=True)
     visited = 0
@@ -260,6 +278,7 @@ def run(oracle, root, attempts, match):
                 visited += 1
             values.cache_clear()
     assert visited
+    print("Edit outcomes", dict(oracle.edits))
     print(
         f"{visited} profiles, {oracle.count[True]} valid, {oracle.count[False]} invalid"
     )

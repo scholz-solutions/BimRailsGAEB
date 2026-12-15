@@ -1,4 +1,4 @@
-use super::{Diagnostic, Document, Node, Schema, namespace_insert, parse, target, token};
+use super::{Diagnostic, Document, Node, Schema, namespace_insert, parse, token, unique};
 use std::{
     collections::HashMap,
     ops::Range,
@@ -9,7 +9,7 @@ use std::{
 #[derive(Clone, Debug)]
 pub struct Editor(Arc<Mutex<Current>>);
 
-/// A live position or category in one working copy.
+/// A live GAEB element in one working copy.
 #[derive(Clone, Debug)]
 pub struct Element {
     owner: Editor,
@@ -74,16 +74,16 @@ impl Editor {
         Ok(self.current()?.doc.clone())
     }
 
-    /// Track a position or category across successful edits.
+    /// Track a GAEB element by ID, even in a read-only phase.
     ///
     /// # Errors
-    /// The ID must identify a unique editable element.
+    /// The document must be identifiable and the ID must resolve uniquely.
     pub fn element(&self, id: &str) -> Result<Element, Diagnostic> {
         let id = token(id);
         let mut current = self.current()?;
-        let ns = current.doc.editable_namespace()?;
+        current.doc.identified()?;
         let xml = parse(&current.doc)?;
-        let node = target(xml.root_element(), id, ns)?;
+        let node = unique(xml.root_element(), id)?;
         let kind = node.tag_name().name().to_owned();
         let range = node.range();
         let inherited = inherited(node);
