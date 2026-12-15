@@ -1,9 +1,11 @@
 """Hypothesis edit sequences over numbered elements in the input XML."""
 
 from copy import deepcopy
+from decimal import Decimal
 
 import bimrails_gaeb as gaeb
 import pytest
+from generate import values
 from hypothesis import event
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -140,3 +142,92 @@ def sequence(doc, draw, schema, validate):
         else:
             with pytest.raises(ReferenceError):
                 handle.to_bytes()
+
+
+def entries(model, tree, draw, schema, validate):
+    for name, field in (("BoQCtgy", "LblTx"), ("Item", "Description")):
+        options = [
+            node
+            for node in tree.iter("{*}" + name)
+            if node.get("ID")
+            and node.get("RNoPart")
+            and node.find("{*}" + field) is not None
+            and (name != "Item" or (node.findtext("{*}Qty") and node.findtext("{*}QU")))
+        ]
+        if not options:
+            continue
+        node = draw(st.sampled_from(options))
+        text = draw(
+            st.sampled_from(
+                [v for v in node.find("{*}" + field).itertext() if v.strip()]
+                or [node.get("ID")]
+            )
+        )
+        key, number = node.get("ID"), node.get("RNoPart")
+        qty = unit = None
+        if name == "Item":
+            qty, unit = Decimal(node.findtext("{*}Qty")), node.findtext("{*}QU")
+            entry = model.item(key, number, qty, unit, text, node.get("RNoIndex"))
+        else:
+            entry = model.category(key, number, text)
+        editor = model.editor(schema)
+        try:
+            editor.replace(key, entry)
+        except gaeb.GaebError as exc:
+            # A shorter subtree may remove referenced IDs or required OZ levels.
+            assert exc.code.startswith(("oz.", "ref.", "total.category-tax")), exc
+            event(f"blocked {name} by {exc.code}")
+            continue
+        result = validate(editor.document().to_bytes())
+        inspect_entry(result, key, number, field, text, qty, unit)
+
+
+def inspect_entry(tree, key, number, field, text, qty=None, unit=None):
+    result = tree.xpath("//*[@ID=$id]", id=key)
+    assert len(result) == 1 and result[0].get("RNoPart") == number
+    assert "".join(result[0].find("{*}" + field).itertext()) == text
+    if qty is not None:
+        assert Decimal(result[0].findtext("{*}Qty")).as_tuple() == qty.as_tuple()
+        assert result[0].findtext("{*}QU") == unit
+    event("constructed " + ET.QName(result[0]).localname)
+
+
+def numbering(tree, draw):
+    # GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1. An OZ ends with an item after its levels.
+    item = tree.find(".//{*}BoQBkdn")
+    item.find("{*}Type").text = "Item"
+    level = deepcopy(item)
+    level.find("{*}Type").text = "BoQLevel"
+    item.addprevious(level)
+    remaining = 14
+    for part in (level, item):
+        width = draw(st.integers(1, remaining - int(part is level)))
+        part.find("{*}Length").text = str(width)
+        remaining -= width
+
+
+def append_entries(model, tree, draw, schema, validate, xsd):
+    editor = model.editor(schema)
+    parent = tree.find(".//{*}BoQ").get("ID")
+    fields = {e.local_name: e.type for e in xsd.types["tgItem"].content.iter_elements()}
+    for part in tree.iter("{*}BoQBkdn"):
+        width = int(part.findtext("{*}Length"))
+        number = str(draw(st.integers(1, 10**width - 1)))
+        key = "i" + draw(st.uuids()).hex
+        text = draw(
+            st.text(
+                st.characters(codec="utf-8", min_codepoint=32, max_codepoint=0xFFFD),
+                min_size=1,
+            )
+        )
+        if part.findtext("{*}Type") == "Item":
+            qty = Decimal(draw(st.sampled_from(values(fields["Qty"], "Qty"))))
+            unit = draw(st.sampled_from(values(fields["QU"], "QU")))
+            entry = model.item(key, number, qty, unit, text)
+            expected = "Description", text, qty, unit
+        else:
+            entry = model.category(key, number, text)
+            expected = "LblTx", text
+        editor.append(parent, entry)
+        inspect_entry(validate(editor.document().to_bytes()), key, number, *expected)
+        parent = key

@@ -4,6 +4,8 @@ from decimal import Decimal
 from functools import cache, lru_cache
 
 import bimrails_gaeb as gaeb
+import branches
+import edits
 import prices
 import pytest
 import xmlschema
@@ -50,6 +52,20 @@ def pytest_generate_tests(metafunc):
     ]
     if "entry" in metafunc.fixturenames:
         metafunc.parametrize("entry", generated, scope="module")
+    elif "bill" in metafunc.fixturenames:
+        cases = generated + originals
+        rows = (*entries(files), *inputs)
+        metafunc.parametrize(
+            "bill",
+            [
+                param
+                for param, row in zip(cases, rows, strict=True)
+                if row[4] == "Award"
+                and (phase := row[3] if len(row) == 6 else row[2]).isdigit()
+                and phase != "84"
+            ],
+            scope="module",
+        )
     elif "priced" in metafunc.fixturenames:
         metafunc.parametrize(
             "priced",
@@ -94,7 +110,7 @@ def schema_inputs(xsd):
     return model, list(plans(model, model.elements["GAEB"]))
 
 
-def draw_input(oracle, source, data):
+def draw_input(oracle, source, data, *, empty_bill=False):
     if len(source) == 6:
         x, path, _, _, _, original = source
         tree = original.getroot()
@@ -109,9 +125,15 @@ def draw_input(oracle, source, data):
                 return data.draw(xs)
             return data.draw(st.sampled_from(xs)) if len(xs) > 1 else xs[0]
 
-        tree = render(
-            source, model.elements["GAEB"], data.draw(st.sampled_from(samples)), pick
-        )
+        root = model.elements["GAEB"]
+        if empty_bill:
+            path = next(
+                p for p in branches.paths(root) if p[-1].local_name == "BoQBkdn"
+            )
+            tree = render(source, root, (branches.plans([path])[0], {}), pick)
+            edits.numbering(tree, data.draw)
+        else:
+            tree = render(source, root, data.draw(st.sampled_from(samples)), pick)
         raw = ET.tostring(tree)
     return gaeb.Document(raw), oracle.validate(x, raw), tree
 
@@ -202,6 +224,26 @@ def test_editing(oracle, source, data):
     doc, fields, _ = draw_input(oracle, source, data)
     if fields is not None:
         editing(oracle, source[0], doc, data)
+
+
+@given(st.data())
+def test_entries(oracle, bill, data):
+    generated = len(bill) == 5
+    doc, fields, tree = draw_input(oracle, bill, data, empty_bill=generated)
+    if generated:
+        assert fields is not None
+    if fields is None:
+        return
+
+    def validate(raw):
+        assert check(oracle, bill[0], raw)[1]
+        return ET.fromstring(raw)
+
+    args = doc.model(), tree, data.draw, schema(bill[0]), validate
+    if generated:
+        edits.append_entries(*args, schema_inputs(bill[0])[0])
+    else:
+        edits.entries(*args)
 
 
 @given(st.data())

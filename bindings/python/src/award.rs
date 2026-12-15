@@ -547,6 +547,42 @@ impl models::Award {
         conversion::derive(py, result)
     }
 
+    #[pyo3(signature=(id,number,quantity,unit,short_text,index=None))]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Python context plus the six position fields"
+    )]
+    fn item(
+        &self,
+        py: Python<'_>,
+        id: &str,
+        number: &str,
+        quantity: &Bound<'_, PyAny>,
+        unit: &str,
+        short_text: &str,
+        index: Option<&str>,
+    ) -> PyResult<editor::BillEntry> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let qty = pricing::from_decimal(&decimal, quantity)?;
+        let mut data = gaeb::ItemData::new(id, number, &qty, unit, short_text);
+        data.index = index;
+        py.detach(|| self.view()?.item(data))
+            .map(editor::BillEntry)
+            .map_err(failure)
+    }
+
+    fn category(
+        &self,
+        py: Python<'_>,
+        id: &str,
+        number: &str,
+        label: &str,
+    ) -> PyResult<editor::BillEntry> {
+        py.detach(|| self.view()?.category(id, number, label))
+            .map(editor::BillEntry)
+            .map_err(failure)
+    }
+
     fn editor(&self, schema: &Schema) -> PyResult<editor::Editor> {
         Ok(editor::Editor(
             self.view().map_err(failure)?.editor(schema.0.clone()),

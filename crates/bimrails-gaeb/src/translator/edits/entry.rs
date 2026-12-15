@@ -1,5 +1,6 @@
 use super::{Diagnostic, Node, container, error, escape, renumber, token};
-use std::sync::Arc;
+use crate::{Award, Error, ItemData, Translated, translator::shapes::Shape};
+use std::{fmt::Write, sync::Arc};
 
 /// A detached GAEB category or position. The target profile is checked on insertion.
 #[derive(Clone, Debug)]
@@ -90,5 +91,131 @@ impl BillEntry {
             ));
         }
         Ok((&self.xml, self.parent))
+    }
+}
+
+impl Translated<'_, Award> {
+    // tgBoQBody permits either categories or an item list. The edition
+    // supplies attribute restrictions and the sequence for each entry.
+    fn start_entry(
+        &self,
+        id: &str,
+        number: &str,
+        index: Option<&str>,
+        name: &str,
+    ) -> Result<(Shape, String), Error> {
+        let namespace = self.source.editable_namespace()?;
+        let shape = self
+            .source
+            .content
+            .edition
+            .and_then(|e| e.root.at("Award/BoQ/BoQBody"))
+            .and_then(|body| {
+                if name == "Item" {
+                    body.at("Itemlist/Item")
+                } else {
+                    body.child(name)
+                }
+            })
+            .ok_or_else(|| self.entry_error("entry unavailable in this profile"))?;
+        let mut xml = format!(r#"<{name} xmlns="{namespace}""#);
+        for (attr, value) in [
+            ("ID", Some(id)),
+            ("RNoPart", Some(number)),
+            ("RNoIndex", index),
+        ] {
+            if let Some(value) = value {
+                if !shape
+                    .child(&format!("@{attr}"))
+                    .is_some_and(|ty| ty.accepts(value))
+                {
+                    return Err(self.entry_error(&format!("invalid {attr} for {name}")));
+                }
+                let _ = write!(xml, r#" {attr}="{}""#, escape(value));
+            }
+        }
+        xml.push('>');
+        Ok((shape, xml))
+    }
+
+    fn entry_error(&self, message: &str) -> Error {
+        self.source
+            .at(self.data.offset, "edit.entry", message.into())
+            .into()
+    }
+
+    /// Create an ordinary position with a short description for this profile.
+    ///
+    /// # Errors
+    /// Rejects unsupported fields, invalid identifiers, quantities or units.
+    pub fn item(&self, data: ItemData<'_>) -> Result<BillEntry, Error> {
+        let ItemData {
+            id,
+            number,
+            index,
+            quantity,
+            unit,
+            short_text,
+        } = data;
+        let (shape, mut xml) = self.start_entry(id, number, index, "Item")?;
+        // GAEB 3.1–3.4 §2.1.2, tgItem/Qty, tgDescription and tgOutlTxt.
+        if shape.child("Qty").is_none()
+            || shape
+                .at("Description/OutlineText/OutlTxt/TextOutlTxt/span")
+                .is_none()
+        {
+            return Err(
+                self.entry_error("profile does not allow a quantity and a standalone short text")
+            );
+        }
+        if !quantity.fits(11, 3)
+            || crate::rules::digits::integer_digits(quantity)
+                > crate::rules::digits::QUANTITY_DIGITS
+        {
+            return Err(self.entry_error("quantity exceeds GAEB §2.1.2 or tgDecimal_11_3"));
+        }
+        if !shape.child("QU").is_some_and(|ty| ty.accepts(unit)) {
+            return Err(self.entry_error("unit is unavailable or too long for QU"));
+        }
+        for (tag, _) in shape.elements() {
+            match tag {
+                "Qty" => {
+                    let _ = write!(xml, "<Qty>{quantity}</Qty>");
+                }
+                "QU" => {
+                    let _ = write!(xml, "<QU>{}</QU>", escape(unit));
+                }
+                "Description" => {
+                    xml.push_str("<Description><OutlineText><OutlTxt><TextOutlTxt><span>");
+                    xml.push_str(&escape(short_text));
+                    xml.push_str("</span></TextOutlTxt></OutlTxt></OutlineText></Description>");
+                }
+                _ => {}
+            }
+        }
+        xml.push_str("</Item>");
+        BillEntry::read(xml.as_bytes())
+    }
+
+    /// Create an empty category with its local OZ part and label.
+    ///
+    /// # Errors
+    /// Rejects profiles requiring other inputs and invalid IDs or OZ parts.
+    pub fn category(&self, id: &str, number: &str, label: &str) -> Result<BillEntry, Error> {
+        let (shape, mut xml) = self.start_entry(id, number, None, "BoQCtgy")?;
+        // tgBoQCtgy in X86/X87 requires the sum of the (initially empty) category.
+        if shape.at("LblTx/span").is_none()
+            || shape
+                .required()
+                .any(|k| !matches!(k, "@ID" | "@RNoPart" | "LblTx" | "Totals"))
+        {
+            return Err(self.entry_error("profile does not support an empty labelled category"));
+        }
+        let _ = write!(xml, "<LblTx><span>{}</span></LblTx>", escape(label));
+        if shape.requires("Totals") {
+            xml.push_str("<Totals><Total>0.00</Total></Totals>");
+        }
+        xml.push_str("</BoQCtgy>");
+        BillEntry::read(xml.as_bytes())
     }
 }

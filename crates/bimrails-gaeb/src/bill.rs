@@ -29,6 +29,45 @@ pub struct Line<'a> {
     pub source: crate::Span,
 }
 
+/// An ordinary position before assignment to a category.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct ItemData<'a> {
+    /// ID unique within the target document.
+    pub id: &'a str,
+    /// Local OZ part, retaining leading zeroes.
+    pub number: &'a str,
+    /// Optional last character of the OZ.
+    pub index: Option<&'a str>,
+    /// Declared quantity.
+    pub quantity: &'a Decimal,
+    /// Unit of measure.
+    pub unit: &'a str,
+    /// Plain short description.
+    pub short_text: &'a str,
+}
+
+impl<'a> ItemData<'a> {
+    /// Create a position without a final index.
+    #[must_use]
+    pub fn new(
+        id: &'a str,
+        number: &'a str,
+        quantity: &'a Decimal,
+        unit: &'a str,
+        short_text: &'a str,
+    ) -> Self {
+        Self {
+            id,
+            number,
+            index: None,
+            quantity,
+            unit,
+            short_text,
+        }
+    }
+}
+
 /// A bill position, distinguished by all category parts and its optional index.
 /// The parts retain their original spelling, including leading zeroes.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

@@ -152,6 +152,15 @@ impl Shape {
         self.required().any(|key| key == name)
     }
 
+    pub(in crate::translator) fn accepts(self, value: &str) -> bool {
+        SHAPES.get(self.0).is_some_and(|ty| {
+            ty.accepts(value)
+                && ty
+                    .max_length
+                    .is_none_or(|limit| value.chars().count() <= limit)
+        })
+    }
+
     pub(crate) fn max_length(self) -> Option<usize> {
         SHAPES.get(self.0)?.max_length
     }

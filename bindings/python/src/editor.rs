@@ -8,7 +8,7 @@ pub(crate) struct Editor(pub gaeb::Editor<gaeb::Schema>);
 pub(crate) struct Element(gaeb::Element);
 
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-pub(super) struct BillEntry(gaeb::BillEntry);
+pub(super) struct BillEntry(pub(super) gaeb::BillEntry);
 
 #[pymethods]
 impl BillEntry {

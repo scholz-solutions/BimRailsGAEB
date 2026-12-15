@@ -526,6 +526,16 @@ class Award:
         *,
         details: Document | None = None,
     ) -> Derivation: ...
+    def item(
+        self,
+        id: str,
+        number: str,
+        quantity: Decimal,
+        unit: str,
+        short_text: str,
+        index: str | None = None,
+    ) -> BillEntry: ...
+    def category(self, id: str, number: str, label: str) -> BillEntry: ...
     def editor(self, schema: Schema) -> Editor: ...
     def check_measurements(self, reply: Document) -> list[Diagnostic]: ...
     def prepare_measurements(

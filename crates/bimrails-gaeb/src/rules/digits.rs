@@ -17,6 +17,8 @@ pub(crate) fn integer_digits(amount: &Decimal) -> usize {
 
 const SOURCE: &str = "GAEB 3.1–3.4 §2.1.2";
 
+pub(crate) const QUANTITY_DIGITS: usize = 8;
+
 pub(crate) static RULES: &[Rule<Width>] = &[
     Rule {
         code: "item.quantity-digits",
@@ -24,7 +26,7 @@ pub(crate) static RULES: &[Rule<Width>] = &[
         message: "an item quantity permits at most 8 integer digits",
         versions: ALL,
         phases: BILLS,
-        violated: |v| matches!(v, Width::Quantity(n) if *n > 8),
+        violated: |v| matches!(v, Width::Quantity(n) if *n > QUANTITY_DIGITS),
     },
     Rule {
         code: "item.price-digits",

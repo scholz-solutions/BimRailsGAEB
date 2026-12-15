@@ -54,7 +54,7 @@ pub use award::sustainability::Indicator;
 pub use award::time::TimeBid;
 pub use award::totals::BillTotal;
 pub use award::{Award, BidRow, BidStatistics, Offer, bid_subtotal};
-pub use bill::{Line, PositionNumber};
+pub use bill::{ItemData, Line, PositionNumber};
 pub use decimal::{Decimal, Number};
 pub use difference::Difference;
 pub use invoice::Statement as Invoice;
