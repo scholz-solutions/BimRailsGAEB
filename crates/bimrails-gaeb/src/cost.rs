@@ -28,6 +28,10 @@ pub struct CostApproach {
 
 // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Each tgDecimal_13_3 operand is an
 // integer in thousandths. Divide once in cents, rounding ties away from zero.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Nonzero quantity yields a positive denominator and all mill products use arbitrary precision integers"
+)]
 pub(crate) fn unit_cost(
     quantity: Option<&Decimal>,
     performance: Option<&Decimal>,

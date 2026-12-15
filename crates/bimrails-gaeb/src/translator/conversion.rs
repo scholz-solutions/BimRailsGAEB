@@ -122,9 +122,13 @@ impl Translator {
         )?;
         if doc.encoded.is_some() {
             for loss in &mut plan.losses {
-                let end = doc.original_offset(loss.offset + loss.original.len());
+                let end = doc.original_offset(loss.offset.saturating_add(loss.original.len()));
                 loss.offset = doc.original_offset(loss.offset);
-                loss.original = doc.as_bytes()[loss.offset..end].to_vec();
+                loss.original = doc
+                    .as_bytes()
+                    .get(loss.offset..end)
+                    .ok_or_else(|| doc.at(0, "xml.range", "invalid UTF-16 range".into()))?
+                    .to_vec();
             }
         }
         Ok(Conversion {
@@ -165,6 +169,10 @@ use transfer::{Exchange, Meaning, Record};
 mod namespaces;
 
 impl Plan<'_> {
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "The range is taken from a node parsed from these same XML bytes"
+    )]
     fn omit(&mut self, path: String, range: Range<usize>) {
         self.edits.push(Edit {
             range: range.clone(),
@@ -188,8 +196,10 @@ impl Plan<'_> {
 
     fn remove_attribute(&mut self, node: Node<'_, '_>, name: &str, mut range: Range<usize>) {
         let data = self.doc.xml_bytes();
-        while range.start > 0 && data[range.start - 1].is_ascii_whitespace() {
-            range.start -= 1;
+        while let Some(prev) = range.start.checked_sub(1)
+            && data.get(prev).is_some_and(u8::is_ascii_whitespace)
+        {
+            range.start = prev;
         }
         self.omit(format!("{}/{name}", path(node)), range);
     }
@@ -267,11 +277,13 @@ impl Plan<'_> {
                 // GAEB 3.2–3.4 tgLblUpComp/tgUpCompType: a legacy
                 // component label carries no classification.
                 let range = node.range();
-                let start = range.start
-                    + self.doc.xml_bytes()[range]
+                let start = range.start.saturating_add(
+                    crate::translator::raw(node)
+                        .as_bytes()
                         .iter()
                         .position(|&b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'))
-                        .unwrap_or_default();
+                        .unwrap_or_default(),
+                );
                 self.edits.push(Edit {
                     range: start..start,
                     value: r#" Type="Unknown""#,
@@ -353,10 +365,14 @@ impl Plan<'_> {
 
     // tgCtlgType: 3.3/3.4 accept user-defined types; 3.1/3.2 only
     // enumerate fixed categories, including "miscellaneous".
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "The scalar range belongs to the source catalogue element in this XML buffer"
+    )]
     fn catalogue_type(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let start = self.edits.len();
         rewrite::scalar(self.doc, node, "miscellaneous", &mut self.edits)?;
-        let changes = &self.edits[start..];
+        let changes = self.edits.get(start..).unwrap_or_default();
         if let (Some(first), Some(last)) = (changes.first(), changes.last()) {
             let range = first.range.start..last.range.end;
             self.losses.push(Loss {

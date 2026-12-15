@@ -78,7 +78,12 @@ pub(super) fn totals(
             },
         );
     }
-    if used.len() != data.section_discounts.len() + data.section_amounts.len() {
+    if used.len()
+        != data
+            .section_discounts
+            .len()
+            .saturating_add(data.section_amounts.len())
+    {
         return Err(Issue::new(
             award.offset,
             "phase.id",

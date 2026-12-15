@@ -1,9 +1,7 @@
 use super::super::fields::child;
 use super::{Edit, Node, Plan, Shape, path, scalar};
 
-fn source<'a>(node: Node<'_, 'a>) -> &'a str {
-    &node.document().input_text()[node.range()]
-}
+use crate::translator::raw as source;
 
 fn prefix<'a>(node: Node<'_, 'a>) -> &'a str {
     let name = source(node)
@@ -66,6 +64,10 @@ fn blank(node: Node<'_, '_>) -> bool {
 impl Plan<'_> {
     // Order tgISOCur, 3.2 Lib change log 2013-04-26: mixed text was
     // introduced alongside @ISO. Only the attribute identifies an ISO code.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The end of the opening tag was found within the element range"
+    )]
     pub(super) fn order_currency(&mut self, node: Node<'_, '_>) {
         if self.dialect.order.currency != super::CurrencyFormat::IsoOnly {
             return;
@@ -99,6 +101,10 @@ impl Plan<'_> {
 
     // The 3.1 Order XSD spells these fields differently in tgOrder,
     // tgOrderItem and tgRefItems. Only replace the local names of the tags.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The parser supplies both tag names and the closing delimiter is located inside the element"
+    )]
     pub(super) fn order_alias(&mut self, node: Node<'_, '_>, alias: &'static str) {
         let name = node.tag_name().name();
         let offset = node.range().start + prefix(node).len();
@@ -138,6 +144,10 @@ impl Plan<'_> {
 
     // 3.1 tgDescription requires a text choice. AllTxt selects
     // tgCompleteText, whose DetailTxt accepts empty tgBoQText.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The self-closing delimiter or closing tag was matched inside this element range"
+    )]
     pub(super) fn empty_description(&mut self, node: Node<'_, '_>) -> bool {
         let ns = node.tag_name().namespace().unwrap_or_default();
         if node.tag_name().name() != "Description"
@@ -173,6 +183,10 @@ impl Plan<'_> {
 
     // 3.1 tgMastAgrInfo/MastAgrLbl is a scalar of at most 60 characters.
     // From 3.2 tgMLText permits a plain span but no direct text.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The matched opening and closing delimiters fit within the selected element"
+    )]
     pub(super) fn agreement_label(&mut self, node: Node<'_, '_>, to: Shape) {
         let Some(first) = node.first_child() else {
             return;

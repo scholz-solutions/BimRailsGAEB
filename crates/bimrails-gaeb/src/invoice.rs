@@ -204,7 +204,7 @@ pub(crate) fn prepare(
 ) -> Result<Billing, Issue> {
     let mut ids = HashSet::new();
     let mut open = Vec::new();
-    let mut supplied = 0;
+    let mut supplied = 0usize;
     for line in &mut bill.positions {
         let at = line.item.offset;
         let id = line
@@ -240,7 +240,7 @@ pub(crate) fn prepare(
                     LUMP_SUM,
                 ));
             }
-            supplied += 1;
+            supplied = supplied.saturating_add(1);
         } else {
             open.push(Issue::new(at, "phase.quantity", "missing BillQty", SOURCE));
         }

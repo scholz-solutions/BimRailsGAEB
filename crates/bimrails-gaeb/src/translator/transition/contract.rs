@@ -421,6 +421,10 @@ impl<'a> Writer<'a> {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The two currency amounts have arbitrary precision and the same scale"
+    )]
     pub(super) fn totals_for_contract(
         &mut self,
         node: Element<'a>,

@@ -7,6 +7,10 @@ fn pi() -> Option<BigDecimal> {
 }
 
 // Reduce to 0..50 gon, where the Taylor remainder after 40 terms is below 10^-120.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Fixed series length keeps n and n times its predecessor positive and within i32"
+)]
 fn sine(gon: &BigDecimal) -> Option<BigDecimal> {
     let mut x = gon.abs() % BigDecimal::from(400);
     let negative = gon.is_negative() != (x > 200);
@@ -43,6 +47,10 @@ fn sine(gon: &BigDecimal) -> Option<BigDecimal> {
     )
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The reciprocal requires magnitude above one and all series denominators are positive"
+)]
 fn atan(value: &BigDecimal) -> Option<BigDecimal> {
     let reciprocal = value.abs() > 1;
     let mut x = if reciprocal {
@@ -73,6 +81,10 @@ fn atan(value: &BigDecimal) -> Option<BigDecimal> {
 }
 
 // REB-VB 23.003 (2009) §2.1.4, pp. 6–8. One revolution is 400 gon.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Zero cosine and the acos endpoint at minus one are handled separately"
+)]
 pub(super) fn angle(name: &str, gon: &BigDecimal) -> Option<BigDecimal> {
     let quarter = BigDecimal::from(100);
     match name.to_ascii_lowercase().as_str() {
@@ -95,6 +107,10 @@ pub(super) fn angle(name: &str, gon: &BigDecimal) -> Option<BigDecimal> {
 
 // REB-VB 23.003 (2009) §2.5.1, table 1, pp. 16–17. An optional final height
 // multiplies the corresponding area or arc length.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Fixed-field decimal operands and positive constant divisors"
+)]
 fn profile(number: u8, values: &[BigDecimal]) -> Option<BigDecimal> {
     let arity = if matches!(number, 2 | 3 | 5 | 8) {
         3
@@ -128,6 +144,10 @@ fn profile(number: u8, values: &[BigDecimal]) -> Option<BigDecimal> {
 }
 
 // REB-VB 23.003 (2009) §2.5.1, table 1, pp. 17–19.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Formula 24 guards both variable divisors, all other divisors are positive constants"
+)]
 fn solid(number: u8, values: &[BigDecimal]) -> Option<BigDecimal> {
     match (number, values) {
         (11, [outer, inner, alpha, h]) => Some(
@@ -150,10 +170,14 @@ fn solid(number: u8, values: &[BigDecimal]) -> Option<BigDecimal> {
 
 fn packed(row: &Row) -> Option<Vec<BigDecimal>> {
     let last = row.iter().rposition(Option::is_some)?;
-    row[..=last].iter().cloned().collect()
+    row.get(..=last)?.iter().cloned().collect()
 }
 
 // REB-VB 23.003 (2009) §2.5.1, table 1, p. 19. Duplicate stations are valid.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Trapezoid areas use arbitrary precision decimals and a fixed divisor of two"
+)]
 fn stations(number: u8, values: &[Row]) -> Option<BigDecimal> {
     if values.len() < 2 {
         return None;
@@ -181,6 +205,10 @@ fn stations(number: u8, values: &[Row]) -> Option<BigDecimal> {
 }
 
 // REB-VB 23.003 (2009) §2.5.1, table 1, p. 19, FN 31–32.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The REB term count is bounded and zero is rejected before division"
+)]
 fn mean(number: u8, values: &[Row]) -> Option<BigDecimal> {
     let mut total = BigDecimal::zero();
     let mut count = 0_u64;
@@ -226,7 +254,7 @@ fn coordinates<'a>(rows: &'a [Row], signs: &[[char; 5]]) -> Option<Vec<Point<'a>
         let [depth, Some(y), Some(z), next_y, next_z] = row.as_slice() else {
             return None;
         };
-        let last = index + 1 == rows.len();
+        let last = index.checked_add(1)? == rows.len();
         if !last && depth.is_some() {
             return None;
         }
@@ -241,6 +269,10 @@ fn coordinates<'a>(rows: &'a [Row], signs: &[[char; 5]]) -> Option<Vec<Point<'a>
 }
 
 // REB-VB 23.003 (2009) §2.1.2 and §2.5.1, table 1, pp. 18, 20.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Decimal coordinate products use arbitrary precision coefficients and a fixed divisor of two"
+)]
 pub(super) fn points(number: u8, values: &[Row], signs: &[[char; 5]]) -> Option<BigDecimal> {
     let points = coordinates(values, signs)?;
     let &(first_y, first_z, _) = points.first()?;

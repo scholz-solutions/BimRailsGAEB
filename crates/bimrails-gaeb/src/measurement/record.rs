@@ -14,10 +14,19 @@ pub(crate) enum FieldIssue {
 }
 
 fn formula_number(row: &[char]) -> Option<u8> {
-    row[29..31].iter().collect::<String>().trim().parse().ok()
+    row.get(29..31)?
+        .iter()
+        .collect::<String>()
+        .trim()
+        .parse()
+        .ok()
 }
 
 // REB-VB 23.003 (2009) §§2.1.2–3, 2.2.2.2, table 1 pp. 18–20.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "The length guard ensures 80 columns, and the last operator index is 37 in the 38-column data field"
+)]
 pub(crate) fn field_issues(row: &[char]) -> Vec<FieldIssue> {
     let mut issues = vec![];
     if row.len() != 80 || row[12] == '*' {
@@ -47,7 +56,7 @@ fn fixed(text: &str) -> Option<BigDecimal> {
         return None;
     }
     let integer = n.trim_end().parse::<i64>().ok()?;
-    let scale = 3 - i64::try_from(n.len() - n.trim_end().len()).ok()?;
+    let scale = 3_i64.checked_sub(i64::try_from(n.len().checked_sub(n.trim_end().len())?).ok()?)?;
     Some(BigDecimal::new(integer.into(), scale))
 }
 
@@ -64,14 +73,13 @@ pub(super) struct Line {
 impl Line {
     pub(crate) fn read(offset: usize, row: String, edition: Edition) -> Option<Self> {
         // GAEB DA XML 3.2–3.4 §7.2.2 specifies characters, not UTF-8 bytes.
-        let chars: Vec<_> = row.chars().collect();
-        if chars.len() != 80
-            || chars[..11].iter().any(|&c| c != ' ')
+        let chars: [char; 80] = row.chars().collect::<Vec<_>>().try_into().ok()?;
+        if chars.get(..11)?.iter().any(|&c| c != ' ')
             || (edition == Edition::Reb2009 && !field_issues(&chars).is_empty())
         {
             return None;
         }
-        let address = address(&chars[69..75].iter().collect::<String>())?;
+        let address = address(&chars.get(69..75)?.iter().collect::<String>())?;
         let marker = chars[12].to_ascii_uppercase();
         let comment = marker == '*';
         // REB-VB 23.003 (2009) §4.1 p. 29: V, storage and estimates.
@@ -84,7 +92,8 @@ impl Line {
         {
             return None;
         }
-        let explanation = chars[13..if comment { 69 } else { 22 }]
+        let explanation = chars
+            .get(13..if comment { 69 } else { 22 })?
             .iter()
             .collect::<String>()
             .trim()
@@ -114,15 +123,19 @@ impl Line {
         Some(line)
     }
 
-    fn fields(&mut self, chars: &[char]) -> Option<()> {
-        if chars[29..31].iter().any(|c| !c.is_whitespace()) {
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Negation only flips the sign of the arbitrary precision factor"
+    )]
+    fn fields(&mut self, chars: &[char; 80]) -> Option<()> {
+        if chars.get(29..31)?.iter().any(|c| !c.is_whitespace()) {
             self.number = Some(formula_number(chars)?);
         }
-        self.data = chars[31..69].iter().collect();
+        self.data = chars.get(31..69)?.iter().collect();
         if !self.data.is_ascii() {
             return None;
         }
-        let count = chars[23..29].iter().collect::<String>();
+        let count = chars.get(23..29)?.iter().collect::<String>();
         if !count.trim().is_empty() {
             self.factor = Some(fixed(&count)?);
         }
@@ -137,7 +150,13 @@ impl Line {
     pub(crate) fn last(&self) -> bool {
         match self.number {
             Some(91 | 21 | 22 | 23 | 25 | 31 | 32) => self.data.contains('='),
-            Some(0 | 30) => self.data.contains('=') || self.data[9..].trim().is_empty(),
+            Some(0 | 30) => {
+                self.data.contains('=')
+                    || self
+                        .data
+                        .get(9..)
+                        .is_some_and(|tail| tail.trim().is_empty())
+            }
             _ => true,
         }
     }
@@ -148,8 +167,8 @@ type Slots = Vec<Option<Value>>;
 fn slots(line: &Line, n: u8, edition: Edition) -> Option<(Slots, [char; 5])> {
     let mut signs = [' '; 5];
     let mut entries = vec![];
-    for (i, (start, end)) in FIELDS.into_iter().enumerate() {
-        let token = &line.data[start..end];
+    for (sign, (start, end)) in signs.iter_mut().zip(FIELDS) {
+        let token = line.data.get(start..end)?;
         // REB-VB 23.003 (2009) §4.1 pp. 28–30: fixed fields in 1979.
         if edition == Edition::Reb1979 && token.contains(['+', '-', '.', ',']) {
             return None;
@@ -161,13 +180,13 @@ fn slots(line: &Line, n: u8, edition: Edition) -> Option<(Slots, [char; 5])> {
                 return None;
             }
             Some(Value::Reference(key))
-        } else if i == 0 && matches!(n, 23 | 25) && token.contains(['.', ',']) {
+        } else if start == 0 && matches!(n, 23 | 25) && token.contains(['.', ',']) {
             Some(Value::free(token.trim())?)
         } else {
             Some(Value::Number(fixed(token)?))
         };
         entries.push(value);
-        signs[i] = char::from(line.data.as_bytes()[end]);
+        *sign = char::from(*line.data.as_bytes().get(end)?);
     }
     Some((entries, signs))
 }
@@ -251,6 +270,10 @@ impl Block {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The fixed-width factor has bounded scale and multiplies a bounded expression result"
+    )]
     pub(crate) fn result(&self, lookup: impl Fn(&str) -> Option<BigDecimal>) -> Option<BigDecimal> {
         let value = match &self.operation {
             Calculation::Marker => BigDecimal::from(0),
@@ -305,7 +328,7 @@ fn table(lines: &[Line], number: u8, edition: Edition) -> Option<Calculation> {
         if edition == Edition::Reb1979
             && matches!(number, 21 | 22)
             && !line.last()
-            && row[3].is_none()
+            && row.get(3)?.is_none()
         {
             return None;
         }
@@ -331,13 +354,13 @@ fn table(lines: &[Line], number: u8, edition: Edition) -> Option<Calculation> {
 fn valid_signs(number: u8, rows: &[Slots], signs: &[[char; 5]]) -> bool {
     let mut end = false;
     for (row, ops) in rows.iter().zip(signs) {
-        for (i, &op) in ops.iter().enumerate() {
-            if end && row[i].is_some() {
+        for (i, (&op, cell)) in ops.iter().zip(row).enumerate() {
+            if end && cell.is_some() {
                 return false;
             }
             match (number, i, op) {
                 (_, _, ' ') | (20, 0, '+' | '-') | (21, 2 | 4, '-') => {}
-                (21..=23 | 25 | 31 | 32, _, '=') if !end && row[i].is_some() => end = true,
+                (21..=23 | 25 | 31 | 32, _, '=') if !end && cell.is_some() => end = true,
                 _ => return false,
             }
         }
@@ -345,6 +368,10 @@ fn valid_signs(number: u8, rows: &[Slots], signs: &[[char; 5]]) -> bool {
     true
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Squares of fixed-width decimal fields have bounded scale and arbitrary precision coefficients"
+)]
 fn evaluate(n: u8, rows: &[Vec<Option<BigDecimal>>], ops: &[[char; 5]]) -> Option<BigDecimal> {
     match n {
         20 => {

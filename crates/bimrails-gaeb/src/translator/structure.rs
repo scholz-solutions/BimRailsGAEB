@@ -112,7 +112,8 @@ fn missing_label(component: Node<'_, '_>, ns: &str, labels: [bool; 6]) -> bool {
     super::COMPONENTS
         .iter()
         .position(|&s| s == name)
-        .is_some_and(|i| !labels[i])
+        .and_then(|i| labels.get(i))
+        .is_some_and(|&present| !present)
         && component
             .parent_element()
             .is_some_and(|p| p.has_tag_name((ns, "Item")) || p.has_tag_name((ns, "SubDescr")))
@@ -134,7 +135,7 @@ fn sub_numbers(item: Node<'_, '_>, ns: &str, layout: &mut Structure) {
             layout.observations.push((
                 node.range().start,
                 Observation::SubNumber {
-                    ordinal: index + 1,
+                    ordinal: index.saturating_add(1),
                     actual,
                 },
             ));
@@ -326,8 +327,9 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         }
         if crate::rules::ORDINARY_BILLS.contains(&profile.phase.as_str()) {
             super::award::totals::observe(bill, ns, &mut out);
-            if out[start..]
+            if out
                 .iter()
+                .skip(start)
                 .any(|(_, v)| matches!(v, Observation::Surcharge { .. }))
             {
                 super::award::totals::surcharge_rates(bill, ns, &mut out);

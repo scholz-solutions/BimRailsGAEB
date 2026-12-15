@@ -11,11 +11,11 @@ fn advance((mut line, mut column): (usize, usize), bytes: &[u8], mut cr: bool) -
         match byte {
             b'\n' if cr => {}
             b'\r' | b'\n' => {
-                line += 1;
+                line = line.saturating_add(1);
                 column = 1;
             }
             0x80..=0xbf => {}
-            _ => column += 1,
+            _ => column = column.saturating_add(1),
         }
         cr = byte == b'\r';
     }
@@ -26,9 +26,13 @@ pub(super) fn prefix(bytes: &[u8]) -> (usize, usize) {
     advance((1, 1), bytes, false)
 }
 
+pub(super) fn prefix_at(bytes: &[u8], end: usize) -> (usize, usize) {
+    prefix(bytes.get(..end).unwrap_or(bytes))
+}
+
 impl Coordinates {
     pub(crate) fn new(bytes: &[u8]) -> Self {
-        let mut points = Vec::with_capacity(bytes.len() / BLOCK + 1);
+        let mut points = Vec::with_capacity((bytes.len() / BLOCK).saturating_add(1));
         let mut pos = (1, 1);
         points.push(pos);
         let mut cr = false;
@@ -40,6 +44,11 @@ impl Coordinates {
         Self(points)
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        reason = "Parser offsets are within the same buffer used to create checkpoints, including a checkpoint for an exact block at EOF"
+    )]
     pub(crate) fn position(&self, bytes: &[u8], offset: usize) -> (usize, usize) {
         let index = offset / BLOCK;
         let start = index * BLOCK;

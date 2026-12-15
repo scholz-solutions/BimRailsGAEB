@@ -28,7 +28,11 @@ pub(super) fn replace(
     let mut spans = clear.into_iter();
     if let Some(first) = spans.next() {
         // rewrite::scalar reports only the contents of a CDATA section.
-        let text = if doc.xml_bytes()[..first.range.start].ends_with(b"<![CDATA[") {
+        let text = if doc
+            .xml_bytes()
+            .get(..first.range.start)
+            .is_some_and(|s| s.ends_with(b"<![CDATA["))
+        {
             value.replace("]]>", "]]]]><![CDATA[>")
         } else {
             escape(value).into_owned()
@@ -44,7 +48,7 @@ pub(super) fn replace(
 pub(super) fn whitespace<'a>(node: Node<'a, 'a>) -> &'a str {
     node.prev_sibling()
         .filter(Node::is_text)
-        .map(|n| &n.document().input_text()[n.range()])
+        .map(super::raw)
         .filter(|s| s.bytes().all(|b| b.is_ascii_whitespace()))
         .unwrap_or_default()
 }
@@ -88,6 +92,10 @@ pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document
     Ok(result)
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Events consume a subslice of the original node and CDATA always includes both delimiters"
+)]
 pub(super) fn scalar(
     doc: &Document,
     node: Node<'_, '_>,
@@ -98,7 +106,10 @@ pub(super) fn scalar(
         return Ok(());
     }
     let start = node.range().start;
-    let bytes = &doc.xml_bytes()[node.range()];
+    let bytes = doc
+        .xml_bytes()
+        .get(node.range())
+        .ok_or_else(|| doc.at(start, "xml.scalar", "invalid scalar range".into()))?;
     let mut reader = Reader::from_reader(bytes);
     let mut replacement = value;
     loop {

@@ -24,9 +24,11 @@ const CLOSE: &str = "</Description>";
 fn descriptions(input: &str) -> Option<Vec<Range<usize>>> {
     let mut ranges = vec![];
     let mut offset = 0;
-    while let Some(i) = input[offset..].find(OPEN) {
-        let start = offset + i;
-        offset = start + input[start..].find(CLOSE)? + CLOSE.len();
+    while let Some(i) = input.get(offset..)?.find(OPEN) {
+        let start = offset.checked_add(i)?;
+        offset = start
+            .checked_add(input.get(start..)?.find(CLOSE)?)?
+            .checked_add(CLOSE.len())?;
         ranges.push(start..offset);
     }
     Some(ranges)
@@ -50,9 +52,9 @@ fn plain<'a>(fragment: &'a str, literals: &mut Vec<&'a str>) -> Option<()> {
     for node in root.descendants().skip(1) {
         if node.is_text() {
             let r = node.range();
-            let raw = &fragment[r.clone()];
+            let raw = fragment.get(r.clone())?;
             if !raw.trim().is_empty() && !raw.contains(['<', '&']) {
-                literals.push(&fragment[start..r.start]);
+                literals.push(fragment.get(start..r.start)?);
                 start = r.end;
             }
         }
@@ -82,7 +84,7 @@ fn plain<'a>(fragment: &'a str, literals: &mut Vec<&'a str>) -> Option<()> {
             return None;
         }
     }
-    literals.push(&fragment[start..]);
+    literals.push(fragment.get(start..)?);
     Some(())
 }
 
@@ -110,7 +112,7 @@ fn check_descriptions(input: &str, ranges: &[Range<usize>]) -> Option<()> {
     let mut previous = "";
     let mut literals = Vec::new();
     for range in ranges {
-        let fragment = &input[range.clone()];
+        let fragment = input.get(range.clone())?;
         if fragment != previous && same_markup(fragment, &literals).is_none() {
             plain(fragment, &mut literals)?;
         }
@@ -123,8 +125,10 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     let mut masked = input.as_bytes().to_vec();
     for r in ranges {
         // Keep the byte offsets but avoid creating a large whitespace text node.
-        masked[r.start + OPEN.len() - 1..r.end - 2].fill(b' ');
-        masked[r.end - 2] = b'/';
+        let start = r.start.checked_add(OPEN.len().checked_sub(1)?)?;
+        let end = r.end.checked_sub(2)?;
+        masked.get_mut(start..end)?.fill(b' ');
+        *masked.get_mut(end)? = b'/';
     }
     let xml = Xml::parse(std::str::from_utf8(&masked).ok()?).ok()?;
     let root = xml.root_element();
@@ -162,7 +166,11 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
 }
 
 pub(super) fn read(bytes: &[u8], order: Option<super::utf16::Order>) -> Option<Document> {
-    let workers = thread::available_parallelism().ok()?.get().min(4) - 1;
+    let workers = thread::available_parallelism()
+        .ok()?
+        .get()
+        .min(4)
+        .saturating_sub(1);
     if u32::try_from(bytes.len()).is_err() {
         return None;
     }

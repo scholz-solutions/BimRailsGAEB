@@ -90,7 +90,7 @@ fn numbered<'a>(list: Node<'a, 'a>, ns: &'a str) -> impl Iterator<Item = Node<'a
 }
 
 fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
-    let mut pending = vec![(bill, 0, bill.range().start)];
+    let mut pending = vec![(bill, 0usize, bill.range().start)];
     let limit = mask
         .levels
         .iter()
@@ -106,7 +106,7 @@ fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
                 body.children()
                     .rev()
                     .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
-                    .map(|n| (n, depth + 1, body.range().start)),
+                    .map(|n| (n, depth.saturating_add(1), body.range().start)),
             );
         }
         if depth != 0 {
@@ -120,9 +120,12 @@ fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
             if depth > limit {
                 continue;
             }
-            let level = &mask.levels[depth - 1];
+            let index = depth.saturating_sub(1);
+            let Some(level) = mask.levels.get(index) else {
+                continue;
+            };
             let number = parent.attribute("RNoPart").map(token);
-            path.truncate(depth - 1);
+            path.truncate(index);
             path.push(number.unwrap_or_default());
             if let Some(number) = number {
                 mask.categories

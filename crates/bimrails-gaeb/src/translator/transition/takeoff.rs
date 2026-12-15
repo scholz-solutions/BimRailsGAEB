@@ -153,9 +153,7 @@ impl<'a> Writer<'a> {
             return;
         }
         if node.is_comment() {
-            stack.push(Step::Xml(
-                node.document().input_text()[node.range()].to_owned(),
-            ));
+            stack.push(Step::Xml(crate::translator::raw(node).to_owned()));
             return;
         }
         // GAEB 3.4 §7.6 describes this BVBS extension, which is not an

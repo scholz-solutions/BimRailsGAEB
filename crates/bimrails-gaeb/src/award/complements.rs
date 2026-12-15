@@ -72,6 +72,10 @@ fn compare(required: &[Description], offered: &[Description], at: usize, issues:
     }
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Each source passage increments its anchor count once and consumes it once"
+)]
 fn matching<'a>(
     source: &'a [Passage],
     target: &'a [Passage],

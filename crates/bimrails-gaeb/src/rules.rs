@@ -211,6 +211,10 @@ fn inconsistent_components(item: &ItemFacts) -> bool {
     })
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Scale is bounded by the two decimal inputs and percentages use a fixed factor of 100"
+)]
 fn inconsistent_split(item: &ItemFacts) -> bool {
     let Some(qty) = item.quantity.as_ref().map(Decimal::value) else {
         return false;

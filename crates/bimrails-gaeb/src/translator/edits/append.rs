@@ -10,14 +10,19 @@ pub(super) fn destination<'a>(node: Node<'a, 'a>, ns: &str) -> Result<Node<'a, '
     }
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The closing delimiter is matched within this node before converting to document offsets"
+)]
 pub(in crate::translator) fn at_end(
     node: Node<'_, '_>,
     value: String,
 ) -> Result<(Range<usize>, String), Diagnostic> {
     let range = node.range();
-    let raw = &node.document().input_text()[range.clone()];
+    let raw = crate::translator::raw(node);
     if raw.ends_with("/>") {
-        let name = raw[1..]
+        let name = raw
+            .trim_start_matches('<')
             .split([' ', '\r', '\t', '\n', '/'])
             .next()
             .unwrap_or_default();
@@ -72,12 +77,13 @@ pub(super) fn addition(
             ));
         }
         // Adjacent text and CDATA may share a node with only the first token's range.
-        let raw = &list.document().input_text()[list.range()];
+        let raw = crate::translator::raw(list);
         let mut reader = quick_xml::Reader::from_str(raw);
         reader
             .read_event()
             .map_err(|e| error(list, "edit.kind", &e.to_string()))?;
-        let tail = &raw[raw.len() - reader.get_ref().len()..];
+        let tail = std::str::from_utf8(reader.get_ref())
+            .map_err(|e| error(list, "edit.kind", &e.to_string()))?;
         let inner = tail.rsplit_once("</").map_or("", |(content, _)| content);
         return Ok((list.range(), format!("{inner}{value}")));
     }

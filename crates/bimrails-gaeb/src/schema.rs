@@ -164,15 +164,29 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
         let Ok(end) = usize::try_from(reader.buffer_position()) else {
             return;
         };
-        let at = end - closing;
-        let offset = at - tag.as_ref().len() - 1;
-        marked.extend_from_slice(&bytes[start..at]);
+        let Some(at) = end.checked_sub(closing) else {
+            return;
+        };
+        let Some(offset) = at.checked_sub(tag.as_ref().len().saturating_add(1)) else {
+            return;
+        };
+        let Some(part) = bytes.get(start..at) else {
+            return;
+        };
+        marked.extend_from_slice(part);
         marked.extend_from_slice(b" \n");
         start = at;
-        let line = coordinates.position(bytes, end).0 + positions.len() + 1;
+        let line = coordinates
+            .position(bytes, end)
+            .0
+            .saturating_add(positions.len())
+            .saturating_add(1);
         positions.insert(line, coordinates.position(bytes, offset));
     }
-    marked.extend_from_slice(&bytes[start..]);
+    let Some(rest) = bytes.get(start..) else {
+        return;
+    };
+    marked.extend_from_slice(rest);
     for (issue, detail) in issues.iter_mut().zip(validate(context, &marked)) {
         if issue.message == detail.message
             && let Some(&pos) = positions.get(&detail.line)

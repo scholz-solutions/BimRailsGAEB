@@ -328,6 +328,10 @@ impl Findings {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Net and VAT are arbitrary precision decimals rounded to cents"
+    )]
     fn totals(&mut self, actual: &Fields, quote: &Fields, total: &BigDecimal, net: &BigDecimal) {
         self.fields(
             actual,
@@ -428,6 +432,10 @@ impl<'a> Elections<'a> {
     }
 }
 
+#[expect(
+    clippy::indexing_slicing,
+    reason = "The output has one slot per enumerated request entry"
+)]
 fn align<'a, K: std::fmt::Debug + Eq + std::hash::Hash>(
     requested: &[Entry<K>],
     ordered: &'a [Entry<K>],
@@ -505,7 +513,7 @@ fn groups(
             "award.description",
             SOURCE,
         );
-        let path = &entry.key[..entry.key.len().saturating_sub(1)];
+        let path = entry.key.split_last().map_or(&[][..], |(_, p)| p);
         let chosen = choices.include(findings, path, true, &entry.fields, actual)
             && entry.fields.get("NotApplBoQ") != Some("Yes");
         if let Some((total, net)) = prices.close(entry.key.clone(), chosen, adjustment.as_ref()) {

@@ -15,6 +15,13 @@ use roxmltree::{Document as Xml, Node};
 use std::sync::{Arc, OnceLock};
 pub(crate) use version::profiles;
 
+fn raw<'a>(node: Node<'_, 'a>) -> &'a str {
+    node.document()
+        .input_text()
+        .get(node.range())
+        .unwrap_or_default()
+}
+
 /// A decimal occurrence in a translated document, in source order.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
@@ -243,7 +250,7 @@ impl Document {
 
 fn source(bytes: &[u8], order: Option<utf16::Order>) -> Result<&str, Diagnostic> {
     let source = std::str::from_utf8(bytes).map_err(|e| {
-        let (line, column) = crate::location::prefix(&bytes[..e.valid_up_to()]);
+        let (line, column) = crate::location::prefix_at(bytes, e.valid_up_to());
         Diagnostic::new("xml.encoding", e.to_string(), line, column)
     })?;
     declaration::check(source, order)?;
@@ -276,19 +283,21 @@ fn syntax_position(source: &str, pos: roxmltree::TextPos) -> (usize, usize) {
     } else {
         source
             .match_indices('\n')
-            .nth(row - 2)
-            .map_or(source.len(), |(i, _)| i + 1)
+            .nth(row.saturating_sub(2))
+            .map_or(source.len(), |(i, _)| i.saturating_add(1))
     };
-    let offset = source[start..]
+    let offset = source
+        .get(start..)
+        .unwrap_or_default()
         .char_indices()
-        .nth(col - 1)
-        .map_or(source.len(), |(i, _)| start + i);
-    crate::location::prefix(&source.as_bytes()[..offset])
+        .nth(col.saturating_sub(1))
+        .map_or(source.len(), |(i, _)| start.saturating_add(i));
+    crate::location::prefix_at(source.as_bytes(), offset)
 }
 
 fn error(node: Node<'_, '_>, code: &'static str, message: &str) -> Diagnostic {
     let (line, column) =
-        crate::location::prefix(&node.document().input_text().as_bytes()[..node.range().start]);
+        crate::location::prefix_at(node.document().input_text().as_bytes(), node.range().start);
     Diagnostic::new(code, message, line, column)
 }
 
@@ -671,8 +680,10 @@ fn item_fields<'a>(
             "UP" => facts.unit_price = number(),
             name if name.starts_with("UPComp") => {
                 if let Some(index) = COMPONENTS.iter().position(|&tag| tag == name) {
-                    facts.components.resize_with(6, || None);
-                    facts.components[index] = number();
+                    facts.components.resize_with(COMPONENTS.len(), || None);
+                    if let Some(slot) = facts.components.get_mut(index) {
+                        *slot = number();
+                    }
                 }
             }
             _ => {}

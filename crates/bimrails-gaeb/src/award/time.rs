@@ -116,7 +116,7 @@ impl<'a> Levels<'a> {
     fn conflicts(self, code: &'static str) -> Vec<Issue> {
         let mut errors = vec![];
         for entries in self.0.into_values() {
-            if entries.windows(2).any(|pair| pair[0].0 != pair[1].0) {
+            if entries.array_windows::<2>().any(|[a, b]| a.0 != b.0) {
                 errors.extend(entries.into_iter().map(|(_, at)| {
                     Issue::new(
                         at,
@@ -145,7 +145,7 @@ impl TimeBid {
         let mut open = vec![];
         let mut ids = HashSet::new();
         let mut levels = Levels::default();
-        let mut used = 0;
+        let mut used = 0usize;
         for row in &bill.rows {
             if row.id.is_empty() || !ids.insert(&row.id) {
                 return Err(Issue::new(
@@ -168,7 +168,7 @@ impl TimeBid {
                         SOURCE,
                     ));
                 }
-                used += 1;
+                used = used.saturating_add(1);
                 levels.observe(row, value, row.at);
             } else {
                 open.push(Issue::new(
@@ -179,7 +179,13 @@ impl TimeBid {
                 ));
             }
         }
-        if used != self.prices.len() + self.percentages.len() + self.markups.len() {
+        if used
+            != self
+                .prices
+                .len()
+                .saturating_add(self.percentages.len())
+                .saturating_add(self.markups.len())
+        {
             return Err(Issue::new(
                 bill.at,
                 "phase.id",

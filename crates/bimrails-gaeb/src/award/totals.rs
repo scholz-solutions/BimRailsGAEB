@@ -75,6 +75,10 @@ type VatBases = BTreeMap<Option<BigDecimal>, BigDecimal>;
 
 // tgVATPart/TotalNetPart (3.2–3.4). Integer cents avoid rounding a
 // recurring ratio before distributing the last cent to the largest base.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The cent denominator is checked for zero and the products use arbitrary precision integers"
+)]
 fn distribute(parts: &mut VatBases, before: &BigDecimal, after: &BigDecimal) -> Option<()> {
     if before == after {
         return Some(());
@@ -126,6 +130,10 @@ impl Amounts {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Each addend is an arbitrary precision amount at currency scale"
+    )]
     pub(super) fn add(&mut self, vat: Option<&Decimal>, amount: &BigDecimal) {
         self.net += amount;
         if let Some(parts) = &mut self.bases {
@@ -133,6 +141,10 @@ impl Amounts {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Merging currency sums preserves scale and uses arbitrary precision coefficients"
+    )]
     pub(super) fn merge(&mut self, other: Self) {
         self.incomplete |= other.incomplete;
         self.net += other.net;
@@ -170,6 +182,10 @@ impl Amounts {
     }
 
     // GAEB 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2. Round VAT once per rate.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Currency and percentage scales add, coefficients are arbitrary precision"
+    )]
     pub(super) fn gross(&self) -> Option<BigDecimal> {
         let bases = self.bases.as_ref()?;
         if bases.is_empty() {

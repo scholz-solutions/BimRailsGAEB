@@ -423,6 +423,10 @@ impl IndependentPrices<'_> {
         self.request.layout.prices.max(self.bid.layout.prices)
     }
 
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "Ranges partition bids with equal layout keys and one position, price ID and amount per item"
+    )]
     pub(crate) fn check(&self, range: std::ops::Range<usize>) -> bid_amounts::Check {
         // A price can be reused only when both the X83 and X84 facts match.
         // Declared totals and their locations remain specific to each position.
@@ -450,6 +454,10 @@ impl IndependentPrices<'_> {
     }
 }
 
+#[expect(
+    clippy::indexing_slicing,
+    reason = "Equal layout keys align bid positions and amounts with each request position"
+)]
 pub(crate) fn check_bid(
     request: &Award,
     bid: &Award,
@@ -481,6 +489,10 @@ pub(crate) fn check_bid(
     errors
 }
 
+#[expect(
+    clippy::indexing_slicing,
+    reason = "Detail indices refer to the same sequence of position keys on both sides"
+)]
 pub(crate) fn check_terms(
     request: &Award,
     bid: &Award,
@@ -577,6 +589,10 @@ pub struct BidStatistics {
 impl BidRow {
     /// Summarize known contributions. Returns None if every contribution is missing.
     #[must_use]
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The count is in 1..=offers.len() and the numerator is an arbitrary precision integer"
+    )]
     pub fn statistics(&self) -> Option<BidStatistics> {
         let mut values = self.offers.iter().filter_map(|o| o.contribution.as_ref());
         let first = values.next()?;
@@ -712,6 +728,10 @@ fn priced_offer(
 }
 
 // Caller has checked one-to-one correspondence and order via check_bid.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "Each request position creates one row before price_bid enumerates it"
+)]
 pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
     let mut rows: Vec<_> = request
         .positions

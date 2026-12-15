@@ -52,7 +52,7 @@ fn order(number: Option<&str>, materials: &[Article]) -> String {
     }
     xml.push_str("</OrderInfo>");
     for (i, article) in materials.iter().enumerate() {
-        let _ = write!(xml, r#"<OrderItem ID="material{}">"#, i + 1);
+        let _ = write!(xml, r#"<OrderItem ID="material{}">"#, i.saturating_add(1));
         for (name, value) in [
             ("ArtNo", article.number.as_deref()),
             ("Qty", article.quantity.as_ref().map(Decimal::lexical)),

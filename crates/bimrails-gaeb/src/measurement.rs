@@ -199,6 +199,10 @@ impl Graph {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Adding two arbitrary precision quantities preserves the larger scale"
+    )]
     fn value(&self, node: &Node, values: &[Option<Value>]) -> Option<Value> {
         let get = |key: usize| values.get(key)?.as_ref();
         match &node.task {
@@ -233,6 +237,11 @@ impl Graph {
 
     // Forward references can cross positions. Topological evaluation avoids
     // recursion on arbitrarily long chains and rejects circular dependencies.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        reason = "Edges reference existing nodes, each edge increments one pending count and releases it once"
+    )]
     fn evaluate(&self) -> Result<Vec<Value>> {
         let mut users = vec![Vec::new(); self.nodes.len()];
         let mut pending = vec![];
@@ -295,10 +304,12 @@ fn prepare(source: &Entry, graph: &mut Graph, seen: &mut HashSet<String>) -> Res
             continue;
         }
         if line.marker == '*' && start == i {
-            start = i + 1;
+            start = i.saturating_add(1);
             continue;
         }
-        let block = Block::read(&lines[start..=i], graph.edition)
+        let block = lines
+            .get(start..=i)
+            .and_then(|block| Block::read(block, graph.edition))
             .ok_or(Fault(line.offset, "invalid REB formula or continuation"))?;
         // REB-VB 23.003 (2009) §4.1 p. 29: only lower OZ or earlier address.
         if graph.edition == Edition::Reb1979
@@ -311,7 +322,7 @@ fn prepare(source: &Entry, graph: &mut Graph, seen: &mut HashSet<String>) -> Res
         }
         let output = graph.append(&mut sums, line, block);
         outputs.push((i, output));
-        start = i + 1;
+        start = i.saturating_add(1);
     }
     if let Some(line) = lines.get(start) {
         return Err(Fault(line.offset, "unfinished REB formula"));
@@ -332,6 +343,10 @@ fn prepare(source: &Entry, graph: &mut Graph, seen: &mut HashSet<String>) -> Res
 }
 
 impl Prepared {
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "Row indices come from the same takeoff and evaluation returns one value per node"
+    )]
     fn finish(mut self, values: &[Value]) -> Measurement {
         // REB-VB 23.003 (2009) §2.4 and GAEB §7.3. Only round for output.
         let display = |i: usize| values[i].amount.with_scale_round(3, RoundingMode::HalfUp);

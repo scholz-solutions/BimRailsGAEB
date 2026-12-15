@@ -77,6 +77,10 @@ fn compare_levels(
     }
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Each entry is counted at most once per input element and only positive counts are decremented"
+)]
 fn compare_list(
     original: &[(usize, String)],
     actual: &[(usize, String)],

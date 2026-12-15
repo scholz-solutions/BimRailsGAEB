@@ -66,8 +66,9 @@ fn valid_url(url: &str) -> bool {
         ) && !body.contains(['[', ']']);
     };
     let end = network.find(['/', '?', '#']).unwrap_or(network.len());
-    let authority = &network[..end];
-    let path = &network[end..];
+    let Some((authority, path)) = network.split_at_checked(end) else {
+        return false;
+    };
     !path.contains(['[', ']'])
         && (valid_authority(authority)
             || authority.is_empty() && scheme.eq_ignore_ascii_case("file") && path.starts_with('/'))

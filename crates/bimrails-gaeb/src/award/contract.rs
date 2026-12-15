@@ -202,6 +202,10 @@ impl Prices {
 
 // GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17. Execution decisions
 // can change subsequent markup bases and all enclosing subtotals.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "price_bid supplies the index by enumerating the request"
+)]
 pub(crate) fn price(request: &Award, bid: &Award) -> Prices {
     let mut prices = Prices::default();
     price_bid(request, bid, |index, offer, base| {

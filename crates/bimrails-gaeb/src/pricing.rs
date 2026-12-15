@@ -19,6 +19,10 @@ pub struct LineAmounts {
 /// GAEB Fachdokumentation 3.2 §4.6.16 and 3.3/3.4 §4.6.17, points 1, 2, 6, 7.
 /// Both rounding boundaries are significant, including for negative prices.
 #[must_use]
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The decimal operands have no exponent, precision grows with the product"
+)]
 pub fn line_amounts(
     quantity: &Decimal,
     unit_price: &Decimal,
@@ -27,6 +31,10 @@ pub fn line_amounts(
     rounded_amounts(&(quantity.value() * unit_price.value()), discount_percent)
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Percentage uses a fixed two-place shift and the two amounts have currency scale"
+)]
 pub(crate) fn rounded_amounts(raw: &BigDecimal, discount_percent: Option<&Decimal>) -> LineAmounts {
     let before_discount = raw.with_scale_round(2, RoundingMode::HalfUp);
     let after_discount = discount_percent.map_or_else(
@@ -45,6 +53,10 @@ pub(crate) fn rounded_amounts(raw: &BigDecimal, discount_percent: Option<&Decima
 }
 
 // GAEB tgMarkupItem/IT, 3.2 §4.6.16, 3.3/3.4 §4.6.17.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Arbitrary precision percentage multiplication with a fixed two-place shift"
+)]
 pub(crate) fn surcharge(
     base: &BigDecimal,
     percent: &Decimal,
@@ -62,6 +74,10 @@ pub(crate) enum Adjustment {
 }
 
 impl Adjustment {
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Subtracting arbitrary precision amounts preserves the larger scale"
+    )]
     pub(crate) fn apply(&self, net: &BigDecimal) -> BigDecimal {
         match self {
             Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount,
@@ -90,6 +106,10 @@ impl Default for Basis {
     }
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Adding arbitrary precision amounts preserves the larger scale"
+)]
 pub(crate) fn add(total: &mut Option<BigDecimal>, value: Option<&BigDecimal>) {
     if let Some(value) = value {
         if let Some(amount) = total {

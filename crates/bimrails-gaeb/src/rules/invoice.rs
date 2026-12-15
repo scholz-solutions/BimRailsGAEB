@@ -29,6 +29,10 @@ pub(crate) struct Subtotal {
 }
 
 impl Subtotal {
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Adding invoice parts preserves the largest decimal scale"
+    )]
     pub(crate) fn reconcile(
         mut parts: impl Iterator<Item = Option<BigDecimal>>,
         declared: Option<&Decimal>,

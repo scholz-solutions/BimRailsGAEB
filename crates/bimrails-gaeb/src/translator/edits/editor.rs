@@ -39,12 +39,7 @@ fn inherited(node: Node<'_, '_>) -> (usize, String) {
         return (0, String::new());
     }
     let xml = node.document();
-    namespace_insert(
-        &xml.input_text()[node.range()],
-        xml.root(),
-        Some(node),
-        false,
-    )
+    namespace_insert(crate::translator::raw(node), xml.root(), Some(node), false)
 }
 
 impl Document {
@@ -260,7 +255,16 @@ impl Element {
                     .at(0, "edit.deleted", format!("deleted element {}", self.id))
             })?;
         let (at, bindings) = &link.inherited;
-        let (head, rest) = current.doc.xml_bytes()[link.range.clone()].split_at(*at);
+        let (head, rest) = current
+            .doc
+            .xml_bytes()
+            .get(link.range.clone())
+            .and_then(|raw| raw.split_at_checked(*at))
+            .ok_or_else(|| {
+                current
+                    .doc
+                    .at(0, "edit.kind", "invalid element span".into())
+            })?;
         Ok([head, bindings.as_bytes(), rest].concat())
     }
 }

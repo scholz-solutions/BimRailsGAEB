@@ -28,13 +28,13 @@ impl Branch for Element<'_> {
         self.namespace == other.namespace
             && a.range().len() == b.range().len()
             && a.namespaces().eq(b.namespaces())
-            && a.document().input_text()[a.range()] == b.document().input_text()[b.range()]
+            && super::raw(a) == super::raw(b)
     }
 
     fn members(self) -> Vec<(String, Value<Self>)> {
         let mut entries = vec![];
         let mut counts = HashMap::new();
-        let mut texts = 0;
+        let mut texts = 0usize;
         if self.node.parent_element().is_none() {
             entries.push(("namespace-uri()".into(), Value::Text(self.namespace.into())));
         }
@@ -50,7 +50,7 @@ impl Branch for Element<'_> {
                 let tag = node.tag_name();
                 let key = self.qualified(tag.namespace(), tag.name());
                 let index = counts.entry(key.clone()).or_insert(0usize);
-                *index += 1;
+                *index = index.saturating_add(1);
                 entries.push((
                     format!("{key}[{index}]"),
                     Value::Branch(Self { node, ..self }),
@@ -59,7 +59,7 @@ impl Branch for Element<'_> {
                 .text()
                 .filter(|text| node.is_text() && !text.trim().is_empty())
             {
-                texts += 1;
+                texts = texts.saturating_add(1);
                 entries.push((format!("text()[{texts}]"), Value::Text(text.into())));
             }
         }
@@ -88,6 +88,12 @@ fn plain(bytes: &[u8]) -> Option<String> {
     (!value.trim().is_empty() && !value.contains(['<', '&', '\r'])).then(|| value.to_owned())
 }
 
+fn plain_tail(right: &[u8], start: usize, mismatch: usize, tail: &[u8]) -> Option<String> {
+    let head = right.strip_suffix(tail)?;
+    (head.len() >= mismatch).then_some(())?;
+    plain(head.get(start..)?)
+}
+
 // Both documents are already well-formed. A shared opening tag, one plain text
 // event and byte-identical closing tag through EOF prove there is no other edit.
 fn text_change(source: &Document, right: &[u8]) -> Option<Difference> {
@@ -100,22 +106,18 @@ fn text_change(source: &Document, right: &[u8]) -> Option<Difference> {
     let mut levels = Vec::new();
     let mut opened = false;
     loop {
-        let start = left.len() - reader.get_ref().len();
+        let start = left.len().saturating_sub(reader.get_ref().len());
         let event = reader.read_event().ok()?;
-        let end = left.len() - reader.get_ref().len();
+        let end = left.len().saturating_sub(reader.get_ref().len());
         if opened && end >= mismatch && matches!(event, Event::Text(_)) {
-            let tail = &left[end..];
-            let other_end = right.len().checked_sub(tail.len())?;
-            if other_end < mismatch
-                || right[other_end..] != *tail
-                || !matches!(reader.read_event().ok()?, Event::End(_))
-            {
+            let after = plain_tail(right, start, mismatch, reader.get_ref())?;
+            if !matches!(reader.read_event().ok()?, Event::End(_)) {
                 return None;
             }
             return Some(Difference {
                 path: text_path(&names, &levels)?,
-                before: Some(plain(&left[start..end])?),
-                after: Some(plain(right.get(start..other_end)?)?),
+                before: Some(plain(left.get(start..end)?)?),
+                after: Some(after),
             });
         }
         if end > mismatch {
@@ -130,7 +132,7 @@ fn text_change(source: &Document, right: &[u8]) -> Option<Difference> {
                     return None;
                 }
                 let name = tag.name().into_inner().as_bytes();
-                names.push(&left[left.subslice_range(name)?]);
+                names.push(left.get(left.subslice_range(name)?)?);
                 let item = items.next_if(|item| item.offset == start && item.end <= mismatch);
                 if opened {
                     levels.push(names.len());

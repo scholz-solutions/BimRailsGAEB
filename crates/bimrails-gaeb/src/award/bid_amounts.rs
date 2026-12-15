@@ -59,6 +59,10 @@ impl Section {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Net, tax and gross are arbitrary precision decimals with currency scales"
+    )]
     fn check_tax(&self, sums: &Amounts, errors: &mut Vec<Issue>) {
         let gross = if self.parts.is_empty() {
             sums.gross()
@@ -93,6 +97,10 @@ impl Section {
     }
 
     // tgVATPart gives explicit net shares for multiple rates even if no bill rate is stated.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Arbitrary precision sums of net amounts and rounded taxes"
+    )]
     fn split_gross(&self, sums: &Amounts, errors: &mut Vec<Issue>) -> Option<BigDecimal> {
         let net = &sums.net;
         let mut covered = BigDecimal::from(0);
@@ -174,6 +182,11 @@ impl Check {
 
     // X84 tgBoQBody selects subcategories or an item list. Every line therefore
     // belongs to the last section that started at or before its position.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        reason = "One sum per section including root, cursor advances only to existing sections and item indices come from the aligned bid"
+    )]
     pub(super) fn add(&mut self, bid: &Award, index: usize, offer: &Offer) {
         while bid
             .sections
@@ -207,6 +220,10 @@ impl Check {
         }
     }
 
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "Section sums mirror the tree and parents are recorded before their children"
+    )]
     pub(super) fn finish(mut self, request: &Award, bid: &Award) -> Vec<Issue> {
         if request.categories == bid.categories {
             for (i, (source, reply)) in request.sections.iter().zip(&bid.sections).enumerate().rev()

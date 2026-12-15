@@ -40,7 +40,7 @@ impl Scope {
     }
 
     fn enter(&mut self, tag: &BytesStart<'_>, doc: &Document, old: &str) -> Result<(), Diagnostic> {
-        self.depth += 1;
+        self.depth = self.depth.saturating_add(1);
         let error = |message| doc.at(0, "xml.namespace", message);
         let mut prefixes = Vec::new();
         for attr in tag.attributes().with_checks(false) {
@@ -120,8 +120,10 @@ pub(super) fn translate(
     }
     for range in scope.used {
         let index = removed.partition_point(|loss| loss.offset <= range.start);
-        if index == 0
-            || range.start >= removed[index - 1].offset + removed[index - 1].original.len()
+        if removed
+            .get(..index)
+            .and_then(|s| s.last())
+            .is_none_or(|loss| range.start >= loss.offset.saturating_add(loss.original.len()))
         {
             edits.push(Edit { range, value: new });
         }

@@ -286,14 +286,16 @@ impl Level {
                 return None;
             }
             if self.numeric {
-                field[..padding].fill(b'0');
+                field.get_mut(..padding)?.fill(b'0');
             }
             let start = if self.numeric || self.alignment == Some(Alignment::Right) {
                 padding
             } else {
                 0
             };
-            field[start..start + part.len()].copy_from_slice(part.as_bytes());
+            field
+                .get_mut(start..start.checked_add(part.len())?)?
+                .copy_from_slice(part.as_bytes());
         }
         Some(rest)
     }

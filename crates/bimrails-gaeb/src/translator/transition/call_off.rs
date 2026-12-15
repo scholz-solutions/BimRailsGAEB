@@ -165,7 +165,12 @@ fn body(items: &[Selection<'_>], width: usize) -> String {
             });
             group = special;
         }
-        service(&mut xml, item, (index + 1) * 10, width);
+        service(
+            &mut xml,
+            item,
+            index.saturating_add(1).saturating_mul(10),
+            width,
+        );
     }
     if group {
         xml.push_str("</MastAgrItems>");

@@ -34,9 +34,15 @@ fn definitions(base: &str, link: Node<'_, '_>) -> Result<String, String> {
         renamed.push((original.range_value(), alias.clone()));
         let raw = ty.document().input_text();
         let range = reference.range_value();
-        derived.push_str(&raw[ty.range().start..range.start]);
+        derived.push_str(
+            raw.get(ty.range().start..range.start)
+                .ok_or("invalid base reference")?,
+        );
         derived.push_str(&alias);
-        derived.push_str(&raw[range.end..ty.range().end]);
+        derived.push_str(
+            raw.get(range.end..ty.range().end)
+                .ok_or("invalid base reference")?,
+        );
     }
     let body = root.first_child().ok_or("empty base schema")?.range().start;
     let end = root.last_child().ok_or("empty base schema")?.range().end;
@@ -67,7 +73,7 @@ pub(super) fn expand(path: &Path, depth: u8) -> Result<String, String> {
     let location = link
         .attribute("schemaLocation")
         .ok_or("missing schemaLocation")?;
-    let base = expand(&path.with_file_name(location), depth - 1)?;
+    let base = expand(&path.with_file_name(location), depth.saturating_sub(1))?;
     let body = definitions(&base, link)?;
     source.replace_range(link.range(), &body);
     Ok(source)

@@ -51,7 +51,7 @@ impl Decimal {
         let token = self.lexical.trim().trim_start_matches(['+', '-']);
         let (integer, fraction) = token.split_once('.').unwrap_or((token, ""));
         let places = fraction.trim_end_matches('0').len();
-        places <= scale && integer.trim_start_matches('0').len() + places <= digits
+        places <= scale && integer.trim_start_matches('0').len().saturating_add(places) <= digits
     }
 
     /// The original XML character data.

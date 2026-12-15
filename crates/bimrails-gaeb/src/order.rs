@@ -59,6 +59,10 @@ const CUSTOMER: &str =
     "customer position must be returned unchanged (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgRefItems)";
 
 // tgRefItems permits several customer numbers on one supplier line.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Counts are bounded by the two input lengths and decremented only when positive"
+)]
 fn compare_customers<'a>(
     source: impl Iterator<Item = &'a (Customer, usize)>,
     reply: impl Iterator<Item = &'a (Customer, usize)>,
@@ -142,6 +146,10 @@ impl OrderDocument {
             .map(|line| (line.id.as_deref(), line.quantity.as_ref().map(|(q, _)| q)))
     }
 
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "The lookup records indices from self.orders and paired has the same length"
+    )]
     pub(crate) fn compare(&self, response: &Self, exchange: Exchange) -> Vec<Mismatch> {
         let mut keyed: HashMap<&str, VecDeque<usize>> = HashMap::new();
         for (index, order) in self.orders.iter().enumerate() {

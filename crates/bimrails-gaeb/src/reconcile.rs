@@ -52,6 +52,11 @@ pub(crate) fn accepts_total(item: &ItemFacts, inherited: Option<&ItemFacts>) -> 
 impl Bill {
     // GAEB 3.2 §10.2, 3.3–3.4 §10.3.2 and §4.2.1. IDs are local to the
     // file; all category levels and the optional index belong to the OZ.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        reason = "Row indices come from this append-only table and quantity differences use arbitrary precision"
+    )]
     pub(crate) fn reconcile(self, other: Self) -> Result<Vec<Reconciliation>, Fault> {
         if matches!((&self.currency, &other.currency), (Some(a), Some(b)) if a != b) {
             return Err(Fault::Currency);

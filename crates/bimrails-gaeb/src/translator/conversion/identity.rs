@@ -29,7 +29,7 @@ impl Plan<'_> {
                 path: path(node),
                 reason: "header value does not identify a reversible GAEB edition".into(),
                 offset: node.range().start,
-                original: self.doc.xml_bytes()[node.range()].to_vec(),
+                original: crate::translator::raw(node).as_bytes().to_vec(),
             });
             if value == new {
                 return Ok(());
@@ -51,8 +51,13 @@ impl Plan<'_> {
         };
         let mut rest = new;
         for span in spans {
-            let raw = std::str::from_utf8(&self.doc.xml_bytes()[span.range.clone()])
-                .map_err(|_| error())?;
+            let raw = std::str::from_utf8(
+                self.doc
+                    .xml_bytes()
+                    .get(span.range.clone())
+                    .ok_or_else(error)?,
+            )
+            .map_err(|_| error())?;
             if raw.starts_with("&#") {
                 let text = quick_xml::escape::unescape(raw).map_err(|_| error())?;
                 if !text.trim_ascii().is_empty() {
@@ -64,9 +69,16 @@ impl Plan<'_> {
             } else {
                 let width = raw.trim_ascii().len();
                 if width > 0 {
-                    let start = span.range.start + raw.len() - raw.trim_ascii_start().len();
+                    let start = span
+                        .range
+                        .end
+                        .checked_sub(raw.trim_ascii_start().len())
+                        .ok_or_else(error)?;
                     let (part, tail) = rest.split_at_checked(width).ok_or_else(error)?;
-                    self.fragments.push((start..start + width, part.into()));
+                    self.fragments.push((
+                        start..start.checked_add(width).ok_or_else(error)?,
+                        part.into(),
+                    ));
                     rest = tail;
                 }
             }

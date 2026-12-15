@@ -77,10 +77,7 @@ fn insert(
             changes.push((at..at, before));
         }
         if slot != node {
-            changes.push((
-                slot.range(),
-                node.document().input_text()[node.range()].into(),
-            ));
+            changes.push((slot.range(), crate::translator::raw(node).into()));
         }
     }
     if pending.peek().is_none() {

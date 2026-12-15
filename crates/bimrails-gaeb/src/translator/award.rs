@@ -370,13 +370,13 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
             let path = categories(node, ns)?;
             levels.truncate(path.len());
             let parent = levels.last().copied();
+            levels.push(sections.len());
             sections.push(totals::bid_section(
                 node,
                 nodes.len(),
                 parent,
-                parent.and_then(|i| sections[i].vat.as_ref()),
+                parent.and_then(|i| sections.get(i)?.vat.as_ref()),
             ));
-            levels.push(sections.len() - 1);
             paths.push(path);
         } else if (node.has_tag_name((ns, "Item")) || node.has_tag_name((ns, "MarkupItem")))
             && node

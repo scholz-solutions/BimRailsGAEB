@@ -290,6 +290,10 @@ impl Plan {
     }
 
     // Uniform bill rate: GAEB 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Both operands are arbitrary precision currency amounts"
+    )]
     fn bill_vat(&self, rate: Option<&Decimal>, at: usize) -> Result<Option<Vat>, Issue> {
         let Some(rate) = rate else {
             return Ok(None);

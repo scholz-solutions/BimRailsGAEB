@@ -58,6 +58,11 @@ impl Utf16 {
         Some((source, text))
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        reason = "Each block starts at or before its requested UTF-8 offset and maps into the original UTF-16 buffer"
+    )]
     pub(super) fn offset(&self, bytes: &[u8], offset: usize) -> usize {
         let (start, raw) = self.blocks[offset / BLOCK];
         raw + 2 * units(&bytes[start..offset])
@@ -69,10 +74,19 @@ impl Utf16 {
 fn units(bytes: &[u8]) -> usize {
     bytes
         .iter()
-        .map(|&b| usize::from(!(0x80..0xc0).contains(&b)) + usize::from(b >= 0xf0))
+        .map(|&b| match b {
+            0x80..=0xbf => 0,
+            0xf0.. => 2,
+            _ => 1,
+        })
         .sum()
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    reason = "Monotone character boundaries partition decoded text and each code unit accounts for two input bytes"
+)]
 fn offsets(text: &str) -> Arc<[(usize, usize)]> {
     let (mut start, mut raw) = (0, 2);
     (0..=text.len())

@@ -50,6 +50,10 @@ fn checked(n: BigDecimal) -> Option<BigDecimal> {
 // REB-VB 23.003 (2009) §2.4: no rounding before the position total.
 // An exact decimal quotient needs at most one extra place per denominator bit.
 // Scaling the dividend prevents BigDecimal truncating it at context precision.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Zero divisors are rejected before expanding precision and testing the exact quotient"
+)]
 fn divide(left: &BigDecimal, right: &BigDecimal) -> Option<BigDecimal> {
     if right.is_zero() {
         return None;
@@ -68,6 +72,10 @@ fn divide(left: &BigDecimal, right: &BigDecimal) -> Option<BigDecimal> {
 }
 
 // BigDecimal::powi rounds even integer products to context precision.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Each arbitrary precision product is checked before the next iteration"
+)]
 fn integer_power(base: &BigDecimal, mut n: u64) -> Option<BigDecimal> {
     let mut factor = base.normalized();
     let mut value = BigDecimal::one();
@@ -85,16 +93,21 @@ fn integer_power(base: &BigDecimal, mut n: u64) -> Option<BigDecimal> {
 
 fn exact_root(base: &BigDecimal, degree: u32) -> Option<BigDecimal> {
     let (radicand, scale) = base.normalized().into_bigint_and_scale();
-    if scale % i64::from(degree) != 0 {
+    if scale.checked_rem(i64::from(degree))? != 0 {
         return None;
     }
+    let root_scale = scale.checked_div(i64::from(degree))?;
     let digits = radicand.to_biguint()?;
     let root = digits.nth_root(degree);
-    (root.pow(degree) == digits).then(|| BigDecimal::new(root.into(), scale / i64::from(degree)))
+    (root.pow(degree) == digits).then(|| BigDecimal::new(root.into(), root_scale))
 }
 
 // A finite decimal exponent reduces to a fraction with only factors 2 and 5
 // in the denominator. Preserve perfect roots even beyond context precision.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The integer degree does not increase decimal scale"
+)]
 fn exact_fraction(base: &BigDecimal, fraction: &BigDecimal) -> Option<BigDecimal> {
     let mut value = base.clone();
     let mut numerator = fraction.normalized();
@@ -113,9 +126,12 @@ fn exact_fraction(base: &BigDecimal, fraction: &BigDecimal) -> Option<BigDecimal
 // Scale to an even exponent before the integer square root, retaining
 // twelve guard digits beyond the 100-digit precision used for REB functions.
 fn guard_sqrt(value: &BigDecimal) -> Option<BigDecimal> {
-    let scale = value.fractional_digit_count() + 224 - i64::try_from(value.digits()).ok()?;
+    let scale = value
+        .fractional_digit_count()
+        .checked_add(224)?
+        .checked_sub(i64::try_from(value.digits()).ok()?)?;
     let (radicand, even) = value
-        .with_scale(scale + scale.rem_euclid(2))
+        .with_scale(scale.checked_add(scale.rem_euclid(2))?)
         .into_bigint_and_scale();
     Some(BigDecimal::new(
         radicand.to_biguint()?.sqrt().into(),
@@ -125,6 +141,10 @@ fn guard_sqrt(value: &BigDecimal) -> Option<BigDecimal> {
 
 // REB-VB 23.003 (2009) §2.1.4, p. 7 allows decimal exponents as written.
 // Work from the least significant bit using x^((b+f)/2) = sqrt(x^b * x^f).
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Fixed nonzero divisors and bounded precision in the root iteration"
+)]
 fn fractional_power(base: &BigDecimal, fraction: &BigDecimal) -> Option<BigDecimal> {
     const BITS: u64 = 384;
     if base.is_zero() || base.is_one() {
@@ -152,6 +172,10 @@ fn fractional_power(base: &BigDecimal, fraction: &BigDecimal) -> Option<BigDecim
 }
 
 // REB-VB 23.003 (2009) §2.1.4 excludes exponent 1 and roots of negative values.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Integer exponent subtraction and bounded arbitrary precision factors"
+)]
 fn power(base: &BigDecimal, exp: &BigDecimal) -> Option<BigDecimal> {
     let magnitude = exp.abs();
     if exp.is_one() || magnitude > 1024 || (base.is_zero() && !exp.is_positive()) {
@@ -172,6 +196,10 @@ fn power(base: &BigDecimal, exp: &BigDecimal) -> Option<BigDecimal> {
     }
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Operands passed the precision bound and division is guarded separately"
+)]
 fn combine(left: BigDecimal, symbol: char, right: &BigDecimal) -> Option<BigDecimal> {
     checked(match symbol {
         '+' => left + right,
@@ -194,6 +222,10 @@ impl Expression {
         })
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "Negation changes only the sign of the arbitrary precision coefficient"
+    )]
     pub(crate) fn result(
         &self,
         lookup: &impl Fn(&str) -> Option<BigDecimal>,
@@ -221,7 +253,7 @@ impl Expression {
         let count = pairs.len();
         for (i, (value, sign)) in pairs.into_iter().enumerate() {
             output.push(Op::Value(value));
-            if i + 1 == count {
+            if i.checked_add(1)? == count {
                 if sign != '=' && !(count == 1 && sign == ' ') {
                     return None;
                 }
@@ -291,7 +323,7 @@ impl Parser<'_> {
         let (word, rest) = self.input.split_at(len);
         self.input = rest;
         if self.consume("(") {
-            self.parse(0, depth + 1)?;
+            self.parse(0, depth.checked_add(1)?)?;
             if !self.consume(")") {
                 return None;
             }
@@ -309,7 +341,7 @@ impl Parser<'_> {
             return None;
         }
         if min == 0 && self.consume("-") {
-            self.parse(3, depth + 1)?;
+            self.parse(3, depth.checked_add(1)?)?;
             self.output.push(Op::Negate);
         } else {
             if min == 0 {
@@ -330,8 +362,11 @@ impl Parser<'_> {
             if priority < min {
                 break;
             }
-            self.input = &self.input[width..];
-            self.parse(priority + u8::from(symbol != '^'), depth + 1)?;
+            self.input = self.input.get(width..)?;
+            self.parse(
+                priority.checked_add(u8::from(symbol != '^'))?,
+                depth.checked_add(1)?,
+            )?;
             self.output.push(Op::Binary(symbol));
         }
         Some(())

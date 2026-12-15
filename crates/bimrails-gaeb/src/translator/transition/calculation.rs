@@ -129,7 +129,7 @@ impl<'a> Writer<'a> {
         let ns = self.target.profile.namespace;
         if parent.default_namespace() != Some(ns) {
             xml.insert_str(
-                1 + node.tag_name().name().len(),
+                node.tag_name().name().len().saturating_add(1),
                 &format!(r#" xmlns="{ns}""#),
             );
         }

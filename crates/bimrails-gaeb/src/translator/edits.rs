@@ -156,9 +156,7 @@ fn fragment<'a>(
     let tag = root.tag_name();
     let text = xml.input_text();
     let parent = container(tag.name())
-        .filter(|_| {
-            tag.namespace().is_none_or(|uri| uri == ns) && text.trim() == &text[root.range()]
-        })
+        .filter(|_| tag.namespace().is_none_or(|uri| uri == ns) && text.trim() == super::raw(root))
         .ok_or_else(|| {
             error(
                 root,
@@ -181,6 +179,10 @@ fn fragment<'a>(
 
 // Namespaces in XML §6. A move can leave inherited bindings behind.
 // A newly created Itemlist or BoQBody already supplies the GAEB default.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The lexer returns a subslice of this fragment starting at the parsed tag name"
+)]
 fn namespace_insert(
     text: &str,
     parent: Node<'_, '_>,
@@ -235,16 +237,22 @@ fn scoped<'a>(
 // X83Z 3.2 tgItemlist, tgMastAgrItems: the wrapper is an unnumbered
 // grouping of siblings. Keep its original qualified name and bindings on both sides.
 fn split_group(group: Node<'_, '_>, text: &str) -> Result<String, Diagnostic> {
-    let raw = &group.document().input_text()[group.range()];
+    let raw = super::raw(group);
     let mut reader = Reader::from_str(raw);
     reader
         .read_event()
         .map_err(|e| error(group, "edit.kind", &e.to_string()))?;
-    let opening = &raw[..raw.len() - reader.get_ref().len()];
+    let opening = raw
+        .get(..raw.len().saturating_sub(reader.get_ref().len()))
+        .ok_or_else(|| error(group, "edit.kind", "invalid opening tag"))?;
     let closing = raw
         .rfind("</")
         .ok_or_else(|| error(group, "edit.kind", "missing end tag"))?;
-    Ok(format!("{}{text}{opening}", &raw[closing..]))
+    Ok(format!(
+        "{}{text}{opening}",
+        raw.get(closing..)
+            .ok_or_else(|| error(group, "edit.kind", "invalid closing tag"))?
+    ))
 }
 
 fn placement<'a>(

@@ -1,5 +1,5 @@
 use super::utf16::Order;
-use crate::{Diagnostic, location::prefix};
+use crate::Diagnostic;
 use quick_xml::events::BytesStart;
 use std::sync::Arc;
 
@@ -22,7 +22,7 @@ pub(super) fn check(source: &str, order: Option<Order>) -> Result<(), Diagnostic
     ) {
         return Ok(());
     }
-    let Some((decl, body)) = xml[2..].split_once("?>") else {
+    let Some((decl, body)) = xml.strip_prefix("<?").and_then(|s| s.split_once("?>")) else {
         return Ok(());
     };
     for attr in BytesStart::from_content(decl, 3).attributes() {
@@ -46,7 +46,7 @@ pub(super) fn check(source: &str, order: Option<Order>) -> Result<(), Diagnostic
             _ => ("xml.syntax", "unexpected XML declaration attribute"),
         };
         let offset = source.find(key).unwrap_or_default();
-        let (line, column) = prefix(&source.as_bytes()[..offset]);
+        let (line, column) = crate::location::prefix_at(source.as_bytes(), offset);
         return Err(Diagnostic::new(code, message, line, column));
     }
     Ok(())
@@ -61,15 +61,15 @@ pub(super) fn view(bytes: &[u8], order: Option<Order>) -> Option<Arc<[u8]>> {
         return None;
     };
     let source = super::source(bytes, order).ok()?;
-    let end = source.find("?>")? + 2;
-    let start = bytes.len() - xml.len();
-    let mut header = bytes[start..end].to_vec();
-    header[5] = b' ';
+    let end = source.find("?>")?.checked_add(2)?;
+    let start = bytes.len().checked_sub(xml.len())?;
+    let mut header = bytes.get(start..end)?.to_vec();
+    *header.get_mut(5)? = b' ';
     header.extend_from_slice(b"<r/>");
     super::Xml::parse(std::str::from_utf8(&header).ok()?).ok()?;
 
     let mut view: Arc<[u8]> = bytes.into();
-    for byte in &mut Arc::get_mut(&mut view)?[start..end] {
+    for byte in Arc::get_mut(&mut view)?.get_mut(start..end)? {
         if !matches!(byte, b'\n' | b'\r') {
             *byte = b' ';
         }
