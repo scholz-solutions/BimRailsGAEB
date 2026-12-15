@@ -150,7 +150,13 @@ impl<'a> Writer<'a> {
                 "RefLotNo" if !lots.contains(reference(n)?) => {
                     self.skipped.insert(n);
                 }
-                "LotGrp" if lots.is_empty() => {
+                // X83 tgLotGrp requires a RefLotNo within each retained group.
+                "LotGrp"
+                    if !nodes(n, "RefLotNo").any(|link| {
+                        link.attribute("IDRef")
+                            .is_some_and(|id| lots.contains(token(id)))
+                    }) =>
+                {
                     self.skipped.insert(n);
                 }
                 _ => {}

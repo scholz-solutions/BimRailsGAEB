@@ -28,6 +28,22 @@ def lines(doc):
     return {oz(n): n for n in doc.iter("{*}Item", "{*}MarkupItem")}
 
 
+# GAEB X83 tgLotGrp requires at least one RefLotNo per retained group.
+def lot_groups(source):
+    bill = source.find(".//{*}BoQ")
+    level = bill.find("{*}BoQInfo/{*}BoQBkdn")
+    level.find("{*}Type").text = "Lot"
+    if (label := level.find("{*}LblBoQBkdn")) is not None:
+        level.remove(label)
+    ns = ET.QName(source).namespace
+    lots = bill.findall("{*}BoQBody/{*}BoQCtgy")[:2]
+    for letter, lot in zip("AB", lots, strict=True):
+        group = ET.SubElement(bill, f"{{{ns}}}LotGrp", ID="group" + letter)
+        ET.SubElement(group, f"{{{ns}}}LotGrNo").text = letter
+        ET.SubElement(group, f"{{{ns}}}RefLotNo", IDRef=lot.get("ID"))
+    return lots[1]
+
+
 def contract(path, header):
     source = xml(path.read_bytes())
     profile = xml(header.read_bytes())
@@ -47,11 +63,15 @@ def contract(path, header):
             ("CODate", "2010-03-19"),
         ):
             ET.SubElement(change, f"{{{ns}}}{tag}").text = value
+    other = lot_groups(source)
     for body in list(source.iter("{*}BoQBody")):
+        if other in body.iterancestors():
+            continue
         body[:] = [
             c
             for c in body
-            if name(c) == "Itemlist"
+            if c is other
+            or name(c) == "Itemlist"
             or (
                 name(c) == "BoQCtgy"
                 and oz(c) in {"1", "1.30", "1.30.10", "1.30.20", "1.30.30"}
@@ -108,6 +128,11 @@ def verify(before, after, ids):
     if "1.30.30.30" in chosen:
         ref = actual["1.30.30.30"].find(".//{*}RefItem")
         assert ref.get("IDRef") == actual["1.30.30.20"].get("ID")
+    first = before.find(".//{*}BoQBody/{*}BoQCtgy").get("ID")
+    assert [
+        (g.get("ID"), [ref.get("IDRef") for ref in g.findall("{*}RefLotNo")])
+        for g in after.iter("{*}LotGrp")
+    ] == ([("groupA", [first])] if ids else [])
     groups = {".".join(k.split(".")[:d]) for k in chosen for d in (1, 2, 3)}
     assert {oz(n) for n in after.iter("{*}BoQCtgy")} == groups
     expected = {CHANGES[k][0] for k in chosen} & {"1", "2", "998"}
