@@ -497,7 +497,7 @@ impl Document {
     ///
     /// # Errors
     /// Returns an error for an incompatible profile or an ambiguous source bill.
-    pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let request = self.bid_model("83")?;
         let response = bid.bid_model("84")?;
         Ok(bid.report(award::check_bid(
@@ -514,7 +514,7 @@ impl Document {
     /// # Errors
     /// Returns the first mismatch in the bid terms or a projection error.
     /// Prices are recalculated. Use [`Self::check_bid`] to check declared amounts.
-    pub fn compare_bids(&self, bids: &[&Self]) -> Result<Vec<BidRow>, Diagnostic> {
+    pub fn compare_bids(&self, bids: &[&Self]) -> Result<Vec<BidRow>, crate::Error> {
         let request = self.bid_model("83")?;
         let responses = bids
             .iter()

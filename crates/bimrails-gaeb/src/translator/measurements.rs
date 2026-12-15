@@ -192,7 +192,7 @@ impl Document {
     ///
     /// # Errors
     /// Rejects unsupported methods, invalid rows, undefined calculations and circular references.
-    pub fn measurements(&self) -> Result<Vec<Measurement>, Diagnostic> {
+    pub fn measurements(&self) -> Result<Vec<Measurement>, crate::Error> {
         let profile = self.identified()?;
         let embedded;
         let model = match profile.family {
@@ -203,11 +203,13 @@ impl Document {
                 &embedded
             }
             _ => {
-                return Err(self.at(
-                    0,
-                    "measurement.phase",
-                    "expected X31 or an LV with takeoffs".into(),
-                ));
+                return Err(self
+                    .at(
+                        0,
+                        "measurement.phase",
+                        "expected X31 or an LV with takeoffs".into(),
+                    )
+                    .into());
             }
         };
         let edition = model.edition.ok_or_else(|| {
@@ -223,6 +225,7 @@ impl Document {
                 "measurement.row",
                 format!("{} (GAEB §7.2.2, REB-VB 23.003 §§2.1–2.5)", e.1),
             )
+            .into()
         })
     }
 }

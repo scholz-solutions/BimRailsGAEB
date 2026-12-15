@@ -23,7 +23,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         items: &BTreeSet<String>,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(
             crate::transition::SUPPLEMENT,
             data,

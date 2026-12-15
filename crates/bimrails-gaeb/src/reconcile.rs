@@ -9,11 +9,11 @@ pub struct Reconciliation {
     /// Category path, item and optional index, or the parts of an element identifier.
     pub number: PositionNumber,
     /// Amount in the first bill. Missing or unpriced items have no amount.
-    pub left: Option<BigDecimal>,
+    pub left: Option<crate::Number>,
     /// Amount in the second bill.
-    pub right: Option<BigDecimal>,
+    pub right: Option<crate::Number>,
     /// Second amount minus first, if both are known.
-    pub difference: Option<BigDecimal>,
+    pub difference: Option<crate::Number>,
 }
 
 #[derive(Clone, Debug)]
@@ -69,7 +69,7 @@ impl Bill {
             }
             rows.push(Reconciliation {
                 number,
-                left,
+                left: left.map(crate::Number),
                 right: None,
                 difference: None,
             });
@@ -81,13 +81,16 @@ impl Bill {
             }
             if let Some(&i) = offsets.get(&number) {
                 let row = &mut rows[i];
-                row.difference = right.as_ref().zip(row.left.as_ref()).map(|(b, a)| b - a);
-                row.right = right;
+                row.difference = right
+                    .as_ref()
+                    .zip(row.left.as_ref())
+                    .map(|(b, a)| crate::Number(b - &a.0));
+                row.right = right.map(crate::Number);
             } else {
                 rows.push(Reconciliation {
                     number,
                     left: None,
-                    right,
+                    right: right.map(crate::Number),
                     difference: None,
                 });
             }
@@ -111,7 +114,7 @@ impl CostElement {
         if let (Some(qty), Some(up)) = (&self.quantity, &self.price)
             && self.markup.as_ref().is_none_or(|m| m.value().is_zero())
         {
-            return Some(crate::line_amounts(qty, up, None).after_discount);
+            return Some(crate::line_amounts(qty, up, None).after_discount.0);
         }
         self.amount.as_ref().map(|a| a.value().clone())
     }

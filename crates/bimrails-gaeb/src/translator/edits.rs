@@ -354,7 +354,7 @@ impl Document {
         &self,
         schema: &dyn SchemaValidator,
         edits: impl IntoIterator<Item = &'e BillEdit>,
-    ) -> Result<Self, Diagnostic> {
+    ) -> Result<Self, crate::Error> {
         use BillEdit::{Append, InsertBefore, MoveBefore, MoveTo, Remove, Renumber, Replace};
         let ns = self.editable_namespace()?;
         let xml = parse(self)?;
@@ -419,6 +419,6 @@ impl Document {
                 }
             }
         }
-        self.accept_edit(schema, &changes)
+        self.accept_edit(schema, &changes).map_err(Into::into)
     }
 }

@@ -307,21 +307,26 @@ impl Document {
     ///
     /// # Errors
     /// Requires unique keys, unambiguous references and no conflicting currencies.
-    pub fn reconcile_items(&self, other: &Self) -> Result<Vec<crate::Reconciliation>, Diagnostic> {
+    pub fn reconcile_items(
+        &self,
+        other: &Self,
+    ) -> Result<Vec<crate::Reconciliation>, crate::Error> {
         use crate::reconcile::Fault;
         let (left, right) = pair(self, other)?;
-        left.reconcile(right).map_err(|issue| match issue {
-            Fault::DuplicateLeft(at) => self.at(
-                at,
-                "bill.duplicate",
-                "duplicate key in first document".into(),
-            ),
-            Fault::DuplicateRight(at) => other.at(
-                at,
-                "bill.duplicate",
-                "duplicate key in second document".into(),
-            ),
-            Fault::Currency => other.at(0, "bill.currency", "different currencies".into()),
-        })
+        left.reconcile(right)
+            .map_err(|issue| match issue {
+                Fault::DuplicateLeft(at) => self.at(
+                    at,
+                    "bill.duplicate",
+                    "duplicate key in first document".into(),
+                ),
+                Fault::DuplicateRight(at) => other.at(
+                    at,
+                    "bill.duplicate",
+                    "duplicate key in second document".into(),
+                ),
+                Fault::Currency => other.at(0, "bill.currency", "different currencies".into()),
+            })
+            .map_err(Into::into)
     }
 }

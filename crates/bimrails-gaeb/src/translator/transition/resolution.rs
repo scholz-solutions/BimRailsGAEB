@@ -12,7 +12,7 @@ impl Document {
     pub(in crate::translator) fn check_selected(
         &self,
         bid: &Self,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
         let profile = bid.identified()?;
         if profile.phase != crate::transition::ALTERNATIVE.target {
             return self.check_bid(bid);

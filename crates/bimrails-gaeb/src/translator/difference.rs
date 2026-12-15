@@ -1,6 +1,6 @@
 use super::{Document, Node, parse};
 use crate::{
-    Diagnostic, Difference,
+    Difference,
     difference::{self, Branch, Value},
 };
 use std::collections::HashMap;
@@ -157,7 +157,7 @@ impl Document {
     ///
     /// # Errors
     /// Both documents must have an unambiguous GAEB identity.
-    pub fn differences(&self, other: &Self) -> Result<Vec<Difference>, Diagnostic> {
+    pub fn differences(&self, other: &Self) -> Result<Vec<Difference>, crate::Error> {
         let a = self.identified()?;
         let b = other.identified()?;
         if self.xml_bytes() == other.xml_bytes() {

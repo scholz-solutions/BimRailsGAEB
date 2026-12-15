@@ -21,7 +21,7 @@ impl Document {
         &self,
         issue: &IssueData<'_>,
         method: Option<&str>,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(crate::transition::TAKEOFF, issue, Input::Takeoff(method))
     }
 }

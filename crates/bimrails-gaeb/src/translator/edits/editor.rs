@@ -64,7 +64,7 @@ impl Editor {
     ///
     /// # Errors
     /// Fails if the working copy lock has been poisoned.
-    pub fn document(&self) -> Result<Document, Diagnostic> {
+    pub fn document(&self) -> Result<Document, crate::Error> {
         Ok(self.current()?.doc.clone())
     }
 
@@ -72,7 +72,7 @@ impl Editor {
     ///
     /// # Errors
     /// The document must be identifiable and the ID must resolve uniquely.
-    pub fn element(&self, id: &str) -> Result<Element, Diagnostic> {
+    pub fn element(&self, id: &str) -> Result<Element, crate::Error> {
         let id = token(id);
         let mut current = self.current()?;
         current.doc.identified()?;
@@ -96,8 +96,8 @@ impl Editor {
 
     fn update(
         &self,
-        edit: impl FnOnce(&Document) -> Result<Document, Diagnostic>,
-    ) -> Result<(), Diagnostic> {
+        edit: impl FnOnce(&Document) -> Result<Document, crate::Error>,
+    ) -> Result<(), crate::Error> {
         let mut current = self.current()?;
         let doc = edit(&current.doc)?;
         if !current.links.is_empty() {
@@ -129,7 +129,7 @@ impl Editor {
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
-    pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<(), Diagnostic> {
+    pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<(), crate::Error> {
         self.apply_edits(schema, &[BillEdit::Remove(id.into())])
     }
 
@@ -142,7 +142,7 @@ impl Editor {
         schema: &dyn SchemaValidator,
         id: &str,
         fragment: &[u8],
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.apply_edits(
             schema,
             &[BillEdit::InsertBefore(id.into(), fragment.to_vec())],
@@ -158,7 +158,7 @@ impl Editor {
         schema: &dyn SchemaValidator,
         parent_id: &str,
         fragment: &[u8],
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.apply_edits(
             schema,
             &[BillEdit::Append(parent_id.into(), fragment.to_vec())],
@@ -174,7 +174,7 @@ impl Editor {
         schema: &dyn SchemaValidator,
         id: &str,
         parent_id: &str,
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.apply_edits(schema, &[BillEdit::MoveTo(id.into(), parent_id.into())])
     }
 
@@ -187,7 +187,7 @@ impl Editor {
         schema: &dyn SchemaValidator,
         id: &str,
         fragment: &[u8],
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.apply_edits(schema, &[BillEdit::Replace(id.into(), fragment.to_vec())])
     }
 
@@ -200,7 +200,7 @@ impl Editor {
         schema: &dyn SchemaValidator,
         id: &str,
         anchor_id: &str,
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.apply_edits(schema, &[BillEdit::MoveBefore(id.into(), anchor_id.into())])
     }
 
@@ -212,7 +212,7 @@ impl Editor {
         &self,
         schema: &dyn SchemaValidator,
         edits: impl IntoIterator<Item = &'e BillEdit>,
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.update(|doc| doc.apply_edits(schema, edits))
     }
 
@@ -226,7 +226,7 @@ impl Editor {
         id: &str,
         number: &str,
         index: Option<&str>,
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<(), crate::Error> {
         self.apply_edits(
             schema,
             &[BillEdit::Renumber(
@@ -243,7 +243,7 @@ impl Element {
     ///
     /// # Errors
     /// Deleted elements report `edit.deleted`, including after reuse of their ID.
-    pub fn to_bytes(&self) -> Result<Vec<u8>, Diagnostic> {
+    pub fn to_bytes(&self) -> Result<Vec<u8>, crate::Error> {
         let current = self.owner.current()?;
         let link = current
             .links

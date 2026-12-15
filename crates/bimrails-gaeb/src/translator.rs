@@ -532,7 +532,7 @@ impl Document {
     ///
     /// # Errors
     /// Returns an error if the identity is ambiguous or an item lacks its ID.
-    pub fn item_amounts(&self) -> Result<Vec<crate::ItemAmount>, Diagnostic> {
+    pub fn item_amounts(&self) -> Result<Vec<crate::ItemAmount>, crate::Error> {
         self.identified()?;
         self.content
             .items()
@@ -542,7 +542,7 @@ impl Document {
                 })?;
                 Ok(crate::ItemAmount {
                     id: id.clone(),
-                    total: crate::pricing::item_total(&item.facts),
+                    total: crate::pricing::item_total(&item.facts).map(crate::Number),
                 })
             })
             .collect()
@@ -566,7 +566,7 @@ impl Document {
     ///
     /// # Errors
     /// Invalid or conflicting identities prevent selection of a rule set.
-    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, crate::Error> {
         let profile = self.identified()?.rules();
         Ok(self.report(
             self.content

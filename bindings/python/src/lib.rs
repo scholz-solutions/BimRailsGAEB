@@ -20,7 +20,8 @@ pyo3::create_exception!(
     "A GAEB diagnostic with one-based source coordinates."
 );
 
-fn failure(issue: gaeb::Diagnostic) -> PyErr {
+fn failure(error: gaeb::Error) -> PyErr {
+    let issue = error.diagnostic;
     let error = GaebError::new_err(issue.to_string());
     let result: PyResult<()> = Python::attach(|py| {
         let value = error.value(py);
@@ -122,7 +123,7 @@ struct Document(gaeb::Document, Py<PyBytes>);
 
 fn wrap_amounts(
     py: Python<'_>,
-    result: Result<Vec<gaeb::ItemAmount>, gaeb::Diagnostic>,
+    result: Result<Vec<gaeb::ItemAmount>, gaeb::Error>,
 ) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
     let amounts = result.map_err(failure)?;
     let decimal = py.import("decimal")?.getattr("Decimal")?;
@@ -1011,7 +1012,7 @@ impl Document {
         self.0.profile().ok_or_else(|| {
             self.0.diagnostics().first().cloned().map_or_else(
                 || PyValueError::new_err("missing document profile"),
-                failure,
+                |d| failure(d.into()),
             )
         })
     }
@@ -1025,7 +1026,7 @@ impl Schema {
     fn apply<T: Send>(
         &self,
         py: Python<'_>,
-        operation: impl FnOnce(&gaeb::Schema) -> Result<T, gaeb::Diagnostic> + Send,
+        operation: impl FnOnce(&gaeb::Schema) -> Result<T, gaeb::Error> + Send,
     ) -> PyResult<T> {
         py.detach(|| operation(&self.0)).map_err(failure)
     }
@@ -1033,7 +1034,7 @@ impl Schema {
     fn edit(
         &self,
         py: Python<'_>,
-        operation: impl FnOnce(&gaeb::Schema) -> Result<gaeb::Document, gaeb::Diagnostic> + Send,
+        operation: impl FnOnce(&gaeb::Schema) -> Result<gaeb::Document, gaeb::Error> + Send,
     ) -> PyResult<Document> {
         self.apply(py, operation)
             .map(|doc| Document::from_core(py, doc))

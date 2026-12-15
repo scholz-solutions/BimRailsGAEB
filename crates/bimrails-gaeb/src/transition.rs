@@ -64,7 +64,7 @@ impl<'a> IssueData<'a> {
         date: &'a str,
         program: &'a str,
         boq_id: Option<&'a str>,
-    ) -> Result<Self, crate::Diagnostic> {
+    ) -> Result<Self, crate::Error> {
         let date = if date.is_empty() {
             None
         } else {

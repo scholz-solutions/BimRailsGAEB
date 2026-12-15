@@ -171,7 +171,7 @@ impl Document {
         data: &IssueData<'_>,
         bid: &Self,
         award: &TimeAward,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(
             crate::transition::TIME_AWARD,
             data,
@@ -187,12 +187,14 @@ impl Document {
         &self,
         bid: &Self,
         contract: &Self,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
         let target = contract.identified()?;
         if target.phase != crate::transition::TIME_AWARD.target
             || target.version != self.identified()?.version
         {
-            return Err(contract.at(0, "gaeb.phase", "expected X86ZR of the same version".into()));
+            return Err(contract
+                .at(0, "gaeb.phase", "expected X86ZR of the same version".into())
+                .into());
         }
         let mut errors = self.check_time_bid(bid)?;
         errors.extend(

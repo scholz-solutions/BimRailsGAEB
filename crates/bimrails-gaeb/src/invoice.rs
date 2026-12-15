@@ -107,7 +107,7 @@ impl Line {
             return Some((*unit_at, Observation::ContractUnit));
         }
         let expected = crate::pricing::line_amounts(quantity, price, discount.as_ref());
-        (&expected.after_discount != total.value()).then_some((*at, Observation::ContractAmount))
+        (&expected.after_discount != total.number()).then_some((*at, Observation::ContractAmount))
     }
 }
 

@@ -50,7 +50,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         offer: &AlternativeData,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(
             crate::transition::ALTERNATIVE,
             data,
@@ -62,7 +62,7 @@ impl Document {
     ///
     /// # Errors
     /// Requires identifiable X83 and X85 documents of the same version.
-    pub fn check_alternative(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_alternative(&self, bid: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         self.alternative_issues(bid, None)
     }
 
@@ -74,7 +74,7 @@ impl Document {
         &self,
         bid: &Self,
         reference_name: &str,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
         self.alternative_issues(bid, Some(reference_name))
     }
 
@@ -82,17 +82,19 @@ impl Document {
         &self,
         bid: &Self,
         expected: Option<&str>,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.bid_model("83")?;
         let target = bid.identified()?;
         if target.phase != crate::transition::ALTERNATIVE.target
             || self.identified()?.version != target.version
         {
-            return Err(bid.at(
-                0,
-                "gaeb.phase",
-                "expected X83 and X85 of the same version".into(),
-            ));
+            return Err(bid
+                .at(
+                    0,
+                    "gaeb.phase",
+                    "expected X83 and X85 of the same version".into(),
+                )
+                .into());
         }
         let xml = parse(bid)?;
         let root = xml.root_element();
@@ -330,7 +332,7 @@ impl<'a> Writer<'a> {
             line.discount.as_ref().map(crate::Decimal::lexical),
         );
         if !line.unit_only {
-            self.amount(node, node, "IT", offer.contribution.as_ref());
+            self.amount(node, node, "IT", offer.contribution.as_ref().map(|n| &n.0));
         }
     }
 

@@ -107,7 +107,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         bid: &TimeBid,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(crate::transition::TIME_BID, data, Input::TimeBid(bid))
     }
 
@@ -115,18 +115,20 @@ impl Document {
     ///
     /// # Errors
     /// Requires identifiable X83Z/X84Z phases of the same version and a readable bill.
-    pub fn check_time_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_time_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let target = bid.identified()?;
         if !crate::transition::TIME_BID.accepts(source.phase.as_str())
             || target.phase != crate::transition::TIME_BID.target
             || source.version != target.version
         {
-            return Err(bid.at(
-                0,
-                "gaeb.phase",
-                "expected X83Z and X84Z of the same version".into(),
-            ));
+            return Err(bid
+                .at(
+                    0,
+                    "gaeb.phase",
+                    "expected X83Z and X84Z of the same version".into(),
+                )
+                .into());
         }
         let read = |doc: &Self, ns: &str| {
             let xml = parse(doc)?;

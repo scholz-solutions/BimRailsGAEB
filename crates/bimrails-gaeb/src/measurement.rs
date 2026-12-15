@@ -19,7 +19,7 @@ pub struct Measurement {
     /// Takeoff rows in REB address order.
     pub rows: Vec<Takeoff>,
     /// Quantity calculated from the rows, or the declared quantity if there are no rows.
-    pub total: Option<BigDecimal>,
+    pub total: Option<crate::Number>,
     /// Quantity supplied by the issuer.
     pub stated: Option<Decimal>,
     /// Whether the result includes an estimate.
@@ -39,7 +39,7 @@ pub struct Takeoff {
     /// Unresolved image reference from a comment.
     pub image: Option<String>,
     /// Result before subtotaling, displayed to three places.
-    pub value: Option<BigDecimal>,
+    pub value: Option<crate::Number>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -349,7 +349,8 @@ impl Prepared {
     )]
     fn finish(mut self, values: &[Value]) -> Measurement {
         // REB-VB 23.003 (2009) §2.4 and GAEB §7.3. Only round for output.
-        let display = |i: usize| values[i].amount.with_scale_round(3, RoundingMode::HalfUp);
+        let display =
+            |i: usize| crate::Number(values[i].amount.with_scale_round(3, RoundingMode::HalfUp));
         for (row, index) in self.outputs {
             self.item.rows[row].value = Some(display(index));
         }
@@ -357,7 +358,7 @@ impl Prepared {
             self.item.total = Some(display(index));
             self.item.estimated = values[index].estimate;
         } else if self.item.rows.is_empty() {
-            self.item.total = self.item.stated.as_ref().map(|d| d.value().clone());
+            self.item.total = self.item.stated.as_ref().map(|d| d.number().clone());
         }
         self.item
     }

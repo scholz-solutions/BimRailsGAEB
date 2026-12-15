@@ -37,15 +37,15 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         calculation: &Self,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         let route = calculation.authorize(crate::transition::CALCULATION)?;
         let bill = self.identified()?;
         let costs = calculation.identified()?;
         if bill.phase != route.target || bill.version != costs.version {
-            return Err(missing_bill(calculation));
+            return Err(missing_bill(calculation).into());
         }
         if let Some(issue) = self.check_calculation(calculation)?.into_iter().next() {
-            return Err(issue);
+            return Err(issue.into());
         }
         let xml = parse(self)?;
         let root = xml.root_element();

@@ -18,7 +18,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         inquiry: &Inquiry,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(crate::transition::INQUIRY, data, Input::Inquiry(inquiry))
     }
 }

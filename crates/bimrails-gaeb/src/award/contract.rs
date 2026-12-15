@@ -212,7 +212,7 @@ pub(crate) fn price(request: &Award, bid: &Award) -> Prices {
         let line = &request.positions[index];
         prices.add_line(&line.number.categories, offer.summand());
         prices.lines.push(Amount {
-            total: offer.contribution.filter(|_| !line.unit_only),
+            total: offer.contribution.filter(|_| !line.unit_only).map(|n| n.0),
             basis: base.cloned(),
         });
     });

@@ -14,9 +14,9 @@ pub struct BillTotal {
     /// Original `BoQ` ID.
     pub id: String,
     /// Net after section and bill adjustments, if all operands are known.
-    pub net: Option<BigDecimal>,
+    pub net: Option<crate::Number>,
     /// Gross if VAT is known and can be allocated.
-    pub gross: Option<BigDecimal>,
+    pub gross: Option<crate::Number>,
 }
 
 pub(crate) struct Line {
@@ -66,7 +66,7 @@ pub(super) fn referenced<'a>(
             if let Some(qty) = &reference.quantity {
                 return facts.price_terms()?.total(Some(qty), false);
             }
-            super::offer(line, facts).contribution
+            super::offer(line, facts).contribution.map(|n| n.0)
         })
         .sum()
 }
@@ -224,7 +224,8 @@ impl Contract {
                     p.percentage.as_ref(),
                     list.as_ref(),
                 )
-                .contribution;
+                .contribution
+                .map(|n| n.0);
                 // BVBS AVA 3.3 §4.5: the XML retains nominal prices even for unselected alternatives.
                 if !p.unit_only && !p.item.facts.status.cancelled {
                     record(p.item.id.as_deref()?, value.as_ref());
@@ -253,7 +254,7 @@ impl Contract {
         let _ = self.calculate(|id, value| {
             rows.push(ItemAmount {
                 id: id.into(),
-                total: value.cloned(),
+                total: value.cloned().map(crate::Number),
             });
         });
         rows
@@ -263,8 +264,8 @@ impl Contract {
         let amounts = self.calculate(|_, _| {});
         BillTotal {
             id: self.id,
-            gross: amounts.as_ref().and_then(Amounts::gross),
-            net: amounts.map(|a| a.net),
+            gross: amounts.as_ref().and_then(Amounts::gross).map(crate::Number),
+            net: amounts.map(|a| crate::Number(a.net)),
         }
     }
 }

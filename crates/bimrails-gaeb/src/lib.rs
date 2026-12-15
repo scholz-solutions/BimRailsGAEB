@@ -55,7 +55,7 @@ pub use award::time::TimeBid;
 pub use award::totals::BillTotal;
 pub use award::{Award, BidRow, BidStatistics, Offer, bid_subtotal};
 pub use bill::{Line, PositionNumber};
-pub use decimal::Decimal;
+pub use decimal::{Decimal, Number};
 pub use difference::Difference;
 pub use invoice::Statement as Invoice;
 pub use order::OrderDocument as Order;
@@ -167,4 +167,30 @@ impl std::fmt::Display for Diagnostic {
     }
 }
 
-impl std::error::Error for Diagnostic {}
+/// Failure to complete a document operation. Validation findings are returned separately.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct Error {
+    /// The condition that stopped the operation.
+    pub diagnostic: Diagnostic,
+}
+
+impl From<Diagnostic> for Error {
+    fn from(diagnostic: Diagnostic) -> Self {
+        Self { diagnostic }
+    }
+}
+
+impl From<Error> for Diagnostic {
+    fn from(error: Error) -> Self {
+        error.diagnostic
+    }
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.diagnostic.fmt(f)
+    }
+}
+
+impl std::error::Error for Error {}

@@ -61,7 +61,7 @@ impl Document {
         data: &IssueData<'_>,
         quantities: &BTreeMap<String, Decimal>,
         details: Option<&Self>,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.invoice_with(
             phase,
             data,
@@ -70,6 +70,7 @@ impl Document {
                 scope: Scope::Items(quantities),
             },
         )
+        .map_err(Into::into)
     }
 
     /// Issue an invoice without positions (GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2).
@@ -82,7 +83,7 @@ impl Document {
         phase: &str,
         data: &IssueData<'_>,
         details: Option<&Self>,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.invoice_with(
             phase,
             data,
@@ -91,6 +92,7 @@ impl Document {
                 scope: Scope::WithoutItems,
             },
         )
+        .map_err(Into::into)
     }
 
     fn invoice_with(

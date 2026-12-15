@@ -26,7 +26,7 @@ impl Document {
         bid: &Self,
         reference: (&str, &Self),
         award: &AwardData,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.award_bid(issue, &self.combined(bid, reference)?, award)
     }
 
@@ -39,7 +39,7 @@ impl Document {
         bid: &Self,
         reference: (&str, &Self),
         contract: &Self,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
         self.check_award(&self.combined(bid, reference)?, contract)
     }
 

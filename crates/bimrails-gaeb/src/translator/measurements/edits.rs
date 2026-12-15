@@ -118,15 +118,15 @@ fn changed_totals(
     let mut updates = BTreeMap::new();
     for item in result.measurements()? {
         if let (Some(total), Some(stated)) = (item.total, item.stated)
-            && stated.value() != &total
+            && stated.number() != &total
         {
-            updates.insert(item.id, total);
+            updates.insert(item.id, total.0);
         }
     }
     let edited = |id: &String| rows.get(id).is_some_and(|v| !v.is_empty());
     if updates.keys().any(|id| !edited(id)) {
         for item in source.measurements()? {
-            if !edited(&item.id) && updates.get(&item.id) == item.total.as_ref() {
+            if !edited(&item.id) && updates.get(&item.id) == item.total.as_ref().map(|n| &n.0) {
                 updates.remove(&item.id);
             }
         }
@@ -144,10 +144,12 @@ impl Document {
         schema: &dyn SchemaValidator,
         data: &IssueData<'_>,
         rows: &BTreeMap<String, Vec<String>>,
-    ) -> Result<Self, Diagnostic> {
+    ) -> Result<Self, crate::Error> {
         let profile = self.identified()?;
         if profile.phase != "31" {
-            return Err(self.at(0, "measurement.phase", "requires X31".into()));
+            return Err(self
+                .at(0, "measurement.phase", "requires X31".into())
+                .into());
         }
         let xml = parse(self)?;
         let root = xml.root_element();
@@ -159,7 +161,7 @@ impl Document {
                 continue;
             };
             if targets.insert(id, item).is_some() {
-                return Err(error(item, "edit.id", "ambiguous X31 item ID"));
+                return Err(error(item, "edit.id", "ambiguous X31 item ID").into());
             }
         }
         for (id, additions) in rows {
@@ -183,7 +185,7 @@ impl Document {
             result = apply(self, &changes)?;
         }
         if let Some(error) = schema.validate(&result).into_iter().next() {
-            return Err(error);
+            return Err(error.into());
         }
         Ok(result)
     }

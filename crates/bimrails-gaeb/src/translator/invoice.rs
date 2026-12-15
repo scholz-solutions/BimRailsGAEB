@@ -199,11 +199,13 @@ impl Document {
     ///
     /// # Errors
     /// Requires X86 and X89 or X89B with identifiable position numbers.
-    pub fn check_invoice(&self, reply: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_invoice(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let target = reply.identified()?;
         if source.phase != "86" || !matches!(target.phase.as_str(), "89" | "89B") {
-            return Err(reply.at(0, "gaeb.phase", "expected X86 and X89 or X89B".into()));
+            return Err(reply
+                .at(0, "gaeb.phase", "expected X86 and X89 or X89B".into())
+                .into());
         }
         let findings = self.invoice_model()?.compare(reply.invoice_model()?);
         Ok(reply.report(

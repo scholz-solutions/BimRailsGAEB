@@ -248,7 +248,7 @@ impl Document {
     ///
     /// # Errors
     /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
-    pub fn bid_totals(&self, bid: &Self) -> Result<Vec<ItemAmount>, Diagnostic> {
+    pub fn bid_totals(&self, bid: &Self) -> Result<Vec<ItemAmount>, crate::Error> {
         let request = self.bid_model("83")?;
         let mut prices =
             crate::award::contract::price(request, super::matching(self, request, bid)?);
@@ -270,7 +270,7 @@ impl Document {
                 .map(|(_, net)| net);
             rows.push(ItemAmount {
                 id: id.into(),
-                total: net,
+                total: net.map(crate::Number),
             });
         }
         rows.reverse();
@@ -281,8 +281,8 @@ impl Document {
     ///
     /// # Errors
     /// Requires an identifiable X86 with unambiguous amounts and identifiers.
-    pub fn bill_totals(&self) -> Result<Vec<BillTotal>, Diagnostic> {
-        self.contracts(Contract::total)
+    pub fn bill_totals(&self) -> Result<Vec<BillTotal>, crate::Error> {
+        self.contracts(Contract::total).map_err(Into::into)
     }
 
     /// Recalculate X86 net amounts for selected items, surcharges and sections.
@@ -291,7 +291,7 @@ impl Document {
     ///
     /// # Errors
     /// Requires an identifiable X86 with unambiguous amounts and identifiers.
-    pub fn contract_amounts(&self) -> Result<Vec<ItemAmount>, Diagnostic> {
+    pub fn contract_amounts(&self) -> Result<Vec<ItemAmount>, crate::Error> {
         Ok(self
             .contracts(Contract::amounts)?
             .into_iter()

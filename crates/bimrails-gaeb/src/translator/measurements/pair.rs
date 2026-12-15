@@ -147,18 +147,20 @@ impl Document {
     ///
     /// # Errors
     /// Requires readable bills of the same version and an X31 response.
-    pub fn check_measurements(&self, reply: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_measurements(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let target = reply.identified()?;
         if source.version != target.version
             || target.phase != "31"
             || transition::find(source.phase.as_str(), target.phase.as_str()).is_none()
         {
-            return Err(reply.at(
-                0,
-                "gaeb.phase",
-                "expected an LV and X31 of the same version".into(),
-            ));
+            return Err(reply
+                .at(
+                    0,
+                    "gaeb.phase",
+                    "expected an LV and X31 of the same version".into(),
+                )
+                .into());
         }
         let xml = parse(self)?;
         let bill = super::project(xml.root_element(), source)?;

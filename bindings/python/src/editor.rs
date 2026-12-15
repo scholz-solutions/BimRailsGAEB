@@ -124,7 +124,7 @@ impl Element {
         py.detach(|| self.0.to_bytes())
             .map(|bytes| PyBytes::new(py, &bytes).unbind())
             .map_err(|e| {
-                if e.code == "edit.deleted" {
+                if e.diagnostic.code == "edit.deleted" {
                     PyReferenceError::new_err(e.to_string())
                 } else {
                     crate::failure(e)

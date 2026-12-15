@@ -42,8 +42,9 @@ impl Document {
     ///
     /// # Errors
     /// The input must be identifiable and the target must support this phase.
-    pub fn convert(&self, version: impl AsRef<str>) -> Result<Conversion, Diagnostic> {
+    pub fn convert(&self, version: impl AsRef<str>) -> Result<Conversion, crate::Error> {
         self.change_edition(version.as_ref(), None)
+            .map_err(Into::into)
     }
 
     /// Select a specific target `VersDate`, e.g. for returning to an older release.
@@ -54,8 +55,9 @@ impl Document {
         &self,
         version: impl AsRef<str>,
         release: &str,
-    ) -> Result<Conversion, Diagnostic> {
+    ) -> Result<Conversion, crate::Error> {
         self.change_edition(version.as_ref(), Some(release))
+            .map_err(Into::into)
     }
 
     fn change_edition(

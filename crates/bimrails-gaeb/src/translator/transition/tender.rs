@@ -1,6 +1,6 @@
 use super::{Derivation, Input, Node, Writer, member, transition};
 use crate::{
-    Diagnostic, Document, IssueData,
+    Document, IssueData,
     transition::Condition,
     translator::{
         award::{alternative, unselected},
@@ -16,7 +16,7 @@ impl Document {
     pub fn export_tender(
         &self,
         data: &IssueData<'_>,
-    ) -> Result<(Derivation, Derivation), Diagnostic> {
+    ) -> Result<(Derivation, Derivation), crate::Error> {
         let (request, response) = transition::tender(self.identified()?.phase.as_str())
             .ok_or_else(|| self.at(0, "gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86".into()))?;
         Ok((

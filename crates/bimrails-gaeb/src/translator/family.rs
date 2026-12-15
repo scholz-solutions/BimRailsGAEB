@@ -81,7 +81,7 @@ impl Document {
     ///
     /// # Errors
     /// Returns the translation error when no unambiguous model is available.
-    pub fn model(&self) -> Result<Model<'_>, Diagnostic> {
+    pub fn model(&self) -> Result<Model<'_>, crate::Error> {
         Ok(match self.projection()? {
             Family::Award(v) => Model::Award(v),
             Family::Invoice(v) => Model::Invoice(v),

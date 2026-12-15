@@ -51,7 +51,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         order: &CallOff,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(crate::transition::CALL_OFF, data, Input::CallOff(order))
     }
 
@@ -59,18 +59,20 @@ impl Document {
     ///
     /// # Errors
     /// Requires an X86 or X86ZR framework and X86ZE of the same version.
-    pub fn check_call_off(&self, order: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_call_off(&self, order: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let target = order.identified()?;
         if target.phase != crate::transition::CALL_OFF.target
             || source.version != target.version
             || !crate::transition::CALL_OFF.accepts(source.phase.as_str())
         {
-            return Err(order.at(
-                0,
-                "gaeb.phase",
-                "expected X86 or X86ZR and X86ZE of the same version".into(),
-            ));
+            return Err(order
+                .at(
+                    0,
+                    "gaeb.phase",
+                    "expected X86 or X86ZR and X86ZE of the same version".into(),
+                )
+                .into());
         }
         let source_xml = parse(self)?;
         let target_xml = parse(order)?;

@@ -63,7 +63,7 @@ impl Document {
     ///
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
-    pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
+    pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, crate::Error> {
         let route = self.route(phase)?;
         let input = match route.strategy {
             Strategy::Bid => Input::Bid(&BidData::default()),
@@ -79,14 +79,14 @@ impl Document {
             Strategy::Invitation { supplement: true } => {
                 Input::Supplement(&std::collections::BTreeSet::new())
             }
-            Strategy::Calculation => return Err(calculation::missing_bill(self)),
+            Strategy::Calculation => return Err(calculation::missing_bill(self).into()),
             Strategy::TimeAward(_)
             | Strategy::Contract(_)
             | Strategy::Invitation { supplement: false }
             | Strategy::ContractBid
             | Strategy::Confirmation => Input::None,
         };
-        self.project(route, data, input)
+        self.project(route, data, input).map_err(Into::into)
     }
 
     /// Derive an X84 from this X83, retaining the invitation's award key.
@@ -97,7 +97,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         bid: &BidData,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(transition::BID, data, Input::Bid(bid))
     }
 
@@ -110,13 +110,14 @@ impl Document {
         data: &IssueData<'_>,
         bid: &Self,
         award: &AwardData,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         let route = self.authorize(transition::CONTRACT)?;
         if let Some(issue) = self.check_selected(bid)?.into_iter().next() {
-            return Err(issue);
+            return Err(issue.into());
         }
         self.contract_terms(bid)?
             .project(route, data, Input::Contract(bid, award))
+            .map_err(Into::into)
     }
 
     /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
@@ -127,7 +128,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         reply: &OrderReply,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         let (target, _) =
             transition::supplier(self.identified()?.phase.as_str()).ok_or_else(|| {
                 self.at(
@@ -137,6 +138,7 @@ impl Document {
                 )
             })?;
         self.project(self.route(target)?, data, Input::Order(reply))
+            .map_err(Into::into)
     }
 
     fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
@@ -167,7 +169,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         purchase: &Purchase,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(transition::PURCHASE, data, Input::Purchase(purchase))
     }
 
@@ -176,8 +178,9 @@ impl Document {
         route: &'static Transition,
         data: &IssueData<'_>,
         input: Input<'_>,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.project(self.authorize(route)?, data, input)
+            .map_err(Into::into)
     }
 
     fn target(&self, root: Node<'_, '_>, phase: &str) -> Result<Edition, Diagnostic> {

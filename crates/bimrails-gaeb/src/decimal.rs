@@ -1,10 +1,28 @@
 use bigdecimal::BigDecimal;
 
+/// Exact numeric result. Equality and ordering ignore trailing zeroes.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct Number(pub(crate) BigDecimal);
+
+impl Number {
+    /// Base-ten notation without exponents or binary floating point.
+    #[must_use]
+    pub fn to_plain_string(&self) -> String {
+        self.0.to_plain_string()
+    }
+}
+
+impl std::fmt::Display for Number {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.to_plain_string())
+    }
+}
+
 /// An exact XML decimal retaining its lexical form, including trailing zeros.
 /// Equal numerical values are ordered by their original spelling as a tie-breaker.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Decimal {
-    value: BigDecimal,
+    value: Number,
     lexical: String,
 }
 
@@ -18,7 +36,7 @@ impl Decimal {
     pub(crate) fn calculated(value: BigDecimal) -> Self {
         Self {
             lexical: value.to_plain_string(),
-            value,
+            value: Number(value),
         }
     }
 
@@ -42,7 +60,7 @@ impl Decimal {
         }
         Some(Self {
             lexical: text.into(),
-            value: token.parse().ok()?,
+            value: Number(token.parse().ok()?),
         })
     }
 
@@ -60,9 +78,13 @@ impl Decimal {
         &self.lexical
     }
 
-    /// The exact base-10 value for arithmetic.
+    /// Compare values independently of their XML spelling.
     #[must_use]
-    pub fn value(&self) -> &BigDecimal {
+    pub fn number(&self) -> &Number {
         &self.value
+    }
+
+    pub(crate) fn value(&self) -> &BigDecimal {
+        &self.value.0
     }
 }

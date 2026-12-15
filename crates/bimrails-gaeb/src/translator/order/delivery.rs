@@ -86,7 +86,7 @@ fn read(doc: &Document, source: bool) -> Result<&Order, Diagnostic> {
     ))
 }
 
-pub(super) fn check(doc: &Document, reply: &Document) -> Result<Vec<Diagnostic>, Diagnostic> {
+pub(super) fn check(doc: &Document, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
     Ok(read(doc, true)?
         .compare_delivery(read(reply, false)?)
         .into_iter()

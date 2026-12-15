@@ -19,7 +19,7 @@ pub(super) struct Conversion {
 
 pub(super) fn wrap(
     py: Python<'_>,
-    result: Result<gaeb::Conversion, gaeb::Diagnostic>,
+    result: Result<gaeb::Conversion, gaeb::Error>,
 ) -> PyResult<Conversion> {
     let result = result.map_err(crate::failure)?;
     let losses = result

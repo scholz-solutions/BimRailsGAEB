@@ -7,11 +7,11 @@ use bigdecimal::{BigDecimal, RoundingMode};
 #[non_exhaustive]
 pub struct LineAmounts {
     /// Quantity times unit price, rounded to cents.
-    pub before_discount: BigDecimal,
+    pub before_discount: crate::Number,
     /// Difference between the rounded totals. Negative for a surcharge.
-    pub discount: BigDecimal,
+    pub discount: crate::Number,
     /// Discounted total, rounded to cents.
-    pub after_discount: BigDecimal,
+    pub after_discount: crate::Number,
 }
 
 /// Price a quantity with an optional signed percentage (1.5 means 1.5 percent).
@@ -46,9 +46,9 @@ pub(crate) fn rounded_amounts(raw: &BigDecimal, discount_percent: Option<&Decima
     );
     let discount = &before_discount - &after_discount;
     LineAmounts {
-        before_discount,
-        discount,
-        after_discount,
+        before_discount: crate::Number(before_discount),
+        discount: crate::Number(discount),
+        after_discount: crate::Number(after_discount),
     }
 }
 
@@ -63,7 +63,7 @@ pub(crate) fn surcharge(
     discount: Option<&Decimal>,
 ) -> BigDecimal {
     let rate = percent.value() * BigDecimal::new(1.into(), 2);
-    rounded_amounts(&(base * rate), discount).after_discount
+    rounded_amounts(&(base * rate), discount).after_discount.0
 }
 
 #[derive(Clone, Debug)]
@@ -80,7 +80,7 @@ impl Adjustment {
     )]
     pub(crate) fn apply(&self, net: &BigDecimal) -> BigDecimal {
         match self {
-            Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount,
+            Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount.0,
             Self::Amount(value) => net - value.value(),
             Self::Lump(value) => value.value().clone(),
         }
@@ -161,7 +161,7 @@ pub struct ItemAmount {
     /// Original XML identifier.
     pub id: String,
     /// The calculated total, or None if operands are missing or invalid.
-    pub total: Option<BigDecimal>,
+    pub total: Option<crate::Number>,
 }
 
 pub(crate) struct PriceTerms<'a> {
@@ -181,7 +181,7 @@ impl PriceTerms<'_> {
         } else {
             line_amounts(quantity?, price, self.discount)
         };
-        Some(amounts.after_discount)
+        Some(amounts.after_discount.0)
     }
 }
 

@@ -56,13 +56,13 @@ impl Document {
         schema: &dyn SchemaValidator,
         date: &str,
         program: &str,
-    ) -> Result<Self, Diagnostic> {
+    ) -> Result<Self, crate::Error> {
         self.identified()?;
         let xml = parse(self)?;
         let root = xml.root_element();
         // BVBS Texterstellung 3.3 §2.13 requires the issuing program and version.
         if program.trim().is_empty() {
-            return Err(error(root, "phase.program", "missing ProgSystem"));
+            return Err(error(root, "phase.program", "missing ProgSystem").into());
         }
         let issuer = IssueData::try_new(date, program, None)?;
         let mut changes = Changes::new();
@@ -74,7 +74,7 @@ impl Document {
         }
         let result = apply(self, &changes)?;
         if let Some(error) = schema.validate(&result).into_iter().next() {
-            return Err(error);
+            return Err(error.into());
         }
         Ok(result)
     }

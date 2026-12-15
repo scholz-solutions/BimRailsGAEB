@@ -67,7 +67,9 @@ impl Observation {
         let expected = if markup {
             pricing::surcharge(quantity.value(), rate, discount)
         } else {
-            pricing::line_amounts(quantity, rate, discount).after_discount
+            pricing::line_amounts(quantity, rate, discount)
+                .after_discount
+                .0
         };
         Self::Amount(declared.value() != &expected)
     }

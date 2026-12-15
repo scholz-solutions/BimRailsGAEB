@@ -579,11 +579,11 @@ pub struct BidStatistics {
     /// Number of known contributions, including zero.
     pub count: usize,
     /// Lowest contribution.
-    pub minimum: BigDecimal,
+    pub minimum: crate::Number,
     /// Highest contribution.
-    pub maximum: BigDecimal,
+    pub maximum: crate::Number,
     /// Arithmetic mean rounded to cents, ties away from zero.
-    pub mean: BigDecimal,
+    pub mean: crate::Number,
 }
 
 impl BidRow {
@@ -594,7 +594,10 @@ impl BidRow {
         reason = "The count is in 1..=offers.len() and the numerator is an arbitrary precision integer"
     )]
     pub fn statistics(&self) -> Option<BidStatistics> {
-        let mut values = self.offers.iter().filter_map(|o| o.contribution.as_ref());
+        let mut values = self
+            .offers
+            .iter()
+            .filter_map(|o| o.contribution.as_ref().map(|n| &n.0));
         let first = values.next()?;
         let (mut minimum, mut maximum) = (first, first);
         let mut count = 1_usize;
@@ -615,9 +618,9 @@ impl BidRow {
         };
         Some(BidStatistics {
             count,
-            minimum: minimum.clone(),
-            maximum: maximum.clone(),
-            mean: BigDecimal::new(adjusted / count, 2),
+            minimum: crate::Number(minimum.clone()),
+            maximum: crate::Number(maximum.clone()),
+            mean: crate::Number(BigDecimal::new(adjusted / count, 2)),
         })
     }
 }
@@ -635,7 +638,7 @@ pub struct Offer {
     /// Markup percentage for a surcharge position.
     pub markup_percent: Option<Decimal>,
     /// Calculated contribution to the base offer before category discounts.
-    pub contribution: Option<BigDecimal>,
+    pub contribution: Option<crate::Number>,
 }
 
 impl Offer {
@@ -647,7 +650,7 @@ impl Offer {
         if self.not_offered {
             Some(&ZERO)
         } else {
-            self.contribution.as_ref()
+            self.contribution.as_ref().map(|n| &n.0)
         }
     }
 }
@@ -656,7 +659,7 @@ fn amount_disagrees(stated: &Decimal, request: &Position, bid: &ItemFacts, offer
     let Some(total) = &offer.contribution else {
         return false;
     };
-    if total == stated.value() {
+    if total == stated.number() {
         return false;
     }
     // GAEB 3.1 Muster 2008-001 X83/X84, OZ 1.10.40.10–30, and §§2.7.5.2–3:
@@ -694,7 +697,7 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
         quantity: quantity.clone(),
         unit_price: bid.unit_price.clone(),
         markup_percent: None,
-        contribution,
+        contribution: contribution.map(crate::Number),
     }
 }
 
@@ -719,7 +722,7 @@ fn priced_offer(
             quantity: None,
             unit_price: None,
             markup_percent: percentage.cloned(),
-            contribution,
+            contribution: contribution.map(crate::Number),
         };
     }
     let result = offer(request, bid);
@@ -793,7 +796,7 @@ pub fn bid_subtotal<'a>(
     rows: impl IntoIterator<Item = &'a BidRow>,
     column: usize,
     categories: &[String],
-) -> Option<BigDecimal> {
+) -> Option<crate::Number> {
     let mut matched = rows
         .into_iter()
         .filter(|row| row.number.categories.starts_with(categories))
@@ -801,7 +804,8 @@ pub fn bid_subtotal<'a>(
     matched.peek()?;
     matched
         .map(|row| row.offers.get(column)?.summand().cloned())
-        .sum()
+        .sum::<Option<BigDecimal>>()
+        .map(crate::Number)
 }
 
 #[derive(Debug)]

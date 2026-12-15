@@ -13,7 +13,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
         estimate: &EstimateData,
-    ) -> Result<Derivation, Diagnostic> {
+    ) -> Result<Derivation, crate::Error> {
         self.transfer(crate::transition::ESTIMATE, data, Input::Estimate(estimate))
     }
 }

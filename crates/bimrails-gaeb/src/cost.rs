@@ -23,7 +23,7 @@ pub struct CostApproach {
     pub value: Option<Decimal>,
     /// Cost per unit rounded to cents. Missing operands or a zero quantity or
     /// performance leave the result open.
-    pub unit_cost: Option<BigDecimal>,
+    pub unit_cost: Option<crate::Number>,
 }
 
 // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Each tgDecimal_13_3 operand is an

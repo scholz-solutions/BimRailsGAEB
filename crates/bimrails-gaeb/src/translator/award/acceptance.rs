@@ -250,7 +250,11 @@ impl Document {
     ///
     /// # Errors
     /// Requires identifiable phases of the same version and unambiguous OZs.
-    pub fn check_award(&self, bid: &Self, contract: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_award(
+        &self,
+        bid: &Self,
+        contract: &Self,
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let quote = bid.identified()?;
         let target = contract.identified()?;
@@ -258,18 +262,22 @@ impl Document {
             || !matches!(quote.phase.as_str(), "84" | "85")
             || target.phase != "86"
         {
-            return Err(contract.at(
-                0,
-                "gaeb.phase",
-                "expected invitation, offer and contract".into(),
-            ));
+            return Err(contract
+                .at(
+                    0,
+                    "gaeb.phase",
+                    "expected invitation, offer and contract".into(),
+                )
+                .into());
         }
         if source.version != quote.version || source.version != target.version {
-            return Err(contract.at(
-                0,
-                "award.version",
-                "invitation, offer and contract must have the same version".into(),
-            ));
+            return Err(contract
+                .at(
+                    0,
+                    "award.version",
+                    "invitation, offer and contract must have the same version".into(),
+                )
+                .into());
         }
         let errors = self.check_selected(bid)?;
         if !errors.is_empty() {

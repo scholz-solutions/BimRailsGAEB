@@ -114,11 +114,13 @@ impl Document {
     ///
     /// # Errors
     /// Requires an identifiable X86/X87 pair and complete position numbers.
-    pub fn check_confirmation(&self, reply: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_confirmation(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let target = reply.identified()?;
         if source.phase != "86" || target.phase != "87" {
-            return Err(reply.at(0, "gaeb.phase", "expected X86 and X87".into()));
+            return Err(reply
+                .at(0, "gaeb.phase", "expected X86 and X87".into())
+                .into());
         }
         Ok(reply.report(confirmation::check(&terms(self)?, &terms(reply)?)))
     }

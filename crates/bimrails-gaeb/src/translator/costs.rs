@@ -126,11 +126,13 @@ impl Document {
     ///
     /// # Errors
     /// Requires a single identifiable bill on each side and an X52 as the second document.
-    pub fn check_calculation(&self, calculation: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_calculation(&self, calculation: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.identified()?;
         let target = calculation.identified()?;
         if target.phase != "52" {
-            return Err(calculation.at(0, "gaeb.phase", "expected X52".into()));
+            return Err(calculation
+                .at(0, "gaeb.phase", "expected X52".into())
+                .into());
         }
         let left = parse(self)?;
         let right = parse(calculation)?;
@@ -200,7 +202,8 @@ fn approach(
         item_id: id.to_owned(),
         key: normalized.into_owned(),
         unit,
-        unit_cost: crate::cost::unit_cost(quantity.as_ref(), performance.as_ref(), value.as_ref()),
+        unit_cost: crate::cost::unit_cost(quantity.as_ref(), performance.as_ref(), value.as_ref())
+            .map(crate::Number),
         quantity,
         performance,
         value,
@@ -290,21 +293,24 @@ impl Document {
     /// # Errors
     /// Returns a diagnostic for an incompatible phase, missing identifiers,
     /// unresolved units or malformed numeric operands.
-    pub fn cost_approaches(&self) -> Result<Vec<CostApproach>, Diagnostic> {
+    pub fn cost_approaches(&self) -> Result<Vec<CostApproach>, crate::Error> {
         let profile = self.identified()?;
         if !PHASES.contains(&profile.phase.as_str()) {
-            return Err(self.at(0, "gaeb.phase", "expected X50, X51, X52 or X80".into()));
+            return Err(self
+                .at(0, "gaeb.phase", "expected X50, X51, X52 or X80".into())
+                .into());
         }
         if profile.family == crate::Family::ElementalCosting {
             let projection = self.elemental_costing()?;
             if let Some(issue) = projection.approach_errors.first() {
-                return Err(issue.clone());
+                return Err(issue.clone().into());
             }
             return Ok(projection.model.approaches().cloned().collect());
         }
         let doc = parse(self)?;
         bills(doc.root_element(), profile)
             .flat_map(|bill| approaches(bill, profile.namespace))
+            .map(|result| result.map_err(Into::into))
             .collect()
     }
 }

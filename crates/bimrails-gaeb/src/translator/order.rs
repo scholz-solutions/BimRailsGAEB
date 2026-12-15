@@ -124,7 +124,7 @@ impl Document {
     ///
     /// # Errors
     /// Requires an identifiable request and the matching response phase.
-    pub fn check_order(&self, reply: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+    pub fn check_order(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
         let target = reply.identified()?.phase.as_str();
         let source = self.identified()?.phase.as_str();
         if source == target
