@@ -71,9 +71,19 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Observations {
     for desc in root
         .children()
         .filter(|n| n.has_tag_name((ns, profile.family.as_str())))
-        .flat_map(|family| family.children())
-        .filter(|n| n.has_tag_name((ns, "BoQ")))
-        .flat_map(|bill| bill.descendants())
+        // GAEB 3.2 §10.2, 3.3/3.4 §§10.1–10.3.2: X50 and X51 also describe
+        // cost elements (ECBody) outside the BoQ with the same texts.
+        .flat_map(|family| {
+            if profile.family == crate::Family::ElementalCosting {
+                vec![family]
+            } else {
+                family
+                    .children()
+                    .filter(|n| n.has_tag_name((ns, "BoQ")))
+                    .collect()
+            }
+        })
+        .flat_map(|scope| scope.descendants())
         .filter(|n| n.has_tag_name((ns, "Description")))
     {
         // BVBS AVA X81 repeats MarkLbl across items. Both texts share one Description.
