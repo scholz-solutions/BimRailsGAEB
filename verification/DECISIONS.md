@@ -60,3 +60,83 @@ Where the official documents leave a choice open, the choice and its reason.
 - **CI.** `ci.yml` runs `stubtest` and `mypy --strict` on the bindings for
   every pull request on each CPython release, not only in the final
   verification workflow.
+
+## K6, K10: answer pairs, printouts, price comparison, differences
+
+- **Published pairs (K6).** No library output decides which published files
+  belong together. `pairs.related` pairs two files of the same version and
+  `VersDate` when the publisher's metadata agrees wherever both sides carry
+  it: project name and label, bill name and `OWN/AwardNo`; files without a
+  project name pair only within one archive. The source must be the latest
+  related export issued no later than the answer (`GAEBInfo/Date`, `Time`).
+  An X81 is paired as the X83 it is issued as (GAEB 3.1 §4.3, 3.2–3.4 §3.3);
+  81→82 and 81→83 are not answer pairs. These rules exclude three
+  apparent pairs: the 2008 X81 against the 2009 X84, the 3.3 Bauausführung X83
+  (2024) against the X84 (2021), and the BVBS 3.3 AVA X84, which was exported
+  three minutes before its X81. The published X86s are not awards of the
+  published X84s (another contractor, exported earlier), so `check_award` has
+  no published pair. What remains: five bid pairs (3.1, 3.2 AVA, 3.2
+  Bauausführung, the 2008 export, 3.1 Bauausführung), the 3.3 framework set
+  (time bid, time award, call off) and two measurement pairs (X86→X31).
+- **Generated pairs (K6).** No foreign X87, X93–X97 exists. Answers to
+  generated X86, X93, X94 and X96 are built with lxml from the transfer rule
+  of their phase: same content in the target namespace and the same edition,
+  a new `ProgSystem` and `Date`, `CallOrder V` dropped from a quotation and a
+  purchase order set to CO, COfromOffer or CreateCOfromOffer, and an X96 on an
+  X94 restricted to supplied items with a positive quantity (GAEB 3.2–3.4
+  §9.1). The oracle must accept the result; the rest is rejected.
+- **Mutation codes (K6).** Each mutation in `pairs.MUTATIONS` names the rule
+  it breaks and the code it must produce per check; an empty set marks a
+  change the rule permits (a call-off position gets a new OZ and states the
+  required quantity, GAEB 3.2–3.4 §5.3). The finding must be located at the changed node or the
+  position that contains it, except for a removed position, which has no
+  node left. Supplements in a confirmation are left alone: the contractor
+  may change them (GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3).
+- **Copied GAEBInfo (K6).** GAEB 3.2 §11.2.3, 3.3 §11.2.2 and 3.4 §12.2.2 let
+  every program write its own `GAEBInfo`. An answer whose `GAEBInfo` equals
+  a source's in every child except `Version` and `VersDate` was not written
+  by the answering program; the pair checks report it as `pair.gaebinfo`.
+  GAEB 3.1 has no such rule, so the check is off for 3.1
+  (`Translator::own_header`).
+- **X94→X96 (K6).** An order on a quotation (GAEB 3.1 §7.1, 3.2–3.4 §9.1)
+  is checked like a purchase: `CallOrder` CO, COfromOffer or
+  CreateCOfromOffer, the quotation's terms, items known, unique and supplied,
+  a positive quantity. `CallOrder` may be absent.
+- **X89 sequence (K6).** GAEB 3.3 §8.1.1 makes the invoice and payment
+  history of earlier invoices optional and leaves the invoice structure to
+  the client, so it states no rule that relates one X89 to the previous one.
+  No check was added, and no foreign X89 exists to test one.
+- **Printouts (K10).** The pinned PDFs are read with pypdf; `fetch.py` keeps
+  non-archive publications as downloaded. Totals, category sums and item
+  totals are parsed from the text and compared with the library to the cent.
+  The 3.1 programs print a category's total before its own discount, the
+  BVBS 3.3 AVA program after it; both readings are accepted, the former
+  computed from the library's rounded amounts of the category's active
+  contents. A printed bill total may be net or gross. The 3.3 Bauausführung
+  printout shows an X84 that omits what the request fixes (Qty, QU, Provis,
+  alternative group, markup type; GAEB 3.3 §11.2.3); those fields are taken
+  from the request position with the same OZ.
+- **Price comparison with several bids (K10).** Bids are the publisher's X84
+  and copies of it with redrawn unit prices. A row's expected contribution
+  is the published `IT` (zero for excluded items) or, for a redrawn item,
+  Qty × UP rounded half up to cents (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17
+  points 1, 2). Only items whose published `IT` already follows that rule,
+  that carry no item discount and lie in no markup base are redrawn. The
+  expected bill total is the published one plus the changes of items with no
+  discount or lump sum on any enclosing level. Count, minimum, maximum and
+  mean come from Python's `decimal` (mean rounded half away from zero to
+  cents, as GAEB leaves statistics open). These are references because the
+  published amounts come from the publishers' programs and the rest from the
+  Fachdokumentation's rounding rule in an independent arithmetic. The
+  library has no rank; the order of the bid totals is compared instead.
+- **Differences (K10).** No GAEB document defines a difference. The
+  expected result is the documented contract of `Document.differences`,
+  recomputed with lxml: attributes, nonblank text nodes and empty elements
+  by indexed path, compared as two maps. Version, release and phase and
+  their ancestors are not edited, since they decide the document type.
+- **X50, X51, X52 and invoices (K10).** The pinned sources hold no foreign
+  X50, X51, X52, X89 or X93–X97 documents, only their schemas. No
+  third-party implementation is available under terms that allow running it
+  as a reference here; the GAEB toolbox and the commercial AVA programs are
+  closed. Reconciliation and invoice amounts stay unproven by foreign data;
+  their transitions are covered by the generated properties only.
