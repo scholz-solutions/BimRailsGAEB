@@ -1,5 +1,6 @@
 """One isolated expression mutation per process and affected public operation."""
 
+import argparse
 import json
 import os
 import sys
@@ -49,6 +50,32 @@ MUTATIONS = [
     ("reb_editions", "measurement", "!graph.addresses.contains_key(*key)", "false"),
     ("handles", "translator/edits/editor", "Arc::weak_count(&link.token) > 0", "false"),
     ("tree_edits", "translator/edits", 'd.code.starts_with("oz.")', "false"),
+    ("bid_headers", "award", "request.currency != bid.currency", "false"),
+    ("bid_headers", "award", "request.project_id != bid.project_id", "false"),
+    ("bids", "award", "cents - count / 2", "cents"),
+    ("bids", "award", "cents + count / 2", "cents"),
+    ("bids", "award", "maximum.max(amount)", "maximum.min(amount)"),
+    ("markup", "award", "self.all.as_ref()", "self.marked.as_ref()"),
+    ("markup", "award", "self.after_markup = true", "self.after_markup = false"),
+    ("markup", "rules/structure", "self.all.mixed", "false"),
+    ("markup", "rules/structure", "self.marked.mixed", "false"),
+    ("markup", "rules/structure", "rates.mixed", "false"),
+    ("sustainability", "rules/sustainability", "negative(v)", "false"),
+    ("sustainability", "rules/sustainability", "!valid_url(s)", "false"),
+    ("sustainability", "award/sustainability", "!stages.contains(stage)", "false"),
+    ("sustainability", "award/sustainability", "data.value.is_none()", "false"),
+    (
+        "lot_edits",
+        "translator/edits",
+        "!unchanged.contains(&(d.line, d.column))",
+        "false",
+    ),
+    (
+        "calculations",
+        "translator/transition/calculation",
+        "member(original, tag).map(content) != member(kind, tag).map(content)",
+        "false",
+    ),
 ]
 
 
@@ -80,11 +107,19 @@ for operation in sys.argv[3:]:
 
 
 def main():
-    if len(sys.argv) != 4 or not __debug__:
-        raise SystemExit(
-            "usage: operation_mutants.py REPOSITORY VALIDATED_CORPUS OUTPUT"
-        )
-    repo, root, work = (Path(v).resolve() for v in sys.argv[1:])
+    if not __debug__:
+        raise SystemExit("mutation checks require assertions")
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("repo", "root", "work"):
+        parser.add_argument(name, type=Path)
+    parser.add_argument(
+        "--only", nargs="+", type=int, choices=range(1, len(MUTATIONS) + 1)
+    )
+    args = parser.parse_args()
+    repo, root, work = args.repo.resolve(), args.root.resolve(), args.work.resolve()
+    cases = {
+        i: m for i, m in enumerate(MUTATIONS, 1) if not args.only or i in args.only
+    }
     verify_corpus(root)
     work.mkdir(parents=True, exist_ok=True)
     os.environ.update(
@@ -99,10 +134,11 @@ def main():
     rust = [str(binary), "--ignored", "--nocapture", "--test-threads=1", "--exact"]
     python = [sys.executable, "-c", PYTHON, str(package), str(root)]
     results = []
-    for index, (operation, module, old, new) in enumerate(
-        [("baseline", "", "", ""), *MUTATIONS]
-    ):
-        names = [operation] if index else sorted({item[0] for item in MUTATIONS})
+    for index, (operation, module, old, new) in {
+        0: ("baseline", "", "", ""),
+        **cases,
+    }.items():
+        names = [operation] if index else sorted({item[0] for item in cases.values()})
         record = {
             "id": index,
             "module": module,
@@ -125,7 +161,7 @@ def main():
         )
     for api in ("rust", "python"):
         remaining = [r["id"] for r in results[1:] if r[api]["status"] == "survived"]
-        print(api, len(MUTATIONS) - len(remaining), "detected, survivors", remaining)
+        print(api, len(cases) - len(remaining), "detected, survivors", remaining)
 
 
 if __name__ == "__main__":

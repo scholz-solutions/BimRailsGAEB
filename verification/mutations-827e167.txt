@@ -1,0 +1,11 @@
+Linux x86_64, CPython 3.14.11, core 827e1672c3e5d70a0ebd4ddf8db5b3ef75643100
+operation_mutants.py --only 21–36, one expression per process.
+Both original controls passed. All replacements executed.
+
+IDs      Checks              Rust   Python   Surviving IDs
+21–22    Bid headers          2/2    2/2     none
+23–25    Bid statistics       3/3    3/3     none
+26–30    Markup and VAT       5/5    5/5     none
+31–34    Sustainability       4/4    4/4     none
+35       Lot edits            1/1    1/1     none
+36       Cost imports         1/1    1/1     none
