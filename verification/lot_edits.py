@@ -19,6 +19,10 @@ def source(path):
         level.remove(label)
     if path.name.endswith("-empty.X81"):
         level.find("{*}Num").text = "No"
+        totals = tree.find(".//{*}BoQCtgy/{*}Totals")
+        ns = ET.QName(totals).namespace
+        ET.SubElement(totals, f"{{{ns}}}VAT").text = "19.00"
+        ET.SubElement(totals, f"{{{ns}}}TotalGross").text = "0.00"
         lot, dest = "filled", "outer"
     else:
         ids = {oz(n): n.get("ID") for n in tree.xpath("//*[@RNoPart]")}
@@ -53,6 +57,14 @@ def sequence(lot, dest, version):
     yield "renumber", "short", "1", "oz.category-duplicate"
     yield "move_before", lot, "short", moved
     yield "renumber", "short", "3", ""
+    # Only GAEB 3.1 §5.4 Totals 2 prohibits moving a taxed lot below another lot.
+    tax = "total.category-tax" if version == "3.1" else ""
+    yield "renumber", "missing", "2", ""
+    yield "move_before", "missing", "short", tax
+    yield "move_before", "missing", "list", ""
+    yield "renumber", "missing", "8", ""
+    yield "move_to", "missing", dest, tax
+    yield "move_before", "missing", "prefix", ""
 
 
 def candidate(raw, op, key, arg):
@@ -73,12 +85,34 @@ def findings(raw, key, codes):
     tree = xml(raw)
     points = locations(raw, tree)
     for code in codes.split():
-        node = (
-            tree.find(".//{*}RefLotNo")
-            if code == "ref.lot"
-            else tree.find(f".//*[@ID='{key}']")
-        )
-        yield f"{code}@{points[node]}"
+        if code == "total.category-tax":
+            for totals in tree.findall(".//{*}BoQCtgy/{*}Totals"):
+                for tag in ("VAT", "TotalGross"):
+                    yield f"{code}@{points[totals.find('{*}' + tag)]}"
+        else:
+            node = (
+                tree.find(".//{*}RefLotNo")
+                if code == "ref.lot"
+                else tree.find(f".//*[@ID='{key}']")
+            )
+            yield f"{code}@{points[node]}"
+
+
+def legacy(root, out, probe, log):
+    xsd, path = next(
+        (xsd, Path(p))
+        for xsd, p, _, _, _, kind, _ in rows(root / "cases.tsv")
+        if kind == "foreign" and Path(p).parent.name == "42" and p.endswith("-004.X86")
+    )
+    raw = path.read_bytes()
+    key = next(n.get("ID") for n in xml(raw).xpath("//*[@RNoPart]") if oz(n) == "1.10")
+    data = candidate(raw, "renumber", key, "9")
+    target = out / "legacy.X86"
+    target.write_bytes(data)
+    for p in (path, target):
+        print(xsd, p, "3.1", "86", "Award", "lot", sep="\t", file=probe)
+    expected = " ".join(findings(data, key, "total.category-tax"))
+    print(xsd, path, "renumber", key, "9", target, "ok", expected, sep="\t", file=log)
 
 
 def run(root, verdicts):
@@ -106,18 +140,29 @@ def run(root, verdicts):
                 target.write_bytes(data)
                 expected = " ".join(findings(data, key, codes))
                 print(
-                    xsd, src, op, key, arg, target, expected or "-", sep="\t", file=log
+                    xsd,
+                    src,
+                    op,
+                    key,
+                    arg,
+                    target,
+                    "reject" if codes else "ok",
+                    expected or "-",
+                    sep="\t",
+                    file=log,
                 )
                 print(xsd, target, v, phase, "Award", "lot", sep="\t", file=probe)
                 count += 1
                 if not codes:
                     raw = data
-    assert count == 63
+        legacy(root, out, probe, log)
+        count += 2
+    assert count == 95
     assert verdicts(root, manifest) == ["valid"] * count
 
 
 def step(schema, editor, row):
-    _, _, op, key, arg, path, expected = row
+    _, _, op, key, arg, path, status, expected = row
     previous = editor.document()
     before = previous.to_bytes()
     handle = editor.element(key)
@@ -133,10 +178,10 @@ def step(schema, editor, row):
         try:
             result = getattr(owner, op)(schema, key, arg)
         except ValueError as exc:
-            assert expected != "-" and expected.split("@")[0] in str(exc), (exc, row)
+            assert status == "reject" and expected.split("@")[0] in str(exc), (exc, row)
             assert editor.document().to_bytes() == before and handle.to_bytes() == saved
         else:
-            assert expected == "-", row
+            assert status == "ok", row
             changed = editor.document() if owner is editor else result
             assert changed.to_bytes() == raw
     assert previous.to_bytes() == before
@@ -144,12 +189,15 @@ def step(schema, editor, row):
 
 def check(root):
     records = list(rows(root / "lot_edits/cases.tsv"))
-    assert len(records) == 54
+    assert len(records) == 85
     for (xsd, path), cases in groupby(records, key=lambda r: tuple(r[:2])):
         schema = gaeb.Schema(Path(xsd))
         data = Path(path).read_bytes()
         doc = gaeb.Document(data)
-        assert not schema.validate(doc) and not doc.check_rules()
+        expected = ["total.category-tax"] * 4 if path.endswith(".X86") else []
+        assert (
+            not schema.validate(doc) and [e.code for e in doc.check_rules()] == expected
+        )
         editor = doc.editor()
         for row in cases:
             step(schema, editor, row)

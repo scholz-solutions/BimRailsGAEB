@@ -4,8 +4,9 @@ use super::{
     error, parse,
     rewrite::{self, Edit},
 };
-use crate::{Diagnostic, Schema};
+use crate::{Diagnostic, Schema, rules::structure::Observation};
 use quick_xml::escape::escape;
+use std::collections::HashSet;
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let id = token(id);
@@ -46,17 +47,60 @@ fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Di
     Ok(element)
 }
 
+type SourcePoint = (usize, usize);
+type TaxField<'a> = (String, &'a [u8]);
+
 impl Document {
+    // GAEB 3.1 §5.4 Totals 2. Musterdatei 2008-004.X86 already has
+    // misplaced fields. An unrelated edit may change their byte offsets.
+    fn category_taxes(&self) -> Result<Vec<(SourcePoint, TaxField<'_>)>, Diagnostic> {
+        let offsets: HashSet<_> = self
+            .content
+            .structure
+            .iter()
+            .filter_map(|(at, fact)| matches!(fact, Observation::CategoryTax).then_some(*at))
+            .collect();
+        if offsets.is_empty() {
+            return Ok(Vec::new());
+        }
+        let xml = parse(self)?;
+        Ok(xml
+            .descendants()
+            .filter(|node| node.is_element() && offsets.contains(&node.range().start))
+            .filter_map(|field| {
+                let category = field.parent_element()?.parent_element()?;
+                let id = token(category.attribute("ID")?);
+                let key = (id.to_owned(), self.as_bytes().get(field.range())?);
+                Some((self.position(field.range().start), key))
+            })
+            .collect())
+    }
+
     fn accept_edit(&self, schema: &Schema, changes: Vec<Edit<'_>>) -> Result<Self, Diagnostic> {
         let result = rewrite::write(self, changes)?;
         if let Some(issue) = schema.validate(&result).into_iter().next() {
             return Err(issue);
         }
-        if let Some(issue) = result
-            .check_rules()?
-            .into_iter()
-            .find(|d| d.code.starts_with("oz.") || d.code.starts_with("ref."))
-        {
+        let issues = result.check_rules()?;
+        let mut unchanged = HashSet::new();
+        if issues.iter().any(|d| d.code == "total.category-tax") {
+            let previous: HashSet<_> = self
+                .category_taxes()?
+                .into_iter()
+                .map(|(_, key)| key)
+                .collect();
+            unchanged.extend(
+                result
+                    .category_taxes()?
+                    .into_iter()
+                    .filter_map(|(point, key)| previous.contains(&key).then_some(point)),
+            );
+        }
+        if let Some(issue) = issues.into_iter().find(|d| {
+            d.code.starts_with("oz.")
+                || d.code.starts_with("ref.")
+                || (d.code == "total.category-tax" && !unchanged.contains(&(d.line, d.column)))
+        }) {
             return Err(issue);
         }
         Ok(result)

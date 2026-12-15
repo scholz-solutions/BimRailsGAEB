@@ -2,7 +2,7 @@ use bimrails_gaeb::{Document, Editor, Schema};
 use std::{error::Error, fs, path::Path};
 
 fn step(schema: &Schema, editor: &Editor, row: &[&str]) -> Result<(), Box<dyn Error>> {
-    let &[_, _, op, key, arg, path, expected] = row else {
+    let &[_, _, op, key, arg, path, status, expected] = row else {
         return Err("invalid lot case".into());
     };
     let previous = editor.document()?;
@@ -38,7 +38,7 @@ fn step(schema: &Schema, editor: &Editor, row: &[&str]) -> Result<(), Box<dyn Er
         ),
         _ => return Err("unknown lot operation".into()),
     };
-    if expected == "-" {
+    if status == "ok" {
         live?;
         assert!(functional?.as_bytes() == raw && editor.document()?.as_bytes() == raw);
     } else {
@@ -57,7 +57,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         .lines()
         .map(|line| line.split('\t').collect::<Vec<_>>())
         .collect();
-    assert_eq!(rows.len(), 54);
+    assert_eq!(rows.len(), 85);
     for group in rows.chunk_by(|a, b| a.get(..2) == b.get(..2)) {
         let &[xsd, source, ..] = group[0].as_slice() else {
             return Err("missing lot source".into());
@@ -65,7 +65,17 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         let schema = Schema::compile(xsd)?;
         let raw = fs::read(source)?;
         let doc = Document::read(&raw);
-        assert!(schema.validate(&doc).is_empty() && doc.check_rules()?.is_empty());
+        assert_eq!(schema.validate(&doc), []);
+        let issues = doc.check_rules()?;
+        assert_eq!(
+            issues.len(),
+            if source.ends_with("Musterdatei_3.1_2008-004.X86") {
+                4
+            } else {
+                0
+            }
+        );
+        assert!(issues.iter().all(|d| d.code == "total.category-tax"));
         let editor = doc.editor();
         for row in group {
             step(&schema, &editor, row)?;
