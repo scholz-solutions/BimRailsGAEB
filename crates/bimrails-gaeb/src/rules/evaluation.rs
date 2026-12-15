@@ -119,29 +119,18 @@ impl Observations {
         run.issues
     }
 
-    // GAEB 3.1 §5.4 Totals 2. Musterdatei 2008-004.X86 already has
-    // misplaced fields. An unrelated edit may change their byte offsets.
-    pub(crate) fn check_edit<K: Eq + std::hash::Hash>(
-        &self,
-        context: RuleContext,
-        prior: impl Iterator<Item = K>,
-        current: impl Iterator<Item = (usize, K)>,
-    ) -> Option<Issue> {
+    // Rules an edit must not newly violate: OZ, element references and
+    // GAEB 3.1 §5.4 Totals 2 for category taxes.
+    pub(crate) fn check_edit(&self, context: RuleContext) -> Vec<Issue> {
         let mut run = Evaluation::new(context);
         run.numbering(&self.masks);
         run.apply(structure::RULES, located(&self.structure));
-        if run.issues.is_empty() {
-            return None;
-        }
-        let previous: std::collections::HashSet<_> = prior.collect();
-        let unchanged: std::collections::HashSet<_> = current
-            .filter_map(|(at, key)| previous.contains(&key).then_some(at))
-            .collect();
-        run.issues.into_iter().find(|d| {
+        run.issues.retain(|d| {
             d.code.starts_with("oz.")
                 || d.code.starts_with("ref.")
-                || (d.code == "total.category-tax" && !unchanged.contains(&d.offset))
-        })
+                || d.code == "total.category-tax"
+        });
+        run.issues
     }
 
     pub(crate) fn check_costs(

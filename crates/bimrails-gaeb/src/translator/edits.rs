@@ -6,7 +6,7 @@ use super::{
     parse,
     rewrite::{self, Changes},
 };
-use crate::{Diagnostic, SchemaValidator, rules::structure::Observation};
+use crate::{Diagnostic, SchemaValidator, rules::Issue};
 use quick_xml::{Reader, escape::escape, events::Event};
 use std::{
     borrow::Cow,
@@ -54,19 +54,112 @@ fn target<'a>(element: Node<'a, 'a>, ns: &str) -> Result<Node<'a, 'a>, Diagnosti
     Ok(element)
 }
 
+// Identify a finding independently of byte offsets, which shift with every
+// edit: by rule, the nearest element carrying an ID (GAEB xs:ID, unique in
+// the document) and the path below it by element name and same-name position.
+#[derive(Debug, Eq, Hash, PartialEq)]
+struct Finding<'a> {
+    code: &'static str,
+    anchor: Option<&'a str>,
+    path: Vec<(&'a str, usize)>,
+}
+
+struct Locator<'a> {
+    root: Node<'a, 'a>,
+    starts: HashMap<usize, Node<'a, 'a>>,
+}
+
+impl<'a> Locator<'a> {
+    fn new(xml: &'a roxmltree::Document<'a>) -> Self {
+        let root = xml.root_element();
+        let starts = root
+            .descendants()
+            .filter(Node::is_element)
+            .map(|n| (n.range().start, n))
+            .collect();
+        Self { root, starts }
+    }
+
+    fn element(&self, offset: usize) -> Node<'a, 'a> {
+        if let Some(&node) = self.starts.get(&offset) {
+            return node;
+        }
+        let mut node = self.root;
+        while let Some(inner) = node
+            .children()
+            .find(|n| n.is_element() && n.range().contains(&offset))
+        {
+            node = inner;
+        }
+        node
+    }
+
+    fn finding(&self, issue: &Issue) -> Finding<'a> {
+        let mut node = self.element(issue.offset);
+        let mut path = Vec::new();
+        let anchor = loop {
+            if let Some(id) = node.attribute("ID") {
+                break Some(token(id));
+            }
+            let Some(parent) = node.parent_element() else {
+                break None;
+            };
+            let name = node.tag_name().name();
+            let index = node
+                .prev_siblings()
+                .filter(|n| n.is_element() && n.tag_name().name() == name)
+                .count();
+            path.push((name, index));
+            node = parent;
+        };
+        Finding {
+            code: issue.code,
+            anchor,
+            path,
+        }
+    }
+}
+
+// Each finding before the edit excuses one equal finding after it.
+fn introduced<'a>(
+    prior: &'a roxmltree::Document<'a>,
+    before: &[Issue],
+    current: &'a roxmltree::Document<'a>,
+    after: Vec<Issue>,
+) -> Option<Issue> {
+    let mut known: HashMap<Finding<'a>, usize> = HashMap::new();
+    let locator = Locator::new(prior);
+    for issue in before {
+        let count = known.entry(locator.finding(issue)).or_default();
+        *count = count.saturating_add(1);
+    }
+    let locator = Locator::new(current);
+    after
+        .into_iter()
+        .find(|issue| match known.get_mut(&locator.finding(issue)) {
+            Some(count) if *count > 0 => {
+                *count = count.saturating_sub(1);
+                false
+            }
+            _ => true,
+        })
+}
+
 impl Document {
-    fn category_taxes(&self) -> impl Iterator<Item = (usize, (&str, &[u8]))> {
-        self.content
-            .observations
-            .structure
-            .iter()
-            .filter_map(|(at, fact)| {
-                let Observation::CategoryTax { category, end } = fact else {
-                    return None;
-                };
-                let bytes = self.xml_bytes().get(*at..*end)?;
-                Some((*at, (category.as_deref()?, bytes)))
-            })
+    // A document may already violate OZ or reference rules. Reject only
+    // findings the edit introduces, so single edits can repair such files.
+    fn new_finding(&self, result: &Self) -> Result<Option<Issue>, Diagnostic> {
+        let context = result.identified()?.rules();
+        let after = result.content.observations.check_edit(context);
+        if after.is_empty() {
+            return Ok(None);
+        }
+        let before = self.content.observations.check_edit(context);
+        if before.is_empty() {
+            return Ok(after.into_iter().next());
+        }
+        let (prior, current) = (parse(self)?, parse(result)?);
+        Ok(introduced(&prior, &before, &current, after))
     }
 
     fn accept_edit(
@@ -80,11 +173,7 @@ impl Document {
         {
             return Err(issue);
         }
-        if let Some(issue) = result.content.observations.check_edit(
-            result.identified()?.rules(),
-            self.category_taxes().map(|(_, key)| key),
-            result.category_taxes(),
-        ) {
+        if let Some(issue) = self.new_finding(&result)? {
             return Err(result.diagnostic(issue));
         }
         Ok(result)

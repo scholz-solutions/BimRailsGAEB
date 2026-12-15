@@ -41,10 +41,7 @@ pub(crate) enum Observation {
         same_unit: bool,
     },
     Discount(bool),
-    CategoryTax {
-        category: Option<String>,
-        end: usize,
-    },
+    CategoryTax,
     SubNumber {
         ordinal: usize,
         actual: usize,
@@ -140,7 +137,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         message: "VAT and TotalGross are only allowed for a whole bill or lot",
         versions: &[V31],
         phases: super::ORDINARY_BILLS,
-        violated: |v| matches!(v, Observation::CategoryTax { .. }),
+        violated: |v| matches!(v, Observation::CategoryTax),
     },
     Rule {
         code: "boq.label",
