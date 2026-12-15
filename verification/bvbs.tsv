@@ -1,0 +1,131 @@
+document	criterion	title	evidence
+# BVBS Prüfkriterien GAEB DA XML 3.3 (sources.tsv 45 AVA, 50 Bauausführung, 54 Mengenermittlung, 60 Texterstellung)
+AVA	1.1	Import eines LV	test_bvbs.py::test_samples_are_version_3_3
+AVA	1.2	Zusatztexte	n/a: inspection of the imported content in the user interface of the application
+AVA	1.3	Hinweistexte	n/a: inspection of the imported content in the user interface of the application
+AVA	1.4	Standardleistungsnummer	test_bvbs.py::test_named_positions_exist
+AVA	1.5	Leitbeschreibung	test_bvbs.py::test_named_positions_exist
+AVA	1.6	Ausführungsbeschreibung	n/a: inspection of the imported content in the user interface of the application
+AVA	1.7	Bezug auf Ausführungsbeschreibung	test_bvbs.py::test_named_positions_exist
+AVA	1.8	Bezug auf Position	n/a: inspection of the imported content in the user interface of the application
+AVA	1.9	Bezüge von Grund- und Alternativpositionen	verification/test_business_rules.py::test_rule[oz.alternative]
+AVA	1.10	Katalogzuordnungen	n/a: inspection of the imported content in the user interface of the application
+AVA	1.11	Bedarfspositionen mit GB	n/a: inspection of the imported content in the user interface of the application
+AVA	1.12	Grund- und Wahlgruppen	verification/test_business_rules.py::test_rule[oz.alternative]
+AVA	1.13	Position mit Kennzeichen freie Menge	test_bvbs.py::test_named_positions_exist
+AVA	1.14	Position mit Kennzeichen Position entfällt	test_bvbs.py::test_named_positions_exist
+AVA	1.15	Mengensplit	test_bvbs.py::test_named_positions_exist
+AVA	1.16	Ausgelassene Hierarchiestufen	n/a: inspection of the imported content in the user interface of the application
+AVA	1.17	Positionskennzeichen zu bezuschlagen	test_bvbs.py::test_named_positions_exist
+AVA	1.18	Zuschlagsart der Zuschlagsposition	test_bvbs.py::test_named_positions_exist
+AVA	1.19	Positionen die zu bezuschlagen sind	n/a: inspection of the imported content in the user interface of the application
+AVA	1.20	Zuschlagsart der Zuschlagspositionen	test_bvbs.py::test_named_positions_exist
+AVA	1.21	Zuschlagsart der Zuschlagsposition	test_bvbs.py::test_named_positions_exist
+AVA	1.22	Zuschlagsart der Zuschlagsposition	test_bvbs.py::test_named_positions_exist
+AVA	1.23	Positionsindex	test_bvbs.py::test_named_positions_exist
+AVA	1.24	Grafik im Langtext	n/a: inspection of the imported content in the user interface of the application
+AVA	1.25	Bietertextergänzungen	test_bvbs.py::test_named_positions_exist
+AVA	2.1	Export des LV	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	2.2	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
+AVA	2.3	Vergleich der Dateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	3.1	Import X86	test_bvbs.py::test_ava_bill_total
+AVA	3.3 (X86)	Export als X86	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	3.3 (X84)	Export als X84	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	3.4	Export als X83	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	3.5	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
+AVA	3.6	Überprüfen der Exportdateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	4.1	Anlegen eines LV	test_bvbs.py::test_ava_bill_total
+AVA	4.2	Gesamtbetrag (GB)	test_bvbs.py::test_ava_bill_total
+AVA	4.3	Gesamtbeträge in den Bereichen	n/a: unproven; the library offers no category totals and the criterion counts Bedarfspositionen as executed
+AVA	4.4	Summe von Positionen 1.10.10	n/a: unproven; category sums after discount have no library API
+AVA	4.5	GB von Alternativbereichen und -positionen	test_bvbs.py::test_ava_position_totals
+AVA	4.6	Zuschlag auf Bereiche	test_bvbs.py::test_ava_position_totals
+AVA	4.7	EP-Aufgliederung	n/a: unproven; Line exposes no unit price components
+AVA	4.8	Pauschale Summe auf Bereiche	n/a: unproven; category lump sums have no library API
+AVA	4.9	GB der Zuschlagspositionen	test_bvbs.py::test_ava_position_totals
+AVA	4.10	Mehrere Zuschläge auf Positionen	test_bvbs.py::test_ava_position_totals
+AVA	4.11	Zuschläge auf beliebige Positionen	test_bvbs.py::test_ava_position_totals
+AVA	4.12	Nachkommastellen	test_bvbs.py::test_ava_unit_price_decimals
+AVA	5.1	Anlegen eines LV (X83)	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	5.2	Preisspiegel anlegen und X84 Daten importieren	n/a: the price comparison (Preisspiegel) is an application function
+AVA	5.3	Gesamtbetrag (GB)	n/a: repeats 4.2 on the application's X83 export and price comparison; 4.2 covers the amounts
+AVA	5.4	Gesamtbeträge in den Bereichen	n/a: repeats 4.3 on the application's X83 export and price comparison; 4.3 covers the amounts
+AVA	5.5	Summe von Positionen	n/a: repeats 4.4 on the application's X83 export and price comparison; 4.4 covers the amounts
+AVA	5.6	GB von Alternativbereichen und -positionen	n/a: repeats 4.5 on the application's X83 export and price comparison; 4.5 covers the amounts
+AVA	5.7	Zuschlag auf Bereiche	n/a: repeats 4.6 on the application's X83 export and price comparison; 4.6 covers the amounts
+AVA	5.8	EP-Aufgliederung	n/a: repeats 4.7 on the application's X83 export and price comparison; 4.7 covers the amounts
+AVA	5.9	Pauschale Summe auf Bereiche	n/a: repeats 4.8 on the application's X83 export and price comparison; 4.8 covers the amounts
+AVA	5.10	GB der Zuschlagspositionen	n/a: repeats 4.9 on the application's X83 export and price comparison; 4.9 covers the amounts
+AVA	5.11	Mehrere Zuschläge auf Positionen	n/a: repeats 4.10 on the application's X83 export and price comparison; 4.10 covers the amounts
+AVA	5.12	Zuschläge auf beliebige Positionen	n/a: repeats 4.11 on the application's X83 export and price comparison; 4.11 covers the amounts
+AVA	5.13	Nachkommastellen	n/a: repeats 4.12 on the application's X83 export and price comparison; 4.12 covers the amounts
+Bauausführung	1.1	Import eines LV	test_bvbs.py::test_samples_are_version_3_3
+Bauausführung	1.2	Normalpositionen	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.3	Bedarfsposition 001.001.0010.1	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.4	Bedarfsposition 001.001.0010.A	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.5	Indexposition numerisch	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.6	Indexposition alphanumerisch	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.7	Grafik	n/a: inspection of the imported content in the user interface of the application
+Bauausführung	1.8	Maximale Stellenanzahl der Menge	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.9	Preise hinzufügen	n/a: price entry in the application
+Bauausführung	1.10	Grundposition	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.11	Alternativposition	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.12	Titel 002.000	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.13	Position 0000	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.14	Zuschlagspositionen	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.15	Kurztext	n/a: inspection of the imported content in the user interface of the application
+Bauausführung	1.16	Textergänzung	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.17	Leit- und Unterbeschreibung	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.18	Maximaler Titel	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.19	Maximale numerische OZ	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.20	Maximale numerische OZ mit Index	test_bvbs.py::test_named_positions_exist
+Bauausführung	1.21	Hinweistext am LV-Ende	n/a: inspection of the imported content in the user interface of the application
+Bauausführung	1.22	Export des LV nach X84	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Bauausführung	2.1	Export X84-Datei	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Bauausführung	2.2	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
+Bauausführung	2.3	Programm- und Versionsname	n/a: program and version names are written by the certified application
+Bauausführung	2.5	OZ-Maske	n/a: compares the application's X84 export with the imported X83
+Bauausführung	2.6	Preise in der X84-Datei	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Bauausführung	2.7	Währung	test_bvbs.py::test_ava_currency
+Mengenermittlung	1.1	Import eines Auftrags	test_bvbs.py::test_samples_are_version_3_3
+Mengenermittlung	1.2	Vertragssumme	test_bvbs.py::test_contract_sample
+Mengenermittlung	1.3	Indexposition numerisch	test_bvbs.py::test_named_positions_exist
+Mengenermittlung	1.4	Indexposition alphanumerisch	test_bvbs.py::test_named_positions_exist
+Mengenermittlung	1.5	Maximale Stellenanzahl der Menge	test_bvbs.py::test_contract_sample
+Mengenermittlung	1.6	Maximaler Titel	test_bvbs.py::test_contract_sample
+Mengenermittlung	1.7	Maximale numerische OZ	test_bvbs.py::test_named_positions_exist
+Mengenermittlung	1.8	Maximale numerische OZ mit Index	test_bvbs.py::test_named_positions_exist
+Mengenermittlung	2.1	Import einer x31-Datei	test_bvbs.py::test_takeoff_sums
+Mengenermittlung	2.2	Ergebnisse der importierten Mengenermittlung	test_bvbs.py::test_takeoff_sums
+Mengenermittlung	2.3	Import eines Bildes	n/a: inspection of the imported content in the user interface of the application
+Mengenermittlung	2.4	Erfassen einer Zeile mit Formel 04	test_bvbs.py::test_takeoff_entry
+Mengenermittlung	2.5	Erfassen eines Hilfswerts	n/a: unproven; composing H rows was not built
+Mengenermittlung	2.6	Aufruf des Hilfswerts mit Formel 91	n/a: unproven; composing FN 91 rows was not built
+Mengenermittlung	2.7	Druck der Mengenermittlung	n/a: printout of the application; test_takeoff_sums and test_takeoff_entry compare its sums
+Mengenermittlung	2.8	Erstellen einer x31-Datei	test_bvbs.py::test_takeoff_entry
+Mengenermittlung	2.9	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
+Mengenermittlung	2.10	Programm- und Versionsname	n/a: program and version names are written by the certified application
+Texterstellung	1.1	Import der Testdaten	test_bvbs.py::test_samples_are_version_3_3
+Texterstellung	1.2	Vorbemerkung	n/a: inspection of the imported content in the user interface of the application
+Texterstellung	1.3	Hinweistexte	n/a: inspection of the imported content in the user interface of the application
+Texterstellung	1.4	Position 01.02.0030	test_bvbs.py::test_named_positions_exist
+Texterstellung	1.5	Position 01.04.0010	test_bvbs.py::test_named_positions_exist
+Texterstellung	1.6	Abschnitte	n/a: inspection of the imported content in the user interface of the application
+Texterstellung	1.7	Kurztext und Langtext 02.01.040	n/a: no position 02.01.040 or 02.01.0040 in the sample (MISPRINTS)
+Texterstellung	1.8	Textergänzung des Bieters	test_bvbs.py::test_named_positions_exist
+Texterstellung	1.9	Maximale numerische OZ	test_bvbs.py::test_named_positions_exist
+Texterstellung	1.10	Sonderzeichen 01.03.0010	test_bvbs.py::test_named_positions_exist
+Texterstellung	1.11	Sonderzeichen 01.03.0020	test_bvbs.py::test_named_positions_exist
+Texterstellung	2.1	Erstellen der GAEB-Dateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.2	Vorbemerkung	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.3	Hinweistexte	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.4	Position 01.02.0030	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.5	Position 01.04.0010	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.6	Abschnitte	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.7	Kurztext und Langtext	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.8	Textergänzung des Bieters	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.9	Maximale numerische OZ	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.10	Sonderzeichen 01.03.0010	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.11	Sonderzeichen 01.03.0020	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.12	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
+Texterstellung	2.13	Programm- und Versionsname	n/a: program and version names are written by the certified application

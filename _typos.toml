@@ -4,6 +4,13 @@ extend-exclude = ["*.lock", "target/", ".venv/", "crates/bimrails-gaeb/src/trans
 
 [default.extend-words]
 gaeb = "gaeb"
+# German words quoted from the BVBS Prüfkriterien (verification/test_bvbs.py, bvbs.tsv).
+als = "als"
+ende = "ende"
+ist = "ist"
+programm = "programm"
+titel = "titel"
+titels = "titels"
 
 [default.extend-identifiers]
 # Official GAEB XML spelling
