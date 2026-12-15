@@ -6,7 +6,7 @@ use crate::{
     Profile,
     rules::structure::{Contract, Observation, PHASES, Scope, Structure},
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn reference(node: Node<'_, '_>, target: Option<Node<'_, '_>>) -> Observation {
     let before = target.filter(|n| n.range().start < node.range().start);
@@ -73,6 +73,45 @@ fn surcharge(node: Node<'_, '_>) -> (usize, Observation) {
         has_list: child(node, "MarkupSubQty").is_some(),
     };
     (node.range().start, facts)
+}
+
+fn lot_links(bill: Node<'_, '_>, ns: &str, layout: &mut Structure) {
+    let wages = bill
+        .parent_element()
+        .and_then(|award| child(award, "WgChange"));
+    if child(bill, "LotGrp").is_none() && wages.is_none() {
+        return;
+    }
+    let lots = super::award::has_lots(bill)
+        .then(|| child(bill, "BoQBody"))
+        .flatten();
+    let ids: HashSet<_> = lots
+        .into_iter()
+        .flat_map(|b| b.children())
+        .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
+        .filter_map(|n| n.attribute("ID").map(super::award::token))
+        .collect();
+    let groups = bill.children().filter(|n| n.has_tag_name((ns, "LotGrp")));
+    for scope in groups.chain(wages) {
+        if ids.is_empty() && scope.has_tag_name((ns, "LotGrp")) {
+            layout
+                .observations
+                .push((scope.range().start, Observation::LotGroupWithoutLots));
+        }
+        for link in scope
+            .children()
+            .filter(|n| n.has_tag_name((ns, "RefLotNo")))
+        {
+            if !link
+                .attribute("IDRef")
+                .is_some_and(|id| ids.contains(super::award::token(id)))
+            {
+                layout
+                    .observations
+                    .push((link.range().start, Observation::InvalidLotReference));
+            }
+        }
+    }
 }
 
 fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> {
@@ -147,6 +186,7 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
                 .push((node.range().start, reference(node, target)));
         }
     }
+    lot_links(bill, ns, &mut layout);
     layout.complete()
 }
 

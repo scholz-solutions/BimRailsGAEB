@@ -22,6 +22,14 @@ pub(super) fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 
     child(parent, name).ok_or_else(|| error(parent, "gaeb.missing", &format!("missing {name}")))
 }
 
+pub(super) fn has_lots(bill: Node<'_, '_>) -> bool {
+    child(bill, "BoQInfo")
+        .and_then(|n| child(n, "BoQBkdn"))
+        .and_then(|level| text(level, "Type"))
+        .as_deref()
+        == Some("Lot")
+}
+
 pub(super) fn level(node: Node<'_, '_>) -> Option<Level> {
     Some(Level {
         part: match text(node, "Type")?.as_str() {

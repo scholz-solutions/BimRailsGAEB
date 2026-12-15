@@ -59,11 +59,7 @@ pub(in crate::translator) fn observe(
     ns: &str,
     observations: &mut Vec<(usize, Observation)>,
 ) {
-    let lot = child(bill, "BoQInfo")
-        .and_then(|n| child(n, "BoQBkdn"))
-        .and_then(|level| super::text(level, "Type"))
-        .as_deref()
-        == Some("Lot");
+    let lot = super::has_lots(bill);
     let mut pending = vec![(bill, false)];
     while let Some((section, ordinary)) = pending.pop() {
         let header = child(section, "BoQInfo").unwrap_or(section);

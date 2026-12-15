@@ -110,6 +110,26 @@ def components(bill, ns, phase):
         yield info, "boq.components"
 
 
+# GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBody 1 and LotGrp 1.
+def lots(bill, ns):
+    ids = set()
+    if bill.findtext(f"{ns}BoQInfo/{ns}BoQBkdn/{ns}Type") == "Lot":
+        ids = {
+            n.get("ID").strip()
+            for n in bill.findall(f"{ns}BoQBody/{ns}BoQCtgy")
+            if n.get("ID")
+        }
+    for group in bill.findall(ns + "LotGrp"):
+        if not ids:
+            yield "oz.lot-group"
+        for link in group.findall(ns + "RefLotNo"):
+            if link.get("IDRef", "").strip() not in ids:
+                yield "ref.lot"
+    for link in bill.getparent().findall(f"{ns}WgChange/{ns}RefLotNo"):
+        if link.get("IDRef", "").strip() not in ids:
+            yield "ref.lot"
+
+
 def codes(tree, version, phase):
     for bill in tree.findall("{*}Award/{*}BoQ"):
         ns = f"{{{ET.QName(bill).namespace}}}"
@@ -129,6 +149,7 @@ def codes(tree, version, phase):
         if by_node:
             for node in bill.iter():
                 yield from by_node.get(node, ())
+        yield from lots(bill, ns)
 
 
 # GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1. MastMaintAgree allows both details.

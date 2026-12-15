@@ -23,6 +23,8 @@ pub(crate) enum Contract {
 pub(crate) enum Observation {
     Discount(bool),
     CategoryTax,
+    LotGroupWithoutLots,
+    InvalidLotReference,
     Level {
         actual: usize,
         limit: usize,
@@ -78,6 +80,22 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: &["3.1"],
         phases: super::ORDINARY_BILLS,
         violated: |v| matches!(v, Observation::CategoryTax),
+    },
+    Rule {
+        code: "oz.lot-group",
+        source: "GAEB 3.1 §§2.8.2.5, 5.4, 3.2 §§4.6.8, 11.2.4, 3.3 §§4.6.9, 11.2.3, 3.4 §§4.6.9, 12.2.3 BoQBody 1",
+        message: "a lot group requires a bill with lots",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::LotGroupWithoutLots),
+    },
+    Rule {
+        code: "ref.lot",
+        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 LotGrp 1 and tgRefBoQCtgy",
+        message: "RefLotNo must identify a lot at the top level of the bill",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::InvalidLotReference),
     },
     Rule {
         code: "boq.components",

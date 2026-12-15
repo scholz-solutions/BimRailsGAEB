@@ -36,6 +36,7 @@ import fuzz
 import handles
 import invoices
 import lexical
+import lot_edits
 import lump
 import markup
 import measurements
@@ -106,6 +107,7 @@ OPERATIONS = {
         renumber,
         tree_edits,
         moving,
+        lot_edits,
         sequences,
         fuzz,
         handles,
@@ -428,6 +430,7 @@ def run(root):
     tree_edits.run(root, rows, verdicts)
     relations.references(root)
     moving.run(root, rows, verdicts)
+    lot_edits.run(root, verdicts)
     sequences.run(root, verdicts)
     fuzz.run(root, rows, verdicts)
     (root / "corpus.sha256").write_text(fingerprint(root), encoding="ascii")
