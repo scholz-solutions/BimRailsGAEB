@@ -89,15 +89,21 @@ def rounding_cases(samples, root):
         yield xsd, target, version, phase, family, "rounding"
 
 
+class DisplayDecimal(Decimal):
+    def __format__(self, _spec):
+        return super().__format__(".2f")
+
+
 def check_rates():
     for row in rates():
         qty, price, rate, before, discount, after = map(Decimal, row)
-        result = gaeb.line_amounts(qty, price, rate)
-        assert (result.before_discount, result.discount, result.after_discount) == (
-            before,
-            discount,
-            after,
-        ), row
+        for number in (Decimal, DisplayDecimal):
+            result = gaeb.line_amounts(number(qty), number(price), number(rate))
+            assert (result.before_discount, result.discount, result.after_discount) == (
+                before,
+                discount,
+                after,
+            ), row
 
 
 def variants(cases, root):

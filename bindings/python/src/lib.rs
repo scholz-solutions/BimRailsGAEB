@@ -37,7 +37,17 @@ struct Field {
     name: &'static str,
     offset: usize,
     lexical: String,
-    value: Py<PyAny>,
+}
+
+#[pymethods]
+impl Field {
+    // Decimal construction requires the GIL. Do it only for the requested field.
+    #[getter]
+    fn value(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        py.import("decimal")?
+            .call_method1("Decimal", (self.lexical.as_str(),))
+            .map(Bound::unbind)
+    }
 }
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
@@ -869,21 +879,18 @@ impl Document {
     }
 
     #[getter]
-    fn decimals(&self, py: Python<'_>) -> PyResult<Vec<Field>> {
-        let decimal = py.import("decimal")?.getattr("Decimal")?;
-        self.0
-            .decimals()
-            .iter()
-            .map(|field| {
-                let lexical = field.number.lexical();
-                Ok(Field {
+    fn decimals(&self, py: Python<'_>) -> Vec<Field> {
+        py.detach(|| {
+            self.0
+                .decimals()
+                .iter()
+                .map(|field| Field {
                     name: field.name,
                     offset: field.offset,
-                    lexical: lexical.into(),
-                    value: decimal.call1((lexical,))?.unbind(),
+                    lexical: field.number.lexical().to_owned(),
                 })
-            })
-            .collect()
+                .collect()
+        })
     }
 }
 impl Document {

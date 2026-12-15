@@ -53,10 +53,11 @@ def check(rows):
         progress(lambda: gaeb.Document(data))
         progress(lambda: schema.validate(doc))
         progress(doc.check_rules)
+        progress(lambda: doc.decimals)
         progress(lambda: doc.convert("3.4"))
         progress(lambda: doc.derive("84", "2026-11-17", "AVA 1.0"))
         progress(lambda: doc.differences(changed))
         progress(lambda: doc.compare_bids([bid]))
     finally:
         sys.setswitchinterval(interval)
-    print("Python thread progressed within all seven document operations")
+    print("Python thread progressed within all eight document operations")

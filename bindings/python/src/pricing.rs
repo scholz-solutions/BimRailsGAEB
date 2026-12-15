@@ -22,7 +22,8 @@ pub(super) fn from_decimal(
     if !obj.is_instance(class)? {
         return Err(PyTypeError::new_err("expected decimal.Decimal"));
     }
-    let text: String = obj.call_method1("__format__", ("f",))?.extract()?;
+    // A subclass can round for display in its own __format__.
+    let text: String = class.call_method1("__format__", (obj, "f"))?.extract()?;
     gaeb::Decimal::parse(&text).ok_or_else(|| PyValueError::new_err("expected a finite decimal"))
 }
 
@@ -33,7 +34,6 @@ fn per_item<T>(
     let Some(values) = values else {
         return Ok(BTreeMap::new());
     };
-    // A Decimal subclass can modify its source containers during __format__.
     values
         .copy()?
         .into_iter()
