@@ -377,6 +377,14 @@ fn check_business(
     Ok(())
 }
 
+fn requirement_tag(code: &str) -> &'static str {
+    match code {
+        "award.maintenance" => "<MaintInfo",
+        "award.framework" => "<MastAgrInfo",
+        _ => r#"<Item ID="req""#,
+    }
+}
+
 fn check_rule_locations(
     doc: &Document,
     kind: &str,
@@ -388,6 +396,7 @@ fn check_rule_locations(
         || kind.starts_with("position-")
         || kind.starts_with("req-")
         || kind.starts_with("markup-")
+        || kind.starts_with("takeoff-")
         || kind.starts_with("text-"))
         && !issues.is_empty()
     {
@@ -395,6 +404,13 @@ fn check_rule_locations(
         for issue in issues {
             let tag = if kind == "wrong-discount" {
                 "<TotAfterDisc>"
+            } else if kind.starts_with("takeoff-") {
+                match kind {
+                    "takeoff-bvbs" => "<BVBS:Explanation>Äusnahme",
+                    "takeoff-method" => "<BoQInfo>",
+                    "takeoff-address" | "takeoff-duplicate" => "<QTakeoff ",
+                    _ => "<q:Explanation ",
+                }
             } else if kind.starts_with("text-") {
                 match issue.code {
                     "text.outline" | "text.short" => "<OutlTxt>",
@@ -409,13 +425,18 @@ fn check_rule_locations(
             } else if kind.starts_with("markup-") {
                 r#"<MarkupItem ID="surcharge""#
             } else if kind.starts_with("req-") {
-                r#"<Item ID="req""#
+                requirement_tag(issue.code)
             } else if kind.starts_with("position-") {
                 r#"<Item ID="ozTest""#
             } else {
                 "<BoQInfo>"
             };
-            let (prefix, _) = xml.split_once(tag).ok_or("missing rule tag")?;
+            let (prefix, _) = if issue.code == "measurement.duplicate" {
+                xml.rsplit_once(tag)
+            } else {
+                xml.split_once(tag)
+            }
+            .ok_or("missing rule tag")?;
             let expected = (
                 prefix.split('\n').count(),
                 prefix

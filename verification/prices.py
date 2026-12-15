@@ -15,6 +15,7 @@ import numbering
 import refcodes
 import requirements
 import surcharges
+import takeoff_rules
 from lxml import etree as ET
 from profiles import entries
 
@@ -29,6 +30,7 @@ EXPECTATIONS = {
     **numbering.CASES,
     **requirements.EXPECTED,
     **surcharges.EXPECTED,
+    **takeoff_rules.EXPECTED,
     "components-legacy": [],
     "components": ["item.price-components"],
     "not-offered": ["item.not-offered"],
@@ -220,6 +222,7 @@ def rule_codes(doc, version, phase, family, kind, financial):
     if family == "Award":
         yield from financial
     yield from descriptions.additional(doc, version, phase, family, kind)
+    yield from takeoff_rules.additional(doc, family, kind)
 
 
 def verify_recalculated(oracle, published):
@@ -354,9 +357,11 @@ def locations(doc, kind, issues):
             len(prefix.rsplit("\n", 1)[-1]) + 1,
         )
     if kind in requirements.EXPECTED and issues:
-        prefix, _ = doc.to_bytes().split(b'<Item ID="req"', 1)
-        position = (prefix.count(b"\n") + 1, 1)
-        assert all((e.line, e.column) == position for e in issues)
+        xml = doc.to_bytes().decode("utf-8")
+        assert all(
+            (e.line, e.column) == requirements.location(xml, e.code) for e in issues
+        )
+    takeoff_rules.locations(doc, kind, issues)
     if kind in descriptions.EXPECTED:
         for issue in issues:
             assert (issue.line, issue.column) == descriptions.location(

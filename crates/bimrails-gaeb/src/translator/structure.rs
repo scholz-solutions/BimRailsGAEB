@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     Profile,
-    rules::structure::{Observation, PHASES, Scope, Structure},
+    rules::structure::{Contract, Observation, PHASES, Scope, Structure},
 };
 use std::collections::HashMap;
 
@@ -150,13 +150,40 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
     layout.complete()
 }
 
+fn contract_details(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
+    let contract = match text(info, "SpecialType").as_deref() {
+        Some("Maint") => Contract::Maintenance,
+        Some("MastAgree") => Contract::Framework,
+        Some("MastMaintAgree") => Contract::Combined,
+        _ => return,
+    };
+    for node in info
+        .children()
+        .filter(|n| n.tag_name().namespace() == info.tag_name().namespace())
+    {
+        let detail = match node.tag_name().name() {
+            "MaintInfo" => Observation::Maintenance(contract),
+            "MastAgrInfo" => Observation::Framework(contract),
+            _ => continue,
+        };
+        out.push((node.range().start, detail));
+    }
+}
+
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
     let ns = profile.namespace;
+    let mut out = vec![];
+    for info in root
+        .children()
+        .filter(|n| n.has_tag_name((ns, "Award")))
+        .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "AwardInfo"))))
+    {
+        contract_details(info, &mut out);
+    }
     let bills = root
         .children()
         .filter(|n| n.has_tag_name((ns, "Award")))
         .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))));
-    let mut out = vec![];
     for bill in bills {
         // The general 3.1 Award schema permits markup types even in X84.
         if profile.phase == "84" && profile.version == "3.1" {

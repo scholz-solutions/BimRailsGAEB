@@ -1,0 +1,92 @@
+use super::{Rule, SINCE_32};
+use std::collections::HashSet;
+
+#[derive(Debug)]
+pub(crate) enum Observation {
+    MissingMethod,
+    InvalidAddress,
+    Duplicate,
+    Explanation {
+        mismatch: bool,
+        long: bool,
+        comment: bool,
+    },
+}
+
+const PHASES: &[&str] = &[
+    "31", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "89B",
+];
+const WITH_EXTENSION: &[&str] = &[
+    "31", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89",
+];
+const REB: &str = "GAEB 3.2–3.4 §7.2.2, REB-VB 23.003 (2009) §§2.2.5, 4.2 p. 32";
+const EXTENSION: &str = "BVBS X31 (25.10.2018) §1, GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6";
+
+pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "measurement.method",
+        source: "GAEB 3.2–3.4 §§7.2.1–2",
+        message: "takeoff rows require a procedure in QtyDetermInfo",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::MissingMethod),
+    },
+    Rule {
+        code: "measurement.address",
+        source: REB,
+        message: "invalid REB address in columns 70–75",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::InvalidAddress),
+    },
+    Rule {
+        code: "measurement.duplicate",
+        source: REB,
+        message: "the REB sheet and line address must be unique",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Duplicate),
+    },
+    Rule {
+        code: "measurement.explanation",
+        source: EXTENSION,
+        message: "the first nine characters must match REB columns 14–22",
+        versions: SINCE_32,
+        phases: WITH_EXTENSION,
+        violated: |v| matches!(v, Observation::Explanation { mismatch: true, .. }),
+    },
+    Rule {
+        code: "measurement.length",
+        source: EXTENSION,
+        message: "BVBS:Explanation exceeds 56 characters",
+        versions: SINCE_32,
+        phases: WITH_EXTENSION,
+        violated: |v| matches!(v, Observation::Explanation { long: true, .. }),
+    },
+    Rule {
+        code: "measurement.comment",
+        source: "GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6 rule 3",
+        message: "a comment row cannot carry BVBS:Explanation",
+        versions: &["3.3", "3.4"],
+        phases: WITH_EXTENSION,
+        violated: |v| matches!(v, Observation::Explanation { comment: true, .. }),
+    },
+];
+
+pub(crate) fn address(row: &str, seen: &mut HashSet<String>) -> Option<Observation> {
+    let field: String = row.chars().skip(69).take(6).collect();
+    match crate::measurement::address(&field) {
+        None => Some(Observation::InvalidAddress),
+        Some(key) => (!seen.insert(key)).then_some(Observation::Duplicate),
+    }
+}
+
+pub(crate) fn explanation(row: &str, text: &str) -> Observation {
+    let comment = row.chars().nth(12) == Some('*');
+    let expected = text.chars().chain(std::iter::repeat(' ')).take(9);
+    Observation::Explanation {
+        mismatch: !comment && !row.chars().skip(13).take(9).eq(expected),
+        long: text.chars().nth(56).is_some(),
+        comment,
+    }
+}

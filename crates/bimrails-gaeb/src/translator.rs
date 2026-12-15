@@ -30,6 +30,7 @@ struct Projection {
     invoice: Vec<(usize, crate::rules::invoice::Observation)>,
     order: Vec<(usize, crate::rules::order::Observation)>,
     structure: Vec<(usize, crate::rules::structure::Observation)>,
+    takeoffs: Vec<(usize, crate::rules::takeoff::Observation)>,
     texts: Vec<(usize, crate::rules::text::Observation)>,
     masks: Vec<crate::rules::numbering::Mask>,
 }
@@ -53,6 +54,7 @@ impl Projection {
             invoice: invoice::observe(root, profile),
             order: order::observe(root, profile),
             structure: structure::observe(root, profile),
+            takeoffs: measurements::observe(root, profile),
             texts: text::observe(root, profile),
             masks: award::masks(root, profile.namespace),
         }
@@ -446,17 +448,17 @@ impl Document {
                 .map(|i| (i.offset, &i.facts.content)),
             &mut report,
         );
+        let masks = &self.content.masks;
         crate::rules::check(
             profile,
             crate::rules::numbering::MASK_RULES,
-            self.content.masks.iter().map(|m| (m.offset, m)),
+            masks.iter().map(|m| (m.offset, m)),
             &mut report,
         );
         crate::rules::check(
             profile,
             crate::rules::numbering::CATEGORY_RULES,
-            self.content
-                .masks
+            masks
                 .iter()
                 .flat_map(|m| &m.categories)
                 .map(|c| (c.offset, c)),
@@ -465,8 +467,7 @@ impl Document {
         crate::rules::check(
             profile,
             crate::rules::numbering::POSITION_RULES,
-            self.content
-                .masks
+            masks
                 .iter()
                 .flat_map(|m| &m.positions)
                 .map(|p| (p.offset, p)),
@@ -500,6 +501,12 @@ impl Document {
             profile,
             crate::rules::text::RULES,
             located(&self.content.texts),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::takeoff::RULES,
+            located(&self.content.takeoffs),
             report,
         );
         Ok(errors)

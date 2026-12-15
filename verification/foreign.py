@@ -29,6 +29,7 @@ def foreign(files):
         **dict.fromkeys(
             ["28", "66", "67", "68", "71", "72", "76", "77", "82", "83"], "3.2"
         ),
+        "bvbs-explanation": "3.2",
         **dict.fromkeys(["47", "48", "49", "52", "53", "57", "58", "62", "63"], "3.3"),
         # Both carport/MultiModel.xml manifests specify formatVersion="3.1".
         "billie-carport": "3.1",

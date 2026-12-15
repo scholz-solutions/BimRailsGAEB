@@ -7,8 +7,64 @@ use super::{
 use crate::{
     Decimal, Measurement,
     measurement::{self, Edition, Source},
-    rules::numbering::Sequence,
+    rules::{
+        numbering::Sequence,
+        takeoff::{self, Observation},
+    },
 };
+
+pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize, Observation)> {
+    let mut facts = vec![];
+    let ns = profile.namespace;
+    let Some(group) = child(root, profile.family) else {
+        return facts;
+    };
+    let Some(boq) = child(group, "BoQ") else {
+        return facts;
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut rows = super::items(boq, ns)
+        .filter_map(|item| child(item, "QtyDeterm"))
+        .filter(|qty| {
+            qty.ancestors()
+                .filter(Node::is_element)
+                .all(|n| n.tag_name().namespace() == Some(ns))
+        })
+        .flat_map(|qty| qty.children())
+        .filter(|n| n.has_tag_name((ns, "QDetermItem")))
+        .peekable();
+    if rows.peek().is_none() {
+        return facts;
+    }
+    let header = child(boq, "BoQInfo").unwrap_or(group);
+    if child(header, "QtyDetermInfo")
+        .and_then(|n| child(n, "MethodDescription"))
+        .is_none()
+    {
+        facts.push((header.range().start, Observation::MissingMethod));
+    }
+    for line in rows {
+        let Some(takeoff) = child(line, "QTakeoff") else {
+            continue;
+        };
+        let Some(row) = takeoff.attribute("Row") else {
+            continue;
+        };
+        if let Some(issue) = takeoff::address(row, &mut seen) {
+            facts.push((takeoff.range().start, issue));
+        }
+        // BVBS Muster Lange Erlaeuterung und Kriterien.x31 declares xmlns:BVBS="BVBS".
+        for detail in line
+            .children()
+            .filter(|n| n.has_tag_name(("BVBS", "Explanation")))
+        {
+            if let Some(value) = super::scalar(detail) {
+                facts.push((detail.range().start, takeoff::explanation(row, &value)));
+            }
+        }
+    }
+    facts
+}
 
 fn item(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<Source, Diagnostic> {
     let id = node

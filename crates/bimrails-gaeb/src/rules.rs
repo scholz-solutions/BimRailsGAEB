@@ -5,6 +5,7 @@ pub(super) mod invoice;
 pub(super) mod numbering;
 pub(super) mod order;
 pub(super) mod structure;
+pub(super) mod takeoff;
 pub(super) mod text;
 use crate::{Decimal, Profile};
 use bigdecimal::BigDecimal;

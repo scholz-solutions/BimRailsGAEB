@@ -9,6 +9,16 @@ pub(crate) const PHASES: &[&str] = &[
     "52", "80", "81", "82", "83", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
 
+const CONTRACT_TYPE: &str =
+    "GAEB 3.1 §2.8.1.1 AwardInfo/SpecialType, 3.2–3.4 §4.6.1 and tgSpecialType";
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Contract {
+    Maintenance,
+    Framework,
+    Combined,
+}
+
 #[derive(Debug)]
 pub(crate) enum Observation {
     Discount(bool),
@@ -22,6 +32,8 @@ pub(crate) enum Observation {
         labels: usize,
         requested: bool,
     },
+    Maintenance(Contract),
+    Framework(Contract),
     Unpaired,
     MissingVariant,
     Repetition {
@@ -171,6 +183,22 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: ALL,
         phases: PHASES,
         violated: |v| matches!(v, Observation::Markup { is_item: false }),
+    },
+    Rule {
+        code: "award.maintenance",
+        source: CONTRACT_TYPE,
+        message: "MaintInfo requires a maintenance contract",
+        versions: ALL,
+        phases: super::AWARD_PHASES,
+        violated: |v| matches!(v, Observation::Maintenance(Contract::Framework)),
+    },
+    Rule {
+        code: "award.framework",
+        source: CONTRACT_TYPE,
+        message: "MastAgrInfo requires a framework agreement",
+        versions: ALL,
+        phases: super::AWARD_PHASES,
+        violated: |v| matches!(v, Observation::Framework(Contract::Maintenance)),
     },
 ];
 

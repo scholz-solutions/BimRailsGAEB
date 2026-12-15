@@ -55,6 +55,7 @@ import requirements
 import scaling
 import sequences
 import surcharges
+import takeoff_rules
 import tender
 import threads
 import time_bid
@@ -149,6 +150,7 @@ def oracle(root, cases):
             kind != "foreign"
             and (
                 kind in allocations.EXPECTED
+                or kind in takeoff_rules.VALID
                 or kind in requirements.VALID
                 or kind in surcharges.EXPECTED
                 or kind in numbering.CASES
@@ -369,6 +371,7 @@ def prepare(root):
     cases = sorted(
         [
             *cases,
+            *takeoff_rules.variants(cases, root),
             *allocations.variants(cases, root),
             *costs.variants(cases, root),
             *requirements.variants(cases, root),

@@ -1,4 +1,6 @@
-"""Item 1–10. GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3."""
+"""AwardInfo and Item 1–10. GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3."""
+
+from copy import deepcopy
 
 from lxml import etree as ET
 
@@ -7,7 +9,20 @@ QTY, UNIT = "<Qty>1.000</Qty>", "<QU>m</QU>"
 FULL = QTY + UNIT + TEXT
 LEAD = "<SumDescr>Yes</SumDescr>"
 PART = f"<SubDescr><SubDNo>1</SubDNo>{TEXT}</SubDescr>"
+# GAEB 3.1 §2.8.1.1 and 3.2–3.4 §4.6.1, SpecialType enumerations.
+CONTRACTS = {
+    "req-maintenance": ("Maint", ("MaintInfo",), []),
+    "req-framework": ("MastAgree", ("MastAgrInfo",), []),
+    "req-combined": ("MastMaintAgree", ("MaintInfo", "MastAgrInfo"), []),
+    "req-wrong-framework": ("Maint", ("MaintInfo", "MastAgrInfo"), ["award.framework"]),
+    "req-wrong-maintenance": (
+        "MastAgree",
+        ("MaintInfo", "MastAgrInfo"),
+        ["award.maintenance"],
+    ),
+}
 EXPECTED = {
+    **{key: codes for key, (_, _, codes) in CONTRACTS.items()},
     "req-none": ["item.quantity", "item.unit", "item.description"],
     "req-quantity": ["item.quantity"],
     "req-unit": ["item.unit"],
@@ -68,7 +83,34 @@ def positions(phase):
         yield "req-without-number", "", f"<COStatus>{status}</COStatus>" + FULL
 
 
+def contracts(cases, root):
+    dense = {
+        xsd: path
+        for xsd, path, _, phase, _, kind in cases
+        if phase == "83" and kind == "branch" and path.stem.endswith("-branch-0")
+    }
+    parser = ET.XMLParser(no_network=True, resolve_entities=False)
+    for xsd, source, version, phase, family, kind in cases:
+        if phase != "83" or kind != "valid":
+            continue
+        sample = ET.parse(dense[xsd], parser).find("{*}Award/{*}AwardInfo")
+        ns = f"{{{ET.QName(sample).namespace}}}"
+        for name, (declared, details, _) in CONTRACTS.items():
+            doc = ET.parse(source, parser)
+            for part in doc.findall("{*}Award/{*}BoQ/{*}BoQInfo/{*}BoQBkdn/{*}Type"):
+                part.text = "Item"
+            info = ET.Element(ns + "AwardInfo")
+            ET.SubElement(info, ns + "SpecialType").text = declared
+            for tag in details:
+                info.append(deepcopy(sample.find(ns + tag)))
+            doc.find("{*}Award/{*}DP").addnext(info)
+            path = root / "generated" / f"{source.stem}-{name}.xml"
+            doc.write(path, encoding="utf-8")
+            yield xsd, path, version, phase, family, name
+
+
 def variants(cases, root):
+    yield from contracts(cases, root)
     for xsd, source, version, phase, family, kind in cases:
         if kind != "valid" or phase not in {"81", "83", "84", "85", "86"}:
             continue
@@ -89,6 +131,14 @@ def variants(cases, root):
             path = root / "generated" / f"{source.stem}-{name}.xml"
             path.write_bytes(data.replace(b"</Award>", boq.encode() + b"</Award>"))
             yield xsd, path, version, phase, family, name
+
+
+def location(xml, code):
+    tag = {"award.maintenance": "<MaintInfo", "award.framework": "<MastAgrInfo"}.get(
+        code, '<Item ID="req"'
+    )
+    prefix, _ = xml.split(tag, 1)
+    return prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1
 
 
 def missing(item, phase):

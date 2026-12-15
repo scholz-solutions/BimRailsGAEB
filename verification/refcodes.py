@@ -131,6 +131,16 @@ def codes(tree, version, phase):
                 yield from by_node.get(node, ())
 
 
+# GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1. MastMaintAgree allows both details.
+def agreements(tree):
+    for info in tree.findall("{*}Award/{*}AwardInfo"):
+        kind = info.findtext("{*}SpecialType")
+        if kind == "Maint" and info.find("{*}MastAgrInfo") is not None:
+            yield "award.framework"
+        if kind == "MastAgree" and info.find("{*}MaintInfo") is not None:
+            yield "award.maintenance"
+
+
 def additional(path, version, phase, family, kind):
     if (
         family != "Award"
@@ -140,4 +150,6 @@ def additional(path, version, phase, family, kind):
     ):
         return
     tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+    if not kind.startswith("req-"):
+        yield from agreements(tree)
     yield from codes(tree, version, phase)
