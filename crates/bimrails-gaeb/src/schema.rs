@@ -16,8 +16,18 @@ use std::{
 type Request = (Arc<[u8]>, mpsc::Sender<Vec<Diagnostic>>);
 
 /// A compiled, reusable XSD 1.0 schema. Validation never follows instance hints.
+///
+/// The compiled schema lives on a validator thread of the process that
+/// compiled it. A child created by `fork` inherits the schema but not that
+/// thread, so validating there reports `xsd.forked` instead of waiting
+/// forever; compile a new schema in the child. Starting the child's libxml2
+/// state from a copy taken mid-operation is unsafe, so the thread is not
+/// restarted automatically.
 #[derive(Clone, Debug)]
-pub struct Schema(mpsc::SyncSender<Request>);
+pub struct Schema {
+    requests: mpsc::SyncSender<Request>,
+    process: u32,
+}
 
 impl Schema {
     /// Compile a trusted local GAEB schema with its companion files.
@@ -26,6 +36,10 @@ impl Schema {
     /// Returns an error if loading the schema or starting the validator fails.
     pub fn compile(path: impl AsRef<Path>) -> std::io::Result<Self> {
         let path = path.as_ref().to_owned();
+        // Report a missing or unreadable file as such; libxml2 only reports
+        // a failed parse and prints the cause to standard error.
+        drop(std::fs::File::open(&path)?);
+        let process = std::process::id();
         let (ready, result) = mpsc::channel();
         // libxml2's validation context is mutable and !Send. Keep it on its
         // owning thread even when callers share a compiled schema across threads.
@@ -42,7 +56,10 @@ impl Schema {
                     }
                 };
                 let (send, receive) = mpsc::sync_channel(0);
-                let _ = ready.send(Ok(Self(send)));
+                let _ = ready.send(Ok(Self {
+                    requests: send,
+                    process,
+                }));
                 for (bytes, reply) in receive {
                     let mut issues = validate(&mut context, &bytes);
                     if !issues.is_empty() {
@@ -61,6 +78,23 @@ impl Schema {
     pub fn validate(&self, document: &Document) -> Vec<Diagnostic> {
         crate::SchemaValidator::validate(self, document)
     }
+
+    /// Confirm that the validator thread belongs to the current process.
+    ///
+    /// # Errors
+    /// Returns `xsd.forked`, without a location, in a child process created
+    /// by `fork` after the schema was compiled.
+    pub fn available(&self) -> Result<(), crate::Error> {
+        if self.process == std::process::id() {
+            Ok(())
+        } else {
+            Err(Diagnostic::unlocated(
+                "xsd.forked",
+                "schema compiled before fork; compile a new schema in this process",
+            )
+            .into())
+        }
+    }
 }
 
 impl crate::SchemaValidator for Schema {
@@ -68,8 +102,11 @@ impl crate::SchemaValidator for Schema {
         let Some(bytes) = document.validation_source() else {
             return document.diagnostics().to_vec();
         };
+        if let Err(error) = self.available() {
+            return vec![error.diagnostic];
+        }
         let (send, receive) = mpsc::channel();
-        let _ = self.0.send((bytes, send));
+        let _ = self.requests.send((bytes, send));
         receive
             .recv()
             .unwrap_or_else(|_| vec![failure("validator unavailable")])
