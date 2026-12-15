@@ -14,6 +14,7 @@ PAIRS = {"93": "94", "96": "97"}
 CASES = {
     "order-keyed": (),
     "order-number": ("order.reference",),
+    "order-unreferenced": ("order.reference",),
     "order-oz": ("order.customer",),
     "order-omit": ("order.customer",),
     "order-both": ("order.reference", "order.customer"),
@@ -62,9 +63,12 @@ def add_numbers(order, version, phase):
 
 def mutate(tree, phase, kind):
     order = tree.find("{*}Order")
-    if kind in ("order-number", "order-both"):
-        key = "InquiryNo" if phase == "94" else "PartNo"
-        order.find("{*}OrderInfo/{*}" + key).text = "A-126"
+    key = "InquiryNo" if phase in ("93", "94") else "PartNo"
+    origin = order.find("{*}OrderInfo/{*}" + key)
+    if kind == "order-unreferenced":
+        origin.getparent().remove(origin)
+    elif kind in ("order-number", "order-both"):
+        origin.text = "A-126"
     first, second = order.findall("{*}OrderItem/{*}RefItems")
     if kind in ("order-oz", "order-both"):
         first[1].text = "1.20"
@@ -88,7 +92,8 @@ def variants(samples, root):
         release = "2007-06" if version == "3.1" else xsd.stem.split("_")[-1]
         base = keyed(sources[phase], version, phase, release)
         ns = ET.QName(base.getroot()).namespace
-        for kind in CASES if phase in PAIRS.values() else ("order-keyed",):
+        origins = ("order-keyed", "order-unreferenced")
+        for kind in CASES if phase in PAIRS.values() else origins:
             tree = deepcopy(base)
             mutate(tree, phase, kind)
             target = root / "generated" / f"{kind}-{version}-{phase}.xml"
@@ -110,6 +115,23 @@ def references(root, rows):
             other = "97" if reply == "94" else "94"
             print(native[origin], native[other], "error", sep="\t", file=out)
             for v in ("3.1", "3.2", "3.3", "3.4"):
+                # tgOrderInfo calls these the numbers "aus D93" / "aus D96".
+                # For a paired reply the same optional customer key identifies both sides.
+                blank = cases[v, origin, "order-unreferenced"]
+                print(
+                    blank,
+                    cases[v, reply, "order-keyed"],
+                    "order.reference",
+                    sep="\t",
+                    file=out,
+                )
+                print(
+                    blank,
+                    cases[v, reply, "order-unreferenced"],
+                    "-",
+                    sep="\t",
+                    file=out,
+                )
                 source = cases[v, origin, "order-keyed"]
                 for kind, expected in CASES.items():
                     print(

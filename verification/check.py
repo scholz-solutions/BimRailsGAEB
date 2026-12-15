@@ -22,6 +22,7 @@ import lump
 import markup
 import moving
 import numbering
+import order_reply
 import orders
 import preparation
 import prices
@@ -216,6 +217,7 @@ def check_python(rows, root):
     prices.check_rates()
     bids.check(root)
     orders.check(root)
+    order_reply.check(root)
     reconcile.check(root)
     differences.check(root)
     conversion.check(root)
@@ -282,6 +284,7 @@ def run(root):
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
+    order_reply.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     components.run(root, rows, verdicts)

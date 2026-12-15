@@ -1,3 +1,4 @@
+pub(crate) mod reply;
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug)]
@@ -25,11 +26,12 @@ const CUSTOMER: &str =
 
 impl Order {
     fn compare(&self, response: &Self, issues: &mut Vec<Mismatch>) {
-        if let (Some((a, _)), Some((b, offset))) = (&self.reference, &response.reference)
-            && a != b
+        // An optional customer key must agree on both sides of a matched pair.
+        if self.reference.as_ref().map(|(value, _)| value)
+            != response.reference.as_ref().map(|(value, _)| value)
         {
             issues.push(Mismatch {
-                offset: *offset,
+                offset: response.reference.as_ref().map_or(response.offset, |r| r.1),
                 code: "order.reference",
                 message: REFERENCE,
             });

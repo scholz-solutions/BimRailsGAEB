@@ -1,10 +1,11 @@
 mod bid;
+mod supplier;
 use super::{
     parse, scalar,
     shapes::{Edition, Shape},
 };
 use crate::{
-    BidData, Diagnostic, Document, IssueData,
+    BidData, Diagnostic, Document, IssueData, OrderReply,
     transition::{self, Transition},
 };
 use quick_xml::escape::escape;
@@ -50,12 +51,12 @@ fn calendar(value: &str) -> bool {
 }
 
 impl Document {
-    /// Derive an invitation or a bid with outstanding bidder inputs.
+    /// Derive a follow-up document and report outstanding inputs.
     ///
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
     pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
-        self.transfer(phase, data, &BidData::default())
+        self.transfer(phase, data, &BidData::default(), &OrderReply::default())
     }
 
     /// Derive an X84 from this X83, retaining the invitation's award key.
@@ -67,7 +68,26 @@ impl Document {
         data: &IssueData<'_>,
         bid: &BidData,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer("84", data, bid)
+        self.transfer("84", data, bid, &OrderReply::default())
+    }
+
+    /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
+    ///
+    /// # Errors
+    /// Rejects unknown item IDs, conflicting terms and invalid headers or prices.
+    pub fn prepare_order_reply(
+        &self,
+        data: &IssueData<'_>,
+        reply: &OrderReply,
+    ) -> Result<Derivation, Diagnostic> {
+        let (target, _) = transition::supplier(self.identified()?.phase).ok_or_else(|| {
+            self.at(
+                0,
+                "phase.transition",
+                "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+            )
+        })?;
+        self.transfer(target, data, &BidData::default(), reply)
     }
 
     fn transfer(
@@ -75,6 +95,7 @@ impl Document {
         phase: &str,
         data: &IssueData<'_>,
         bid: &BidData,
+        order: &OrderReply,
     ) -> Result<Derivation, Diagnostic> {
         let profile = self.identified()?;
         let route = transition::find(profile.phase, phase).ok_or_else(|| {
@@ -108,12 +129,15 @@ impl Document {
             target,
             route,
             bid: None,
+            order: None,
             data,
             open: Vec::new(),
             xml: String::with_capacity(self.as_bytes().len()),
         };
-        if matches!(route.strategy, transition::Strategy::Bid) {
-            writer.prepare(bid)?;
+        match route.strategy {
+            transition::Strategy::Bid => writer.prepare(bid)?,
+            transition::Strategy::Supplier(exchange) => writer.supply(root, exchange, order)?,
+            transition::Strategy::Invitation { .. } => {}
         }
         writer.write(root)?;
         let document = Self::read(writer.xml.as_bytes());
@@ -131,6 +155,7 @@ struct Writer<'a> {
     route: &'a Transition,
     data: &'a IssueData<'a>,
     bid: Option<bid::Response<'a>>,
+    order: Option<crate::order::reply::Reply<'a>>,
     open: Vec<Diagnostic>,
     xml: String,
 }
@@ -138,6 +163,7 @@ struct Writer<'a> {
 enum Step<'a> {
     Start(Node<'a, 'a>, Shape),
     End(&'a str),
+    Field(&'static str, String),
     Totals(Node<'a, 'a>),
 }
 
@@ -270,7 +296,7 @@ impl Writer<'_> {
             }
             if let Some(kind) = shape.child(tag) {
                 retained.push(tag);
-                if name != "Award" || tag != "DP" {
+                if !matches!(name, "Award" | "Order") || tag != "DP" {
                     stack.push(Step::Start(child, kind));
                 }
             }
@@ -308,6 +334,13 @@ impl Writer<'_> {
         stack.push(Step::End(name));
         match name {
             "GAEBInfo" => self.header(node)?,
+            "Order" if self.order.is_some() => {
+                self.order_header(node, shape);
+                self.contents(node, shape, stack);
+            }
+            "OrderInfo" | "OrderItem" if self.order.is_some() => {
+                self.order_fields(node, shape, stack);
+            }
             "Item" | "MarkupItem" if self.bid.is_some() => self.bid_line(node)?,
             "AwardInfo" if self.bid.is_some() => self.contents(node, shape, stack),
             "Award" => {
@@ -334,6 +367,7 @@ impl Writer<'_> {
         let mut stack = vec![Step::Start(root, self.target.root)];
         while let Some(step) = stack.pop() {
             match step {
+                Step::Field(name, value) => self.field(name, &value),
                 Step::Start(n, shape) => self.start(n, shape, &mut stack)?,
                 Step::Totals(node) => self.totals(node)?,
                 Step::End(name) => {

@@ -16,6 +16,7 @@ pub(crate) struct Transition {
 }
 
 pub(crate) enum Strategy {
+    Supplier(crate::order::reply::Exchange),
     Invitation { omit: &'static [&'static str] },
     Bid,
 }
@@ -23,6 +24,7 @@ pub(crate) enum Strategy {
 impl Strategy {
     pub fn retains(&self, parent: &str, tag: &str) -> bool {
         match self {
+            Self::Supplier(_) => true,
             Self::Invitation { omit } => !omit.contains(&tag),
             // GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84. The
             // issuer's contractor, quantities, descriptions and totals never transfer.
@@ -43,6 +45,15 @@ impl Strategy {
     }
 }
 
+pub(crate) fn supplier(source: &str) -> Option<(&'static str, crate::order::reply::Exchange)> {
+    TRANSITIONS.iter().find_map(|route| match route.strategy {
+        Strategy::Supplier(exchange) if route.sources.contains(&source) => {
+            Some((route.target, exchange))
+        }
+        _ => None,
+    })
+}
+
 pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
     TRANSITIONS
         .iter()
@@ -53,6 +64,25 @@ pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
 // The 3.1 schemas share one type across phases. Even there an invitation
 // omits estimates, including PredQty (GAEB Musterdatei 2008-001 X81/X83).
 const TRANSITIONS: &[Transition] = &[
+    // GAEB 3.1 §7.1, 3.2–3.4 §9.1 and tgOrderInfo.
+    Transition {
+        sources: &["93"],
+        target: "94",
+        strategy: Strategy::Supplier(crate::order::reply::Exchange {
+            reference: "InquiryNo",
+            number: "OfferNo",
+            quote: true,
+        }),
+    },
+    Transition {
+        sources: &["96"],
+        target: "97",
+        strategy: Strategy::Supplier(crate::order::reply::Exchange {
+            reference: "PartNo",
+            number: "OrderConfNo",
+            quote: false,
+        }),
+    },
     Transition {
         sources: &["81", "82"],
         target: "83",

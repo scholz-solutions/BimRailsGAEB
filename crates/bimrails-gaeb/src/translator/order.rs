@@ -66,18 +66,17 @@ impl Document {
     /// # Errors
     /// Requires an identifiable request and the matching response phase.
     pub fn check_order(&self, reply: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let phases = (self.identified()?.phase, reply.identified()?.phase);
-        let field = match phases {
-            ("93", "94") => "InquiryNo",
-            ("96", "97") => "PartNo",
-            _ => {
-                return Err(reply.at(
+        let target = reply.identified()?.phase;
+        let (_, exchange) = crate::transition::supplier(self.identified()?.phase)
+            .filter(|(phase, _)| *phase == target)
+            .ok_or_else(|| {
+                reply.at(
                     0,
                     "order.phase",
                     "expected X93/X94 or X96/X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
-                ));
-            }
-        };
+                )
+            })?;
+        let field = exchange.reference;
         Ok(order::compare(&self.orders(field)?, &reply.orders(field)?)
             .into_iter()
             .map(|e| reply.at(e.offset, e.code, e.message.into()))

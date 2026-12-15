@@ -108,6 +108,15 @@ impl Shape {
             .map(|member| member.kind)
     }
 
+    pub fn elements(self) -> impl DoubleEndedIterator<Item = (&'static str, Self)> {
+        SHAPES
+            .get(self.0)
+            .into_iter()
+            .flat_map(|def| def.members.iter())
+            .filter(|m| !m.name.starts_with('@'))
+            .map(|m| (m.name, m.kind))
+    }
+
     pub fn required(self) -> impl Iterator<Item = &'static str> {
         SHAPES.get(self.0).into_iter().flat_map(|def| {
             def.members

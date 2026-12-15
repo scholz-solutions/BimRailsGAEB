@@ -65,6 +65,57 @@ pub(super) fn components(
     })
 }
 
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct OrderPrice(gaeb::OrderPrice);
+
+#[pymethods]
+impl OrderPrice {
+    #[new]
+    #[pyo3(signature=(net_price=None, price_basis=None, offer_price=None))]
+    fn new(
+        py: Python<'_>,
+        net_price: Option<&Bound<'_, PyAny>>,
+        price_basis: Option<&Bound<'_, PyAny>>,
+        offer_price: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
+        Ok(Self(gaeb::OrderPrice {
+            net_price: parse(net_price)?,
+            price_basis: parse(price_basis)?,
+            offer_price: parse(offer_price)?,
+        }))
+    }
+
+    #[getter]
+    fn net_price(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.net_price.as_ref())
+    }
+
+    #[getter]
+    fn price_basis(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.price_basis.as_ref())
+    }
+
+    #[getter]
+    fn offer_price(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.offer_price.as_ref())
+    }
+}
+
+fn as_decimal(py: Python<'_>, value: Option<&gaeb::Decimal>) -> PyResult<Option<Py<PyAny>>> {
+    let decimal = py.import("decimal")?.getattr("Decimal")?;
+    super::amount(&decimal, value.map(|v| v.lexical().to_owned()))
+}
+
+pub(super) fn order_prices(
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<String, gaeb::OrderPrice>> {
+    per_item(values, |value| {
+        Ok(value.cast::<OrderPrice>()?.get().0.clone())
+    })
+}
+
 /// Price a quantity with an optional signed percentage.
 #[pyfunction]
 #[pyo3(signature=(quantity,unit_price,discount_percent=None))]

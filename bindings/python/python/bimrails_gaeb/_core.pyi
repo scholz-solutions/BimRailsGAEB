@@ -19,6 +19,7 @@ __all__ = [
     "LineAmounts",
     "Loss",
     "Offer",
+    "OrderPrice",
     "Reconciliation",
     "Schema",
     "bid_subtotal",
@@ -62,6 +63,21 @@ class Bidder:
     def postal_code(self) -> str: ...
     @property
     def city(self) -> str: ...
+
+@final
+class OrderPrice:
+    def __new__(
+        cls,
+        net_price: Decimal | None = None,
+        price_basis: Decimal | None = None,
+        offer_price: Decimal | None = None,
+    ) -> OrderPrice: ...
+    @property
+    def net_price(self) -> Decimal | None: ...
+    @property
+    def price_basis(self) -> Decimal | None: ...
+    @property
+    def offer_price(self) -> Decimal | None: ...
 
 @final
 class Offer:
@@ -164,6 +180,15 @@ class Document:
         markups: dict[str, Decimal] | None = None,
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
+    ) -> Derivation: ...
+    def prepare_order_reply(
+        self,
+        date: str,
+        program: str,
+        *,
+        number: str | None = None,
+        prices: dict[str, OrderPrice] | None = None,
+        unavailable: list[str] | None = None,
     ) -> Derivation: ...
     def convert(self, version: str) -> Conversion: ...
     def convert_release(self, version: str, release: str) -> Conversion: ...

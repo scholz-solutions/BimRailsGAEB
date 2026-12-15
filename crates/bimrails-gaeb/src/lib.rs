@@ -43,6 +43,7 @@ pub use award::totals::BillTotal;
 pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};
 pub use decimal::Decimal;
 pub use difference::Difference;
+pub use order::reply::{OrderPrice, OrderReply};
 pub use pricing::{ItemAmount, LineAmounts, line_amounts};
 pub use schema::Schema;
 pub use translator::{

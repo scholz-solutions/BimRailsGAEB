@@ -7,7 +7,7 @@ use bimrails_gaeb as gaeb;
 use pyo3::{
     exceptions::PyValueError,
     prelude::*,
-    types::{PyBytes, PyDict},
+    types::{PyBytes, PyDict, PyList},
 };
 use std::path::PathBuf;
 
@@ -142,6 +142,40 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_bid(&issue, &bid))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keyword-only Python order inputs"
+    )]
+    #[pyo3(signature=(date, program, *, number=None, prices=None, unavailable=None))]
+    fn prepare_order_reply(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        number: Option<String>,
+        prices: Option<&Bound<'_, PyDict>>,
+        unavailable: Option<&Bound<'_, PyList>>,
+    ) -> PyResult<conversion::Derivation> {
+        let reply = gaeb::OrderReply {
+            number,
+            prices: pricing::order_prices(prices)?,
+            unavailable: unavailable
+                .into_iter()
+                .flatten()
+                .map(|id| id.extract())
+                .collect::<PyResult<_>>()?,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_order_reply(&issue, &reply))
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         conversion::derive(py, result)
     }
@@ -440,7 +474,7 @@ mod _core {
     #[pymodule_export]
     use super::editor::{Editor, Element};
     #[pymodule_export]
-    use super::pricing::{LineAmounts, line_amounts};
+    use super::pricing::{LineAmounts, OrderPrice, line_amounts};
     #[pymodule_export]
     use super::{BillTotal, Diagnostic, Document, Field, Reconciliation, Schema};
     use pyo3::prelude::*;
