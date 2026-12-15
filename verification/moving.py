@@ -56,6 +56,22 @@ def items(content):
     return b"<Itemlist>" + content + b"</Itemlist>"
 
 
+def namespaced(raw, body_tag, ns, child, cat):
+    # Namespaces in XML §6.2. The target body resets the default namespace.
+    for op, part, status in (
+        ("move", child, "ok"),
+        ("append", cat, "ok"),
+        ("append", category("letters", "A"), "digits"),
+    ):
+        bound = part.replace(b"<BoQCtgy ", b'<BoQCtgy xmlns="' + ns + b'" ', 1)
+        scoped = body_tag[:-2] + b">" + bound + b"</g:BoQBody>"
+        before = raw if op == "append" else raw.replace(child, b"")
+        target = before.replace(body_tag, scoped)
+        yield op, "prefix", part if op == "append" else "child", status, target
+        if part == cat:
+            yield op, "prefix", bound, status, target
+
+
 def empty(raw, path):
     item = tree_edits.fragments(raw)["id2"]
     totals = b"<Totals><Total>0.00</Total></Totals>"
@@ -96,6 +112,7 @@ def empty(raw, path):
         + b"</Itemlist></g:BoQBody>"
     )
     yield "append", "prefix", added, "ok", raw.replace(prefixed, scoped)
+    yield from namespaced(raw, prefixed, ns, child, cat)
     changed = raw.replace(b"<BoQBody/>", body(items(item)))
     removed = changed.replace(groups[4], category("filled", 5, body(items(b""))))
     yield "move", "short", "id2", "ok", removed
@@ -187,7 +204,7 @@ def run(root, rows, verdicts):
                 )
     for (path, valid), answer in zip(checks, verdicts(root, probe), strict=True):
         assert (answer == "valid") == valid, (path, answer)
-    assert len(cases) == 82
+    assert len(cases) == 102
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
@@ -202,8 +219,10 @@ def verify(doc, schema, step):
                 result = owner.append(schema, parent, Path(arg).read_bytes())
             else:
                 result = owner.move_to(schema, arg, parent)
-        except ValueError:
+        except ValueError as exc:
             assert status != "ok", step
+            if status == "digits":
+                assert "oz.category-digits" in str(exc), (exc, step)
             assert editor.document().to_bytes() == doc.to_bytes()
         else:
             assert status == "ok", step
@@ -214,7 +233,7 @@ def verify(doc, schema, step):
 
 def check(root):
     lines = (root / "moving/cases.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 82
+    assert len(lines) == 102
     for (xsd, source), steps in groupby(
         (line.split("\t") for line in lines), lambda r: tuple(r[:2])
     ):

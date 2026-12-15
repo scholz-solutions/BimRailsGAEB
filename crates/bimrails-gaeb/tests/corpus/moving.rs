@@ -35,7 +35,9 @@ fn verify(doc: &Document, schema: &Schema, row: &[&str]) -> Result<(), Box<dyn E
     } else {
         assert!(functional.is_err() && live.is_err(), "{row:?}");
         assert!(editor.document()?.as_bytes() == doc.as_bytes());
-        if status == "cycle" {
+        if status == "digits" {
+            assert!(functional.is_err_and(|d| d.code == "oz.category-digits"));
+        } else if status == "cycle" {
             assert!(functional.is_err_and(|d| d.code == "edit.move"));
         }
     }
@@ -48,7 +50,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         .lines()
         .map(|line| line.split('\t').collect::<Vec<_>>())
         .collect();
-    assert_eq!(rows.len(), 82);
+    assert_eq!(rows.len(), 102);
     for batch in rows.chunk_by(|a, b| a.get(..2) == b.get(..2)) {
         let &[xsd, source, ..] = batch[0].as_slice() else {
             return Err("missing move source".into());

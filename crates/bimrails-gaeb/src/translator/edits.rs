@@ -5,8 +5,8 @@ use super::{
     rewrite::{self, Edit},
 };
 use crate::{Diagnostic, Schema, rules::structure::Observation};
-use quick_xml::escape::escape;
-use std::collections::HashSet;
+use quick_xml::{Reader, escape::escape, events::Event};
+use std::{borrow::Cow, collections::HashSet, fmt::Write};
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let id = token(id);
@@ -206,6 +206,49 @@ fn fragment<'a>(
     Ok((text, parent))
 }
 
+// Namespaces in XML §6. A move can leave inherited bindings behind.
+// A newly created Itemlist or BoQBody already supplies the GAEB default.
+fn scoped<'a>(
+    text: &'a str,
+    parent: Node<'_, '_>,
+    origin: Option<Node<'_, '_>>,
+    wrapped: bool,
+) -> Cow<'a, str> {
+    let value = text.trim_start();
+    let Ok(Event::Start(tag) | Event::Empty(tag)) = Reader::from_str(value).read_event() else {
+        return Cow::Borrowed(text);
+    };
+    let mut bindings = String::new();
+    let mut bind = |prefix: Option<&str>, uri: &str| {
+        let current = if wrapped && prefix.is_none() {
+            parent.tag_name().namespace()
+        } else {
+            parent.lookup_namespace_uri(prefix)
+        };
+        if current.unwrap_or_default() == uri {
+            return;
+        }
+        let name = prefix.map_or_else(|| "xmlns".to_owned(), |p| format!("xmlns:{p}"));
+        if !tag.attributes().flatten().any(|a| a.key.0 == name) {
+            let _ = write!(bindings, r#" {name}="{}""#, escape(uri));
+        }
+    };
+    if let Some(node) = origin {
+        bind(None, node.default_namespace().unwrap_or_default());
+        for ns in node.namespaces().filter(|n| n.name().is_some()) {
+            bind(ns.name(), ns.uri());
+        }
+    } else if tag.name().prefix().is_none() {
+        bind(None, parent.tag_name().namespace().unwrap_or_default());
+    }
+    if bindings.is_empty() {
+        return Cow::Borrowed(text);
+    }
+    let mut result = text.to_owned();
+    result.insert_str(text.len() - value.len() + 1 + tag.name().0.len(), &bindings);
+    Cow::Owned(result)
+}
+
 impl Document {
     fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
         let profile = self.identified()?;
@@ -225,33 +268,44 @@ impl Document {
         let root = xml.root_element();
         let node = target(root, id, ns)?;
         let range = node.range();
+        let content;
         let changes = match change {
             Change::Remove => vec![Edit { range, value: "" }],
-            Change::Replace(bytes) => {
+            Change::Replace(bytes) | Change::Insert(bytes) => {
+                let replace = matches!(change, Change::Replace(_));
+                let text = fragment(bytes, ns, replace.then_some(node))?.0;
+                let parent = node
+                    .parent_element()
+                    .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
+                content = scoped(text, parent, None, false);
                 vec![Edit {
-                    range,
-                    value: fragment(bytes, ns, Some(node))?.0,
+                    range: if replace {
+                        range
+                    } else {
+                        range.start..range.start
+                    },
+                    value: &content,
                 }]
             }
-            Change::Insert(bytes) => vec![Edit {
-                range: range.start..range.start,
-                value: fragment(bytes, ns, None)?.0,
-            }],
             Change::Move(anchor_id) => {
-                let anchor = target(root, anchor_id, ns)?.range().start;
-                if range.contains(&anchor) {
+                let anchor = target(root, anchor_id, ns)?;
+                let start = anchor.range().start;
+                if range.contains(&start) {
                     return Err(error(
                         node,
                         "edit.move",
                         "destination lies inside the moved subtree",
                     ));
                 }
-                let value = &xml.input_text()[range.clone()];
+                let parent = anchor
+                    .parent_element()
+                    .ok_or_else(|| error(anchor, "edit.kind", "missing parent"))?;
+                content = scoped(&xml.input_text()[range.clone()], parent, Some(node), false);
                 vec![
                     Edit { range, value: "" },
                     Edit {
-                        range: anchor..anchor,
-                        value,
+                        range: start..start,
+                        value: &content,
                     },
                 ]
             }

@@ -1,4 +1,6 @@
-use super::{Diagnostic, Document, Edit, Node, Schema, error, fragment, parse, target, unique};
+use super::{
+    Diagnostic, Document, Edit, Node, Schema, error, fragment, parse, scoped, target, unique,
+};
 use crate::translator::award::child;
 use std::ops::Range;
 
@@ -45,17 +47,22 @@ fn addition(
     parent: Node<'_, '_>,
     container: &str,
     value: &str,
+    origin: Option<Node<'_, '_>>,
 ) -> Result<(Range<usize>, String), Diagnostic> {
     let category = container == "BoQBody";
-    let wrapped;
-    let value = if container == "MastAgrItems" {
-        wrapped = wrap(parent, container, value);
-        &wrapped
-    } else {
-        value
-    };
     let body = child(parent, "BoQBody");
     let list = body.and_then(|b| child(b, "Itemlist"));
+    let destination = if category { body } else { list };
+    let scope = destination.or(body).unwrap_or(parent);
+    let needs_container = destination.is_none() || container == "MastAgrItems";
+    let content = scoped(value, scope, origin, needs_container);
+    let wrapper;
+    let value = if container == "MastAgrItems" {
+        wrapper = wrap(scope, container, &content);
+        wrapper.as_str()
+    } else {
+        content.as_ref()
+    };
     if let Some(list) = list {
         if !category {
             return at_end(list, value.into());
@@ -112,7 +119,7 @@ impl Document {
         let xml = parse(self)?;
         let parent = destination(xml.root_element(), parent_id, ns)?;
         let (text, container) = fragment(fragment_bytes, ns, None)?;
-        let (range, value) = addition(parent, container, text)?;
+        let (range, value) = addition(parent, container, text, None)?;
         self.accept_edit(
             schema,
             vec![Edit {
@@ -143,7 +150,7 @@ impl Document {
         let container = node
             .parent_element()
             .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
-        let (range, value) = addition(parent, container.tag_name().name(), text)?;
+        let (range, value) = addition(parent, container.tag_name().name(), text, Some(node))?;
         self.accept_edit(
             schema,
             vec![
