@@ -34,7 +34,7 @@ impl<'a> Inputs<'a> {
                 "expected invoice details in the target profile".into(),
             ));
         }
-        let xml = parse(details.as_bytes())?;
+        let xml = parse(details)?;
         let invoice = required(xml.root_element(), "Invoice")?;
         if let Some(bill) = member(invoice, "BoQ") {
             return Err(error(bill, "phase.input", "invoice details must omit BoQ"));

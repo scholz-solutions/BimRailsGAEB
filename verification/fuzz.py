@@ -38,6 +38,14 @@ def declarations(data):
         b'<?xml version="1.0" encoding="unknown"?>',
         b'<?xml version="1.0" standalone="invalid"?>',
         b'<?xml version="1.0"\r\n standalone="YES"?>',
+        b'<?xml\tversion="1.0"?>',
+        b'<?xml\nversion="1.0"?>',
+        b"<?xml\rversion='1.0' encoding='UTF-8'?>",
+        b'\xef\xbb\xbf<?xml\r\nversion="1.0" standalone="no"?>',
+        b'<?xml\tversion="1.0" standalone="invalid"?>',
+        b'<?xml\nversion="1.1"?>',
+        b'<?xml\rversion="1.0" encoding="unknown"?>',
+        b'<?xml\nencoding="UTF-8" version="1.0"?>',
     ):
         yield prefix + data
 

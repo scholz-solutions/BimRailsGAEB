@@ -58,7 +58,7 @@ impl Schema {
         let xml = if errors.is_empty() && !hints {
             None
         } else {
-            parse(document.as_bytes()).ok()
+            parse(document).ok()
         };
         // XSD 1.0 Structures §§2.6.3, 4.3.2. With a fixed schema, hints
         // cannot load components. Their xs:anyURI values still need checking.

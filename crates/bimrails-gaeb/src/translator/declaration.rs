@@ -1,5 +1,6 @@
 use crate::{Diagnostic, location::prefix};
 use quick_xml::events::BytesStart;
+use std::sync::Arc;
 
 // The UTF-8 reader can also decode the ASCII subset of these encodings.
 fn compatible(name: &str, body: &str) -> bool {
@@ -14,7 +15,10 @@ fn compatible(name: &str, body: &str) -> bool {
 // discards the pseudo-attribute values.
 pub(super) fn check(source: &str) -> Result<(), Diagnostic> {
     let xml = source.strip_prefix('\u{feff}').unwrap_or(source);
-    if !xml.starts_with("<?xml ") {
+    if !matches!(
+        xml.as_bytes().strip_prefix(b"<?xml"),
+        Some([b' ' | b'\t' | b'\n' | b'\r', ..])
+    ) {
         return Ok(());
     }
     let Some((decl, body)) = xml[2..].split_once("?>") else {
@@ -43,4 +47,29 @@ pub(super) fn check(source: &str) -> Result<(), Diagnostic> {
         });
     }
     Ok(())
+}
+
+// XML 1.0 [3], [23]–[24] allow any S after "<?xml". roxmltree 0.21.3
+// expects a space. Verify the declaration separately, then hide it from
+// that parser without shifting the BOM, byte offsets or line endings.
+pub(super) fn view(bytes: &[u8]) -> Option<Arc<[u8]>> {
+    let xml = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let [b'\t' | b'\n' | b'\r', ..] = xml.strip_prefix(b"<?xml")? else {
+        return None;
+    };
+    let source = super::source(bytes).ok()?;
+    let end = source.find("?>")? + 2;
+    let start = bytes.len() - xml.len();
+    let mut header = bytes[start..end].to_vec();
+    header[5] = b' ';
+    header.extend_from_slice(b"<r/>");
+    super::Xml::parse(std::str::from_utf8(&header).ok()?).ok()?;
+
+    let mut view: Arc<[u8]> = bytes.into();
+    for byte in &mut Arc::get_mut(&mut view)?[start..end] {
+        if !matches!(byte, b'\n' | b'\r') {
+            *byte = b' ';
+        }
+    }
+    Some(view)
 }

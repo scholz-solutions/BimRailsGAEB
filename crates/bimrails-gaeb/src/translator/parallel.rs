@@ -129,6 +129,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
         return None;
     }
     Some(Document {
+        view: None,
         bytes: input.as_bytes().into(),
         profile: Some(profile),
         diagnostics: vec![],

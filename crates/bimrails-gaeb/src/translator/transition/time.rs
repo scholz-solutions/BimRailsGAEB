@@ -127,7 +127,7 @@ impl Document {
             ));
         }
         let read = |doc: &Self, ns: &str| {
-            let xml = parse(doc.as_bytes())?;
+            let xml = parse(doc)?;
             project(required(xml.root_element(), "Award")?, ns)
         };
         Ok(time::check(

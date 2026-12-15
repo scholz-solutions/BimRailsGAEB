@@ -58,7 +58,7 @@ impl Document {
         if profile.phase != "31" {
             return Err(self.at(0, "measurement.phase", "expected X31".into()));
         }
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let root = xml.root_element();
         let ns = profile.namespace;
         let group = child(root, "QtyDeterm")

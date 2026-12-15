@@ -113,8 +113,8 @@ impl Document {
         if target.phase != "52" {
             return Err(calculation.at(0, "gaeb.phase", "expected X52".into()));
         }
-        let left = parse(self.as_bytes())?;
-        let right = parse(calculation.as_bytes())?;
+        let left = parse(self)?;
+        let right = parse(calculation)?;
         let findings =
             project(left.root_element(), source)?.compare(&project(right.root_element(), target)?);
         let mut errors = vec![];

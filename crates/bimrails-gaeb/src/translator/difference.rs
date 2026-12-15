@@ -167,16 +167,15 @@ impl Document {
             return Ok(vec![change]);
         }
         let (left, right) = if self.as_bytes().len().min(other.as_bytes().len()) < 256 * 1024 {
-            (parse(self.as_bytes())?, parse(other.as_bytes())?)
+            (parse(self)?, parse(other)?)
         } else {
             std::thread::scope(|scope| {
-                let worker =
-                    std::thread::Builder::new().spawn_scoped(scope, || parse(other.as_bytes()));
-                let left = parse(self.as_bytes());
+                let worker = std::thread::Builder::new().spawn_scoped(scope, || parse(other));
+                let left = parse(self);
                 let right = worker
                     .ok()
                     .and_then(|h| h.join().ok())
-                    .unwrap_or_else(|| parse(other.as_bytes()));
+                    .unwrap_or_else(|| parse(other));
                 Ok::<_, Diagnostic>((left?, right?))
             })?
         };

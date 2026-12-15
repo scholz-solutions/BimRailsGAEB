@@ -76,6 +76,7 @@ impl Projection {
 #[derive(Clone, Debug)]
 pub struct Document {
     bytes: Arc<[u8]>,
+    view: Option<Arc<[u8]>>,
     profile: Option<Profile>,
     diagnostics: Vec<Diagnostic>,
     decimals: Vec<Field>,
@@ -88,20 +89,23 @@ impl Document {
     /// No URI in an instance is ever dereferenced.
     #[must_use]
     pub fn read(bytes: &[u8]) -> Self {
+        let view = declaration::view(bytes);
         if bytes.len() > 512 * 1024
+            && view.is_none()
             && let Some(doc) = parallel::read(bytes)
         {
             return doc;
         }
         let mut doc = Self {
             bytes: bytes.into(),
+            view,
             profile: None,
             diagnostics: vec![],
             decimals: vec![],
             content: Arc::default(),
             well_formed: false,
         };
-        match parse(bytes) {
+        match parse_bytes(doc.view.as_deref().unwrap_or(bytes)) {
             Err(error) => doc.diagnostics.push(error),
             Ok(xml) => {
                 doc.well_formed = true;
@@ -191,7 +195,11 @@ fn source(bytes: &[u8]) -> Result<&str, Diagnostic> {
     Ok(source)
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
+pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
+    parse_bytes(doc.view.as_deref().unwrap_or(&doc.bytes))
+}
+
+fn parse_bytes(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
     let source = source(bytes)?;
     Xml::parse(source).map_err(|e| {
         let (line, column) = syntax_position(source, e.pos());

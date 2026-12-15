@@ -39,7 +39,7 @@ impl Document {
         } else {
             ("Customer", "CustomerSubNo")
         };
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let mut orders = vec![];
         for order in xml
             .root_element()

@@ -46,7 +46,7 @@ impl Document {
                 "expected X83 and X85 of the same version".into(),
             ));
         }
-        let xml = parse(bid.as_bytes())?;
+        let xml = parse(bid)?;
         let root = xml.root_element();
         let reply = project(root, target)?;
         let entries: Vec<_> = items(root).map(entry).collect();

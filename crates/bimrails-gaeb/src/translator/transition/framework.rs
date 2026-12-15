@@ -92,7 +92,7 @@ fn contractor(award: Node<'_, '_>) -> Terms {
 
 fn record(doc: &Document) -> Result<Record, Diagnostic> {
     let ns = doc.identified()?.namespace;
-    let xml = parse(doc.as_bytes())?;
+    let xml = parse(doc)?;
     let award = required(xml.root_element(), "Award")?;
     let info = required(award, "AwardInfo")?;
     let boq = required(award, "BoQ")?;

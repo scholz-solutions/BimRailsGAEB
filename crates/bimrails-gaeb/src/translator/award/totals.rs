@@ -151,8 +151,8 @@ impl Document {
             return Err(issue);
         }
         let mut prices = crate::award::contract::price(self.bid_model("83")?, bid.bid_model("84")?);
-        let source = super::super::parse(self.as_bytes())?;
-        let reply = super::super::parse(bid.as_bytes())?;
+        let source = super::super::parse(self)?;
+        let reply = super::super::parse(bid)?;
         let groups = sections(source.root_element())?.zip(sections(reply.root_element())?);
         let ns = self.identified()?.namespace;
         let mut ids = HashSet::new();
@@ -204,7 +204,7 @@ impl Document {
             return Err(self.at(0, "gaeb.phase", "contract totals require X86".into()));
         }
         let ns = profile.namespace;
-        let xml = super::super::parse(self.as_bytes())?;
+        let xml = super::super::parse(self)?;
         let mut ids = HashSet::new();
         xml.root_element()
             .children()

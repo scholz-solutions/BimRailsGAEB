@@ -67,7 +67,7 @@ impl Editor {
         let id = token(id);
         let mut current = self.current()?;
         let ns = current.doc.editable_namespace()?;
-        let xml = parse(current.doc.as_bytes())?;
+        let xml = parse(&current.doc)?;
         let node = target(xml.root_element(), id, ns)?;
         let kind = node.tag_name().name().to_owned();
         let range = node.range();
@@ -90,7 +90,7 @@ impl Editor {
         let mut current = self.current()?;
         let doc = edit(&current.doc)?;
         if !current.links.is_empty() {
-            let xml = parse(doc.as_bytes())?;
+            let xml = parse(&doc)?;
             let ns = doc.editable_namespace()?;
             // Removing a token permanently invalidates old handles even if an ID is reused.
             let mut live = HashMap::new();

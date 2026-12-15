@@ -50,8 +50,8 @@ impl Document {
                 "expected X86ZR and X86ZE of the same version".into(),
             ));
         }
-        let source_xml = parse(self.as_bytes())?;
-        let target_xml = parse(order.as_bytes())?;
+        let source_xml = parse(self)?;
+        let target_xml = parse(order)?;
         let award = required(target_xml.root_element(), "Award")?;
         let entries: Vec<_> = lines(required(award, "BoQ")?, target.namespace)
             .filter(|(_, kind)| *kind != Kind::Category)

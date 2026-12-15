@@ -101,7 +101,7 @@ impl Document {
         fragment_bytes: &[u8],
     ) -> Result<Self, Diagnostic> {
         let ns = self.editable_namespace()?;
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let parent = destination(xml.root_element(), parent_id, ns)?;
         let (text, category) = fragment(fragment_bytes, ns, None)?;
         let (range, value) = addition(parent, category, text)?;
@@ -120,7 +120,7 @@ impl Document {
     /// Rejects cyclic moves, invalid destinations and invalid resulting bills.
     pub fn move_to(&self, schema: &Schema, id: &str, parent_id: &str) -> Result<Self, Diagnostic> {
         let ns = self.editable_namespace()?;
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let root = xml.root_element();
         let node = target(root, id, ns)?;
         let parent = destination(root, parent_id, ns)?;

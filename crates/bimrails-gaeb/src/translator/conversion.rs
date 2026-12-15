@@ -67,7 +67,7 @@ impl Document {
                 ),
             )
         })?;
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let root = xml.root_element();
         let header = |node: Node<'_, '_>, name: &str| node.has_tag_name((profile.namespace, name));
         let info = root

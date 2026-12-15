@@ -185,8 +185,8 @@ impl Document {
         use crate::reconcile::Fault;
         let a = self.identified()?;
         let b = other.identified()?;
-        let first = super::parse(self.as_bytes())?;
-        let second = super::parse(other.as_bytes())?;
+        let first = super::parse(self)?;
+        let second = super::parse(other)?;
         let (left, right) = pair(
             Source::read(first.root_element(), a)?,
             Source::read(second.root_element(), b)?,

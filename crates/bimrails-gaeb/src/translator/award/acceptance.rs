@@ -189,7 +189,7 @@ fn record(root: Node<'_, '_>, ns: &str) -> Result<Record, Diagnostic> {
 
 fn ordered(doc: &Document) -> Result<Record, Diagnostic> {
     let profile = doc.identified()?;
-    let xml = parse(doc.as_bytes())?;
+    let xml = parse(doc)?;
     record(xml.root_element(), profile.namespace)
 }
 
@@ -217,7 +217,7 @@ impl Document {
         if !errors.is_empty() {
             return Ok(errors);
         }
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let root = xml.root_element();
         let mut terms: Award = project(root, source)?;
         let findings = acceptance::check(

@@ -236,14 +236,14 @@ impl Document {
         data: &IssueData<'_>,
         input: Inputs<'_>,
     ) -> Result<Derivation, Diagnostic> {
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let root = xml.root_element();
         let target = self.target(root, route.target)?;
         let contract = input.selected;
         let offer = contract
             .map(|(doc, _)| doc)
             .or_else(|| input.framework.map(|(doc, _)| doc))
-            .map(|selected| parse(selected.as_bytes()))
+            .map(parse)
             .transpose()?;
         let empty_time_bid = crate::TimeBid::default();
         let details = input.billing.template(target)?;

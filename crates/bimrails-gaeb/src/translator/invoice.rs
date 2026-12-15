@@ -56,7 +56,7 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
 }
 
 fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
-    let xml = parse(doc.as_bytes())?;
+    let xml = parse(doc)?;
     let family = required(xml.root_element(), profile.family)?;
     let ns = profile.namespace;
     let mut lines = vec![];

@@ -65,7 +65,7 @@ fn line(node: Node<'_, '_>, ns: &str, amended: bool) -> Result<Line, Diagnostic>
 fn terms(doc: &Document) -> Result<Contract, Diagnostic> {
     let profile = doc.identified()?;
     let ns = profile.namespace;
-    let xml = parse(doc.as_bytes())?;
+    let xml = parse(doc)?;
     let root = xml.root_element();
     let award = required(root, "Award")?;
     let mut header = Terms::new();

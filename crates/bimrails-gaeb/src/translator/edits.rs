@@ -68,7 +68,7 @@ impl Document {
         index: Option<&str>,
     ) -> Result<Self, Diagnostic> {
         let ns = self.editable_namespace()?;
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let element = target(xml.root_element(), id, ns)?;
         let part = element
             .attribute_node("RNoPart")
@@ -127,7 +127,7 @@ fn fragment<'a>(
     ns: &str,
     previous: Option<Node<'_, '_>>,
 ) -> Result<(&'a str, bool), Diagnostic> {
-    let xml = parse(bytes)?;
+    let xml = super::parse_bytes(bytes)?;
     let root = xml.root_element();
     let tag = root.tag_name();
     let text = xml.input_text();
@@ -169,7 +169,7 @@ impl Document {
 
     fn change(&self, schema: &Schema, id: &str, change: Change<'_>) -> Result<Self, Diagnostic> {
         let ns = self.editable_namespace()?;
-        let xml = parse(self.as_bytes())?;
+        let xml = parse(self)?;
         let root = xml.root_element();
         let node = target(root, id, ns)?;
         let range = node.range();
