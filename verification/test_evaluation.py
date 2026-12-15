@@ -2,10 +2,12 @@
 
 from collections import Counter
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
+import comparison
 import prices
 import printouts
 import pytest
@@ -15,15 +17,25 @@ from generate import Draw
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
-from pairs import by_number, relabel
+from pairs import Pair, by_number, published_pairs, relabel
 
 # The session fixtures of the profile properties.
-from test_profiles import oracle, root
+from test_profiles import oracle, published, root
 
 __all__ = ["oracle", "root"]
 
 
+@cache
+def bid_pairs(files: Path) -> list[Pair]:
+    return [p for p in published_pairs(files, published(files)) if p.kind == "bid"]
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    files = metafunc.config.getoption("gaeb_data").resolve() / "files"
+    if "bids" in metafunc.fixturenames:
+        metafunc.parametrize(
+            "bids", [pytest.param(p, id=p.name) for p in bid_pairs(files)]
+        )
     if "printout" in metafunc.fixturenames:
         metafunc.parametrize(
             "printout",
@@ -144,3 +156,56 @@ def test_printouts(
         counts["item totals"] += 1
     for name, count in counts.items():
         oracle.outcomes["printouts", f"compared {name}"] += count
+
+
+def table(pair: Pair, draw: Draw) -> list[comparison.Bid]:
+    """The publisher's offer and repriced copies of it, in drawn order."""
+    request = pair.sources[-1]
+    base = comparison.published(request, pair.answer)
+    bids = [
+        base if draw(st.booleans()) else comparison.repriced(request, base, draw)
+        for _ in range(draw(st.integers(2, 4)))
+    ]
+    return draw(st.permutations(bids))
+
+
+@given(st.data())
+def test_comparison(oracle: Reference, bids: Pair, data: st.DataObject) -> None:
+    """Price table and bid totals of several bids on one request.
+
+    compare_bids takes the request's quantities and the bidders' unit prices
+    (GAEB 3.2 to 3.4 §§3.3, 4.6.16/4.6.17); results in the bids are masked.
+    """
+    request = prices.award(gaeb.Document(ET.tostring(bids.sources[-1])))
+    offers = table(bids, data.draw)
+    documents = [gaeb.Document(prices.masked(b.tree, data.draw)) for b in offers]
+    rows = request.compare_bids(documents)
+    counts: Counter[str] = Counter()
+    for index, row in enumerate(rows):
+        values = [b.contributions[index] for b in offers]
+        assert [o.contribution for o in row.offers] == values, (index, row.item)
+        expected = comparison.statistics(values)
+        found = row.statistics()
+        if expected is None:
+            assert found is None
+            continue
+        assert found is not None
+        assert (found.count, found.minimum, found.maximum, found.mean) == expected
+        counts["statistics"] += 1
+        counts["spread"] += found.minimum != found.maximum
+    bill = str(bids.sources[-1].find("{*}Award/{*}BoQ").get("ID"))  # type: ignore[union-attr]
+    totals = [dict(request.bid_totals(d)).get(bill) for d in documents]
+    expected_totals = [b.total for b in offers]
+    for found_total, wanted in zip(totals, expected_totals, strict=True):
+        if wanted is not None:
+            assert found_total == wanted
+            counts["bid totals"] += 1
+    if None not in expected_totals:
+        # The ranking follows the totals (lowest bid first).
+        order = sorted(range(len(offers)), key=lambda i: (totals[i], i))
+        assert order == sorted(
+            range(len(offers)), key=lambda i: (expected_totals[i], i)
+        )
+        counts["rankings"] += 1
+    for name, count in counts.items():
+        oracle.outcomes["comparison", f"compared {name}"] += count

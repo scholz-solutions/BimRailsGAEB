@@ -138,6 +138,7 @@ REQUIRED = {
         for kind in ("confirmation", "quotation", "purchase", "order confirmation")
     ],
     "printouts": ["compared totals", "compared category sums", "compared item totals"],
+    "comparison": [f"compared {name}" for name in ("statistics", "spread", "rankings")],
 }
 
 
