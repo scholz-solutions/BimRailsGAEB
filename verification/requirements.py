@@ -37,6 +37,11 @@ EXPECTED = {
     "req-lump": [],
     "req-lead": ["item.sub-description"],
     "req-repeat": [],
+    "req-use-linked": [],
+    "req-use-unit": ["ref.use-unit"],
+    "req-use-bases": ["ref.base-use"],
+    "req-use-extensions": ["ref.base-use"],
+    "req-use-rental": ["ref.base-use"],
     "req-performance": [],
     "req-short": [],
     "req-identical": [],
@@ -53,8 +58,33 @@ EXPECTED = {
 VALID = EXPECTED.keys() - {"req-without-number", "req-double-ref"}
 
 
-def positions(phase):
+# GAEB 3.2–3.4 §4.5.6, tgItem/RefBaseItem. The two bases may use
+# different time units but must agree with the extension on QU.
+def holdouts():
+    def usage(role, time):
+        return (
+            f"<HoldOutType>{role}UseItem</HoldOutType><UseDur>1</UseDur>"
+            f"<UseDurLblTime>{time}</UseDurLblTime>"
+        )
+
+    base = usage("Base", "week")
+    extension = usage("Ext", "day")
+    first = f'<Item ID="first" RNoPart="0">{base}{FULL}</Item>'
+    other = f'<Item ID="second" RNoPart="1">{base}{FULL}</Item>'
+    link = '<RefBaseItem IDRef="second"/>'
+    both = extension + '<RefBaseItem IDRef="first"/>' + link + FULL
+    yield "req-use-linked", first + other, both
+    yield "req-use-unit", first.replace(UNIT, "<QU>kg</QU>") + other, both
+    yield "req-use-bases", other, base + link + FULL
+    yield "req-use-extensions", other.replace(base, extension), extension + link + FULL
+    rental = other.replace(base, usage("Rent", "week"))
+    yield "req-use-rental", rental, extension + link + FULL
+
+
+def positions(phase, version):
     if phase == "81":
+        if version != "3.1":
+            yield from holdouts()
         yield "req-label", "", FULL
         yield "req-none", "", ""
         yield "req-quantity", "", UNIT + TEXT
@@ -134,7 +164,7 @@ def variants(cases, root):
         for previous in award.findall("{*}BoQ"):
             award.remove(previous)
         data = ET.tostring(doc)
-        for name, prior, content in positions(phase):
+        for name, prior, content in positions(phase, version):
             boq = (
                 '<BoQ ID="bill"><BoQInfo><Name>A</Name><LblBoQ>A</LblBoQ><OutlCompl>AllTxt</OutlCompl>'
                 "<BoQBkdn><Type>Item</Type><Length>2</Length><Num>Yes</Num></BoQBkdn>"
@@ -153,6 +183,8 @@ def variants(cases, root):
 def location(xml, code):
     tag = {
         "boq.label": "<LblBoQBkdn>",
+        "ref.base-use": "<RefBaseItem ",
+        "ref.use-unit": "<RefBaseItem ",
         "award.maintenance": "<MaintInfo",
         "award.framework": "<MastAgrInfo",
     }.get(code, '<Item ID="req"')

@@ -4,13 +4,34 @@ use super::{
 };
 use crate::{
     Profile,
-    rules::structure::{Contract, Observation, PHASES, Scope, Structure},
+    rules::structure::{Contract, HoldOut, Observation, PHASES, Scope, Structure},
 };
 use std::collections::{HashMap, HashSet};
+
+fn role(item: Option<Node<'_, '_>>) -> HoldOut {
+    let kind = item
+        .filter(|n| n.tag_name().name() == "Item")
+        .and_then(|n| text(n, "HoldOutType"));
+    match kind.as_deref() {
+        Some("BaseUseItem") => HoldOut::Base,
+        Some("ExtUseItem") => HoldOut::Extension,
+        _ => HoldOut::Other,
+    }
+}
 
 fn reference(node: Node<'_, '_>, target: Option<Node<'_, '_>>) -> Observation {
     let before = target.filter(|n| n.range().start < node.range().start);
     match node.tag_name().name() {
+        "RefBaseItem" => {
+            let item = node.parent_element();
+            // QU derives from xs:normalizedString, not xs:token.
+            let unit = |n| text(n, "QU").map(|v| v.replace(['\n', '\r', '\t'], " "));
+            Observation::HoldOut {
+                source: role(item),
+                target: role(target),
+                same_unit: item.and_then(unit) == target.and_then(unit),
+            }
+        }
         "RefPerfNo" => Observation::Performance {
             preceding: before.is_some_and(|n| n.tag_name().name() == "PerfDescr"),
         },
@@ -161,7 +182,7 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
             "UPBkdn" => requested |= super::scalar(node).as_deref() == Some("Yes"),
             "MarkupItem" => layout.observations.push(surcharge(node)),
             "PerfDescr" => layout.description(offset, number(node, "PerfNo")),
-            "RefItem" | "RefRNo" | "RefPerfNo" => references.push(node),
+            "RefItem" | "RefRNo" | "RefPerfNo" | "RefBaseItem" => references.push(node),
             _ => {}
         }
     }
@@ -170,6 +191,17 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
             .observations
             .push((info.range().start, components(info, requested)));
     }
+    resolve(bill, ns, references, &mut layout.observations);
+    lot_links(bill, ns, &mut layout);
+    layout.complete()
+}
+
+fn resolve(
+    bill: Node<'_, '_>,
+    ns: &str,
+    references: Vec<Node<'_, '_>>,
+    out: &mut Vec<(usize, Observation)>,
+) {
     if !references.is_empty() {
         let ids: HashMap<_, _> = bill
             .descendants()
@@ -181,13 +213,9 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
                 .attribute("IDRef")
                 .and_then(|id| ids.get(id.trim()))
                 .copied();
-            layout
-                .observations
-                .push((node.range().start, reference(node, target)));
+            out.push((node.range().start, reference(node, target)));
         }
     }
-    lot_links(bill, ns, &mut layout);
-    layout.complete()
 }
 
 fn labels(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
@@ -248,9 +276,17 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
     }
     let bills = root
         .children()
-        .filter(|n| n.has_tag_name((ns, "Award")))
+        .filter(|n| n.has_tag_name((ns, profile.family)))
         .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))));
     for bill in bills {
+        if profile.family != "Award" {
+            let links = bill
+                .descendants()
+                .filter(|n| n.has_tag_name((ns, "RefBaseItem")))
+                .collect();
+            resolve(bill, ns, links, &mut out);
+            continue;
+        }
         if let Some(info) = child(bill, "BoQInfo") {
             labels(info, &mut out);
         }

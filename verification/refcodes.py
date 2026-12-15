@@ -74,6 +74,27 @@ def descriptions(bill, ns):
             earlier.add(node.get("ID").strip())
 
 
+# GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem.
+def holdouts(bill, ns):
+    def unit(node):
+        value = node.findtext(ns + "QU")
+        return value and value.translate(str.maketrans("\n\r\t", "   "))
+
+    bases = {
+        node.get("ID").strip(): unit(node)
+        for node in bill.iter(ns + "Item")
+        if node.get("ID") and node.findtext(ns + "HoldOutType") == "BaseUseItem"
+    }
+    for link in bill.iter(ns + "RefBaseItem"):
+        source = link.getparent()
+        role = source.findtext(ns + "HoldOutType")
+        key = link.get("IDRef", "").strip()
+        if role == "BaseUseItem" or key not in bases:
+            yield link, "ref.base-use"
+        elif role == "ExtUseItem" and unit(source) != bases[key]:
+            yield link, "ref.use-unit"
+
+
 # GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4 and tgMarkupSubQty/RefItem.
 def references(bill, ns):
     items = {n.get("ID").strip() for n in bill.iter(ns + "Item") if n.get("ID")}
@@ -157,6 +178,7 @@ def codes(tree, version, phase):
             *hierarchy(bill, ns, version),
             *descriptions(bill, ns),
             *references(bill, ns),
+            *holdouts(bill, ns),
         ]:
             by_node[node].append(code)
         if by_node:
@@ -186,13 +208,19 @@ def agreements(tree, version, phase):
 
 def additional(path, version, phase, family, kind):
     if (
-        family != "Award"
-        or phase not in PHASES | {"84"}
+        family not in {"Award", "Invoice", "ElementalCosting"}
+        or (family == "Award" and phase not in PHASES | {"84"})
+        or kind.startswith("req-use-")
         or kind in surcharges.EXPECTED
         or kind in {"truncated", "entity", "utf8"}
     ):
         return
     tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+    if family != "Award":
+        ns = f"{{{ET.QName(tree.getroot()).namespace}}}"
+        for bill in tree.findall(f"{ns}{family}/{ns}BoQ"):
+            yield from (code for _, code in holdouts(bill, ns))
+        return
     if not kind.startswith("req-"):
         yield from agreements(tree, version, phase)
     yield from codes(tree, version, phase)

@@ -25,8 +25,20 @@ pub(crate) enum Contract {
     Unspecified,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum HoldOut {
+    Base,
+    Extension,
+    Other,
+}
+
 #[derive(Debug)]
 pub(crate) enum Observation {
+    HoldOut {
+        source: HoldOut,
+        target: HoldOut,
+        same_unit: bool,
+    },
     Discount(bool),
     CategoryTax,
     BreakdownLabel(super::numbering::Part),
@@ -147,6 +159,31 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: SINCE_32,
         phases: PHASES,
         violated: |v| matches!(v, Observation::MissingVariant),
+    },
+    Rule {
+        code: "ref.base-use",
+        source: "GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem",
+        message: "RefBaseItem must identify a BaseUseItem with a different role",
+        versions: SINCE_32,
+        phases: super::BILLS,
+        violated: |v| matches!(v, Observation::HoldOut { source, target, .. } if *target != HoldOut::Base || source == target),
+    },
+    Rule {
+        code: "ref.use-unit",
+        source: "GAEB 3.2–3.4 §4.5.6",
+        message: "linked BaseUseItem and ExtUseItem positions must have the same QU",
+        versions: SINCE_32,
+        phases: super::BILLS,
+        violated: |v| {
+            matches!(
+                v,
+                Observation::HoldOut {
+                    source: HoldOut::Extension,
+                    target: HoldOut::Base,
+                    same_unit: false
+                }
+            )
+        },
     },
     Rule {
         code: "ref.repetition",
