@@ -1,8 +1,10 @@
 mod sections;
+mod subitems;
 use super::{Award, Basis, Issue, ItemFacts, Offer, Position, contract::Prices};
 use crate::{Decimal, Profile, rules::PRICE_COMPONENTS};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+pub use subitems::SubBid;
 
 /// Bidder's address for the X84 contractor block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -30,6 +32,8 @@ pub struct BidData {
     pub prices: BTreeMap<String, Decimal>,
     /// Slots 1–6 in order. A gap is distinct from an explicit zero.
     pub components: BTreeMap<String, Vec<Option<Decimal>>>,
+    /// Subdescriptions keyed by (item ID, `SubDNo`).
+    pub subitems: BTreeMap<(String, u8), SubBid>,
     /// Quantities requested via `QtyTBD`.
     pub quantities: BTreeMap<String, Decimal>,
     /// Surcharge percentages for markup items.
@@ -71,6 +75,7 @@ pub(crate) struct Plan {
     pub comments: HashMap<usize, Vec<String>>,
     pub indicators: HashMap<usize, Vec<super::sustainability::Answer>>,
     pub lines: HashMap<usize, Line>,
+    pub subitems: HashMap<usize, SubBid>,
     pub descriptions: HashMap<usize, Vec<(String, String)>>,
     pub totals: HashMap<Vec<String>, sections::SectionTotal>,
     pub open: Vec<Issue>,
@@ -379,6 +384,7 @@ impl Plan {
                 }
             }
         }
+        plan.subitems(award, data, profile)?;
         plan.comments(award, data, &ids)?;
         plan.indicators =
             super::sustainability::prepare(award, data, profile.phase == "84", &mut plan.open)?;

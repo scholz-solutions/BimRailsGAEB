@@ -113,6 +113,10 @@ mod renumber;
 mod section_bids;
 #[path = "corpus/sequences.rs"]
 mod sequences;
+#[path = "corpus/sub_alternatives.rs"]
+mod sub_alternatives;
+#[path = "corpus/sub_offers.rs"]
+mod sub_offers;
 #[path = "corpus/subnumbers.rs"]
 mod subnumbers;
 #[path = "corpus/supplement_awards.rs"]
@@ -248,6 +252,8 @@ operations!(
     bid_headers,
     bids,
     cost_approaches,
+    sub_offers,
+    sub_alternatives,
     billing,
     invoice_totals,
     bill_summary,

@@ -3,7 +3,7 @@ use bimrails_gaeb as gaeb;
 use pyo3::{
     exceptions::{PyTypeError, PyValueError},
     prelude::*,
-    types::{PyDict, PyList},
+    types::{PyBool, PyDict, PyInt, PyList, PyTuple},
 };
 use std::collections::BTreeMap;
 
@@ -31,10 +31,18 @@ pub(super) fn per_item<'py, K: FromPyObjectOwned<'py> + Ord, T>(
     values: Option<&Bound<'py, PyDict>>,
     convert: impl Fn(&Bound<'_, PyAny>) -> PyResult<T>,
 ) -> PyResult<BTreeMap<K, T>> {
+    keyed(values, |key| key.extract().map_err(Into::into), convert)
+}
+
+fn keyed<'py, K: Ord, T>(
+    values: Option<&Bound<'py, PyDict>>,
+    extract: impl Fn(&Bound<'py, PyAny>) -> PyResult<K>,
+    convert: impl Fn(&Bound<'_, PyAny>) -> PyResult<T>,
+) -> PyResult<BTreeMap<K, T>> {
     let mut result = BTreeMap::new();
     if let Some(values) = values {
         for (key, value) in values.copy()? {
-            let key = key.extract().map_err(Into::into)?;
+            let key = extract(&key)?;
             if result.insert(key, convert(&value)?).is_some() {
                 return Err(PyValueError::new_err("duplicate key after conversion"));
             }
@@ -74,6 +82,72 @@ pub(super) fn components(
             })
             .collect()
     })
+}
+
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct SubBid(gaeb::SubBid);
+
+#[pymethods]
+impl SubBid {
+    #[new]
+    #[pyo3(
+        signature = (price=None, quantity=None, components=Vec::new()),
+        text_signature = "(price=None, quantity=None, components=())"
+    )]
+    fn new(
+        py: Python<'_>,
+        price: Option<&Bound<'_, PyAny>>,
+        quantity: Option<&Bound<'_, PyAny>>,
+        components: Vec<Option<Bound<'_, PyAny>>>,
+    ) -> PyResult<Self> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
+        Ok(Self(gaeb::SubBid {
+            price: parse(price)?,
+            quantity: parse(quantity)?,
+            components: components
+                .into_iter()
+                .map(|n| parse(n.as_ref()))
+                .collect::<PyResult<_>>()?,
+        }))
+    }
+
+    #[getter]
+    fn price(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.price.as_ref())
+    }
+
+    #[getter]
+    fn quantity(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.quantity.as_ref())
+    }
+
+    #[getter]
+    fn components<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        let values = self
+            .0
+            .components
+            .iter()
+            .map(|n| as_decimal(py, n.as_ref()))
+            .collect::<PyResult<Vec<_>>>()?;
+        PyTuple::new(py, values)
+    }
+}
+
+pub(super) fn subitems(
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<(String, u8), gaeb::SubBid>> {
+    keyed(
+        values,
+        |key| {
+            let (id, number): (String, Bound<'_, PyInt>) = key.extract()?;
+            if number.is_instance_of::<PyBool>() {
+                return Err(PyTypeError::new_err("expected an integer subitem number"));
+            }
+            Ok((id, number.extract()?))
+        },
+        |value| Ok(value.cast::<SubBid>()?.get().0.clone()),
+    )
 }
 
 #[pyclass(frozen, module = "bimrails_gaeb._core")]

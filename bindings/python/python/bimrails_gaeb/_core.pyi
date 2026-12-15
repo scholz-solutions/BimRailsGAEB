@@ -1,5 +1,6 @@
 """Type stubs for the native extension module."""
 
+from collections.abc import Sequence
 from decimal import Decimal
 from os import PathLike
 from typing import final
@@ -28,6 +29,7 @@ __all__ = [
     "Profile",
     "Reconciliation",
     "Schema",
+    "SubBid",
     "Takeoff",
     "bid_subtotal",
     "line_amounts",
@@ -131,6 +133,21 @@ class Indicator:
     def source(self) -> str | None: ...
     @property
     def comment(self) -> str | None: ...
+
+@final
+class SubBid:
+    def __new__(
+        cls,
+        price: Decimal | None = None,
+        quantity: Decimal | None = None,
+        components: Sequence[Decimal | None] = (),
+    ) -> SubBid: ...
+    @property
+    def price(self) -> Decimal | None: ...
+    @property
+    def quantity(self) -> Decimal | None: ...
+    @property
+    def components(self) -> tuple[Decimal | None, ...]: ...
 
 @final
 class OrderPrice:
@@ -329,6 +346,7 @@ class Document:
         section_discounts: dict[str, Decimal] | None = None,
         section_amounts: dict[str, Decimal] | None = None,
         not_offered: list[str] | None = None,
+        subitems: dict[tuple[str, int], SubBid] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -350,6 +368,7 @@ class Document:
         discounts: dict[str, Decimal] | None = None,
         section_discounts: dict[str, Decimal] | None = None,
         section_amounts: dict[str, Decimal] | None = None,
+        subitems: dict[tuple[str, int], SubBid] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,

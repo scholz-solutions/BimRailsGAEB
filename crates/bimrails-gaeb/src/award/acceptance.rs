@@ -17,7 +17,7 @@ const PRICE: &str = "GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17";
 pub(crate) struct Fields {
     pub offset: usize,
     pub terms: Terms,
-    pub parts: Vec<Self>,
+    pub parts: Vec<Entry<u8>>,
     pub omitted: bool,
 }
 
@@ -205,21 +205,23 @@ impl Findings {
             "award.complement",
             COMPLEMENTS,
         );
-        // X83/X84/X86 tgSubDescr: subitems are identified by SubDNo within one OZ.
-        if source.parts.len() != actual.parts.len() {
-            self.mismatch(actual, "SubDescr", "award.position", STRUCTURE);
-        }
-        if source.parts.is_empty() {
+        if source.parts.is_empty() && actual.parts.is_empty() {
             return;
         }
-        let parts: HashMap<_, _> = quote.parts.iter().map(|p| (p.get("SubDNo"), p)).collect();
+        let aligned = align(
+            &source.parts,
+            &actual.parts,
+            actual.offset,
+            "SubDescr",
+            super::subitems::SOURCE,
+            self,
+        );
+        let parts: HashMap<_, _> = quote.parts.iter().map(|p| (p.key, &p.fields)).collect();
         let empty = Fields::default();
-        for (requested, ordered) in source.parts.iter().zip(&actual.parts) {
-            let quoted = parts
-                .get(&requested.get("SubDNo"))
-                .copied()
-                .unwrap_or(&empty);
-            self.detail(requested, quoted, ordered);
+        for (requested, ordered) in source.parts.iter().zip(aligned) {
+            let Some(ordered) = ordered else { continue };
+            let quoted = parts.get(&requested.key).copied().unwrap_or(&empty);
+            self.detail(&requested.fields, quoted, ordered);
         }
     }
 
@@ -379,6 +381,8 @@ fn align<'a, K: std::fmt::Debug + Eq + std::hash::Hash>(
     requested: &[Entry<K>],
     ordered: &'a [Entry<K>],
     offset: usize,
+    kind: &str,
+    source: &str,
     findings: &mut Findings,
 ) -> Vec<Option<&'a Fields>> {
     let mut keys: HashMap<_, _> = requested
@@ -390,11 +394,16 @@ fn align<'a, K: std::fmt::Debug + Eq + std::hash::Hash>(
     let mut previous = None;
     for entry in ordered {
         let Some(i) = keys.remove(&entry.key) else {
-            findings.mismatch(&entry.fields, "OZ", "award.position", STRUCTURE);
+            findings.mismatch(&entry.fields, kind, "award.position", source);
             continue;
         };
         if previous.is_some_and(|last| last > i) {
-            findings.mismatch(&entry.fields, "OZ sequence", "award.position", STRUCTURE);
+            findings.mismatch(
+                &entry.fields,
+                &format!("{kind} sequence"),
+                "award.position",
+                source,
+            );
         }
         result[i] = Some(&entry.fields);
         previous = Some(i);
@@ -404,8 +413,8 @@ fn align<'a, K: std::fmt::Debug + Eq + std::hash::Hash>(
             findings.0.push(Issue::new(
                 offset,
                 "award.position",
-                &format!("missing OZ {:?}", entry.key),
-                STRUCTURE,
+                &format!("missing {kind} {:?}", entry.key),
+                source,
             ));
         }
     }
@@ -424,6 +433,8 @@ fn groups(
         &request.groups,
         &order.groups,
         order.header.offset,
+        "OZ",
+        STRUCTURE,
         findings,
     );
     for (((entry, quote), actual), adjustment) in request
@@ -467,6 +478,8 @@ pub(crate) fn check(
         &request.items,
         &order.items,
         order.header.offset,
+        "OZ",
+        STRUCTURE,
         &mut findings,
     );
     let mut choices = Elections::default();

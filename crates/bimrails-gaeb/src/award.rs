@@ -9,6 +9,7 @@ pub(crate) mod contract;
 pub(crate) mod estimate;
 pub(crate) mod framework;
 pub(crate) mod preparation;
+mod subitems;
 pub(crate) mod supplement;
 pub(crate) mod sustainability;
 pub(crate) mod time;
@@ -19,6 +20,7 @@ use crate::{
 };
 use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
+pub(crate) use subitems::SubItem;
 
 /// A bill position, distinguished by all category parts and its optional index.
 /// The parts retain their original spelling, including leading zeroes.
@@ -105,6 +107,7 @@ impl Layout {
             if !p.description.labels.is_empty()
                 || p.description.id.is_some()
                 || !p.indicators.is_empty()
+                || !p.subitems.is_empty()
                 || (request
                     && (p.item.facts.free_quantity || p.required_components.contains(&true)))
                 || (!request && p.item.facts.quantity.is_some())
@@ -147,18 +150,20 @@ pub(crate) struct Position {
     pub comments: Vec<usize>,
     pub indicators: Vec<sustainability::Entry>,
     pub description: complements::Description,
+    pub subitems: Vec<SubItem>,
+}
+
+fn missing_components(required: [bool; 6], input: &ItemFacts) -> bool {
+    !input.status.not_offered
+        && required
+            .into_iter()
+            .enumerate()
+            .any(|(i, needed)| needed && input.components.get(i).is_none_or(Option::is_none))
 }
 
 impl Position {
     fn missing_components(&self, input: &ItemFacts) -> bool {
-        !input.status.not_offered
-            && self
-                .required_components
-                .iter()
-                .enumerate()
-                .any(|(i, &required)| {
-                    required && input.components.get(i).is_none_or(Option::is_none)
-                })
+        missing_components(self.required_components, input)
     }
 }
 
@@ -185,6 +190,37 @@ impl Issue {
     }
 }
 
+fn check_quantity(
+    request: &ItemFacts,
+    bid: &ItemFacts,
+    declined: bool,
+    at: usize,
+    errors: &mut Vec<Issue>,
+) {
+    let fixed = request.quantity.as_ref().map(Decimal::value);
+    let offered = bid.quantity.as_ref().map(Decimal::value);
+    if request.free_quantity {
+        if offered.is_none() && !declined {
+            errors.push(Issue::new(
+                at,
+                "bid.quantity-missing",
+                "free quantity missing",
+                QUANTITY,
+            ));
+        }
+    } else if offered.is_some()
+        && offered != fixed
+        && !(request.implicit_one() && offered.is_some_and(|q| q == 1))
+    {
+        errors.push(Issue::new(
+            at,
+            "bid.quantity",
+            "fixed quantity changed",
+            QUANTITY,
+        ));
+    }
+}
+
 fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Vec<Issue>) {
     if request.markup.is_some() != bid.markup.is_some() {
         errors.push(Issue::new(
@@ -202,27 +238,15 @@ fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Ve
             BREAKDOWN,
         ));
     }
-    let fixed = request.item.facts.quantity.as_ref().map(Decimal::value);
-    let offered = bid.item.facts.quantity.as_ref().map(Decimal::value);
-    if request.item.facts.free_quantity {
-        if offered.is_none() && !bid.item.facts.status.not_offered {
-            errors.push(Issue::new(
-                bid.item.offset,
-                "bid.quantity-missing",
-                "free quantity missing",
-                QUANTITY,
-            ));
-        }
-    } else if offered.is_some()
-        && offered != fixed
-        && !(request.item.facts.implicit_one() && offered.is_some_and(|q| q == 1))
-    {
-        errors.push(Issue::new(
-            bid.item.offset,
-            "bid.quantity",
-            "fixed quantity changed",
-            QUANTITY,
-        ));
+    check_quantity(
+        &request.item.facts,
+        &bid.item.facts,
+        bid.item.facts.status.not_offered,
+        bid.item.offset,
+        errors,
+    );
+    if !request.subitems.is_empty() || !bid.subitems.is_empty() {
+        subitems::check(request, bid, errors);
     }
     sustainability::check(request, bid, errors);
     request

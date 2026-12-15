@@ -48,7 +48,7 @@ pub use award::call_off::{CallOff, CallOffLine};
 pub use award::contract::AwardData;
 pub use award::estimate::EstimateData;
 pub use award::framework::TimeAward;
-pub use award::preparation::{BidData, Bidder};
+pub use award::preparation::{BidData, Bidder, SubBid};
 pub use award::sustainability::Indicator;
 pub use award::time::TimeBid;
 pub use award::totals::BillTotal;

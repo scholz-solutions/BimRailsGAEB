@@ -139,14 +139,7 @@ impl<'a> Writer<'a> {
         {
             super::field(&mut self.xml, "Qty", quantity.lexical());
         }
-        if let Some(up) = &offer.unit_price {
-            super::field(&mut self.xml, "UP", up.lexical());
-        }
-        for (name, value) in super::super::COMPONENTS.iter().zip(&line.components) {
-            if let Some(value) = value {
-                super::field(&mut self.xml, name, value.lexical());
-            }
-        }
+        unit_price(&mut self.xml, offer.unit_price.as_ref(), &line.components);
         if let Some(base) = &line.base {
             super::field(&mut self.xml, "ITMarkup", &base.to_plain_string());
         }
@@ -170,6 +163,7 @@ impl<'a> Writer<'a> {
             if let Some(entries) = bid.plan.comments.get(&node.range().start) {
                 self.xml.push_str(&comments(entries));
             }
+            subitems(&mut self.xml, node, &bid.plan);
             self.xml
                 .push_str(&indicators(&bid.plan, node.range().start));
         }
@@ -210,6 +204,42 @@ impl<'a> Writer<'a> {
         }
         xml.push_str("</Totals>");
         Some(xml)
+    }
+}
+
+fn unit_price(
+    xml: &mut String,
+    price: Option<&crate::Decimal>,
+    components: &[Option<crate::Decimal>],
+) {
+    if let Some(up) = price {
+        super::field(xml, "UP", up.lexical());
+    }
+    for (name, value) in super::super::COMPONENTS.iter().zip(components) {
+        if let Some(value) = value {
+            super::field(xml, name, value.lexical());
+        }
+    }
+}
+
+fn subitems(xml: &mut String, node: Node<'_, '_>, plan: &Plan) {
+    if plan.subitems.is_empty() {
+        return;
+    }
+    for part in super::contract::nodes(node, "SubDescr") {
+        let Some(input) = plan.subitems.get(&part.range().start) else {
+            continue;
+        };
+        let Some(number) = crate::translator::award::text(part, "SubDNo") else {
+            continue;
+        };
+        xml.push_str("<SubDescr>");
+        super::field(xml, "SubDNo", &number);
+        if let Some(qty) = &input.quantity {
+            super::field(xml, "Qty", qty.lexical());
+        }
+        unit_price(xml, input.price.as_ref(), &input.components);
+        xml.push_str("</SubDescr>");
     }
 }
 

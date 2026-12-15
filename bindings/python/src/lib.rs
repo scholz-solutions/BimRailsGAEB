@@ -131,6 +131,7 @@ fn bid_data(
     section_discounts: Option<&Bound<'_, PyDict>>,
     section_amounts: Option<&Bound<'_, PyDict>>,
     not_offered: Option<Vec<String>>,
+    subitems: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<gaeb::BidData> {
     let decimal = py.import("decimal")?.getattr("Decimal")?;
     Ok(gaeb::BidData {
@@ -141,6 +142,7 @@ fn bid_data(
         markups: pricing::amounts(&decimal, markups)?,
         complements: pricing::per_item(complements, |value| value.extract())?,
         components: pricing::components(&decimal, components)?,
+        subitems: pricing::subitems(subitems)?,
         sustainability: pricing::indicators(sustainability)?,
         comments: pricing::comments(comments)?,
         discounts: pricing::amounts(&decimal, discounts)?,
@@ -241,7 +243,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None, section_discounts=None, section_amounts=None, not_offered=None))]
+    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None, section_discounts=None, section_amounts=None, not_offered=None, subitems=None))]
     fn prepare_bid(
         &self,
         py: Python<'_>,
@@ -260,6 +262,7 @@ impl Document {
         section_discounts: Option<&Bound<'_, PyDict>>,
         section_amounts: Option<&Bound<'_, PyDict>>,
         not_offered: Option<Vec<String>>,
+        subitems: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -276,6 +279,7 @@ impl Document {
             section_discounts,
             section_amounts,
             not_offered,
+            subitems,
         )?;
         let issue = gaeb::IssueData {
             date,
@@ -289,7 +293,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None, section_discounts=None, section_amounts=None))]
+    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None, section_discounts=None, section_amounts=None, subitems=None))]
     fn prepare_alternative(
         &self,
         py: Python<'_>,
@@ -310,6 +314,7 @@ impl Document {
         discounts: Option<&Bound<'_, PyDict>>,
         section_discounts: Option<&Bound<'_, PyDict>>,
         section_amounts: Option<&Bound<'_, PyDict>>,
+        subitems: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -326,6 +331,7 @@ impl Document {
             section_discounts,
             section_amounts,
             None,
+            subitems,
         )?;
         let offer = gaeb::AlternativeData {
             bid,
@@ -1208,7 +1214,7 @@ mod _core {
     #[pymodule_export]
     use super::measurements::{Measurement, Takeoff};
     #[pymodule_export]
-    use super::pricing::{CallOffLine, Indicator, LineAmounts, OrderPrice, line_amounts};
+    use super::pricing::{CallOffLine, Indicator, LineAmounts, OrderPrice, SubBid, line_amounts};
     #[pymodule_export]
     use super::{
         BillTotal, CostApproach, Diagnostic, Document, Field, Profile, Reconciliation, Schema,

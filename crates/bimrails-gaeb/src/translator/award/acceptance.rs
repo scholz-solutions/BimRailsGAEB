@@ -118,7 +118,7 @@ fn addition(gap: Node<'_, '_>) -> Addition {
     }
 }
 
-fn item(node: Node<'_, '_>) -> Fields {
+fn item(node: Node<'_, '_>) -> Result<Fields, Diagnostic> {
     let mut result = fields(node);
     let ns = node.tag_name().namespace().unwrap_or_default();
     result.omitted = node.ancestors().any(|a| {
@@ -126,11 +126,12 @@ fn item(node: Node<'_, '_>) -> Fields {
             && (super::alternative(a, "ALNBSerNo")
                 || super::text(a, "NotApplBoQ").as_deref() == Some("Yes"))
     });
-    result.parts = node
-        .children()
-        .filter(|n| n.has_tag_name((ns, "SubDescr")))
-        .map(fields)
-        .collect();
+    for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
+        result.parts.push(Entry {
+            key: super::sub_number(part)?,
+            fields: fields(part),
+        });
+    }
     for (i, part) in node
         .children()
         .filter(|n| n.has_tag_name((ns, "QtySplit")))
@@ -163,7 +164,7 @@ fn item(node: Node<'_, '_>) -> Fields {
             (gap.range().start, body),
         );
     }
-    result
+    Ok(result)
 }
 
 fn record(root: Node<'_, '_>, profile: Profile) -> Result<Record, Diagnostic> {
@@ -228,7 +229,7 @@ fn record(root: Node<'_, '_>, profile: Profile) -> Result<Record, Diagnostic> {
             {
                 record.items.push(Entry {
                     key: position_number(node, ns)?,
-                    fields: item(node),
+                    fields: item(node)?,
                 });
             }
             _ => {}

@@ -77,6 +77,8 @@ import requirements
 import scaling
 import section_bids
 import sequences
+import sub_alternatives
+import sub_offers
 import subnumbers
 import supplement_awards
 import supplements
@@ -131,6 +133,8 @@ OPERATIONS = {
         encoding_edits,
         estimates,
         cost_approaches,
+        sub_offers,
+        sub_alternatives,
         billing,
         invoice_totals,
         bill_summary,
@@ -525,6 +529,8 @@ def run(root):
     supplement_awards.run(root, verdicts)
     price_breakdown.run(root, verdicts)
     complement_keys.run(root, verdicts)
+    sub_offers.run(root, verdicts)
+    sub_alternatives.run(root, verdicts)
     award_pairs.run(root, verdicts)
     alternative_awards.run(root, verdicts)
     difference_awards.run(root, verdicts)

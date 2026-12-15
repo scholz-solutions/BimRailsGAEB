@@ -217,6 +217,7 @@ impl<'a> Writer<'a> {
             self.replace(node, "AlterBidStatus", Some(kind));
             if let Some(line) = plan.lines.get(&node.range().start) {
                 self.offer_values(node, line);
+                self.sub_offers(node, &plan);
                 if let Some(entries) = plan.comments.get(&node.range().start) {
                     self.generated(node, "BidComm", super::bid::comments(entries));
                 }
@@ -261,9 +262,37 @@ impl<'a> Writer<'a> {
         if !matches!(status(offer, node), "Identical" | "N/A") {
             return false;
         }
+        // X85 tgSubDescr needs its source description even on an Identical item.
+        if matches!(tag, "SumDescr" | "SubDescr" | "RefRNo" | "RefDescr")
+            && super::contract::nodes(node, "SubDescr").any(|n| self.changes.contains_key(&n))
+        {
+            return false;
+        }
         match node.tag_name().name() {
             "Item" => tag != "QU" || self.target.profile.version == "3.1",
             _ => !matches!(tag, "MarkupType" | "Description" | "MarkupSubQty"),
+        }
+    }
+
+    fn sub_offers(&mut self, node: Node<'a, 'a>, plan: &crate::award::preparation::Plan) {
+        if plan.subitems.is_empty() {
+            return;
+        }
+        for part in super::contract::nodes(node, "SubDescr") {
+            let Some(input) = plan.subitems.get(&part.range().start) else {
+                continue;
+            };
+            if let Some(quantity) = &input.quantity {
+                self.replace(part, "Qty", Some(quantity.lexical()));
+            }
+            self.replace(
+                part,
+                "UP",
+                input.price.as_ref().map(crate::Decimal::lexical),
+            );
+            for (key, value) in COMPONENTS.iter().zip(&input.components) {
+                self.replace(part, key, value.as_ref().map(crate::Decimal::lexical));
+            }
         }
     }
 

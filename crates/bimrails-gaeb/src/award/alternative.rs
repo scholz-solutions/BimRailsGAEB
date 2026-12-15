@@ -30,6 +30,7 @@ impl AlternativeData {
             .chain(self.bid.markups.keys())
             .chain(self.bid.discounts.keys())
             .chain(self.bid.components.keys())
+            .chain(self.bid.subitems.keys().map(|(id, _)| id))
             .chain(self.bid.comments.keys())
             .chain(self.bid.quantities.keys())
             .chain(self.bid.complements.keys().map(|(id, _)| id))
@@ -38,6 +39,7 @@ impl AlternativeData {
         for row in &award.positions {
             if row.item.id.as_ref().is_some_and(|id| ids.contains(id)) {
                 selected.insert(row.item.offset);
+                selected.extend(row.subitems.iter().map(|s| s.offset));
                 selected.extend(row.description.labels.iter().map(|(_, at)| *at));
             }
         }

@@ -5,7 +5,7 @@ use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
     award::{
-        self, Award, Layout, Markup, Position,
+        self, Award, Layout, Markup, Position, SubItem,
         complements::{Anchor, Description, Passage},
         time::Kind,
     },
@@ -248,8 +248,61 @@ fn indicators(node: Node<'_, '_>, ns: &str) -> Vec<award::sustainability::Entry>
         .collect()
 }
 
-fn projected_position(node: Node<'_, '_>, profile: crate::Profile) -> Result<Position, Diagnostic> {
+fn sub_number(part: Node<'_, '_>) -> Result<u8, Diagnostic> {
+    let n = required(part, "SubDNo")?;
+    scalar(n)
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|n| (1..=99).contains(n))
+        .ok_or_else(|| error(n, "gaeb.number", "invalid tgSubDNo"))
+}
+
+fn subitems(
+    node: Node<'_, '_>,
+    profile: crate::Profile,
+    labels: [bool; 6],
+) -> Result<Vec<SubItem>, Diagnostic> {
+    let ns = profile.namespace;
+    let mut parts = Vec::new();
+    let mut seen = HashSet::new();
+    for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
+        let number = sub_number(part)?;
+        if profile.phase == "83" && !seen.insert(number) {
+            return Err(error(
+                part,
+                "gaeb.duplicate",
+                "ambiguous SubDNo within one item (GAEB 3.1 §2.7.4.2, 3.2–3.4 §4.4.2)",
+            ));
+        }
+        let mut facts = super::item_facts(part, ns);
+        let breakdown = text(part, "UPBkdn").as_deref() == Some("Yes");
+        // X84 tgSubDescr: UPComp fields are only possible with UP.
+        let price_required = text(part, "UPSpec").map_or(breakdown, |v| v == "Yes");
+        parts.push(SubItem {
+            offset: part.range().start,
+            number,
+            unit: facts.lump_sum.unit.take(),
+            facts,
+            price_required,
+            required_components: if price_required && breakdown {
+                labels
+            } else {
+                [false; 6]
+            },
+            allowed_components: labels,
+        });
+    }
+    Ok(parts)
+}
+
+fn projected_position(
+    node: Node<'_, '_>,
+    profile: crate::Profile,
+    labels: [bool; 6],
+) -> Result<Position, Diagnostic> {
     let mut item = position(node, profile.namespace)?;
+    if item.item.facts.content.lead.parts && matches!(profile.phase, "83" | "84" | "85") {
+        item.subitems = subitems(node, profile, labels)?;
+    }
     if profile.version == "3.4" {
         item.indicators = indicators(node, profile.namespace);
     }
@@ -328,6 +381,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     }
     Ok(Position {
         indicators: Vec::new(),
+        subitems: Vec::new(),
         number,
         item: observe(node, ns),
         required_components: [false; 6],
@@ -398,12 +452,11 @@ fn breakdown(info: Node<'_, '_>, ns: &str) -> Vec<Vec<(String, String)>> {
 }
 
 fn request_positions(
-    info: Node<'_, '_>,
+    labels: [bool; 6],
     nodes: Vec<Node<'_, '_>>,
     positions: &mut [Position],
 ) -> Result<(), Diagnostic> {
     let mut seen = HashSet::with_capacity(positions.len());
-    let labels = component_labels(info);
     for (node, item) in nodes.into_iter().zip(positions) {
         if text(node, "UPBkdn").as_deref() == Some("Yes") {
             item.required_components = labels;
@@ -464,13 +517,14 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
             passages.push(part);
         }
     }
+    let labels = component_labels(info);
     let mut positions = nodes
         .iter()
-        .map(|&node| projected_position(node, profile))
+        .map(|&node| projected_position(node, profile, labels))
         .collect::<Result<Vec<_>, _>>()?;
     let mut amounts = Vec::new();
     if phase == "83" {
-        request_positions(info, nodes, &mut positions)?;
+        request_positions(labels, nodes, &mut positions)?;
     } else if phase == "84" {
         amounts = nodes.into_iter().map(declared).collect();
     }
