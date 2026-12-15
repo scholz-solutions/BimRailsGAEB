@@ -124,7 +124,7 @@ jobs:
 
       - name: Run hooks
         env:
-          SKIP: cargo-fmt,cargo-clippy,ty,lint-imports
+          SKIP: cargo-fmt,cargo-clippy,ty,lint-imports,mypy
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LINT_CONFIG: ${{ needs.changes.outputs.lint-config }}
@@ -170,18 +170,15 @@ jobs:
       - run: prek run --show-diff-on-failure --color=always --all-files cargo-fmt cargo-clippy
       - run: just test-rust
 
-  python:
-    name: Python ${{ matrix.python }}
+  # Build the stable-ABI wheel once; the Rust build is the expensive part.
+  wheel:
+    name: Python wheel
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.python == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,8 +192,50 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: py${{ matrix.python }}
+          key: wheel
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.changes.outputs.uv }}
+          python-version: '3.11'
+          prune-cache: true
+
+      - run: uv sync --locked --no-install-workspace
+      - name: Build stable ABI wheel
+        run: uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
+      - name: Fetch pinned inputs
+        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ci-wheel
+          path: |
+            dist/*.whl
+            target/gaeb-data/files
+          if-no-files-found: error
+          retention-days: 1
+
+  # abi3 fixes the binary interface, not the behavior of each CPython release.
+  python:
+    name: Python ${{ matrix.python }}
+    needs: [changes, wheel]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-wheel
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -204,24 +243,24 @@ jobs:
           python-version: ${{ matrix.python }}
           prune-cache: true
 
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.405'
+
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           prek-version: ${{ needs.changes.outputs.prek }}
           install-only: true
 
-      - name: Sync environment (builds the extension)
-        run: uv sync --locked
-      - run: prek run --color=always --all-files ty lint-imports
-      - if: matrix.python == '3.11'
-        run: uv run --no-sync pytest verification/test_api.py
-      - if: matrix.python == '3.15'
-        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          dotnet-version: '10.0.405'
-      - if: matrix.python == '3.15'
+      - name: Install the wheel into the locked environment
         run: |
-          uv run --no-sync python verification/fetch.py target/gaeb-data
-          uv run --no-sync pytest verification --examples 1 -k 'not test_coverage'
+          uv sync --locked --no-install-workspace
+          uv pip install --no-deps dist/*.whl
+      - run: prek run --color=always --all-files ty lint-imports mypy
+      - run: uv run --no-sync pytest verification/test_api.py
+      # A fixed selection of examples per case, large enough that every
+      # property reaches the outcomes the session end requires (check.py).
+      - run: uv run --no-sync pytest verification --examples 10 -k 'not test_coverage'
 
   # No scheduled run: Dependabot alerts report new vulnerabilities in existing
   # dependencies (the GitHub Advisory Database imports RustSec).
@@ -251,7 +290,7 @@ jobs:
   # The only required check. Jobs skipped by path filtering count as success.
   ci-ok:
     name: CI OK
-    needs: [changes, prek, rust, python, deps]
+    needs: [changes, prek, rust, wheel, python, deps]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5

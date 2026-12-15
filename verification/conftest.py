@@ -1,17 +1,34 @@
 from pathlib import Path
 
+import pytest
 from hypothesis import settings
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--gaeb-data", type=Path, default=Path("target/gaeb-data"))
     parser.addoption("--examples", type=int, default=5)
+    parser.addoption(
+        "--randomize",
+        action="store_true",
+        help="draw new examples on every run instead of a fixed selection",
+    )
+    parser.addoption(
+        "--oracle-timeout",
+        type=float,
+        default=120.0,
+        help="seconds to wait for each answer of the reference validator",
+    )
 
 
-def pytest_configure(config):
+def pytest_configure(config: pytest.Config) -> None:
+    # Without a parent the profile inherits the active one, which Hypothesis
+    # switches to its derandomized "ci" profile when CI is set.
     settings.register_profile(
         "gaeb",
+        parent=settings.get_profile("default"),
         max_examples=config.getoption("examples"),
+        derandomize=not config.getoption("randomize"),
+        database=None,
         deadline=None,
         print_blob=True,
     )
