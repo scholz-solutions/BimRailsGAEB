@@ -7,6 +7,8 @@ mod alternatives;
 mod award_pairs;
 #[path = "corpus/awards.rs"]
 mod awards;
+#[path = "corpus/bid_headers.rs"]
+mod bid_headers;
 #[path = "corpus/bids.rs"]
 mod bids;
 #[path = "corpus/billing.rs"]
@@ -192,6 +194,7 @@ operations!(
     alternatives,
     award_pairs,
     awards,
+    bid_headers,
     bids,
     billing,
     bvbs_ava,

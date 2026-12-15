@@ -33,6 +33,10 @@ pub struct PositionNumber {
 #[derive(Debug)]
 pub(crate) struct Award {
     pub project: Option<String>,
+    pub project_id: Option<String>,
+    pub project_offset: usize,
+    pub currency: Option<String>,
+    pub currency_offset: usize,
     pub key: Option<String>,
     pub key_offset: usize,
     pub label: Option<String>,
@@ -230,6 +234,25 @@ fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
             "bid.key",
             "award key missing or changed",
             "GAEB 3.2–3.4 §4.6.1",
+        ));
+    }
+    if request.project_id != bid.project_id && (!alternative || bid.project_id.is_some()) {
+        errors.push(Issue::new(
+            bid.project_offset,
+            "bid.project-id",
+            "project identifier missing or changed",
+            "GAEB 3.3/3.4 §4.6.19 and tgPrjInfo/PrjID",
+        ));
+    }
+    if request.currency.is_some()
+        && request.currency != bid.currency
+        && (!alternative || bid.currency.is_some())
+    {
+        errors.push(Issue::new(
+            bid.currency_offset,
+            "bid.currency",
+            "bill currency missing or changed",
+            "GAEB 3.1 §5.1 AwardInfo/Cur, 3.2 §§4.6.17–18, 3.3/3.4 §§4.6.18–19",
         ));
     }
     for (changed, code, detail) in [

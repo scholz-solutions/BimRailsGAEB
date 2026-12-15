@@ -319,17 +319,8 @@ fn declared(node: Node<'_, '_>) -> award::Declared {
     }
 }
 
-pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
-    let phase = profile.phase;
-    let ns = profile.namespace;
-    let project = child(root, "PrjInfo");
-    let award = required(root, "Award")?;
-    let details = child(award, "AwardInfo");
-    let key = details.and_then(|info| child(info, "BoQID"));
-    let bill = required(award, "BoQ")?;
-    let info = required(bill, "BoQInfo")?;
-    let breakdown = info
-        .children()
+fn breakdown(info: Node<'_, '_>, ns: &str) -> Vec<Vec<(String, String)>> {
+    info.children()
         .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
         .map(|level| {
             level
@@ -343,7 +334,20 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
                 })
                 .collect()
         })
-        .collect();
+        .collect()
+}
+
+pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
+    let phase = profile.phase;
+    let ns = profile.namespace;
+    let project = child(root, "PrjInfo");
+    let award = required(root, "Award")?;
+    let details = child(award, "AwardInfo");
+    let key = details.and_then(|info| child(info, "BoQID"));
+    let project_id = project.and_then(|info| child(info, "PrjID"));
+    let currency = details.and_then(|info| child(info, "Cur"));
+    let bill = required(award, "BoQ")?;
+    let info = required(bill, "BoQInfo")?;
     let mut paths = Vec::new();
     let mut nodes = Vec::new();
     for node in bill.descendants() {
@@ -383,11 +387,15 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     Ok(Award {
         amounts,
         project: project.and_then(|p| text(p, "NamePrj")),
+        project_id: project_id.and_then(scalar),
+        project_offset: project_id.or(project).unwrap_or(root).range().start,
+        currency: currency.and_then(scalar),
+        currency_offset: currency.or(details).unwrap_or(award).range().start,
         key: key.and_then(scalar),
         key_offset: key.or(details).unwrap_or(award).range().start,
         label: project.and_then(|p| text(p, "LblPrj")),
         bill: scalar(required(info, "Name")?).unwrap_or_default(),
-        breakdown,
+        breakdown: breakdown(info, ns),
         categories: paths,
         layout: Layout::from_positions(&positions, phase == "83"),
         positions,
