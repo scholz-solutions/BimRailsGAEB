@@ -4,7 +4,7 @@ use super::{
     member,
 };
 use crate::{
-    Diagnostic, Document, IssueData,
+    Diagnostic, IssueData,
     award::supplement::{self, FILED, SOURCE, Selection},
     translator::{
         error,
@@ -13,7 +13,7 @@ use crate::{
 };
 use std::collections::{BTreeSet, HashSet};
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Request prices for selected X86 supplement positions, identified by their IDs.
     /// An empty selection leaves the X83 invitation open.
     ///
@@ -24,7 +24,7 @@ impl Document {
         data: &IssueData<'_>,
         items: &BTreeSet<String>,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(
+        self.source.transfer(
             crate::transition::SUPPLEMENT,
             data,
             Input::Supplement(items),

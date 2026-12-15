@@ -98,7 +98,7 @@ pub(super) fn project_services(
     })
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Prepare a time-contract percentage bid X84Z for this X83Z.
     ///
     /// # Errors
@@ -108,15 +108,16 @@ impl Document {
         data: &IssueData<'_>,
         bid: &TimeBid,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(crate::transition::TIME_BID, data, Input::TimeBid(bid))
+        self.source
+            .transfer(crate::transition::TIME_BID, data, Input::TimeBid(bid))
     }
 
     /// Check X84Z identifiers, OZ sequence and requested bid values against this X83Z.
     ///
     /// # Errors
     /// Requires identifiable X83Z/X84Z phases of the same version and a readable bill.
-    pub fn check_time_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let source = self.identified()?;
+    pub fn check_time_bid(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
+        let source = self.source.identified()?;
         let target = bid.identified()?;
         if !crate::transition::TIME_BID.accepts(source.phase.as_str())
             || target.phase != crate::transition::TIME_BID.target
@@ -130,12 +131,12 @@ impl Document {
                 )
                 .into());
         }
-        let read = |doc: &Self, ns: &str| {
+        let read = |doc: &Document, ns: &str| {
             let xml = parse(doc)?;
             project(required(xml.root_element(), "Award")?, ns)
         };
         Ok(bid.report(time::check(
-            &read(self, source.namespace)?,
+            &read(self.source, source.namespace)?,
             &read(bid, target.namespace)?,
         )))
     }

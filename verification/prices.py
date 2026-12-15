@@ -106,7 +106,7 @@ def lines(tree):
 
 
 def items(original, doc, tree):
-    actual = dict(doc.item_amounts())
+    actual = dict(doc.model().item_amounts())
     expected = dict(lines(tree))
     for key, field in expected.items():
         assert isinstance(actual[key], Decimal) and actual[key] == Decimal(field.text)
@@ -136,8 +136,9 @@ def items(original, doc, tree):
 def verify(original, doc, tree, requests):
     counts = Counter(item=items(original, doc, tree))
     if doc.phase == "86":
-        actual = dict(doc.contract_amounts())
-        for bill, line in zip(tree.iter("{*}BoQ"), doc.bill_totals(), strict=True):
+        contract = doc.model()
+        actual = dict(contract.contract_amounts())
+        for bill, line in zip(tree.iter("{*}BoQ"), contract.bill_totals(), strict=True):
             actual[line.id] = line.net
             gross = bill.findtext("{*}BoQInfo/{*}Totals/{*}TotalGross")
             if gross is not None:
@@ -146,6 +147,7 @@ def verify(original, doc, tree, requests):
         counts["contract"] = sections(tree, tree, actual)
     if doc.phase == "84" and identity(tree) in requests:
         request, source = requests[identity(tree)]
+        request = request.model()
         wanted, received = labels(source), labels(tree)
         errors = Counter(e.code for e in request.check_bid(original))
         assert errors == Counter(

@@ -42,7 +42,7 @@ fn framework(award: Node<'_, '_>, profile: Profile) -> Result<Bill, Diagnostic> 
     })
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Issue X86ZE for selected services under this X86 or X86ZR framework.
     ///
     /// # Errors
@@ -52,15 +52,16 @@ impl Document {
         data: &IssueData<'_>,
         order: &CallOff,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(crate::transition::CALL_OFF, data, Input::CallOff(order))
+        self.source
+            .transfer(crate::transition::CALL_OFF, data, Input::CallOff(order))
     }
 
     /// Check X86ZE services, quantities and surcharge references against this framework.
     ///
     /// # Errors
     /// Requires an X86 or X86ZR framework and X86ZE of the same version.
-    pub fn check_call_off(&self, order: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let source = self.identified()?;
+    pub fn check_call_off(&self, order: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
+        let source = self.source.identified()?;
         let target = order.identified()?;
         if target.phase != crate::transition::CALL_OFF.target
             || source.version != target.version
@@ -74,7 +75,7 @@ impl Document {
                 )
                 .into());
         }
-        let source_xml = parse(self)?;
+        let source_xml = parse(self.source)?;
         let target_xml = parse(order)?;
         let award = required(target_xml.root_element(), "Award")?;
         let entries: Vec<_> = lines(required(award, "BoQ")?, target.namespace)

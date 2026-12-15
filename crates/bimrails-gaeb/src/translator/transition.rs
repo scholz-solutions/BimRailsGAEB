@@ -58,6 +58,78 @@ enum Input<'a> {
     Takeoff(Option<&'a str>),
 }
 
+impl crate::Translated<'_, crate::Order> {
+    /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
+    ///
+    /// # Errors
+    /// Rejects unknown item IDs, conflicting terms and invalid headers or prices.
+    pub fn prepare_order_reply(
+        &self,
+        data: &IssueData<'_>,
+        reply: &OrderReply,
+    ) -> Result<Derivation, crate::Error> {
+        let (target, _) = transition::supplier(self.source.identified()?.phase.as_str())
+            .ok_or_else(|| {
+                self.source.at(
+                    0,
+                    "phase.transition",
+                    "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+                )
+            })?;
+        self.source
+            .project(self.source.route(target)?, data, Input::Order(reply))
+            .map_err(Into::into)
+    }
+
+    /// Order X94 items or request a delivery from an X96 call order.
+    /// A delivery requires explicit quantities and retains the agreed prices.
+    ///
+    /// # Errors
+    /// Rejects unavailable items, unknown IDs, invalid quantities and invalid headers.
+    pub fn prepare_purchase(
+        &self,
+        data: &IssueData<'_>,
+        purchase: &Purchase,
+    ) -> Result<Derivation, crate::Error> {
+        self.source
+            .transfer(transition::PURCHASE, data, Input::Purchase(purchase))
+    }
+}
+
+impl crate::Translated<'_, crate::Award> {
+    /// Derive an X84 from this X83, retaining the invitation's award key.
+    ///
+    /// # Errors
+    /// Rejects invalid item IDs, attempts to change fixed quantities and invalid headers.
+    pub fn prepare_bid(
+        &self,
+        data: &IssueData<'_>,
+        bid: &BidData,
+    ) -> Result<Derivation, crate::Error> {
+        self.source.transfer(transition::BID, data, Input::Bid(bid))
+    }
+
+    /// Award this X83 to the selected X84 or full X85 (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
+    ///
+    /// # Errors
+    /// Rejects inconsistent bids and decisions unrelated to the invitation.
+    pub fn award_bid(
+        &self,
+        data: &IssueData<'_>,
+        bid: &Document,
+        award: &AwardData,
+    ) -> Result<Derivation, crate::Error> {
+        let route = self.source.authorize(transition::CONTRACT)?;
+        if let Some(issue) = self.source.check_selected(bid)?.into_iter().next() {
+            return Err(issue.into());
+        }
+        self.source
+            .contract_terms(bid)?
+            .project(route, data, Input::Contract(bid, award))
+            .map_err(Into::into)
+    }
+}
+
 impl Document {
     /// Derive a follow-up document and report outstanding inputs.
     ///
@@ -89,58 +161,6 @@ impl Document {
         self.project(route, data, input).map_err(Into::into)
     }
 
-    /// Derive an X84 from this X83, retaining the invitation's award key.
-    ///
-    /// # Errors
-    /// Rejects invalid item IDs, attempts to change fixed quantities and invalid headers.
-    pub fn prepare_bid(
-        &self,
-        data: &IssueData<'_>,
-        bid: &BidData,
-    ) -> Result<Derivation, crate::Error> {
-        self.transfer(transition::BID, data, Input::Bid(bid))
-    }
-
-    /// Award this X83 to the selected X84 or full X85 (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
-    ///
-    /// # Errors
-    /// Rejects inconsistent bids and decisions unrelated to the invitation.
-    pub fn award_bid(
-        &self,
-        data: &IssueData<'_>,
-        bid: &Self,
-        award: &AwardData,
-    ) -> Result<Derivation, crate::Error> {
-        let route = self.authorize(transition::CONTRACT)?;
-        if let Some(issue) = self.check_selected(bid)?.into_iter().next() {
-            return Err(issue.into());
-        }
-        self.contract_terms(bid)?
-            .project(route, data, Input::Contract(bid, award))
-            .map_err(Into::into)
-    }
-
-    /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
-    ///
-    /// # Errors
-    /// Rejects unknown item IDs, conflicting terms and invalid headers or prices.
-    pub fn prepare_order_reply(
-        &self,
-        data: &IssueData<'_>,
-        reply: &OrderReply,
-    ) -> Result<Derivation, crate::Error> {
-        let (target, _) =
-            transition::supplier(self.identified()?.phase.as_str()).ok_or_else(|| {
-                self.at(
-                    0,
-                    "phase.transition",
-                    "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
-                )
-            })?;
-        self.project(self.route(target)?, data, Input::Order(reply))
-            .map_err(Into::into)
-    }
-
     fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
         let profile = self.identified()?;
         transition::find(profile.phase.as_str(), phase).ok_or_else(|| {
@@ -158,19 +178,6 @@ impl Document {
             return Err(self.at(0, "phase.transition", route.rejection(source)));
         }
         Ok(route)
-    }
-
-    /// Order X94 items or request a delivery from an X96 call order.
-    /// A delivery requires explicit quantities and retains the agreed prices.
-    ///
-    /// # Errors
-    /// Rejects unavailable items, unknown IDs, invalid quantities and invalid headers.
-    pub fn prepare_purchase(
-        &self,
-        data: &IssueData<'_>,
-        purchase: &Purchase,
-    ) -> Result<Derivation, crate::Error> {
-        self.transfer(transition::PURCHASE, data, Input::Purchase(purchase))
     }
 
     fn transfer(

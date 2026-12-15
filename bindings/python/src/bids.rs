@@ -135,12 +135,12 @@ fn to_python(
 
 pub(super) fn check(
     py: Python<'_>,
-    request: &Document,
+    request: &super::models::Award,
     bid: &Document,
 ) -> PyResult<Vec<Diagnostic>> {
     py.detach(|| {
         request
-            .0
+            .view()?
             .check_bid(&bid.0)
             .map(|v| v.iter().map(Into::into).collect())
     })
@@ -149,12 +149,12 @@ pub(super) fn check(
 
 pub(super) fn compare(
     py: Python<'_>,
-    request: &Document,
+    request: &super::models::Award,
     bids: &[Py<Document>],
 ) -> PyResult<Vec<BidRow>> {
     let documents: Vec<_> = bids.iter().map(|bid| &bid.get().0).collect();
     let rows = py
-        .detach(|| request.0.compare_bids(&documents))
+        .detach(|| request.view()?.compare_bids(&documents))
         .map_err(crate::failure)?;
     Ok(rows.into_iter().map(BidRow).collect())
 }

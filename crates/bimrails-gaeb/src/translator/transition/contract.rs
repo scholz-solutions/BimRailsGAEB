@@ -490,7 +490,9 @@ impl<'a> Writer<'a> {
         selected: &Document,
         data: &AwardData,
     ) -> Result<(), Diagnostic> {
-        let mut request = self.source.bill_model()?.clone();
+        let mut request = crate::Translated::<crate::Award>::try_from(self.source)?
+            .data
+            .clone();
         let bid = selected.bid_model(selected.identified()?.phase.as_str())?;
         self.contract_passages(root, reply, &request.passages, &bid.passages);
         let mut choices = Choices::default();

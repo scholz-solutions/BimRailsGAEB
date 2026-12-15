@@ -73,7 +73,9 @@ impl<'a> Writer<'a> {
         purchase: &'a Purchase,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let orders = &self.source.order_model()?.orders;
+        let orders = &crate::Translated::<crate::Order>::try_from(self.source)?
+            .data
+            .orders;
         let order = match orders.as_slice() {
             [order] if self.data.boq_id.is_none() => order,
             _ => {
@@ -98,7 +100,9 @@ impl<'a> Writer<'a> {
         exchange: Exchange,
         data: &'a OrderReply,
     ) -> Result<(), Diagnostic> {
-        let orders = &self.source.order_model()?.orders;
+        let orders = &crate::Translated::<crate::Order>::try_from(self.source)?
+            .data
+            .orders;
         if self.data.boq_id.is_some() || (data.number.is_some() && orders.len() != 1) {
             return Err(self.source.at(
                 root.range().start,

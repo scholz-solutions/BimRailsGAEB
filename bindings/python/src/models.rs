@@ -35,33 +35,48 @@ impl Line {
     }
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct Award {
+    source: gaeb::Document,
+    #[pyo3(get)]
     name: Option<String>,
+    #[pyo3(get)]
     project: Option<String>,
+    #[pyo3(get)]
     project_id: Option<String>,
+    #[pyo3(get)]
     currency: Option<String>,
+    #[pyo3(get)]
     lines: Vec<Line>,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct Order {
+    source: gaeb::Document,
+    #[pyo3(get)]
     lines: Vec<Line>,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct Invoice {
+    source: gaeb::Document,
+    #[pyo3(get)]
     lines: Vec<Line>,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct QtyDeterm {
+    source: gaeb::Document,
+    #[pyo3(get)]
     lines: Vec<Line>,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct ElementalCosting {
+    source: gaeb::Document,
+    #[pyo3(get)]
     currency: Option<String>,
+    #[pyo3(get)]
     approaches: Vec<Py<CostApproach>>,
 }
 
@@ -80,6 +95,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
         gaeb::Model::Award(v) => Py::new(
             py,
             Award {
+                source: doc.clone(),
                 name: v.name().map(str::to_owned),
                 project: v.project().map(str::to_owned),
                 project_id: v.project_id().map(str::to_owned),
@@ -91,6 +107,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
         gaeb::Model::Order(v) => Py::new(
             py,
             Order {
+                source: doc.clone(),
                 lines: py.detach(|| v.lines().map(line).collect()),
             },
         )?
@@ -98,6 +115,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
         gaeb::Model::Invoice(v) => Py::new(
             py,
             Invoice {
+                source: doc.clone(),
                 lines: py.detach(|| v.lines().map(line).collect()),
             },
         )?
@@ -105,6 +123,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
         gaeb::Model::QtyDeterm(v) => Py::new(
             py,
             QtyDeterm {
+                source: doc.clone(),
                 lines: py.detach(|| v.lines().map(line).collect()),
             },
         )?
@@ -114,6 +133,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             Py::new(
                 py,
                 ElementalCosting {
+                    source: doc.clone(),
                     currency: v.currency().map(str::to_owned),
                     approaches: costs(py, entries)?
                         .into_iter()
@@ -148,4 +168,34 @@ pub(super) fn costs(
             })
         })
         .collect()
+}
+
+impl Award {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::Award>, gaeb::Error> {
+        (&self.source).try_into()
+    }
+}
+
+impl Order {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::Order>, gaeb::Error> {
+        (&self.source).try_into()
+    }
+}
+
+impl Invoice {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::Invoice>, gaeb::Error> {
+        (&self.source).try_into()
+    }
+}
+
+impl ElementalCosting {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::ElementalCosting>, gaeb::Error> {
+        (&self.source).try_into()
+    }
+}
+
+impl QtyDeterm {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::QtyDeterm>, gaeb::Error> {
+        (&self.source).try_into()
+    }
 }

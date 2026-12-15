@@ -50,7 +50,7 @@ fn inherited(node: Node<'_, '_>) -> (usize, String) {
     namespace_insert(crate::translator::raw(node), xml.root(), Some(node), false)
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Start an independent working copy with the official schema for this profile.
     /// After the first successful validation, changing existing OZ attributes
     /// uses the GAEB token restrictions without another XSD pass.
@@ -60,7 +60,7 @@ impl Document {
             schema,
             state: WorkingCopy(Arc::new(Mutex::new(Current {
                 validated: false,
-                doc: self.clone(),
+                doc: self.source.clone(),
                 links: HashMap::new(),
             }))),
         }

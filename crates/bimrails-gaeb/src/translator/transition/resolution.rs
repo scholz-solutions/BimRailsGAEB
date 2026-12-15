@@ -15,9 +15,10 @@ impl Document {
     ) -> Result<Vec<Diagnostic>, crate::Error> {
         let profile = bid.identified()?;
         if profile.phase != crate::transition::ALTERNATIVE.target {
-            return self.check_bid(bid);
+            return crate::Translated::<crate::Award>::try_from(self)?.check_bid(bid);
         }
-        let mut issues = self.check_alternative(bid)?;
+        let mut issues =
+            crate::Translated::<crate::Award>::try_from(self)?.check_alternative(bid)?;
         if issues.is_empty() && profile.version.translator().difference_bids {
             let xml = parse(bid)?;
             let reference = super::alternative::reference(xml.root_element(), profile.version);

@@ -80,20 +80,57 @@ pub use translator::{
     conversion::{Conversion, Loss},
 };
 
+/// Families which carry bill prices or cost elements.
+pub trait CostSource {}
+impl CostSource for Award {}
+impl CostSource for ElementalCosting {}
+
+/// Families that can supply an X31 from embedded takeoffs.
+pub trait TakeoffSource {}
+impl TakeoffSource for Award {}
+impl TakeoffSource for Invoice {}
+
+/// Families with REB calculations.
+pub trait Measured {}
+impl Measured for Award {}
+impl Measured for Invoice {}
+impl Measured for QtyDeterm {}
+
+/// A borrowed family model with access to the original spelling for writing.
+#[derive(Debug)]
+pub struct Translated<'a, T> {
+    pub(crate) source: &'a Document,
+    pub(crate) data: &'a T,
+}
+
+impl<T> Copy for Translated<'_, T> {}
+impl<T> Clone for Translated<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> std::ops::Deref for Translated<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        self.data
+    }
+}
+
 /// The version-independent model borrowed from a [`Document`].
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub enum Model<'a> {
     /// Tender, offer or contract.
-    Award(&'a Award),
+    Award(Translated<'a, Award>),
     /// Invoice.
-    Invoice(&'a Invoice),
+    Invoice(Translated<'a, Invoice>),
     /// Supplier exchange.
-    Order(&'a Order),
+    Order(Translated<'a, Order>),
     /// Quantity determination.
-    QtyDeterm(&'a QtyDeterm),
+    QtyDeterm(Translated<'a, QtyDeterm>),
     /// Elemental costing.
-    ElementalCosting(&'a ElementalCosting),
+    ElementalCosting(Translated<'a, ElementalCosting>),
 }
 
 /// A GAEB DA XML version. The release date and exchange phase select its XSD.

@@ -1,10 +1,10 @@
 use super::{Derivation, Input, Node, Writer, contract::items};
 use crate::{
-    Diagnostic, Document, EstimateData, IssueData,
+    Diagnostic, EstimateData, IssueData,
     translator::{award::alternative, fields::text},
 };
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Supply X82 estimates for this X81. Missing inputs remain open.
     ///
     /// # Errors
@@ -14,7 +14,8 @@ impl Document {
         data: &IssueData<'_>,
         estimate: &EstimateData,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(crate::transition::ESTIMATE, data, Input::Estimate(estimate))
+        self.source
+            .transfer(crate::transition::ESTIMATE, data, Input::Estimate(estimate))
     }
 }
 
@@ -25,7 +26,9 @@ impl<'a> Writer<'a> {
         data: &EstimateData,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let mut bill = self.source.bill_model()?.clone();
+        let mut bill = crate::Translated::<crate::Award>::try_from(self.source)?
+            .data
+            .clone();
         let diagnostic = |issue: crate::rules::Issue| self.source.diagnostic(issue);
         let (mut prices, open) = data.prepare(&mut bill).map_err(diagnostic)?;
         self.open.extend(open.into_iter().map(diagnostic));

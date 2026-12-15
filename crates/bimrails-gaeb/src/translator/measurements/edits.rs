@@ -116,7 +116,7 @@ fn changed_totals(
     rows: &BTreeMap<String, Vec<String>>,
 ) -> Result<BTreeMap<String, bigdecimal::BigDecimal>, Diagnostic> {
     let mut updates = BTreeMap::new();
-    for item in result.measurements()? {
+    for item in crate::Translated::<crate::QtyDeterm>::try_from(result)?.measurements()? {
         if let (Some(total), Some(stated)) = (item.total, item.stated)
             && stated.number() != &total
         {
@@ -125,7 +125,7 @@ fn changed_totals(
     }
     let edited = |id: &String| rows.get(id).is_some_and(|v| !v.is_empty());
     if updates.keys().any(|id| !edited(id)) {
-        for item in source.measurements()? {
+        for item in crate::Translated::<crate::QtyDeterm>::try_from(source)?.measurements()? {
             if !edited(&item.id) && updates.get(&item.id) == item.total.as_ref().map(|n| &n.0) {
                 updates.remove(&item.id);
             }
@@ -134,7 +134,7 @@ fn changed_totals(
     Ok(updates)
 }
 
-impl Document {
+impl crate::Translated<'_, crate::QtyDeterm> {
     /// Insert 80-character REB rows by X31 item ID in address order.
     ///
     /// # Errors
@@ -144,17 +144,18 @@ impl Document {
         schema: &dyn SchemaValidator,
         data: &IssueData<'_>,
         rows: &BTreeMap<String, Vec<String>>,
-    ) -> Result<Self, crate::Error> {
-        let profile = self.identified()?;
+    ) -> Result<Document, crate::Error> {
+        let profile = self.source.identified()?;
         if profile.phase != "31" {
             return Err(self
+                .source
                 .at(0, "measurement.phase", "requires X31".into())
                 .into());
         }
-        let xml = parse(self)?;
+        let xml = parse(self.source)?;
         let root = xml.root_element();
         let mut changes = Vec::new();
-        header(self, root, data, &mut changes)?;
+        header(self.source, root, data, &mut changes)?;
         let mut targets = BTreeMap::new();
         for item in items(root, profile.namespace) {
             let Some(id) = item.attribute("ID") else {
@@ -172,17 +173,17 @@ impl Document {
                 insert(*item, additions, &mut changes)?;
             }
         }
-        let mut result = apply(self, &changes)?;
-        let totals = changed_totals(self, &result, rows)?;
+        let mut result = apply(self.source, &changes)?;
+        let totals = changed_totals(self.source, &result, rows)?;
         if !totals.is_empty() {
             for (id, total) in totals {
                 if let Some(&item) = targets.get(id.as_str())
                     && let Some(qty) = child(item, "QtyDeterm").and_then(|node| child(node, "Qty"))
                 {
-                    replace(self, qty, &total.to_plain_string(), &mut changes)?;
+                    replace(self.source, qty, &total.to_plain_string(), &mut changes)?;
                 }
             }
-            result = apply(self, &changes)?;
+            result = apply(self.source, &changes)?;
         }
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());

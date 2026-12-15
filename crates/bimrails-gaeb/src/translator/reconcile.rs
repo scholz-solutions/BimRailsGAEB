@@ -271,10 +271,10 @@ fn pair(first: &Document, second: &Document) -> Result<(Bill, Bill), Diagnostic>
     let a = first.identified()?;
     let b = second.identified()?;
     let left = (a.family == crate::Family::ElementalCosting)
-        .then(|| first.elemental_costing())
+        .then(|| first.elemental_projection())
         .transpose()?;
     let right = (b.family == crate::Family::ElementalCosting)
-        .then(|| second.elemental_costing())
+        .then(|| second.elemental_projection())
         .transpose()?;
     let one = input(first, a, left, right)?;
     let two = input(second, b, right, left)?;
@@ -299,7 +299,7 @@ fn pair(first: &Document, second: &Document) -> Result<(Bill, Bill), Diagnostic>
     }
 }
 
-impl Document {
+impl<T: crate::CostSource> crate::Translated<'_, T> {
     /// Match two bills by OZ or two native cost documents by full element identifier.
     /// Embedded X50/X51 bills apply at most one `AddItem` override per position.
     /// To compare native X51 elements with a bill, each needs one project reference.
@@ -309,13 +309,13 @@ impl Document {
     /// Requires unique keys, unambiguous references and no conflicting currencies.
     pub fn reconcile_items(
         &self,
-        other: &Self,
+        other: &Document,
     ) -> Result<Vec<crate::Reconciliation>, crate::Error> {
         use crate::reconcile::Fault;
-        let (left, right) = pair(self, other)?;
+        let (left, right) = pair(self.source, other)?;
         left.reconcile(right)
             .map_err(|issue| match issue {
-                Fault::DuplicateLeft(at) => self.at(
+                Fault::DuplicateLeft(at) => self.source.at(
                     at,
                     "bill.duplicate",
                     "duplicate key in first document".into(),

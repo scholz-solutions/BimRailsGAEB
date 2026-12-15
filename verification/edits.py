@@ -100,7 +100,11 @@ def apply(editor, handle, action, args, draw):
 def sequence(doc, draw, schema, validate):
     original = doc.to_bytes()
     root = ET.fromstring(original)
-    editor = doc.editor(schema)
+    model = doc.model()
+    if not isinstance(model, gaeb.Award):
+        assert not hasattr(model, "editor")
+        return
+    editor = model.editor(schema)
     handles = []
     for action in draw(st.lists(st.sampled_from(actions), min_size=1, max_size=8)):
         nodes = root.xpath("//*[@ID and @RNoPart]")

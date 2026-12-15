@@ -109,19 +109,19 @@ fn terms(doc: &Document) -> Result<Contract, Diagnostic> {
     })
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Check X87 project and main-contract positions against this X86.
     ///
     /// # Errors
     /// Requires an identifiable X86/X87 pair and complete position numbers.
-    pub fn check_confirmation(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let source = self.identified()?;
+    pub fn check_confirmation(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
+        let source = self.source.identified()?;
         let target = reply.identified()?;
         if source.phase != "86" || target.phase != "87" {
             return Err(reply
                 .at(0, "gaeb.phase", "expected X86 and X87".into())
                 .into());
         }
-        Ok(reply.report(confirmation::check(&terms(self)?, &terms(reply)?)))
+        Ok(reply.report(confirmation::check(&terms(self.source)?, &terms(reply)?)))
     }
 }

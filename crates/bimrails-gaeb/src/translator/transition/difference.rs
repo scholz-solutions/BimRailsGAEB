@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 
 type Element<'a> = Node<'a, 'a>;
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Award a 3.1/3.2 difference X85 against the named main X84 for this X83.
     ///
     /// # Errors
@@ -23,11 +23,11 @@ impl Document {
     pub fn award_difference(
         &self,
         issue: &IssueData<'_>,
-        bid: &Self,
-        reference: (&str, &Self),
+        bid: &Document,
+        reference: (&str, &Document),
         award: &AwardData,
     ) -> Result<Derivation, crate::Error> {
-        self.award_bid(issue, &self.combined(bid, reference)?, award)
+        self.award_bid(issue, &self.source.combined(bid, reference)?, award)
     }
 
     /// Check an X86 issued against the named X84 and difference X85.
@@ -36,13 +36,15 @@ impl Document {
     /// Requires the same inputs as [`Self::award_difference`].
     pub fn check_difference_award(
         &self,
-        bid: &Self,
-        reference: (&str, &Self),
-        contract: &Self,
+        bid: &Document,
+        reference: (&str, &Document),
+        contract: &Document,
     ) -> Result<Vec<Diagnostic>, crate::Error> {
-        self.check_award(&self.combined(bid, reference)?, contract)
+        self.check_award(&self.source.combined(bid, reference)?, contract)
     }
+}
 
+impl Document {
     // GAEB 3.1 §§2.8.2.12 and 4.3, 3.2 §§4.6.14 and 3.3. Totals inherited
     // here carry discount and tax terms only. X86 valuation recalculates amounts.
     fn combined(&self, bid: &Self, (name, base): (&str, &Self)) -> Result<Self, Diagnostic> {
@@ -53,10 +55,10 @@ impl Document {
                 "base offer belongs to another GAEB version".into(),
             ));
         }
-        if let Some(issue) = self
+        if let Some(issue) = crate::Translated::<crate::Award>::try_from(self)?
             .check_difference_bid(bid, name)?
             .into_iter()
-            .chain(self.check_bid(base)?)
+            .chain(crate::Translated::<crate::Award>::try_from(self)?.check_bid(base)?)
             .next()
         {
             return Err(issue);

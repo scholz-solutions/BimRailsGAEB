@@ -2,7 +2,7 @@ use super::{
     Derivation, Input, Node, Step, Writer, contract::Change, escape, field, member, scalar,
 };
 use crate::{
-    Diagnostic, Document, IssueData,
+    Diagnostic, IssueData,
     translator::{
         error,
         fields::{required, text},
@@ -11,7 +11,7 @@ use crate::{
 };
 use std::collections::HashSet;
 
-impl Document {
+impl<T: crate::TakeoffSource> crate::Translated<'_, T> {
     /// Extract X31 from embedded measurements. Supply the REB method only when
     /// absent in the source, e.g. `REB23003-2009`.
     ///
@@ -22,7 +22,8 @@ impl Document {
         issue: &IssueData<'_>,
         method: Option<&str>,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(crate::transition::TAKEOFF, issue, Input::Takeoff(method))
+        self.source
+            .transfer(crate::transition::TAKEOFF, issue, Input::Takeoff(method))
     }
 }
 

@@ -27,7 +27,7 @@ pub(super) fn missing_bill(costs: &Document) -> Diagnostic {
     )
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Import X52 calculation data into this existing X80 (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
     /// Replace approaches per position and cost key, retaining unmentioned costs.
     ///
@@ -36,10 +36,10 @@ impl Document {
     pub fn import_calculation(
         &self,
         data: &IssueData<'_>,
-        calculation: &Self,
+        calculation: &Document,
     ) -> Result<Derivation, crate::Error> {
         let route = calculation.authorize(crate::transition::CALCULATION)?;
-        let bill = self.identified()?;
+        let bill = self.source.identified()?;
         let costs = calculation.identified()?;
         if bill.phase != route.target || bill.version != costs.version {
             return Err(missing_bill(calculation).into());
@@ -47,10 +47,12 @@ impl Document {
         if let Some(issue) = self.check_calculation(calculation)?.into_iter().next() {
             return Err(issue.into());
         }
-        let xml = parse(self)?;
+        let xml = parse(self.source)?;
         let root = xml.root_element();
         let other = parse(calculation)?;
-        let mut writer = self.writer(data, self.target(root, route.target)?, route);
+        let mut writer = self
+            .source
+            .writer(data, self.source.target(root, route.target)?, route);
         if data.boq_id.is_some() {
             writer.key_override(root)?;
         }
@@ -85,7 +87,7 @@ impl Document {
             })
             .collect();
         Ok(Derivation {
-            document: rewrite::write(self, edits)?,
+            document: rewrite::write(self.source, edits)?,
             open: writer.open,
         })
     }

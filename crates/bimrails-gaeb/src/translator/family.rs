@@ -83,11 +83,26 @@ impl Document {
     /// Returns the translation error when no unambiguous model is available.
     pub fn model(&self) -> Result<Model<'_>, crate::Error> {
         Ok(match self.projection()? {
-            Family::Award(v) => Model::Award(v),
-            Family::Invoice(v) => Model::Invoice(v),
-            Family::Order(v) => Model::Order(v),
-            Family::QtyDeterm(v) => Model::QtyDeterm(v),
-            Family::ElementalCosting(v) => Model::ElementalCosting(&v.model),
+            Family::Award(v) => Model::Award(crate::Translated {
+                source: self,
+                data: v,
+            }),
+            Family::Invoice(v) => Model::Invoice(crate::Translated {
+                source: self,
+                data: v,
+            }),
+            Family::Order(v) => Model::Order(crate::Translated {
+                source: self,
+                data: v,
+            }),
+            Family::QtyDeterm(v) => Model::QtyDeterm(crate::Translated {
+                source: self,
+                data: v,
+            }),
+            Family::ElementalCosting(v) => Model::ElementalCosting(crate::Translated {
+                source: self,
+                data: &v.model,
+            }),
         })
     }
 
@@ -99,30 +114,32 @@ impl Document {
         if let Some(contract) = &self.content.contract {
             return contract.as_ref().map_err(Clone::clone);
         }
-        match self.model()? {
-            Model::Invoice(v) => Ok(v),
-            _ => Err(self.family_error("an invoice or contract")),
-        }
+        Ok(crate::Translated::<crate::Invoice>::try_from(self)?.data)
     }
 
-    pub(super) fn order_model(&self) -> Result<&OrderDocument, Diagnostic> {
-        match self.model()? {
-            Model::Order(v) => Ok(v),
-            _ => Err(self.family_error("an order")),
-        }
-    }
-
-    pub(super) fn qty_determ(&self) -> Result<&QtyDeterm, Diagnostic> {
-        match self.model()? {
-            Model::QtyDeterm(v) => Ok(v),
-            _ => Err(self.family_error("a quantity determination")),
-        }
-    }
-
-    pub(super) fn elemental_costing(&self) -> Result<&costs::Projection, Diagnostic> {
+    pub(super) fn elemental_projection(&self) -> Result<&costs::Projection, Diagnostic> {
         match self.projection()? {
             Family::ElementalCosting(v) => Ok(v),
             _ => Err(self.family_error("an elemental costing")),
         }
     }
 }
+
+macro_rules! family {
+    ($kind:ident) => {
+        impl<'a> TryFrom<&'a Document> for crate::Translated<'a, crate::$kind> {
+            type Error = crate::Error;
+            fn try_from(doc: &'a Document) -> Result<Self, Self::Error> {
+                match doc.model()? {
+                    Model::$kind(view) => Ok(view),
+                    _ => Err(doc.family_error(stringify!($kind)).into()),
+                }
+            }
+        }
+    };
+}
+family!(Award);
+family!(Order);
+family!(Invoice);
+family!(QtyDeterm);
+family!(ElementalCosting);

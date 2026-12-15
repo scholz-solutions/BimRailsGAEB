@@ -349,6 +349,18 @@ fn request_positions(
     Ok(())
 }
 
+fn bill_nodes<'a>(
+    award: Node<'a, 'a>,
+    phase: &str,
+) -> Result<(Node<'a, 'a>, Node<'a, 'a>), Diagnostic> {
+    // GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2 permit invoices without a bill.
+    if phase == "86" && child(award, "BoQ").is_none() {
+        return Ok((award, award));
+    }
+    let bill = required(award, "BoQ")?;
+    Ok((bill, required(bill, "BoQInfo")?))
+}
+
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
     let phase = profile.phase.as_str();
     let ns = profile.namespace;
@@ -358,8 +370,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     let key = details.and_then(|info| child(info, "BoQID"));
     let project_id = project.and_then(|info| child(info, "PrjID"));
     let currency = details.and_then(|info| child(info, "Cur"));
-    let bill = required(award, "BoQ")?;
-    let info = required(bill, "BoQInfo")?;
+    let (bill, info) = bill_nodes(award, phase)?;
     let mut paths = Vec::new();
     let mut passages = Vec::new();
     let mut nodes = Vec::new();
@@ -464,6 +475,39 @@ fn matching<'a>(
     Ok(response)
 }
 
+impl crate::Translated<'_, crate::Award> {
+    /// Compare an X84 with this X83. Diagnostics refer to the response.
+    /// Check schema validity and single-document rules separately.
+    ///
+    /// # Errors
+    /// Returns an error for an incompatible profile or an ambiguous source bill.
+    pub fn check_bid(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
+        let request = self.source.bid_model("83")?;
+        let response = bid.bid_model("84")?;
+        Ok(bid.report(award::check_bid(
+            request,
+            response,
+            self.source.unparsed_change(request, bid, response)?,
+            check_prices,
+        )))
+    }
+
+    /// Compare item prices across X84 bids using this X83 as the basis.
+    /// Columns follow input order. Category discounts and taxes are excluded.
+    ///
+    /// # Errors
+    /// Returns the first mismatch in the bid terms or a projection error.
+    /// Prices are recalculated. Use [`Self::check_bid`] to check declared amounts.
+    pub fn compare_bids(&self, bids: &[&Document]) -> Result<Vec<BidRow>, crate::Error> {
+        let request = self.source.bid_model("83")?;
+        let responses = bids
+            .iter()
+            .map(|bid| matching(self.source, request, bid))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(award::comparison(request, &responses))
+    }
+}
+
 impl Document {
     // Even two unprojectable masks can differ in their source fields.
     pub(super) fn unparsed_change(
@@ -478,49 +522,11 @@ impl Document {
         Ok(Some(original_breakdown(self)? != original_breakdown(bid)?))
     }
 
-    pub(super) fn bill_model(&self) -> Result<&Award, Diagnostic> {
-        match self.model()? {
-            crate::Model::Award(v) => Ok(v),
-            _ => Err(self.at(0, "gaeb.phase", "expected a bill".into())),
-        }
-    }
-
     pub(super) fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
         if matches!(phase, "83" | "84" | "85") && self.profile().is_some_and(|p| p.phase == phase) {
-            return self.bill_model();
+            return Ok(crate::Translated::<Award>::try_from(self)?.data);
         }
         Err(self.at(0, "gaeb.phase", format!("expected X{phase}")))
-    }
-
-    /// Compare an X84 with this X83. Diagnostics refer to the response.
-    /// Check schema validity and single-document rules separately.
-    ///
-    /// # Errors
-    /// Returns an error for an incompatible profile or an ambiguous source bill.
-    pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let request = self.bid_model("83")?;
-        let response = bid.bid_model("84")?;
-        Ok(bid.report(award::check_bid(
-            request,
-            response,
-            self.unparsed_change(request, bid, response)?,
-            check_prices,
-        )))
-    }
-
-    /// Compare item prices across X84 bids using this X83 as the basis.
-    /// Columns follow input order. Category discounts and taxes are excluded.
-    ///
-    /// # Errors
-    /// Returns the first mismatch in the bid terms or a projection error.
-    /// Prices are recalculated. Use [`Self::check_bid`] to check declared amounts.
-    pub fn compare_bids(&self, bids: &[&Self]) -> Result<Vec<BidRow>, crate::Error> {
-        let request = self.bid_model("83")?;
-        let responses = bids
-            .iter()
-            .map(|bid| matching(self, request, bid))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(award::comparison(request, &responses))
     }
 }
 

@@ -119,20 +119,20 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<OrderDocum
     Ok(OrderDocument { orders })
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Order> {
     /// Check X93/X94 and X96/X97 references or an X96 delivery against its call order.
     ///
     /// # Errors
     /// Requires an identifiable request and the matching response phase.
-    pub fn check_order(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
+    pub fn check_order(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
         let target = reply.identified()?.phase.as_str();
-        let source = self.identified()?.phase.as_str();
+        let source = self.source.identified()?.phase.as_str();
         if source == target
             && crate::transition::find(source, target).is_some_and(|route| {
                 matches!(route.strategy, crate::transition::Strategy::Purchase)
             })
         {
-            return delivery::check(self, reply);
+            return delivery::check(self.source, reply);
         }
         let (_, exchange) = crate::transition::supplier(source)
             .filter(|(phase, _)| *phase == target)
@@ -144,8 +144,11 @@ impl Document {
                 )
             })?;
         Ok(self
-            .order_model()?
-            .compare(reply.order_model()?, exchange)
+            .data
+            .compare(
+                crate::Translated::<crate::Order>::try_from(reply)?.data,
+                exchange,
+            )
             .into_iter()
             .map(|e| reply.at(e.offset, e.code, e.message.into()))
             .collect())

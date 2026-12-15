@@ -73,7 +73,9 @@ pub(super) fn terms(node: Node<'_, '_>, profile: crate::Profile) -> Result<Terms
 }
 
 fn read(doc: &Document, source: bool) -> Result<&Order, Diagnostic> {
-    let orders = &doc.order_model()?.orders;
+    let orders = &crate::Translated::<crate::Order>::try_from(doc)?
+        .data
+        .orders;
     if let [order] = orders.as_slice()
         && (!source || order.header.eligible())
     {

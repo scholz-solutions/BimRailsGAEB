@@ -41,7 +41,7 @@ pub(super) fn reference(root: Node<'_, '_>, version: crate::Version) -> Referenc
     }
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Prepare an X85 from an X83 with proposed new and modified items.
     ///
     /// # Errors
@@ -51,7 +51,7 @@ impl Document {
         data: &IssueData<'_>,
         offer: &AlternativeData,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(
+        self.source.transfer(
             crate::transition::ALTERNATIVE,
             data,
             Input::Alternative(offer),
@@ -62,8 +62,8 @@ impl Document {
     ///
     /// # Errors
     /// Requires identifiable X83 and X85 documents of the same version.
-    pub fn check_alternative(&self, bid: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
-        self.alternative_issues(bid, None)
+    pub fn check_alternative(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
+        self.source.alternative_issues(bid, None)
     }
 
     /// Check an X85 difference bid and the expected base offer name.
@@ -72,12 +72,14 @@ impl Document {
     /// Requires identifiable X83 and X85 documents of the same version.
     pub fn check_difference_bid(
         &self,
-        bid: &Self,
+        bid: &Document,
         reference_name: &str,
     ) -> Result<Vec<Diagnostic>, crate::Error> {
-        self.alternative_issues(bid, Some(reference_name))
+        self.source.alternative_issues(bid, Some(reference_name))
     }
+}
 
+impl Document {
     fn alternative_issues(
         &self,
         bid: &Self,
@@ -180,7 +182,9 @@ impl<'a> Writer<'a> {
                 "GAEB 3.3/3.4 §4.6.15 requires a complete X85",
             ));
         }
-        let model = self.source.bill_model()?.clone();
+        let model = crate::Translated::<crate::Award>::try_from(self.source)?
+            .data
+            .clone();
         self.validate_discounts(&model, &data.bid)?;
         let allowed = member(root, "PrjInfo")
             .and_then(|n| text(n, "AlterBidPerm"))

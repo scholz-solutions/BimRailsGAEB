@@ -1,6 +1,6 @@
 use super::{Derivation, Input, Node, Writer, member, transition};
 use crate::{
-    Document, IssueData,
+    IssueData,
     transition::Condition,
     translator::{
         award::{alternative, unselected},
@@ -8,7 +8,7 @@ use crate::{
     },
 };
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Export the X83 invitation and X84 prices represented by this X86.
     ///
     /// # Errors
@@ -17,11 +17,14 @@ impl Document {
         &self,
         data: &IssueData<'_>,
     ) -> Result<(Derivation, Derivation), crate::Error> {
-        let (request, response) = transition::tender(self.identified()?.phase.as_str())
-            .ok_or_else(|| self.at(0, "gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86".into()))?;
+        let (request, response) = transition::tender(self.source.identified()?.phase.as_str())
+            .ok_or_else(|| {
+                self.source
+                    .at(0, "gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86".into())
+            })?;
         Ok((
-            self.project(request, data, Input::None)?,
-            self.project(response, data, Input::None)?,
+            self.source.project(request, data, Input::None)?,
+            self.source.project(response, data, Input::None)?,
         ))
     }
 }

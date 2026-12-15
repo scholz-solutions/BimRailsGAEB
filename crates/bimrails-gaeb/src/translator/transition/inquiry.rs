@@ -1,6 +1,6 @@
 use super::{Derivation, Input, Node, Writer, contract::items, field, member};
 use crate::{
-    Decimal, Diagnostic, Document, Inquiry, IssueData,
+    Decimal, Diagnostic, Inquiry, IssueData,
     order::inquiry::Article,
     translator::{
         error,
@@ -9,7 +9,7 @@ use crate::{
 };
 use std::fmt::Write;
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Request prices for explicitly selected X83 supplier articles in X93.
     ///
     /// # Errors
@@ -19,7 +19,8 @@ impl Document {
         data: &IssueData<'_>,
         inquiry: &Inquiry,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(crate::transition::INQUIRY, data, Input::Inquiry(inquiry))
+        self.source
+            .transfer(crate::transition::INQUIRY, data, Input::Inquiry(inquiry))
     }
 }
 

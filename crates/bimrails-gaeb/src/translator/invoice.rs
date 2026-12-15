@@ -193,21 +193,21 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Statement,
     })
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Check billed amounts, position numbers, cancellations and approvals against this X86.
     /// A line without UP uses the matching contract unit price and discount for its `BillQty`.
     ///
     /// # Errors
     /// Requires X86 and X89 or X89B with identifiable position numbers.
-    pub fn check_invoice(&self, reply: &Self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let source = self.identified()?;
+    pub fn check_invoice(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
+        let source = self.source.identified()?;
         let target = reply.identified()?;
         if source.phase != "86" || !matches!(target.phase.as_str(), "89" | "89B") {
             return Err(reply
                 .at(0, "gaeb.phase", "expected X86 and X89 or X89B".into())
                 .into());
         }
-        let findings = self.invoice_model()?.compare(reply.invoice_model()?);
+        let findings = self.source.invoice_model()?.compare(reply.invoice_model()?);
         Ok(reply.report(
             reply
                 .content

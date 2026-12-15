@@ -526,19 +526,21 @@ fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>
         .collect()
 }
 
-impl Document {
+impl<T: crate::CostSource> crate::Translated<'_, T> {
     /// Compute unit-price totals for ordinary Item elements in source order.
     /// This does not sum categories or include `MarkupItem` elements.
     ///
     /// # Errors
     /// Returns an error if the identity is ambiguous or an item lacks its ID.
     pub fn item_amounts(&self) -> Result<Vec<crate::ItemAmount>, crate::Error> {
-        self.identified()?;
-        self.content
+        self.source.identified()?;
+        self.source
+            .content
             .items()
             .map(|item| {
                 let id = item.id.as_ref().ok_or_else(|| {
-                    self.at(item.offset, "gaeb.missing", "missing Item ID".into())
+                    self.source
+                        .at(item.offset, "gaeb.missing", "missing Item ID".into())
                 })?;
                 Ok(crate::ItemAmount {
                     id: id.clone(),
@@ -547,7 +549,9 @@ impl Document {
             })
             .collect()
     }
+}
 
+impl Document {
     fn diagnostic(&self, issue: Issue) -> Diagnostic {
         Diagnostic {
             rule_source: Some(issue.source),

@@ -49,7 +49,7 @@ impl<'a> Inputs<'a> {
     }
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Derive X89 or X89B from X86. Supply billed quantities by contract ID.
     /// The optional target-phase document supplies invoice details without a `BoQ`.
     ///
@@ -60,19 +60,22 @@ impl Document {
         phase: &str,
         data: &IssueData<'_>,
         quantities: &BTreeMap<String, Decimal>,
-        details: Option<&Self>,
+        details: Option<&Document>,
     ) -> Result<Derivation, crate::Error> {
-        self.invoice_with(
-            phase,
-            data,
-            Inputs {
-                details,
-                scope: Scope::Items(quantities),
-            },
-        )
-        .map_err(Into::into)
+        self.source
+            .invoice_with(
+                phase,
+                data,
+                Inputs {
+                    details,
+                    scope: Scope::Items(quantities),
+                },
+            )
+            .map_err(Into::into)
     }
+}
 
+impl crate::Translated<'_, crate::Award> {
     /// Issue an invoice without positions (GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2).
     /// The caller supplies the invoice details and amounts.
     ///
@@ -82,19 +85,22 @@ impl Document {
         &self,
         phase: &str,
         data: &IssueData<'_>,
-        details: Option<&Self>,
+        details: Option<&Document>,
     ) -> Result<Derivation, crate::Error> {
-        self.invoice_with(
-            phase,
-            data,
-            Inputs {
-                details,
-                scope: Scope::WithoutItems,
-            },
-        )
-        .map_err(Into::into)
+        self.source
+            .invoice_with(
+                phase,
+                data,
+                Inputs {
+                    details,
+                    scope: Scope::WithoutItems,
+                },
+            )
+            .map_err(Into::into)
     }
+}
 
+impl Document {
     fn invoice_with(
         &self,
         phase: &str,
@@ -167,7 +173,9 @@ impl<'a> Writer<'a> {
         quantities: &BTreeMap<String, Decimal>,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let mut bill = self.source.bill_model()?.clone();
+        let mut bill = crate::Translated::<crate::Award>::try_from(self.source)?
+            .data
+            .clone();
         for (node, line) in items(root).zip(&mut bill.positions) {
             if unselected(node) {
                 line.unit_only = true;

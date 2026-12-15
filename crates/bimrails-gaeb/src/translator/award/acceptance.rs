@@ -244,7 +244,7 @@ fn ordered(doc: &Document) -> Result<Record, Diagnostic> {
     record(xml.root_element(), profile)
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Compare an X86 with this X83 and the selected X84 or full X85.
     /// Bid violations refer to the bid. Award violations refer to the X86.
     ///
@@ -252,10 +252,10 @@ impl Document {
     /// Requires identifiable phases of the same version and unambiguous OZs.
     pub fn check_award(
         &self,
-        bid: &Self,
-        contract: &Self,
+        bid: &Document,
+        contract: &Document,
     ) -> Result<Vec<Diagnostic>, crate::Error> {
-        let source = self.identified()?;
+        let source = self.source.identified()?;
         let quote = bid.identified()?;
         let target = contract.identified()?;
         if source.phase != "83"
@@ -279,13 +279,13 @@ impl Document {
                 )
                 .into());
         }
-        let errors = self.check_selected(bid)?;
+        let errors = self.source.check_selected(bid)?;
         if !errors.is_empty() {
             return Ok(errors);
         }
-        let basis = self.contract_terms(bid)?;
+        let basis = self.source.contract_terms(bid)?;
         let findings = acceptance::check(
-            basis.bill_model()?,
+            crate::Translated::<crate::Award>::try_from(basis.as_ref())?.data,
             bid.bid_model(quote.phase.as_str())?,
             &ordered(&basis)?,
             &ordered(bid)?,

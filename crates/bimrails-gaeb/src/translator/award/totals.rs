@@ -242,20 +242,20 @@ fn sections<'a>(root: Node<'a, 'a>) -> Result<impl Iterator<Item = Node<'a, 'a>>
         .chain([bill]))
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Recalculate an X84's net totals after discounts and lump sums.
     /// Returns the X83 bill ID first, then its active category IDs in document order.
     ///
     /// # Errors
     /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
-    pub fn bid_totals(&self, bid: &Self) -> Result<Vec<ItemAmount>, crate::Error> {
-        let request = self.bid_model("83")?;
+    pub fn bid_totals(&self, bid: &Document) -> Result<Vec<ItemAmount>, crate::Error> {
+        let request = self.source.bid_model("83")?;
         let mut prices =
-            crate::award::contract::price(request, super::matching(self, request, bid)?);
-        let source = super::super::parse(self)?;
+            crate::award::contract::price(request, super::matching(self.source, request, bid)?);
+        let source = super::super::parse(self.source)?;
         let reply = super::super::parse(bid)?;
         let groups = sections(source.root_element())?.zip(sections(reply.root_element())?);
-        let ns = self.identified()?.namespace;
+        let ns = self.source.identified()?.namespace;
         let mut ids = HashSet::new();
         let mut rows = vec![];
         // BVBS AVA 3.3 §§5.3–5.9. Only X84 adjustments enter the X83 hierarchy.
@@ -282,7 +282,7 @@ impl Document {
     /// # Errors
     /// Requires an identifiable X86 with unambiguous amounts and identifiers.
     pub fn bill_totals(&self) -> Result<Vec<BillTotal>, crate::Error> {
-        self.contracts(Contract::total).map_err(Into::into)
+        self.source.contracts(Contract::total).map_err(Into::into)
     }
 
     /// Recalculate X86 net amounts for selected items, surcharges and sections.
@@ -293,12 +293,15 @@ impl Document {
     /// Requires an identifiable X86 with unambiguous amounts and identifiers.
     pub fn contract_amounts(&self) -> Result<Vec<ItemAmount>, crate::Error> {
         Ok(self
+            .source
             .contracts(Contract::amounts)?
             .into_iter()
             .flatten()
             .collect())
     }
+}
 
+impl Document {
     fn contracts<T>(&self, evaluate: impl Fn(Contract) -> T) -> Result<Vec<T>, Diagnostic> {
         let profile = self.identified()?;
         if profile.phase != "86" {

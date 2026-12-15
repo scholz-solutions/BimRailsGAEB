@@ -161,7 +161,7 @@ fn record(doc: &Document) -> Result<Record, Diagnostic> {
     })
 }
 
-impl Document {
+impl crate::Translated<'_, crate::Award> {
     /// Combine this X83Z with the selected X84Z to issue the framework agreement X86ZR.
     ///
     /// # Errors
@@ -169,10 +169,10 @@ impl Document {
     pub fn award_time_bid(
         &self,
         data: &IssueData<'_>,
-        bid: &Self,
+        bid: &Document,
         award: &TimeAward,
     ) -> Result<Derivation, crate::Error> {
-        self.transfer(
+        self.source.transfer(
             crate::transition::TIME_AWARD,
             data,
             Input::Framework(bid, award),
@@ -185,12 +185,12 @@ impl Document {
     /// Requires readable bills of the corresponding phases and the same GAEB version.
     pub fn check_time_award(
         &self,
-        bid: &Self,
-        contract: &Self,
+        bid: &Document,
+        contract: &Document,
     ) -> Result<Vec<Diagnostic>, crate::Error> {
         let target = contract.identified()?;
         if target.phase != crate::transition::TIME_AWARD.target
-            || target.version != self.identified()?.version
+            || target.version != self.source.identified()?.version
         {
             return Err(contract
                 .at(0, "gaeb.phase", "expected X86ZR of the same version".into())
@@ -198,7 +198,7 @@ impl Document {
         }
         let mut errors = self.check_time_bid(bid)?;
         errors.extend(
-            framework::check(record(self)?, record(bid)?, &record(contract)?)
+            framework::check(record(self.source)?, record(bid)?, &record(contract)?)
                 .into_iter()
                 .map(|i| contract.diagnostic(i)),
         );
@@ -234,7 +234,11 @@ impl<'a> Writer<'a> {
             self.open.push(error(source, "phase.bid", missing));
             return Ok(());
         };
-        if let Some(error) = self.source.check_time_bid(bid)?.into_iter().next() {
+        if let Some(error) = crate::Translated::<crate::Award>::try_from(self.source)?
+            .check_time_bid(bid)?
+            .into_iter()
+            .next()
+        {
             return Err(error);
         }
         let reply = required(xml, "Award")?;

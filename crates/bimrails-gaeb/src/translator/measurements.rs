@@ -186,24 +186,27 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<QtyDeterm,
     pair::read(root, profile, false)
 }
 
-impl Document {
+impl<T: crate::Measured> crate::Translated<'_, T> {
     /// Evaluate REB 23.003 (1979 or 2009) takeoffs without resolving image paths.
     /// Returns every X31 item. In an award or invoice, returns only items with embedded takeoffs.
     ///
     /// # Errors
     /// Rejects unsupported methods, invalid rows, undefined calculations and circular references.
     pub fn measurements(&self) -> Result<Vec<Measurement>, crate::Error> {
-        let profile = self.identified()?;
+        let profile = self.source.identified()?;
         let embedded;
         let model = match profile.family {
-            crate::Family::QtyDeterm if profile.phase == "31" => self.qty_determ()?,
+            crate::Family::QtyDeterm if profile.phase == "31" => {
+                crate::Translated::<crate::QtyDeterm>::try_from(self.source)?.data
+            }
             crate::Family::Award | crate::Family::Invoice => {
-                let xml = parse(self)?;
+                let xml = parse(self.source)?;
                 embedded = pair::read(xml.root_element(), profile, true)?;
                 &embedded
             }
             _ => {
                 return Err(self
+                    .source
                     .at(
                         0,
                         "measurement.phase",
@@ -213,19 +216,20 @@ impl Document {
             }
         };
         let edition = model.edition.ok_or_else(|| {
-            self.at(
+            self.source.at(
                 model.info_at,
                 "measurement.method",
                 "expected REB23003-1979 or REB23003-2009 (GAEB §7.1)".into(),
             )
         })?;
         measurement::calculate(&model.entries, edition).map_err(|e| {
-            self.at(
-                e.0,
-                "measurement.row",
-                format!("{} (GAEB §7.2.2, REB-VB 23.003 §§2.1–2.5)", e.1),
-            )
-            .into()
+            self.source
+                .at(
+                    e.0,
+                    "measurement.row",
+                    format!("{} (GAEB §7.2.2, REB-VB 23.003 §§2.1–2.5)", e.1),
+                )
+                .into()
         })
     }
 }
