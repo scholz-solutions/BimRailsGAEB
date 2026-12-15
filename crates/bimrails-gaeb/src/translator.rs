@@ -308,11 +308,43 @@ fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projectio
     })
 }
 
+// GAEB_DA_XML_Order.xsd 3.1, tgPriceModification: Multiplicator has xs:anyType.
+fn decimal_factor(node: Node<'_, '_>, namespace: &str) -> bool {
+    let Some(qname) = node.attribute(("http://www.w3.org/2001/XMLSchema-instance", "type")) else {
+        return false;
+    };
+    let (prefix, name) = qname
+        .trim()
+        .split_once(':')
+        .map_or((None, qname.trim()), |(prefix, name)| (Some(prefix), name));
+    match node.lookup_namespace_uri(prefix) {
+        Some("http://www.w3.org/2001/XMLSchema") => name == "decimal",
+        Some(uri) if uri == namespace => matches!(
+            name,
+            "tgDecimal"
+                | "tgDecimal_5_2"
+                | "tgDecimal_6_4"
+                | "tgDecimal_11_3"
+                | "tgDecimal_13_2"
+                | "tgDecimal_13_3"
+                | "tgDecimal_10_2"
+                | "tgDecimal_13_0"
+        ),
+        _ => false,
+    }
+}
+
 fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Field> + 'a {
     root.descendants()
         .filter(move |n| n.is_element() && n.tag_name().namespace() == Some(profile.namespace))
         .filter_map(move |node| {
             let name = decimal_name(node.tag_name().name())?;
+            if name == "Multiplicator"
+                && profile.version == "3.1"
+                && !decimal_factor(node, profile.namespace)
+            {
+                return None;
+            }
             // GAEB Lib: tgDimension/Length vs tgBoQBkdn and tgECBkdn;
             // tgCostApproach/Value vs the string in tgUserValue.
             let parent = node.parent_element()?;

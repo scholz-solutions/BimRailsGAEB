@@ -84,6 +84,8 @@ def group_nodes(builder, plan, path, ancestors):
 
 def node(builder, plan, path, ancestors=()):
     decl = path[-1]
+    if decl in builder.overrides:
+        return builder.alternate(decl, ancestors)
     t = decl.type
     if t.is_simple() or t.has_simple_content():
         result = builder.node(decl, ancestors)

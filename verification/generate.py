@@ -4,6 +4,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from itertools import count, groupby
 from pathlib import Path
+from types import SimpleNamespace
 
 import branches
 import lexical
@@ -20,6 +21,7 @@ class Builder:
         self.phase = phase
         self.ns = namespace
         self.ids = count(1)
+        self.overrides = {}
 
     def literal(self, decl):
         name = decl.local_name
@@ -112,6 +114,20 @@ class Builder:
             node.extend(self.children(t.content, (*ancestors, t)))
         return node
 
+    def alternate(self, decl, ancestors):
+        t, dynamic = self.overrides[decl]
+        sample = SimpleNamespace(
+            name=decl.name,
+            local_name=decl.local_name,
+            type=t,
+            attributes=getattr(t, "attributes", {}),
+            fixed=None,
+        )
+        result = self.node(sample, ancestors)
+        if dynamic:
+            result.set(reach.XSI_TYPE, t.local_name)
+        return result
+
     def element(self, decl):
         node = ET.Element(decl.name, nsmap={None: self.ns})
         for name, attr in decl.attributes.items():
@@ -136,6 +152,26 @@ def instance(root, family, ns, kind):
     return data
 
 
+def plans(schema, entry):
+    paths = list(branches.paths(entry))
+    complete = branches.plans(paths)
+    for plan in complete:
+        yield plan, {}
+    by_decl = {path[-1]: path for path in paths}
+    seen = set()
+    for decl, path in by_decl.items():
+        for member in getattr(decl.type, "member_types", ()):
+            if member.enumeration and member not in seen:
+                seen.add(member)
+                yield branches.plans([path])[0], {decl: (member, False)}
+    _, attrs = reach.declarations(entry)
+    for decl, t in reach.alternatives(schema, by_decl.keys(), attrs):
+        yield (
+            next(plan for plan in complete if by_decl[decl] in plan),
+            {decl: (t, True)},
+        )
+
+
 def build(job):
     path, rows, out = job
     # Some releases have derivations rejected by xmlschema. It is used only
@@ -145,7 +181,7 @@ def build(job):
     measurements = []
     entry = schema.elements["GAEB"]
     rejected = {}
-    plans = branches.plans(branches.paths(entry))
+    samples = list(plans(schema, entry))
     for _, version, phase, ns, family in rows:
         try:
             root = Builder(version, phase, ns).node(schema.elements["GAEB"])
@@ -171,13 +207,16 @@ def build(job):
             dest.write_bytes(data)
             result.append((path, dest, version, phase, family, kind))
         expanded = []
-        for number, plan in enumerate(plans):
+        for number, (plan, overrides) in enumerate(samples):
             builder = Builder(version, phase, ns)
+            builder.overrides = overrides
             doc = branches.node(builder, plan, (entry,))
             dest = out / f"{stem}-branch-{number}.xml"
             dest.write_bytes(ET.tostring(doc))
             expanded.append(dest)
             result.append((path, dest, version, phase, family, "branch"))
+            if any(explicit for _, explicit in overrides.values()):
+                continue
             invalid = out / f"{stem}-lexical-{number}.xml"
             invalid.write_bytes(lexical.corrupt(schema, dest, rejected))
             result.append((path, invalid, version, phase, family, "lexical"))

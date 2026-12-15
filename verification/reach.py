@@ -30,39 +30,76 @@ def declarations(root):
     return elements, attributes
 
 
-def bases(types):
-    """Include base types used by restrictions and simple-content extensions."""
-    result = set()
-    for t in types:
-        while t is not None and t not in result:
-            result.add(t)
-            t = t.base_type
-    return result
+def members(t, text):
+    for member in getattr(t, "member_types", ()):
+        if text is None or member.is_valid(text):
+            yield from types(member, text)
+            if text is not None:  # XSD 1.0 Datatypes §2.5.1.3: first match.
+                break
+
+
+def types(t, text=None):
+    """Traverse all alternatives, or the ones used by a serialized value."""
+    while t is not None:
+        yield t
+        yield from members(t, text)
+        if item := getattr(t, "item_type", None):
+            for token in [None] if text is None else text.split():
+                yield from types(item, token)
+        t = t.base_type
+
+
+XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
+
+
+def alternatives(schema, elements, attrs):
+    named = set(schema.types.values())
+    static = {t for d in elements | attrs for t in types(d.type)}
+    origins = {}
+    for decl in elements:
+        if decl.fixed is None:
+            origins.setdefault(decl.type, decl)
+    any_types = [b for b in origins if b.name == schema.maps.any_type.name]
+    for t in sorted(named - static, key=lambda t: t.name):
+        for base in (*types(t), *any_types):
+            if (
+                base in origins
+                and t.is_derived(base)
+                and not t.is_blocked(origins[base])
+            ):
+                yield origins[base], t
+                break
 
 
 def observe(schema, documents):
-    hits = set()
+    hits, used = set(), set()
 
     def visit(node, decl):
         hits.add(decl)
-        hits.update(
-            decl.attributes[name] for name in node.attrib if name in decl.attributes
-        )
+        explicit = node.get(XSI_TYPE)
+        t = schema.types[explicit] if explicit else decl.type
+        used.update(types(t, node.text or ""))
+        attrs = getattr(t, "attributes", {})
+        for name, value in node.attrib.items():
+            if name in attrs:
+                attr = attrs[name]
+                hits.add(attr)
+                used.update(types(attr.type, value))
         return False
 
     for document in documents:
-        for _ in schema.iter_errors(
+        for error in schema.iter_errors(
             document, validation_hook=visit, use_defaults=False
         ):
-            pass
-    return hits
+            raise ValueError(f"{document}: {error.reason}")
+    return hits, used
 
 
 def measure(schema, minimal, expanded):
     elements, attrs = declarations(schema.elements["GAEB"])
     direct = {d.type for d in elements | attrs}
-    before = observe(schema, [minimal])
-    after = observe(schema, expanded)
+    before, _ = observe(schema, [minimal])
+    after, used = observe(schema, expanded)
     missing = (elements | attrs) - after
     if missing:
         raise ValueError(
@@ -71,7 +108,19 @@ def measure(schema, minimal, expanded):
     observed = {d.type for d in after}
     if not direct <= observed:
         raise ValueError(f"{minimal.name}: unvisited types {direct - observed}")
-    unused = sorted(t.local_name for t in set(schema.types.values()) - bases(observed))
+    named = set(schema.types.values())
+    reachable = named & {t for d in direct for t in types(d)}
+    dynamic = {t for _, t in alternatives(schema, elements, attrs)}
+    via_attrs = {
+        a.type
+        for t in dynamic
+        for a in getattr(t, "attributes", {}).values()
+        if a.use != "prohibited"
+    }
+    indirect = named & {b for t in dynamic | via_attrs for b in types(t)}
+    if missing := (reachable | indirect) - used:
+        raise ValueError(f"{minimal.name}: unvisited named types {missing}")
+    unused = sorted(t.local_name for t in named - reachable - indirect)
     return (
         len(expanded),
         len(elements & before),
@@ -84,6 +133,10 @@ def measure(schema, minimal, expanded):
         len(direct),
         len(unused),
         ",".join(unused),
+        len(used & named),
+        len(reachable | indirect),
+        len(named),
+        len(indirect - reachable),
     )
 
 
@@ -104,6 +157,10 @@ def report(root, records):
             "types",
             "unused_count",
             "unused_named_types",
+            "hit_named",
+            "reachable_named",
+            "named",
+            "via_xsi_type",
             sep="\t",
             file=file,
         )
@@ -112,7 +169,12 @@ def report(root, records):
     print(
         "Schema coverage across", len(records), "release/phase combinations", flush=True
     )
-    for name, i in [("elements", 5), ("attributes", 7), ("direct types", 10)]:
+    for name, i in [
+        ("elements", 5),
+        ("attributes", 7),
+        ("direct types", 10),
+        ("named types", 14),
+    ]:
         print(
             name,
             sum(row[i] for row in records),
