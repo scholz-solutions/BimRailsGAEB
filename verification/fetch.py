@@ -36,7 +36,13 @@ def fetch(root: Path, record: str) -> None:
         raise ValueError(f"Unexpected data for {url}")
     if not archive.exists():
         archive.write_bytes(data)
-    extract(archive, root / "files" / archive.stem)
+    folder = root / "files" / archive.stem
+    if archive.suffix == ".zip":
+        extract(archive, folder)
+    else:
+        # Publications such as AVA printouts are used as they are.
+        folder.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(archive, folder / archive.name)
 
 
 def extract(archive: Path, folder: Path) -> None:
@@ -56,7 +62,6 @@ def extract(archive: Path, folder: Path) -> None:
 def main(root: Path) -> None:
     (root / "downloads").mkdir(exist_ok=True, parents=True)
     records = Path(__file__).with_name("sources.tsv").read_text().splitlines()
-    records = [row for row in records if row.split("\t", 1)[0].endswith(".zip")]
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda row: fetch(root, row), records))
     # The 2007 X84 ZIP references both siblings from the full 2007 package.

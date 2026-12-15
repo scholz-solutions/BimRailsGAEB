@@ -11,6 +11,7 @@ dev = [
   "lxml>=6.2.1",
   "maturin>=1.16,<2",
   "mypy>=2.4.1",
+  "pypdf>=6",
   "pytest>=9.2",
   "ty>=1.4.0",
   "types-lxml>=2026.2.16",
