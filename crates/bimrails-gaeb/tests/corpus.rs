@@ -395,6 +395,7 @@ fn check_business(
 
 fn requirement_tag(code: &str) -> &'static str {
     match code {
+        "boq.label" => "<LblBoQBkdn>",
         "award.maintenance" => "<MaintInfo",
         "award.framework" => "<MastAgrInfo",
         _ => r#"<Item ID="req""#,

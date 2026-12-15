@@ -11,6 +11,11 @@ LEAD = "<SumDescr>Yes</SumDescr>"
 PART = f"<SubDescr><SubDNo>1</SubDNo>{TEXT}</SubDescr>"
 # GAEB 3.1 §2.8.1.1 and 3.2–3.4 §4.6.1, SpecialType enumerations.
 CONTRACTS = {
+    "req-no-type": (
+        None,
+        ("MaintInfo", "MastAgrInfo"),
+        ["award.maintenance", "award.framework"],
+    ),
     "req-maintenance": ("Maint", ("MaintInfo",), []),
     "req-framework": ("MastAgree", ("MastAgrInfo",), []),
     "req-combined": ("MastMaintAgree", ("MaintInfo", "MastAgrInfo"), []),
@@ -23,6 +28,7 @@ CONTRACTS = {
 }
 EXPECTED = {
     **{key: codes for key, (_, _, codes) in CONTRACTS.items()},
+    "req-label": [],
     "req-none": ["item.quantity", "item.unit", "item.description"],
     "req-quantity": ["item.quantity"],
     "req-unit": ["item.unit"],
@@ -49,6 +55,7 @@ VALID = EXPECTED.keys() - {"req-without-number", "req-double-ref"}
 
 def positions(phase):
     if phase == "81":
+        yield "req-label", "", FULL
         yield "req-none", "", ""
         yield "req-quantity", "", UNIT + TEXT
         yield "req-unit", "", QTY + TEXT
@@ -83,6 +90,15 @@ def positions(phase):
         yield "req-without-number", "", f"<COStatus>{status}</COStatus>" + FULL
 
 
+def contract_info(ns, declared, details, sample):
+    info = ET.Element(ns + "AwardInfo")
+    if declared:
+        ET.SubElement(info, ns + "SpecialType").text = declared
+    for tag in details:
+        info.append(deepcopy(sample.find(ns + tag)))
+    return info
+
+
 def contracts(cases, root):
     dense = {
         xsd: path
@@ -99,10 +115,7 @@ def contracts(cases, root):
             doc = ET.parse(source, parser)
             for part in doc.findall("{*}Award/{*}BoQ/{*}BoQInfo/{*}BoQBkdn/{*}Type"):
                 part.text = "Item"
-            info = ET.Element(ns + "AwardInfo")
-            ET.SubElement(info, ns + "SpecialType").text = declared
-            for tag in details:
-                info.append(deepcopy(sample.find(ns + tag)))
+            info = contract_info(ns, declared, details, sample)
             doc.find("{*}Award/{*}DP").addnext(info)
             path = root / "generated" / f"{source.stem}-{name}.xml"
             doc.write(path, encoding="utf-8")
@@ -129,14 +142,20 @@ def variants(cases, root):
                 "</Itemlist></BoQBody></BoQ>"
             )
             path = root / "generated" / f"{source.stem}-{name}.xml"
+            if name == "req-label":
+                boq = boq.replace(
+                    "<Length>", "<LblBoQBkdn>Position</LblBoQBkdn><Length>"
+                )
             path.write_bytes(data.replace(b"</Award>", boq.encode() + b"</Award>"))
             yield xsd, path, version, phase, family, name
 
 
 def location(xml, code):
-    tag = {"award.maintenance": "<MaintInfo", "award.framework": "<MastAgrInfo"}.get(
-        code, '<Item ID="req"'
-    )
+    tag = {
+        "boq.label": "<LblBoQBkdn>",
+        "award.maintenance": "<MaintInfo",
+        "award.framework": "<MastAgrInfo",
+    }.get(code, '<Item ID="req"')
     prefix, _ = xml.split(tag, 1)
     return prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1
 

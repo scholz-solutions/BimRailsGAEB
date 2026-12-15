@@ -130,9 +130,22 @@ def lots(bill, ns):
             yield "ref.lot"
 
 
+# BoQBkdn 1, GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3.
+def labels(bill, ns, phase):
+    if phase not in {"80", "81", "82", "83", "84", "85", "86"}:
+        return
+    for part in bill.findall(f"{ns}BoQInfo/{ns}BoQBkdn"):
+        if (
+            part.findtext(ns + "Type") in {"Lot", "Index", "Item"}
+            and part.find(ns + "LblBoQBkdn") is not None
+        ):
+            yield "boq.label"
+
+
 def codes(tree, version, phase):
     for bill in tree.findall("{*}Award/{*}BoQ"):
         ns = f"{{{ET.QName(bill).namespace}}}"
+        yield from labels(bill, ns, phase)
         markups = list(surcharges.codes(bill, ns, version, phase))
         if phase == "84":
             yield from (code for _, code in markups)
@@ -153,13 +166,22 @@ def codes(tree, version, phase):
 
 
 # GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1. MastMaintAgree allows both details.
-def agreements(tree):
+def agreements(tree, version, phase):
+    # tgAwardInfo has no SpecialType in 3.2–3.4 X86 and X87.
+    has_type = (version == "3.1" and phase != "84") or phase in {
+        "52",
+        "80",
+        "81",
+        "82",
+        "83",
+    }
     for info in tree.findall("{*}Award/{*}AwardInfo"):
         kind = info.findtext("{*}SpecialType")
-        if kind == "Maint" and info.find("{*}MastAgrInfo") is not None:
-            yield "award.framework"
-        if kind == "MastAgree" and info.find("{*}MaintInfo") is not None:
+        missing = kind is None and has_type
+        if (missing or kind == "MastAgree") and info.find("{*}MaintInfo") is not None:
             yield "award.maintenance"
+        if (missing or kind == "Maint") and info.find("{*}MastAgrInfo") is not None:
+            yield "award.framework"
 
 
 def additional(path, version, phase, family, kind):
@@ -172,5 +194,5 @@ def additional(path, version, phase, family, kind):
         return
     tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
     if not kind.startswith("req-"):
-        yield from agreements(tree)
+        yield from agreements(tree, version, phase)
     yield from codes(tree, version, phase)

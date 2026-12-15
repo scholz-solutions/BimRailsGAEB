@@ -22,12 +22,14 @@ pub(crate) enum Contract {
     Maintenance,
     Framework,
     Combined,
+    Unspecified,
 }
 
 #[derive(Debug)]
 pub(crate) enum Observation {
     Discount(bool),
     CategoryTax,
+    BreakdownLabel(super::numbering::Part),
     MixedVat,
     LotGroupWithoutLots,
     InvalidLotReference,
@@ -86,6 +88,14 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: &["3.1"],
         phases: super::ORDINARY_BILLS,
         violated: |v| matches!(v, Observation::CategoryTax),
+    },
+    Rule {
+        code: "boq.label",
+        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 1",
+        message: "LblBoQBkdn is only allowed on a BoQLevel",
+        versions: ALL,
+        phases: super::ORDINARY_BILLS,
+        violated: |v| matches!(v, Observation::BreakdownLabel(part) if *part != super::numbering::Part::Category),
     },
     Rule {
         code: "oz.lot-group",
@@ -222,7 +232,12 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         message: "MaintInfo requires a maintenance contract",
         versions: ALL,
         phases: CONTRACT_PHASES,
-        violated: |v| matches!(v, Observation::Maintenance(Contract::Framework)),
+        violated: |v| {
+            matches!(
+                v,
+                Observation::Maintenance(Contract::Framework | Contract::Unspecified)
+            )
+        },
     },
     Rule {
         code: "award.framework",
@@ -230,7 +245,12 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         message: "MastAgrInfo requires a framework agreement",
         versions: ALL,
         phases: CONTRACT_PHASES,
-        violated: |v| matches!(v, Observation::Framework(Contract::Maintenance)),
+        violated: |v| {
+            matches!(
+                v,
+                Observation::Framework(Contract::Maintenance | Contract::Unspecified)
+            )
+        },
     },
 ];
 

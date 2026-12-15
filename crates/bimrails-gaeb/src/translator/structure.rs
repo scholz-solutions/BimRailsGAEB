@@ -190,11 +190,37 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
     layout.complete()
 }
 
-fn contract_details(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
+fn labels(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
+    let ns = info.tag_name().namespace().unwrap_or_default();
+    for level in info.children().filter(|n| n.has_tag_name((ns, "BoQBkdn"))) {
+        if let Some(label) = child(level, "LblBoQBkdn")
+            && let Some(part) = super::award::level(level)
+        {
+            out.push((label.range().start, Observation::BreakdownLabel(part.part)));
+        }
+    }
+}
+
+// GAEB 3.2–3.4 X86 restricts tgAwardInfo: it can carry MaintInfo
+// and MastAgrInfo but cannot declare SpecialType.
+fn declares_type(profile: Profile) -> bool {
+    super::shapes::Edition::find(profile.version, profile.phase, None)
+        .and_then(|e| e.root.child("Award"))
+        .and_then(|a| a.child("AwardInfo"))
+        .and_then(|i| i.child("SpecialType"))
+        .is_some()
+}
+
+fn contract_details(info: Node<'_, '_>, profile: Profile, out: &mut Vec<(usize, Observation)>) {
     let contract = match text(info, "SpecialType").as_deref() {
         Some("Maint") => Contract::Maintenance,
         Some("MastAgree") => Contract::Framework,
         Some("MastMaintAgree") => Contract::Combined,
+        None if (child(info, "MaintInfo").is_some() || child(info, "MastAgrInfo").is_some())
+            && declares_type(profile) =>
+        {
+            Contract::Unspecified
+        }
         _ => return,
     };
     for node in info
@@ -218,13 +244,16 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         .filter(|n| n.has_tag_name((ns, "Award")))
         .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "AwardInfo"))))
     {
-        contract_details(info, &mut out);
+        contract_details(info, profile, &mut out);
     }
     let bills = root
         .children()
         .filter(|n| n.has_tag_name((ns, "Award")))
         .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))));
     for bill in bills {
+        if let Some(info) = child(bill, "BoQInfo") {
+            labels(info, &mut out);
+        }
         let start = out.len();
         // The general 3.1 Award schema permits markup types even in X84.
         if profile.phase == "84" && profile.version == "3.1" {
