@@ -1,6 +1,6 @@
 use super::{
     Node,
-    award::{child, text},
+    award::{child, markup, text},
 };
 use crate::{
     Profile,
@@ -51,6 +51,30 @@ fn levels(bill: Node<'_, '_>, ns: &str) -> Option<usize> {
     Some(count)
 }
 
+fn components(info: Node<'_, '_>, requested: bool) -> Observation {
+    Observation::Components {
+        declared: number(info, "NoUPComps"),
+        labels: super::award::component_labels(info)
+            .into_iter()
+            .filter(|&present| present)
+            .count(),
+        requested,
+    }
+}
+
+fn surcharge(node: Node<'_, '_>) -> (usize, Observation) {
+    let previous = node
+        .prev_sibling_element()
+        .filter(|n| n.tag_name() == node.tag_name())
+        .map(markup);
+    let facts = Observation::Surcharge {
+        kind: markup(node),
+        previous,
+        has_list: child(node, "MarkupSubQty").is_some(),
+    };
+    (node.range().start, facts)
+}
+
 fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> {
     let limit = levels(bill, ns);
     let mut layout = Structure::default();
@@ -96,24 +120,16 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
                 }
             }
             "UPBkdn" => requested |= super::scalar(node).as_deref() == Some("Yes"),
+            "MarkupItem" => layout.observations.push(surcharge(node)),
             "PerfDescr" => layout.description(offset, number(node, "PerfNo")),
             "RefItem" | "RefRNo" | "RefPerfNo" => references.push(node),
             _ => {}
         }
     }
     if let Some(info) = child(bill, "BoQInfo") {
-        let labels = super::award::component_labels(info)
-            .into_iter()
-            .filter(|&present| present)
-            .count();
-        layout.observations.push((
-            info.range().start,
-            Observation::Components {
-                declared: number(info, "NoUPComps"),
-                labels,
-                requested,
-            },
-        ));
+        layout
+            .observations
+            .push((info.range().start, components(info, requested)));
     }
     if !references.is_empty() {
         let ids: HashMap<_, _> = bill
@@ -135,13 +151,21 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
 }
 
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
+    let ns = profile.namespace;
+    let bills = root
+        .children()
+        .filter(|n| n.has_tag_name((ns, "Award")))
+        .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))));
+    // The general 3.1 Award schema permits markup types even in X84.
+    if profile.phase == "84" && profile.version == "3.1" {
+        return bills
+            .flat_map(|b| b.descendants())
+            .filter(|n| n.has_tag_name((ns, "MarkupItem")))
+            .map(surcharge)
+            .collect();
+    }
     if !PHASES.contains(&profile.phase) {
         return vec![];
     }
-    let ns = profile.namespace;
-    root.children()
-        .filter(|n| n.has_tag_name((ns, "Award")))
-        .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
-        .flat_map(|bill| bill_observations(bill, ns))
-        .collect()
+    bills.flat_map(|bill| bill_observations(bill, ns)).collect()
 }

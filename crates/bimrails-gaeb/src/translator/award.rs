@@ -151,6 +151,15 @@ pub(super) fn position_number(node: Node<'_, '_>, ns: &str) -> Result<PositionNu
     })
 }
 
+pub(super) fn markup(node: Node<'_, '_>) -> Markup {
+    match text(node, "MarkupType").as_deref() {
+        Some("AllInCat") => Markup::All,
+        Some("IdentAsMark") => Markup::Marked,
+        Some("ListInSubQty") => Markup::Listed,
+        _ => Markup::Other,
+    }
+}
+
 fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     let number = position_number(node, ns)?;
     let mut complements = vec![];
@@ -175,16 +184,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
         } else {
             Vec::new()
         },
-        markup: if node.has_tag_name((ns, "MarkupItem")) {
-            Some(match text(node, "MarkupType").as_deref() {
-                Some("AllInCat") => Markup::All,
-                Some("IdentAsMark") => Markup::Marked,
-                Some("ListInSubQty") => Markup::Listed,
-                _ => Markup::Other,
-            })
-        } else {
-            None
-        },
+        markup: node.has_tag_name((ns, "MarkupItem")).then(|| markup(node)),
         marked: text(node, "MarkupIt").as_deref() == Some("Yes"),
         percentage: text(node, "Markup")
             .as_deref()

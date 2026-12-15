@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 
+import surcharges
 from lxml import etree as ET
 
 PHASES = {"52", "80", "81", "82", "83", "85", "86", "87", "88"} | {
@@ -110,12 +111,15 @@ def components(bill, ns, phase):
 
 
 def codes(tree, version, phase):
-    if phase not in PHASES:
-        return
     for bill in tree.findall("{*}Award/{*}BoQ"):
         ns = f"{{{ET.QName(bill).namespace}}}"
+        markups = list(surcharges.codes(bill, ns, version, phase))
+        if phase == "84":
+            yield from (code for _, code in markups)
+            continue
         by_node = defaultdict(list)
         for node, code in [
+            *markups,
             *components(bill, ns, phase),
             *hierarchy(bill, ns, version),
             *descriptions(bill, ns),
@@ -130,7 +134,8 @@ def codes(tree, version, phase):
 def additional(path, version, phase, family, kind):
     if (
         family != "Award"
-        or phase not in PHASES
+        or phase not in PHASES | {"84"}
+        or kind in surcharges.EXPECTED
         or kind in {"truncated", "entity", "utf8"}
     ):
         return

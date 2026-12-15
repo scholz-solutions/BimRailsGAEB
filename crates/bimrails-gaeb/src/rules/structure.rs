@@ -1,4 +1,5 @@
 use super::{ALL, Rule, SINCE_32};
+use crate::award::Markup;
 use std::collections::{HashMap, HashSet};
 
 pub(crate) const PHASES: &[&str] = &[
@@ -27,6 +28,11 @@ pub(crate) enum Observation {
     },
     Performance {
         preceding: bool,
+    },
+    Surcharge {
+        kind: Markup,
+        previous: Option<Markup>,
+        has_list: bool,
     },
     Markup {
         is_item: bool,
@@ -87,6 +93,48 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
             Observation::Description { duplicate } => *duplicate,
             Observation::Performance { preceding } => !*preceding,
             _ => false,
+        },
+    },
+    Rule {
+        code: "markup.list",
+        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 4",
+        message: "MarkupSubQty is required for ListInSubQty and forbidden for other markup types",
+        versions: ALL,
+        phases: super::ORDINARY_BILLS,
+        violated: |v| {
+            matches!(
+                v,
+                Observation::Surcharge {
+                    kind: Markup::Listed,
+                    has_list: false,
+                    ..
+                } | Observation::Surcharge {
+                    kind: Markup::All | Markup::Marked,
+                    has_list: true,
+                    ..
+                }
+            )
+        },
+    },
+    Rule {
+        code: "markup.group",
+        source: "GAEB 3.1 §2.8.2.11",
+        message: "consecutive markups on preceding items must use the same method",
+        versions: &["3.1"],
+        phases: super::ORDINARY_BILLS,
+        violated: |v| {
+            matches!(
+                v,
+                Observation::Surcharge {
+                    kind: Markup::All,
+                    previous: Some(Markup::Marked),
+                    ..
+                } | Observation::Surcharge {
+                    kind: Markup::Marked,
+                    previous: Some(Markup::All),
+                    ..
+                }
+            )
         },
     },
     Rule {

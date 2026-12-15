@@ -35,6 +35,7 @@ import renumber
 import requirements
 import scaling
 import sequences
+import surcharges
 import tender
 import threads
 import tree_edits
@@ -75,6 +76,7 @@ def oracle(root, cases):
             and (
                 kind in allocations.EXPECTED
                 or kind in requirements.VALID
+                or kind in surcharges.EXPECTED
                 or kind in numbering.CASES
                 or kind in orders.CASES
                 or kind in descriptions.EXPECTED
@@ -298,6 +300,7 @@ def prepare(root):
             *allocations.variants(cases, root),
             *costs.variants(cases, root),
             *requirements.variants(cases, root),
+            *surcharges.variants(cases, root),
             *reconcile.variants(cases, root),
         ]
     )

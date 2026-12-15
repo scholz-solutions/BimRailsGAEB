@@ -12,6 +12,7 @@ import lump
 import numbering
 import refcodes
 import requirements
+import surcharges
 from lxml import etree as ET
 from profiles import entries
 
@@ -25,6 +26,7 @@ EXPECTATIONS = {
     **lump.EXPECTED,
     **numbering.CASES,
     **requirements.EXPECTED,
+    **surcharges.EXPECTED,
     "components-legacy": [],
     "components": ["item.price-components"],
     "not-offered": ["item.not-offered"],
@@ -325,6 +327,12 @@ def check(doc, kind, phase, root, index):
 
 
 def locations(doc, kind, issues):
+    if kind in surcharges.EXPECTED and issues:
+        prefix = doc.to_bytes().split(b'<MarkupItem ID="surcharge"', 1)[0].decode()
+        assert (issues[0].line, issues[0].column) == (
+            prefix.count("\n") + 1,
+            len(prefix.rsplit("\n", 1)[-1]) + 1,
+        )
     if kind in requirements.EXPECTED and issues:
         prefix, _ = doc.to_bytes().split(b'<Item ID="req"', 1)
         position = (prefix.count(b"\n") + 1, 1)

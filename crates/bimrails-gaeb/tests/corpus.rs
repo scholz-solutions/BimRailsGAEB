@@ -308,6 +308,7 @@ fn check_rule_locations(
         || kind.starts_with("category-")
         || kind.starts_with("position-")
         || kind.starts_with("req-")
+        || kind.starts_with("markup-")
         || kind.starts_with("text-"))
         && !issues.is_empty()
     {
@@ -324,6 +325,8 @@ fn check_rule_locations(
                 r#"<BoQCtgy ID="ozGroup""#
             } else if kind.starts_with("category-") {
                 "<BoQCtgy "
+            } else if kind.starts_with("markup-") {
+                r#"<MarkupItem ID="surcharge""#
             } else if kind.starts_with("req-") {
                 r#"<Item ID="req""#
             } else if kind.starts_with("position-") {
