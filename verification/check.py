@@ -397,6 +397,7 @@ def run(root):
     award_pairs.run(root, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
+    relations.references(root)
     moving.run(root, rows, verdicts)
     sequences.run(root, verdicts)
     fuzz.run(root, rows, verdicts)

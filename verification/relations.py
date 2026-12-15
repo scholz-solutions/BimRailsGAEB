@@ -51,7 +51,6 @@ def expected(raw, key, arg, status):
 
 def references(root):
     rows = (root / "tree_edits/cases.tsv").read_text(encoding="utf-8").splitlines()
-    cases = {}
     with (root / "relations.tsv").open("w", encoding="utf-8") as stream:
         for row in rows:
             _, _, _, key, arg, status, target = row.split("\t")
@@ -60,13 +59,17 @@ def references(root):
             sites = expected(Path(target).read_bytes(), key, arg, status)
             for site in sites:
                 print(target, *site, sep="\t", file=stream)
-            cases[target] = set() if status == "ok" else set(sites)
-    assert len(cases) == 98 and sum(map(len, cases.values())) == 43
-    return cases
 
 
 def check(root):
-    for target, sites in references(root).items():
+    cases = {}
+    for row in (root / "relations.tsv").read_text(encoding="utf-8").splitlines():
+        target, code, line, column = row.split("\t")
+        sites = cases.setdefault(target, set())
+        if code != "ok":
+            sites.add((code, int(line), int(column)))
+    assert len(cases) == 98 and sum(map(len, cases.values())) == 43
+    for target, sites in cases.items():
         issues = gaeb.Document(Path(target).read_bytes()).check_rules()
         actual = {(e.code, e.line, e.column) for e in issues}
         assert sites <= actual if sites else not actual, (target, sites, actual)
