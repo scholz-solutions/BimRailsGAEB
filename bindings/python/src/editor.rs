@@ -7,8 +7,56 @@ pub(crate) struct Editor(pub gaeb::Editor);
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(crate) struct Element(gaeb::Element);
 
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct BillEdit(pub(super) gaeb::BillEdit);
+
+#[pymethods]
+impl BillEdit {
+    #[staticmethod]
+    #[pyo3(signature=(id,number,index=None))]
+    fn renumber(id: String, number: String, index: Option<String>) -> Self {
+        Self(gaeb::BillEdit::Renumber(id, number, index))
+    }
+    #[staticmethod]
+    fn remove(id: String) -> Self {
+        Self(gaeb::BillEdit::Remove(id))
+    }
+    #[staticmethod]
+    fn insert_before(id: String, fragment: Vec<u8>) -> Self {
+        Self(gaeb::BillEdit::InsertBefore(id, fragment))
+    }
+    #[staticmethod]
+    fn replace(id: String, fragment: Vec<u8>) -> Self {
+        Self(gaeb::BillEdit::Replace(id, fragment))
+    }
+    #[staticmethod]
+    fn append(parent_id: String, fragment: Vec<u8>) -> Self {
+        Self(gaeb::BillEdit::Append(parent_id, fragment))
+    }
+    #[staticmethod]
+    fn move_before(id: String, anchor_id: String) -> Self {
+        Self(gaeb::BillEdit::MoveBefore(id, anchor_id))
+    }
+    #[staticmethod]
+    fn move_to(id: String, parent_id: String) -> Self {
+        Self(gaeb::BillEdit::MoveTo(id, parent_id))
+    }
+}
+
 #[pymethods]
 impl Editor {
+    fn apply_edits(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        edits: Vec<Py<BillEdit>>,
+    ) -> PyResult<()> {
+        schema.apply(py, move |s| {
+            self.0
+                .apply_edits(s, edits.iter().map(|edit| &edit.get().0))
+        })
+    }
+
     fn document(&self, py: Python<'_>) -> PyResult<Document> {
         py.detach(|| self.0.document())
             .map(|doc| Document::from_core(py, doc))

@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import bimrails_gaeb as gaeb
 import pytest
+from hypothesis import event
 from hypothesis import strategies as st
 from lxml import etree as ET
 
@@ -15,11 +16,22 @@ actions = [
     "move_to",
     "move_before",
     "renumber",
+    "apply_edits",
 ]
 
 
 def draw_args(root, node, action, draw):
     key = node.get("ID")
+    if action == "apply_edits":
+        peers = node.getparent().xpath("./*[@ID and @RNoPart]")
+        subset = draw(
+            st.lists(st.sampled_from(peers), min_size=1, max_size=8, unique=True)
+        )
+        numbers = [(n.get("RNoPart"), n.get("RNoIndex")) for n in subset]
+        return [
+            (n.get("ID"), *value)
+            for n, value in zip(subset, draw(st.permutations(numbers)), strict=True)
+        ]
     if action == "remove":
         return (key,)
     if action in ("append", "move_to"):
@@ -52,6 +64,10 @@ def effect(root, action, key, args):
     numbers = {(n.getparent(), n.get("RNoPart"), n.get("RNoIndex")) for n in nodes}
     assert len(numbers) == len(nodes)
     assert (key not in ids) == (action == "remove")
+    if action == "apply_edits":
+        for identifier, part, index in args:
+            row = nodes[ids.index(identifier)]
+            assert (row.get("RNoPart"), row.get("RNoIndex")) == (part, index)
     if action == "renumber":
         assert nodes[ids.index(key)].get("RNoPart") == args[1]
     if action in ("replace", "append", "insert_before"):
@@ -78,10 +94,16 @@ def sequence(doc, draw, schema, validate):
         args = draw_args(root, node, action, draw)
         before = editor.document().to_bytes()
         try:
-            getattr(editor, action)(schema, *args)
+            if action == "apply_edits":
+                editor.apply_edits(schema, [gaeb.BillEdit.renumber(*a) for a in args])
+            elif draw(st.booleans()):
+                editor.apply_edits(schema, [getattr(gaeb.BillEdit, action)(*args)])
+            else:
+                getattr(editor, action)(schema, *args)
         except gaeb.GaebError as exc:
             assert exc.code and exc.message and exc.line > 0 and exc.column > 0
             assert editor.document().to_bytes() == before
+            event(f"rejected {action}")
             yield "rejected"
             continue
         # GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19.
@@ -90,6 +112,7 @@ def sequence(doc, draw, schema, validate):
         assert validate(raw)
         root = ET.fromstring(raw)
         effect(root, action, key, args)
+        event(f"accepted {action}")
         yield action
     assert doc.to_bytes() == original
     del editor

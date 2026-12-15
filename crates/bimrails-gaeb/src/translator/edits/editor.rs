@@ -1,4 +1,6 @@
-use super::{Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse, token, unique};
+use super::{
+    BillEdit, Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse, token, unique,
+};
 use std::{
     collections::HashMap,
     ops::Range,
@@ -128,15 +130,15 @@ impl Editor {
         Ok(())
     }
 
-    /// Apply [`Document::remove`] and invalidate references to the entire subtree.
+    /// Delete the subtree and invalidate all its element handles.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
     pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.remove(schema, id))
+        self.apply_edits(schema, &[BillEdit::Remove(id.into())])
     }
 
-    /// Apply [`Document::insert_before`].
+    /// Insert a position or category before the given ID.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -146,10 +148,13 @@ impl Editor {
         id: &str,
         fragment: &[u8],
     ) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.insert_before(schema, id, fragment))
+        self.apply_edits(
+            schema,
+            &[BillEdit::InsertBefore(id.into(), fragment.to_vec())],
+        )
     }
 
-    /// Apply [`Document::append`].
+    /// Add a position or category to a bill or category.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -159,10 +164,13 @@ impl Editor {
         parent_id: &str,
         fragment: &[u8],
     ) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.append(schema, parent_id, fragment))
+        self.apply_edits(
+            schema,
+            &[BillEdit::Append(parent_id.into(), fragment.to_vec())],
+        )
     }
 
-    /// Apply [`Document::move_to`].
+    /// Move a subtree to the end of the given bill or category.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -172,10 +180,10 @@ impl Editor {
         id: &str,
         parent_id: &str,
     ) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.move_to(schema, id, parent_id))
+        self.apply_edits(schema, &[BillEdit::MoveTo(id.into(), parent_id.into())])
     }
 
-    /// Apply [`Document::replace`].
+    /// Replace a subtree while retaining its ID and kind.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -185,10 +193,10 @@ impl Editor {
         id: &str,
         fragment: &[u8],
     ) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.replace(schema, id, fragment))
+        self.apply_edits(schema, &[BillEdit::Replace(id.into(), fragment.to_vec())])
     }
 
-    /// Apply [`Document::move_before`].
+    /// Move a subtree before another ID, including across categories.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -198,10 +206,22 @@ impl Editor {
         id: &str,
         anchor_id: &str,
     ) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.move_before(schema, id, anchor_id))
+        self.apply_edits(schema, &[BillEdit::MoveBefore(id.into(), anchor_id.into())])
     }
 
-    /// Apply [`Document::renumber`].
+    /// Commit one batch and refresh live elements only on success.
+    ///
+    /// # Errors
+    /// Rejected batches leave the document and all handles untouched.
+    pub fn apply_edits<'e>(
+        &self,
+        schema: &dyn SchemaValidator,
+        edits: impl IntoIterator<Item = &'e BillEdit>,
+    ) -> Result<(), Diagnostic> {
+        self.update(|doc| doc.apply_edits(schema, edits))
+    }
+
+    /// Set a local OZ part and optional final index, keeping its ID.
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -212,7 +232,14 @@ impl Editor {
         number: &str,
         index: Option<&str>,
     ) -> Result<(), Diagnostic> {
-        self.update(|doc| doc.renumber(schema, id, number, index))
+        self.apply_edits(
+            schema,
+            &[BillEdit::Renumber(
+                id.into(),
+                number.into(),
+                index.map(str::to_owned),
+            )],
+        )
     }
 }
 

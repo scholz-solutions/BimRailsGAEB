@@ -55,7 +55,7 @@ pub(super) struct Edit<'a> {
 }
 
 pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document, Diagnostic> {
-    edits.sort_unstable_by_key(|e| (e.range.start, e.range.end));
+    edits.sort_by_key(|e| (e.range.start, e.range.end));
     let bytes = doc.as_bytes();
     let mut output = Vec::with_capacity(bytes.len());
     let mut offset = 0;

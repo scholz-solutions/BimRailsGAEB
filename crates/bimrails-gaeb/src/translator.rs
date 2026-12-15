@@ -688,7 +688,10 @@ mod sustainability;
 mod text;
 mod utf16;
 mod version;
-pub use edits::editor::{Editor, Element};
+pub use edits::{
+    BillEdit,
+    editor::{Editor, Element},
+};
 mod measurements;
 mod numbering;
 mod order;

@@ -4,11 +4,15 @@ use super::{
     error,
     fields::token,
     parse,
-    rewrite::{self, Edit},
+    rewrite::{self, Changes},
 };
 use crate::{Diagnostic, SchemaValidator, rules::structure::Observation};
 use quick_xml::{Reader, escape::escape, events::Event};
-use std::{borrow::Cow, fmt::Write};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+    fmt::Write,
+};
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let id = token(id);
@@ -34,8 +38,7 @@ fn container(name: &str) -> Option<&'static str> {
     }
 }
 
-fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
-    let element = unique(root, id)?;
+fn target<'a>(element: Node<'a, 'a>, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let numbered = container(element.tag_name().name()).is_some_and(|parent| {
         element
             .parent_element()
@@ -69,9 +72,9 @@ impl Document {
     fn accept_edit(
         &self,
         schema: &dyn SchemaValidator,
-        changes: Vec<Edit<'_>>,
+        changes: &Changes,
     ) -> Result<Self, Diagnostic> {
-        let result = rewrite::write(self, changes)?;
+        let result = rewrite::apply(self, changes)?;
         if let Some(issue) = schema.validate(&result).into_iter().next() {
             return Err(issue);
         }
@@ -84,72 +87,63 @@ impl Document {
         }
         Ok(result)
     }
-
-    /// Return a copy with a new OZ part (and optional index) at the given XML ID.
-    /// An omitted index removes the existing one. All references keep their IDs.
-    ///
-    /// # Errors
-    /// The ID must resolve uniquely and the result must satisfy the XSD and OZ rules.
-    pub fn renumber(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        number: &str,
-        index: Option<&str>,
-    ) -> Result<Self, Diagnostic> {
-        let ns = self.editable_namespace()?;
-        let xml = parse(self)?;
-        let element = target(xml.root_element(), id, ns)?;
-        let part = element
-            .attribute_node("RNoPart")
-            .ok_or_else(|| error(element, "edit.oz", "missing RNoPart"))?;
-        let value = escape(number);
-        let mut changes = vec![];
-        if part.value() != number {
-            changes.push(Edit {
-                range: part.range_value(),
-                value: &value,
-            });
-        }
-        let new_index;
-        match (element.attribute_node("RNoIndex"), index) {
-            (Some(attr), Some(s)) if attr.value() != s => {
-                new_index = escape(s).into_owned();
-                changes.push(Edit {
-                    range: attr.range_value(),
-                    value: &new_index,
-                });
-            }
-            (None, Some(s)) => {
-                new_index = format!(r#" RNoIndex="{}""#, escape(s));
-                let end = part.range().end;
-                changes.push(Edit {
-                    range: end..end,
-                    value: &new_index,
-                });
-            }
-            (Some(attr), None) => {
-                let mut range = attr.range();
-                if range.start != 0 && self.xml_bytes()[range.start - 1] == b' ' {
-                    range.start -= 1;
-                }
-                changes.push(Edit { range, value: "" });
-            }
-            _ => {}
-        }
-        self.accept_edit(schema, changes)
-    }
 }
 
 pub(super) mod append;
 pub(crate) mod editor;
 
-#[derive(Clone, Copy)]
-enum Change<'a> {
-    Remove,
-    Replace(&'a [u8]),
-    Insert(&'a [u8]),
-    Move(&'a str),
+/// One bill operation. All identifiers address the same input document.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub enum BillEdit {
+    /// ID, new local OZ part and optional final index.
+    Renumber(String, String, Option<String>),
+    /// ID of a position or category.
+    Remove(String),
+    /// ID and a replacement preserving its kind and ID.
+    Replace(String, Vec<u8>),
+    /// Anchor ID and a new position or category.
+    InsertBefore(String, Vec<u8>),
+    /// Parent ID and a new position or category.
+    Append(String, Vec<u8>),
+    /// Source and anchor IDs.
+    MoveBefore(String, String),
+    /// Source and parent IDs.
+    MoveTo(String, String),
+}
+
+fn renumber(
+    element: Node<'_, '_>,
+    number: &str,
+    index: Option<&str>,
+    changes: &mut Changes,
+) -> Result<(), Diagnostic> {
+    let part = element
+        .attribute_node("RNoPart")
+        .ok_or_else(|| error(element, "edit.oz", "missing RNoPart"))?;
+    if part.value() != number {
+        changes.push((part.range_value(), escape(number).into_owned()));
+    }
+    match (element.attribute_node("RNoIndex"), index) {
+        (Some(attr), Some(s)) if attr.value() != s => {
+            changes.push((attr.range_value(), escape(s).into_owned()));
+        }
+        (None, Some(s)) => {
+            let end = part.range().end;
+            changes.push((end..end, format!(r#" RNoIndex="{}""#, escape(s))));
+        }
+        (Some(attr), None) => {
+            let mut range = attr.range();
+            if let Some(start) = range.start.checked_sub(1)
+                && element.document().input_text().as_bytes().get(start) == Some(&b' ')
+            {
+                range.start = start;
+            }
+            changes.push((range, String::new()));
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 fn fragment<'a>(
@@ -291,6 +285,38 @@ fn placement<'a>(
     }
 }
 
+fn relocate(
+    node: Node<'_, '_>,
+    next: Node<'_, '_>,
+    ns: &str,
+    append: bool,
+) -> Result<(std::ops::Range<usize>, String), Diagnostic> {
+    let range = node.range();
+    if range.contains(&next.range().start) {
+        return Err(error(
+            node,
+            "edit.move",
+            "destination lies inside the moved subtree",
+        ));
+    }
+    let text = node
+        .document()
+        .input_text()
+        .get(range)
+        .ok_or_else(|| error(node, "edit.move", "invalid subtree range"))?;
+    let kind = node
+        .parent_element()
+        .ok_or_else(|| error(node, "edit.kind", "missing parent"))?
+        .tag_name()
+        .name();
+    if append {
+        append::addition(append::destination(next, ns)?, kind, text, Some(node))
+    } else {
+        let (at, value) = placement(target(next, ns)?, kind, text, Some(node))?;
+        Ok((at..at, value.into_owned()))
+    }
+}
+
 impl Document {
     fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
         let profile = self.identified()?;
@@ -311,104 +337,80 @@ impl Document {
         Ok(profile.namespace)
     }
 
-    fn change(
+    /// Apply non-overlapping edits atomically. Only the combined result
+    /// must satisfy XSD and OZ constraints, so numbers can be exchanged.
+    ///
+    /// # Errors
+    /// Rejects ambiguous IDs, conflicting edits, and invalid results.
+    pub fn apply_edits<'e>(
         &self,
         schema: &dyn SchemaValidator,
-        id: &str,
-        change: Change<'_>,
+        edits: impl IntoIterator<Item = &'e BillEdit>,
     ) -> Result<Self, Diagnostic> {
+        use BillEdit::{Append, InsertBefore, MoveBefore, MoveTo, Remove, Renumber, Replace};
         let ns = self.editable_namespace()?;
         let xml = parse(self)?;
         let root = xml.root_element();
-        let node = target(root, id, ns)?;
-        let range = node.range();
-        let content;
-        let changes = match change {
-            Change::Remove => vec![Edit { range, value: "" }],
-            Change::Replace(bytes) | Change::Insert(bytes) => {
-                let replace = matches!(change, Change::Replace(_));
-                let (text, required) = fragment(bytes, ns, replace.then_some(node))?;
-                let start;
-                (start, content) = placement(node, required, text, None)?;
-                vec![Edit {
-                    range: if replace { range } else { start..start },
-                    value: &content,
-                }]
+        let mut ids = HashMap::new();
+        for n in root
+            .descendants()
+            .filter(|n| n.tag_name().namespace() == Some(ns))
+        {
+            if let Some(id) = n.attribute("ID").map(token) {
+                ids.entry(id).and_modify(|v| *v = None).or_insert(Some(n));
             }
-            Change::Move(anchor_id) => {
-                let anchor = target(root, anchor_id, ns)?;
-                if range.contains(&anchor.range().start) {
-                    return Err(error(
-                        node,
-                        "edit.move",
-                        "destination lies inside the moved subtree",
+        }
+        let lookup = |id: &str| {
+            ids.get(token(id))
+                .ok_or_else(|| error(root, "edit.id", "unknown ID"))?
+                .ok_or_else(|| error(root, "edit.id", "ambiguous ID"))
+        };
+        let mut changes = Changes::new();
+        let mut used = HashSet::new();
+        let mut change = |id: &str| {
+            let node = target(lookup(id)?, ns)?;
+            if !used.insert(node.id()) {
+                return Err(error(
+                    node,
+                    "edit.conflict",
+                    "multiple changes to the same ID",
+                ));
+            }
+            Ok(node)
+        };
+        for edit in edits {
+            match edit {
+                Append(parent, bytes) => {
+                    let parent = append::destination(lookup(parent)?, ns)?;
+                    let (text, kind) = fragment(bytes, ns, None)?;
+                    changes.push(append::addition(parent, kind, text, None)?);
+                }
+                Renumber(id, number, index) => {
+                    renumber(change(id)?, number, index.as_deref(), &mut changes)?;
+                }
+                Remove(id) => changes.push((change(id)?.range(), String::new())),
+                Replace(id, bytes) | InsertBefore(id, bytes) => {
+                    let replace = matches!(edit, Replace(..));
+                    let node = if replace {
+                        change(id)?
+                    } else {
+                        target(lookup(id)?, ns)?
+                    };
+                    let (text, kind) = fragment(bytes, ns, replace.then_some(node))?;
+                    let (at, content) = placement(node, kind, text, None)?;
+                    changes.push((
+                        if replace { node.range() } else { at..at },
+                        content.into_owned(),
                     ));
                 }
-                let required = container(node.tag_name().name())
-                    .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
-                let start;
-                (start, content) = placement(
-                    anchor,
-                    required,
-                    &xml.input_text()[range.clone()],
-                    Some(node),
-                )?;
-                vec![
-                    Edit { range, value: "" },
-                    Edit {
-                        range: start..start,
-                        value: &content,
-                    },
-                ]
+                MoveTo(id, next) | MoveBefore(id, next) => {
+                    let node = change(id)?;
+                    let insertion = relocate(node, lookup(next)?, ns, matches!(edit, MoveTo(..)))?;
+                    changes.push((node.range(), String::new()));
+                    changes.push(insertion);
+                }
             }
-        };
-        self.accept_edit(schema, changes)
-    }
-
-    /// Delete the subtree with this ID in a new document.
-    ///
-    /// # Errors
-    /// Rejects unknown IDs, broken references, invalid schemas or OZ.
-    pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<Self, Diagnostic> {
-        self.change(schema, id, Change::Remove)
-    }
-
-    /// Insert one XML position or category immediately before the given ID.
-    ///
-    /// # Errors
-    /// Rejects invalid fragments and invalid resulting bills.
-    pub fn insert_before(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        fragment: &[u8],
-    ) -> Result<Self, Diagnostic> {
-        self.change(schema, id, Change::Insert(fragment))
-    }
-
-    /// Replace an XML subtree, retaining its ID and element kind.
-    ///
-    /// # Errors
-    /// Rejects invalid fragments and invalid resulting bills.
-    pub fn replace(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        fragment: &[u8],
-    ) -> Result<Self, Diagnostic> {
-        self.change(schema, id, Change::Replace(fragment))
-    }
-
-    /// Move a subtree before another ID, including across categories.
-    ///
-    /// # Errors
-    /// Rejects cyclic moves and invalid resulting bills.
-    pub fn move_before(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        anchor_id: &str,
-    ) -> Result<Self, Diagnostic> {
-        self.change(schema, id, Change::Move(anchor_id))
+        }
+        self.accept_edit(schema, &changes)
     }
 }

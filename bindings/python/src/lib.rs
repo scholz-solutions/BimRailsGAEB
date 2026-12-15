@@ -674,70 +674,16 @@ impl Document {
             .collect()
     }
 
-    #[pyo3(signature=(schema,id,number,index=None))]
-    fn renumber(
+    fn apply_edits(
         &self,
         py: Python<'_>,
         schema: &Schema,
-        id: &str,
-        number: &str,
-        index: Option<&str>,
+        edits: Vec<Py<editor::BillEdit>>,
     ) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.renumber(s, id, number, index))
-    }
-
-    fn remove(&self, py: Python<'_>, schema: &Schema, id: &str) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.remove(s, id))
-    }
-
-    fn replace(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        id: &str,
-        fragment: &[u8],
-    ) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.replace(s, id, fragment))
-    }
-
-    fn insert_before(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        id: &str,
-        fragment: &[u8],
-    ) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.insert_before(s, id, fragment))
-    }
-
-    fn append(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        parent_id: &str,
-        fragment: &[u8],
-    ) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.append(s, parent_id, fragment))
-    }
-
-    fn move_to(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        id: &str,
-        parent_id: &str,
-    ) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.move_to(s, id, parent_id))
-    }
-
-    fn move_before(
-        &self,
-        py: Python<'_>,
-        schema: &Schema,
-        id: &str,
-        anchor_id: &str,
-    ) -> PyResult<Self> {
-        schema.edit(py, |s| self.0.move_before(s, id, anchor_id))
+        schema.edit(py, move |s| {
+            self.0
+                .apply_edits(s, edits.iter().map(|edit| &edit.get().0))
+        })
     }
 
     fn differences(
@@ -1133,7 +1079,7 @@ mod _core {
     #[pymodule_export]
     use super::conversion::{Conversion, Derivation, Difference, Loss};
     #[pymodule_export]
-    use super::editor::{Editor, Element};
+    use super::editor::{BillEdit, Editor, Element};
     #[pymodule_export]
     use super::measurements::{Measurement, Takeoff};
     #[pymodule_export]

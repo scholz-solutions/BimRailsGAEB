@@ -1,12 +1,8 @@
-use super::{
-    Diagnostic, Document, Edit, Node, SchemaValidator, error, fragment, parse, scoped, target,
-    unique,
-};
+use super::{Diagnostic, Node, error, scoped};
 use crate::translator::fields::child;
 use std::ops::Range;
 
-fn destination<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
-    let node = unique(root, id)?;
+pub(super) fn destination<'a>(node: Node<'a, 'a>, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     if node.has_tag_name((ns, "BoQ")) || node.has_tag_name((ns, "BoQCtgy")) {
         Ok(node)
     } else {
@@ -44,7 +40,7 @@ pub(in crate::translator) fn wrap(node: Node<'_, '_>, name: &str, content: &str)
 }
 
 // tgBoQBody chooses between subcategories and one Itemlist, never both.
-fn addition(
+pub(super) fn addition(
     parent: Node<'_, '_>,
     container: &str,
     value: &str,
@@ -102,73 +98,5 @@ fn addition(
         Ok((offset..offset, text))
     } else {
         at_end(parent, text)
-    }
-}
-
-impl Document {
-    /// Append one XML position or category to the given bill or category.
-    ///
-    /// # Errors
-    /// Rejects invalid destinations, fragments and resulting bills.
-    pub fn append(
-        &self,
-        schema: &dyn SchemaValidator,
-        parent_id: &str,
-        fragment_bytes: &[u8],
-    ) -> Result<Self, Diagnostic> {
-        let ns = self.editable_namespace()?;
-        let xml = parse(self)?;
-        let parent = destination(xml.root_element(), parent_id, ns)?;
-        let (text, container) = fragment(fragment_bytes, ns, None)?;
-        let (range, value) = addition(parent, container, text, None)?;
-        self.accept_edit(
-            schema,
-            vec![Edit {
-                range,
-                value: &value,
-            }],
-        )
-    }
-
-    /// Move a position or category to the end of a bill or category, retaining its OZ part.
-    ///
-    /// # Errors
-    /// Rejects cyclic moves, invalid destinations and invalid resulting bills.
-    pub fn move_to(
-        &self,
-        schema: &dyn SchemaValidator,
-        id: &str,
-        parent_id: &str,
-    ) -> Result<Self, Diagnostic> {
-        let ns = self.editable_namespace()?;
-        let xml = parse(self)?;
-        let root = xml.root_element();
-        let node = target(root, id, ns)?;
-        let parent = destination(root, parent_id, ns)?;
-        if parent.ancestors().any(|n| n == node) {
-            return Err(error(
-                node,
-                "edit.move",
-                "destination lies inside the moved subtree",
-            ));
-        }
-        let text = &xml.input_text()[node.range()];
-        let container = node
-            .parent_element()
-            .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
-        let (range, value) = addition(parent, container.tag_name().name(), text, Some(node))?;
-        self.accept_edit(
-            schema,
-            vec![
-                Edit {
-                    range: node.range(),
-                    value: "",
-                },
-                Edit {
-                    range,
-                    value: &value,
-                },
-            ],
-        )
     }
 }
