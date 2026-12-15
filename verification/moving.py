@@ -1,4 +1,4 @@
-"""X81 tgBoQBody, tgBoQCtgy and tgItemlist. GAEB 3.1 §2.7.3.4, 3.2–3.4 §4.3.4."""
+"""X81/X83Z tgBoQBody, tgBoQCtgy and tgItemlist. GAEB 3.1 §2.7.3.4, 3.2–3.4 §4.3.4."""
 
 from itertools import groupby
 from pathlib import Path
@@ -113,6 +113,32 @@ def empty(raw, path):
         yield "move", parent, "outer", "cycle", None
 
 
+def material(raw, path):
+    # GAEB 3.2 §5.2, tgItemlist/MastAgrItems and Beispiel 01.
+    part = raw[
+        raw.index(b"<MaterialItem ") : raw.index(b"</MaterialItem>")
+        + len(b"</MaterialItem>")
+    ]
+    key = renumber.xml(part).get("ID")
+    request = b"<BidUpDownReq>Yes</BidUpDownReq>"
+    area = category("materials", 45, request)
+    at = raw.index(b"<BoQCtgy ", raw.index(part))
+    raw = raw[:at] + area + raw[at:]
+    path.write_bytes(raw)
+    separate = part.replace(key.encode(), b"more").replace(b"Betonarbeiten", b"Ausbau")
+    for op, line in (("append", separate), ("move", part)):
+        content = items(b"<MastAgrItems>" + line + b"</MastAgrItems>")
+        expected = category("materials", 45, body(content) + request)
+        data = raw if op == "append" else raw.replace(line, b"")
+        yield (
+            op,
+            "materials",
+            line if op == "append" else key,
+            "ok",
+            data.replace(area, expected),
+        )
+
+
 def inputs(rows, out):
     for xsd, source, version, mode in sorted(renumber.inputs(rows, out)):
         raw = source.read_bytes()
@@ -121,6 +147,10 @@ def inputs(rows, out):
             yield xsd, source, version, empty(raw, source)
         else:
             yield xsd, source, version, published(raw)
+    for xsd, path, v, phase, _, kind, valid in rows:
+        if valid and kind == "foreign" and path.parent.name == "28" and phase == "83Z":
+            source = out / "material.X83Z"
+            yield xsd, source, v, material(path.read_bytes(), source)
 
 
 def run(root, rows, verdicts):
@@ -130,14 +160,22 @@ def run(root, rows, verdicts):
     probe = out / "probe.tsv"
     with probe.open("w", encoding="utf-8") as stream:
         for xsd, source, version, proposals in inputs(rows, out):
-            print(xsd, source, version, "81", "Award", "source", sep="\t", file=stream)
+            phase = source.suffix[2:]
+            print(xsd, source, version, phase, "Award", "source", sep="\t", file=stream)
             checks.append((source, True))
             for op, parent, arg, status, data in proposals:
-                path = out / f"{len(cases)}-{status}.X81"
+                path = out / f"{len(cases)}-{status}.X{phase}"
                 if data is not None:
                     path.write_bytes(data)
                     print(
-                        xsd, path, version, "81", "Award", status, sep="\t", file=stream
+                        xsd,
+                        path,
+                        version,
+                        phase,
+                        "Award",
+                        status,
+                        sep="\t",
+                        file=stream,
                     )
                     checks.append((path, status != "xsd"))
                 if op == "append":
@@ -149,7 +187,7 @@ def run(root, rows, verdicts):
                 )
     for (path, valid), answer in zip(checks, verdicts(root, probe), strict=True):
         assert (answer == "valid") == valid, (path, answer)
-    assert len(cases) == 80
+    assert len(cases) == 82
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
@@ -176,7 +214,7 @@ def verify(doc, schema, step):
 
 def check(root):
     lines = (root / "moving/cases.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 80
+    assert len(lines) == 82
     for (xsd, source), steps in groupby(
         (line.split("\t") for line in lines), lambda r: tuple(r[:2])
     ):

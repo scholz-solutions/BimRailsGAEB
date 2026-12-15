@@ -48,10 +48,10 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         .lines()
         .map(|line| line.split('\t').collect::<Vec<_>>())
         .collect();
-    assert_eq!(rows.len(), 80);
+    assert_eq!(rows.len(), 82);
     for batch in rows.chunk_by(|a, b| a.get(..2) == b.get(..2)) {
         let &[xsd, source, ..] = batch[0].as_slice() else {
-            return Err("missing X81 source".into());
+            return Err("missing move source".into());
         };
         let schema = Schema::compile(xsd)?;
         let raw = fs::read(source)?;

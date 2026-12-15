@@ -1,6 +1,6 @@
 use super::{
     Document, Node,
-    award::token,
+    award::{framework_item, token},
     error, parse,
     rewrite::{self, Edit},
 };
@@ -21,14 +21,21 @@ fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> 
     Ok(element)
 }
 
+fn container(name: &str) -> Option<&'static str> {
+    match name {
+        "BoQCtgy" => Some("BoQBody"),
+        "Item" | "MarkupItem" => Some("Itemlist"),
+        _ => framework_item(name).map(|_| "MastAgrItems"),
+    }
+}
+
 fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let element = unique(root, id)?;
-    let parent = element.parent_element();
-    let numbered = match element.tag_name().name() {
-        "BoQCtgy" => parent.is_some_and(|n| n.has_tag_name((ns, "BoQBody"))),
-        "Item" | "MarkupItem" => parent.is_some_and(|n| n.has_tag_name((ns, "Itemlist"))),
-        _ => false,
-    };
+    let numbered = container(element.tag_name().name()).is_some_and(|parent| {
+        element
+            .parent_element()
+            .is_some_and(|n| n.has_tag_name((ns, parent)))
+    });
     if element.tag_name().namespace() != Some(ns) || !numbered {
         return Err(error(
             element,
@@ -126,21 +133,22 @@ fn fragment<'a>(
     bytes: &'a [u8],
     ns: &str,
     previous: Option<Node<'_, '_>>,
-) -> Result<(&'a str, bool), Diagnostic> {
+) -> Result<(&'a str, &'static str), Diagnostic> {
     let xml = super::parse_bytes(bytes)?;
     let root = xml.root_element();
     let tag = root.tag_name();
     let text = xml.input_text();
-    if !matches!(tag.name(), "Item" | "MarkupItem" | "BoQCtgy")
-        || tag.namespace().is_some_and(|uri| uri != ns)
-        || text.trim() != &text[root.range()]
-    {
-        return Err(error(
-            root,
-            "edit.fragment",
-            "expected one GAEB position or category",
-        ));
-    }
+    let parent = container(tag.name())
+        .filter(|_| {
+            tag.namespace().is_none_or(|uri| uri == ns) && text.trim() == &text[root.range()]
+        })
+        .ok_or_else(|| {
+            error(
+                root,
+                "edit.fragment",
+                "expected one GAEB position or category",
+            )
+        })?;
     if let Some(node) = previous
         && (root.attribute("ID").map(token) != node.attribute("ID").map(token)
             || tag.name() != node.tag_name().name())
@@ -151,7 +159,7 @@ fn fragment<'a>(
             "replacement must keep the ID and element kind",
         ));
     }
-    Ok((text, tag.name() == "BoQCtgy"))
+    Ok((text, parent))
 }
 
 impl Document {

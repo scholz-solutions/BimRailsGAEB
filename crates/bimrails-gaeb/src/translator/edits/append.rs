@@ -43,9 +43,17 @@ pub(in crate::translator) fn wrap(node: Node<'_, '_>, name: &str, content: &str)
 // tgBoQBody chooses between subcategories and one Itemlist, never both.
 fn addition(
     parent: Node<'_, '_>,
-    category: bool,
+    container: &str,
     value: &str,
 ) -> Result<(Range<usize>, String), Diagnostic> {
+    let category = container == "BoQBody";
+    let wrapped;
+    let value = if container == "MastAgrItems" {
+        wrapped = wrap(parent, container, value);
+        &wrapped
+    } else {
+        value
+    };
     let body = child(parent, "BoQBody");
     let list = body.and_then(|b| child(b, "Itemlist"));
     if let Some(list) = list {
@@ -103,8 +111,8 @@ impl Document {
         let ns = self.editable_namespace()?;
         let xml = parse(self)?;
         let parent = destination(xml.root_element(), parent_id, ns)?;
-        let (text, category) = fragment(fragment_bytes, ns, None)?;
-        let (range, value) = addition(parent, category, text)?;
+        let (text, container) = fragment(fragment_bytes, ns, None)?;
+        let (range, value) = addition(parent, container, text)?;
         self.accept_edit(
             schema,
             vec![Edit {
@@ -132,7 +140,10 @@ impl Document {
             ));
         }
         let text = &xml.input_text()[node.range()];
-        let (range, value) = addition(parent, node.has_tag_name((ns, "BoQCtgy")), text)?;
+        let container = node
+            .parent_element()
+            .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
+        let (range, value) = addition(parent, container.tag_name().name(), text)?;
         self.accept_edit(
             schema,
             vec![

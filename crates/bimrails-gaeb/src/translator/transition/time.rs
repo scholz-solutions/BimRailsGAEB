@@ -6,7 +6,7 @@ use crate::{
         time::{self, Bill, Kind, Row},
     },
     translator::{
-        award::{categories, required, text},
+        award::{categories, framework_item, required, text},
         error,
     },
 };
@@ -15,11 +15,7 @@ fn kind(node: Node<'_, '_>) -> Option<Kind> {
     match node.tag_name().name() {
         "BoQCtgy" => Some(Kind::Category),
         "Item" => Some(Kind::Item),
-        "MaterialItem" => Some(Kind::Material),
-        "HourItem" => Some(Kind::Hour),
-        "MarkupItemCTR" => Some(Kind::Markup),
-        "MarkupItemOWN" => Some(Kind::OwnerMarkup),
-        _ => None,
+        name => framework_item(name),
     }
 }
 

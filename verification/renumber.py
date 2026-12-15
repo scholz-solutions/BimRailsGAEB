@@ -125,30 +125,81 @@ def proposals(source, version, cases):
         )
 
 
+# GAEB 3.2–3.4 §§4.2.1, 5.2–5.3 and Beispiel 01 (2014-03-24).
+# Only the call-off OZ changes. WICNo still identifies the framework position.
+TIME = {
+    "83Z": (
+        *((prefix + ".0010", "0015", "", "ok") for prefix in ("40", "50", "60", "70")),
+        ("40.0010", "0020", "", "oz.duplicate"),
+        ("50.0010", "0025", "", "oz.order"),
+    ),
+    "86ZE": (
+        *(
+            (part, part[:-1] + "5", "", "ok")
+            for part in ("0060", "0070", "0090", "0120", "0130")
+        ),
+        ("0060", "0070", "", "oz.duplicate"),
+        ("0060", "0085", "", "oz.order"),
+        ("0090", "0080", "", "oz.duplicate"),
+        ("0120", "01234", "", "oz.position-width"),
+        ("0150", "!", "", "xsd"),
+    ),
+}
+
+
+def documents(rows, out):
+    for xsd, path, v, edits in sorted(inputs(rows, out)):
+        yield xsd, path, v, "81", edits
+    examples = {
+        p: file
+        for _, file, _, p, _, kind, valid in rows
+        if valid and kind == "foreign" and file.parent.name == "28"
+    }
+    for xsd, path, v, phase, _, kind, valid in rows:
+        if not valid:
+            continue
+        if kind == "valid" and phase in TIME:
+            src = out / f"{v}.X{phase}"
+            src.write_bytes(upgrade(examples[phase], path))
+            yield xsd, src, v, phase, TIME[phase]
+        if path.parent.name == "sortsys" and phase in {"80", "87"}:
+            # GAEB 3.3 §§3.3, 4.6.3: X80 is free, X87 permits amended supplements.
+            if phase == "87":
+                raw = path.read_bytes()
+                offset = raw.rindex(b"<Qty>")
+                path = out / "supplement.X87"
+                path.write_bytes(
+                    raw[:offset]
+                    + b"<CONo>1</CONo><COStatus>Approved</COStatus>"
+                    + raw[offset:]
+                )
+            yield xsd, path, v, phase, (("01.11", "12", "", "ok"),)
+
+
 def run(root, rows, verdicts):
     out = root / "renumber"
     out.mkdir(exist_ok=True)
     probe = out / "probe.tsv"
     cases, checks = [], []
     with probe.open("w", encoding="utf-8") as stream:
-        for xsd, src, version, edits in sorted(inputs(rows, out)):
-            print(xsd, src, version, "81", "Award", "source", sep="\t", file=stream)
+        for xsd, src, version, phase, edits in documents(rows, out):
+            print(xsd, src, version, phase, "Award", "source", sep="\t", file=stream)
             checks.append((src, True))
             for key, part, idx, status, data in proposals(src, version, edits):
-                target = out / f"{len(cases)}.X81"
+                target = out / f"{len(cases)}.X{phase}"
                 target.write_bytes(data)
                 print(
-                    xsd, target, version, "81", "Award", status, sep="\t", file=stream
+                    xsd, target, version, phase, "Award", status, sep="\t", file=stream
                 )
                 checks.append((target, status != "xsd"))
                 cases.append((xsd, src, key, part, idx, status, target))
     for (file, valid), answer in zip(checks, verdicts(root, probe), strict=True):
         assert (answer == "valid") == valid, (file, answer)
-    assert len(cases) == 4 * (len(PUBLISHED) + 1) + 5 * len(FLAT)
+    assert len(cases) == 4 * (len(PUBLISHED) + 1) + 5 * len(FLAT) + 3 * 16 + 2
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
-    print(len(cases), "X81 renumbering references checked with System.Xml")
+    print(len(cases), "renumbering references checked with System.Xml")
 
 
 def check(root):
@@ -166,8 +217,12 @@ def check(root):
         for _, _, key, part, index, status, target in cases:
             try:
                 changed = doc.renumber(schema, key, part, index or None)
-            except ValueError:
+            except ValueError as exc:
                 assert status != "ok", target
+                candidate = gaeb.Document(Path(target).read_bytes())
+                assert bool(schema.validate(candidate)) == (status == "xsd"), target
+                if status.startswith("oz."):
+                    assert str(exc).startswith(status + " "), (target, exc)
             else:
                 assert status == "ok", target
                 assert changed.to_bytes() == Path(target).read_bytes(), target

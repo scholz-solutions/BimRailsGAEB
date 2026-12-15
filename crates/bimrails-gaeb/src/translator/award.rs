@@ -4,7 +4,7 @@ pub(super) mod confirmation;
 use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
-    award::{self, Award, Layout, Markup, Position},
+    award::{self, Award, Layout, Markup, Position, time::Kind},
     rules::numbering::{CategoryNumbers, Level, Mask, Part, Sequence},
 };
 use std::collections::HashSet;
@@ -43,6 +43,33 @@ pub(super) fn token(s: &str) -> &str {
     s.trim_matches([' ', '\n', '\r', '\t'])
 }
 
+// X83Z–X86ZE tgMastAgrItems, GAEB 3.2–3.4 §§4.2.1, 5.2–5.3.
+// The wrapper does not add a hierarchy level or start a new OZ sequence.
+pub(super) fn framework_item(name: &str) -> Option<Kind> {
+    match name {
+        "MaterialItem" => Some(Kind::Material),
+        "HourItem" => Some(Kind::Hour),
+        "MarkupItemCTR" => Some(Kind::Markup),
+        "MarkupItemOWN" => Some(Kind::OwnerMarkup),
+        _ => None,
+    }
+}
+
+fn numbered<'a>(list: Node<'a, 'a>, ns: &'a str) -> impl Iterator<Item = Node<'a, 'a>> {
+    list.children().flat_map(move |node| {
+        let item = node.has_tag_name((ns, "Item")) || node.has_tag_name((ns, "MarkupItem"));
+        let extra = node.has_tag_name((ns, "MastAgrItems")).then(|| {
+            node.children().filter(move |n| {
+                n.tag_name().namespace() == Some(ns)
+                    && framework_item(n.tag_name().name()).is_some()
+            })
+        });
+        item.then_some(node)
+            .into_iter()
+            .chain(extra.into_iter().flatten())
+    })
+}
+
 fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
     let mut pending = vec![(bill, 0, bill.range().start)];
     let mut groups = CategoryNumbers::default();
@@ -65,10 +92,7 @@ fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
         if let Some(sequence) = sequence.as_mut()
             && let Some(list) = child(body, "Itemlist")
         {
-            for node in list
-                .children()
-                .filter(|n| n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
-            {
+            for node in numbered(list, ns) {
                 if let Some(number) = node.attribute("RNoPart") {
                     mask.positions.push(sequence.observe(
                         node.range().start,
