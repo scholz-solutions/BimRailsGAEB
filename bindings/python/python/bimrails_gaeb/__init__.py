@@ -3,6 +3,7 @@
 from bimrails_gaeb._core import (
     Bidder,
     BidRow,
+    BidStatistics,
     BillTotal,
     CallOffLine,
     Conversion,
@@ -31,6 +32,7 @@ from bimrails_gaeb._core import (
 
 __all__ = [
     "BidRow",
+    "BidStatistics",
     "Bidder",
     "BillTotal",
     "CallOffLine",

@@ -46,8 +46,29 @@ pub(super) struct Offer {
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct BidRow(gaeb::BidRow);
 
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+pub(super) struct BidStatistics {
+    count: usize,
+    minimum: Py<PyAny>,
+    maximum: Py<PyAny>,
+    mean: Py<PyAny>,
+}
+
 #[pymethods]
 impl BidRow {
+    fn statistics(&self, py: Python<'_>) -> PyResult<Option<BidStatistics>> {
+        let Some(stats) = py.detach(|| self.0.statistics()) else {
+            return Ok(None);
+        };
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        Ok(Some(BidStatistics {
+            count: stats.count,
+            minimum: decimal.call1((stats.minimum.to_plain_string(),))?.unbind(),
+            maximum: decimal.call1((stats.maximum.to_plain_string(),))?.unbind(),
+            mean: decimal.call1((stats.mean.to_plain_string(),))?.unbind(),
+        }))
+    }
+
     #[getter]
     fn categories(&self) -> Vec<String> {
         self.0.number.categories.clone()

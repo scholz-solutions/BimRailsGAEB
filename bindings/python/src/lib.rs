@@ -1089,7 +1089,7 @@ impl Schema {
 #[pymodule]
 mod _core {
     #[pymodule_export]
-    use super::bids::{BidRow, Bidder, Offer, bid_subtotal};
+    use super::bids::{BidRow, BidStatistics, Bidder, Offer, bid_subtotal};
     #[pymodule_export]
     use super::conversion::{Conversion, Derivation, Difference, Loss};
     #[pymodule_export]

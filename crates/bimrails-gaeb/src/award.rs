@@ -14,7 +14,7 @@ use crate::{
     Decimal,
     rules::{ItemFacts, ObservedItem},
 };
-use bigdecimal::BigDecimal;
+use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// A bill position, distinguished by all category parts and its optional index.
@@ -447,6 +447,52 @@ pub struct BidRow {
     pub number: PositionNumber,
     /// One column per bid, in the caller's order.
     pub offers: Vec<Offer>,
+}
+
+/// Statistics for one price comparison row, before category discounts and taxes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct BidStatistics {
+    /// Number of known contributions, including zero.
+    pub count: usize,
+    /// Lowest contribution.
+    pub minimum: BigDecimal,
+    /// Highest contribution.
+    pub maximum: BigDecimal,
+    /// Arithmetic mean rounded to cents, ties away from zero.
+    pub mean: BigDecimal,
+}
+
+impl BidRow {
+    /// Summarize known contributions. Returns None if every contribution is missing.
+    #[must_use]
+    pub fn statistics(&self) -> Option<BidStatistics> {
+        let mut values = self.offers.iter().filter_map(|o| o.contribution.as_ref());
+        let first = values.next()?;
+        let (mut minimum, mut maximum) = (first, first);
+        let mut count = 1_usize;
+        let mut sum = first.clone();
+        for amount in values {
+            minimum = minimum.min(amount);
+            maximum = maximum.max(amount);
+            sum += amount;
+            count += 1;
+        }
+        // GAEB 3.2–3.4 §6 leaves statistics open. Divide integer cents once
+        // to avoid rounding a recurring decimal twice.
+        let (cents, _) = sum.with_scale(2).into_bigint_and_scale();
+        let adjusted = if cents.is_negative() {
+            cents - count / 2
+        } else {
+            cents + count / 2
+        };
+        Some(BidStatistics {
+            count,
+            minimum: minimum.clone(),
+            maximum: maximum.clone(),
+            mean: BigDecimal::new(adjusted / count, 2),
+        })
+    }
 }
 
 /// A single bid's figures. Missing prices remain distinct from zero.

@@ -6,6 +6,7 @@ from typing import final
 
 __all__ = [
     "BidRow",
+    "BidStatistics",
     "Bidder",
     "BillTotal",
     "CallOffLine",
@@ -157,7 +158,19 @@ class Offer:
     def contribution(self) -> Decimal | None: ...
 
 @final
+class BidStatistics:
+    @property
+    def count(self) -> int: ...
+    @property
+    def minimum(self) -> Decimal: ...
+    @property
+    def maximum(self) -> Decimal: ...
+    @property
+    def mean(self) -> Decimal: ...
+
+@final
 class BidRow:
+    def statistics(self) -> BidStatistics | None: ...
     @property
     def categories(self) -> list[str]: ...
     @property
