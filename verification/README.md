@@ -37,7 +37,8 @@ Results by mutation ID for both APIs are
 [37–50](mutations-2d7c459.txt), [51–66](mutations-3221dc0.txt),
 [67–75](mutations-bb9308a.txt), [76–82](mutations-f7329ad.txt),
 [83–95](mutations-4114279.txt), [96–100](mutations-a666e64.txt),
-[101–106](mutations-c7970c7.txt) and [107–112](mutations-f486f42.txt).
+[101–106](mutations-c7970c7.txt), [107–112](mutations-f486f42.txt)
+and [113–122](mutations-2002be4.txt).
 
 ```sh
 uv run --no-sync python verification/operation_mutants.py . ../gaeb-data ../operations-run

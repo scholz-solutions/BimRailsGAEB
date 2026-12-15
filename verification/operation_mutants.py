@@ -322,6 +322,26 @@ MUTATIONS = [
         "ip.parse::<std::net::Ipv6Addr>().is_ok()",
         "false",
     ),
+    ("item_digits", "rules/digits", "*n > 8", "*n >= 8"),
+    ("item_digits", "rules/digits", "*n > 10", "*n > 12"),
+    ("item_digits", "rules/digits", "*n > 11", "*n >= 11"),
+    ("cost_approaches", "translator/costs", "key.contains(whitespace)", "false"),
+    ("section_bids", "award/preparation/sections", "adjustment.as_ref()", "None"),
+    ("section_bids", "award/preparation", "&total.net", "&total.total"),
+    (
+        "section_bids",
+        "translator/transition/bid",
+        "row.net.to_plain_string()",
+        "row.total.to_plain_string()",
+    ),
+    ("section_bids", "translator/transition/bid", "!rate.fits(digits, scale)", "false"),
+    ("section_bids", "translator/transition/bid", "!d.fits(13, 2)", "false"),
+    (
+        "section_bids",
+        "award/preparation/sections",
+        "used.len() != data.section_discounts.len() + data.section_amounts.len()",
+        "false",
+    ),
 ]
 
 
