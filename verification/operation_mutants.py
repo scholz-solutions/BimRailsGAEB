@@ -357,7 +357,7 @@ MUTATIONS = [
     ("remark_answers", "award/complements", "expected.contains(&label(key))", "false"),
     ("remark_answers", "award/complements", "!part.optional", "true"),
     ("remark_answers", "translator/transition/bid", 'node.attribute("ID")', "None"),
-    ("remark_answers", "award/complements", "x84 && *id != owner", "false"),
+    ("remark_answers", "award/complements", "&description.id", "&None::<String>"),
     (
         "remark_answers",
         "award/acceptance",
@@ -474,6 +474,40 @@ MUTATIONS = [
         "translator/transition/alternative",
         "plan.subitems.is_empty()",
         "true",
+    ),
+    ("sub_texts", "award/complements", "!main.contains(&number)", "true"),
+    ("sub_texts", "award/complements", "Some(part.number)", "None"),
+    ("sub_texts", "award/complements", "label(key.2)", "(false, key.2)"),
+    (
+        "sub_texts",
+        "award/subitems",
+        "reply.map_or(&absent, |part| &part.description)",
+        "&absent",
+    ),
+    (
+        "sub_texts",
+        "award/acceptance",
+        "original.surrounding != ordered.surrounding",
+        "false",
+    ),
+    ("sub_texts", "award/acceptance", "!actual.gaps.contains_key(key)", "false"),
+    (
+        "sub_texts",
+        "award/acceptance",
+        "ordered.answer.as_ref() != answer.or(original.answer.as_ref())",
+        "false",
+    ),
+    (
+        "sub_texts",
+        "translator/transition/contract",
+        '!reply.has_attribute("Empty")',
+        "true",
+    ),
+    (
+        "sub_texts",
+        "translator/transition/alternative",
+        "plan.descriptions.get(&desc.range().start)",
+        "None",
     ),
 ]
 
