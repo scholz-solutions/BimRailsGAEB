@@ -259,6 +259,59 @@ fn scoped<'a>(
     Cow::Owned(result)
 }
 
+// X83Z 3.2 tgItemlist, tgMastAgrItems: the wrapper is an unnumbered
+// grouping of siblings. Keep its original qualified name and bindings on both sides.
+fn split_group(group: Node<'_, '_>, text: &str) -> Result<String, Diagnostic> {
+    let raw = &group.document().input_text()[group.range()];
+    let mut reader = Reader::from_str(raw);
+    reader
+        .read_event()
+        .map_err(|e| error(group, "edit.kind", &e.to_string()))?;
+    let opening = &raw[..raw.len() - reader.get_ref().len()];
+    let closing = raw
+        .rfind("</")
+        .ok_or_else(|| error(group, "edit.kind", "missing end tag"))?;
+    Ok(format!("{}{text}{opening}", &raw[closing..]))
+}
+
+fn placement<'a>(
+    anchor: Node<'_, '_>,
+    required: &str,
+    text: &'a str,
+    origin: Option<Node<'_, '_>>,
+) -> Result<(usize, Cow<'a, str>), Diagnostic> {
+    let incompatible = || {
+        error(
+            anchor,
+            "edit.kind",
+            "incompatible position or category parent",
+        )
+    };
+    let parent = anchor.parent_element().ok_or_else(incompatible)?;
+    let start = anchor.range().start;
+    match (required, parent.tag_name().name()) {
+        (a, b) if a == b => Ok((start, scoped(text, parent, origin, false))),
+        ("MastAgrItems", "Itemlist") => {
+            let item = scoped(text, parent, origin, true);
+            Ok((start, Cow::Owned(append::wrap(parent, required, &item))))
+        }
+        ("Itemlist", "MastAgrItems") => {
+            let ns = parent.tag_name().namespace().ok_or_else(incompatible)?;
+            let list = parent
+                .parent_element()
+                .filter(|n| n.has_tag_name((ns, "Itemlist")))
+                .ok_or_else(incompatible)?;
+            let item = scoped(text, list, origin, false);
+            if anchor.prev_sibling_element().is_none() {
+                Ok((parent.range().start, item))
+            } else {
+                Ok((start, Cow::Owned(split_group(parent, &item)?)))
+            }
+        }
+        _ => Err(incompatible()),
+    }
+}
+
 impl Document {
     fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
         let profile = self.identified()?;
@@ -283,34 +336,32 @@ impl Document {
             Change::Remove => vec![Edit { range, value: "" }],
             Change::Replace(bytes) | Change::Insert(bytes) => {
                 let replace = matches!(change, Change::Replace(_));
-                let text = fragment(bytes, ns, replace.then_some(node))?.0;
-                let parent = node
-                    .parent_element()
-                    .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
-                content = scoped(text, parent, None, false);
+                let (text, required) = fragment(bytes, ns, replace.then_some(node))?;
+                let start;
+                (start, content) = placement(node, required, text, None)?;
                 vec![Edit {
-                    range: if replace {
-                        range
-                    } else {
-                        range.start..range.start
-                    },
+                    range: if replace { range } else { start..start },
                     value: &content,
                 }]
             }
             Change::Move(anchor_id) => {
                 let anchor = target(root, anchor_id, ns)?;
-                let start = anchor.range().start;
-                if range.contains(&start) {
+                if range.contains(&anchor.range().start) {
                     return Err(error(
                         node,
                         "edit.move",
                         "destination lies inside the moved subtree",
                     ));
                 }
-                let parent = anchor
-                    .parent_element()
-                    .ok_or_else(|| error(anchor, "edit.kind", "missing parent"))?;
-                content = scoped(&xml.input_text()[range.clone()], parent, Some(node), false);
+                let required = container(node.tag_name().name())
+                    .ok_or_else(|| error(node, "edit.kind", "missing parent"))?;
+                let start;
+                (start, content) = placement(
+                    anchor,
+                    required,
+                    &xml.input_text()[range.clone()],
+                    Some(node),
+                )?;
                 vec![
                     Edit { range, value: "" },
                     Edit {

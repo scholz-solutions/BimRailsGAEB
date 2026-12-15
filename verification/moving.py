@@ -156,6 +156,78 @@ def material(raw, path):
         )
 
 
+def sibling_cases(path, out):
+    # GAEB 3.2 §§4.2.1, 5.2, X83Z tgItemlist and tgMastAgrItems, Beispiel 01.
+    raw = path.read_bytes()
+    doc = renumber.xml(raw)
+    ids = {renumber.oz(n): n.get("ID") for n in doc.xpath("//*[@RNoPart]")}
+    parts = tree_edits.fragments(raw)
+    normal, anchor = ids["30.0010"], ids["40.0010"]
+    item = parts[normal]
+    start, end = b"<MastAgrItems>", b"</MastAgrItems>"
+    first = raw.index(b"<MaterialItem ")
+    cut = raw.index(b"</MaterialItem>") + len(b"</MaterialItem>")
+    material = raw[first:cut]
+    duplicate = item.replace(normal.encode(), b"fresh")
+    added = duplicate.replace(b'"0010"', b'"0005"', 1)
+    other = material.replace(anchor.encode(), b"fresh").replace(b'"0010"', b'"0005"', 1)
+    wrong = category("wrong", 5)
+    section = parts[ids["30"]]
+
+    def before(text, remove=None):
+        data = raw if remove is None else raw.replace(remove, b"")
+        return data.replace(start, text + start, 1)
+
+    yield (
+        path,
+        [
+            ("insert_before", anchor, added, "ok", before(added)),
+            ("insert_before", anchor, duplicate, "oz.duplicate", before(duplicate)),
+            ("move_before", anchor, normal, "oz.duplicate", before(item, item)),
+            ("insert_before", anchor, wrong, "container", before(wrong)),
+            ("move_before", anchor, ids["30"], "container", before(section, section)),
+            (
+                "insert_before",
+                normal,
+                other,
+                "ok",
+                raw.replace(item, start + other + end + item),
+            ),
+        ],
+    )
+    ns = doc.nsmap[None].encode()
+    opening = b'<m:MastAgrItems xmlns:m="' + ns + b'">'
+    closing = b"</m:MastAgrItems>"
+    group = raw[raw.index(start) : raw.index(end) + len(end)]
+    second = raw[
+        raw.index(b"<MaterialItem ", cut) : raw.index(b"</MaterialItem>", cut)
+        + len(b"</MaterialItem>")
+    ]
+    prefixed = group.replace(start, opening).replace(end, closing)
+    lowered = item.replace(b'"0010"', b'"0005"', 1)
+    empty = b"<MastAgrItems/><!--retained-->"
+    active = raw.replace(item, lowered).replace(group, empty + prefixed)
+    source = out / "prefixed.X83Z"
+    source.write_bytes(active)
+    middle = duplicate.replace(b'"0010"', b'"0015"', 1)
+    divided = active.replace(second, closing + middle + opening + second)
+    moved = active.replace(lowered, b"").replace(opening, lowered + opening)
+    yield (
+        source,
+        [
+            ("move_before", anchor, normal, "ok", moved),
+            ("insert_before", ids["40.0020"], middle, "ok", divided),
+        ],
+    )
+    only = material.replace(b'"0010"', b'"0005"', 1)
+    single = raw.replace(group, opening + only + closing)
+    source = out / "single.X83Z"
+    source.write_bytes(single)
+    bound = only.replace(b"<MaterialItem ", b'<MaterialItem xmlns:m="' + ns + b'" ', 1)
+    moved = single.replace(only, b"").replace(item, start + bound + end + item)
+    yield source, [("move_before", normal, anchor, "ok", moved)]
+
+
 def inputs(rows, out):
     for xsd, source, version, mode in sorted(renumber.inputs(rows, out)):
         raw = source.read_bytes()
@@ -168,6 +240,8 @@ def inputs(rows, out):
         if valid and kind == "foreign" and path.parent.name == "28" and phase == "83Z":
             source = out / "material.X83Z"
             yield xsd, source, v, material(path.read_bytes(), source)
+            for src, cases in sibling_cases(path, out):
+                yield xsd, src, v, cases
 
 
 def run(root, rows, verdicts):
@@ -194,8 +268,8 @@ def run(root, rows, verdicts):
                         sep="\t",
                         file=stream,
                     )
-                    checks.append((path, status != "xsd"))
-                if op == "append":
+                    checks.append((path, status not in {"xsd", "container"}))
+                if op in {"append", "insert_before"}:
                     frag = path.with_suffix(".xml")
                     frag.write_bytes(arg)
                     arg = frag
@@ -204,10 +278,19 @@ def run(root, rows, verdicts):
                 )
     for (path, valid), answer in zip(checks, verdicts(root, probe), strict=True):
         assert (answer == "valid") == valid, (path, answer)
-    assert len(cases) == 102
+    assert len(cases) == 111
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
+
+
+def apply(owner, schema, op, parent, arg):
+    if op in {"append", "insert_before"}:
+        return getattr(owner, op)(schema, parent, Path(arg).read_bytes())
+    if op == "move_before":
+        return owner.move_before(schema, arg, parent)
+    assert op == "move"
+    return owner.move_to(schema, arg, parent)
 
 
 def verify(doc, schema, step):
@@ -215,14 +298,16 @@ def verify(doc, schema, step):
     editor = doc.editor()
     for owner in (doc, editor):
         try:
-            if op == "append":
-                result = owner.append(schema, parent, Path(arg).read_bytes())
-            else:
-                result = owner.move_to(schema, arg, parent)
+            result = apply(owner, schema, op, parent, arg)
         except ValueError as exc:
             assert status != "ok", step
-            if status == "digits":
-                assert "oz.category-digits" in str(exc), (exc, step)
+            codes = {
+                "digits": "oz.category-digits",
+                "container": "edit.kind",
+                "oz.duplicate": "oz.duplicate",
+            }
+            if status in codes:
+                assert codes[status] in str(exc), (exc, step)
             assert editor.document().to_bytes() == doc.to_bytes()
         else:
             assert status == "ok", step
@@ -233,7 +318,7 @@ def verify(doc, schema, step):
 
 def check(root):
     lines = (root / "moving/cases.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 102
+    assert len(lines) == 111
     for (xsd, source), steps in groupby(
         (line.split("\t") for line in lines), lambda r: tuple(r[:2])
     ):
