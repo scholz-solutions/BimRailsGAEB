@@ -113,6 +113,13 @@ def clashes(root: ET._Element) -> Counter[tuple[str | None, ...]]:
     for n in numbered(root):
         parent = n.getparent()
         assert parent is not None
+        bill = next(n.iterancestors("{*}BoQ"), None)
+        if bill is None or "Item" not in [level.kind for level in breakdown(bill)]:
+            # Without an item level the breakdown defines no OZ to compare.
+            continue
+        if ET.QName(parent).localname == "Itemlist" and oz(n) is None:
+            # Nor for a position whose number or index the breakdown rejects.
+            continue
         owner = next((a.get("ID") for a in n.iterancestors() if a.get("ID")), None)
         key = owner, ET.QName(parent).localname, n.get("RNoPart"), n.get("RNoIndex")
         numbers[key] += 1

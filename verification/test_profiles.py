@@ -468,7 +468,11 @@ def model_lines(tree: ET._Element, lines: Sequence[gaeb.Line], family: str) -> N
             text = row.findtext(path)
             if text is not None:
                 assert isinstance(value, Decimal)
-                assert value.as_tuple() == Decimal(text).as_tuple()
+                assert value.as_tuple() == Decimal(text).as_tuple(), (
+                    line.id,
+                    path,
+                    ET.tostring(row),
+                )
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
