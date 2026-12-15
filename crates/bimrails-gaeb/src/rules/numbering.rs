@@ -25,7 +25,7 @@ pub(crate) struct Depth {
 
 pub(crate) static DEPTH_RULES: &[Rule<Depth>] = &[Rule {
     code: "oz.depth",
-    source: "GAEB 3.1 §§2.7.2.1, 2.7.3.4, 3.2–3.4 §§4.2.1, 4.3.4",
+    source: "GAEB 3.1 §§2.7.2.1, 2.7.3.4, 3.2–3.4 §§4.2.1, 4.3.4, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 1",
     message: "category exceeds the declared levels",
     versions: ALL,
     phases: PHASES,
@@ -35,7 +35,7 @@ pub(crate) static DEPTH_RULES: &[Rule<Depth>] = &[Rule {
 pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     Rule {
         code: "oz.width",
-        source: SOURCE,
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 2",
         message: "the OZ exceeds 14 characters",
         versions: ALL,
         phases: PHASES,
@@ -43,7 +43,7 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     },
     Rule {
         code: "oz.depth",
-        source: SOURCE,
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 6",
         message: "the OZ exceeds five hierarchy levels including the lot",
         versions: ALL,
         phases: PHASES,
@@ -57,7 +57,7 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     },
     Rule {
         code: "oz.lot",
-        source: SOURCE,
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 3–4",
         message: "a lot must occupy the first hierarchy level",
         versions: ALL,
         phases: PHASES,
@@ -65,7 +65,7 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     },
     Rule {
         code: "oz.item",
-        source: SOURCE,
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 5, 7",
         message: "the OZ requires one item number after all hierarchy levels",
         versions: ALL,
         phases: PHASES,
@@ -80,7 +80,7 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     },
     Rule {
         code: "oz.index",
-        source: SOURCE,
+        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 2, BoQInfo 7–8",
         message: "the optional index must be the final single character",
         versions: ALL,
         phases: PHASES,

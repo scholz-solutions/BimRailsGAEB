@@ -15,8 +15,7 @@ pub(super) const CONTRACT_PHASES: &[&str] = &[
     "52", "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
 
-const CONTRACT_TYPE: &str =
-    "GAEB 3.1 §2.8.1.1 AwardInfo/SpecialType, 3.2–3.4 §4.6.1 and tgSpecialType";
+const CONTRACT_TYPE: &str = "GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1, tgSpecialType, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 AwardInfo 1–2";
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Contract {
