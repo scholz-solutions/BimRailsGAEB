@@ -111,6 +111,9 @@ def variants(out):
             yield phase, tree, "source" if phase == "84" else ""
     for value, code in (
         ("https://", "source"),
+        ("https://u[abc]@example.org/x", "source"),
+        ("https://u%5Babc%5D@example.org/x", ""),
+        ("https://u:p@[::1]:8080/x", ""),
         ("https://[::1]:443/api?a=1#s", ""),
         ("https://example.org/%zz", "source"),
         ("file:///p/q", ""),
@@ -146,13 +149,13 @@ def run(root, verdicts):
                 file=stream,
             )
     got = verdicts(root, manifest)
-    assert got == ["valid"] * 21, got
+    assert got == ["valid"] * 24, got
 
 
 def check(root):
     schemas = {}
     rows = (root / "sustainability/rules.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(rows) == 21
+    assert len(rows) == 24
     for row in rows:
         xsd, path, *_, expected = row.split("\t")
         doc = gaeb.Document(Path(path).read_bytes())

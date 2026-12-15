@@ -41,6 +41,11 @@ pub(crate) enum Observation {
     },
     Discount(bool),
     CategoryTax,
+    SubNumber {
+        ordinal: usize,
+        actual: usize,
+    },
+    InconsistentProvisionalTotal,
     BreakdownLabel(super::numbering::Part),
     MixedVat,
     LotGroupWithoutLots,
@@ -98,6 +103,22 @@ const COMPONENT_LABEL: Rule<Observation> = Rule {
 };
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "item.sub-number",
+        source: "GAEB 3.1 §§2.7.4.2, 2.7.4.4, 3.2–3.4 §§4.4.2, 4.4.4",
+        message: "subdescription numbers must start at one and increase without gaps",
+        versions: ALL,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::SubNumber { ordinal, actual } if ordinal != actual),
+    },
+    Rule {
+        code: "bill.provisional-total",
+        source: "GAEB 3.1 §2.7.5.3",
+        message: "all provisional items in a bill must use the same total option",
+        versions: &["3.1"],
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::InconsistentProvisionalTotal),
+    },
     COMPONENT_LABEL,
     Rule {
         source: "GAEB 3.3/3.4 §§4.4.2, 4.6.5 and tgLblUpComp/@Type",
@@ -327,6 +348,7 @@ struct Group {
 pub(crate) struct Structure {
     groups: HashMap<(Scope, u16), Group>,
     descriptions: HashSet<u32>,
+    provisional_total: Option<bool>,
     pub observations: Vec<(usize, Observation)>,
 }
 
@@ -349,6 +371,13 @@ impl Structure {
             members.bases.push(offset);
         } else {
             members.paired = true;
+        }
+    }
+
+    pub fn provisional(&mut self, offset: usize, total: bool) {
+        if *self.provisional_total.get_or_insert(total) != total {
+            self.observations
+                .push((offset, Observation::InconsistentProvisionalTotal));
         }
     }
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import awards
 import bimrails_gaeb as gaeb
 from award_pairs import change
+from mapping_keys import reject_keys
 from tender import DATE, PROGRAM, xml
 
 CASES = (
@@ -89,11 +90,13 @@ def run(root, verdicts):
 
 
 def rejections(request, offer, options, states, name):
+    def award(values):
+        return request.award_bid(offer, DATE, PROGRAM, supplements=values, **options)
+
+    reject_keys(award, name, "Approved", "Rejected")
     for changes in ({"missing": "Approved"}, {name: "Filed"}):
         try:
-            request.award_bid(
-                offer, DATE, PROGRAM, supplements=states | changes, **options
-            )
+            award(states | changes)
         except ValueError as exc:
             assert "phase.supplement" in str(exc)
         else:

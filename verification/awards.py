@@ -9,6 +9,7 @@ from bids import category
 from bvbs_offer import labels, positions
 from components import TOTAL
 from foreign import entry
+from mapping_keys import reject_keys
 from preparation import ADDRESS
 from profiles import entries
 from tender import DATE, PROGRAM, xml
@@ -203,6 +204,11 @@ def verify(source, bid, result, options, amounts):
 
 
 def rejections(request, offer, options, original):
+    def award(**changes):
+        return request.award_bid(offer, DATE, PROGRAM, **(options | changes))
+
+    reject_keys(lambda x: award(alternatives=x), "1", "0", "1")
+    reject_keys(lambda x: award(provisional=x), "ID14EF2078", True, False)
     # BVBS 2021 also answers labels 62 and 63, absent from the April 2024 X83.
     for selected, changes, code in (
         (gaeb.Document(original.read_bytes()), {}, "bid.complement"),

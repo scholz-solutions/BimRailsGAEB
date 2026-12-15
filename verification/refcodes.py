@@ -58,6 +58,28 @@ def orphans(members, version):
         yield from (node for node, _ in members)
 
 
+# GAEB 3.1 §§2.7.4.2, 2.7.4.4, 2.7.5.3 and 3.2–3.4 §§4.4.2, 4.4.4.
+def provisional(bill, ns, version):
+    if version == "3.1":
+        modes = [
+            p
+            for p in bill.iter(ns + "Provis")
+            if p.text in {"WithTotal", "WithoutTotal"}
+        ]
+        for mode in modes[1:]:
+            if mode.text != modes[0].text:
+                yield mode, "bill.provisional-total"
+
+
+def subnumbers(bill, ns):
+    for item in bill.iter(ns + "Item"):
+        if item.find(ns + "RefRNo") is None:
+            for i, part in enumerate(item.findall(ns + "SubDescr"), 1):
+                n = number(part, ns + "SubDNo")
+                if n is not None and n >= 0 and n != i:
+                    yield part.find(ns + "SubDNo"), "item.sub-number"
+
+
 # GAEB 3.1 §§2.7.4.3, 5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3.
 def descriptions(bill, ns):
     seen, earlier = set(), set()
@@ -190,6 +212,8 @@ def codes(tree, version, phase):
             *component_labels(bill, ns, version),
             *hierarchy(bill, ns, version),
             *descriptions(bill, ns),
+            *provisional(bill, ns, version),
+            *subnumbers(bill, ns),
             *references(bill, ns),
             *holdouts(bill, ns),
         ]:

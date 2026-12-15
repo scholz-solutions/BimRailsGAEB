@@ -6,6 +6,7 @@ from pathlib import Path
 from random import Random
 
 import bimrails_gaeb as gaeb
+from mapping_keys import reject_keys
 from tender import DATE, PROGRAM, xml
 
 EARTH, AREA = "001.002.0010", "001.002.0030"
@@ -121,7 +122,13 @@ def apply(schema, source, edits):
         additions[item].append(text)
     if not additions:
         return doc
-    output = doc.add_takeoffs(schema, DATE, PROGRAM, rows=dict(additions))
+
+    def append(rows):
+        return doc.add_takeoffs(schema, DATE, PROGRAM, rows=rows)
+
+    key = next(iter(additions))
+    reject_keys(append, key, additions[key], [])
+    output = append(dict(additions))
     assert (
         doc.to_bytes() == raw and not output.diagnostics and not schema.validate(output)
     )

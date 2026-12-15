@@ -72,6 +72,7 @@ import renumber
 import requirements
 import scaling
 import sequences
+import subnumbers
 import supplement_awards
 import supplements
 import surcharges
@@ -117,6 +118,7 @@ OPERATIONS = {
         time_bid,
         time_contract,
         preparation,
+        subnumbers,
         sustainability,
         alternatives,
         encoding,
@@ -470,6 +472,7 @@ def run(root):
     time_bid.run(root, rows, verdicts)
     time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
+    subnumbers.run(root, verdicts)
     sustainability.run(root, verdicts)
     encoding.run(root, rows, verdicts)
     encoding_edits.run(root, rows, verdicts)

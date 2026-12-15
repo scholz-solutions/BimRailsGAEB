@@ -129,7 +129,7 @@ fn pair(
 
 fn rules(out: &Path) -> Result<()> {
     let rows = fs::read_to_string(out.join("rules.tsv"))?;
-    assert_eq!(rows.lines().count(), 21);
+    assert_eq!(rows.lines().count(), 24);
     let mut schemas = HashMap::new();
     for row in rows.lines() {
         let [xsd, path, _, _, _, _, expected]: [&str; 7] = row

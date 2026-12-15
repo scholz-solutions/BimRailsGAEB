@@ -26,10 +26,11 @@ fn negative(value: &str) -> bool {
 }
 
 fn valid_authority(text: &str) -> bool {
-    let host = text.split_once('@').map_or(text, |(_, host)| host);
-    if host.contains('@') {
-        return false;
-    }
+    let host = match text.split_once('@') {
+        Some((user, host)) if !user.contains(['[', ']']) && !host.contains('@') => host,
+        Some(_) => return false,
+        None => text,
+    };
     let Some((name, port)) = host.rsplit_once(':').filter(|_| !host.ends_with(']')) else {
         return valid_host(host);
     };

@@ -135,6 +135,30 @@ fn missing_label(component: Node<'_, '_>, ns: &str, labels: [bool; 6]) -> bool {
             .is_some_and(|p| p.has_tag_name((ns, "Item")) || p.has_tag_name((ns, "SubDescr")))
 }
 
+fn sub_numbers(item: Node<'_, '_>, ns: &str, layout: &mut Structure) {
+    let mut parts = item
+        .children()
+        .filter(|n| n.has_tag_name((ns, "SubDescr")))
+        .peekable();
+    // §4.4.4: a repetition omits unchanged subdescriptions but keeps their numbers.
+    if parts.peek().is_none() || child(item, "RefRNo").is_some() {
+        return;
+    }
+    for (index, part) in parts.enumerate() {
+        if let Some(node) = child(part, "SubDNo")
+            && let Some(actual) = super::scalar(node).and_then(|v| v.trim().parse().ok())
+        {
+            layout.observations.push((
+                node.range().start,
+                Observation::SubNumber {
+                    ordinal: index + 1,
+                    actual,
+                },
+            ));
+        }
+    }
+}
+
 fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> {
     let limit = levels(bill, ns);
     let mut layout = Structure::default();
@@ -149,6 +173,12 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
     {
         let offset = node.range().start;
         match node.tag_name().name() {
+            "Item" => sub_numbers(node, ns, &mut layout),
+            "Provis" => match super::scalar(node).as_deref() {
+                Some("WithTotal") => layout.provisional(offset, true),
+                Some("WithoutTotal") => layout.provisional(offset, false),
+                _ => {}
+            },
             "BoQCtgy" => {
                 let actual = node
                     .ancestors()

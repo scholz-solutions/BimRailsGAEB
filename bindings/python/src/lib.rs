@@ -377,9 +377,9 @@ impl Document {
         contract_number: Option<String>,
         contract_date: Option<String>,
         owner: Option<&bids::Bidder>,
-        alternatives: Option<std::collections::BTreeMap<String, String>>,
-        provisional: Option<std::collections::BTreeMap<String, bool>>,
-        supplements: Option<std::collections::BTreeMap<String, String>>,
+        alternatives: Option<&Bound<'_, PyDict>>,
+        provisional: Option<&Bound<'_, PyDict>>,
+        supplements: Option<&Bound<'_, PyDict>>,
         reference: Option<(String, PyRef<'_, Self>)>,
     ) -> PyResult<conversion::Derivation> {
         let issue = gaeb::IssueData {
@@ -391,9 +391,9 @@ impl Document {
             contract_number,
             contract_date,
             owner: owner.map(Into::into),
-            alternatives: alternatives.unwrap_or_default(),
-            provisional: provisional.unwrap_or_default(),
-            supplements: supplements.unwrap_or_default(),
+            alternatives: pricing::per_item(alternatives, |value| value.extract())?,
+            provisional: pricing::per_item(provisional, |value| value.extract())?,
+            supplements: pricing::per_item(supplements, |value| value.extract())?,
         };
         let (name, base) = reference.unzip();
         let reference = name.as_deref().zip(base.as_ref().map(|doc| &doc.0));
@@ -670,11 +670,7 @@ impl Document {
         program: &str,
         rows: &Bound<'_, PyDict>,
     ) -> PyResult<Self> {
-        let rows = rows
-            .copy()?
-            .into_iter()
-            .map(|(id, lines)| Ok((id.extract()?, lines.cast::<PyList>()?.extract()?)))
-            .collect::<PyResult<_>>()?;
+        let rows = pricing::per_item(Some(rows), |lines| lines.cast::<PyList>()?.extract())?;
         let issue = gaeb::IssueData {
             date,
             program,

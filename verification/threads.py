@@ -48,6 +48,7 @@ def check(rows, root):
     changed = gaeb.Document(fixtures["83", "scale-change"][1])
     contract = gaeb.Document((root / "embedded/3.3-ok.X86").read_bytes())
     takeoffs = gaeb.Document((root / "files/sortsys/sortsys.x31").read_bytes())
+    costs = gaeb.Document((root / "cost_approaches/3.3-52-values.xml").read_bytes())
     interval = sys.getswitchinterval()
     try:
         # Keep periodic interpreter switches outside the observation window.
@@ -64,6 +65,7 @@ def check(rows, root):
         progress(lambda: contract.prepare_measurements("2026-11-17", "AVA 1.0"))
         progress(lambda: contract.check_measurements(takeoffs))
         progress(takeoffs.measurements)
+        progress(costs.cost_approaches)
     finally:
         sys.setswitchinterval(interval)
-    print("Python thread progressed within all twelve document operations")
+    print("Python thread progressed within all thirteen document operations")

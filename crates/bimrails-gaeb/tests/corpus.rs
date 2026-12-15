@@ -103,6 +103,8 @@ mod relations;
 mod renumber;
 #[path = "corpus/sequences.rs"]
 mod sequences;
+#[path = "corpus/subnumbers.rs"]
+mod subnumbers;
 #[path = "corpus/supplement_awards.rs"]
 mod supplement_awards;
 #[path = "corpus/supplements.rs"]
@@ -273,6 +275,7 @@ operations!(
     relations,
     renumber,
     sequences,
+    subnumbers,
     sustainability,
     supplements,
     tender,
