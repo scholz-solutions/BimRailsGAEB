@@ -21,14 +21,31 @@ pub(crate) struct Level {
 pub(crate) struct Mask {
     pub offset: usize,
     pub levels: Vec<Level>,
+    pub depths: Vec<(usize, Depth)>,
     pub categories: Vec<Category>,
     pub positions: Vec<PositionFacts>,
 }
 
 const SOURCE: &str = "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1";
 const PHASES: &[&str] = &[
-    "52", "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
+    "31", "50.1", "50.2", "51.1", "51.2", "89", "89B", "52", "80", "81", "82", "83", "84", "85",
+    "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
+
+#[derive(Debug)]
+pub(crate) struct Depth {
+    pub actual: usize,
+    pub limit: usize,
+}
+
+pub(crate) static DEPTH_RULES: &[Rule<Depth>] = &[Rule {
+    code: "oz.depth",
+    source: "GAEB 3.1 §§2.7.2.1, 2.7.3.4, 3.2–3.4 §§4.2.1, 4.3.4",
+    message: "category exceeds the declared levels",
+    versions: ALL,
+    phases: PHASES,
+    violated: |d| d.actual > d.limit,
+}];
 
 pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     Rule {

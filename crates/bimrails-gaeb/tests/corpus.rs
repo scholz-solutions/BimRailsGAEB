@@ -17,6 +17,8 @@ mod bid_headers;
 mod bid_intent;
 #[path = "corpus/bids.rs"]
 mod bids;
+#[path = "corpus/bill_numbering.rs"]
+mod bill_numbering;
 #[path = "corpus/bill_summary.rs"]
 mod bill_summary;
 #[path = "corpus/billing.rs"]
@@ -258,6 +260,7 @@ operations!(
     sub_alternatives,
     sub_texts,
     billing,
+    bill_numbering,
     invoice_totals,
     bill_summary,
     bvbs_ava,
@@ -489,46 +492,69 @@ fn takeoff_tag(kind: &str) -> &'static str {
     }
 }
 
+fn text_tag(code: &str) -> &'static str {
+    match code {
+        "oz.leading-zero" => "<BoQCtgy ",
+        "text.outline" | "text.short" => "<OutlTxt>",
+        "text.short-bidder" => r#"<TextComplement MarkLbl="2""#,
+        "text.label" => r#"<TextComplement MarkLbl="+01""#,
+        _ => "<DetailTxt>",
+    }
+}
+
+fn has_reference_location(kind: &str) -> bool {
+    kind == "wrong-discount"
+        || [
+            "oz-",
+            "category-",
+            "position-",
+            "req-",
+            "markup-",
+            "takeoff-",
+            "text-",
+        ]
+        .iter()
+        .any(|prefix| kind.starts_with(prefix))
+}
+
+fn reference_tag(kind: &str, code: &str) -> &'static str {
+    if kind == "wrong-discount" {
+        "<TotAfterDisc>"
+    } else if kind.starts_with("takeoff-") {
+        takeoff_tag(kind)
+    } else if kind.starts_with("text-") {
+        text_tag(code)
+    } else if code == "oz.category-duplicate" {
+        r#"<BoQCtgy ID="ozGroup""#
+    } else if kind.starts_with("category-") {
+        "<BoQCtgy "
+    } else if kind.starts_with("markup-") {
+        r#"<MarkupItem ID="surcharge""#
+    } else if kind.starts_with("req-") {
+        requirement_tag(code)
+    } else if kind.starts_with("position-") {
+        r#"<Item ID="ozTest""#
+    } else {
+        "<BoQInfo>"
+    }
+}
+
 fn check_rule_locations(
     doc: &Document,
     kind: &str,
     issues: &[bimrails_gaeb::Diagnostic],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if (kind == "wrong-discount"
-        || kind.starts_with("oz-")
-        || kind.starts_with("category-")
-        || kind.starts_with("position-")
-        || kind.starts_with("req-")
-        || kind.starts_with("markup-")
-        || kind.starts_with("takeoff-")
-        || kind.starts_with("text-"))
-        && !issues.is_empty()
-    {
+    if has_reference_location(kind) && !issues.is_empty() {
         let xml = std::str::from_utf8(doc.as_bytes())?;
+        let mut categories = xml.match_indices("<BoQCtgy ");
         for issue in issues {
-            let tag = if kind == "wrong-discount" {
-                "<TotAfterDisc>"
-            } else if kind.starts_with("takeoff-") {
-                takeoff_tag(kind)
-            } else if kind.starts_with("text-") {
-                match issue.code {
-                    "text.outline" | "text.short" => "<OutlTxt>",
-                    "text.short-bidder" => r#"<TextComplement MarkLbl="2""#,
-                    "text.label" => r#"<TextComplement MarkLbl="+01""#,
-                    _ => "<DetailTxt>",
-                }
-            } else if issue.code == "oz.category-duplicate" {
-                r#"<BoQCtgy ID="ozGroup""#
-            } else if kind.starts_with("category-") {
-                "<BoQCtgy "
-            } else if kind.starts_with("markup-") {
-                r#"<MarkupItem ID="surcharge""#
-            } else if kind.starts_with("req-") {
-                requirement_tag(issue.code)
-            } else if kind.starts_with("position-") {
-                r#"<Item ID="ozTest""#
+            let tag = if kind == "takeoff-bvbs" && issue.code == "oz.leading-zero" {
+                let (offset, _) = categories.next().ok_or("missing padded group")?;
+                let (start, _) = xml[offset..].split_once('>').ok_or("missing close")?;
+                assert!(start.contains("RNoPart=\"0"));
+                start
             } else {
-                "<BoQInfo>"
+                reference_tag(kind, issue.code)
             };
             let (prefix, _) = if matches!(kind, "takeoff-duplicate" | "takeoff-name") {
                 xml.rsplit_once(tag)

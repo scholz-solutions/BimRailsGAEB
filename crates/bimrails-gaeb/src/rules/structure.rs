@@ -50,10 +50,6 @@ pub(crate) enum Observation {
     MixedVat,
     LotGroupWithoutLots,
     InvalidLotReference,
-    Level {
-        actual: usize,
-        limit: usize,
-    },
     Components {
         declared: Option<usize>,
         labels: usize,
@@ -176,14 +172,6 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
             matches!(v, Observation::Components { declared, labels, requested }
             if declared.unwrap_or_default() != *labels || (*requested && declared.is_none()))
         },
-    },
-    Rule {
-        code: "oz.depth",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1",
-        message: "category exceeds the declared levels",
-        versions: ALL,
-        phases: PHASES,
-        violated: |v| matches!(v, Observation::Level { actual, limit } if actual > limit),
     },
     Rule {
         code: "oz.alternative",

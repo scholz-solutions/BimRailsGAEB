@@ -2,8 +2,10 @@ mod edits;
 mod pair;
 use super::{
     Diagnostic, Document, Node,
-    award::{child, level, position_number, required, text},
-    error, parse,
+    award::{child, position_number, required, text},
+    error,
+    numbering::level,
+    parse,
 };
 use crate::{
     Decimal, Measurement,

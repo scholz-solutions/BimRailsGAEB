@@ -158,6 +158,7 @@ def additional(path, version, phase, family, kind):
 
 def location(xml, code):
     tag = {
+        "oz.leading-zero": "<BoQCtgy ",
         "text.outline": "<OutlTxt>",
         "text.short": "<OutlTxt>",
         "text.short-bidder": '<TextComplement MarkLbl="2"',

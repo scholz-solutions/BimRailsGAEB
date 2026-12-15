@@ -54,24 +54,6 @@ fn number<T: std::str::FromStr>(node: Node<'_, '_>, name: &str) -> Option<T> {
     text(node, name)?.trim().parse().ok()
 }
 
-fn levels(bill: Node<'_, '_>, ns: &str) -> Option<usize> {
-    let info = child(bill, "BoQInfo")?;
-    let mut parts = info
-        .children()
-        .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
-        .peekable();
-    parts.peek()?;
-    let mut count = 0;
-    for part in parts {
-        match text(part, "Type")?.as_str() {
-            "Lot" | "BoQLevel" => count += 1,
-            "Item" | "Index" => {}
-            _ => return None,
-        }
-    }
-    Some(count)
-}
-
 fn surcharge(node: Node<'_, '_>) -> (usize, Observation) {
     let previous = node
         .prev_sibling_element()
@@ -160,7 +142,6 @@ fn sub_numbers(item: Node<'_, '_>, ns: &str, layout: &mut Structure) {
 }
 
 fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> {
-    let limit = levels(bill, ns);
     let mut layout = Structure::default();
     let mut references = vec![];
     let info = child(bill, "BoQInfo");
@@ -184,11 +165,6 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
                     .ancestors()
                     .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
                     .count();
-                if let Some(limit) = limit {
-                    layout
-                        .observations
-                        .push((offset, Observation::Level { actual, limit }));
-                }
                 if child(node, "ALNBGroupNo").is_some() || child(node, "ALNBSerNo").is_some() {
                     layout.alternative(
                         offset,
@@ -268,7 +244,7 @@ fn labels(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
     let ns = info.tag_name().namespace().unwrap_or_default();
     for level in info.children().filter(|n| n.has_tag_name((ns, "BoQBkdn"))) {
         if let Some(label) = child(level, "LblBoQBkdn")
-            && let Some(part) = super::award::level(level)
+            && let Some(part) = super::numbering::level(level)
         {
             out.push((label.range().start, Observation::BreakdownLabel(part.part)));
         }

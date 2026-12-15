@@ -201,6 +201,8 @@ def rule_codes(doc, version, phase, family, kind, financial):
     if kind == "lexical" and family == "Order":
         xml = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
         yield from order_issues(xml, phase)
+    if kind == "takeoff-bvbs" or kind in descriptions.EXPECTED:
+        yield from numbering.imported_numbers(doc, version)
     if kind == "branch":
         yield from branch_issues(doc, version, phase)
     else:
@@ -222,6 +224,8 @@ def rule_codes(doc, version, phase, family, kind, financial):
         "extra-attributes",
         "date",
         "invalid-id",
+        "lump-excess",
+        "lump-partial",
         "foreign",
     }:
         yield from numbering.missing(doc, family)

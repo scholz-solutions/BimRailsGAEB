@@ -19,6 +19,7 @@ import bid_discounts
 import bid_headers
 import bid_intent
 import bids
+import bill_numbering
 import bill_summary
 import billing
 import bimrails_gaeb as gaeb
@@ -138,6 +139,7 @@ OPERATIONS = {
         sub_alternatives,
         sub_texts,
         billing,
+        bill_numbering,
         invoice_totals,
         bill_summary,
         bvbs_ava,
@@ -504,6 +506,7 @@ def run(root):
     cost_approaches.run(root, verdicts)
     billing.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
+    bill_numbering.run(root, verdicts)
     invoice_totals.run(root, verdicts)
     bill_summary.run(root, verdicts)
     bvbs_ava.run(root, rows, verdicts)

@@ -9,7 +9,6 @@ use crate::{
         complements::{Anchor, Description, Passage},
         time::Kind,
     },
-    rules::numbering::{CategoryNumbers, Level, Mask, Part, Sequence},
 };
 use std::collections::HashSet;
 
@@ -34,21 +33,6 @@ pub(super) fn has_lots(bill: Node<'_, '_>) -> bool {
         == Some("Lot")
 }
 
-pub(super) fn level(node: Node<'_, '_>) -> Option<Level> {
-    Some(Level {
-        part: match text(node, "Type")?.as_str() {
-            "Lot" => Part::Lot,
-            "BoQLevel" => Part::Category,
-            "Item" => Part::Item,
-            "Index" => Part::Index,
-            _ => return None,
-        },
-        width: text(node, "Length")?.trim().parse().ok()?,
-        numeric: text(node, "Num").as_deref() == Some("Yes"),
-        right_aligned: text(node, "Alignment").as_deref() == Some("right"),
-    })
-}
-
 // tgRNoPart, tgRNoIndex and xs:ID derive from xs:token and exclude internal whitespace.
 // XSD 1.0 Part 2 §§3.3.8, 4.3.6. The source stays untouched.
 pub(super) fn token(s: &str) -> &str {
@@ -65,95 +49,6 @@ pub(super) fn framework_item(name: &str) -> Option<Kind> {
         "MarkupItemOWN" => Some(Kind::OwnerMarkup),
         _ => None,
     }
-}
-
-fn numbered<'a>(list: Node<'a, 'a>, ns: &'a str) -> impl Iterator<Item = Node<'a, 'a>> {
-    list.children().flat_map(move |node| {
-        let item = node.has_tag_name((ns, "Item")) || node.has_tag_name((ns, "MarkupItem"));
-        let extra = node.has_tag_name((ns, "MastAgrItems")).then(|| {
-            node.children().filter(move |n| {
-                n.tag_name().namespace() == Some(ns)
-                    && framework_item(n.tag_name().name()).is_some()
-            })
-        });
-        item.then_some(node)
-            .into_iter()
-            .chain(extra.into_iter().flatten())
-    })
-}
-
-fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
-    let mut pending = vec![(bill, 0, bill.range().start)];
-    let mut groups = CategoryNumbers::default();
-    let mut path = Vec::new();
-    let mut sequence = Sequence::new(&mask.levels);
-    while let Some((parent, depth, scope)) = pending.pop() {
-        if depth != 0 {
-            let level = &mask.levels[depth - 1];
-            let number = parent.attribute("RNoPart").map(token);
-            path.truncate(depth - 1);
-            path.push(number.unwrap_or_default());
-            if let Some(number) = number {
-                mask.categories
-                    .push(groups.observe(scope, level, parent.range().start, number));
-            }
-        }
-        let Some(body) = child(parent, "BoQBody") else {
-            continue;
-        };
-        if let Some(sequence) = sequence.as_mut()
-            && let Some(list) = child(body, "Itemlist")
-        {
-            for node in numbered(list, ns) {
-                if let Some(number) = node.attribute("RNoPart") {
-                    mask.positions.push(sequence.observe(
-                        node.range().start,
-                        &path,
-                        token(number),
-                        node.attribute("RNoIndex").map(token),
-                    ));
-                }
-            }
-        }
-        if mask
-            .levels
-            .get(depth)
-            .is_some_and(|l| matches!(l.part, Part::Lot | Part::Category))
-        {
-            pending.extend(
-                body.children()
-                    .rev()
-                    .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
-                    .map(|n| (n, depth + 1, body.range().start)),
-            );
-        }
-    }
-}
-
-pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
-    root.children()
-        .filter(|n| n.has_tag_name((ns, "Award")))
-        .flat_map(|award| award.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
-        .filter_map(|bill| {
-            let info = child(bill, "BoQInfo")?;
-            let levels = info
-                .children()
-                .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
-                .map(level)
-                .collect::<Option<Vec<_>>>()?;
-            if levels.is_empty() {
-                return None;
-            }
-            let mut mask = Mask {
-                offset: info.range().start,
-                categories: Vec::new(),
-                positions: Vec::new(),
-                levels,
-            };
-            numbers(bill, ns, &mut mask);
-            Some(mask)
-        })
-        .collect()
 }
 
 fn part(node: Node<'_, '_>) -> Result<String, Diagnostic> {

@@ -25,3 +25,7 @@ extend-words = { Adresse = "Adresse", Faktor = "Faktor" }
 [type.bvbs-import]
 extend-glob = ["bvbs_import.py", "bvbs_import.rs"]
 extend-words = { oder = "oder", Termine = "Termine" }
+
+[type.bid-depth]
+extend-glob = ["bid_depth.py"]
+extend-words = { Titel = "Titel" }

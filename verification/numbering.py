@@ -201,6 +201,18 @@ def example(tree, test):
 
 def variants(cases, root):
     for xsd, path, version, phase, family, kind in cases:
+        if kind == "cost-separate":
+            # GAEB 3.3/3.4 §§4.2.1, 10.1–2, Lib5x tgElementalCosting.
+            # Both bills may use the same OZ. Repeat one within the second bill.
+            tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+            _, bill = tree.findall("{*}ElementalCosting/{*}BoQ")
+            items = bill.find(".//{*}Itemlist")
+            items[-1].set("ID", "ozTest")
+            items[-1].set("RNoPart", items[-2].get("RNoPart"))
+            target = root / "generated" / f"{version}-{phase}-position-duplicate.xml"
+            tree.write(target, encoding="utf-8")
+            yield xsd, target, version, phase, family, "position-duplicate"
+            continue
         if kind != "rounding" and not (kind == "lump-implicit" and version == "3.1"):
             continue
         tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
@@ -210,16 +222,22 @@ def variants(cases, root):
             yield xsd, target, version, phase, family, test
 
 
+def breakdowns(path):
+    tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
+    for bill in tree.findall("*/{*}BoQ"):
+        info = bill.find("{*}BoQInfo")
+        owner = bill if info is None else info
+        levels = owner.findall("{*}BoQBkdn")
+        if levels:
+            yield bill, levels
+
+
 def missing(path, family):
-    if family != "Award":
-        return []
-    root = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
-    result = []
-    for info in root.findall("{*}Award/{*}BoQ/{*}BoQInfo"):
-        roles = [n.text for n in info.findall("{*}BoQBkdn/{*}Type")]
-        if roles and "Item" not in roles:
-            result.append("oz.item")
-    return result
+    if family == "Order":
+        return
+    for _, levels in breakdowns(path):
+        if all(level.findtext("{*}Type") != "Item" for level in levels):
+            yield "oz.item"
 
 
 def additional(doc, kind, version):
@@ -235,9 +253,7 @@ def additional(doc, kind, version):
 
 # Only GAEB 3.2 §4.2.1 bans leading zeros on numeric hierarchy levels.
 def imported_numbers(doc, version):
-    tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
-    for bill in tree.findall("{*}Award/{*}BoQ"):
-        mask = bill.findall("{*}BoQInfo/{*}BoQBkdn")
+    for bill, mask in breakdowns(doc):
         for node in bill.findall(".//{*}BoQCtgy"):
             level = mask[len(list(node.iterancestors("{*}BoQCtgy")))]
             part = node.get("RNoPart")

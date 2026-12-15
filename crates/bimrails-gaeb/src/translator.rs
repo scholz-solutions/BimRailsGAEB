@@ -63,7 +63,7 @@ impl Projection {
             sustainability: sustainability::observe(root, profile),
             takeoffs: measurements::observe(root, profile),
             texts: text::observe(root, profile),
-            masks: award::masks(root, profile.namespace),
+            masks: numbering::masks(root, profile),
         }
     }
 
@@ -554,6 +554,12 @@ impl Document {
         );
         crate::rules::check(
             profile,
+            crate::rules::numbering::DEPTH_RULES,
+            masks.iter().flat_map(|m| located(&m.depths)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
             crate::rules::numbering::CATEGORY_RULES,
             masks
                 .iter()
@@ -797,6 +803,7 @@ mod text;
 mod utf16;
 pub use edits::editor::{Editor, Element};
 mod measurements;
+mod numbering;
 mod order;
 mod parallel;
 mod reconcile;

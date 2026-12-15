@@ -192,6 +192,12 @@ def locations(doc, kind, issues):
         "takeoff-duplicate": "<QTakeoff ",
         "takeoff-bvbs": "<BVBS:Explanation>Äusnahme",
     }.get(kind, "<q:Explanation ")
-    before = doc.to_bytes().decode().rsplit(tag, 1)[0]
+    xml = doc.to_bytes().decode()
+    before = xml.rsplit(tag, 1)[0]
     expected = before.count("\n") + 1, len(before.rsplit("\n", 1)[-1]) + 1
-    assert [(issue.line, issue.column) for issue in issues] == [expected]
+    sites = []
+    if kind == "takeoff-bvbs":
+        for node in re.finditer(r'<BoQCtgy [^>]+RNoPart="0[0-9]+">', xml):
+            prefix = xml[: node.start()]
+            sites.append((prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1))
+    assert [(issue.line, issue.column) for issue in issues] == [*sites, expected]
