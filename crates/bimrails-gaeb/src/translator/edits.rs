@@ -187,8 +187,15 @@ pub(crate) mod editor;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum BillEdit {
-    /// ID, new local OZ part and optional final index.
-    Renumber(String, String, Option<String>),
+    /// Give a position or category a new local OZ part.
+    Renumber {
+        /// ID of the position or category.
+        id: String,
+        /// New local OZ part.
+        number: String,
+        /// New final index of a position, if any.
+        index: Option<String>,
+    },
     /// ID of a position or category.
     Remove(String),
     /// ID and a replacement preserving its kind and ID.
@@ -197,10 +204,20 @@ pub enum BillEdit {
     InsertBefore(String, BillEntry),
     /// Parent ID and a new position or category.
     Append(String, BillEntry),
-    /// Source and anchor IDs.
-    MoveBefore(String, String),
-    /// Source and parent IDs.
-    MoveTo(String, String),
+    /// Move a position or category before another one.
+    MoveBefore {
+        /// ID of the moved position or category.
+        id: String,
+        /// ID of the entry it is placed before.
+        anchor_id: String,
+    },
+    /// Move a position or category to the end of a bill or category.
+    MoveTo {
+        /// ID of the moved position or category.
+        id: String,
+        /// ID of the new parent.
+        parent_id: String,
+    },
 }
 
 fn renumber(
@@ -458,7 +475,7 @@ impl Document {
             Ok(node)
         };
         for edit in edits {
-            if !matches!(edit, Renumber(..)) {
+            if !matches!(edit, Renumber { .. }) {
                 validated = false;
             }
             match edit {
@@ -467,7 +484,7 @@ impl Document {
                     let (text, kind) = entry.for_target(ns, parent, false)?;
                     changes.push(append::addition(parent, kind, text, None)?);
                 }
-                Renumber(id, number, index) => {
+                Renumber { id, number, index } => {
                     let node = change(id)?;
                     validated = validated && preserves_schema(node, number, index.as_deref());
                     renumber(node, number, index.as_deref(), &mut changes)?;
@@ -487,9 +504,17 @@ impl Document {
                         content.into_owned(),
                     ));
                 }
-                MoveTo(id, next) | MoveBefore(id, next) => {
+                MoveTo {
+                    id,
+                    parent_id: next,
+                }
+                | MoveBefore {
+                    id,
+                    anchor_id: next,
+                } => {
                     let node = change(id)?;
-                    let insertion = relocate(node, lookup(next)?, ns, matches!(edit, MoveTo(..)))?;
+                    let insertion =
+                        relocate(node, lookup(next)?, ns, matches!(edit, MoveTo { .. }))?;
                     changes.push((node.range(), String::new()));
                     changes.push(insertion);
                 }

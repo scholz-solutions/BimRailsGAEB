@@ -159,7 +159,10 @@ impl<V: SchemaValidator> Editor<V> {
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
     pub fn move_to(&self, id: &str, parent_id: &str) -> Result<(), crate::Error> {
-        self.apply_edits(&[BillEdit::MoveTo(id.into(), parent_id.into())])
+        self.apply_edits(&[BillEdit::MoveTo {
+            id: id.into(),
+            parent_id: parent_id.into(),
+        }])
     }
 
     /// Replace a subtree while retaining its ID and kind.
@@ -177,7 +180,10 @@ impl<V: SchemaValidator> Editor<V> {
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
     pub fn move_before(&self, id: &str, anchor_id: &str) -> Result<(), crate::Error> {
-        self.apply_edits(&[BillEdit::MoveBefore(id.into(), anchor_id.into())])
+        self.apply_edits(&[BillEdit::MoveBefore {
+            id: id.into(),
+            anchor_id: anchor_id.into(),
+        }])
     }
 
     /// Commit one batch and refresh live elements only on success.
@@ -230,11 +236,11 @@ impl<V: SchemaValidator> Editor<V> {
         number: &str,
         index: Option<&str>,
     ) -> Result<(), crate::Error> {
-        self.apply_edits(&[BillEdit::Renumber(
-            id.into(),
-            number.into(),
-            index.map(str::to_owned),
-        )])
+        self.apply_edits(&[BillEdit::Renumber {
+            id: id.into(),
+            number: number.into(),
+            index: index.map(str::to_owned),
+        }])
     }
 }
 

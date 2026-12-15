@@ -28,7 +28,7 @@ impl BillEdit {
     #[staticmethod]
     #[pyo3(signature=(id,number,index=None))]
     fn renumber(id: String, number: String, index: Option<String>) -> Self {
-        Self(gaeb::BillEdit::Renumber(id, number, index))
+        Self(gaeb::BillEdit::Renumber { id, number, index })
     }
     #[staticmethod]
     fn remove(id: String) -> Self {
@@ -48,11 +48,11 @@ impl BillEdit {
     }
     #[staticmethod]
     fn move_before(id: String, anchor_id: String) -> Self {
-        Self(gaeb::BillEdit::MoveBefore(id, anchor_id))
+        Self(gaeb::BillEdit::MoveBefore { id, anchor_id })
     }
     #[staticmethod]
     fn move_to(id: String, parent_id: String) -> Self {
-        Self(gaeb::BillEdit::MoveTo(id, parent_id))
+        Self(gaeb::BillEdit::MoveTo { id, parent_id })
     }
 }
 
