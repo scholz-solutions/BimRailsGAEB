@@ -2,6 +2,7 @@ use crate::{Diagnostic, Document, location::Locations, translator::parse};
 use std::path::Path;
 use xsd_schema::{
     SchemaSet, load_and_process_schema,
+    types::validators::is_strict_xsd10_anyuri,
     validation::{
         CollectingValidationSink, SchemaValidator, SchemaValidity, ValidationFlags, drive_quick_xml,
     },
@@ -51,13 +52,26 @@ impl Schema {
             warnings: &mut warnings,
         });
         let outcome = drive_quick_xml(document.as_bytes(), &mut run, &self.0);
+        let hints = !run.schema_location_hints().is_empty()
+            || !run.no_namespace_schema_location_hints().is_empty();
         drop(run);
-        let xml = if errors.is_empty() {
+        let xml = if errors.is_empty() && !hints {
             None
         } else {
             parse(document.as_bytes()).ok()
         };
-        let locations = xml.as_ref().map(Locations::new);
+        // XSD 1.0 Structures §§2.6.3, 4.3.2. With a fixed schema, hints
+        // cannot load components. Their xs:anyURI values still need checking.
+        let reported = errors.len();
+        if xml.is_some() {
+            errors
+                .retain(|e| !matches!(e.constraint, "cvc-schema-location" | "sch-late-component"));
+        }
+        let lookup = errors.len() != reported;
+        let locations = xml
+            .as_ref()
+            .filter(|_| !errors.is_empty())
+            .map(Locations::new);
         let mut diagnostics: Vec<_> = errors
             .into_iter()
             .map(|e| {
@@ -75,11 +89,18 @@ impl Schema {
                 }
             })
             .collect();
+        if (hints || lookup)
+            && let Some(xml) = &xml
+        {
+            check_hints(document, xml, &mut diagnostics);
+        }
         let extra = match outcome {
             Err(e) => Some(e.to_string()),
-            Ok(o) if diagnostics.is_empty() && o.root_validity != Some(SchemaValidity::Valid) => {
-                Some("root not validated".into())
-            }
+            Ok(o) if diagnostics.is_empty() => match o.root_validity {
+                Some(SchemaValidity::Valid) => None,
+                Some(SchemaValidity::Invalid) if lookup => None,
+                _ => Some("root not validated".into()),
+            },
             _ => None,
         };
         if let Some(message) = extra {
@@ -91,5 +112,43 @@ impl Schema {
             });
         }
         diagnostics
+    }
+}
+
+// XSD 1.0 Datatypes §3.2.17, RFC 2396 §§2.4.1, 3, 4.1.
+fn valid_uri(uri: &str) -> bool {
+    let uri = uri.trim_ascii();
+    is_strict_xsd10_anyuri(uri)
+        && !uri.split_once(':').is_some_and(|(head, tail)| {
+            !head.contains(['/', '?', '#']) && matches!(tail, "" | "//")
+        })
+        && uri.matches('#').count() <= 1
+        && uri.match_indices('%').all(|(i, _)| {
+            uri.as_bytes()
+                .get(i + 1..i + 3)
+                .is_some_and(|pair| pair.iter().all(u8::is_ascii_hexdigit))
+        })
+}
+
+fn check_hints(document: &Document, xml: &roxmltree::Document<'_>, errors: &mut Vec<Diagnostic>) {
+    for attr in xml
+        .descendants()
+        .flat_map(|n| n.attributes())
+        .filter(|a| a.namespace() == Some("http://www.w3.org/2001/XMLSchema-instance"))
+    {
+        let valid = match attr.name() {
+            "schemaLocation" => attr.value().split_ascii_whitespace().all(valid_uri),
+            "noNamespaceSchemaLocation" => valid_uri(attr.value()),
+            _ => continue,
+        };
+        if !valid {
+            let (line, column) = document.position(attr.range().start);
+            errors.push(Diagnostic {
+                code: "cvc-datatype-valid",
+                message: format!("invalid xs:anyURI in xsi:{}", attr.name()),
+                line,
+                column,
+            });
+        }
     }
 }

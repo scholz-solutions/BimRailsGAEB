@@ -26,6 +26,21 @@ def mutations(data, phase):
         b'xsi:schemaLocation="' + namespace + b' https://example.invalid/blocked.xsd"'
     )
     yield "hint", data.replace(b"<GAEB ", b"<GAEB " + xsi + b" " + hint + b" ", 1)
+    if phase == "83":
+        qualified = data.replace(b"<GAEB ", b"<GAEB " + xsi + b" ", 1)
+        single = b'xsi:schemaLocation="' + namespace + b'"'
+        odd = qualified.replace(b"<GAEB ", b"<GAEB " + single + b" ", 1)
+        yield "hint-odd", odd
+        yield "hint-date", odd.replace(b"<Date>", b"<Date>!", 1)
+        yield "hint-late", qualified.replace(b"<Award>", b"<Award " + hint + b">", 1)
+        bad = hint.replace(b"blocked", b"&#37;XY")
+        yield "hint-uri", qualified.replace(b"<GAEB ", b"<GAEB " + bad + b" ", 1)
+        yield (
+            "hint-no-ns",
+            qualified.replace(
+                b"<GAEB ", b'<GAEB xsi:noNamespaceSchemaLocation="3bad:x" ', 1
+            ),
+        )
     field = f"<DP>{phase}</DP>".encode()
     split = rng.randrange(1, len(phase))
     encoded = f"<![CDATA[{phase[:split]}]]><!--DP-->&#{ord(phase[split])};{phase[split + 1 :]}"

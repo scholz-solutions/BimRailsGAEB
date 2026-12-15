@@ -89,6 +89,8 @@ def oracle(root, cases):
                     "vat",
                     "valid",
                     "hint",
+                    "hint-odd",
+                    "hint-late",
                     "split-dp",
                     "components",
                     "components-legacy",
@@ -134,6 +136,11 @@ def check_identity(doc, path, version, phase, family, kind):
             "wrong-edition",
             "date",
             "hint",
+            "hint-odd",
+            "hint-late",
+            "hint-uri",
+            "hint-date",
+            "hint-no-ns",
             "split-dp",
             "mixed-text",
             "invalid-id",
@@ -160,6 +167,7 @@ def check_locations(kind, data, errors, path):
         "version": ("Version",),
         "phase": ("DP",),
         "date": ("Date",),
+        "hint-date": ("Date",),
         "mixed-text": ("GAEBInfo",),
         "nested-dp": ("DP",),
         "duplicate-dp": ("DP",),
@@ -167,8 +175,13 @@ def check_locations(kind, data, errors, path):
         "multiple": ("Version", "Date", "DP"),
     }
     positions = {(e.line, e.column) for e in errors}
-    if kind in {"utf8", "invalid-id"}:
-        token = b"\xff" if kind == "utf8" else b'ID="bad id"'
+    token = {
+        "utf8": b"\xff",
+        "invalid-id": b'ID="bad id"',
+        "hint-uri": b"xsi:schemaLocation=",
+        "hint-no-ns": b"xsi:noNamespaceSchemaLocation=",
+    }.get(kind)
+    if token:
         prefix = data[: data.index(token)].decode("utf-8")
         assert (
             prefix.count("\n") + 1,
