@@ -11,35 +11,24 @@ import csv
 import re
 from collections import defaultdict
 from decimal import Decimal
-from functools import cache
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+import printouts
 import pytest
-from pypdf import PdfReader
 from test_profiles import root  # noqa: F401
 
 HERE = Path(__file__).parent
 NUMBER = r"[\d.]+(?:,\d+)?"
+amount = printouts.amount
 
 
-@cache
 def pdf(files: Path, source: int) -> list[str]:
-    """The text lines of a pinned PDF record."""
+    """The text lines of a pinned PDF record (printouts.lines)."""
     path = files / str(source) / f"{source}.pdf"
     if not path.is_file():
         pytest.skip(f"missing {path}; run fetch.py")
-    reader = PdfReader(path)
-    return [
-        line.strip()
-        for page in reader.pages
-        for line in page.extract_text().splitlines()
-    ]
-
-
-def amount(text: str) -> Decimal:
-    """A German amount: 1.421.003.968,15."""
-    return Decimal(text.replace(".", "").replace(",", "."))
+    return list(printouts.lines(path))
 
 
 def sample(files: Path, source: int) -> gaeb.Document:
@@ -107,16 +96,6 @@ def test_matrix_names_every_criterion() -> None:
             assert (HERE.parent / target.split("::")[0]).is_file(), row
         else:
             assert target.startswith("n/a: "), row
-
-
-def test_ava_bill_total(root: Path) -> None:  # noqa: F811
-    """AVA 4.2: the X86 total equals the printout's Summe and Gesamtsumme."""
-    lines = pdf(root / "files", 46)
-    (total,) = award(root / "files", 49).bill_totals()
-    assert total.net == labelled(lines, "Summe")
-    assert total.gross == labelled(lines, "Gesamtsumme")
-    # The criterion states the amount in its own text (45.pdf, AVA 4.2).
-    assert "Euro 1.421.003.968,15" in pdf(root / "files", 45)
 
 
 def test_ava_position_totals(root: Path) -> None:  # noqa: F811

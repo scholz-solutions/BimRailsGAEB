@@ -140,3 +140,64 @@ Where the official documents leave a choice open, the choice and its reason.
   as a reference here; the GAEB toolbox and the commercial AVA programs are
   closed. Reconciliation and invoice amounts stay unproven by foreign data;
   their transitions are covered by the generated properties only.
+
+## K4, K5: business rules and BVBS criteria
+
+- **Inventory (K4).** `rules.tsv` lists every requirement of the rule tables
+  (3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3) and of the normative prose
+  with one disposition: `rule` (a registered code), `pair` (observable only in
+  a pair of documents, K6), `xsd` (the official XSD already enforces it),
+  `semantics` (built into a computation, not a finding) or `none` (not
+  machine-checkable, with the reason). `test_inventory_matches_registered_rules`
+  ties it to `business_rules()`: each rule row names registered codes within
+  their versions and citing one of the row's sections; each registered code is
+  inventoried.
+- **Violation property (K4).** `test_rule[code]` mutates an official sample or
+  an XSD-generated document of the rule's scope as the rule text describes
+  (`rule_violations.py`), requires the finding within the mutated object, none
+  of the same code there in the unmutated twin, no other new codes than the
+  ones the same change necessarily breaks, and at least one schema-valid
+  mutant (System.Xml). Sources beyond 65534 lines are skipped because
+  diagnostics carry 16-bit lines (architecture review 5.3).
+- **Unreachable:** `item.free-split`: every XSD of the scope puts `QtyTBD`
+  and `Qty`/`QtySplit` in alternative branches of one choice (3.1 X84:
+  `QtyTBD` maxOccurs 0), so no valid document violates it.
+- **Extension rules:** `measurement.explanation`, `.length` and `.comment`
+  concern `BVBS:Explanation` (3.4 §7.6), which no official XSD admits; their
+  mutants are counted as detected without schema validity.
+- **Unproven:** `measurement.total` (no official X80–X89B sample has takeoff
+  rows; XSD-generated rows are not REB-evaluable), `invoice.amount`,
+  `invoice.approval`, `invoice.discount`, `invoice.total` (no official X89 or
+  X89B sample; generated invoices are inconsistent or give no reference
+  finding). The 13 pair-only codes are K6 evidence.
+- **Supplement positions** (Item 8, 3.4 §4.6.3): a position inside a `BoQ` or
+  `BoQCtgy` that carries `CONo` is a supplement position and needs its own
+  `CONo` (`item.supplement-number`).
+- **§7.3 takeoff total** (`measurement.total`) applies to X80–X89B, where `Qty`
+  is the billed quantity; it is skipped when the REB evaluation fails, since
+  then no sum exists to compare.
+- **UPFracDig** (`item.price-decimals`): only when `PrjInfo/UPFracDig` is
+  declared. Without it the XSD allows three decimals, and the certified BVBS
+  AVA files use them.
+- **Sub-descriptions are not billed** (3.4 §4.4.2): `semantics`; line amounts
+  take only the item's own fields. No separate property was built.
+- **NoUPComps in X84** (`boq.components`): an X84 carries prices only; its
+  labels belong to the X83, so the rule applies to X80–X83, X85, X86.
+- **Texts in X50/X51:** text additions of cost elements outside the BoQ are
+  observed like those of positions (3.3/3.4 §§10.1–10.3.2).
+- **Certified files with findings:** real deviations, the Fachdokumentation
+  stays normative (`EXCEPTIONS` in `test_business_rules.py`):
+  Musterdatei_3.1_2008-003.X86 labels its item level (BoQBkdn 1),
+  Musterdatei_3.1_2008-004.X86 and the 3.1 Bauausführung X84 state category
+  totals without VAT (3.1 §5.4 Totals 2), and the BVBS 3.2 files pad numeric
+  OZ parts with leading zeros (3.2 §4.2.1).
+- **BVBS criteria (K5).** `bvbs.tsv` maps each criterion of the four BVBS 3.3
+  Prüfkriterien to a test or to N/A with a reason; most are interactive steps
+  of a certified application (import view, price entry, export, printout,
+  GAEBXml-Checker). Expectations come from the pinned PDFs: AVA totals, sums
+  and positions through `printouts.py` (K10) and 46.pdf, takeoff sums from
+  55.pdf (the printout of the unedited x31; 56.pdf shows the state after the
+  entries of criteria 2.4–2.6), the entered row of criterion 2.4 from 56.pdf,
+  contract sum, widest quantity and named positions from the criteria texts.
+  The Texterstellung criteria misprint three OZ (`01.04.010`, `001.003.0020`,
+  `02.01.040`); they are excluded by name (`MISPRINTS`).

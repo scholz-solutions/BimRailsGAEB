@@ -28,20 +28,20 @@ AVA	1.25	Bietertextergänzungen	test_bvbs.py::test_named_positions_exist
 AVA	2.1	Export des LV	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
 AVA	2.2	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
 AVA	2.3	Vergleich der Dateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-AVA	3.1	Import X86	test_bvbs.py::test_ava_bill_total
+AVA	3.1	Import X86	verification/test_evaluation.py::test_printouts
 AVA	3.3 (X86)	Export als X86	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
 AVA	3.3 (X84)	Export als X84	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
 AVA	3.4	Export als X83	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
 AVA	3.5	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
 AVA	3.6	Überprüfen der Exportdateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-AVA	4.1	Anlegen eines LV	test_bvbs.py::test_ava_bill_total
-AVA	4.2	Gesamtbetrag (GB)	test_bvbs.py::test_ava_bill_total
-AVA	4.3	Gesamtbeträge in den Bereichen	n/a: unproven; the library offers no category totals and the criterion counts Bedarfspositionen as executed
-AVA	4.4	Summe von Positionen 1.10.10	n/a: unproven; category sums after discount have no library API
+AVA	4.1	Anlegen eines LV	verification/test_evaluation.py::test_printouts
+AVA	4.2	Gesamtbetrag (GB)	verification/test_evaluation.py::test_printouts
+AVA	4.3	Gesamtbeträge in den Bereichen	verification/test_evaluation.py::test_printouts
+AVA	4.4	Summe von Positionen 1.10.10	verification/test_evaluation.py::test_printouts
 AVA	4.5	GB von Alternativbereichen und -positionen	test_bvbs.py::test_ava_position_totals
 AVA	4.6	Zuschlag auf Bereiche	test_bvbs.py::test_ava_position_totals
 AVA	4.7	EP-Aufgliederung	n/a: unproven; Line exposes no unit price components
-AVA	4.8	Pauschale Summe auf Bereiche	n/a: unproven; category lump sums have no library API
+AVA	4.8	Pauschale Summe auf Bereiche	verification/test_evaluation.py::test_printouts
 AVA	4.9	GB der Zuschlagspositionen	test_bvbs.py::test_ava_position_totals
 AVA	4.10	Mehrere Zuschläge auf Positionen	test_bvbs.py::test_ava_position_totals
 AVA	4.11	Zuschläge auf beliebige Positionen	test_bvbs.py::test_ava_position_totals
