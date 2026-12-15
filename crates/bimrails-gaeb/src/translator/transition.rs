@@ -1,5 +1,6 @@
 mod bid;
 mod contract;
+mod estimate;
 mod supplier;
 use super::{
     parse, scalar,
@@ -51,19 +52,21 @@ pub(super) fn calendar(value: &str) -> bool {
     year > 0 && (1..=last).contains(&day)
 }
 
+#[derive(Default, Clone, Copy)]
+struct Inputs<'a> {
+    bid: Option<&'a BidData>,
+    order: Option<&'a OrderReply>,
+    selected: Option<(&'a Document, &'a AwardData)>,
+    estimate: Option<&'a crate::EstimateData>,
+}
+
 impl Document {
     /// Derive a follow-up document and report outstanding inputs.
     ///
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
     pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            phase,
-            data,
-            &BidData::default(),
-            &OrderReply::default(),
-            None,
-        )
+        self.transfer(phase, data, Inputs::default())
     }
 
     /// Derive an X84 from this X83, retaining the invitation's award key.
@@ -75,7 +78,14 @@ impl Document {
         data: &IssueData<'_>,
         bid: &BidData,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer("84", data, bid, &OrderReply::default(), None)
+        self.transfer(
+            "84",
+            data,
+            Inputs {
+                bid: Some(bid),
+                ..Inputs::default()
+            },
+        )
     }
 
     /// Award this X83 to the selected X84 bidder (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
@@ -91,9 +101,10 @@ impl Document {
         self.transfer(
             "86",
             data,
-            &BidData::default(),
-            &OrderReply::default(),
-            Some((bid, award)),
+            Inputs {
+                selected: Some((bid, award)),
+                ..Inputs::default()
+            },
         )
     }
 
@@ -113,19 +124,19 @@ impl Document {
                 "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
             )
         })?;
-        self.transfer(target, data, &BidData::default(), reply, None)
+        self.transfer(
+            target,
+            data,
+            Inputs {
+                order: Some(reply),
+                ..Inputs::default()
+            },
+        )
     }
 
-    fn transfer(
-        &self,
-        phase: &str,
-        data: &IssueData<'_>,
-        bid: &BidData,
-        order: &OrderReply,
-        contract: Option<(&Self, &AwardData)>,
-    ) -> Result<Derivation, Diagnostic> {
+    fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
         let profile = self.identified()?;
-        let route = transition::find(profile.phase, phase).ok_or_else(|| {
+        transition::find(profile.phase, phase).ok_or_else(|| {
             self.at(
                 0,
                 "phase.transition",
@@ -134,7 +145,17 @@ impl Document {
                     profile.phase
                 ),
             )
-        })?;
+        })
+    }
+
+    fn transfer(
+        &self,
+        phase: &str,
+        data: &IssueData<'_>,
+        input: Inputs<'_>,
+    ) -> Result<Derivation, Diagnostic> {
+        let route = self.route(phase)?;
+        let profile = self.identified()?;
         let xml = parse(self.as_bytes())?;
         let root = xml.root_element();
         let release = member(root, "GAEBInfo")
@@ -151,6 +172,7 @@ impl Document {
                 ),
             )
         })?;
+        let contract = input.selected;
         let offer = contract
             .map(|(selected, _)| parse(selected.as_bytes()))
             .transpose()?;
@@ -165,10 +187,23 @@ impl Document {
             open: Vec::new(),
             xml: String::with_capacity(self.as_bytes().len()),
         };
+        let empty_bid = BidData::default();
+        let empty_order = OrderReply::default();
         match route.strategy {
-            transition::Strategy::Bid => writer.prepare(bid)?,
-            transition::Strategy::Supplier(exchange) => writer.supply(root, exchange, order)?,
+            transition::Strategy::Bid => writer.prepare(input.bid.unwrap_or(&empty_bid))?,
+            transition::Strategy::Supplier(exchange) => {
+                writer.supply(root, exchange, input.order.unwrap_or(&empty_order))?;
+            }
             Strategy::Invitation { .. } => {}
+            Strategy::Estimate => {
+                if data.boq_id.is_some() {
+                    writer.key_override(root)?;
+                }
+                writer.estimate(
+                    root,
+                    input.estimate.unwrap_or(&crate::EstimateData::default()),
+                )?;
+            }
             Strategy::Contract => {
                 if data.boq_id.is_some() {
                     writer.key_override(root)?;

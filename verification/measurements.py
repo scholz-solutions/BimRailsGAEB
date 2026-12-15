@@ -1,8 +1,9 @@
 """BVBS Mengenermittlung 3.3, 11.06.2021 §§1.1–2.10, Ausdruck 55/56."""
 
 from collections import defaultdict
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
+from random import Random
 
 import bimrails_gaeb as gaeb
 from tender import DATE, PROGRAM, xml
@@ -133,6 +134,104 @@ def apply(schema, source, edits):
     return output
 
 
+# REB-VB 23.003 (2009) §§2.1.4, 2.4. The printed cube root examples
+# agree at three places, but only the second input uses an exact third.
+def powers():
+    for base, exponent, factor in (
+        ("125", "0.33333", 1),
+        ("125", "(1/3)", 1),
+        ("125", "0.33333", 100000),
+        ("32", "0.2", 10000),
+        ("27", "(2/3)", 1000),
+        ("2", "1.25", 1),
+        ("2", "(-2.75)", 1000),
+        ("81", "(-0.25)", 1),
+        ("0.0075", "0.1", 10000),
+        ("0.00000000000000003125", "0.2", 1),
+        ("0", "0.25", 1),
+        ("2.25", "0.5", 1),
+    ):
+        with localcontext() as context:
+            context.prec = 160
+            numerator, _, denominator = exponent.strip("()").partition("/")
+            value = Decimal(numerator) / Decimal(denominator or "1")
+            total = (Decimal(base) ** value * factor).quantize(
+                Decimal("0.001"), rounding=ROUND_HALF_UP
+            )
+        product = f"*{factor}" if factor != 1 else ""
+        expression = f"{base}**{exponent}{product}=".replace(".", ",")
+        yield str(total), row("0001D0", " " * 17 + "91" + expression)
+
+
+# REB-VB 23.003 (2009) §§2.1.3–4, 2.2.5–6, 2.4. Equivalent formulas
+# must preserve the amount printed by BVBS for 0001D0, including cancellation.
+def mutations():
+    yield from powers()
+    expected = references()["55"]["0001D0"]
+    for expression in (
+        "(2**(-333)*2**333-1)*10**110+0,25=",
+        "(1/(2**333)*2**333-1)*10**110+0,25=",
+        "2**333-2**332*2+0,25=",
+        "(2**1000)**0,5-2**500+0,25=",
+        "(5**1000)**0,2-5**200+0,25=",
+        "(5**900)**(1/3)-5**300+0,25=",
+        "2**(-2)=",
+        "Sin(100)/4=",
+        "(" * 16 + "0.25" + ")" * 16 + "=",
+    ):
+        yield expected, row("0001D0", " " * 17 + "91" + expression)
+    for expression in (
+        "1/(2**333-2**332*2)=",
+        "0**(-2)=",
+        "125**1/3=",
+        "(-1)**(1/2)=",
+        "1/(1-1)=",
+        "tan(100)=",
+        "asin(2)=",
+        "acos(-2)=",
+        "0001D0=",
+        "9999Z9=",
+        "3*-4=",
+        "1+2",
+        "(" * 35 + "1=",
+    ):
+        yield "reject", row("0001D0", " " * 17 + "91" + expression)
+    fixed = row("0001D0", " " * 17 + "00      250")
+    yield expected, fixed
+    yield "reject", fixed.replace("0001D0", "   1C0")
+    rng = Random(23003)
+    for column in (22, 23, 29, 30, 31, 40, 47, 54, 61, 68, 69, 72, 73, 74):
+        char = rng.choice("€Üπ")
+        yield "reject", fixed[:column] + char + fixed[column + 1 :]
+    for invalid in (fixed[:-1], fixed + " ", "1" + fixed[1:]):
+        yield "schema", invalid
+
+
+def probes(out, sources, stream):
+    expected = []
+    original = row("0001D0", " " * 17 + "910,25=").encode()
+    for name, version in (("57", "3.3"), ("76", "3.2")):
+        xsd, source = sources[name]
+        data = source.read_bytes()
+        assert data.count(original) == 1
+        for index, (result, replacement) in enumerate(mutations()):
+            path = out / f"reb-{name}-{index}.x31"
+            path.write_bytes(data.replace(original, replacement.encode()))
+            print(
+                xsd,
+                path,
+                version,
+                "31",
+                "QtyDeterm",
+                "reb",
+                result,
+                sep="\t",
+                file=stream,
+            )
+            expected.append("invalid" if result == "schema" else "valid")
+    return expected
+
+
 def run(root, rows, verdicts):
     out = root / "measurements"
     out.mkdir(exist_ok=True)
@@ -178,9 +277,12 @@ def run(root, rows, verdicts):
                 file=stream,
             )
             print(kind, xsd, source, target, sep="\t", file=cases)
-    answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 7, answers
-    print("BVBS 3.2/3.3 and Sortsys X31, four extensions checked by System.Xml")
+        outcomes = probes(out, sources, stream)
+    answers = [v.partition("\t")[0] for v in verdicts(root, manifest)]
+    assert answers == ["valid"] * 7 + outcomes, answers
+    print(
+        f"BVBS 3.2/3.3 and Sortsys X31, four extensions and {len(outcomes)} REB mutations checked by System.Xml"
+    )
 
 
 def number(value):
@@ -229,8 +331,35 @@ def verify(lines, measure):
         exact(row.value, amount)
 
 
+def check_probes(out):
+    cases = (out / "probe.tsv").read_text(encoding="utf-8").splitlines()[7:]
+    assert len(cases) == 2 * len(list(mutations()))
+    schemas = {}
+    for case in cases:
+        xsd, path, _, _, _, kind, result = case.split("\t")
+        assert kind == "reb"
+        if xsd not in schemas:
+            schemas[xsd] = gaeb.Schema(Path(xsd))
+        data = Path(path).read_bytes()
+        doc = gaeb.Document(data)
+        assert bool(schemas[xsd].validate(doc)) == (result == "schema"), path
+        if result in ("schema", "reject"):
+            try:
+                doc.measurements()
+            except ValueError as exc:
+                assert str(exc).startswith("measurement.row at "), exc
+            else:
+                raise AssertionError(path)
+        else:
+            item = doc.measurements()[0]
+            assert number(item) == "001.001.0010"
+            exact(item.total, result)
+        assert doc.to_bytes() == data
+
+
 def check(root):
     out = root / "measurements"
+    check_probes(out)
     path = Path((out / "contract").read_text(encoding="utf-8"))
     ordered = contract(gaeb.Document(path.read_bytes()))
     image = root / "files/59/Musterzeichnung.jpg"

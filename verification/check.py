@@ -14,12 +14,14 @@ import awards
 import bids
 import bimrails_gaeb as gaeb
 import bvbs_offer
+import bvbs_text
 import components
 import confirmation
 import conversion
 import costs
 import descriptions
 import differences
+import estimates
 import handles
 import lexical
 import lump
@@ -276,7 +278,9 @@ def check_python(rows, root):
     conversion.check(root)
     tender.check(root)
     preparation.check(root)
+    estimates.check(root)
     bvbs_offer.check(root)
+    bvbs_text.check(root)
     markup.check(root)
     measurements.check(root)
     components.check(root)
@@ -345,10 +349,12 @@ def run(root):
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
+    estimates.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
     order_rules.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
+    bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
     components.run(root, rows, verdicts)

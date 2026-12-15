@@ -135,7 +135,7 @@ pub(super) fn categories(node: Node<'_, '_>, ns: &str) -> Result<Vec<String>, Di
     Ok(parts)
 }
 
-fn alternative(node: Node<'_, '_>, name: &str) -> bool {
+pub(super) fn alternative(node: Node<'_, '_>, name: &str) -> bool {
     // GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgAccepted.
     match text(node, "Accepted").as_deref() {
         Some("AltAccept") => return false,

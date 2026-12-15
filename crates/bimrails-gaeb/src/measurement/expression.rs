@@ -44,28 +44,129 @@ fn checked(n: BigDecimal) -> Option<BigDecimal> {
     (n.fractional_digit_count().unsigned_abs() <= 4096 && n.digits() <= 4096).then_some(n)
 }
 
+// REB-VB 23.003 (2009) §2.4: no rounding before the position total.
+// An exact decimal quotient needs at most one extra place per denominator bit.
+// Scaling the dividend prevents BigDecimal truncating it at context precision.
+fn divide(left: &BigDecimal, right: &BigDecimal) -> Option<BigDecimal> {
+    if right.is_zero() {
+        return None;
+    }
+    let quotient = left / right;
+    if &quotient * right == *left {
+        return Some(quotient);
+    }
+    let bits = i64::try_from(right.as_bigint_and_scale().0.bits()).ok()?;
+    let expanded = left.with_scale(left.fractional_digit_count() + bits) / right;
+    if &expanded * right == *left {
+        Some(expanded.normalized())
+    } else {
+        Some(quotient)
+    }
+}
+
+// BigDecimal::powi rounds even integer products to context precision.
+fn integer_power(base: &BigDecimal, mut n: u64) -> Option<BigDecimal> {
+    let mut factor = base.normalized();
+    let mut value = BigDecimal::one();
+    while n > 0 {
+        if n & 1 == 1 {
+            value = checked(value * &factor)?;
+        }
+        n >>= 1;
+        if n > 0 {
+            factor = checked(factor.square())?;
+        }
+    }
+    Some(value)
+}
+
+fn exact_root(base: &BigDecimal, degree: u32) -> Option<BigDecimal> {
+    let (radicand, scale) = base.normalized().into_bigint_and_scale();
+    if scale % i64::from(degree) != 0 {
+        return None;
+    }
+    let digits = radicand.to_biguint()?;
+    let root = digits.nth_root(degree);
+    (root.pow(degree) == digits).then(|| BigDecimal::new(root.into(), scale / i64::from(degree)))
+}
+
+// A finite decimal exponent reduces to a fraction with only factors 2 and 5
+// in the denominator. Preserve perfect roots even beyond context precision.
+fn exact_fraction(base: &BigDecimal, fraction: &BigDecimal) -> Option<BigDecimal> {
+    let mut value = base.clone();
+    let mut numerator = fraction.normalized();
+    while !numerator.is_integer() {
+        let degree = if numerator.as_bigint_and_scale().0.bit(0) {
+            2
+        } else {
+            5
+        };
+        value = exact_root(&value, degree)?;
+        numerator = (numerator * degree).normalized();
+    }
+    integer_power(&value, numerator.to_u64()?)
+}
+
+// Scale to an even exponent before the integer square root, retaining
+// twelve guard digits beyond the 100-digit precision used for REB functions.
+fn guard_sqrt(value: &BigDecimal) -> Option<BigDecimal> {
+    let scale = value.fractional_digit_count() + 224 - i64::try_from(value.digits()).ok()?;
+    let (radicand, even) = value
+        .with_scale(scale + scale.rem_euclid(2))
+        .into_bigint_and_scale();
+    Some(BigDecimal::new(
+        radicand.to_biguint()?.sqrt().into(),
+        even / 2,
+    ))
+}
+
+// REB-VB 23.003 (2009) §2.1.4, p. 7 allows decimal exponents as written.
+// Work from the least significant bit using x^((b+f)/2) = sqrt(x^b * x^f).
+fn fractional_power(base: &BigDecimal, fraction: &BigDecimal) -> Option<BigDecimal> {
+    const BITS: u64 = 384;
+    if base.is_zero() || base.is_one() {
+        return Some(base.clone());
+    }
+    if *fraction == BigDecimal::one() / 3 {
+        return Some(exact_root(base, 3).unwrap_or_else(|| base.cbrt()));
+    }
+    if let Some(exact) = exact_fraction(base, fraction) {
+        return Some(exact);
+    }
+    let (coefficient, scale) = fraction.as_bigint_and_exponent();
+    let bits = BigDecimal::new(coefficient << BITS, scale)
+        .with_scale(0)
+        .into_bigint_and_scale()
+        .0;
+    let mut value = BigDecimal::one();
+    for bit in bits.trailing_zeros().unwrap_or(BITS)..BITS {
+        if bits.bit(bit) {
+            value *= base;
+        }
+        value = guard_sqrt(&value)?;
+    }
+    Some(value.with_prec(100).normalized())
+}
+
 // REB-VB 23.003 (2009) §2.1.4 excludes exponent 1 and roots of negative values.
 fn power(base: &BigDecimal, exp: &BigDecimal) -> Option<BigDecimal> {
-    if exp.is_one() || (base.is_zero() && !exp.is_positive()) {
+    let magnitude = exp.abs();
+    if exp.is_one() || magnitude > 1024 || (base.is_zero() && !exp.is_positive()) {
         return None;
     }
-    if exp.is_integer() {
-        let n = exp.to_i64()?;
-        if n.unsigned_abs() > 1024 {
+    let n = magnitude.to_u64()?;
+    let mut value = integer_power(base, n)?;
+    if !magnitude.is_integer() {
+        if base.is_negative() {
             return None;
         }
-        return checked(base.powi(n));
+        value = checked(value * fractional_power(base, &(magnitude - n))?)?;
     }
-    if base.is_negative() {
-        return None;
+    if exp.is_negative() {
+        divide(&BigDecimal::one(), &value)
+    } else {
+        Some(value)
     }
-    if exp * 2 == 1 {
-        return base.sqrt();
-    }
-    if *exp == BigDecimal::one() / 3 {
-        return Some(base.cbrt());
-    }
-    None
 }
 
 fn combine(left: BigDecimal, symbol: char, right: &BigDecimal) -> Option<BigDecimal> {
@@ -73,7 +174,7 @@ fn combine(left: BigDecimal, symbol: char, right: &BigDecimal) -> Option<BigDeci
         '+' => left + right,
         '-' => left - right,
         '*' => left * right,
-        '/' if !right.is_zero() => left / right,
+        '/' => divide(&left, right)?,
         '^' => power(&left, right)?,
         _ => return None,
     })

@@ -5,6 +5,8 @@ mod awards;
 mod bids;
 #[path = "corpus/bvbs_offer.rs"]
 mod bvbs_offer;
+#[path = "corpus/bvbs_text.rs"]
+mod bvbs_text;
 #[path = "corpus/components.rs"]
 mod components;
 #[path = "corpus/confirmation.rs"]
@@ -13,6 +15,8 @@ mod confirmation;
 mod conversion;
 #[path = "corpus/differences.rs"]
 mod differences;
+#[path = "corpus/estimates.rs"]
+mod estimates;
 #[path = "corpus/handles.rs"]
 mod handles;
 #[path = "corpus/markup.rs"]
@@ -145,7 +149,9 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     relations::check(root)?;
     tender::check(root)?;
     preparation::check(root)?;
+    estimates::check(root)?;
     bvbs_offer::check(root)?;
+    bvbs_text::check(root)?;
     markup::check(root)?;
     measurements::check(root)?;
     components::check(root)?;

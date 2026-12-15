@@ -114,8 +114,46 @@ fn verify(lines: &mut std::str::Lines<'_>, measure: &Measurement) -> Result<()> 
     Ok(())
 }
 
+fn check_probes(out: &Path) -> Result<()> {
+    let cases = fs::read_to_string(out.join("probe.tsv"))?;
+    assert_eq!(cases.lines().count(), 7 + 2 * 53);
+    let mut schemas = BTreeMap::new();
+    for case in cases.lines().skip(7) {
+        let fields = case.split('\t').collect::<Vec<_>>();
+        let &[xsd, path, _, _, _, "reb", expected] = fields.as_slice() else {
+            return Err("invalid REB mutation".into());
+        };
+        if let std::collections::btree_map::Entry::Vacant(slot) = schemas.entry(xsd) {
+            slot.insert(Schema::compile(xsd)?);
+        }
+        let raw = fs::read(path)?;
+        let doc = Document::read(&raw);
+        assert_eq!(
+            schemas[xsd].validate(&doc).is_empty(),
+            expected != "schema",
+            "{path}"
+        );
+        if matches!(expected, "schema" | "reject") {
+            let error = doc
+                .measurements()
+                .err()
+                .ok_or("accepted malformed REB row")?;
+            assert_eq!(error.code, "measurement.row", "{path}");
+            assert!(error.line > 0 && error.column > 0, "{path}");
+        } else {
+            let items = doc.measurements()?;
+            let item = items.first().ok_or("missing REB measurement")?;
+            assert_eq!(oz(&item.number), "001.001.0010");
+            assert_eq!(item.total, amount(expected)?, "{path}");
+        }
+        assert!(doc.as_bytes() == raw);
+    }
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<()> {
     let out = root.join("measurements");
+    check_probes(&out)?;
     let ordered = contract(&out.join("contract"))?;
     assert!(fs::read(root.join("files/59/Musterzeichnung.jpg"))?.starts_with(&[0xff, 0xd8]));
     let cases = fs::read_to_string(out.join("cases.tsv"))?;

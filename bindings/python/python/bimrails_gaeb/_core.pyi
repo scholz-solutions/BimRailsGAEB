@@ -215,6 +215,15 @@ class Document:
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
     ) -> Derivation: ...
+    def prepare_estimate(
+        self,
+        date: str,
+        program: str,
+        *,
+        prices: dict[str, Decimal] | None = None,
+        markups: dict[str, Decimal] | None = None,
+        quantities: dict[str, Decimal] | None = None,
+    ) -> Derivation: ...
     def award_bid(
         self,
         bid: Document,

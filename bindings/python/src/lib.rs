@@ -149,6 +149,37 @@ impl Document {
 
     #[expect(
         clippy::too_many_arguments,
+        reason = "keyword-only Python estimate inputs"
+    )]
+    #[pyo3(signature=(date, program, *, prices=None, markups=None, quantities=None))]
+    fn prepare_estimate(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        prices: Option<&Bound<'_, PyDict>>,
+        markups: Option<&Bound<'_, PyDict>>,
+        quantities: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<conversion::Derivation> {
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let estimate = gaeb::EstimateData {
+            prices: pricing::amounts(&decimal, prices)?,
+            markups: pricing::amounts(&decimal, markups)?,
+            quantities: pricing::amounts(&decimal, quantities)?,
+        };
+        let result = py
+            .detach(|| self.0.prepare_estimate(&issue, &estimate))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
         reason = "keyword-only Python contract inputs"
     )]
     #[pyo3(signature=(bid, date, program, *, contract_number=None, contract_date=None, owner=None, alternatives=None, provisional=None))]
