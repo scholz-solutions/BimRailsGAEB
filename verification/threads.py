@@ -22,26 +22,30 @@ def progress(operation):
     start.set()
     before = perf_counter_ns()
     try:
+        windows = []
         for _ in range(128):
+            begin = perf_counter_ns()
             operation()
-            if times or perf_counter_ns() - before > 500_000_000:
+            end = perf_counter_ns()
+            windows.append((begin, end))
+            if times or end - before > 500_000_000:
                 break
-        after = perf_counter_ns()
     finally:
         thread.join()
-    assert before < times[0] < after, operation
+    assert any(a < times[0] < b for a, b in windows), operation
 
 
 def check(rows):
     fixtures = {
-        phase: (xsd, path.read_bytes())
+        (phase, kind): (xsd, path.read_bytes())
         for xsd, path, _, phase, _, kind, valid in rows
-        if kind == "scale" and valid and path.stem.endswith("-2800")
+        if kind in {"scale", "scale-change"} and valid and path.stem.endswith("-2800")
     }
-    source, data = fixtures["83"]
+    source, data = fixtures["83", "scale"]
     schema = gaeb.Schema(source)
     doc = gaeb.Document(data)
-    bid = gaeb.Document(fixtures["84"][1])
+    bid = gaeb.Document(fixtures["84", "scale"][1])
+    changed = gaeb.Document(fixtures["83", "scale-change"][1])
     interval = sys.getswitchinterval()
     try:
         # Keep periodic interpreter switches outside the observation window.
@@ -50,9 +54,9 @@ def check(rows):
         progress(lambda: schema.validate(doc))
         progress(doc.check_rules)
         progress(lambda: doc.convert("3.4"))
+        progress(lambda: doc.derive("84", "2026-11-17", "AVA 1.0"))
+        progress(lambda: doc.differences(changed))
         progress(lambda: doc.compare_bids([bid]))
     finally:
         sys.setswitchinterval(interval)
-    print(
-        "Python thread progressed during read, validation, rule checks, conversion and pricing"
-    )
+    print("Python thread progressed within all seven document operations")
