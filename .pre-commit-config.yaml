@@ -68,6 +68,17 @@ repos:
     hooks:
       - id: zizmor
 
+  # Python packages may not reference files outside their directory, so the
+  # wheel ships copies of the license texts.
+  - repo: local
+    hooks:
+      - id: license-copies
+        name: license copies
+        entry: bash -c 'for f in LICENSE-MIT LICENSE-APACHE; do cmp "$f" "bindings/python/$f" || exit 1; done'
+        language: system
+        files: LICENSE-(MIT|APACHE)$
+        pass_filenames: false
+
   # Tools that need the installed project or the pinned Rust toolchain.
   - repo: local
     hooks:

@@ -3,7 +3,7 @@ name = "bimrails-gaeb"
 description = "Python bindings for the bimrails-gaeb Rust library"
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
-license-files = ["LICENSE-libxml2"]
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "LICENSE-libxml2"]
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Rust",
