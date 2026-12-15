@@ -114,6 +114,77 @@ def labels(targets, stage):
         yield source, base, "83", target, reference, "labels"
 
 
+CUSTOM_TYPES = (b"BIM", b"A &amp; B", b"cost group DIN 276 2018-12")
+
+
+def catalogues(targets, stage):
+    # tgCtlgType accepts any string from 3.3. In 3.1/3.2, miscellaneous
+    # is the catch-all. Never replace an existing legacy classification.
+    base, _, path = targets["3.1", "83"]
+
+    def sample(types):
+        catalogues = b"".join(
+            b"<Ctlg><CtlgID>%d</CtlgID><CtlgType>%s</CtlgType><CtlgName>C%d</CtlgName></Ctlg>"
+            % (i, name, i)
+            for i, name in enumerate((*types, b"work category"), 1)
+        )
+        return path.read_bytes().replace(b"</BoQInfo>", catalogues + b"</BoQInfo>", 1)
+
+    raw = sample(CUSTOM_TYPES)
+    for version in ("3.3", "3.4"):
+        current, schema, _ = targets[version, "83"]
+        source = stage(schema, rebase(raw, base, current), True)
+        for legacy in ("3.1", "3.2"):
+            target, schema, _ = targets[legacy, "83"]
+            invalid = stage(schema, rebase(raw, base, target), False)
+            fixed = sample([b"miscellaneous"] * len(CUSTOM_TYPES))
+            stage(schema, rebase(fixed, base, target), True)
+            yield source, current, "83", target, invalid, "catalogue"
+
+
+COMPLEMENT = re.compile(
+    rb"(<TextComplement\b[^>]*>\s*)(.*?)(\s*</TextComplement>)", re.DOTALL
+)
+
+
+def complete_text(data):
+    def fill(match):
+        start, text, end = match.groups()
+        if b"<ComplCaption" not in text:
+            text = b"<ComplCaption/>" + text
+        if b"<ComplTail" not in text:
+            text += b"<ComplTail/>"
+        return start + text + end
+
+    return COMPLEMENT.sub(fill, data)
+
+
+def complements(targets, stage):
+    # GAEB 3.1 tgTextComplement, tgMLText. Exercise each omission separately.
+    base, schema, path = targets["3.1", "83"]
+    caption = b"<ComplCaption><span>A</span></ComplCaption>"
+    tail = b"<ComplTail><span>Z</span></ComplTail>"
+    texts = b"".join(
+        b'<TextComplement MarkLbl="%d" Kind="Bidder">%s<ComplBody><span>1</span></ComplBody>%s</TextComplement>'
+        % (i, before, after)
+        for i, (before, after) in enumerate(
+            ((b"", b""), (caption, b""), (b"", tail), (caption, tail)), 1
+        )
+    )
+    data = path.read_bytes().replace(
+        b"<BoQBody/>",
+        b'<BoQBody><Remark ID="remark"><Description><CompleteText><DetailTxt>'
+        + texts
+        + b"</DetailTxt></CompleteText></Description></Remark></BoQBody>",
+    )
+    invalid = stage(schema, data, False)
+    stage(schema, complete_text(data), True)
+    for version in ("3.2", "3.3", "3.4"):
+        current, schema, _ = targets[version, "83"]
+        source = stage(schema, rebase(data, base, current), True)
+        yield source, current, "83", base, invalid, "complements"
+
+
 def candidates(rows, targets, stage):
     versions = {v for v, _ in targets}
     for _, path, version, phase, _, kind, valid in rows:
@@ -140,6 +211,8 @@ def candidates(rows, targets, stage):
             )
     yield from unsupported(targets, stage)
     yield from labels(targets, stage)
+    yield from catalogues(targets, stage)
+    yield from complements(targets, stage)
 
 
 def classify(result, valid_source):
@@ -282,22 +355,38 @@ def retained(raw, projected, result, context, upgrade):
         # The namespace precedes these fields. Version and VersDate have fixed width.
         shift = len(projected) - len(raw)
         assert projected[i + shift : j + shift] == loss.original, context
-        del expected[i + shift : j + shift]
-        del source[i:j]
+        substitute = (
+            b"miscellaneous"
+            if loss.path.endswith("/Ctlg/CtlgType")
+            and not loss.original.startswith(b"<")
+            else b""
+        )
+        expected[i + shift : j + shift] = substitute
+        source[i:j] = substitute
         end = i
     if upgrade:
         expected = LABEL.sub(rb'<\1 Type="Unknown"\2', expected)
         source = LABEL.sub(rb'<\1 Type="Unknown"\2', source)
+    if result.document.version == "3.1" and result.document.phase != "84":
+        expected = complete_text(expected)
+        source = complete_text(source)
     assert result.document.to_bytes() == expected, context
     return bytes(source)
 
 
 def check_report(result, mode, context):
-    if mode in {"preserve", "labels"}:
+    if mode in {"preserve", "labels", "complements"}:
         assert not result.losses and not result.open, context
     elif mode == "required":
         assert not result.losses and any(
             "BoQ" in d.message and d.line and d.column for d in result.open
+        ), context
+    elif mode == "catalogue":
+        assert not result.open, context
+        assert tuple(loss.original for loss in result.losses) == CUSTOM_TYPES, context
+        assert all(
+            loss.path.endswith("/Ctlg/CtlgType") and "miscellaneous" in loss.reason
+            for loss in result.losses
         ), context
     elif mode == "forbidden":
         assert result.losses, context
@@ -362,7 +451,16 @@ def check(root):
         counts[fields[-1] if fields[-1].isalpha() else "loss"] += 1
     assert all(
         counts[mode]
-        for mode in ("preserve", "forbidden", "loss", "missing", "required", "labels")
+        for mode in (
+            "preserve",
+            "forbidden",
+            "loss",
+            "missing",
+            "required",
+            "labels",
+            "catalogue",
+            "complements",
+        )
     )
     check_schemas(root)
     print("Version conversions", counts)

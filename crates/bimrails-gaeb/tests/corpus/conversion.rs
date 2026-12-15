@@ -4,6 +4,8 @@ use std::{collections::HashMap, error::Error, fs, path::Path};
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let labels = Regex::new(r"<(LblUPComp[1-6])([/>])")?;
+    let complements =
+        regex::Regex::new(r"(?s)(<TextComplement\b[^>]*>\s*)(.*?)(\s*</TextComplement>)")?;
     let cases = fs::read_to_string(root.join("conversions.tsv"))?;
     assert_ne!(cases, "");
     let folder = root.join("conversion/audit");
@@ -55,7 +57,14 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         );
         report(&forward, mode, line);
         let upgrade = (version == "3.1" && phase != "84").then_some(&labels);
-        let kept = retained(&raw, &fs::read(reference)?, &forward, line, upgrade);
+        let kept = retained(
+            &raw,
+            &fs::read(reference)?,
+            &forward,
+            line,
+            upgrade,
+            &complements,
+        );
         let back = output.convert_release(version, release)?;
         check_return(&raw, &back, mode, upgrade, line);
         retained(
@@ -64,6 +73,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             &back,
             line,
             (target == "3.1" && phase != "84").then_some(&labels),
+            &complements,
         );
     }
     check_schemas(root)
@@ -116,7 +126,7 @@ fn check_schemas(root: &Path) -> Result<(), Box<dyn Error>> {
 
 fn report(result: &Conversion, mode: &str, context: &str) {
     match mode {
-        "preserve" | "required" | "labels" => {
+        "preserve" | "required" | "labels" | "complements" => {
             assert!(result.losses.is_empty(), "{context}");
             if mode == "required" {
                 assert!(
@@ -129,6 +139,24 @@ fn report(result: &Conversion, mode: &str, context: &str) {
             } else {
                 assert!(result.open.is_empty(), "{context}");
             }
+        }
+        "catalogue" => {
+            assert!(result.open.is_empty(), "{context}");
+            let values = ["BIM", "A &amp; B", "cost group DIN 276 2018-12"];
+            assert!(
+                result
+                    .losses
+                    .iter()
+                    .map(|loss| loss.original.as_slice())
+                    .eq(values.map(str::as_bytes))
+            );
+            assert!(
+                result
+                    .losses
+                    .iter()
+                    .all(|loss| loss.path.ends_with("/Ctlg/CtlgType")
+                        && loss.reason.contains("miscellaneous"))
+            );
         }
         "forbidden" => assert!(!result.losses.is_empty(), "{context}"),
         "project" => {}
@@ -164,12 +192,33 @@ fn check_labels(labels: &Regex, raw: &[u8], back: &Conversion, context: &str) {
     assert!(actual.eq(expected), "{context}");
 }
 
+fn complete_text(pattern: &regex::Regex, data: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(data);
+    if !text.contains("<TextComplement") {
+        return data.to_vec();
+    }
+    pattern
+        .replace_all(&text, |m: &regex::Captures<'_>| {
+            let mut body = m[2].to_owned();
+            if !body.contains("<ComplCaption") {
+                body.insert_str(0, "<ComplCaption/>");
+            }
+            if !body.contains("<ComplTail") {
+                body.push_str("<ComplTail/>");
+            }
+            format!("{}{}{}", &m[1], body, &m[3])
+        })
+        .into_owned()
+        .into_bytes()
+}
+
 fn retained(
     raw: &[u8],
     projected: &[u8],
     result: &Conversion,
     context: &str,
     upgrade: Option<&Regex>,
+    complements: &regex::Regex,
 ) -> Vec<u8> {
     let mut source = Vec::with_capacity(raw.len());
     let mut expected = Vec::with_capacity(projected.len());
@@ -192,6 +241,10 @@ fn retained(
         assert_eq!(&projected[shifted..after], loss.original, "{context}");
         source.extend_from_slice(&raw[original..start]);
         expected.extend_from_slice(&projected[target..shifted]);
+        if loss.path.ends_with("/Ctlg/CtlgType") && !loss.original.starts_with(b"<") {
+            source.extend_from_slice(b"miscellaneous");
+            expected.extend_from_slice(b"miscellaneous");
+        }
         (original, target) = (end, after);
     }
     source.extend_from_slice(&raw[original..]);
@@ -204,6 +257,14 @@ fn retained(
         };
         expected = enrich(&expected);
         source = enrich(&source);
+    }
+    if result
+        .document
+        .profile()
+        .is_some_and(|p| p.version == "3.1" && p.phase != "84")
+    {
+        expected = complete_text(complements, &expected);
+        source = complete_text(complements, &source);
     }
     assert!(result.document.as_bytes() == expected, "{context}");
     source

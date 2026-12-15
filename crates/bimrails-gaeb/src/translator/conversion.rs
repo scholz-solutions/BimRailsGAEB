@@ -91,14 +91,19 @@ impl Document {
         let mut plan = Plan {
             doc: self,
             target,
-            additions: vec![],
+            edits: vec![],
+            insertions: vec![],
             losses: vec![],
             open: vec![],
         };
-        plan.project(root, source);
+        plan.project(root, source)?;
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
-        let mut edits = plan.additions;
+        let mut edits = plan.edits;
+        edits.extend(plan.insertions.iter().map(|(at, value)| Edit {
+            range: *at..*at,
+            value,
+        }));
         rewrite::namespaces(
             self,
             profile.namespace,
@@ -108,10 +113,6 @@ impl Document {
         )?;
         rewrite::scalar(self, member("Version")?, target.profile.version, &mut edits)?;
         rewrite::scalar(self, date, target.date, &mut edits)?;
-        edits.extend(plan.losses.iter().map(|l| Edit {
-            range: l.offset..l.offset + l.original.len(),
-            value: "",
-        }));
         Ok(Conversion {
             document: rewrite::write(self, edits)?,
             losses: plan.losses,
@@ -123,7 +124,8 @@ impl Document {
 struct Plan<'a> {
     doc: &'a Document,
     target: Edition,
-    additions: Vec<Edit<'static>>,
+    edits: Vec<Edit<'static>>,
+    insertions: Vec<(usize, String)>,
     losses: Vec<Loss>,
     open: Vec<Diagnostic>,
 }
@@ -143,6 +145,10 @@ fn path(node: Node<'_, '_>) -> String {
 
 impl Plan<'_> {
     fn omit(&mut self, path: String, range: Range<usize>) {
+        self.edits.push(Edit {
+            range: range.clone(),
+            value: "",
+        });
         self.losses.push(Loss {
             path,
             reason: format!(
@@ -178,14 +184,40 @@ impl Plan<'_> {
         }
     }
 
+    // 3.1 tgTextComplement outside X84 requires both wrappers, but tgMLText
+    // permits zero children. From 3.2 the wrappers are optional.
+    fn complement(&mut self, node: Node<'_, '_>, name: &str) {
+        let boundary = if name == "ComplCaption" {
+            node.first_element_child().map(|n| n.range().start)
+        } else {
+            node.last_element_child().map(|n| n.range().end)
+        };
+        if let Some(at) = boundary {
+            let prefix = node
+                .tag_name()
+                .namespace()
+                .and_then(|ns| node.lookup_prefix(ns));
+            let empty = prefix.map_or_else(|| format!("<{name}/>"), |p| format!("<{p}:{name}/>"));
+            self.insertions.push((at, empty));
+        }
+    }
+
     fn required(&mut self, node: Node<'_, '_>, from: Shape, to: Shape, retained: &[&str]) {
         for name in to.required() {
             let found = match name.strip_prefix('@') {
                 Some(attribute) => node.has_attribute(attribute),
                 None => name.split('|').any(|n| retained.contains(&n)),
             };
-            if !found
-                && name == "@Type"
+            if found {
+                continue;
+            }
+            if self.target.profile.version == "3.1"
+                && node.tag_name().name() == "TextComplement"
+                && retained.contains(&"ComplBody")
+                && matches!(name, "ComplCaption" | "ComplTail")
+            {
+                self.complement(node, name);
+            } else if name == "@Type"
                 && from.child(name).is_none()
                 && matches!(
                     node.tag_name().name().strip_prefix("LblUPComp"),
@@ -200,11 +232,11 @@ impl Plan<'_> {
                         .iter()
                         .position(|&b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'))
                         .unwrap_or_default();
-                self.additions.push(Edit {
+                self.edits.push(Edit {
                     range: start..start,
                     value: r#" Type="Unknown""#,
                 });
-            } else if !found {
+            } else {
                 self.open.push(self.doc.at(
                     node.range().start,
                     "gaeb.required",
@@ -251,7 +283,26 @@ impl Plan<'_> {
         (!target.incompatible(old, || scalar(child))).then_some(target)
     }
 
-    fn project(&mut self, root: Node<'_, '_>, source: Edition) {
+    // tgCtlgType: 3.3/3.4 accept user-defined types; 3.1/3.2 only
+    // enumerate fixed categories, including "miscellaneous".
+    fn catalogue_type(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
+        let start = self.edits.len();
+        rewrite::scalar(self.doc, node, "miscellaneous", &mut self.edits)?;
+        let changes = &self.edits[start..];
+        if let (Some(first), Some(last)) = (changes.first(), changes.last()) {
+            let range = first.range.start..last.range.end;
+            self.losses.push(Loss {
+                path: path(node),
+                reason: "tgCtlgType does not list this category, classified as miscellaneous"
+                    .into(),
+                offset: range.start,
+                original: self.doc.as_bytes()[range].to_vec(),
+            });
+        }
+        Ok(())
+    }
+
+    fn project(&mut self, root: Node<'_, '_>, source: Edition) -> Result<(), Diagnostic> {
         let namespace = source.profile.namespace;
         let mut pending = vec![(root, source.root, self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
@@ -278,11 +329,20 @@ impl Plan<'_> {
                 if let Some(new) = self.keep(node, child, old, to) {
                     pending.push((child, old, new));
                     retained.push(name);
+                } else if name == "CtlgType"
+                    && node.tag_name().name() == "Ctlg"
+                    && to.child(name).is_some()
+                    && matches!(self.target.profile.version, "3.1" | "3.2")
+                    && scalar(child).is_some_and(|s| !s.trim().is_empty())
+                {
+                    self.catalogue_type(child)?;
+                    retained.push(name);
                 } else {
                     self.omit(path(child), child.range());
                 }
             }
             self.required(node, from, to, &retained);
         }
+        Ok(())
     }
 }
