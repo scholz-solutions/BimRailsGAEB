@@ -38,7 +38,7 @@ impl AlternativeData {
         for row in &award.positions {
             if row.item.id.as_ref().is_some_and(|id| ids.contains(id)) {
                 selected.insert(row.item.offset);
-                selected.extend(row.complements.iter().map(|(_, at)| *at));
+                selected.extend(row.description.labels.iter().map(|(_, at)| *at));
             }
         }
         plan.open.retain(|i| selected.contains(&i.offset));
@@ -182,7 +182,7 @@ fn check_entry(
                     "identical position carries full item data",
                 ));
             }
-            check_position(source, reply, issues);
+            check_position(source, reply, false, issues);
         }
         _ => issues.push(Issue::new(
             entry.at,

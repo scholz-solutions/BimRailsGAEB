@@ -70,6 +70,7 @@ import purchase_calls
 import reb_editions
 import reconcile
 import relations
+import remark_answers
 import renumber
 import requirements
 import scaling
@@ -121,6 +122,7 @@ OPERATIONS = {
         time_bid,
         time_contract,
         preparation,
+        remark_answers,
         subnumbers,
         sustainability,
         alternatives,
@@ -478,6 +480,7 @@ def run(root):
     time_bid.run(root, rows, verdicts)
     time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
+    remark_answers.run(root, verdicts)
     subnumbers.run(root, verdicts)
     sustainability.run(root, verdicts)
     encoding.run(root, rows, verdicts)

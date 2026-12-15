@@ -122,7 +122,8 @@ def alternatives(files, out):
     for archive in ("34", "42"):
         source = files / archive / "Musterdatei_3.1_2008-001.X83"
         yield source, source.with_suffix(".X84"), source.with_suffix(".X86")
-    source = files / "42/Musterdatei_3.1_2008-001.X83"
+    # The BVBS 2008-001 offer omits GAEB's extra PerfNo 1003 bidder field.
+    source = out.parent / "bvbs-tender/3.1.X83"
     bid = files / "87/2008-001.X84"
     contract = files / "88/2008-001.X86"
     yield source, bid, contract

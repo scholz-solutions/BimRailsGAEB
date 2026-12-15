@@ -5,15 +5,7 @@ use super::{
 use crate::{Profile, rules::text::Observation};
 use std::collections::HashSet;
 
-// tgInteger is unbounded. "+01" and "1" identify the same addition.
-pub(super) fn label(raw: &str) -> (bool, &str) {
-    let token = raw.trim();
-    let digits = token
-        .strip_prefix(['+', '-'])
-        .unwrap_or(token)
-        .trim_start_matches('0');
-    (token.starts_with('-') && !digits.is_empty(), digits)
-}
+pub(super) use crate::rules::text::label;
 
 type Observations = Vec<(usize, Observation)>;
 

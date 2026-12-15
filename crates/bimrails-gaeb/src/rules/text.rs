@@ -1,5 +1,15 @@
 use super::{ALL, Rule, SINCE_32};
 
+// tgInteger is unbounded. "+01" and "1" identify the same addition.
+pub(crate) fn label(raw: &str) -> (bool, &str) {
+    let token = raw.trim();
+    let digits = token
+        .strip_prefix(['+', '-'])
+        .unwrap_or(token)
+        .trim_start_matches('0');
+    (token.starts_with('-') && !digits.is_empty(), digits)
+}
+
 #[derive(Debug)]
 pub(crate) enum Observation {
     Owner(bool),

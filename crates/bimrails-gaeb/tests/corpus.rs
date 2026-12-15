@@ -103,6 +103,8 @@ mod reb_editions;
 mod reconcile;
 #[path = "corpus/relations.rs"]
 mod relations;
+#[path = "corpus/remark_answers.rs"]
+mod remark_answers;
 #[path = "corpus/renumber.rs"]
 mod renumber;
 #[path = "corpus/section_bids.rs"]
@@ -284,6 +286,7 @@ operations!(
     relations,
     renumber,
     sequences,
+    remark_answers,
     subnumbers,
     sustainability,
     supplements,

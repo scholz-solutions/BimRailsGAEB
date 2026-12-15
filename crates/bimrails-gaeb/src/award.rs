@@ -3,6 +3,7 @@ pub(crate) mod acceptance;
 pub(crate) mod alternative;
 pub(crate) mod bid_amounts;
 pub(crate) mod call_off;
+pub(crate) mod complements;
 pub(crate) mod confirmation;
 pub(crate) mod contract;
 pub(crate) mod estimate;
@@ -47,6 +48,7 @@ pub(crate) struct Award {
     pub categories: Vec<Vec<String>>,
     pub comment_permission: Option<usize>,
     pub positions: Vec<Position>,
+    pub passages: Vec<complements::Passage>,
     pub amounts: Vec<Declared>,
     pub sections: Vec<bid_amounts::Section>,
     pub omitted: HashSet<String>,
@@ -100,7 +102,8 @@ impl Layout {
             layout
                 .keys
                 .push(if p.markup.is_some() { 0xfd } else { 0xfc });
-            if !p.complements.is_empty()
+            if !p.description.labels.is_empty()
+                || p.description.id.is_some()
                 || !p.indicators.is_empty()
                 || (request
                     && (p.item.facts.free_quantity || p.required_components.contains(&true)))
@@ -143,7 +146,7 @@ pub(crate) struct Position {
     pub unit_only: bool,
     pub comments: Vec<usize>,
     pub indicators: Vec<sustainability::Entry>,
-    pub complements: Vec<(String, usize)>,
+    pub description: complements::Description,
 }
 
 impl Position {
@@ -182,7 +185,7 @@ impl Issue {
     }
 }
 
-fn check_position(request: &Position, bid: &Position, errors: &mut Vec<Issue>) {
+fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Vec<Issue>) {
     if request.markup.is_some() != bid.markup.is_some() {
         errors.push(Issue::new(
             bid.item.offset,
@@ -222,29 +225,9 @@ fn check_position(request: &Position, bid: &Position, errors: &mut Vec<Issue>) {
         ));
     }
     sustainability::check(request, bid, errors);
-    if !request.complements.is_empty() || !bid.complements.is_empty() {
-        let mut expected: HashSet<_> = request.complements.iter().map(|(label, _)| label).collect();
-        for (label, offset) in &bid.complements {
-            if !expected.remove(label) {
-                errors.push(Issue::new(
-                    *offset,
-                    "bid.complement",
-                    &format!("unexpected bidder label {label}"),
-                    COMPLEMENTS,
-                ));
-            }
-        }
-        for (label, _) in &request.complements {
-            if expected.contains(label) {
-                errors.push(Issue::new(
-                    bid.item.offset,
-                    "bid.complement-missing",
-                    &format!("missing bidder label {label}"),
-                    COMPLEMENTS,
-                ));
-            }
-        }
-    }
+    request
+        .description
+        .check(&bid.description, bid.item.offset, x84, errors);
 }
 
 fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
@@ -436,9 +419,10 @@ pub(crate) fn check_bid(
 
 pub(crate) fn check_terms(request: &Award, bid: &Award) -> Vec<Issue> {
     let mut errors = check_header(request, bid, false);
+    complements::check(request, bid, &mut errors);
     if request.layout.keys == bid.layout.keys {
         for &i in request.layout.details.union(&bid.layout.details) {
-            check_position(&request.positions[i], &bid.positions[i], &mut errors);
+            check_position(&request.positions[i], &bid.positions[i], true, &mut errors);
         }
     } else {
         check_unmatched(request, bid, &mut errors);
@@ -473,7 +457,7 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
             ));
         }
         last = Some(index);
-        check_position(original, reply, errors);
+        check_position(original, reply, true, errors);
         if original.markup.is_none()
             && let Some(declared) = bid.amounts.get(i)
         {

@@ -69,9 +69,10 @@ impl Strategy {
                 "BoQ" => matches!(tag, "BoQInfo" | "BoQBody"),
                 "BoQInfo" => matches!(tag, "Name" | "BoQBkdn"),
                 "BoQBkdn" => true,
-                "BoQBody" => matches!(tag, "BoQCtgy" | "Itemlist"),
+                "BoQBody" => matches!(tag, "BoQCtgy" | "Itemlist" | "PerfDescr" | "Remark"),
                 "BoQCtgy" => tag == "BoQBody",
-                "Itemlist" => matches!(tag, "Item" | "MarkupItem"),
+                "Itemlist" => matches!(tag, "Item" | "MarkupItem" | "PerfDescr" | "Remark"),
+                "Remark" | "PerfDescr" => matches!(tag, "Description" | "PerfNo"),
                 _ => false,
             },
         }
@@ -97,14 +98,12 @@ pub(crate) fn tender(source: &str) -> Option<(&'static Transition, &'static Tran
 // GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84.
 fn contract_bid(parent: &str, tag: &str) -> bool {
     match parent {
-        "GAEB" | "PrjInfo" | "BoQ" => Strategy::Bid.retains(parent, tag),
+        "GAEB" | "PrjInfo" | "BoQ" | "BoQBody" | "Itemlist" | "Remark" | "PerfDescr" => {
+            Strategy::Bid.retains(parent, tag)
+        }
         "Award" => tag == "CTR" || Strategy::Bid.retains(parent, tag),
         "AwardInfo" => tag == "CashDiscount" || Strategy::Bid.retains(parent, tag),
         "BoQInfo" | "BoQCtgy" => tag == "Totals" || Strategy::Bid.retains(parent, tag),
-        "BoQBody" | "Itemlist" => {
-            matches!(tag, "Remark" | "PerfDescr") || Strategy::Bid.retains(parent, tag)
-        }
-        "Remark" | "PerfDescr" => matches!(tag, "Description" | "PerfNo"),
         "Item" | "SubDescr" => {
             matches!(
                 tag,

@@ -186,6 +186,14 @@ def references(root, rows):
     ava = root / "ava"
     for number in ("71", "52"):
         pairs.append((sources[number], ava / f"{number}-0.X84", []))
+    # GAEB 2008-001 requires MarkLbl 61 in PerfNo 1003. BVBS 87 returns only PerfNo.
+    pairs.append(
+        (
+            root / "files/42/Musterdatei_3.1_2008-001.X83",
+            root / "files/87/2008-001.X84",
+            ["bid.complement-missing"],
+        )
+    )
     write_pairs(root, pairs, sources)
 
 

@@ -44,7 +44,8 @@ pub struct BidData {
     pub sustainability: BTreeMap<(String, String), crate::Indicator>,
     /// Ordered plain-text comments per item ID, permitted by X83 `BidCommPerm`.
     pub comments: BTreeMap<String, Vec<String>>,
-    /// Plain bidder text keyed by (item ID, requested `MarkLbl`).
+    /// Bidder text by (item, `Remark` or `PerfDescr` ID, requested `MarkLbl`).
+    /// In X84, use the `Description` ID when its label recurs within a `PerfDescr`.
     pub complements: BTreeMap<(String, String), String>,
 }
 
@@ -70,6 +71,7 @@ pub(crate) struct Plan {
     pub comments: HashMap<usize, Vec<String>>,
     pub indicators: HashMap<usize, Vec<super::sustainability::Answer>>,
     pub lines: HashMap<usize, Line>,
+    pub descriptions: HashMap<usize, Vec<(String, String)>>,
     pub totals: HashMap<Vec<String>, sections::SectionTotal>,
     pub open: Vec<Issue>,
 }
@@ -160,7 +162,6 @@ fn terms(
 }
 
 struct Quote<'a> {
-    id: &'a str,
     position: &'a Position,
     input: ItemFacts,
     percentage: Option<&'a Decimal>,
@@ -261,17 +262,13 @@ impl Plan {
 
     fn complements(
         &mut self,
-        position: &Position,
-        id: &str,
-        pending: &mut BTreeMap<(String, String), String>,
+        description: &super::complements::Description,
+        answers: &HashMap<usize, &str>,
     ) -> Vec<(String, String)> {
         let mut texts = Vec::new();
-        for (label, at) in &position.complements {
-            if let Some(text) = pending
-                .remove(&(id.into(), label.clone()))
-                .filter(|v| !v.trim().is_empty())
-            {
-                texts.push((label.clone(), text));
+        for (label, at) in &description.labels {
+            if let Some(text) = answers.get(at).filter(|v| !v.trim().is_empty()) {
+                texts.push((label.clone(), (*text).to_owned()));
             } else {
                 self.open.push(Issue::new(
                     *at,
@@ -312,7 +309,7 @@ impl Plan {
 
     pub fn prepare(award: &Award, data: &BidData, profile: Profile) -> Result<Self, Issue> {
         let mut plan = Self::default();
-        let mut pending = data.complements.clone();
+        let answers = super::complements::answers(award, data, profile.phase == "84")?;
         let mut groups = HashMap::new();
         let mut ids = HashMap::new();
         let mut quotes = Vec::with_capacity(award.positions.len());
@@ -331,7 +328,6 @@ impl Plan {
                     )
                 })?;
             quotes.push(Quote {
-                id,
                 position,
                 input: terms(position, id, data, profile)?,
                 percentage: data.markups.get(id),
@@ -353,7 +349,7 @@ impl Plan {
                     super::BREAKDOWN,
                 ));
             }
-            let texts = plan.complements(position, quote.id, &mut pending);
+            let texts = plan.complements(&position.description, &answers);
             plan.line(quote, basis, list.as_ref(), texts, &mut prices);
         }
         for id in data
@@ -375,13 +371,13 @@ impl Plan {
                 ));
             }
         }
-        if let Some(((id, label), _)) = pending.first_key_value() {
-            return Err(Issue::new(
-                award.offset,
-                "phase.complement",
-                &format!("unexpected bidder text {id}/{label}"),
-                super::COMPLEMENTS,
-            ));
+        if profile.phase == "84" {
+            for part in &award.passages {
+                for description in &part.descriptions {
+                    let texts = plan.complements(description, &answers);
+                    plan.descriptions.insert(description.offset, texts);
+                }
+            }
         }
         plan.comments(award, data, &ids)?;
         plan.indicators =

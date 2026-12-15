@@ -657,7 +657,9 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let name = node.tag_name().name();
-        if self.skipped.contains(&node) {
+        if self.skipped.contains(&node)
+            || (matches!(self.route.strategy, Strategy::Bid) && self.bid_text(node))
+        {
             return Ok(());
         }
         if let Some(tag) = self.family_tag(name) {

@@ -107,6 +107,23 @@ impl<'a> Writer<'a> {
         self.xml.push_str("</Address></CTR>");
     }
 
+    pub(super) fn bid_text(&mut self, node: Node<'_, '_>) -> bool {
+        let Some(bid) = &self.bid else { return false };
+        match node.tag_name().name() {
+            "Remark" | "PerfDescr" => !node
+                .children()
+                .any(|n| bid.plan.descriptions.contains_key(&n.range().start)),
+            "Description" => {
+                if let Some(texts) = bid.plan.descriptions.get(&node.range().start) {
+                    self.xml
+                        .push_str(&description(texts, node.attribute("ID"), false, false));
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn bid_line(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let line = self
             .bid
@@ -144,8 +161,10 @@ impl<'a> Writer<'a> {
         {
             super::field(&mut self.xml, "IT", &amount.to_plain_string());
         }
-        if !line.texts.is_empty() {
-            self.xml.push_str(&description(&line.texts, false, false));
+        let id = super::member(node, "Description").and_then(|d| d.attribute("ID"));
+        if !line.texts.is_empty() || id.is_some() {
+            self.xml
+                .push_str(&description(&line.texts, id, false, false));
         }
         if let Some(bid) = &self.bid {
             if let Some(entries) = bid.plan.comments.get(&node.range().start) {
@@ -204,8 +223,17 @@ pub(super) fn comments(entries: &[String]) -> String {
     xml
 }
 
-pub(super) fn description(texts: &[(String, String)], marked: bool, legacy: bool) -> String {
-    let mut body = String::from("<Description><CompleteText>");
+pub(super) fn description(
+    texts: &[(String, String)],
+    id: Option<&str>,
+    marked: bool,
+    legacy: bool,
+) -> String {
+    let mut body = String::from("<Description");
+    if let Some(id) = id {
+        let _ = write!(body, r#" ID="{}""#, escape(id));
+    }
+    body.push_str("><CompleteText>");
     if marked {
         body.push_str("<ComplTSB>Yes</ComplTSB>");
     }
@@ -217,7 +245,7 @@ pub(super) fn description(texts: &[(String, String)], marked: bool, legacy: bool
             body,
             r#"<TextComplement MarkLbl="{}" Kind="Bidder">{caption}<ComplBody><span>{}</span></ComplBody>{tail}</TextComplement>"#,
             escape(label),
-            escape(value)
+            escape(value).replace('\r', "&#13;")
         );
     }
     body.push_str("</DetailTxt></CompleteText></Description>");

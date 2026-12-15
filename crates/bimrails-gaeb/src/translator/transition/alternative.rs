@@ -232,6 +232,7 @@ impl<'a> Writer<'a> {
                 } else if !line.texts.is_empty() {
                     let body = super::bid::description(
                         &line.texts,
+                        None,
                         true,
                         self.target.profile.version == "3.1",
                     );

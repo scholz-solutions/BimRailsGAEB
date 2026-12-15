@@ -4,7 +4,11 @@ pub(super) mod confirmation;
 use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
-    award::{self, Award, Layout, Markup, Position, time::Kind},
+    award::{
+        self, Award, Layout, Markup, Position,
+        complements::{Anchor, Description, Passage},
+        time::Kind,
+    },
     rules::numbering::{CategoryNumbers, Level, Mask, Part, Sequence},
 };
 use std::collections::HashSet;
@@ -252,19 +256,74 @@ fn projected_position(node: Node<'_, '_>, profile: crate::Profile) -> Result<Pos
     Ok(item)
 }
 
+fn description(node: Node<'_, '_>, ns: &str) -> Description {
+    let labels = node
+        .descendants()
+        .filter(|n| n.has_tag_name((ns, "TextComplement")) && n.attribute("Kind") == Some("Bidder"))
+        .filter_map(|n| Some((n.attribute("MarkLbl")?.to_owned(), n.range().start)))
+        .collect();
+    Description {
+        id: node.attribute("ID").map(str::to_owned),
+        offset: node.range().start,
+        labels,
+    }
+}
+
+// GAEB 3.1 §2.7.4 and 3.2–3.4 §§4.4.3, 4.4.5: PerfNo identifies a
+// performance across the bill. A remark precedes its scope without an OZ.
+fn passage(
+    node: Node<'_, '_>,
+    profile: crate::Profile,
+    items: usize,
+    groups: usize,
+) -> Result<Option<Passage>, Diagnostic> {
+    let ns = profile.namespace;
+    let descriptions: Vec<_> = node
+        .children()
+        .filter(|n| n.has_tag_name((ns, "Description")))
+        .map(|n| description(n, ns))
+        .filter(|d| profile.phase == "84" || d.id.is_some() || !d.labels.is_empty())
+        .collect();
+    if profile.phase == "83" && descriptions.is_empty() {
+        return Ok(None);
+    }
+    let remark = node.has_tag_name((ns, "Remark"));
+    let anchor = if remark {
+        let itemlist = node
+            .parent_element()
+            .is_some_and(|p| p.has_tag_name((ns, "Itemlist")));
+        Anchor::Remark {
+            categories: categories(node, ns)?,
+            itemlist,
+            before: if itemlist { items } else { groups },
+        }
+    } else {
+        let number = required(node, "PerfNo")?;
+        Anchor::Performance(
+            scalar(number)
+                .and_then(|v| v.trim().parse().ok())
+                .ok_or_else(|| error(number, "gaeb.number", "invalid tgPerfNo"))?,
+        )
+    };
+    Ok(Some(Passage {
+        id: node.attribute("ID").map_or_default(token).into(),
+        offset: node.range().start,
+        anchor,
+        descriptions,
+        // DA84 (2009-12) drops Remark. X84 schemas and GAEB 2008-001 also allow its answer.
+        optional: remark && profile.version == "3.1",
+    }))
+}
+
 fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     let number = position_number(node, ns)?;
-    let mut complements = vec![];
+    let mut details = child(node, "Description").map_or_default(|d| description(d, ns));
     let mut comments = vec![];
-    for element in node.descendants() {
-        if element.has_tag_name((ns, "TextComplement"))
-            && element.attribute("Kind") == Some("Bidder")
-        {
-            if let Some(label) = element.attribute("MarkLbl") {
-                complements.push((label.to_owned(), element.range().start));
-            }
-        } else if element.has_tag_name((ns, "BidComm")) {
+    for element in node.children() {
+        if element.has_tag_name((ns, "BidComm")) {
             comments.push(element.range().start);
+        } else if element.has_tag_name((ns, "SubDescr")) {
+            details.labels.extend(description(element, ns).labels);
         }
     }
     Ok(Position {
@@ -291,7 +350,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
                 .ancestors()
                 .any(|a| a.has_tag_name((ns, "BoQCtgy")) && alternative(a, "ALNBSerNo")),
         comments,
-        complements,
+        description: details,
     })
 }
 
@@ -372,6 +431,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     let bill = required(award, "BoQ")?;
     let info = required(bill, "BoQInfo")?;
     let mut paths = Vec::new();
+    let mut passages = Vec::new();
     let mut nodes = Vec::new();
     let mut sections = vec![totals::bid_section(bill, 0, None, None)];
     let mut levels = vec![0usize];
@@ -394,6 +454,14 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
                 .is_some_and(|n| n.has_tag_name((ns, "Itemlist")))
         {
             nodes.push(node);
+        } else if matches!(phase, "83" | "84")
+            && (node.has_tag_name((ns, "Remark")) || node.has_tag_name((ns, "PerfDescr")))
+            && node
+                .parent_element()
+                .is_some_and(|p| matches!(p.tag_name().name(), "BoQBody" | "Itemlist"))
+            && let Some(part) = passage(node, profile, nodes.len(), paths.len())?
+        {
+            passages.push(part);
         }
     }
     let mut positions = nodes
@@ -420,6 +488,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         bill: scalar(required(info, "Name")?).unwrap_or_default(),
         breakdown: breakdown(info, ns),
         categories: paths,
+        passages,
         layout: Layout::from_positions(&positions, profile),
         positions,
         omitted: HashSet::new(),
