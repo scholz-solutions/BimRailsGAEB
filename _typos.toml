@@ -15,6 +15,7 @@ COfromCO = "COfromCO"
 COfromOffer = "COfromOffer"
 CreateCOfromOffer = "CreateCOfromOffer"
 CustumerArtNo = "CustumerArtNo"
+Certific = "Certific"
 
 [type.bvbs-print]
 extend-glob = ["measurement_print.py"]

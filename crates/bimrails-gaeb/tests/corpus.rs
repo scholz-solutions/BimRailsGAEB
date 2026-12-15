@@ -9,6 +9,8 @@ mod award_pairs;
 mod awards;
 #[path = "corpus/bid_comments.rs"]
 mod bid_comments;
+#[path = "corpus/bid_discounts.rs"]
+mod bid_discounts;
 #[path = "corpus/bid_headers.rs"]
 mod bid_headers;
 #[path = "corpus/bids.rs"]
@@ -201,6 +203,7 @@ operations!(
     award_pairs,
     awards,
     bid_comments,
+    bid_discounts,
     bid_headers,
     bids,
     billing,

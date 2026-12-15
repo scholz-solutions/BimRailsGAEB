@@ -21,6 +21,48 @@ fn import(source: &Document, table: &str) -> Result<EstimateData, Box<dyn Error>
     Ok(data)
 }
 
+fn header(result: &Document, issue: &IssueData<'_>) -> Result<(), Box<dyn Error>> {
+    let profile = result.profile().ok_or("missing profile")?;
+    let tree = roxmltree::Document::parse(str::from_utf8(result.as_bytes())?)?;
+    let info = tree
+        .root_element()
+        .children()
+        .find(|n| n.has_tag_name((profile.namespace, "GAEBInfo")))
+        .ok_or("missing GAEBInfo")?;
+    let fields = [
+        ("Version", "3.3"),
+        ("VersDate", "2021-05"),
+        ("Date", issue.date),
+        ("ProgSystem", issue.program),
+    ];
+    if profile.phase == "81" {
+        assert_eq!(
+            info.children().filter(roxmltree::Node::is_element).count(),
+            fields.len()
+        );
+    }
+    for (tag, value) in fields {
+        let field = info
+            .children()
+            .find(|n| n.has_tag_name((profile.namespace, tag)));
+        assert_eq!(field.and_then(|n| n.text()), Some(value));
+    }
+    Ok(())
+}
+
+fn issuers(out: &Path, schema: &Schema, issue: &IssueData<'_>) -> Result<(), Box<dyn Error>> {
+    for index in 0..3 {
+        let data = fs::read(out.join(format!("issuer-{index}.X81")))?;
+        let doc = Document::read(&data);
+        assert_eq!(schema.validate(&doc), []);
+        let next = doc.reissue(schema, issue.date, issue.program)?;
+        assert_eq!(schema.validate(&next), []);
+        header(&next, issue)?;
+        assert!(doc.as_bytes() == data);
+    }
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("bvbs-text");
     let issue = IssueData {
@@ -29,15 +71,17 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         boq_id: None,
     };
     let cases = fs::read_to_string(out.join("probe.tsv"))?;
-    let source = cases
-        .lines()
-        .next()
-        .and_then(|row| row.split('\t').nth(4))
-        .ok_or("missing BVBS source")?;
+    let first = cases.lines().next().ok_or("missing BVBS source")?;
+    let [xsd, _, "3.3", "81", source, _] = first.split('\t').collect::<Vec<_>>()[..] else {
+        return Err("invalid BVBS X81 case".into());
+    };
     let raw = fs::read(source)?;
     let doc = Document::read(&raw);
     let data = import(&doc, &fs::read_to_string(out.join("inputs.tsv"))?)?;
-    let estimate = doc.prepare_estimate(&issue, &data)?;
+    let schema = Schema::compile(xsd)?;
+    let issued = doc.reissue(&schema, issue.date, issue.program)?;
+    issuers(&out, &schema, &issue)?;
+    let estimate = issued.prepare_estimate(&issue, &data)?;
     let invitation = estimate.document.derive(
         "83",
         &IssueData {
@@ -48,7 +92,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     assert_eq!(estimate.open, []);
     assert_eq!(invitation.open, []);
     assert!(doc.as_bytes() == raw);
-    let docs = [doc, estimate.document, invitation.document];
+    let docs = [issued, estimate.document, invitation.document];
     assert_eq!(cases.lines().count(), docs.len());
     for (row, result) in cases.lines().zip(docs) {
         let parts: Vec<_> = row.split('\t').collect();
@@ -57,6 +101,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         };
         let profile = result.profile().ok_or("missing profile")?;
         assert_eq!((profile.version, profile.phase), ("3.3", phase));
+        header(&result, &issue)?;
         assert_eq!(result.diagnostics(), []);
         assert_eq!(result.check_rules()?, []);
         assert_eq!(Schema::compile(xsd)?.validate(&result), []);

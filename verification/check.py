@@ -15,6 +15,7 @@ import alternatives
 import award_pairs
 import awards
 import bid_comments
+import bid_discounts
 import bid_headers
 import bids
 import billing
@@ -81,6 +82,7 @@ OPERATIONS = {
     module.__name__: module
     for module in (
         bid_comments,
+        bid_discounts,
         bid_headers,
         bids,
         orders,
@@ -462,6 +464,7 @@ def run(root):
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     bid_comments.run(root, verdicts)
+    bid_discounts.run(root, verdicts)
     bid_headers.run(root, verdicts)
     measurements.run(root, rows, verdicts)
     embedded.run(root, verdicts)

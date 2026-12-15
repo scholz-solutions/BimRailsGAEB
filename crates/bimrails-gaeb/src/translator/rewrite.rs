@@ -1,7 +1,53 @@
-use super::{Diagnostic, Document};
+use super::{Diagnostic, Document, edits::append::at_end};
+use quick_xml::escape::escape;
 use quick_xml::{Reader, XmlVersion, events::Event};
 use roxmltree::Node;
 use std::ops::Range;
+
+pub(super) type Changes = Vec<(Range<usize>, String)>;
+
+pub(super) fn apply(doc: &Document, changes: &Changes) -> Result<Document, Diagnostic> {
+    let edits = changes.iter().map(|(range, value)| Edit {
+        range: range.clone(),
+        value,
+    });
+    write(doc, edits.collect())
+}
+
+pub(super) fn replace(
+    doc: &Document,
+    node: Node<'_, '_>,
+    value: &str,
+    changes: &mut Changes,
+) -> Result<(), Diagnostic> {
+    if super::scalar(node).as_deref() == Some(value) {
+        return Ok(());
+    }
+    let mut clear = Vec::new();
+    scalar(doc, node, "", &mut clear)?;
+    let mut spans = clear.into_iter();
+    if let Some(first) = spans.next() {
+        // rewrite::scalar reports only the contents of a CDATA section.
+        let text = if doc.xml_bytes()[..first.range.start].ends_with(b"<![CDATA[") {
+            value.replace("]]>", "]]]]><![CDATA[>")
+        } else {
+            escape(value).into_owned()
+        };
+        changes.push((first.range, text));
+        changes.extend(spans.map(|e| (e.range, String::new())));
+    } else {
+        changes.push(at_end(node, escape(value).into_owned())?);
+    }
+    Ok(())
+}
+
+pub(super) fn whitespace<'a>(node: Node<'a, 'a>) -> &'a str {
+    node.prev_sibling()
+        .filter(Node::is_text)
+        .map(|n| &n.document().input_text()[n.range()])
+        .filter(|s| s.bytes().all(|b| b.is_ascii_whitespace()))
+        .unwrap_or_default()
+}
 
 pub(super) struct Edit<'a> {
     pub range: Range<usize>,

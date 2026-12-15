@@ -297,6 +297,7 @@ class Document:
         vat: Decimal | None = None,
         sustainability: dict[tuple[str, str], Indicator] | None = None,
         comments: dict[str, list[str]] | None = None,
+        discounts: dict[str, Decimal] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -315,6 +316,7 @@ class Document:
         vat: Decimal | None = None,
         sustainability: dict[tuple[str, str], Indicator] | None = None,
         comments: dict[str, list[str]] | None = None,
+        discounts: dict[str, Decimal] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,
@@ -374,6 +376,7 @@ class Document:
         self, date: str, program: str, *, method: str | None = None
     ) -> Derivation: ...
     def check_measurements(self, reply: Document) -> list[Diagnostic]: ...
+    def reissue(self, schema: Schema, date: str, program: str) -> Document: ...
     def add_takeoffs(
         self, schema: Schema, date: str, program: str, rows: dict[str, list[str]]
     ) -> Document: ...

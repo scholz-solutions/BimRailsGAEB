@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+from lxml import etree as ET
 from renumber import oz
 from tender import DATE, KEY, name, xml
 from tree_edits import fragments
@@ -94,7 +95,21 @@ def inputs(source, reference):
     return rates
 
 
-def exports(source, rates):
+def reissued(raw, doc, program):
+    expected = xml(raw)
+    info = expected.find("{*}GAEBInfo")
+    info.find("{*}Date").text = DATE
+    info.find("{*}ProgSystem").text = program
+    for field in list(info):
+        if name(field) not in {"Version", "VersDate", "Date", "ProgSystem"}:
+            info.remove(field)
+    actual = xml(doc.to_bytes())
+    assert ET.tostring(actual.getroottree(), method="c14n") == ET.tostring(
+        expected.getroottree(), method="c14n"
+    )
+
+
+def exports(source, rates, schema):
     raw = source.read_bytes()
     doc = gaeb.Document(raw)
     editor = doc.editor()
@@ -103,11 +118,46 @@ def exports(source, rates):
     for key, part in parts.items():
         assert editor.element(key).to_bytes() == part
     program = f"bimrails-gaeb {gaeb.version()}"
-    estimate = doc.prepare_estimate(DATE, program, prices=rates)
+    issued = doc.reissue(schema, DATE, program)
+    reissued(raw, issued, program)
+    estimate = issued.prepare_estimate(DATE, program, prices=rates)
     invitation = estimate.document.derive("83", DATE, program, boq_id=KEY)
     assert not estimate.open and not invitation.open
     assert doc.to_bytes() == raw
-    return doc, estimate.document, invitation.document
+    return issued, estimate.document, invitation.document
+
+
+def issuer_cases(root, source, schema, verdicts):
+    # X81 tgGAEBInfo allows optional converter metadata, including a certificate.
+    out = root / "bvbs-text"
+    raw = source.read_bytes()
+    start, end = raw.index(b"<ProgSystem>"), raw.index(b"</GAEBInfo>")
+    extra = b"<Certific>Available</Certific>"
+    variants = [
+        raw[:end] + extra + raw[end:],
+        raw[:start] + raw[end:],
+        raw[:start] + b"<ProgSystem><![CDATA[old]]></ProgSystem>" + raw[end:],
+    ]
+    table = out / "issuer.tsv"
+    with table.open("w", encoding="utf-8") as file:
+        for i, data in enumerate(variants):
+            path = out / f"issuer-{i}.X81"
+            path.write_bytes(data)
+            print(schema, path, "3.3", "81", "Award", "valid", sep="\t", file=file)
+    assert verdicts(root, table) == ["valid"] * len(variants)
+
+
+def check_issuers(root, schema, expected):
+    for i in range(3):
+        data = (root / f"bvbs-text/issuer-{i}.X81").read_bytes()
+        doc = gaeb.Document(data)
+        assert not schema.validate(doc)
+        result = doc.reissue(schema, DATE, f"bimrails-gaeb {gaeb.version()}")
+        assert not schema.validate(result)
+        assert ET.tostring(xml(result.to_bytes()), method="c14n") == ET.tostring(
+            xml(expected.to_bytes()), method="c14n"
+        )
+        assert doc.to_bytes() == data
 
 
 def run(root, rows, verdicts):
@@ -118,6 +168,7 @@ def run(root, rows, verdicts):
     schemas = {
         h: x for x, _, v, h, _, kind, _ in rows if v == "3.3" and kind == "valid"
     }
+    issuer_cases(root, source, schemas["81"], verdicts)
     rates = inputs(source, reference)
     raw = source.read_bytes()
     with (out / "inputs.tsv").open("w", encoding="utf-8") as stream:
@@ -127,7 +178,8 @@ def run(root, rows, verdicts):
             print(*row, sep="\t", file=stream)
     manifest = out / "probe.tsv"
     with manifest.open("w", encoding="utf-8") as probe:
-        for phase, doc in zip(("81", "82", "83"), exports(source, rates), strict=True):
+        docs = exports(source, rates, gaeb.Schema(schemas["81"]))
+        for phase, doc in zip(("81", "82", "83"), docs, strict=True):
             path = out / f"BVBS.X{phase}"
             path.write_bytes(doc.to_bytes())
             row = schemas[phase], path, "3.3", phase, source, reference
@@ -141,7 +193,9 @@ def check(root):
     rows = [line.split("\t") for line in lines]
     source, reference = map(Path, rows[0][4:])
     original = xml(source.read_bytes())
-    docs = exports(source, inputs(source, reference))
+    schema = gaeb.Schema(Path(rows[0][0]))
+    docs = exports(source, inputs(source, reference), schema)
+    check_issuers(root, schema, docs[0])
     for (xsd, path, version, phase, *_), doc in zip(rows, docs, strict=True):
         assert (doc.version, doc.phase) == (version, phase)
         assert not doc.diagnostics and not doc.check_rules()
@@ -152,10 +206,9 @@ def check(root):
         assert content(result) == content(original)
         if phase == "82":
             assert prices(result) == prices(xml(reference.read_bytes()))
-        if phase != "81":
-            info = result.find("{*}GAEBInfo")
-            assert info.findtext("{*}Version") == "3.3"
-            assert info.findtext("{*}VersDate") == "2021-05"
-            assert info.findtext("{*}Date") == DATE
-            assert info.findtext("{*}ProgSystem") == f"bimrails-gaeb {gaeb.version()}"
+        info = result.find("{*}GAEBInfo")
+        assert info.findtext("{*}Version") == "3.3"
+        assert info.findtext("{*}VersDate") == "2021-05"
+        assert info.findtext("{*}Date") == DATE
+        assert info.findtext("{*}ProgSystem") == f"bimrails-gaeb {gaeb.version()}"
     print(source.name, "via Document and Document::read, X81/X82/X83 checked")

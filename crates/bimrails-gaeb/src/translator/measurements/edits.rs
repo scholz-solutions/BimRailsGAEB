@@ -5,95 +5,14 @@ use crate::{
         Node,
         award::child,
         edits::append::{at_end, wrap},
-        error, items, parse,
-        rewrite::{self, Edit},
-        scalar,
-        transition::calendar,
+        error,
+        issue::header,
+        items, parse,
+        rewrite::{Changes, apply, replace, whitespace},
     },
 };
 use quick_xml::escape::escape;
-use std::{collections::BTreeMap, ops::Range};
-
-type Changes = Vec<(Range<usize>, String)>;
-
-fn apply(doc: &Document, changes: &Changes) -> Result<Document, Diagnostic> {
-    let edits = changes.iter().map(|(range, value)| Edit {
-        range: range.clone(),
-        value,
-    });
-    rewrite::write(doc, edits.collect())
-}
-
-fn replace(
-    doc: &Document,
-    node: Node<'_, '_>,
-    value: &str,
-    changes: &mut Changes,
-) -> Result<(), Diagnostic> {
-    if scalar(node).as_deref() == Some(value) {
-        return Ok(());
-    }
-    let mut clear = Vec::new();
-    rewrite::scalar(doc, node, "", &mut clear)?;
-    let mut spans = clear.into_iter();
-    if let Some(first) = spans.next() {
-        // rewrite::scalar reports only the contents of a CDATA section.
-        let text = if doc.xml_bytes()[..first.range.start].ends_with(b"<![CDATA[") {
-            value.replace("]]>", "]]]]><![CDATA[>")
-        } else {
-            escape(value).into_owned()
-        };
-        changes.push((first.range, text));
-        changes.extend(spans.map(|e| (e.range, String::new())));
-    } else {
-        changes.push(at_end(node, escape(value).into_owned())?);
-    }
-    Ok(())
-}
-
-fn whitespace<'a>(node: Node<'a, 'a>) -> &'a str {
-    node.prev_sibling()
-        .filter(Node::is_text)
-        .map(|n| &n.document().input_text()[n.range()])
-        .filter(|s| s.bytes().all(|b| b.is_ascii_whitespace()))
-        .unwrap_or_default()
-}
-
-// GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2; tgGAEBInfo(QD).
-fn header(
-    doc: &Document,
-    root: Node<'_, '_>,
-    data: &IssueData<'_>,
-    changes: &mut Changes,
-) -> Result<(), Diagnostic> {
-    let info =
-        child(root, "GAEBInfo").ok_or_else(|| error(root, "gaeb.missing", "missing GAEBInfo"))?;
-    let issued =
-        child(info, "Date").ok_or_else(|| error(info, "gaeb.missing", "missing GAEBInfo/Date"))?;
-    if !calendar(data.date) {
-        return Err(error(issued, "phase.date", "invalid creation date"));
-    }
-    replace(doc, issued, data.date, changes)?;
-    if data.program.chars().count() > 60 {
-        return Err(error(
-            info,
-            "phase.program",
-            "ProgSystem exceeds 60 characters",
-        ));
-    }
-    if data.program.is_empty() {
-        return Ok(());
-    }
-    if let Some(program) = child(info, "ProgSystem") {
-        replace(doc, program, data.program, changes)?;
-    } else {
-        let after = child(info, "Time").unwrap_or(issued);
-        let at = after.range().end;
-        let field = wrap(info, "ProgSystem", &escape(data.program));
-        changes.push((at..at, format!("{}{field}", whitespace(after))));
-    }
-    Ok(())
-}
+use std::collections::BTreeMap;
 
 // GAEB 3.4 §7.2.2 and REB-VB 23.003 (2009) §2.2.5 count characters, not UTF-8 bytes.
 fn key(node: Node<'_, '_>, row: &str) -> Result<String, Diagnostic> {

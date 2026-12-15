@@ -129,7 +129,7 @@ fn entry(node: Node<'_, '_>) -> Entry {
         status: text(node, "AlterBidStatus").unwrap_or_else(|| "Identical".into()),
         at: member(node, "AlterBidStatus").unwrap_or(node).range().start,
         description,
-        priced: ["UP", "IT", "Markup", "ITMarkup"]
+        priced: ["UP", "IT", "Markup", "ITMarkup", "DiscountPcnt"]
             .iter()
             .any(|k| member(node, k).is_some()),
     }
@@ -187,6 +187,7 @@ impl<'a> Writer<'a> {
             ));
         }
         let model = project(root, self.source.identified()?)?;
+        self.validate_discounts(&model, &data.bid)?;
         let allowed = member(root, "PrjInfo")
             .and_then(|n| text(n, "AlterBidPerm"))
             .as_deref()
@@ -288,6 +289,11 @@ impl<'a> Writer<'a> {
             offer.markup_percent.as_ref().map(crate::Decimal::lexical),
         );
         self.amount(node, node, "ITMarkup", line.base.as_ref());
+        self.replace(
+            node,
+            "DiscountPcnt",
+            line.discount.as_ref().map(crate::Decimal::lexical),
+        );
         if !line.unit_only {
             self.amount(node, node, "IT", offer.contribution.as_ref());
         }

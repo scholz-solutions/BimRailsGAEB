@@ -31,6 +31,8 @@ pub struct BidData {
     pub quantities: BTreeMap<String, Decimal>,
     /// Surcharge percentages for markup items.
     pub markups: BTreeMap<String, Decimal>,
+    /// Signed percentage discounts on items and surcharges. A negative rate adds to the amount.
+    pub discounts: BTreeMap<String, Decimal>,
     /// GAEB 3.4 §11.1.2, keyed by (item ID, indicator key).
     pub sustainability: BTreeMap<(String, String), crate::Indicator>,
     /// Ordered plain-text comments per item ID, permitted by X83 `BidCommPerm`.
@@ -43,6 +45,7 @@ pub(crate) struct Line {
     pub offer: Offer,
     pub components: Vec<Option<Decimal>>,
     pub base: Option<BigDecimal>,
+    pub discount: Option<Decimal>,
     pub free: bool,
     pub unit_only: bool,
     pub texts: Vec<(String, String)>,
@@ -74,6 +77,15 @@ fn terms(
 ) -> Result<ItemFacts, Issue> {
     let unit_price = data.prices.get(id).cloned();
     let quantity = data.quantities.get(id).cloned();
+    let discount = data.discounts.get(id).cloned();
+    if discount.is_some() && position.markup.is_none() && unit_price.is_none() {
+        return Err(Issue::new(
+            position.item.offset,
+            "phase.input",
+            "DiscountPcnt requires UP in the same item price sequence",
+            "GAEB 3.1–3.4 X84/X85 tgItem",
+        ));
+    }
     let components = data.components.get(id).cloned().unwrap_or_default();
     let bad_kind = position.markup.is_some() && (unit_price.is_some() || !components.is_empty())
         || position.markup.is_none() && data.markups.contains_key(id);
@@ -89,6 +101,7 @@ fn terms(
         unit_price,
         components,
         quantity,
+        discount,
         ..ItemFacts::default()
     };
     if input.components.len() > 6 {
@@ -206,6 +219,7 @@ impl Plan {
             Line {
                 offer,
                 base,
+                discount: input.discount.clone(),
                 free,
                 unit_only: position.unit_only,
                 components: input.components.clone(),
@@ -315,6 +329,7 @@ impl Plan {
             .chain(data.components.keys())
             .chain(data.quantities.keys())
             .chain(data.markups.keys())
+            .chain(data.discounts.keys())
             .chain(data.sustainability.keys().map(|(id, _)| id))
         {
             if !ids.contains_key(id.as_str()) {

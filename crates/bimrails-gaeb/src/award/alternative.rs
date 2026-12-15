@@ -28,6 +28,7 @@ impl AlternativeData {
             .keys()
             .chain(self.bid.prices.keys())
             .chain(self.bid.markups.keys())
+            .chain(self.bid.discounts.keys())
             .chain(self.bid.components.keys())
             .chain(self.bid.comments.keys())
             .chain(self.bid.quantities.keys())

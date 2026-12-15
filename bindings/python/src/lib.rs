@@ -116,6 +116,7 @@ fn bid_data(
     vat: Option<&Bound<'_, PyAny>>,
     sustainability: Option<&Bound<'_, PyDict>>,
     comments: Option<&Bound<'_, PyDict>>,
+    discounts: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<gaeb::BidData> {
     let decimal = py.import("decimal")?.getattr("Decimal")?;
     Ok(gaeb::BidData {
@@ -130,6 +131,7 @@ fn bid_data(
         components: pricing::components(&decimal, components)?,
         sustainability: pricing::indicators(sustainability)?,
         comments: pricing::comments(comments)?,
+        discounts: pricing::amounts(&decimal, discounts)?,
         vat: vat
             .map(|rate| pricing::from_decimal(&decimal, rate))
             .transpose()?,
@@ -202,7 +204,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None))]
+    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None))]
     fn prepare_bid(
         &self,
         py: Python<'_>,
@@ -217,6 +219,7 @@ impl Document {
         vat: Option<&Bound<'_, PyAny>>,
         sustainability: Option<&Bound<'_, PyDict>>,
         comments: Option<&Bound<'_, PyDict>>,
+        discounts: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -229,6 +232,7 @@ impl Document {
             vat,
             sustainability,
             comments,
+            discounts,
         )?;
         let issue = gaeb::IssueData {
             date,
@@ -242,7 +246,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None))]
+    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None))]
     fn prepare_alternative(
         &self,
         py: Python<'_>,
@@ -260,6 +264,7 @@ impl Document {
         vat: Option<&Bound<'_, PyAny>>,
         sustainability: Option<&Bound<'_, PyDict>>,
         comments: Option<&Bound<'_, PyDict>>,
+        discounts: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -272,6 +277,7 @@ impl Document {
             vat,
             sustainability,
             comments,
+            discounts,
         )?;
         let offer = gaeb::AlternativeData {
             bid,
@@ -586,6 +592,16 @@ impl Document {
                 .map(|v| v.iter().map(Into::into).collect())
         })
         .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    fn reissue(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        date: &str,
+        program: &str,
+    ) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.reissue(s, date, program))
     }
 
     fn add_takeoffs(

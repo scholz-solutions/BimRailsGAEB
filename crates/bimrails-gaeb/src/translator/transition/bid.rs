@@ -1,7 +1,7 @@
 use super::{Node, Writer};
 use crate::{
     BidData, Bidder, Diagnostic,
-    award::{Issue, preparation::Plan},
+    award::{Award, Issue, preparation::Plan},
     translator::{award::categories, error},
 };
 use quick_xml::escape::escape;
@@ -13,6 +13,32 @@ pub(super) struct Response<'a> {
 }
 
 impl<'a> Writer<'a> {
+    // X84/X85 tgItem and tgMarkupItem share the same DiscountPcnt facets.
+    pub(super) fn validate_discounts(
+        &self,
+        award: &Award,
+        data: &BidData,
+    ) -> Result<(), Diagnostic> {
+        let (digits, scale) = if self.target.profile.version == "3.1" {
+            (5, 2)
+        } else {
+            (9, 6)
+        };
+        if let Some((id, _)) = data.discounts.iter().find(|(_, d)| !d.fits(digits, scale))
+            && let Some(row) = award
+                .positions
+                .iter()
+                .find(|p| p.item.id.as_ref() == Some(id))
+        {
+            return Err(self.source.at(
+                row.item.offset,
+                "phase.discount",
+                format!("DiscountPcnt outside GAEB tgDecimal_{digits}_{scale}"),
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn prepare(&mut self, data: &'a BidData) -> Result<(), Diagnostic> {
         let request = self.source.bid_model("83")?;
         if self
@@ -26,6 +52,7 @@ impl<'a> Writer<'a> {
                 "the bidder cannot change BoQID (GAEB 3.2–3.4 §4.6.1)".into(),
             ));
         }
+        self.validate_discounts(request, data)?;
         let diagnostic = |issue: Issue| self.source.at(issue.offset, issue.code, issue.message);
         let mut plan = Plan::prepare(request, data, self.target.profile).map_err(diagnostic)?;
         self.open.extend(plan.open.drain(..).map(diagnostic));
@@ -93,6 +120,9 @@ impl<'a> Writer<'a> {
         }
         if let Some(percent) = &offer.markup_percent {
             super::field(&mut self.xml, "Markup", percent.lexical());
+        }
+        if let Some(discount) = &line.discount {
+            super::field(&mut self.xml, "DiscountPcnt", discount.lexical());
         }
         if !line.unit_only
             && let Some(amount) = &offer.contribution
