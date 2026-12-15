@@ -1,5 +1,5 @@
 use super::{
-    Takeoff, address,
+    Edition, Takeoff, address,
     expression::{Expression, Value},
     formula,
 };
@@ -28,7 +28,7 @@ pub(super) struct Line {
 }
 
 impl Line {
-    pub fn read(offset: usize, row: String) -> Option<Self> {
+    pub fn read(offset: usize, row: String, edition: Edition) -> Option<Self> {
         // GAEB DA XML 3.2–3.4 §7.2.2 specifies characters, not UTF-8 bytes.
         let chars: Vec<_> = row.chars().collect();
         if chars.len() != 80 || chars[..11].iter().any(|&c| c != ' ') {
@@ -37,7 +37,14 @@ impl Line {
         let address = address(&chars[69..75].iter().collect::<String>())?;
         let marker = chars[12].to_ascii_uppercase();
         let comment = marker == '*';
-        if !matches!(marker, ' ' | 'H' | 'S' | 'P' | 'Z' | '*') {
+        // REB-VB 23.003 (2009) §4.1 p. 29: V, storage and estimates.
+        let (special, index) = match edition {
+            Edition::Reb1979 => ('E', chars[11].is_ascii_digit()),
+            Edition::Reb2009 => ('S', chars[11].is_ascii_alphanumeric()),
+        };
+        if (chars[11] != ' ' && !index)
+            || (marker != special && !matches!(marker, ' ' | 'H' | 'P' | 'Z' | '*'))
+        {
             return None;
         }
         let explanation = chars[13..if comment { 69 } else { 22 }]
@@ -45,7 +52,7 @@ impl Line {
             .collect::<String>()
             .trim()
             .to_owned();
-        let image = comment
+        let image = (comment && edition == Edition::Reb2009)
             .then(|| explanation.strip_prefix("#Bild "))
             .flatten()
             .map(|s| s.trim().to_owned());
@@ -102,15 +109,22 @@ impl Line {
 
 type Slots = Vec<Option<Value>>;
 
-fn slots(line: &Line, n: u8) -> Option<(Slots, [char; 5])> {
+fn slots(line: &Line, n: u8, edition: Edition) -> Option<(Slots, [char; 5])> {
     let mut signs = [' '; 5];
     let mut entries = vec![];
     let mut start = 0;
     for (i, end) in [9, 16, 23, 30, 37].into_iter().enumerate() {
         let token = &line.data[start..end];
+        // REB-VB 23.003 (2009) §4.1 pp. 28–30: fixed fields in 1979.
+        if edition == Edition::Reb1979 && token.contains(['+', '-', '.', ',']) {
+            return None;
+        }
         let value = if token.trim().is_empty() {
             None
         } else if let Some(key) = address(token.trim()) {
+            if edition == Edition::Reb1979 && (matches!(n, 21 | 22) || token.ends_with(' ')) {
+                return None;
+            }
             Some(Value::Reference(key))
         } else if i == 0 && matches!(n, 23 | 25) && token.contains(['.', ',']) {
             Some(Value::free(token.trim())?)
@@ -152,12 +166,19 @@ pub(super) struct Block {
 }
 
 impl Block {
-    pub fn read(lines: &[Line]) -> Option<Self> {
+    pub fn read(lines: &[Line], edition: Edition) -> Option<Self> {
         let first = lines.first()?;
         if !consistent(lines) {
             return None;
         }
         let number = first.number.unwrap_or_default();
+        // REB-VB 23.003 (2009) §4.1 pp. 28, 30; 1979 formula sheet
+        // reproduced by MWM, Das Freie REB Buch (2019) pp. 12–13.
+        if edition == Edition::Reb1979
+            && (number == 25 || (matches!(number, 0 | 91) && lines.len() > 6))
+        {
+            return None;
+        }
         let operation = match first.number {
             None if matches!(first.marker, 'Z' | 'P') && first.data.trim().is_empty() => {
                 Calculation::Marker
@@ -172,9 +193,9 @@ impl Block {
                     .map(|line| line.data.as_str())
                     .collect::<Vec<_>>()
                     .join(" ");
-                Calculation::Expression(Expression::free(&expression)?)
+                Calculation::Expression(Expression::free(&expression, edition)?)
             }
-            Some(n) => table(lines, n)?,
+            Some(n) => table(lines, n, edition)?,
         };
         Some(Self {
             factor: first.factor.clone().unwrap_or_else(BigDecimal::one),
@@ -237,16 +258,32 @@ fn consistent(lines: &[Line]) -> bool {
         && lines.iter().rev().skip(1).all(|r| r.marker == ' ')
 }
 
-fn table(lines: &[Line], number: u8) -> Option<Calculation> {
+fn table(lines: &[Line], number: u8, edition: Edition) -> Option<Calculation> {
     if matches!(number, 0 | 30 | 31 | 32) && lines.len() > 20 {
         return None;
     }
     let mut values = vec![];
     let mut signs = vec![];
     for line in lines {
-        let (row, ops) = slots(line, number)?;
+        let (row, ops) = slots(line, number, edition)?;
+        // REB-VB 23.003 (2009) §4.1 p. 30. The final unpaired
+        // point closes a profile (1979 sample, MWM §2.8 p. 22).
+        if edition == Edition::Reb1979
+            && matches!(number, 21 | 22)
+            && !line.last()
+            && row[3].is_none()
+        {
+            return None;
+        }
         values.push(row);
         signs.push(ops);
+    }
+    // 1979 formula sheet, FN 30–32 (MWM, Das Freie REB Buch, p. 13).
+    if edition == Edition::Reb1979
+        && matches!(number, 30..=32)
+        && values.iter().flatten().flatten().count() > 30
+    {
+        return None;
     }
     if matches!(number, 0 | 30) {
         return Some(Calculation::Expression(fixed_expression(values, signs)?));

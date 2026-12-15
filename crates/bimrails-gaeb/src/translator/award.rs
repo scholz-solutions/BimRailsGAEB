@@ -22,7 +22,7 @@ pub(super) fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 
     child(parent, name).ok_or_else(|| error(parent, "gaeb.missing", &format!("missing {name}")))
 }
 
-fn level(node: Node<'_, '_>) -> Option<Level> {
+pub(super) fn level(node: Node<'_, '_>) -> Option<Level> {
     Some(Level {
         part: match text(node, "Type")?.as_str() {
             "Lot" => Part::Lot,

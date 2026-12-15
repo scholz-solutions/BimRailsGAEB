@@ -40,7 +40,14 @@ pub struct Takeoff {
     pub value: Option<BigDecimal>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Edition {
+    Reb1979,
+    Reb2009,
+}
+
 pub(crate) struct Source {
+    pub key: Option<[u8; 14]>,
     pub id: String,
     pub number: PositionNumber,
     pub stated: Option<Decimal>,
@@ -66,8 +73,8 @@ pub(crate) fn address(text: &str) -> Option<String> {
     Some(format!("{:0>6}", s.to_ascii_uppercase()))
 }
 
-#[derive(Default)]
 struct Graph {
+    edition: Edition,
     nodes: Vec<Node>,
     addresses: HashMap<String, usize>,
 }
@@ -128,7 +135,10 @@ impl Graph {
                 _ => id,
             };
         }
-        self.addresses.insert(last.takeoff.address.clone(), target);
+        // REB-VB 23.003 (2009) §4.1 p. 29. E stores an ordinary result in 1979.
+        if self.edition == Edition::Reb2009 || matches!(last.marker, 'H' | 'E' | 'Z' | 'P') {
+            self.addresses.insert(last.takeoff.address.clone(), target);
+        }
         id
     }
 
@@ -169,6 +179,12 @@ impl Graph {
                 if amount.digits() > 4096 || amount.fractional_digit_count().unsigned_abs() > 4096 {
                     return None;
                 }
+                // REB-VB 23.003 (2009) §§2.4, 4.1 pp. 29–30 leaves precision of
+                // stored 1979 results open. Follow MWM, Das Freie REB Buch (2019) §2.7.
+                let amount = match self.edition {
+                    Edition::Reb1979 => amount.with_scale_round(3, RoundingMode::HalfUp),
+                    Edition::Reb2009 => amount,
+                };
                 Some(Value { amount, estimate })
             }
         }
@@ -221,7 +237,7 @@ struct Prepared {
 fn prepare(source: Source, graph: &mut Graph, seen: &mut HashSet<String>) -> Result<Prepared> {
     let mut lines = vec![];
     for (at, raw) in source.rows {
-        let line = Line::read(at, raw).ok_or(Fault(at, "invalid REB row"))?;
+        let line = Line::read(at, raw, graph.edition).ok_or(Fault(at, "invalid REB row"))?;
         if !seen.insert(line.takeoff.address.clone()) {
             return Err(Fault(at, "duplicate REB address"));
         }
@@ -239,8 +255,17 @@ fn prepare(source: Source, graph: &mut Graph, seen: &mut HashSet<String>) -> Res
             start = i + 1;
             continue;
         }
-        let block = Block::read(&lines[start..=i])
+        let block = Block::read(&lines[start..=i], graph.edition)
             .ok_or(Fault(line.offset, "invalid REB formula or continuation"))?;
+        // REB-VB 23.003 (2009) §4.1 p. 29: only lower OZ or earlier address.
+        if graph.edition == Edition::Reb1979
+            && block
+                .targets()
+                .iter()
+                .any(|key| !graph.addresses.contains_key(*key))
+        {
+            return Err(Fault(line.offset, "expected previously stored REB result"));
+        }
         let output = graph.append(&mut sums, line, block);
         outputs.push((i, output));
         start = i + 1;
@@ -280,13 +305,24 @@ impl Prepared {
     }
 }
 
-pub(crate) fn calculate(sources: Vec<Source>) -> Result<Vec<Measurement>> {
-    let mut graph = Graph::default();
+pub(crate) fn calculate(sources: Vec<Source>, edition: Edition) -> Result<Vec<Measurement>> {
+    let mut graph = Graph {
+        edition,
+        nodes: vec![],
+        addresses: HashMap::new(),
+    };
     let mut seen = HashSet::new();
-    let items = sources
+    let mut ordered: Vec<_> = sources.into_iter().enumerate().collect();
+    if edition == Edition::Reb1979 {
+        ordered.sort_by_key(|(_, source)| source.key);
+    }
+    let mut items = ordered
         .into_iter()
-        .map(|s| prepare(s, &mut graph, &mut seen))
+        .map(|(i, s)| Ok((i, prepare(s, &mut graph, &mut seen)?)))
         .collect::<Result<Vec<_>>>()?;
+    if edition == Edition::Reb1979 {
+        items.sort_by_key(|(i, _)| *i);
+    }
     let values = graph.evaluate()?;
-    Ok(items.into_iter().map(|p| p.finish(&values)).collect())
+    Ok(items.into_iter().map(|(_, p)| p.finish(&values)).collect())
 }

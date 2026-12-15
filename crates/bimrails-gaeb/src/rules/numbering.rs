@@ -324,7 +324,7 @@ impl<'a> Sequence<'a> {
 
     // GAEB 3.1 §2.7.3.4, 3.2–3.4 §4.3.4: lower levels may be unoccupied.
     // The OZ alphabet has the same ordering as ASCII.
-    fn key(&self, path: &[&str], number: &str, index: Option<&str>) -> Option<Key> {
+    pub(crate) fn key(&self, path: &[&str], number: &str, index: Option<&str>) -> Option<Key> {
         let mut key = [b' '; 14];
         let mut rest = &mut key[..];
         for (i, level) in self.hierarchy.iter().enumerate() {

@@ -45,6 +45,7 @@ import orders
 import preparation
 import prices
 import purchase
+import reb_editions
 import reconcile
 import relations
 import renumber
@@ -74,6 +75,7 @@ OPERATIONS = {
         purchase,
         confirmation,
         order_rules,
+        reb_editions,
         reconcile,
         differences,
         conversion,
@@ -408,6 +410,7 @@ def run(root):
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
     embedded.run(root, verdicts)
+    reb_editions.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)
     award_pairs.run(root, verdicts)

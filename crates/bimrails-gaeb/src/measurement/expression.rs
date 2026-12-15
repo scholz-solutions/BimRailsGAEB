@@ -1,4 +1,4 @@
-use super::{address, formula};
+use super::{Edition, address, formula};
 use bigdecimal::{BigDecimal, One, Signed, ToPrimitive, Zero};
 
 pub(super) enum Value {
@@ -231,12 +231,17 @@ impl Expression {
         Some(Self(output))
     }
 
-    pub fn free(input: &str) -> Option<Self> {
+    pub fn free(input: &str, edition: Edition) -> Option<Self> {
         let mut parser = Parser {
             input: input.trim_end().strip_suffix('=')?,
             output: vec![],
         };
         parser.parse(0, 0)?;
+        // REB-VB 23.003 (2009) §4.1 p. 28: previously supply angle values directly.
+        if edition == Edition::Reb1979 && parser.output.iter().any(|op| matches!(op, Op::Angle(_)))
+        {
+            return None;
+        }
         parser
             .input
             .trim()

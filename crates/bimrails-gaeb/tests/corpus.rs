@@ -55,6 +55,8 @@ mod orders;
 mod preparation;
 #[path = "corpus/purchase.rs"]
 mod purchase;
+#[path = "corpus/reb_editions.rs"]
+mod reb_editions;
 #[path = "corpus/reconcile.rs"]
 mod reconcile;
 #[path = "corpus/relations.rs"]
@@ -199,6 +201,7 @@ operations!(
     orders,
     preparation,
     purchase,
+    reb_editions,
     reconcile,
     relations,
     renumber,

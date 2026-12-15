@@ -1,15 +1,16 @@
 mod edits;
 use super::{
     Diagnostic, Document, Node,
-    award::{child, position_number, required, text},
+    award::{child, level, position_number, required, text},
     error, parse,
 };
 use crate::{
     Decimal, Measurement,
-    measurement::{self, Source},
+    measurement::{self, Edition, Source},
+    rules::numbering::Sequence,
 };
 
-fn item(node: Node<'_, '_>, ns: &str) -> Result<Source, Diagnostic> {
+fn item(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<Source, Diagnostic> {
     let id = node
         .attribute("ID")
         .ok_or_else(|| error(node, "measurement.id", "missing Item ID"))?
@@ -40,7 +41,12 @@ fn item(node: Node<'_, '_>, ns: &str) -> Result<Source, Diagnostic> {
             rows.push((takeoff.range().start, row.to_owned()));
         }
     }
+    let key = order.and_then(|seq| {
+        let path: Vec<_> = number.categories.iter().map(String::as_str).collect();
+        seq.key(&path, &number.item, number.index.as_deref())
+    });
     Ok(Source {
+        key,
         id,
         number,
         stated,
@@ -49,7 +55,7 @@ fn item(node: Node<'_, '_>, ns: &str) -> Result<Source, Diagnostic> {
 }
 
 impl Document {
-    /// Evaluate REB 23.003 (2009) takeoffs without resolving image paths.
+    /// Evaluate REB 23.003 (1979 or 2009) takeoffs without resolving image paths.
     /// Returns every X31 item. In an award or invoice, returns only items with embedded takeoffs.
     ///
     /// # Errors
@@ -78,19 +84,33 @@ impl Document {
             }
         };
         let info = child(header, "QtyDetermInfo").unwrap_or(header);
-        let method = text(info, "MethodDescription");
-        if method.as_deref() != Some("REB23003-2009") {
-            return Err(error(
-                info,
-                "measurement.method",
-                "expected REB23003-2009 (GAEB §7.1)",
-            ));
-        }
+        let edition = match text(info, "MethodDescription").as_deref() {
+            Some("REB23003-1979") => Edition::Reb1979,
+            Some("REB23003-2009") => Edition::Reb2009,
+            _ => {
+                return Err(error(
+                    info,
+                    "measurement.method",
+                    "expected REB23003-1979 or REB23003-2009 (GAEB §7.1)",
+                ));
+            }
+        };
+        let levels: Vec<_> = if edition == Edition::Reb1979 {
+            child(scope, "BoQ")
+                .unwrap_or(header)
+                .children()
+                .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
+                .filter_map(level)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let order = Sequence::new(&levels);
         let input = super::items(scope, ns)
             .filter(|node| standalone || child(*node, "QtyDeterm").is_some())
-            .map(|node| item(node, ns))
+            .map(|node| item(node, ns, order.as_ref()))
             .collect::<Result<Vec<_>, _>>()?;
-        measurement::calculate(input).map_err(|e| {
+        measurement::calculate(input, edition).map_err(|e| {
             self.at(
                 e.0,
                 "measurement.row",

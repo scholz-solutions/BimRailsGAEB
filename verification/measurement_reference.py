@@ -37,7 +37,7 @@ def evaluate(expression):
     return duckdb.sql(f"SELECT {sql}, round({sql}, 3)").fetchone()
 
 
-def sortsys(path):
+def sortsys(path, legacy=False):
     values = {}
     for item in ET.parse(path).findall(".//{*}Item"):
         amounts = []
@@ -45,8 +45,9 @@ def sortsys(path):
             row = node.get("Row")
             assert row[23:31] == "  100091"
             result, rounded = evaluate(row[31:69].strip().removesuffix("="))
-            amounts.append(result)
-            values[row[69:75]] = rounded
+            amounts.append(rounded if legacy else result)
+            if not legacy:
+                values[row[69:75]] = rounded
         total = duckdb.sql(
             "SELECT round(sum(v),3) FROM (VALUES "
             + ",".join(f"({v})" for v in amounts)
@@ -54,6 +55,31 @@ def sortsys(path):
         ).fetchone()[0]
         values["01." + item.get("RNoPart")] = total
     return values
+
+
+def editions():
+    # MWM, Das Freie REB Buch (2019), pp. 16, 20. REB-VB 23.003 (2009) §2.4 p. 14.
+    left = "2.980*4.770*0.365"
+    right = "7.169*2.000*0.365"
+    area = "1.45*7.45+5.45*8.23"
+    return {
+        label: duckdb.sql(f"SELECT round({sql}, 3)").fetchone()[0]
+        for label, sql in {
+            "sum79": f"round({left},3)+round({right},3)",
+            "sum09": f"{left}+{right}",
+            "volume": f"round({area},3)*0.30",
+            "area": area,
+            "helper79": "round(1.23456789,3)*100000000",
+            "helper09": "1.23456789*100000000",
+            "distance": "sqrt(3*3+4*4)",
+            "sine": "sin(pi()/2)",
+            "profile": "(1+1)*(1.5-(-0.5))*0.5",
+            "trapezoid": "1*(2+2)*0.5",
+            "triangle": "1*1*0.5",
+            "subtotal": "(1+2)*2",
+            "double": "2+2",
+        }.items()
+    }
 
 
 def generate(root):
@@ -78,6 +104,8 @@ def generate(root):
         ("56", changes),
         ("54", criteria),
         ("sortsys", sortsys(root / "files/sortsys/sortsys.x31")),
+        ("sortsys79", sortsys(root / "files/sortsys/sortsys.x31", legacy=True)),
+        ("editions", editions()),
     ):
         for key, value in values.items():
             print(
