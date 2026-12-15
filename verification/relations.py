@@ -68,7 +68,7 @@ def check(root):
         sites = cases.setdefault(target, set())
         if code != "ok":
             sites.add((code, int(line), int(column)))
-    assert len(cases) == 98 and sum(map(len, cases.values())) == 43
+    assert len(cases) == 118 and sum(map(len, cases.values())) == 48
     for target, sites in cases.items():
         issues = gaeb.Document(Path(target).read_bytes()).check_rules()
         actual = {(e.code, e.line, e.column) for e in issues}

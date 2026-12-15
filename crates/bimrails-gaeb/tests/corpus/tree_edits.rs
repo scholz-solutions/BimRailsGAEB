@@ -7,10 +7,10 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         .lines()
         .map(|line| line.split('\t').collect::<Vec<_>>())
         .collect();
-    assert_eq!(rows.len(), 119);
+    assert_eq!(rows.len(), 144);
     for batch in rows.chunk_by(|a, b| a.get(..2) == b.get(..2)) {
         let &[xsd, source, ..] = batch[0].as_slice() else {
-            return Err("missing X81 source".into());
+            return Err("missing tree edit source".into());
         };
         let schema = Schema::compile(xsd)?;
         let raw = fs::read(source)?;
@@ -41,7 +41,16 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
                 );
                 assert!(schema.validate(&changed).is_empty(), "{target}");
             } else {
-                assert!(result.is_err(), "{target}");
+                let problem = result.err().ok_or("invalid tree edit accepted")?;
+                let candidate = Document::read(&fs::read(target)?);
+                assert_eq!(
+                    schema.validate(&candidate).is_empty(),
+                    status != "xsd",
+                    "{target}"
+                );
+                if status == "order" {
+                    assert_eq!(problem.code, "oz.order", "{target}");
+                }
             }
         }
     }

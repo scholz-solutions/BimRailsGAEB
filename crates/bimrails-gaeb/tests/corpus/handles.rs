@@ -34,9 +34,13 @@ fn verify(row: &[&str], schema: &Schema, raw: &[u8]) -> Result<bool, Box<dyn Err
     };
     let editor = Document::read(raw).editor();
     let handle = editor.element(key)?;
+    let alias = editor.element(&format!(" {key}\t"))?;
     let before = handle.to_bytes()?;
     let original = str::from_utf8(&before)?;
-    assert!(original.contains(&format!(" ID=\"{key}\"")));
+    assert!(
+        original.contains(&format!(" ID=\"{key}\""))
+            || original.contains(&format!(" ID=\" {key}&#x9;\""))
+    );
     assert!(str::from_utf8(raw)?.contains(original));
     let fragment = if matches!(op, "insert_before" | "replace") {
         fs::read(arg)?
@@ -67,6 +71,7 @@ fn verify(row: &[&str], schema: &Schema, raw: &[u8]) -> Result<bool, Box<dyn Err
         "{target}"
     );
     drop(editor);
+    assert_eq!(alias.to_bytes(), handle.to_bytes(), "{target}");
     match op {
         "remove" => assert!(deleted(&handle), "{target}"),
         "replace" => assert!(handle.to_bytes()? == fragment, "{target}"),
@@ -84,7 +89,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let mut subtrees = 0;
     for batch in rows.chunk_by(|a, b| a.get(..2) == b.get(..2)) {
         let &[xsd, source, ..] = batch[0].as_slice() else {
-            return Err("missing X81 source".into());
+            return Err("missing tree edit source".into());
         };
         let schema = Schema::compile(xsd)?;
         let raw = fs::read(source)?;

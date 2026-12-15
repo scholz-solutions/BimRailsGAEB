@@ -24,6 +24,6 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             violations += 1;
         }
     }
-    assert_eq!((clean, violations), (59, 43));
+    assert_eq!((clean, violations), (74, 48));
     Ok(())
 }

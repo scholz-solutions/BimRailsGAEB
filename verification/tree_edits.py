@@ -15,7 +15,7 @@ def fragments(raw):
 
     def start(name, attrs):
         if name in {"BoQCtgy", "Item", "MarkupItem"}:
-            stack.append((attrs["ID"], parser.CurrentByteIndex))
+            stack.append((attrs["ID"].strip(" \t\r\n"), parser.CurrentByteIndex))
 
     def end(name):
         if name in {"BoQCtgy", "Item", "MarkupItem"}:
@@ -115,34 +115,66 @@ def proposals(source, mode, version):
         yield op, ids[key], arg, status, data
 
 
+def id_edits(raw, source):
+    # XSD 1.0 Part 2 §§3.3.8, 4.3.6: xs:ID collapses XML whitespace.
+    key, anchor = "position_1_10", "position_1_9"
+    original = fragments(raw)[key]
+    part = original.replace(b'ID="position_1_10"', b'ID=" position_1_10&#x9;"')
+    part = part.replace(b'RNoPart="11"', b'RNoPart="12"')
+    rest = raw.replace(original, b"")
+    raw = raw.replace(original, part)
+    source.write_bytes(raw)
+    yield "remove", key, "", "ok", rest
+    yield "replace", key, original, "ok", raw.replace(part, original)
+    for name, status in ((b"extra", "ok"), (key.encode(), "xsd")):
+        added = original.replace(key.encode(), name)
+        yield "insert_before", key, added, status, raw.replace(part, added + part)
+    before = fragments(rest)[anchor]
+    yield "move_before", key, anchor, "order", rest.replace(before, part + before)
+
+
+def inputs(rows, out):
+    for xsd, source, version, mode in sorted(renumber.inputs(rows, out)):
+        yield xsd, source, version, "81", "source", proposals(source, mode, version)
+    for xsd, path, v, phase, _, kind, valid in rows:
+        if (
+            valid
+            and kind == "foreign"
+            and path.parent.name == "sortsys"
+            and phase in {"81", "82", "83", "85", "86"}
+        ):
+            src = out / path.name
+            yield xsd, src, v, phase, "id-source", id_edits(path.read_bytes(), src)
+
+
 def run(root, rows, verdicts):
     out = root / "tree_edits"
     out.mkdir(exist_ok=True)
     probe = out / "probe.tsv"
     cases, checks = [], []
     with probe.open("w", encoding="utf-8") as stream:
-        for xsd, source, version, mode in sorted(renumber.inputs(rows, out)):
-            print(xsd, source, version, "81", "Award", "source", sep="\t", file=stream)
+        for xsd, source, version, phase, kind, steps in inputs(rows, out):
+            print(xsd, source, version, phase, "Award", kind, sep="\t", file=stream)
             checks.append((source, True))
-            for op, key, arg, status, data in proposals(source, mode, version):
-                target = out / f"{len(cases)}-{status}.X81"
+            for op, key, arg, status, data in steps:
+                target = out / f"{len(cases)}-{status}.X{phase}"
                 target.write_bytes(data)
                 if isinstance(arg, bytes):
                     fragment = target.with_suffix(".xml")
                     fragment.write_bytes(arg)
                     arg = fragment
                 print(
-                    xsd, target, version, "81", "Award", status, sep="\t", file=stream
+                    xsd, target, version, phase, "Award", status, sep="\t", file=stream
                 )
                 checks.append((target, status != "xsd"))
                 cases.append((xsd, source, op, key, arg, status, target))
     for (file, valid), answer in zip(checks, verdicts(root, probe), strict=True):
         assert (answer == "valid") == valid, (file, answer)
-    assert len(cases) == 4 * 26 + 5 * 3
+    assert len(cases) == 4 * 26 + 5 * 3 + 5 * 5
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
-    print(len(cases), "X81 tree edits checked with System.Xml")
+    print(len(cases), "tree edits checked with System.Xml")
 
 
 def apply(doc, schema, op, key, arg):
@@ -171,8 +203,12 @@ def check(root):
         for _, _, op, key, arg, status, target in cases:
             try:
                 changed = apply(doc, schema, op, key, arg)
-            except ValueError:
+            except ValueError as exc:
                 assert status != "ok", target
+                candidate = gaeb.Document(Path(target).read_bytes())
+                assert bool(schema.validate(candidate)) == (status == "xsd"), target
+                if status == "order":
+                    assert str(exc).startswith("oz.order "), target
             else:
                 assert status == "ok", target
                 assert changed.to_bytes() == Path(target).read_bytes(), target

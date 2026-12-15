@@ -1,4 +1,4 @@
-use super::{Diagnostic, Document, Schema, parse, target};
+use super::{Diagnostic, Document, Schema, parse, target, token};
 use std::{
     collections::HashMap,
     ops::Range,
@@ -64,6 +64,7 @@ impl Editor {
     /// # Errors
     /// The ID must identify a unique editable element.
     pub fn element(&self, id: &str) -> Result<Element, Diagnostic> {
+        let id = token(id);
         let mut current = self.current()?;
         let ns = current.doc.editable_namespace()?;
         let xml = parse(current.doc.as_bytes())?;
@@ -97,7 +98,7 @@ impl Editor {
                 .descendants()
                 .filter(|n| n.tag_name().namespace() == Some(ns))
             {
-                if let Some(id) = node.attribute("ID")
+                if let Some(id) = node.attribute("ID").map(token)
                     && let Some((key, mut link)) = current.links.remove_entry(id)
                     && Arc::weak_count(&link.token) > 0
                     && link.kind == node.tag_name().name()

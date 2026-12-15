@@ -1,12 +1,17 @@
 use super::{
-    Document, Node, error, parse,
+    Document, Node,
+    award::token,
+    error, parse,
     rewrite::{self, Edit},
 };
 use crate::{Diagnostic, Schema};
 use quick_xml::escape::escape;
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
-    let mut matches = root.descendants().filter(|n| n.attribute("ID") == Some(id));
+    let id = token(id);
+    let mut matches = root
+        .descendants()
+        .filter(|n| n.attribute("ID").map(token) == Some(id));
     let element = matches
         .next()
         .ok_or_else(|| error(root, "edit.id", "unknown ID"))?;
@@ -137,7 +142,8 @@ fn fragment<'a>(
         ));
     }
     if let Some(node) = previous
-        && (root.attribute("ID") != node.attribute("ID") || tag.name() != node.tag_name().name())
+        && (root.attribute("ID").map(token) != node.attribute("ID").map(token)
+            || tag.name() != node.tag_name().name())
     {
         return Err(error(
             node,

@@ -37,8 +37,9 @@ fn level(node: Node<'_, '_>) -> Option<Level> {
     })
 }
 
-// tgRNoPart and tgRNoIndex derive from xs:token. The source stays untouched.
-fn token(s: &str) -> &str {
+// tgRNoPart, tgRNoIndex and xs:ID derive from xs:token and exclude internal whitespace.
+// XSD 1.0 Part 2 §§3.3.8, 4.3.6. The source stays untouched.
+pub(super) fn token(s: &str) -> &str {
     s.trim_matches([' ', '\n', '\r', '\t'])
 }
 

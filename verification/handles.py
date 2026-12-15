@@ -1,4 +1,4 @@
-"""Check the lifetime of live references against the System.Xml-checked X81 edits."""
+"""Check the lifetime of live references against the System.Xml-checked tree edits."""
 
 from itertools import groupby
 from pathlib import Path
@@ -31,6 +31,7 @@ def verify(row, schema, raw, original):
     count = 0
     editor = gaeb.Document(raw).editor()
     ref = editor.element(key)
+    alias = editor.element(f" {key}\t")
     assert ref.to_bytes() == original[key]
     if status != "ok":
         raises(ValueError, tree_edits.apply, editor, schema, op, key, arg)
@@ -48,9 +49,10 @@ def verify(row, schema, raw, original):
     del editor
     if op == "remove":
         raises(ReferenceError, ref.to_bytes)
+        raises(ReferenceError, alias.to_bytes)
     else:
         expected = Path(arg).read_bytes() if op == "replace" else original[key]
-        assert ref.to_bytes() == expected, target
+        assert ref.to_bytes() == alias.to_bytes() == expected, target
     return count
 
 
