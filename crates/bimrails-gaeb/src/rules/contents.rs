@@ -7,7 +7,16 @@ pub(crate) struct Content {
     pub description: bool,
     pub lead: Lead,
     pub supplement: Option<crate::bill::SupplementNumber>,
+    pub scope: Scope,
     pub change_status: Option<String>,
+}
+
+/// Whether an enclosing `BoQInfo` or `BoQCtgy` carries `CONo`.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub(crate) enum Scope {
+    #[default]
+    Main,
+    Supplement,
 }
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
@@ -68,7 +77,18 @@ pub(crate) static RULES: &[Rule<Content>] = &[
     },
 ];
 
+// Phases whose BoQInfo or BoQCtgy can carry CONo (3.1: one schema for all).
+const SUPPLEMENT_SCOPE: &[&str] = &["52", "80", "81", "82", "83", "84", "85", "86", "87"];
+
 pub(crate) static CHANGE_RULES: &[Rule<Content>] = &[
+    Rule {
+        code: "item.supplement-number",
+        source: "GAEB 3.1 §5.4 Item 8, 11, 3.2 §§4.6.2, 11.2.4, 3.3 §§4.6.3, 11.2.3, 3.4 §§4.6.3, 12.2.3 Item 8",
+        message: "a position in a supplement bill or category requires CONo",
+        versions: ALL,
+        phases: SUPPLEMENT_SCOPE,
+        violated: |i| i.scope == Scope::Supplement && i.supplement.is_none(),
+    },
     Rule {
         code: "item.change-status",
         source: CHANGE,

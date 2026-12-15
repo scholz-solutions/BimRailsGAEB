@@ -701,7 +701,21 @@ fn positions<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = N
 }
 
 fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
-    let facts = item_facts(node, ns);
+    let mut facts = item_facts(node, ns);
+    // GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3: a position inside a bill or category
+    // marked with CONo is a supplement position.
+    let supplement = node.ancestors().skip(1).any(|scope| {
+        let marked = |n: Node<'_, '_>| n.children().any(|c| c.has_tag_name((ns, "CONo")));
+        scope.has_tag_name((ns, "BoQCtgy")) && marked(scope)
+            || scope.has_tag_name((ns, "BoQ"))
+                && scope
+                    .children()
+                    .find(|c| c.has_tag_name((ns, "BoQInfo")))
+                    .is_some_and(marked)
+    });
+    if supplement {
+        facts.content.scope = crate::rules::contents::Scope::Supplement;
+    }
     let mut sub_prices = vec![];
     if facts.content.lead.parts {
         for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
