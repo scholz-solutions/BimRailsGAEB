@@ -361,6 +361,16 @@ fn bill_nodes<'a>(
     Ok((bill, required(bill, "BoQInfo")?))
 }
 
+// PrjInfo/NamePrj, PrjInfo/LblPrj and BoQInfo/Name, or their nearest parent.
+fn names_offset(project: Option<Node<'_, '_>>, info: Node<'_, '_>) -> [usize; 3] {
+    [
+        project.and_then(|p| child(p, "NamePrj")).or(project),
+        project.and_then(|p| child(p, "LblPrj")).or(project),
+        child(info, "Name"),
+    ]
+    .map(|node| node.unwrap_or(info).range().start)
+}
+
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
     let phase = profile.phase.as_str();
     let ns = profile.namespace;
@@ -429,6 +439,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         label: project.and_then(|p| text(p, "LblPrj")),
         // X84Z tgBoQInfo does not declare Name.
         bill: text(info, "Name"),
+        names_offset: names_offset(project, info),
         breakdown: super::numbering::breakdown(info, profile),
         categories: paths,
         passages,

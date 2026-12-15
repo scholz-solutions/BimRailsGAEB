@@ -54,6 +54,8 @@ pub struct Award {
     pub(crate) key_offset: usize,
     pub(crate) label: Option<String>,
     pub(crate) bill: Option<String>,
+    /// Offsets of `NamePrj`, `LblPrj` and `BoQInfo/Name`, or of their parent.
+    pub(crate) names_offset: [usize; 3],
     pub(crate) breakdown: Option<Vec<crate::bill::Level>>,
     pub(crate) categories: Vec<Vec<String>>,
     pub(crate) comment_permission: Option<usize>,
@@ -288,6 +290,53 @@ fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Ve
         .check(&bid.description, bid.item.offset, x84, errors);
 }
 
+// GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19: names and structure stay.
+fn check_structure(
+    request: &Award,
+    bid: &Award,
+    alternative: bool,
+    unparsed_change: Option<bool>,
+    errors: &mut Vec<Issue>,
+) {
+    let [name_at, label_at, bill_at] = bid.names_offset;
+    for (changed, at, code, detail) in [
+        (
+            request.project != bid.project,
+            name_at,
+            "bid.project",
+            "project name changed",
+        ),
+        (
+            bid.label.is_some() && request.label != bid.label,
+            label_at,
+            "bid.project-label",
+            "project label changed",
+        ),
+        (
+            request.bill != bid.bill,
+            bill_at,
+            "bid.bill",
+            "bill name changed",
+        ),
+        (
+            unparsed_change.unwrap_or_else(|| request.breakdown != bid.breakdown),
+            bid.offset,
+            "bid.breakdown",
+            "bill breakdown changed",
+        ),
+        (
+            !alternative && request.categories != bid.categories,
+            bid.offset,
+            "bid.categories",
+            "category structure changed",
+        ),
+    ] {
+        if changed {
+            errors.push(Issue::new(at, code, detail, STRUCTURE));
+        }
+    }
+}
+
 fn check_header(
     request: &Award,
     bid: &Award,
@@ -322,33 +371,7 @@ fn check_header(
             "GAEB 3.1 §5.1 AwardInfo/Cur, 3.2 §§4.6.17–18, 3.3/3.4 §§4.6.18–19",
         ));
     }
-    for (changed, code, detail) in [
-        (
-            request.project != bid.project,
-            "bid.project",
-            "project name changed",
-        ),
-        (
-            bid.label.is_some() && request.label != bid.label,
-            "bid.project-label",
-            "project label changed",
-        ),
-        (request.bill != bid.bill, "bid.bill", "bill name changed"),
-        (
-            unparsed_change.unwrap_or_else(|| request.breakdown != bid.breakdown),
-            "bid.breakdown",
-            "bill breakdown changed",
-        ),
-        (
-            !alternative && request.categories != bid.categories,
-            "bid.categories",
-            "category structure changed",
-        ),
-    ] {
-        if changed {
-            errors.push(Issue::new(bid.offset, code, detail, STRUCTURE));
-        }
-    }
+    check_structure(request, bid, alternative, unparsed_change, &mut errors);
     if request.comment_permission.is_none() {
         if let Some(at) = bid.comment_permission {
             errors.push(Issue::new(
