@@ -16,7 +16,7 @@ pub(super) fn text(parent: Node<'_, '_>, name: &str) -> Option<String> {
     child(parent, name).and_then(scalar)
 }
 
-fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 'a>, Diagnostic> {
+pub(super) fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     child(parent, name).ok_or_else(|| error(parent, "gaeb.missing", &format!("missing {name}")))
 }
 
@@ -334,58 +334,3 @@ impl Document {
 }
 
 mod totals;
-
-fn priced_bill(doc: &Document) -> Result<crate::reconcile::Bill, Diagnostic> {
-    let profile = doc.identified()?;
-    let ns = profile.namespace;
-    let xml = super::parse(doc.as_bytes())?;
-    let family = required(xml.root_element(), profile.family)?;
-    let info = match profile.family {
-        "Award" => "AwardInfo",
-        "ElementalCosting" => "ECInfo",
-        _ => {
-            return Err(error(
-                family,
-                "bill.family",
-                "expected Award or ElementalCosting",
-            ));
-        }
-    };
-    // GAEB 3.2 §4.6.17, 3.3–3.4 §4.6.18. PrjInfo/Cur is only informational.
-    let currency = child(family, info).and_then(|i| text(i, "Cur"));
-    let mut bills = family.children().filter(|n| n.has_tag_name((ns, "BoQ")));
-    let bill = bills
-        .next()
-        .ok_or_else(|| error(family, "bill.missing", "expected a BoQ"))?;
-    if let Some(extra) = bills.next() {
-        return Err(error(extra, "bill.ambiguous", "expected a single BoQ"));
-    }
-    let mut items = vec![];
-    for node in super::items(bill, ns) {
-        let number = position_number(node, ns)?;
-        let total = crate::pricing::item_total(&super::item_facts(node, ns));
-        items.push((number, total, node.range().start));
-    }
-    Ok(crate::reconcile::Bill { currency, items })
-}
-
-impl Document {
-    /// Match bill items by full OZ. Unmatched right-hand rows follow the left bill.
-    ///
-    /// # Errors
-    /// Requires one bill per document, unique OZ and no conflicting currencies.
-    pub fn reconcile_items(&self, other: &Self) -> Result<Vec<crate::Reconciliation>, Diagnostic> {
-        use crate::reconcile::Fault;
-        priced_bill(self)?
-            .reconcile(priced_bill(other)?)
-            .map_err(|issue| match issue {
-                Fault::DuplicateLeft(at) => {
-                    self.at(at, "bill.duplicate", "duplicate OZ in first bill".into())
-                }
-                Fault::DuplicateRight(at) => {
-                    other.at(at, "bill.duplicate", "duplicate OZ in second bill".into())
-                }
-                Fault::Currency => other.at(0, "bill.currency", "different currencies".into()),
-            })
-    }
-}

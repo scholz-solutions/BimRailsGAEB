@@ -570,6 +570,7 @@ pub use edits::editor::{Editor, Element};
 mod measurements;
 mod order;
 mod parallel;
+mod reconcile;
 mod rewrite;
 mod shapes;
 pub(crate) mod transition;

@@ -3,7 +3,8 @@ use std::{error::Error, fs, path::Path};
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let pairs = fs::read_to_string(root.join("reconcile.tsv"))?;
-    assert_eq!(pairs.lines().count(), 108);
+    assert_eq!(pairs.lines().count(), 260);
+    let mut rejected = 0;
     for pair in pairs.lines() {
         let fields: Vec<_> = pair.split('\t').collect();
         let &[source, target, table] = fields.as_slice() else {
@@ -11,7 +12,15 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         };
         let left = Document::read(&fs::read(source)?);
         let right = Document::read(&fs::read(target)?);
-        let rows = left.reconcile_items(&right)?;
+        let result = left.reconcile_items(&right);
+        if table == "bill.reference" {
+            let error = result.err().ok_or("accepted invalid project reference")?;
+            assert_eq!(error.code, table, "{pair}");
+            assert!(error.line > 0 && error.column > 0);
+            rejected += 1;
+            continue;
+        }
+        let rows = result?;
         let expected = fs::read_to_string(table)?;
         assert_ne!(rows.len(), 0);
         assert_eq!(rows.len(), expected.lines().count());
@@ -40,5 +49,6 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             }
         }
     }
+    assert_eq!(rejected, 48);
     Ok(())
 }

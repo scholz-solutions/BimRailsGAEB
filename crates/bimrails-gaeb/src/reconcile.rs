@@ -1,12 +1,12 @@
-use crate::PositionNumber;
-use bigdecimal::BigDecimal;
+use crate::{Decimal, PositionNumber};
+use bigdecimal::{BigDecimal, Zero};
 use std::collections::{HashMap, HashSet};
 
-/// Amounts of an item identified by its complete OZ.
+/// Compared amounts for one complete OZ or cost element identifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Reconciliation {
-    /// Category path, item and optional index.
+    /// Category path, item and optional index, or the parts of an element identifier.
     pub number: PositionNumber,
     /// Amount in the first bill. Missing or unpriced items have no amount.
     pub left: Option<BigDecimal>,
@@ -17,6 +17,7 @@ pub struct Reconciliation {
 }
 
 pub(crate) struct Bill {
+    pub name: Option<String>,
     pub currency: Option<String>,
     pub items: Vec<(PositionNumber, Option<BigDecimal>, usize)>,
 }
@@ -66,5 +67,81 @@ impl Bill {
             }
         }
         Ok(rows)
+    }
+}
+
+// GAEB 3.3–3.4 §§10.1–2, Lib5x tgCostElement. A catalogue price range
+// does not identify the actual unit price. Markup has no specified basis.
+pub(crate) struct CostElement {
+    pub quantity: Option<Decimal>,
+    pub price: Option<Decimal>,
+    pub amount: Option<Decimal>,
+    pub markup: Option<Decimal>,
+}
+
+impl CostElement {
+    pub fn total(&self) -> Option<BigDecimal> {
+        if let (Some(qty), Some(up)) = (&self.quantity, &self.price)
+            && self.markup.as_ref().is_none_or(|m| m.value().is_zero())
+        {
+            return Some(crate::line_amounts(qty, up, None).after_discount);
+        }
+        self.amount.as_ref().map(|a| a.value().clone())
+    }
+}
+
+// GAEB 3.3–3.4 §§10.1–2. The dotted form is the recommended spelling
+// across levels. EleNo already contains the complete identifier.
+pub(crate) fn full_number(key: &str) -> Option<PositionNumber> {
+    let mut parts = key.split('.');
+    let item = parts.next_back()?;
+    if item.trim().is_empty() || parts.clone().any(|p| p.trim().is_empty()) {
+        return None;
+    }
+    Some(PositionNumber {
+        categories: parts.map(str::to_owned).collect(),
+        item: item.into(),
+        index: None,
+    })
+}
+
+// Lib5x tgProjectBoQItemRef has only a single text field for the complete
+// number. Keep the actual index of a matching LV item for the result.
+pub(crate) struct Project<'a> {
+    name: Option<&'a str>,
+    numbers: HashMap<String, Option<&'a PositionNumber>>,
+}
+
+impl<'a> Project<'a> {
+    pub fn new(bill: &'a Bill) -> Self {
+        let mut numbers = HashMap::new();
+        for (number, _, _) in &bill.items {
+            let key = number
+                .categories
+                .iter()
+                .chain([&number.item])
+                .chain(number.index.iter())
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(".");
+            numbers
+                .entry(key)
+                .and_modify(|v| *v = None)
+                .or_insert(Some(number));
+        }
+        Self {
+            name: bill.name.as_deref(),
+            numbers,
+        }
+    }
+
+    pub fn resolve(&self, name: &str, key: &str) -> Option<PositionNumber> {
+        if name.trim().is_empty() || Some(name) != self.name {
+            return None;
+        }
+        match self.numbers.get(key) {
+            Some(number) => number.cloned(),
+            None => full_number(key),
+        }
     }
 }

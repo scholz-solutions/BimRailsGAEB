@@ -83,6 +83,7 @@ def oracle(root, cases):
                 or kind in bids.EXPECTED
                 or kind in bids.KEYS
                 or kind in bids.Q_CASES
+                or kind in reconcile.CASES
                 or kind
                 in {
                     "branch",
@@ -122,6 +123,7 @@ def canonical(data, *, deep=False):
 def check_identity(doc, path, version, phase, family, kind):
     if (
         kind in prices.EXPECTATIONS
+        or kind in reconcile.CASES
         or kind in orders.CASES
         or kind in bids.EXPECTED
         or kind in bids.KEYS
