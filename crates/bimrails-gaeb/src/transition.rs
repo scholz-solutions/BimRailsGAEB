@@ -216,7 +216,7 @@ const TRANSITIONS: &[Transition] = &[
     },
     // GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
     Transition {
-        sources: &["94"],
+        sources: &["94", "96"],
         target: "96",
         strategy: Strategy::Purchase,
     },

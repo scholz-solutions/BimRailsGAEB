@@ -1,3 +1,4 @@
+pub(crate) mod delivery;
 pub(crate) mod inquiry;
 pub(crate) mod purchase;
 pub(crate) mod reply;
@@ -20,6 +21,14 @@ pub(crate) struct Mismatch {
     pub offset: usize,
     pub code: &'static str,
     pub message: &'static str,
+}
+
+const fn error(offset: usize, code: &'static str, message: &'static str) -> Mismatch {
+    Mismatch {
+        offset,
+        code,
+        message,
+    }
 }
 
 const REFERENCE: &str = "order reference differs from the originating document (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo)";

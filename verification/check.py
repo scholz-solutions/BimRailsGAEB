@@ -56,6 +56,7 @@ import orders
 import preparation
 import prices
 import purchase
+import purchase_calls
 import reb_editions
 import reconcile
 import relations
@@ -89,6 +90,7 @@ OPERATIONS = {
         orders,
         inquiry,
         order_reply,
+        purchase_calls,
         purchase,
         confirmation,
         order_rules,
@@ -453,6 +455,7 @@ def run(root):
     estimates.run(root, rows, verdicts)
     inquiry.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)
+    purchase_calls.run(root, rows, verdicts)
     purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
     invoices.run(root, verdicts)

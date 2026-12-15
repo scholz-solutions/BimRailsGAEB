@@ -4,6 +4,7 @@ use crate::{
     OrderReply, Purchase,
     order::{
         Mismatch,
+        delivery::{Call, DELIVERY},
         purchase::Line,
         reply::{Exchange, Reply},
     },
@@ -11,17 +12,26 @@ use crate::{
 
 pub(super) enum Preparation<'a> {
     Supplier(Reply<'a>),
-    Purchase(&'a Purchase, std::collections::HashSet<usize>),
+    Purchase(&'a Purchase, std::collections::HashSet<usize>, Option<Call>),
 }
 
 impl Preparation<'_> {
     pub(super) fn omits(&self, offset: usize) -> bool {
-        matches!(self, Self::Purchase(_, omit) if omit.contains(&offset))
+        matches!(self, Self::Purchase(_, omit, _) if omit.contains(&offset))
     }
 
     fn header(&self) -> Vec<(&'static str, Option<&str>)> {
         match self {
-            Self::Purchase(purchase, _) => vec![
+            Self::Purchase(purchase, _, Some(base)) => vec![
+                ("CallOrder", Some(DELIVERY)),
+                ("RepOrder", base.number.as_deref()),
+                (
+                    "PartNo",
+                    purchase.number.as_deref().filter(|v| !v.trim().is_empty()),
+                ),
+                ("OrderConfNo", None),
+            ],
+            Self::Purchase(purchase, _, None) => vec![
                 ("CallOrder", purchase.call_order.as_deref()),
                 ("PartNo", purchase.number.as_deref()),
                 ("OrderConfNo", None),
@@ -30,10 +40,13 @@ impl Preparation<'_> {
         }
     }
 
-    fn item(&self, id: &str) -> Vec<(&'static str, Option<&str>)> {
+    fn item<'a>(&'a self, id: &'a str) -> Vec<(&'static str, Option<&'a str>)> {
         match self {
-            Self::Purchase(purchase, _) => {
+            Self::Purchase(purchase, _, base) => {
                 let mut fields = vec![("DeliveryChara", None)];
+                if base.is_some() {
+                    fields.push(("RepOrder", Some(id)));
+                }
                 if let Some(qty) = purchase.quantities.as_ref().and_then(|m| m.get(id)) {
                     fields.push(("Qty", Some(qty.lexical())));
                 }
@@ -50,29 +63,37 @@ impl<'a> Writer<'a> {
         root: Node<'_, '_>,
         purchase: &'a Purchase,
     ) -> Result<(), Diagnostic> {
-        let ns = self.source.identified()?.namespace;
-        let orders = root.children().filter(|o| o.has_tag_name((ns, "Order")));
-        if self.data.boq_id.is_some() || orders.clone().count() != 1 {
+        let profile = self.source.identified()?;
+        let ns = profile.namespace;
+        let mut orders = root.children().filter(|o| o.has_tag_name((ns, "Order")));
+        let Some(order) = orders
+            .next()
+            .filter(|_| orders.next().is_none() && self.data.boq_id.is_none())
+        else {
             return Err(self.source.at(
                 root.range().start,
                 "phase.input",
                 "ambiguous or unrelated order data".into(),
             ));
-        }
-        let lines = orders
-            .flat_map(|order| order.children())
+        };
+        let call = (profile.phase == self.route.target)
+            .then(|| super::super::order::delivery::header(order));
+        let lines = order
+            .children()
             .filter(|n| n.has_tag_name((ns, "OrderItem")))
             .map(|n| Line {
                 offset: n.range().start,
                 id: n.attribute("ID").map(str::trim),
                 delivery: member(n, "DeliveryChara").and_then(scalar),
                 character: member(n, "ItemChara").and_then(scalar),
-                quantity: member(n, "Qty").is_some(),
+                quantity: member(n, "Qty")
+                    .and_then(scalar)
+                    .and_then(|s| crate::Decimal::parse(&s)),
             });
         let diagnostic = |m: Mismatch| self.source.at(m.offset, m.code, m.message.into());
-        let selected = purchase.select(lines).map_err(diagnostic)?;
+        let selected = purchase.select(lines, call.as_ref()).map_err(diagnostic)?;
         self.open.extend(selected.open.into_iter().map(diagnostic));
-        self.order = Some(Preparation::Purchase(purchase, selected.omit));
+        self.order = Some(Preparation::Purchase(purchase, selected.omit, call));
         Ok(())
     }
 

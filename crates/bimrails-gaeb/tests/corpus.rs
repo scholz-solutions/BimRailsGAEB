@@ -77,6 +77,8 @@ mod orders;
 mod preparation;
 #[path = "corpus/purchase.rs"]
 mod purchase;
+#[path = "corpus/purchase_calls.rs"]
+mod purchase_calls;
 #[path = "corpus/reb_editions.rs"]
 mod reb_editions;
 #[path = "corpus/reconcile.rs"]
@@ -238,6 +240,7 @@ operations!(
     order_rules,
     orders,
     preparation,
+    purchase_calls,
     purchase,
     reb_editions,
     reconcile,

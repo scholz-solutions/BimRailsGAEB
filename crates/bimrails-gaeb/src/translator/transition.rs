@@ -171,8 +171,8 @@ impl Document {
         })
     }
 
-    /// Order X94 items at the quoted terms. A partial selection uses the
-    /// quantities specified by the customer, without repricing.
+    /// Order X94 items or request a delivery from an X96 call order.
+    /// A delivery requires explicit quantities and retains the agreed prices.
     ///
     /// # Errors
     /// Rejects unavailable items, unknown IDs, invalid quantities and invalid headers.
