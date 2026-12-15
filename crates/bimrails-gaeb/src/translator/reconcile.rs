@@ -1,11 +1,13 @@
 use super::{
     Node,
     award::{child, position_number, required, text, token},
+    costs::normalized_key,
     error,
 };
 use crate::{
     Decimal, Diagnostic, Document, PositionNumber, Profile,
-    reconcile::{Bill, CostElement, Project, full_number},
+    reconcile::{Bill, CostElement, Project, accepts_total, full_number},
+    rules::ItemFacts,
 };
 use std::collections::HashMap;
 
@@ -88,7 +90,7 @@ impl<'a> Source<'a> {
             .bill
             .ok_or_else(|| error(self.family, "bill.missing", "expected a BoQ"))?;
         let ns = self.profile.namespace;
-        let name = child(bill, "BoQInfo").and_then(|info| text(info, "Name"));
+        let name = child(bill, "BoQInfo").and_then(|info| key(info, "Name"));
         let mut items = vec![];
         let mut overrides = self.overrides()?;
         for node in super::positions(bill, ns) {
@@ -109,6 +111,7 @@ impl<'a> Source<'a> {
                 })
             } else {
                 crate::pricing::item_total(&facts)
+                    .or_else(|| reported_total(node, extra, ns, &facts))
             };
             items.push((number, total, node.range().start));
         }
@@ -162,10 +165,37 @@ impl<'a> Source<'a> {
     }
 }
 
+// X52 and Lib5x tgItem: UP is optional and IT already includes the discount.
+fn reported_total(
+    node: Node<'_, '_>,
+    extra: Option<Node<'_, '_>>,
+    ns: &str,
+    item: &ItemFacts,
+) -> Option<bigdecimal::BigDecimal> {
+    if item.unit_price.is_none()
+        && (child(node, "UP").is_some() || extra.and_then(|n| child(n, "UP")).is_some())
+    {
+        return None;
+    }
+    let updated = extra.and_then(|n| child(n, "IT"));
+    let field = updated.or_else(|| child(node, "IT"))?;
+    let base =
+        (extra.is_some() && updated.is_none()).then(|| super::item_fields(node.children(), ns));
+    if !accepts_total(item, base.as_ref()) {
+        return None;
+    }
+    Some(Decimal::parse(&super::scalar(field)?)?.value().clone())
+}
+
+// Lib5x tgCostElement and tgProjectBoQItemRef use tgNormalizedString derivatives.
+fn key(node: Node<'_, '_>, field: &str) -> Option<String> {
+    text(node, field).map(|s| normalized_key(&s).into_owned())
+}
+
 fn element_number(node: Node<'_, '_>, profile: Profile) -> Result<PositionNumber, Diagnostic> {
     let missing = || error(node, "bill.number", "missing cost element identifier");
     if profile.phase.ends_with(".2") {
-        return text(node, "EleNo")
+        return key(node, "EleNo")
             .as_deref()
             .and_then(full_number)
             .ok_or_else(missing);
@@ -179,12 +209,15 @@ fn element_number(node: Node<'_, '_>, profile: Profile) -> Result<PositionNumber
         .ancestors()
         .skip(1)
         .filter(|n| n.has_tag_name((ns, "ECCtgy")) || n.has_tag_name((ns, "CostElement")))
-        .filter_map(|n| n.attribute("ElePart").map(str::to_owned))
+        .filter_map(|n| {
+            n.attribute("ElePart")
+                .map(|s| normalized_key(s).into_owned())
+        })
         .collect();
     categories.reverse();
     Ok(PositionNumber {
         categories,
-        item: item.into(),
+        item: normalized_key(item).into_owned(),
         index: None,
     })
 }
@@ -209,8 +242,8 @@ fn referenced(
             "multiple project references for one amount",
         ));
     }
-    let name = text(item, "BoQName").unwrap_or_default();
-    let number = text(item, "BoQItemRNo").unwrap_or_default();
+    let name = key(item, "BoQName").unwrap_or_default();
+    let number = key(item, "BoQItemRNo").unwrap_or_default();
     bill.resolve(&name, &number)
         .ok_or_else(|| error(item, "bill.reference", "invalid project bill reference"))
 }

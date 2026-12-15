@@ -1,4 +1,4 @@
-use crate::{Decimal, PositionNumber};
+use crate::{Decimal, PositionNumber, rules::ItemFacts};
 use bigdecimal::{BigDecimal, Zero};
 use std::collections::{HashMap, HashSet};
 
@@ -26,6 +26,26 @@ pub(crate) enum Fault {
     Currency,
     DuplicateLeft(usize),
     DuplicateRight(usize),
+}
+
+// Lib5x tgBoQItemRef/AddItem replaces only supplied fields. A changed
+// price basis invalidates the original IT when it cannot be recalculated.
+pub(crate) fn accepts_total(item: &ItemFacts, inherited: Option<&ItemFacts>) -> bool {
+    if item.status.not_offered || item.invalid_discount || item.lump_sum.malformed_quantity {
+        return false;
+    }
+    let Some(base) = inherited else {
+        return true;
+    };
+    base.implicit_one() == item.implicit_one()
+        && base.free_quantity == item.free_quantity
+        && [
+            (&base.quantity, &item.quantity),
+            (&base.unit_price, &item.unit_price),
+            (&base.discount, &item.discount),
+        ]
+        .iter()
+        .all(|(a, b)| a.as_ref().map(Decimal::value) == b.as_ref().map(Decimal::value))
 }
 
 impl Bill {

@@ -11,15 +11,18 @@ use crate::{
 use std::{borrow::Cow, collections::HashMap};
 
 // GAEB Lib tgCostType/@Key and tgCostApproach/@Key use xs:normalizedString.
-// XSD 1.0 §3.3.1 replaces whitespace left by character references without collapsing it.
 pub(super) fn cost_key<'a>(node: Node<'a, '_>) -> Option<Cow<'a, str>> {
-    let key = node.attribute("Key")?;
+    node.attribute("Key").map(normalized_key)
+}
+
+// XSD 1.0 §3.3.1 replaces whitespace left by character references without collapsing it.
+pub(super) fn normalized_key(key: &str) -> Cow<'_, str> {
     let whitespace = ['\t', '\r', '\n'];
-    Some(if key.contains(whitespace) {
+    if key.contains(whitespace) {
         Cow::Owned(key.replace(whitespace, " "))
     } else {
         Cow::Borrowed(key)
-    })
+    }
 }
 
 fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {

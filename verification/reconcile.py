@@ -231,6 +231,111 @@ def override_pairs(root, rows, stream):
             yield catalog, path, root / "ava/reconcile-01.tsv"
 
 
+def sample(root, stream, source, tree, label):
+    xsd, _, version, phase, family, *_ = source
+    path = root / "reconcile" / f"{version}-{label}.X{phase}"
+    tree.write(path, encoding="utf-8")
+    print(xsd, path, version, phase, family, label, file=stream, sep="\t")
+    return path
+
+
+# Lib5x tgCostElement, tgProjectBoQItemRef and XSD 1.0 §3.3.1.
+# xs:normalizedString replaces each tab or line break with one space.
+def named_pairs(root, rows, stream):
+    bill = next(r for r in rows if r[1].parent.name == "sortsys" and r[3] == "86")
+    tree = parse(bill[1])
+    tree.find(".//{*}BoQInfo/{*}Name").text = "Muster\rAuftrag"
+    project = sample(root, stream, bill, tree, "name")
+    for row in rows:
+        if row[5] != "project":
+            continue
+        tree = parse(row[1])
+        for label, gap in (("name", "\n"), ("spaces", "  ")):
+            for n in tree.findall(".//{*}ProjectBoQItemRef/{*}BoQName"):
+                n.text = "Muster" + gap + "Auftrag"
+            link = sample(root, stream, row, tree, label)
+            if label == "name":
+                yield project, link, root / "ava/reconcile-01.tsv"
+                yield link, project, root / "ava/reconcile-10.tsv"
+            else:
+                yield project, link, "bill.reference"
+                yield link, project, "bill.reference"
+    yield from keyed_pairs(root, rows, stream)
+
+
+def keyed_catalogs(root, rows, stream):
+    for row in rows:
+        _, path, version, phase, _, kind, _ = row
+        if kind != "native":
+            continue
+        tree = parse(path)
+        gap = "\t" if phase.startswith("50") else " "
+        for n in tree.findall(".//*[@ElePart]"):
+            label = "A" if n.get("ID") == "group" else "X"
+            n.set("ElePart", label + gap + n.get("ElePart"))
+        for n in tree.findall(".//{*}EleNo"):
+            n.text = "A" + gap + n.text.replace(".", ".X" + gap)
+        yield (version, phase), sample(root, stream, row, tree, "key")
+
+
+def keyed_pairs(root, rows, stream):
+    catalog = dict(keyed_catalogs(root, rows, stream))
+    for i, j in ((0, 1), (1, 0)):
+        base = root / "ava" / f"reconcile-{i}{j}.tsv"
+        ref = root / "reconcile" / f"key-{i}{j}.tsv"
+        with ref.open("w", encoding="utf-8") as file:
+            for line in base.read_text(encoding="utf-8").splitlines():
+                group, part, rest = line.split("\t", 2)
+                print("A " + group, "X " + part, rest, sep="\t", file=file)
+        for (version, phase), path in catalog.items():
+            if phase.startswith(f"5{i}"):
+                suffix = "1" if phase.endswith(".2") else "2"
+                yield path, catalog[version, f"5{j}.{suffix}"], ref
+
+
+def reported_pairs(root, rows, stream):
+    # X52 and Lib5x tgItem/IT already include the discount, even without UP.
+    bill = root / "files/sortsys/sortsys.x86"
+    base = root / "ava/reconcile-00.tsv"
+    first, rest = base.read_text(encoding="utf-8").split("\n", 1)
+    original = first.split("\t")[3]
+    changed = (
+        (root / "ava/reconcile-01.tsv").read_text(encoding="utf-8").split("\n", 1)[0]
+    )
+    missing = root / "reconcile/missing.tsv"
+    missing.write_text(f"01\t1\t\t{original}\t-\t-\n{rest}", encoding="utf-8")
+    updated = root / "reconcile/updated.tsv"
+    updated.write_text(changed + "\n" + rest, encoding="utf-8")
+    for row in rows:
+        _, path, _, phase, _, kind, _ = row
+        if kind != "embedded" and not (path.parent.name == "sortsys" and phase == "52"):
+            continue
+        tree = parse(path)
+        if phase == "52":
+            add_wages(tree.find(".//{*}BoQ"))
+        item = tree.find(".//{*}Itemlist/{*}Item")
+        price = item.find("{*}UP")
+        if item.find("{*}IT") is None:
+            total = ET.Element(f"{{{ET.QName(item).namespace}}}IT")
+            total.text = changed.split("\t")[4]
+            price.addnext(total)
+        item.remove(item.find("{*}Qty") if phase.endswith(".2") else price)
+        source = sample(root, stream, row, tree, "reported")
+        i = int(phase.startswith("51"))
+        yield source, bill, root / "ava" / f"reconcile-{i}0.tsv"
+        yield bill, source, root / "ava" / f"reconcile-0{i}.tsv"
+        if phase == "50.1":
+            ref = tree.find(".//{*}BoQItemRef")
+            assert ref.get("IDRef") == item.get("ID")
+            extra = add(ref, "AddItem", ID="replacement", RNoPart=item.get("RNoPart"))
+            qty = add(extra, "Qty", "0" + item.findtext("{*}Qty"))
+            yield bill, sample(root, stream, row, tree, "same"), base
+            qty.text = "1.000"
+            yield bill, sample(root, stream, row, tree, "stale"), missing
+            add(extra, "IT", changed.split("\t")[4])
+            yield bill, sample(root, stream, row, tree, "updated"), updated
+
+
 def additional(root, rows, verdicts):
     out = root / "reconcile"
     out.mkdir(exist_ok=True)
@@ -260,7 +365,9 @@ def additional(root, rows, verdicts):
             print(xsd, path, v, phase, family, "markup", sep="\t", file=probes)
             docs.append((path, int(phase.startswith("51")), value))
         overrides = list(override_pairs(root, rows, probes))
-    assert verdicts(root, manifest) == ["valid"] * 22
+        overrides.extend(named_pairs(root, rows, probes))
+        overrides.extend(reported_pairs(root, rows, probes))
+    assert verdicts(root, manifest) == ["valid"] * 54
     return docs, overrides
 
 
@@ -326,7 +433,7 @@ def check(root):
         assert not gaeb.Schema(Path(xsd)).validate(doc) and not doc.check_rules(), (
             source
         )
-    assert len(pairs) == 382
+    assert len(pairs) == 430
     rejected = 0
     for pair in pairs:
         source, target, table = pair.split("\t")
@@ -344,7 +451,7 @@ def check(root):
         assert expected
         for row, line in zip(left.reconcile_items(right), expected, strict=True):
             check_row(row, line, pair)
-    assert rejected == 56
+    assert rejected == 64
     print(
         len(pairs) - rejected,
         "X50–X52 and X86 comparisons checked against gaebboss-core",

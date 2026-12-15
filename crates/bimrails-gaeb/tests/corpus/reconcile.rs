@@ -13,7 +13,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             "{source}"
         );
     }
-    assert_eq!(pairs.lines().count(), 382);
+    assert_eq!(pairs.lines().count(), 430);
     let mut rejected = 0;
     for pair in pairs.lines() {
         let fields: Vec<_> = pair.split('\t').collect();
@@ -59,6 +59,6 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    assert_eq!(rejected, 56);
+    assert_eq!(rejected, 64);
     Ok(())
 }
