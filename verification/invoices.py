@@ -1,12 +1,13 @@
 """GAEB 3.2 §§8.4.3, 8.4.7–9, 3.3/3.4 §§8.1.3, 8.2.2. Sortsys contract and invoice."""
 
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from itertools import chain
 from pathlib import Path
 from xml.parsers import expat
 
 import bimrails_gaeb as gaeb
+import invoice_totals
 from lxml import etree as ET
 from profiles import entries
 from valuation import DECIMAL, amounts
@@ -44,6 +45,7 @@ def observations(path):
             yield "invoice.approval"
         if pair := operands(item):
             yield pair
+    yield from invoice_totals.references(tree, ns)
 
 
 def references(rows):
@@ -218,7 +220,20 @@ def charged(data, row, total):
         + kind.encode()
         + b">"
     )
-    return data.replace(b"<Item " + item + b"</Item>", part, 1)
+    updated = data.replace(b"<Item " + item + b"</Item>", part, 1)
+    tree = ET.fromstring(updated)
+    assert len(tree.findall(".//{*}BoQCtgy")) == 1
+    assert len(tree.findall(".//{*}Totals/{*}Total")) == 2
+    assert tree.find(".//{*}Totals/{*}TotAfterDisc") is None
+    net = sum(Decimal(n.text) for n in tree.iter("{*}IT"))
+    for field in tree.iter("{*}Total"):
+        field.text = str(net)
+    for gross in tree.iter("{*}TotalGross"):
+        vat = Decimal(tree.findtext(".//{*}InvoiceShare/{*}Percent"))
+        gross.text = str(
+            (net * (1 + vat / 100)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        )
+    return ET.tostring(tree, encoding="utf-8")
 
 
 def calculations(root):

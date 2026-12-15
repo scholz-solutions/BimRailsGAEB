@@ -67,6 +67,8 @@ mod inquiry;
 mod invoice_lump;
 #[path = "corpus/invoice_markup.rs"]
 mod invoice_markup;
+#[path = "corpus/invoice_totals.rs"]
+mod invoice_totals;
 #[path = "corpus/invoices.rs"]
 mod invoices;
 #[path = "corpus/item_digits.rs"]
@@ -242,6 +244,7 @@ operations!(
     bids,
     cost_approaches,
     billing,
+    invoice_totals,
     bill_summary,
     bvbs_ava,
     bvbs_import,

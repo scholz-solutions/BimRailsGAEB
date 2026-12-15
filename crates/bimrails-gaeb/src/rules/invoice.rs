@@ -1,10 +1,13 @@
 use super::{Rule, SINCE_32};
-use crate::{Decimal, pricing};
+use crate::{Decimal, award::totals::Adjustment, pricing};
+use bigdecimal::BigDecimal;
 
 #[derive(Debug)]
 pub(crate) enum Observation {
     Status(bool),
     Amount(bool),
+    Total,
+    Discount,
     ContractAmount,
     ContractUnit,
     LumpQuantity,
@@ -14,6 +17,36 @@ pub(crate) enum Observation {
     Unknown,
     Cancelled,
     Change,
+}
+
+pub(crate) struct Subtotal {
+    pub net: BigDecimal,
+    pub total_error: bool,
+    pub discount_error: bool,
+}
+
+impl Subtotal {
+    pub fn reconcile(
+        mut parts: impl Iterator<Item = Option<BigDecimal>>,
+        declared: Option<&Decimal>,
+        adjustment: Option<&Adjustment>,
+        discounted: Option<&Decimal>,
+    ) -> Option<Self> {
+        let first = parts.next()??;
+        let sum = parts.try_fold(first, |sum, value| Some(sum + value?))?;
+        let total_error = declared.is_some_and(|v| v.value() != &sum);
+        // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 Nr. 5: only rounded amounts carry upwards.
+        let net = adjustment.map_or_else(|| sum.clone(), |change| change.apply(&sum));
+        let discount_error = matches!(
+            adjustment,
+            Some(Adjustment::Percent(_) | Adjustment::Amount(_))
+        ) && discounted.is_none_or(|v| v.value() != &net);
+        Some(Self {
+            net,
+            total_error,
+            discount_error,
+        })
+    }
 }
 
 impl Observation {
@@ -52,7 +85,25 @@ pub(crate) const BILL: Rule<Observation> = Rule {
 const MARKUP: &str =
     "GAEB 3.2 §§8.4.10, 11.2.4, 3.3/3.4 §§8.1.3.9, 8.2.2.9 and X89/B tgMarkupItem/ITMarkup";
 
+const TOTALS: &str = "GAEB 3.2 §§2.1.2, 4.6.16, 3.3/3.4 §§2.1.2, 4.6.17 and X89/X89B tgTotals";
+
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "invoice.total",
+        source: TOTALS,
+        message: "Total differs from the sum of billed item amounts or net section totals",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Total),
+    },
+    Rule {
+        code: "invoice.discount",
+        source: TOTALS,
+        message: "TotAfterDisc differs from the billed subtotal after the discount",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Discount),
+    },
     Rule {
         code: "invoice.markup-base",
         source: MARKUP,

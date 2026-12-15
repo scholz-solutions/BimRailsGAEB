@@ -47,6 +47,7 @@ import handles
 import inquiry
 import invoice_lump
 import invoice_markup
+import invoice_totals
 import invoices
 import item_digits
 import lexical
@@ -128,6 +129,7 @@ OPERATIONS = {
         estimates,
         cost_approaches,
         billing,
+        invoice_totals,
         bill_summary,
         bvbs_ava,
         bvbs_import,
@@ -492,6 +494,7 @@ def run(root):
     cost_approaches.run(root, verdicts)
     billing.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
+    invoice_totals.run(root, verdicts)
     bill_summary.run(root, verdicts)
     bvbs_ava.run(root, rows, verdicts)
     bvbs_import.run(root, rows, verdicts)
