@@ -3,7 +3,7 @@ use bimrails_gaeb::{Document, Schema};
 use std::fs::File;
 use std::hint::black_box;
 use std::io::{Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 const ROUNDS: usize = 9;
@@ -16,6 +16,7 @@ struct Case {
     bid: Document,
     changed: Document,
     output: File,
+    saved: PathBuf,
 }
 
 fn load(
@@ -44,7 +45,10 @@ fn load(
     assert_eq!(doc.compare_bids(&[&bid])?.len(), size);
     assert_eq!(doc.to_bytes().as_ref(), data);
     assert_eq!(bid.to_bytes().as_ref(), reply);
+    let saved = timings.with_file_name(format!("save-{size}.xml"));
+    File::create_new(&saved)?.set_len(data.len() as u64 + 1)?;
     Ok(Case {
+        saved,
         size,
         data,
         doc,
@@ -140,6 +144,10 @@ fn scaling() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     measure(&mut out, &cases, "to_bytes", |c| c.doc.to_bytes())?;
     measure(&mut out, &cases, "write", write)?;
+    measure(&mut out, &cases, "save", |c| {
+        let saved = std::fs::write(&c.saved, c.doc.to_bytes());
+        assert!(saved.is_ok(), "{saved:?}");
+    })?;
     measure(&mut out, &cases, "copy", |c| {
         c.doc.to_bytes().as_ref().to_vec()
     })?;
@@ -148,6 +156,7 @@ fn scaling() -> Result<(), Box<dyn std::error::Error>> {
         let mut bytes = Vec::new();
         case.output.read_to_end(&mut bytes)?;
         assert!(bytes == case.data);
+        assert!(std::fs::read(case.saved)? == case.data);
     }
     Ok(())
 }

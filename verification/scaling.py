@@ -26,6 +26,7 @@ OPERATIONS = (
     "differences",
     "to_bytes",
     "write",
+    "save",
     "copy",
 )
 ROUNDS = 9
@@ -151,10 +152,11 @@ def write(doc, output):
         data = data[written:]
 
 
-def operations(root, count, request, response, output):
+def operations(root, count, request, response, output, saved):
     data = (root / "generated" / f"scale-83-{count}.xml").read_bytes()
     reply = (root / "generated" / f"scale-84-{count}.xml").read_bytes()
     edited = (root / "generated" / f"scale-change-83-{count}.xml").read_bytes()
+    saved.write_bytes(data + b"stale tail")
     changed = gaeb.Document(edited)
     doc = gaeb.Document(data)
     bid = gaeb.Document(reply)
@@ -176,6 +178,7 @@ def operations(root, count, request, response, output):
         "differences": lambda: doc.differences(changed),
         "to_bytes": doc.to_bytes,
         "write": lambda: write(doc, output),
+        "save": lambda: saved.write_bytes(doc.to_bytes()),
         "copy": lambda: memoryview(doc.to_bytes()).tobytes(),
     }
 
@@ -193,7 +196,12 @@ def measure_python(root, schemas):
         outputs = {
             n: stack.enter_context(TemporaryFile(dir=root, buffering=0)) for n in SIZES
         }
-        cases = {n: operations(root, n, request, response, outputs[n]) for n in SIZES}
+        directory = Path(stack.enter_context(TemporaryDirectory(dir=root)))
+        saved = {n: directory / f"save-{n}.xml" for n in SIZES}
+        cases = {
+            n: operations(root, n, request, response, outputs[n], saved[n])
+            for n in SIZES
+        }
         for name in OPERATIONS:
             calls = {n: calibrate(cases[n][name]) for n in SIZES}
             for n, index in rounds():
@@ -202,6 +210,7 @@ def measure_python(root, schemas):
             output.seek(0)
             expected = root / "generated" / f"scale-83-{n}.xml"
             assert output.read() == expected.read_bytes(), expected
+            assert saved[n].read_bytes() == expected.read_bytes(), expected
 
 
 def measure_rust(root, schemas):
