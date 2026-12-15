@@ -30,7 +30,7 @@ pub(crate) struct Selection {
 
 const fn error(offset: usize, code: &'static str, message: &'static str) -> Mismatch {
     Mismatch {
-        offset,
+        offset: Some(offset),
         code,
         message,
     }

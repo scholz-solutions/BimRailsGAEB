@@ -109,7 +109,7 @@ fn messages(errors: Vec<StructuredError>) -> String {
 }
 
 fn failure(message: &str) -> Diagnostic {
-    Diagnostic::new("xsd.validation", message, 1, 1)
+    Diagnostic::unlocated("xsd.validation", message)
 }
 
 fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnostic> {
@@ -123,7 +123,10 @@ fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnost
     let xml = match Parser::default().parse_string_with_diagnostics(bytes, options) {
         Ok((xml, _warnings)) => xml,
         Err(XmlParseFailure::ParseFailed(errors)) if !errors.is_empty() => {
-            return errors.into_iter().map(reported).collect();
+            return errors
+                .into_iter()
+                .map(|e| reported(e, parser_line))
+                .collect();
         }
         Err(error) => {
             return vec![failure(&format!(
@@ -137,23 +140,46 @@ fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnost
     if errors.is_empty() {
         return vec![failure("XSD validation failed")];
     }
-    errors.into_iter().map(reported).collect()
+    errors.into_iter().map(|e| reported(e, node_line)).collect()
 }
 
-fn reported(error: StructuredError) -> Diagnostic {
-    Diagnostic::new(
-        "xsd.validation",
-        error
-            .message
-            .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
-        error.line.and_then(|n| n.try_into().ok()).unwrap_or(1),
-        error.col.and_then(|n| n.try_into().ok()).unwrap_or(1),
-    )
+// Parser errors carry the parser's own `int` line counter; validation errors
+// carry the line stored in the offending node (see `node_line`).
+fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<usize>) -> Diagnostic {
+    let line = error.line.and_then(line);
+    Diagnostic {
+        line,
+        column: line.and(error.col.and_then(|n| n.try_into().ok()).filter(|&n| n > 0)),
+        ..Diagnostic::unlocated(
+            "xsd.validation",
+            error
+                .message
+                .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
+        )
+    }
+}
+
+// libxml2 stores a node's line as `unsigned short` and, without
+// XML_PARSE_BIG_LINES, saturates it at 65535 (include/libxml/tree.h,
+// `xmlNode.line`). The `libxml` crate 0.3 cannot set that option, so a
+// reported line of 65535 or more may name any later line. Treat it as unknown
+// rather than report a wrong location. Zero and negative lines are unknown too.
+const LINE_LIMIT: usize = 65_535;
+
+fn node_line(line: std::ffi::c_int) -> Option<usize> {
+    parser_line(line).filter(|&line| line < LINE_LIMIT)
+}
+
+fn parser_line(line: std::ffi::c_int) -> Option<usize> {
+    usize::try_from(line).ok().filter(|&line| line > 0)
 }
 
 // libxml2 usually reports only the line, even for an entire LV on one line.
 // XML 1.0 §3.1 permits whitespace after the element name. On error, map
 // distinct start-tag lines in a second parse back to the original offsets.
+// The marked copy has one line per start tag, so in documents with 65535 or
+// more start tags later lines are unreliable (see `node_line`); those
+// issues keep the line from the first parse, or no location at all.
 fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Diagnostic]) {
     use quick_xml::{Reader, events::Event};
     let mut reader = Reader::from_reader(bytes);
@@ -197,9 +223,24 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
     marked.extend_from_slice(rest);
     for (issue, detail) in issues.iter_mut().zip(validate(context, &marked)) {
         if issue.message == detail.message
-            && let Some(&pos) = positions.get(&detail.line)
+            && let Some(&(line, column)) = detail.line.and_then(|line| positions.get(&line))
         {
-            (issue.line, issue.column) = pos;
+            (issue.line, issue.column) = (Some(line), Some(column));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::node_line;
+
+    #[test]
+    fn saturated_libxml2_lines_are_unknown() {
+        assert_eq!(node_line(0), None);
+        assert_eq!(node_line(-1), None);
+        assert_eq!(node_line(1), Some(1));
+        assert_eq!(node_line(65_534), Some(65_534));
+        assert_eq!(node_line(65_535), None);
+        assert_eq!(node_line(70_001), None);
     }
 }

@@ -325,7 +325,7 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
                     "bill.duplicate",
                     "duplicate key in second document".into(),
                 ),
-                Fault::Currency => other.at(0, "bill.currency", "different currencies".into()),
+                Fault::Currency => Diagnostic::unlocated("bill.currency", "different currencies"),
             })
             .map_err(Into::into)
     }

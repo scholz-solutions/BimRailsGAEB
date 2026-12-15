@@ -273,9 +273,7 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
         let source = self.source.identified()?;
         let target = calculation.identified()?;
         if target.phase != "52" {
-            return Err(calculation
-                .at(0, "gaeb.phase", "expected X52".into())
-                .into());
+            return Err(Diagnostic::unlocated("gaeb.phase", "expected X52").into());
         }
         let left = parse(self.source)?;
         let right = parse(calculation)?;
@@ -297,10 +295,9 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
     pub fn cost_approaches(&self) -> Result<Vec<CostApproach>, crate::Error> {
         let profile = self.source.identified()?;
         if !PHASES.contains(&profile.phase.as_str()) {
-            return Err(self
-                .source
-                .at(0, "gaeb.phase", "expected X50, X51, X52 or X80".into())
-                .into());
+            return Err(
+                Diagnostic::unlocated("gaeb.phase", "expected X50, X51, X52 or X80").into(),
+            );
         }
         if profile.family == crate::Family::ElementalCosting {
             let projection = self.source.elemental_projection()?;

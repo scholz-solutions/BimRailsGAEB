@@ -69,7 +69,7 @@ impl<'a> IssueData<'a> {
             None
         } else {
             Some(IssueDate::parse(date).ok_or_else(|| {
-                crate::Diagnostic::new("phase.date", "invalid creation date", 1, 1)
+                crate::Diagnostic::unlocated("phase.date", "invalid creation date")
             })?)
         };
         Ok(Self {

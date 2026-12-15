@@ -260,12 +260,19 @@ impl Document {
         Diagnostic::new(code, message, line, column)
     }
 
+    fn located(&self, offset: Option<usize>, code: &'static str, message: String) -> Diagnostic {
+        match offset {
+            Some(offset) => self.at(offset, code, message),
+            None => Diagnostic::unlocated(code, message),
+        }
+    }
+
     fn identified(&self) -> Result<Profile, Diagnostic> {
         self.profile.ok_or_else(|| {
             self.diagnostics
                 .first()
                 .cloned()
-                .unwrap_or_else(|| self.at(0, "gaeb.identity", "no unambiguous phase".into()))
+                .unwrap_or_else(|| Diagnostic::unlocated("gaeb.identity", "no unambiguous phase"))
         })
     }
 

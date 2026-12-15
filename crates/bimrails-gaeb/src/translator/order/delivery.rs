@@ -81,10 +81,9 @@ fn read(doc: &Document, source: bool) -> Result<&Order, Diagnostic> {
     {
         return Ok(order);
     }
-    Err(doc.at(
-        0,
+    Err(Diagnostic::unlocated(
         "order.phase",
-        "expected one X96 call order and delivery (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+        "expected one X96 call order and delivery (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
     ))
 }
 
@@ -92,6 +91,6 @@ pub(super) fn check(doc: &Document, reply: &Document) -> Result<Vec<Diagnostic>,
     Ok(read(doc, true)?
         .compare_delivery(read(reply, false)?)
         .into_iter()
-        .map(|m| reply.at(m.offset, m.code, m.message.into()))
+        .map(|m| reply.located(m.offset, m.code, m.message.into()))
         .collect())
 }

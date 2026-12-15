@@ -526,7 +526,10 @@ impl Document {
         if matches!(phase, "83" | "84" | "85") && self.profile().is_some_and(|p| p.phase == phase) {
             return Ok(crate::Translated::<Award>::try_from(self)?.data);
         }
-        Err(self.at(0, "gaeb.phase", format!("expected X{phase}")))
+        Err(Diagnostic::unlocated(
+            "gaeb.phase",
+            format!("expected X{phase}"),
+        ))
     }
 }
 

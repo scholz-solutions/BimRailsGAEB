@@ -19,8 +19,7 @@ impl crate::Translated<'_, crate::Award> {
     ) -> Result<(Derivation, Derivation), crate::Error> {
         let (request, response) = transition::tender(self.source.identified()?.phase.as_str())
             .ok_or_else(|| {
-                self.source
-                    .at(0, "gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86".into())
+                crate::Diagnostic::unlocated("gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86")
             })?;
         Ok((
             self.source.project(request, data, Input::None)?,

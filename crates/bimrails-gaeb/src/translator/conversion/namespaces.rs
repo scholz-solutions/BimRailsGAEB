@@ -41,7 +41,7 @@ impl Scope {
 
     fn enter(&mut self, tag: &BytesStart<'_>, doc: &Document, old: &str) -> Result<(), Diagnostic> {
         self.depth = self.depth.saturating_add(1);
-        let error = |message| doc.at(0, "xml.namespace", message);
+        let error = |message| Diagnostic::unlocated("xml.namespace", message);
         let mut prefixes = Vec::new();
         for attr in tag.attributes().with_checks(false) {
             let attr = attr.map_err(|e| error(e.to_string()))?;
@@ -106,7 +106,7 @@ pub(super) fn translate(
     loop {
         match reader
             .read_event()
-            .map_err(|e| doc.at(0, "xml.namespace", e.to_string()))?
+            .map_err(|e| Diagnostic::unlocated("xml.namespace", e.to_string()))?
         {
             Event::Start(tag) => scope.enter(&tag, doc, old)?,
             Event::Empty(tag) => {

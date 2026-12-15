@@ -118,9 +118,7 @@ impl crate::Translated<'_, crate::Award> {
         let source = self.source.identified()?;
         let target = reply.identified()?;
         if source.phase != "86" || target.phase != "87" {
-            return Err(reply
-                .at(0, "gaeb.phase", "expected X86 and X87".into())
-                .into());
+            return Err(Diagnostic::unlocated("gaeb.phase", "expected X86 and X87").into());
         }
         Ok(reply.report(confirmation::check(&terms(self.source)?, &terms(reply)?)))
     }

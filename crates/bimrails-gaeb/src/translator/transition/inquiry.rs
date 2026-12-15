@@ -75,7 +75,7 @@ impl<'a> Writer<'a> {
             return Err(error(root, "phase.input", "an inquiry has no BoQID"));
         }
         let diagnostic =
-            |d: crate::order::Mismatch| self.source.at(d.offset, d.code, d.message.into());
+            |d: crate::order::Mismatch| self.source.located(d.offset, d.code, d.message.into());
         let selection = data.select(articles(root)).map_err(diagnostic)?;
         self.open.extend(selection.open.into_iter().map(diagnostic));
         // GAEB 3.1 Order tgPrjInfo uses shorter identifiers than Award.

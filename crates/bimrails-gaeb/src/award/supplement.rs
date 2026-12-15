@@ -45,8 +45,14 @@ pub(crate) fn select<'a>(
         selected.positions.insert(item.offset);
         selected.numbers.insert(number);
     }
-    if requested.len() != ids.len() {
-        return Err(Issue::new(0, "phase.id", "unknown item ID", SOURCE));
-    }
     Ok(selected)
+}
+
+impl Selection {
+    /// Whether every requested ID named a position: each accepted ID adds
+    /// exactly one position offset. An unknown ID has no location in the
+    /// source, so the caller reports it without one.
+    pub(crate) fn covers(&self, requested: &BTreeSet<String>) -> bool {
+        self.positions.len() == requested.len()
+    }
 }

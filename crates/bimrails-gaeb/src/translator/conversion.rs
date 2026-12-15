@@ -67,8 +67,7 @@ impl Document {
     ) -> Result<Conversion, Diagnostic> {
         let profile = self.identified()?;
         let unavailable = || {
-            self.at(
-                0,
+            Diagnostic::unlocated(
                 "gaeb.unsupported",
                 format!(
                     "X{} is unavailable in GAEB {version} ({})",
@@ -129,7 +128,7 @@ impl Translator {
                 loss.original = doc
                     .as_bytes()
                     .get(loss.offset..end)
-                    .ok_or_else(|| doc.at(0, "xml.range", "invalid UTF-16 range".into()))?
+                    .ok_or_else(|| Diagnostic::unlocated("xml.range", "invalid UTF-16 range"))?
                     .to_vec();
             }
         }

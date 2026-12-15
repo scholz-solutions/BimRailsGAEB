@@ -262,22 +262,18 @@ impl crate::Translated<'_, crate::Award> {
             || !matches!(quote.phase.as_str(), "84" | "85")
             || target.phase != "86"
         {
-            return Err(contract
-                .at(
-                    0,
-                    "gaeb.phase",
-                    "expected invitation, offer and contract".into(),
-                )
-                .into());
+            return Err(Diagnostic::unlocated(
+                "gaeb.phase",
+                "expected invitation, offer and contract",
+            )
+            .into());
         }
         if source.version != quote.version || source.version != target.version {
-            return Err(contract
-                .at(
-                    0,
-                    "award.version",
-                    "invitation, offer and contract must have the same version".into(),
-                )
-                .into());
+            return Err(Diagnostic::unlocated(
+                "award.version",
+                "invitation, offer and contract must have the same version",
+            )
+            .into());
         }
         let errors = self.source.check_selected(bid)?;
         if !errors.is_empty() {

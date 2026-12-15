@@ -203,9 +203,7 @@ impl crate::Translated<'_, crate::Award> {
         let source = self.source.identified()?;
         let target = reply.identified()?;
         if source.phase != "86" || !matches!(target.phase.as_str(), "89" | "89B") {
-            return Err(reply
-                .at(0, "gaeb.phase", "expected X86 and X89 or X89B".into())
-                .into());
+            return Err(Diagnostic::unlocated("gaeb.phase", "expected X86 and X89 or X89B").into());
         }
         let findings = self.source.invoice_model()?.compare(reply.invoice_model()?);
         Ok(reply.report(

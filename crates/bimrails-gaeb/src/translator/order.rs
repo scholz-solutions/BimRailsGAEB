@@ -137,10 +137,9 @@ impl crate::Translated<'_, crate::Order> {
         let (_, exchange) = crate::transition::supplier(source)
             .filter(|(phase, _)| *phase == target)
             .ok_or_else(|| {
-                reply.at(
-                    0,
+                Diagnostic::unlocated(
                     "order.phase",
-                    "expected X93/X94, X96/X96 or X96/X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+                    "expected X93/X94, X96/X96 or X96/X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
                 )
             })?;
         Ok(self
@@ -150,7 +149,7 @@ impl crate::Translated<'_, crate::Order> {
                 exchange,
             )
             .into_iter()
-            .map(|e| reply.at(e.offset, e.code, e.message.into()))
+            .map(|e| reply.located(e.offset, e.code, e.message.into()))
             .collect())
     }
 }

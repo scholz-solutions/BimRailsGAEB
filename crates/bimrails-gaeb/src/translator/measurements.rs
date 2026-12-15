@@ -205,14 +205,11 @@ impl<T: crate::Measured> crate::Translated<'_, T> {
                 &embedded
             }
             _ => {
-                return Err(self
-                    .source
-                    .at(
-                        0,
-                        "measurement.phase",
-                        "expected X31 or an LV with takeoffs".into(),
-                    )
-                    .into());
+                return Err(Diagnostic::unlocated(
+                    "measurement.phase",
+                    "expected X31 or an LV with takeoffs",
+                )
+                .into());
             }
         };
         let edition = model.edition.ok_or_else(|| {

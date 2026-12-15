@@ -90,13 +90,11 @@ impl Document {
         if target.phase != crate::transition::ALTERNATIVE.target
             || self.identified()?.version != target.version
         {
-            return Err(bid
-                .at(
-                    0,
-                    "gaeb.phase",
-                    "expected X83 and X85 of the same version".into(),
-                )
-                .into());
+            return Err(Diagnostic::unlocated(
+                "gaeb.phase",
+                "expected X83 and X85 of the same version",
+            )
+            .into());
         }
         let xml = parse(bid)?;
         let root = xml.root_element();

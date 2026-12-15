@@ -192,9 +192,9 @@ impl crate::Translated<'_, crate::Award> {
         if target.phase != crate::transition::TIME_AWARD.target
             || target.version != self.source.identified()?.version
         {
-            return Err(contract
-                .at(0, "gaeb.phase", "expected X86ZR of the same version".into())
-                .into());
+            return Err(
+                Diagnostic::unlocated("gaeb.phase", "expected X86ZR of the same version").into(),
+            );
         }
         let mut errors = self.check_time_bid(bid)?;
         errors.extend(

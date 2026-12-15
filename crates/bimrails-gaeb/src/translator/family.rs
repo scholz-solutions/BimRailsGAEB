@@ -72,7 +72,7 @@ impl Document {
         self.content
             .family
             .as_ref()
-            .ok_or_else(|| self.family_error("an identified document"))?
+            .ok_or_else(|| Self::family_error("an identified document"))?
             .as_ref()
             .map_err(Clone::clone)
     }
@@ -106,8 +106,8 @@ impl Document {
         })
     }
 
-    fn family_error(&self, name: &str) -> Diagnostic {
-        self.at(0, "gaeb.phase", format!("expected {name}"))
+    fn family_error(name: &str) -> Diagnostic {
+        Diagnostic::unlocated("gaeb.phase", format!("expected {name}"))
     }
 
     pub(super) fn invoice_model(&self) -> Result<&Statement, Diagnostic> {
@@ -120,7 +120,7 @@ impl Document {
     pub(super) fn elemental_projection(&self) -> Result<&costs::Projection, Diagnostic> {
         match self.projection()? {
             Family::ElementalCosting(v) => Ok(v),
-            _ => Err(self.family_error("an elemental costing")),
+            _ => Err(Self::family_error("an elemental costing")),
         }
     }
 }
@@ -132,7 +132,7 @@ macro_rules! family {
             fn try_from(doc: &'a Document) -> Result<Self, Self::Error> {
                 match doc.model()? {
                     Model::$kind(view) => Ok(view),
-                    _ => Err(doc.family_error(stringify!($kind)).into()),
+                    _ => Err(Document::family_error(stringify!($kind)).into()),
                 }
             }
         }

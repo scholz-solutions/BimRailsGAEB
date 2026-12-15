@@ -87,7 +87,7 @@ impl<'a> Writer<'a> {
             }
         };
         let call = (profile.phase == self.route.target).then_some(&order.header);
-        let diagnostic = |m: Mismatch| self.source.at(m.offset, m.code, m.message.into());
+        let diagnostic = |m: Mismatch| self.source.located(m.offset, m.code, m.message.into());
         let selected = purchase.select(&order.lines, call).map_err(diagnostic)?;
         self.open.extend(selected.open.into_iter().map(diagnostic));
         self.order = Some(Preparation::Purchase(purchase, selected.omit, call));
@@ -115,7 +115,7 @@ impl<'a> Writer<'a> {
             .flat_map(|order| &order.lines)
             .map(|line| (line.offset, line.id.as_deref()));
         let reply = Reply { exchange, data };
-        let diagnostic = |m: Mismatch| self.source.at(m.offset, m.code, m.message.into());
+        let diagnostic = |m: Mismatch| self.source.located(m.offset, m.code, m.message.into());
         let open = reply.validate(lines).map_err(diagnostic)?;
         self.open.extend(open.into_iter().map(diagnostic));
         self.order = Some(Preparation::Supplier(reply));

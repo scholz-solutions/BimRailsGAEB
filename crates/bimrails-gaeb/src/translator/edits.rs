@@ -406,17 +406,15 @@ impl Document {
     fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
         let profile = self.identified()?;
         if profile.phase == "84" {
-            return Err(self.at(
-                0,
+            return Err(Diagnostic::unlocated(
                 "edit.phase",
-                "X84 must retain the X83 bill structure (GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19)".into(),
+                "X84 must retain the X83 bill structure (GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19)",
             ));
         }
         if profile.family != crate::Family::Award {
-            return Err(self.at(
-                0,
+            return Err(Diagnostic::unlocated(
                 "edit.phase",
-                "requires a bill with editable OZ (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)".into(),
+                "requires a bill with editable OZ (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
             ));
         }
         Ok(profile.namespace)

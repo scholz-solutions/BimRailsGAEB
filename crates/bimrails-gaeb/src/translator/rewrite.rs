@@ -65,7 +65,10 @@ pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document
     let mut offset = 0;
     for edit in edits {
         if edit.range.end > doc.xml_bytes().len() || edit.range.start > edit.range.end {
-            return Err(doc.at(0, "gaeb.rewrite", "invalid source range".into()));
+            return Err(Diagnostic::unlocated(
+                "gaeb.rewrite",
+                "invalid source range",
+            ));
         }
         let Some(unchanged) = bytes.get(offset..doc.original_offset(edit.range.start)) else {
             return Err(doc.at(
@@ -85,7 +88,7 @@ pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document
     output.extend_from_slice(
         bytes
             .get(offset..)
-            .ok_or_else(|| doc.at(0, "gaeb.rewrite", "invalid source range".into()))?,
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.rewrite", "invalid source range"))?,
     );
     let result = Document::read(&output);
     result.identified()?;

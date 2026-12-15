@@ -19,11 +19,10 @@ use std::{
 type Element<'a> = Node<'a, 'a>;
 type Changes = Vec<(Range<usize>, String)>;
 
-pub(super) fn missing_bill(costs: &Document) -> Diagnostic {
-    costs.at(
-        0,
+pub(super) fn missing_bill() -> Diagnostic {
+    Diagnostic::unlocated(
         "phase.bill",
-        "expected existing X80 of same version (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2)".into(),
+        "expected existing X80 of same version (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2)",
     )
 }
 
@@ -42,7 +41,7 @@ impl crate::Translated<'_, crate::Award> {
         let bill = self.source.identified()?;
         let costs = calculation.identified()?;
         if bill.phase != route.target || bill.version != costs.version {
-            return Err(missing_bill(calculation).into());
+            return Err(missing_bill().into());
         }
         if let Some(issue) = self.check_calculation(calculation)?.into_iter().next() {
             return Err(issue.into());

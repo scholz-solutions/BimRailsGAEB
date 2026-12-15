@@ -41,14 +41,15 @@ pub(crate) struct Customer {
 }
 
 pub(crate) struct Mismatch {
-    pub offset: usize,
+    /// `None` for a mismatch in caller input without a source location.
+    pub offset: Option<usize>,
     pub code: &'static str,
     pub message: &'static str,
 }
 
 const fn error(offset: usize, code: &'static str, message: &'static str) -> Mismatch {
     Mismatch {
-        offset,
+        offset: Some(offset),
         code,
         message,
     }
@@ -181,7 +182,11 @@ impl OrderDocument {
             }
         }
         for _ in others {
-            issues.push(error(0, "order.missing", REFERENCE));
+            issues.push(Mismatch {
+                offset: None,
+                code: "order.missing",
+                message: REFERENCE,
+            });
         }
         issues.sort_by_key(|v| v.offset);
         issues

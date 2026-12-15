@@ -87,7 +87,7 @@ impl WorkingCopy {
     fn current(&self) -> Result<MutexGuard<'_, Current>, Diagnostic> {
         self.0
             .lock()
-            .map_err(|_| Diagnostic::new("edit.lock", "working copy unavailable", 1, 1))
+            .map_err(|_| Diagnostic::unlocated("edit.lock", "working copy unavailable"))
     }
 }
 
@@ -263,9 +263,7 @@ impl Element {
             .get(&self.id)
             .filter(|link| self.token.ptr_eq(&Arc::downgrade(&link.token)))
             .ok_or_else(|| {
-                current
-                    .doc
-                    .at(0, "edit.deleted", format!("deleted element {}", self.id))
+                Diagnostic::unlocated("edit.deleted", format!("deleted element {}", self.id))
             })?;
         let (at, bindings) = &link.inherited;
         let (head, rest) = current
@@ -273,11 +271,7 @@ impl Element {
             .xml_bytes()
             .get(link.range.clone())
             .and_then(|raw| raw.split_at_checked(*at))
-            .ok_or_else(|| {
-                current
-                    .doc
-                    .at(0, "edit.kind", "invalid element span".into())
-            })?;
+            .ok_or_else(|| Diagnostic::unlocated("edit.kind", "invalid element span"))?;
         Ok([head, bindings.as_bytes(), rest].concat())
     }
 }

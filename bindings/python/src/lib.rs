@@ -22,7 +22,7 @@ pyo3::create_exception!(
     bimrails_gaeb._core,
     GaebError,
     PyValueError,
-    "A GAEB diagnostic with one-based source coordinates."
+    "A GAEB diagnostic; line and column are None without a source location."
 );
 
 fn failure(error: gaeb::Error) -> PyErr {
@@ -52,8 +52,8 @@ struct Diagnostic {
     code: &'static str,
     message: String,
     rule_source: Option<&'static str>,
-    line: usize,
-    column: usize,
+    line: Option<usize>,
+    column: Option<usize>,
 }
 
 impl From<&gaeb::Diagnostic> for Diagnostic {

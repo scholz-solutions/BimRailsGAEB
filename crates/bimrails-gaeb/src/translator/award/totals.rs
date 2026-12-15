@@ -300,7 +300,10 @@ impl Document {
     fn contracts<T>(&self, evaluate: impl Fn(Contract) -> T) -> Result<Vec<T>, Diagnostic> {
         let profile = self.identified()?;
         if profile.phase != "86" {
-            return Err(self.at(0, "gaeb.phase", "contract totals require X86".into()));
+            return Err(Diagnostic::unlocated(
+                "gaeb.phase",
+                "contract totals require X86",
+            ));
         }
         let ns = profile.namespace;
         let xml = super::super::parse(self)?;

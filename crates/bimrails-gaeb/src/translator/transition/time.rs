@@ -123,13 +123,11 @@ impl crate::Translated<'_, crate::Award> {
             || target.phase != crate::transition::TIME_BID.target
             || source.version != target.version
         {
-            return Err(bid
-                .at(
-                    0,
-                    "gaeb.phase",
-                    "expected X83Z and X84Z of the same version".into(),
-                )
-                .into());
+            return Err(Diagnostic::unlocated(
+                "gaeb.phase",
+                "expected X83Z and X84Z of the same version",
+            )
+            .into());
         }
         let read = |doc: &Document, ns: &str| {
             let xml = parse(doc)?;

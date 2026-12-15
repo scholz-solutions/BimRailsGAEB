@@ -80,7 +80,7 @@ impl<'a> Exchange<'a> {
     pub(super) fn root(&self) -> Result<&Record<'a>, Diagnostic> {
         self.members
             .first()
-            .ok_or_else(|| self.document.at(0, "gaeb.missing", "missing root".into()))
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.missing", "missing root"))
     }
     pub(super) fn children(&self, record: &Record<'a>) -> &[Record<'a>] {
         self.members
@@ -145,7 +145,7 @@ impl Translator {
         let source = doc
             .content
             .edition
-            .ok_or_else(|| doc.at(0, "gaeb.unsupported", "unknown source edition".into()))?;
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.unsupported", "unknown source edition"))?;
         let info = required(root, "GAEBInfo")?;
         let facts = Facts {
             profile: source.profile,

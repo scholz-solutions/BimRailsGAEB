@@ -49,10 +49,9 @@ impl Document {
     // here carry discount and tax terms only. X86 valuation recalculates amounts.
     fn combined(&self, bid: &Self, (name, base): (&str, &Self)) -> Result<Self, Diagnostic> {
         if self.identified()?.version != base.identified()?.version {
-            return Err(base.at(
-                0,
+            return Err(Diagnostic::unlocated(
                 "phase.edition",
-                "base offer belongs to another GAEB version".into(),
+                "base offer belongs to another GAEB version",
             ));
         }
         if let Some(issue) = crate::Translated::<crate::Award>::try_from(self)?

@@ -154,13 +154,11 @@ impl<T: crate::TakeoffSource> crate::Translated<'_, T> {
             || target.phase != "31"
             || transition::find(source.phase.as_str(), target.phase.as_str()).is_none()
         {
-            return Err(reply
-                .at(
-                    0,
-                    "gaeb.phase",
-                    "expected an LV and X31 of the same version".into(),
-                )
-                .into());
+            return Err(Diagnostic::unlocated(
+                "gaeb.phase",
+                "expected an LV and X31 of the same version",
+            )
+            .into());
         }
         let xml = parse(self.source)?;
         let bill = super::project(xml.root_element(), source)?;

@@ -147,10 +147,7 @@ impl crate::Translated<'_, crate::QtyDeterm> {
     ) -> Result<Document, crate::Error> {
         let profile = self.source.identified()?;
         if profile.phase != "31" {
-            return Err(self
-                .source
-                .at(0, "measurement.phase", "requires X31".into())
-                .into());
+            return Err(Diagnostic::unlocated("measurement.phase", "requires X31").into());
         }
         let xml = parse(self.source)?;
         let root = xml.root_element();

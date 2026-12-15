@@ -70,10 +70,9 @@ impl crate::Translated<'_, crate::Order> {
     ) -> Result<Derivation, crate::Error> {
         let (target, _) = transition::supplier(self.source.identified()?.phase.as_str())
             .ok_or_else(|| {
-                self.source.at(
-                    0,
+                Diagnostic::unlocated(
                     "phase.transition",
-                    "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+                    "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
                 )
             })?;
         self.source
@@ -151,7 +150,7 @@ impl Document {
             Strategy::Invitation { supplement: true } => {
                 Input::Supplement(&std::collections::BTreeSet::new())
             }
-            Strategy::Calculation => return Err(calculation::missing_bill(self).into()),
+            Strategy::Calculation => return Err(calculation::missing_bill().into()),
             Strategy::TimeAward(_)
             | Strategy::Contract(_)
             | Strategy::Invitation { supplement: false }
@@ -164,8 +163,7 @@ impl Document {
     fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
         let profile = self.identified()?;
         transition::find(profile.phase.as_str(), phase).ok_or_else(|| {
-            self.at(
-                0,
+            Diagnostic::unlocated(
                 "phase.transition",
                 transition::rejection(profile.phase.as_str(), phase),
             )
@@ -175,7 +173,10 @@ impl Document {
     fn authorize(&self, route: &'static Transition) -> Result<&'static Transition, Diagnostic> {
         let source = self.identified()?.phase.as_str();
         if !route.accepts(source) {
-            return Err(self.at(0, "phase.transition", route.rejection(source)));
+            return Err(Diagnostic::unlocated(
+                "phase.transition",
+                route.rejection(source),
+            ));
         }
         Ok(route)
     }
@@ -195,7 +196,7 @@ impl Document {
         let release = member(root, "GAEBInfo")
             .and_then(|h| member(h, "VersDate"))
             .and_then(scalar)
-            .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.missing", "missing GAEBInfo/VersDate"))?;
         let release =
             profile
                 .version
@@ -205,8 +206,7 @@ impl Document {
             .version
             .edition(phase, Some(release))
             .ok_or_else(|| {
-                self.at(
-                    0,
+                Diagnostic::unlocated(
                     "phase.edition",
                     format!(
                         "X{phase} is unavailable for {} ({release})",
@@ -305,7 +305,12 @@ impl Document {
                 | Strategy::Confirmation,
                 Input::None,
             ) => {}
-            _ => return Err(self.at(0, "phase.input", "inputs do not match transition".into())),
+            _ => {
+                return Err(Diagnostic::unlocated(
+                    "phase.input",
+                    "inputs do not match transition",
+                ));
+            }
         }
         writer.write(root)?;
         writer.finish()
@@ -399,9 +404,10 @@ impl<'a> Writer<'a> {
             .and_then(|a| member(a, "BoQID"))
             .and_then(scalar);
         if source_key.as_deref() != self.data.boq_id {
-            return Err(self
-                .source
-                .at(0, "phase.key", "confirmation cannot replace BoQID".into()));
+            return Err(Diagnostic::unlocated(
+                "phase.key",
+                "confirmation cannot replace BoQID",
+            ));
         }
         Ok(())
     }

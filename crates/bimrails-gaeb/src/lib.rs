@@ -160,7 +160,13 @@ pub fn profiles() -> &'static [Profile] {
     translator::profiles()
 }
 
-/// A diagnostic with one-based source coordinates.
+/// A finding or failure, located in the source where a location exists.
+///
+/// Operations on caller input (an unknown phase, an invalid issue date, an
+/// unknown ID) and failures of the validator itself have no source location;
+/// their [`line`](Self::line) and [`column`](Self::column) are `None`. Some
+/// validator messages carry only a line, so [`column`](Self::column) is `None`
+/// while [`line`](Self::line) is set. A column is never set without a line.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct Diagnostic {
@@ -170,10 +176,10 @@ pub struct Diagnostic {
     pub message: String,
     /// GAEB or BVBS reference for a registered business rule.
     pub rule_source: Option<&'static str>,
-    /// Source line.
-    pub line: usize,
-    /// Source column.
-    pub column: usize,
+    /// One-based source line, if the diagnostic has a location.
+    pub line: Option<usize>,
+    /// One-based source column, if known.
+    pub column: Option<usize>,
 }
 
 impl Diagnostic {
@@ -181,22 +187,36 @@ impl Diagnostic {
     #[must_use]
     pub fn new(code: &'static str, message: impl Into<String>, line: usize, column: usize) -> Self {
         Self {
+            line: Some(line),
+            column: Some(column),
+            ..Self::unlocated(code, message)
+        }
+    }
+
+    /// Create a diagnostic without a source location.
+    #[must_use]
+    pub fn unlocated(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
             code,
             message: message.into(),
             rule_source: None,
-            line,
-            column,
+            line: None,
+            column: None,
         }
     }
 }
 
 impl std::fmt::Display for Diagnostic {
+    /// Format as `code at line:column: message`, `code at line N: message`
+    /// or, without a location, `code: message`, followed by the rule source.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{} at {}:{}: {}",
-            self.code, self.line, self.column, self.message
-        )?;
+        f.write_str(self.code)?;
+        match (self.line, self.column) {
+            (Some(line), Some(column)) => write!(f, " at {line}:{column}")?,
+            (Some(line), None) => write!(f, " at line {line}")?,
+            (None, _) => {}
+        }
+        write!(f, ": {}", self.message)?;
         if let Some(source) = self.rule_source {
             write!(f, " ({source})")?;
         }
@@ -231,3 +251,25 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::Diagnostic;
+
+    #[test]
+    fn display_omits_an_unknown_location() {
+        assert_eq!(
+            Diagnostic::unlocated("gaeb.phase", "expected X83").to_string(),
+            "gaeb.phase: expected X83"
+        );
+        assert_eq!(
+            Diagnostic::new("xml.syntax", "unexpected end", 3, 7).to_string(),
+            "xml.syntax at 3:7: unexpected end"
+        );
+        let line_only = Diagnostic {
+            line: Some(4),
+            ..Diagnostic::unlocated("xsd.validation", "invalid")
+        };
+        assert_eq!(line_only.to_string(), "xsd.validation at line 4: invalid");
+    }
+}

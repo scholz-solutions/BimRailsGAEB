@@ -34,10 +34,9 @@ impl<'a> Inputs<'a> {
         };
         let profile = details.identified()?;
         if profile != target.profile {
-            return Err(details.at(
-                0,
+            return Err(Diagnostic::unlocated(
                 "phase.input",
-                "expected invoice details in the target profile".into(),
+                "expected invoice details in the target profile",
             ));
         }
         let xml = parse(details)?;
@@ -109,7 +108,10 @@ impl Document {
     ) -> Result<Derivation, Diagnostic> {
         let route = self.route(phase)?;
         if !matches!(route.strategy, Strategy::Invoice) {
-            return Err(self.at(0, "phase.transition", "expected X86 to X89 or X89B".into()));
+            return Err(Diagnostic::unlocated(
+                "phase.transition",
+                "expected X86 to X89 or X89B",
+            ));
         }
         self.project(route, data, super::Input::Invoice(billing))
     }

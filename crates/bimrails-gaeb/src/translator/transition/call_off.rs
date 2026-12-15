@@ -67,13 +67,11 @@ impl crate::Translated<'_, crate::Award> {
             || source.version != target.version
             || !crate::transition::CALL_OFF.accepts(source.phase.as_str())
         {
-            return Err(order
-                .at(
-                    0,
-                    "gaeb.phase",
-                    "expected X86 or X86ZR and X86ZE of the same version".into(),
-                )
-                .into());
+            return Err(Diagnostic::unlocated(
+                "gaeb.phase",
+                "expected X86 or X86ZR and X86ZE of the same version",
+            )
+            .into());
         }
         let source_xml = parse(self.source)?;
         let target_xml = parse(order)?;

@@ -102,6 +102,12 @@ impl<'a> Writer<'a> {
     ) -> Result<(), Diagnostic> {
         let selected = supplement::select(self.source.content.positions(), requested)
             .map_err(|issue| self.source.diagnostic(issue))?;
+        if !selected.covers(requested) {
+            return Err(Diagnostic {
+                rule_source: Some(SOURCE),
+                ..Diagnostic::unlocated("phase.id", "unknown item ID")
+            });
+        }
         if requested.is_empty() {
             self.open.push(error(
                 root,
