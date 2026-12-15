@@ -41,6 +41,12 @@ fn per_item<T>(
         .collect()
 }
 
+pub(super) fn comments(
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<String, Vec<String>>> {
+    per_item(values, |lines| lines.cast::<PyList>()?.to_tuple().extract())
+}
+
 pub(super) fn amounts(
     decimal: &Bound<'_, PyAny>,
     values: Option<&Bound<'_, PyDict>>,

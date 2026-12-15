@@ -14,6 +14,7 @@ import alternative_awards
 import alternatives
 import award_pairs
 import awards
+import bid_comments
 import bid_headers
 import bids
 import billing
@@ -79,6 +80,7 @@ from robustness import UNPARSABLE, duplicate_headers
 OPERATIONS = {
     module.__name__: module
     for module in (
+        bid_comments,
         bid_headers,
         bids,
         orders,
@@ -459,6 +461,7 @@ def run(root):
     bvbs_tender.run(root, rows, verdicts)
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
+    bid_comments.run(root, verdicts)
     bid_headers.run(root, verdicts)
     measurements.run(root, rows, verdicts)
     embedded.run(root, verdicts)

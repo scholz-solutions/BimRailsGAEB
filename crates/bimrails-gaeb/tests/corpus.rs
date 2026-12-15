@@ -7,6 +7,8 @@ mod alternatives;
 mod award_pairs;
 #[path = "corpus/awards.rs"]
 mod awards;
+#[path = "corpus/bid_comments.rs"]
+mod bid_comments;
 #[path = "corpus/bid_headers.rs"]
 mod bid_headers;
 #[path = "corpus/bids.rs"]
@@ -198,6 +200,7 @@ operations!(
     alternatives,
     award_pairs,
     awards,
+    bid_comments,
     bid_headers,
     bids,
     billing,

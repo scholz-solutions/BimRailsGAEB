@@ -33,6 +33,8 @@ pub struct BidData {
     pub markups: BTreeMap<String, Decimal>,
     /// GAEB 3.4 §11.1.2, keyed by (item ID, indicator key).
     pub sustainability: BTreeMap<(String, String), crate::Indicator>,
+    /// Ordered plain-text comments per item ID, permitted by X83 `BidCommPerm`.
+    pub comments: BTreeMap<String, Vec<String>>,
     /// Plain bidder text keyed by (item ID, requested `MarkLbl`).
     pub complements: BTreeMap<(String, String), String>,
 }
@@ -55,6 +57,7 @@ pub(crate) struct Vat {
 #[derive(Default)]
 pub(crate) struct Plan {
     pub vat: Option<Vat>,
+    pub comments: HashMap<usize, Vec<String>>,
     pub indicators: HashMap<usize, Vec<super::sustainability::Answer>>,
     pub lines: HashMap<usize, Line>,
     pub totals: HashMap<Vec<String>, Option<BigDecimal>>,
@@ -115,6 +118,32 @@ struct Quote<'a> {
 }
 
 impl Plan {
+    fn comments(
+        &mut self,
+        award: &Award,
+        data: &BidData,
+        ids: &HashMap<&str, usize>,
+    ) -> Result<(), Issue> {
+        let issue = |at, reason| Issue::new(at, "phase.comment", reason, super::COMMENTS);
+        for (id, entries) in &data.comments {
+            let item = ids
+                .get(id.as_str())
+                .and_then(|&i| award.positions.get(i))
+                .ok_or_else(|| issue(award.offset, "unknown bidder comment item"))?;
+            let at = item.item.offset;
+            if award.comment_permission.is_none() {
+                return Err(issue(at, "bidder comments were not enabled by X83"));
+            }
+            if item.markup.is_some() {
+                return Err(issue(at, "tgMarkupItem cannot carry BidComm"));
+            }
+            if !entries.is_empty() {
+                self.comments.insert(at, entries.clone());
+            }
+        }
+        Ok(())
+    }
+
     fn line(
         &mut self,
         quote: &Quote<'_>,
@@ -305,6 +334,7 @@ impl Plan {
                 super::COMPLEMENTS,
             ));
         }
+        plan.comments(award, data, &ids)?;
         plan.indicators =
             super::sustainability::prepare(award, data, profile.phase == "84", &mut plan.open)?;
         plan.vat = plan.bill_vat(data.vat.as_ref(), award.offset)?;

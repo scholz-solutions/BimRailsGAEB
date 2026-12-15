@@ -296,6 +296,7 @@ class Document:
         components: dict[str, list[Decimal | None]] | None = None,
         vat: Decimal | None = None,
         sustainability: dict[tuple[str, str], Indicator] | None = None,
+        comments: dict[str, list[str]] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -313,6 +314,7 @@ class Document:
         components: dict[str, list[Decimal | None]] | None = None,
         vat: Decimal | None = None,
         sustainability: dict[tuple[str, str], Indicator] | None = None,
+        comments: dict[str, list[str]] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,

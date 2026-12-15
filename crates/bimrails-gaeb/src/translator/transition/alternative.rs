@@ -216,6 +216,9 @@ impl<'a> Writer<'a> {
             self.replace(node, "AlterBidStatus", Some(kind));
             if let Some(line) = plan.lines.get(&node.range().start) {
                 self.offer_values(node, line);
+                if let Some(entries) = plan.comments.get(&node.range().start) {
+                    self.generated(node, "BidComm", super::bid::comments(entries));
+                }
                 if plan.indicators.contains_key(&node.range().start) {
                     self.generated(
                         node,

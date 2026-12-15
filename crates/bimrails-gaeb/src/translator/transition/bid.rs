@@ -103,6 +103,9 @@ impl<'a> Writer<'a> {
             self.xml.push_str(&description(&line.texts, false, false));
         }
         if let Some(bid) = &self.bid {
+            if let Some(entries) = bid.plan.comments.get(&node.range().start) {
+                self.xml.push_str(&comments(entries));
+            }
             self.xml
                 .push_str(&indicators(&bid.plan, node.range().start));
         }
@@ -135,6 +138,16 @@ impl<'a> Writer<'a> {
         xml.push_str("</Totals>");
         Some(xml)
     }
+}
+
+pub(super) fn comments(entries: &[String]) -> String {
+    let mut xml = String::new();
+    for entry in entries {
+        // XML 1.0 §2.11 normalizes literal CR, including a CR within CRLF.
+        let text = escape(entry).replace('\r', "&#13;");
+        let _ = write!(xml, "<BidComm><span>{text}</span></BidComm>");
+    }
+    xml
 }
 
 pub(super) fn description(texts: &[(String, String)], marked: bool, legacy: bool) -> String {
