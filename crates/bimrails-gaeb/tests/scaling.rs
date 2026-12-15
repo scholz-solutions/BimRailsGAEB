@@ -1,7 +1,8 @@
 //! Release timings for the independently validated BVBS X83/X84 pair.
 use bimrails_gaeb::{Document, Schema};
+use std::fs::File;
 use std::hint::black_box;
-use std::io::Write;
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::time::Instant;
 
@@ -14,6 +15,7 @@ struct Case {
     doc: Document,
     bid: Document,
     changed: Document,
+    output: File,
 }
 
 fn load(
@@ -21,6 +23,7 @@ fn load(
     size: usize,
     request: &Schema,
     response: &Schema,
+    timings: &Path,
 ) -> Result<Case, Box<dyn std::error::Error>> {
     let data = std::fs::read(root.join(format!("scale-83-{size}.xml")))?;
     let reply = std::fs::read(root.join(format!("scale-84-{size}.xml")))?;
@@ -47,6 +50,7 @@ fn load(
         doc,
         bid,
         changed,
+        output: File::create_new(timings.with_file_name(format!("write-{size}.xml")))?,
     })
 }
 
@@ -65,6 +69,14 @@ fn check_difference(
     assert_eq!(results[0].before.as_deref(), Some("1.000"));
     assert_eq!(results[0].after.as_deref(), Some("2.000"));
     Ok(())
+}
+
+fn write(case: &Case) {
+    let mut output = &case.output;
+    let written = output
+        .rewind()
+        .and_then(|()| output.write_all(case.doc.to_bytes().as_ref()));
+    assert!(written.is_ok(), "{written:?}");
 }
 
 fn batch<T>(case: &Case, op: &impl Fn(&Case) -> T, calls: u64) -> u128 {
@@ -113,11 +125,12 @@ fn scaling() -> Result<(), Box<dyn std::error::Error>> {
     let root = std::path::PathBuf::from(std::env::var("GAEB_SCALE")?).join("generated");
     let request = Schema::compile(std::env::var("GAEB_SCHEMA")?)?;
     let response = Schema::compile(std::env::var("GAEB_BID_SCHEMA")?)?;
+    let timings = std::path::PathBuf::from(std::env::var("GAEB_TIMINGS")?);
     let cases = [
-        load(&root, 28, &request, &response)?,
-        load(&root, 2800, &request, &response)?,
+        load(&root, 28, &request, &response, &timings)?,
+        load(&root, 2800, &request, &response, &timings)?,
     ];
-    let mut out = std::fs::File::create_new(std::env::var("GAEB_TIMINGS")?)?;
+    let mut out = File::create_new(&timings)?;
     measure(&mut out, &cases, "read", |c| Document::read(&c.data))?;
     measure(&mut out, &cases, "schema", |c| request.validate(&c.doc))?;
     measure(&mut out, &cases, "rules", |c| c.doc.check_rules())?;
@@ -125,9 +138,16 @@ fn scaling() -> Result<(), Box<dyn std::error::Error>> {
     measure(&mut out, &cases, "differences", |c| {
         c.doc.differences(&c.changed)
     })?;
-    measure(&mut out, &cases, "write", |c| c.doc.to_bytes())?;
+    measure(&mut out, &cases, "to_bytes", |c| c.doc.to_bytes())?;
+    measure(&mut out, &cases, "write", write)?;
     measure(&mut out, &cases, "copy", |c| {
         c.doc.to_bytes().as_ref().to_vec()
     })?;
+    for mut case in cases {
+        case.output.rewind()?;
+        let mut bytes = Vec::new();
+        case.output.read_to_end(&mut bytes)?;
+        assert!(bytes == case.data);
+    }
     Ok(())
 }

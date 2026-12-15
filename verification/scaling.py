@@ -4,11 +4,12 @@ import csv
 import os
 import subprocess
 import sys
+from contextlib import ExitStack
 from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
 from statistics import median
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from time import perf_counter_ns
 
 import bimrails_gaeb as gaeb
@@ -17,7 +18,16 @@ from lxml import etree as ET
 from prices import rates
 
 SIZES = (28, 2800)
-OPERATIONS = ("read", "schema", "rules", "check_bid", "differences", "write", "copy")
+OPERATIONS = (
+    "read",
+    "schema",
+    "rules",
+    "check_bid",
+    "differences",
+    "to_bytes",
+    "write",
+    "copy",
+)
 ROUNDS = 9
 TARGET_NS = 40_000_000
 
@@ -131,7 +141,17 @@ def calibrate(op):
     return max(3, (TARGET_NS * calls + elapsed - 1) // elapsed)
 
 
-def operations(root, count, request, response):
+def write(doc, output):
+    output.seek(0)
+    data = doc.to_bytes()
+    while data:
+        written = output.write(data)
+        if not written:
+            raise OSError("incomplete GAEB write")
+        data = data[written:]
+
+
+def operations(root, count, request, response, output):
     data = (root / "generated" / f"scale-83-{count}.xml").read_bytes()
     reply = (root / "generated" / f"scale-84-{count}.xml").read_bytes()
     edited = (root / "generated" / f"scale-change-83-{count}.xml").read_bytes()
@@ -154,7 +174,8 @@ def operations(root, count, request, response):
         "rules": doc.check_rules,
         "check_bid": lambda: doc.check_bid(bid),
         "differences": lambda: doc.differences(changed),
-        "write": doc.to_bytes,
+        "to_bytes": doc.to_bytes,
+        "write": lambda: write(doc, output),
         "copy": lambda: memoryview(doc.to_bytes()).tobytes(),
     }
 
@@ -168,11 +189,19 @@ def rounds():
 def measure_python(root, schemas):
     request = gaeb.Schema(schemas["83"])
     response = gaeb.Schema(schemas["84"])
-    cases = {n: operations(root, n, request, response) for n in SIZES}
-    for name in OPERATIONS:
-        calls = {n: calibrate(cases[n][name]) for n in SIZES}
-        for n, index in rounds():
-            yield name, n, index, calls[n], batch(cases[n][name], calls[n])
+    with ExitStack() as stack:
+        outputs = {
+            n: stack.enter_context(TemporaryFile(dir=root, buffering=0)) for n in SIZES
+        }
+        cases = {n: operations(root, n, request, response, outputs[n]) for n in SIZES}
+        for name in OPERATIONS:
+            calls = {n: calibrate(cases[n][name]) for n in SIZES}
+            for n, index in rounds():
+                yield name, n, index, calls[n], batch(cases[n][name], calls[n])
+        for n, output in outputs.items():
+            output.seek(0)
+            expected = root / "generated" / f"scale-83-{n}.xml"
+            assert output.read() == expected.read_bytes(), expected
 
 
 def measure_rust(root, schemas):
