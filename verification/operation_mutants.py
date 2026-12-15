@@ -76,6 +76,50 @@ MUTATIONS = [
         "member(original, tag).map(content) != member(kind, tag).map(content)",
         "false",
     ),
+    ("encoding", "translator/utf16", "usize::from(b >= 0xf0)", "0"),
+    (
+        "encoding",
+        "translator",
+        "encoded.offset(&doc.bytes, field.offset)",
+        "field.offset",
+    ),
+    (
+        "encoding_edits",
+        "translator/conversion",
+        "self.original_offset(loss.offset)",
+        "loss.offset",
+    ),
+    (
+        "encoding_edits",
+        "translator/rewrite",
+        "doc.original_offset(edit.range.end)",
+        "edit.range.end",
+    ),
+    ("invoices", "invoice", "unit != ordered", "false"),
+    ("invoices", "invoice", "&expected.after_discount != total.value()", "false"),
+    (
+        "invoices",
+        "invoice",
+        "crate::pricing::line_amounts(quantity, price, discount.as_ref())",
+        "crate::pricing::line_amounts(quantity, price, None)",
+    ),
+    ("reconcile", "translator/reconcile", "self.overrides()?", "HashMap::new()"),
+    (
+        "reconcile",
+        "translator/reconcile",
+        "overrides.insert(id, extra).is_some()",
+        "{overrides.insert(id, extra); false}",
+    ),
+    ("bvbs_tender", "award/bid_amounts", "value.value() != actual", "false"),
+    ("bvbs_tender", "award/bid_amounts", "change.apply(amount)", "amount.clone()"),
+    ("bvbs_tender", "award/bid_amounts", "net.as_ref()", "None"),
+    ("moving", "translator/edits", "current.unwrap_or_default() == uri", "true"),
+    (
+        "moving",
+        "translator/edits/append",
+        "scoped(value, scope, origin, needs_container)",
+        "std::borrow::Cow::Borrowed(value)",
+    ),
 ]
 
 
