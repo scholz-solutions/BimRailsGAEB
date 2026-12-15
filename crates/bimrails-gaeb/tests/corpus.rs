@@ -63,6 +63,8 @@ mod handles;
 mod inquiry;
 #[path = "corpus/invoice_lump.rs"]
 mod invoice_lump;
+#[path = "corpus/invoice_markup.rs"]
+mod invoice_markup;
 #[path = "corpus/invoices.rs"]
 mod invoices;
 #[path = "corpus/lot_edits.rs"]
@@ -222,6 +224,7 @@ operations!(
     price_breakdown,
     award_pairs,
     awards,
+    invoice_markup,
     bid_comments,
     bid_discounts,
     bid_intent,

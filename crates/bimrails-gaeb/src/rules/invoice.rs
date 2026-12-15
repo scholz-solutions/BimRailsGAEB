@@ -8,6 +8,8 @@ pub(crate) enum Observation {
     ContractAmount,
     ContractUnit,
     LumpQuantity,
+    MarkupBase,
+    MarkupMissing,
     Bill(bool, bool),
     Unknown,
     Cancelled,
@@ -47,7 +49,26 @@ pub(crate) const BILL: Rule<Observation> = Rule {
     violated: |o| matches!(o, Observation::Bill(true, false)),
 };
 
+const MARKUP: &str =
+    "GAEB 3.2 §§8.4.10, 11.2.4, 3.3/3.4 §§8.1.3.9, 8.2.2.9 and X89/B tgMarkupItem/ITMarkup";
+
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "invoice.markup-base",
+        source: MARKUP,
+        message: "ITMarkup differs from the billed amounts of the referenced items",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::MarkupBase),
+    },
+    Rule {
+        code: "invoice.markup-missing",
+        source: MARKUP,
+        message: "missing proportional surcharge for billed contract items",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::MarkupMissing),
+    },
     Rule {
         code: "invoice.approval",
         source: CHANGE,

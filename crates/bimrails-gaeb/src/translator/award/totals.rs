@@ -85,7 +85,10 @@ pub(in crate::translator) fn observe(
     }
 }
 
-pub(super) fn references(node: Node<'_, '_>, ns: &str) -> Result<Vec<Reference>, Diagnostic> {
+pub(in crate::translator) fn references(
+    node: Node<'_, '_>,
+    ns: &str,
+) -> Result<Vec<Reference>, Diagnostic> {
     node.children()
         .filter(|n| n.has_tag_name((ns, "MarkupSubQty")))
         .map(|n| {

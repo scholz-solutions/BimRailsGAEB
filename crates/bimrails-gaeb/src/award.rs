@@ -647,7 +647,7 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
 // GAEB 3.1 §2.8.2.11 and BVBS AVA X86, 1.30.20.40/50/70. MarkupItem 2
 // says "beginning of section", but the published .70 text and amounts
 // start a new basis after .50 (100, not 1500). Same interpretation for 3.4.
-struct Basis {
+pub(crate) struct Basis {
     all: Option<BigDecimal>,
     marked: Option<BigDecimal>,
     after_markup: bool,
@@ -674,6 +674,25 @@ fn add(total: &mut Option<BigDecimal>, value: Option<&BigDecimal>) {
 }
 
 impl Basis {
+    pub(crate) fn include(&mut self, marked: bool, value: Option<&BigDecimal>) {
+        if self.after_markup {
+            *self = Self::default();
+        }
+        add(&mut self.all, value);
+        if marked {
+            add(&mut self.marked, value);
+        }
+    }
+
+    pub(crate) fn surcharge_base<'a>(
+        &'a mut self,
+        kind: &Markup,
+        listed: Option<&'a BigDecimal>,
+    ) -> Option<&'a BigDecimal> {
+        self.after_markup = true;
+        self.base(kind, listed)
+    }
+
     fn base<'a>(&'a self, kind: &Markup, listed: Option<&'a BigDecimal>) -> Option<&'a BigDecimal> {
         match kind {
             Markup::All => self.all.as_ref(),
@@ -691,8 +710,7 @@ impl Basis {
         listed: Option<&BigDecimal>,
     ) -> Offer {
         if let Some(kind) = &request.markup {
-            self.after_markup = true;
-            let base = self.base(kind, listed);
+            let base = self.surcharge_base(kind, listed);
             let contribution = base.zip(percentage).and_then(|(base, percent)| {
                 if bid.invalid_discount || bid.status.not_offered {
                     return None;
@@ -711,14 +729,8 @@ impl Basis {
                 contribution,
             };
         }
-        if self.after_markup {
-            *self = Self::default();
-        }
         let result = offer(request, bid);
-        add(&mut self.all, result.summand());
-        if request.marked {
-            add(&mut self.marked, result.summand());
-        }
+        self.include(request.marked, result.summand());
         result
     }
 }

@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
-    invoice::{Line, Quantity, Statement, Terms},
+    invoice::{Line, Pricing, Quantity, Statement, Terms},
     rules::invoice::{Observation, RULES},
 };
 
@@ -91,6 +91,27 @@ fn terms(node: Node<'_, '_>, contract: bool) -> Option<Terms> {
     }
 }
 
+fn pricing(node: Node<'_, '_>, ns: &str, contract: bool) -> Result<Pricing, Diagnostic> {
+    let number = |name| Decimal::parse(&text(node, name)?);
+    let is_markup = node.has_tag_name((ns, "MarkupItem"));
+    Ok(match (contract, is_markup) {
+        (true, false) => Pricing::OrderedItem {
+            id: node.attribute("ID").map(str::to_owned),
+            marked: text(node, "MarkupIt").as_deref() == Some("Yes"),
+        },
+        (true, true) => Pricing::OrderedMarkup {
+            kind: super::award::markup(node),
+            rate: number("Markup"),
+            discount: number("DiscountPcnt"),
+            references: super::award::totals::references(node, ns)?,
+        },
+        (false, false) => Pricing::BilledItem(number("IT")),
+        (false, true) => Pricing::BilledMarkup(
+            child(node, "ITMarkup").and_then(|n| Some((n.range().start, number("ITMarkup")?))),
+        ),
+    })
+}
+
 fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
     let xml = parse(doc)?;
     let family = required(xml.root_element(), profile.family)?;
@@ -110,7 +131,7 @@ fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
             cancelled,
             quantity: quantity(node, contract),
             terms: terms(node, contract),
-            markup: node.has_tag_name((ns, "MarkupItem")),
+            pricing: pricing(node, ns, contract)?,
         });
     }
     Ok(Statement {

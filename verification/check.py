@@ -45,6 +45,7 @@ import fuzz
 import handles
 import inquiry
 import invoice_lump
+import invoice_markup
 import invoices
 import lexical
 import lot_edits
@@ -90,6 +91,7 @@ from robustness import UNPARSABLE, duplicate_headers
 OPERATIONS = {
     module.__name__: module
     for module in (
+        invoice_markup,
         bid_comments,
         bid_discounts,
         bid_intent,
@@ -486,6 +488,7 @@ def run(root):
     bvbs_tender.run(root, rows, verdicts)
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
+    invoice_markup.run(root, verdicts)
     bid_comments.run(root, verdicts)
     bid_discounts.run(root, verdicts)
     bid_intent.run(root, verdicts)

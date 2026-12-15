@@ -1,3 +1,5 @@
+mod markup;
+
 use crate::{
     Decimal, PositionNumber,
     award::{
@@ -22,9 +24,31 @@ pub(crate) struct Line {
     pub change: Option<u16>,
     pub approved: bool,
     pub cancelled: bool,
-    pub markup: bool,
+    pub pricing: Pricing,
     pub quantity: Option<Quantity>,
     pub terms: Option<Terms>,
+}
+
+#[derive(Debug)]
+pub(crate) enum Pricing {
+    OrderedItem {
+        id: Option<String>,
+        marked: bool,
+    },
+    OrderedMarkup {
+        kind: crate::award::Markup,
+        rate: Option<Decimal>,
+        discount: Option<Decimal>,
+        references: Vec<crate::award::totals::Reference>,
+    },
+    BilledItem(Option<Decimal>),
+    BilledMarkup(Option<(usize, Decimal)>),
+}
+
+impl Pricing {
+    fn is_markup(&self) -> bool {
+        matches!(self, Self::OrderedMarkup { .. } | Self::BilledMarkup(_))
+    }
 }
 
 #[derive(Debug)]
@@ -102,14 +126,18 @@ impl Statement {
                 .and_modify(|entry| *entry = None)
                 .or_insert(Some(line));
         }
-        let mut seen = HashSet::new();
+        let mut replies = HashMap::new();
         for line in &invoice.lines {
             let at = line.offset;
             let Some(Some(original)) = index.get(&line.number) else {
+                replies.insert(&line.number, None);
                 findings.push((at, Observation::Unknown));
                 continue;
             };
-            if !seen.insert(&line.number) || line.markup != original.markup {
+            if replies.insert(&line.number, Some(&line.pricing)).is_some()
+                || line.pricing.is_markup() != original.pricing.is_markup()
+            {
+                replies.insert(&line.number, None);
                 findings.push((at, Observation::Unknown));
             }
             findings.extend(line.contract_total(original));
@@ -128,6 +156,7 @@ impl Statement {
                 findings.push((at, Observation::Change));
             }
         }
+        markup::check(self, invoice, &replies, &mut findings);
         findings
     }
 }
