@@ -80,6 +80,24 @@ fn verify(row: &[&str], schema: &Schema, raw: &[u8]) -> Result<bool, Box<dyn Err
     Ok(subtree)
 }
 
+fn prefixed(out: &Path, schema: &Schema) -> Result<(), Box<dyn Error>> {
+    let source = fs::read(out.join("prefix.X83"))?;
+    let restored = fs::read(out.join("restored.X83"))?;
+    let key = "position_1_0";
+    let editor = Document::read(&source).editor();
+    let item = editor.element(key)?;
+    let part = item.to_bytes()?;
+    assert!(part == fs::read(out.join("item.xml"))?);
+    editor.replace(schema, key, &part)?;
+    assert!(editor.document()?.as_bytes() == restored && item.to_bytes()? == part);
+    editor.remove(schema, key)?;
+    assert!(editor.document()?.as_bytes() == fs::read(out.join("removed.X83"))?);
+    editor.insert_before(schema, "position_1_1", &part)?;
+    assert!(editor.document()?.as_bytes() == restored && deleted(&item));
+    assert!(editor.element(key)?.to_bytes()? == part);
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(root.join("tree_edits/cases.tsv"))?;
     let rows: Vec<_> = cases
@@ -92,6 +110,9 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             return Err("missing tree edit source".into());
         };
         let schema = Schema::compile(xsd)?;
+        if Path::new(source).ends_with("sortsys.x83") {
+            prefixed(&root.join("tree_edits"), &schema)?;
+        }
         let raw = fs::read(source)?;
         for row in batch {
             subtrees += usize::from(verify(row, &schema, &raw)?);

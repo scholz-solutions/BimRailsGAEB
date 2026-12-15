@@ -1,4 +1,4 @@
-use super::{Diagnostic, Document, Schema, parse, target, token};
+use super::{Diagnostic, Document, Node, Schema, namespace_insert, parse, target, token};
 use std::{
     collections::HashMap,
     ops::Range,
@@ -27,7 +27,22 @@ struct Current {
 struct Link {
     kind: String,
     range: Range<usize>,
+    inherited: (usize, String),
     token: Arc<()>,
+}
+
+fn inherited(node: Node<'_, '_>) -> (usize, String) {
+    // Unprefixed GAEB fragments inherit the destination's namespace on insertion.
+    if node.namespaces().all(|ns| ns.name().is_none()) {
+        return (0, String::new());
+    }
+    let xml = node.document();
+    namespace_insert(
+        &xml.input_text()[node.range()],
+        xml.root(),
+        Some(node),
+        false,
+    )
 }
 
 impl Document {
@@ -71,9 +86,11 @@ impl Editor {
         let node = target(xml.root_element(), id, ns)?;
         let kind = node.tag_name().name().to_owned();
         let range = node.range();
+        let inherited = inherited(node);
         let link = current.links.entry(id.into()).or_insert_with(|| Link {
             kind,
             range,
+            inherited,
             token: Arc::new(()),
         });
         Ok(Element {
@@ -104,6 +121,7 @@ impl Editor {
                     && link.kind == node.tag_name().name()
                 {
                     link.range = node.range();
+                    link.inherited = inherited(node);
                     live.insert(key, link);
                 }
             }
@@ -207,6 +225,8 @@ impl Element {
                     .doc
                     .at(0, "edit.deleted", format!("deleted element {}", self.id))
             })?;
-        Ok(current.doc.xml_bytes()[link.range.clone()].to_vec())
+        let (at, bindings) = &link.inherited;
+        let (head, rest) = current.doc.xml_bytes()[link.range.clone()].split_at(*at);
+        Ok([head, bindings.as_bytes(), rest].concat())
     }
 }

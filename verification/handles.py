@@ -56,6 +56,24 @@ def verify(row, schema, raw, original):
     return count
 
 
+def prefixed(out, schema):
+    raw = (out / "prefix.X83").read_bytes()
+    restored = (out / "restored.X83").read_bytes()
+    key = "position_1_0"
+    editor = gaeb.Document(raw).editor()
+    item = editor.element(key)
+    part = item.to_bytes()
+    assert part == (out / "item.xml").read_bytes()
+    editor.replace(schema, key, part)
+    assert editor.document().to_bytes() == restored and item.to_bytes() == part
+    editor.remove(schema, key)
+    assert editor.document().to_bytes() == (out / "removed.X83").read_bytes()
+    editor.insert_before(schema, "position_1_1", part)
+    assert editor.document().to_bytes() == restored
+    raises(ReferenceError, item.to_bytes)
+    assert editor.element(key).to_bytes() == part
+
+
 def check(root):
     rows = (root / "tree_edits/cases.tsv").read_text(encoding="utf-8").splitlines()
     subtrees = 0
@@ -63,6 +81,8 @@ def check(root):
         (line.split("\t") for line in rows), lambda r: tuple(r[:2])
     ):
         schema = gaeb.Schema(Path(xsd))
+        if Path(src).name == "sortsys.x83":
+            prefixed(root / "tree_edits", schema)
         raw = Path(src).read_bytes()
         original = tree_edits.fragments(raw)
         subtrees += sum(verify(row, schema, raw, original) for row in cases)

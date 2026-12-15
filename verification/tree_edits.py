@@ -6,6 +6,7 @@ from xml.parsers import expat
 
 import bimrails_gaeb as gaeb
 import renumber
+from lxml import etree as ET
 
 
 def fragments(raw):
@@ -133,6 +134,32 @@ def id_edits(raw, source):
     yield "move_before", key, anchor, "order", rest.replace(before, part + before)
 
 
+def prefixed(raw, out):
+    # Namespaces in XML §6.1. lxml redeclares the inherited prefix on extraction.
+    doc = renumber.xml(raw)
+    root = ET.Element(doc.tag, nsmap={"g": doc.nsmap[None]})
+    root.extend(doc)
+    item = root.find(".//{*}Item[@ID='position_1_0']")
+    part = ET.tostring(item, with_tail=False)
+    (out / "item.xml").write_bytes(part)
+    source = ET.tostring(root)
+    at = source.index(b'<g:Item ID="position_1_0"')
+    item.getparent().remove(item)
+    removed = ET.tostring(root)
+    restored = removed[:at] + part + removed[at:]
+    assert ET.tostring(renumber.xml(restored), method="c14n") == ET.tostring(
+        renumber.xml(source), method="c14n"
+    )
+    for name, data in (
+        ("prefix", source),
+        ("removed", removed),
+        ("restored", restored),
+    ):
+        path = out / f"{name}.X83"
+        path.write_bytes(data)
+        yield path
+
+
 def inputs(rows, out):
     for xsd, source, version, mode in sorted(renumber.inputs(rows, out)):
         yield xsd, source, version, "81", "source", proposals(source, mode, version)
@@ -145,6 +172,9 @@ def inputs(rows, out):
         ):
             src = out / path.name
             yield xsd, src, v, phase, "id-source", id_edits(path.read_bytes(), src)
+            if phase == "83":
+                for case in prefixed(path.read_bytes(), out):
+                    yield xsd, case, v, phase, "prefix", ()
 
 
 def run(root, rows, verdicts):

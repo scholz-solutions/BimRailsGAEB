@@ -208,15 +208,15 @@ fn fragment<'a>(
 
 // Namespaces in XML §6. A move can leave inherited bindings behind.
 // A newly created Itemlist or BoQBody already supplies the GAEB default.
-fn scoped<'a>(
-    text: &'a str,
+fn namespace_insert(
+    text: &str,
     parent: Node<'_, '_>,
     origin: Option<Node<'_, '_>>,
     wrapped: bool,
-) -> Cow<'a, str> {
+) -> (usize, String) {
     let value = text.trim_start();
     let Ok(Event::Start(tag) | Event::Empty(tag)) = Reader::from_str(value).read_event() else {
-        return Cow::Borrowed(text);
+        return (0, String::new());
     };
     let mut bindings = String::new();
     let mut bind = |prefix: Option<&str>, uri: &str| {
@@ -241,11 +241,21 @@ fn scoped<'a>(
     } else if tag.name().prefix().is_none() {
         bind(None, parent.tag_name().namespace().unwrap_or_default());
     }
+    (text.len() - value.len() + 1 + tag.name().0.len(), bindings)
+}
+
+fn scoped<'a>(
+    text: &'a str,
+    parent: Node<'_, '_>,
+    origin: Option<Node<'_, '_>>,
+    wrapped: bool,
+) -> Cow<'a, str> {
+    let (at, bindings) = namespace_insert(text, parent, origin, wrapped);
     if bindings.is_empty() {
         return Cow::Borrowed(text);
     }
     let mut result = text.to_owned();
-    result.insert_str(text.len() - value.len() + 1 + tag.name().0.len(), &bindings);
+    result.insert_str(at, &bindings);
     Cow::Owned(result)
 }
 
