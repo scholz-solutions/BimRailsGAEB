@@ -41,12 +41,12 @@ impl SubBid {
                 "GAEB 3.1–3.4 §2.1.2 and tgSubDescr",
             ));
         }
-        let input = ItemFacts {
-            unit_price: self.price.clone(),
-            quantity: self.quantity.clone(),
-            components: self.components.clone(),
-            ..ItemFacts::default()
-        };
+        let input = ItemFacts::bid(
+            self.price.clone(),
+            self.quantity.clone(),
+            self.components.clone(),
+            None,
+        );
         if part.invalid_components(&input)
             || self.price.is_none() && self.components.iter().any(Option::is_some)
         {

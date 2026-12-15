@@ -64,13 +64,7 @@ pub(super) fn referenced<'a>(
                 return Some(BigDecimal::from(0));
             }
             if let Some(qty) = &reference.quantity {
-                if facts.invalid_discount {
-                    return None;
-                }
-                return Some(
-                    crate::line_amounts(qty, facts.unit_price.as_ref()?, facts.discount.as_ref())
-                        .after_discount,
-                );
+                return facts.price_terms()?.total(Some(qty), false);
             }
             super::offer(line, facts).contribution
         })

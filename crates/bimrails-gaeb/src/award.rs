@@ -599,27 +599,12 @@ fn amount_disagrees(stated: &Decimal, request: &Position, bid: &ItemFacts, offer
     // GAEB 3.1 Muster 2008-001 X83/X84, OZ 1.10.40.10–30, and §§2.7.5.2–3:
     // alternatives may declare the full line price despite a zero contribution.
     if request.markup.is_none() && (request.unit_only || request.item.facts.status.cancelled) {
-        return quoted_amount(request, bid, offer.quantity.as_ref())
+        return bid
+            .stated_price()
+            .total(offer.quantity.as_ref(), request.item.facts.implicit_one())
             .is_some_and(|v| &v != stated.value());
     }
     true
-}
-
-fn quoted_amount(
-    request: &Position,
-    bid: &ItemFacts,
-    quantity: Option<&Decimal>,
-) -> Option<BigDecimal> {
-    let price = &bid.unit_price;
-    if request.item.facts.implicit_one() {
-        price.as_ref().map(|p| {
-            crate::pricing::rounded_amounts(p.value(), bid.discount.as_ref()).after_discount
-        })
-    } else {
-        quantity
-            .zip(price.as_ref())
-            .map(|(qty, up)| crate::line_amounts(qty, up, bid.discount.as_ref()).after_discount)
-    }
 }
 
 fn offer(request: &Position, bid: &ItemFacts) -> Offer {
@@ -628,22 +613,23 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
     } else {
         &request.item.facts.quantity
     };
-    let price = &bid.unit_price;
     let contribution = if request.item.facts.status.cancelled {
         Some(BigDecimal::from(0).with_scale(2))
-    } else if bid.status.not_offered || bid.invalid_discount {
-        None
-    } else if request.unit_only {
-        // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
-        // provisional item without a total contributes zero to the base bid.
-        price.as_ref().map(|_| BigDecimal::from(0).with_scale(2))
     } else {
-        quoted_amount(request, bid, quantity.as_ref())
+        bid.price_terms().and_then(|terms| {
+            if request.unit_only {
+                // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
+                // provisional item without a total contributes zero to the base bid.
+                terms.unit_price.map(|_| BigDecimal::from(0).with_scale(2))
+            } else {
+                terms.total(quantity.as_ref(), request.item.facts.implicit_one())
+            }
+        })
     };
     Offer {
         not_offered: bid.status.not_offered,
         quantity: quantity.clone(),
-        unit_price: price.clone(),
+        unit_price: bid.unit_price.clone(),
         markup_percent: None,
         contribution,
     }
@@ -659,13 +645,10 @@ fn priced_offer(
     if let Some(kind) = &request.markup {
         let base = basis.surcharge_base(kind, listed);
         let contribution = base.zip(percentage).and_then(|(base, percent)| {
-            if bid.invalid_discount || bid.status.not_offered {
-                return None;
-            }
             Some(crate::pricing::surcharge(
                 base,
                 percent,
-                bid.discount.as_ref(),
+                bid.price_terms()?.discount,
             ))
         });
         return Offer {

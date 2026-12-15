@@ -147,13 +147,7 @@ fn terms(
             BID,
         ));
     }
-    let input = ItemFacts {
-        unit_price,
-        components,
-        quantity,
-        discount,
-        ..ItemFacts::default()
-    };
+    let input = ItemFacts::bid(unit_price, quantity, components, discount);
     if input.components.len() > 6 {
         return Err(Issue::new(
             position.item.offset,

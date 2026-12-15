@@ -780,10 +780,7 @@ fn item_fields<'a>(
             _ => {}
         }
         match child.tag_name().name() {
-            "Qty" | "BillQty" => {
-                facts.quantity = number();
-                facts.lump_sum.malformed_quantity = facts.quantity.is_none();
-            }
+            "Qty" | "BillQty" => facts.observe_quantity(number()),
             "LumpSumItem" => facts.lump_sum.declared = scalar(child).as_deref() == Some("Yes"),
             "QU" => facts.lump_sum.unit = scalar(child),
             "Provis" => {
@@ -793,10 +790,7 @@ fn item_fields<'a>(
             "QtySplit" => facts.allocations.push(allocation(child, ns)),
             "NotOffered" => facts.status.not_offered = scalar(child).as_deref() == Some("Yes"),
             "NotAppl" => facts.status.cancelled = scalar(child).as_deref() == Some("Yes"),
-            "DiscountPcnt" => {
-                facts.discount = number();
-                facts.invalid_discount = facts.discount.is_none();
-            }
+            "DiscountPcnt" => facts.observe_discount(number()),
             "UP" => facts.unit_price = number(),
             name if name.starts_with("UPComp") => {
                 if let Some(index) = COMPONENTS.iter().position(|&tag| tag == name) {

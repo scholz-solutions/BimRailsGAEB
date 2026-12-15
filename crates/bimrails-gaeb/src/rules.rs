@@ -9,7 +9,7 @@ pub(super) mod structure;
 pub(super) mod sustainability;
 pub(super) mod takeoff;
 pub(super) mod text;
-use crate::Decimal;
+use crate::{Decimal, pricing::PriceTerms};
 use bigdecimal::BigDecimal;
 
 /// An item observation, including contradictory combinations for diagnostics.
@@ -23,7 +23,8 @@ pub(super) struct ItemFacts {
     pub quantity: Option<Decimal>,
     pub status: OfferStatus,
     pub discount: Option<Decimal>,
-    pub invalid_discount: bool,
+    invalid_discount: bool,
+    malformed_quantity: bool,
     pub allocations: Vec<Option<Allocation>>,
     pub content: contents::Content,
 }
@@ -39,16 +40,55 @@ pub(super) struct LumpSum {
     pub declared: bool,
     pub without_total: bool,
     pub unit: Option<String>,
-    pub malformed_quantity: bool,
 }
 
 impl ItemFacts {
+    pub fn bid(
+        unit_price: Option<Decimal>,
+        quantity: Option<Decimal>,
+        components: Vec<Option<Decimal>>,
+        discount: Option<Decimal>,
+    ) -> Self {
+        Self {
+            unit_price,
+            components,
+            quantity,
+            discount,
+            ..Self::default()
+        }
+    }
+
+    pub fn observe_quantity(&mut self, quantity: Option<Decimal>) {
+        self.malformed_quantity = quantity.is_none();
+        self.quantity = quantity;
+    }
+
+    pub fn observe_discount(&mut self, discount: Option<Decimal>) {
+        self.invalid_discount = discount.is_none();
+        self.discount = discount;
+    }
+
+    pub fn stated_price(&self) -> PriceTerms<'_> {
+        PriceTerms {
+            unit_price: self.unit_price.as_ref(),
+            discount: self.discount.as_ref(),
+        }
+    }
+
+    pub fn price_terms(&self) -> Option<PriceTerms<'_>> {
+        (!self.status.not_offered && !self.invalid_discount).then(|| self.stated_price())
+    }
+
+    pub fn can_carry_total(&self) -> bool {
+        !self.malformed_quantity && self.price_terms().is_some()
+    }
+
     // GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1. A missing lump-sum quantity
     // implies one for pricing without adding a Qty element to the source.
     pub fn implicit_one(&self) -> bool {
         self.lump_sum.declared
             && self.quantity.is_none()
-            && !self.lump_sum.malformed_quantity
+            && !self.malformed_quantity
             && !self.free_quantity
     }
 }

@@ -144,6 +144,23 @@ pub struct ItemAmount {
     pub total: Option<BigDecimal>,
 }
 
+pub(crate) struct PriceTerms<'a> {
+    pub unit_price: Option<&'a Decimal>,
+    pub discount: Option<&'a Decimal>,
+}
+
+impl PriceTerms<'_> {
+    pub fn total(self, quantity: Option<&Decimal>, implicit_one: bool) -> Option<BigDecimal> {
+        let price = self.unit_price?;
+        let amounts = if implicit_one {
+            rounded_amounts(price.value(), self.discount)
+        } else {
+            line_amounts(quantity?, price, self.discount)
+        };
+        Some(amounts.after_discount)
+    }
+}
+
 /// GAEB tgItem/NotAppl and the X86 reference bills (BVBS AVA 3.3,
 /// Item CBNEDCGI). A cancelled position contributes zero even if its
 /// historical quantity and price are retained.
@@ -151,21 +168,6 @@ pub(super) fn item_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
     if item.status.cancelled {
         return Some(BigDecimal::from(0).with_scale(2));
     }
-    if item.status.not_offered || item.invalid_discount {
-        return None;
-    }
-    if item.implicit_one() {
-        return Some(
-            rounded_amounts(item.unit_price.as_ref()?.value(), item.discount.as_ref())
-                .after_discount,
-        );
-    }
-    Some(
-        line_amounts(
-            item.quantity.as_ref()?,
-            item.unit_price.as_ref()?,
-            item.discount.as_ref(),
-        )
-        .after_discount,
-    )
+    item.price_terms()?
+        .total(item.quantity.as_ref(), item.implicit_one())
 }

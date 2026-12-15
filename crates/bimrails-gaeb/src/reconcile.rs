@@ -32,7 +32,7 @@ pub(crate) enum Fault {
 // Lib5x tgBoQItemRef/AddItem replaces only supplied fields. A changed
 // price basis invalidates the original IT when it cannot be recalculated.
 pub(crate) fn accepts_total(item: &ItemFacts, inherited: Option<&ItemFacts>) -> bool {
-    if item.status.not_offered || item.invalid_discount || item.lump_sum.malformed_quantity {
+    if !item.can_carry_total() {
         return false;
     }
     let Some(base) = inherited else {
