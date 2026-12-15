@@ -179,6 +179,29 @@ impl Document {
         ))
     }
 
+    #[pyo3(signature=(date, program, *, items=None, boq_id=None))]
+    fn request_supplement(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        items: Option<Vec<String>>,
+        boq_id: Option<&str>,
+    ) -> PyResult<conversion::Derivation> {
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id,
+        };
+        let result = py
+            .detach(|| {
+                let selected = items.into_iter().flatten().collect();
+                self.0.request_supplement(&issue, &selected)
+            })
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        conversion::derive(py, result)
+    }
+
     #[pyo3(signature=(phase, date, program, *, boq_id=None))]
     fn derive(
         &self,

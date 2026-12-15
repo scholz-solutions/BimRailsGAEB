@@ -9,6 +9,7 @@ mod estimate;
 mod framework;
 mod inquiry;
 mod resolution;
+mod supplement;
 mod supplier;
 mod takeoff;
 mod tender;
@@ -72,6 +73,7 @@ struct Inputs<'a> {
     order: Option<&'a OrderReply>,
     inquiry: Option<&'a crate::Inquiry>,
     purchase: Option<&'a Purchase>,
+    supplement: Option<&'a std::collections::BTreeSet<String>>,
     selected: Option<(&'a Document, &'a AwardData)>,
     framework: Option<(&'a Document, &'a crate::TimeAward)>,
     call_off: Option<&'a crate::CallOff>,
@@ -271,14 +273,7 @@ impl Document {
         let empty_alternative = crate::AlternativeData::default();
         let empty_order = OrderReply::default();
         let empty_purchase = Purchase::default();
-        if data.boq_id.is_some()
-            && matches!(
-                route.strategy,
-                Strategy::Estimate | Strategy::Contract | Strategy::Confirmation
-            )
-        {
-            writer.key_override(root)?;
-        }
+        writer.key_override(root)?;
         match route.strategy {
             Strategy::Calculation => return Err(calculation::missing_bill(self)),
             Strategy::Invoice => writer.invoice(
@@ -311,7 +306,15 @@ impl Document {
                 writer.inquiry(root, input.inquiry.unwrap_or(&crate::Inquiry::default()))?;
             }
             Strategy::Purchase => writer.buy(root, input.purchase.unwrap_or(&empty_purchase))?,
-            Strategy::Invitation { .. } | Strategy::ContractBid | Strategy::Confirmation => {}
+            Strategy::Invitation { supplement: true } => writer.supplement(
+                root,
+                input
+                    .supplement
+                    .unwrap_or(&std::collections::BTreeSet::new()),
+            )?,
+            Strategy::Invitation { supplement: false }
+            | Strategy::ContractBid
+            | Strategy::Confirmation => {}
             Strategy::Estimate => {
                 writer.estimate(
                     root,
@@ -418,6 +421,14 @@ impl<'a> Writer<'a> {
     }
 
     fn key_override(&self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
+        if self.data.boq_id.is_none()
+            || !matches!(
+                self.route.strategy,
+                Strategy::Estimate | Strategy::Contract | Strategy::Confirmation
+            )
+        {
+            return Ok(());
+        }
         let source_key = member(root, "Award")
             .and_then(|a| member(a, "AwardInfo"))
             .and_then(|a| member(a, "BoQID"))
@@ -519,16 +530,29 @@ impl<'a> Writer<'a> {
         shape
     }
 
-    fn contents(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
+    fn overrides(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) -> bool {
+        if node.tag_name().name() == "COStatus"
+            && matches!(
+                self.route.strategy,
+                Strategy::Invitation { supplement: true }
+            )
+        {
+            self.xml.push_str(crate::award::supplement::FILED);
+            return true;
+        }
         if let Some(rows) = self.lists.remove(&node) {
             for child in rows.into_iter().rev() {
                 if let Some(kind) = shape.child(child.tag_name().name()) {
                     stack.push(Step::Start(child, kind));
                 }
             }
-            return;
+            return true;
         }
-        if !self.changes.is_empty() && self.merge(node, shape, stack) {
+        !self.changes.is_empty() && self.merge(node, shape, stack)
+    }
+
+    fn contents(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
+        if self.overrides(node, shape, stack) {
             return;
         }
         let ns = node.tag_name().namespace();

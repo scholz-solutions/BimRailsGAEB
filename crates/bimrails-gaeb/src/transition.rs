@@ -17,7 +17,7 @@ pub(crate) struct Transition {
 
 pub(crate) enum Strategy {
     Supplier(crate::order::reply::Exchange),
-    Invitation { omit: &'static [&'static str] },
+    Invitation { supplement: bool },
     Calculation,
     Estimate,
     Bid,
@@ -52,7 +52,7 @@ impl Strategy {
                 parent != "PrjInfo"
                     || ["NamePrj", "PrjID", "LblPrj", "Cur", "CurLbl"].contains(&tag)
             }
-            Self::Invitation { omit } => !omit.contains(&tag),
+            Self::Invitation { .. } => !INVITATION_OMISSIONS.contains(&tag),
             Self::Alternative => match parent {
                 "GAEB" | "PrjInfo" | "Award" => Self::Bid.retains(parent, tag),
                 "AwardInfo" => matches!(tag, "Cur" | "CurLbl"),
@@ -90,7 +90,7 @@ pub(crate) fn tender(source: &str) -> Option<(&'static Transition, &'static Tran
     }
     let invitation = TRANSITIONS
         .iter()
-        .find(|t| matches!(t.strategy, Strategy::Invitation { .. }))?;
+        .find(|t| matches!(t.strategy, Strategy::Invitation { supplement: false }))?;
     Some((invitation, &BID))
 }
 
@@ -242,42 +242,13 @@ const TRANSITIONS: &[Transition] = &[
     Transition {
         sources: &["81", "82"],
         target: "83",
-        strategy: Strategy::Invitation {
-            omit: &[
-                "Totals",
-                "UP",
-                "UP110",
-                "UPComp1",
-                "UPComp2",
-                "UPComp3",
-                "UPComp4",
-                "UPComp5",
-                "UPComp6",
-                "IT",
-                "DiscountPcnt",
-                "UPFrom",
-                "UPAvg",
-                "UPTo",
-                "UPWgFrom",
-                "UPWgAvg",
-                "UPWgTo",
-                "PriceInfo",
-                "TimeQu",
-                "Markup",
-                "ITMarkup",
-                "CashDiscount",
-                "PredQty",
-                "BillQty",
-                "CTR",
-                "BidComm",
-                "NotOffered",
-                "ProvisAccpt",
-                "Accepted",
-                "IndivAgrInfo",
-                "AlterBidStatus",
-                "NotAppl",
-            ],
-        },
+        strategy: Strategy::Invitation { supplement: false },
+    },
+    // GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3.
+    Transition {
+        sources: &["86"],
+        target: "83",
+        strategy: Strategy::Invitation { supplement: true },
     },
     Transition {
         sources: &["83"],
@@ -289,4 +260,39 @@ const TRANSITIONS: &[Transition] = &[
         target: "84",
         strategy: Strategy::Bid,
     },
+];
+
+const INVITATION_OMISSIONS: &[&str] = &[
+    "Totals",
+    "UP",
+    "UP110",
+    "UPComp1",
+    "UPComp2",
+    "UPComp3",
+    "UPComp4",
+    "UPComp5",
+    "UPComp6",
+    "IT",
+    "DiscountPcnt",
+    "UPFrom",
+    "UPAvg",
+    "UPTo",
+    "UPWgFrom",
+    "UPWgAvg",
+    "UPWgTo",
+    "PriceInfo",
+    "TimeQu",
+    "Markup",
+    "ITMarkup",
+    "CashDiscount",
+    "PredQty",
+    "BillQty",
+    "CTR",
+    "BidComm",
+    "NotOffered",
+    "ProvisAccpt",
+    "Accepted",
+    "IndivAgrInfo",
+    "AlterBidStatus",
+    "NotAppl",
 ];

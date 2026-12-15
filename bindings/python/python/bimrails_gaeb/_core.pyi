@@ -280,6 +280,14 @@ class Document:
     def export_tender(
         self, date: str, program: str, *, boq_id: str | None = None
     ) -> tuple[Derivation, Derivation]: ...
+    def request_supplement(
+        self,
+        date: str,
+        program: str,
+        *,
+        items: list[str] | None = None,
+        boq_id: str | None = None,
+    ) -> Derivation: ...
     def derive(
         self, phase: str, date: str, program: str, *, boq_id: str | None = None
     ) -> Derivation: ...

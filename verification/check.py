@@ -65,6 +65,7 @@ import renumber
 import requirements
 import scaling
 import sequences
+import supplements
 import surcharges
 import sustainability
 import takeoff_rules
@@ -101,6 +102,7 @@ OPERATIONS = {
         differences,
         conversion_headers,
         conversion,
+        supplements,
         tender,
         time_bid,
         time_contract,
@@ -447,6 +449,7 @@ def run(root):
     rows = prepare(root)
     type_probes.run(root, verdicts)
     conversion.audit(root, verdicts)
+    supplements.run(root, rows, verdicts)
     tender.run(root, rows, verdicts)
     time_bid.run(root, rows, verdicts)
     time_contract.run(root, rows, verdicts)

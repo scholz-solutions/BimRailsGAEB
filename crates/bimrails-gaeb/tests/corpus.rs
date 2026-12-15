@@ -91,6 +91,8 @@ mod relations;
 mod renumber;
 #[path = "corpus/sequences.rs"]
 mod sequences;
+#[path = "corpus/supplements.rs"]
+mod supplements;
 #[path = "corpus/sustainability.rs"]
 mod sustainability;
 #[path = "corpus/tender.rs"]
@@ -251,6 +253,7 @@ operations!(
     renumber,
     sequences,
     sustainability,
+    supplements,
     tender,
     time_bid,
     time_contract,

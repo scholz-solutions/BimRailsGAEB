@@ -8,6 +8,7 @@ pub(crate) mod contract;
 pub(crate) mod estimate;
 pub(crate) mod framework;
 pub(crate) mod preparation;
+pub(crate) mod supplement;
 pub(crate) mod sustainability;
 pub(crate) mod time;
 pub(crate) mod totals;
