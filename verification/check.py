@@ -51,7 +51,8 @@ class Reference:
         self.timeout = timeout
         self.answers: queue.SimpleQueue[str] = queue.SimpleQueue()
         # A reader thread allows a timeout on pipes on every platform.
-        threading.Thread(target=self._read, daemon=True).start()
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
         self.validity: Counter[bool] = Counter()
         self.outcomes: Counter[tuple[str, str]] = Counter()
 
@@ -86,6 +87,17 @@ class Reference:
         if answer is None:
             return None
         return [(name, lexical) for name, lexical in answer]
+
+    def close(self) -> None:
+        # End the process first: closing stdout while the reader thread is
+        # blocked on it would wait for that read forever.
+        assert self.process.stdin is not None
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+        self.reader.join()
 
     def record(self, prop: str, outcome: str) -> None:
         self.outcomes[prop, outcome] += 1
@@ -361,6 +373,10 @@ def reference(root: Path, timeout: float) -> Iterator[Reference]:
         text=True,
         encoding="utf-8",
     ) as proc:
-        yield Reference(proc, timeout)
+        validator = Reference(proc, timeout)
+        try:
+            yield validator
+        finally:
+            validator.close()
     if proc.returncode:
         raise OracleError(f"reference validator exited with code {proc.returncode}")

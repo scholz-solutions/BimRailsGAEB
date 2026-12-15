@@ -97,7 +97,9 @@ def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
     timeout: float = pytestconfig.getoption("oracle_timeout")
     with reference(root, timeout) as validator:
         yield validator
-    print("\n" + validator.summary())
+    terminal = pytestconfig.pluginmanager.get_plugin("terminalreporter")
+    if terminal is not None:
+        terminal.write_line("\n" + validator.summary())
     if problems := validator.shortfalls():
         pytest.fail("Properties without effect:\n" + "\n".join(problems))
 
@@ -208,7 +210,12 @@ def test_detection(oracle: Reference, source: Source, data: st.DataObject) -> No
 
 
 def duplicated(root: ET._Element) -> Counter[int | None]:
-    return Counter(node.sourceline for node in edits.repeated(root))
+    return Counter(reported(node.sourceline) for node in edits.duplicates(root))
+
+
+def reported(line: int | None) -> int | None:
+    # libxml2 and the core cannot place lines past 65534 exactly (review 5.3).
+    return None if line is None or line > 65534 else line
 
 
 @given(st.data())
@@ -218,11 +225,15 @@ def test_rules(oracle: Reference, source: Source, data: st.DataObject) -> None:
     changed = deepcopy(tree)
     groups = [
         items
-        for items in (edits.positions(n) for n in changed.iter("{*}Itemlist"))
+        for items in (
+            [p for p in edits.positions(n) if edits.oz(p) is not None]
+            for n in changed.iter("{*}Itemlist")
+        )
         if len(items) > 1
     ]
     if not groups:
-        oracle.record("rules", "no sibling positions")
+        # Without an item level or fitting numbers GAEB defines no OZ.
+        oracle.record("rules", "no positions with a defined OZ")
         return
     group = data.draw(st.sampled_from(groups))
     origin, target = data.draw(st.permutations(group))[:2]
@@ -237,7 +248,8 @@ def test_rules(oracle: Reference, source: Source, data: st.DataObject) -> None:
     expected = duplicated(ET.fromstring(raw))
     assert expected
     findings = rules(gaeb.Document(raw))
-    assert Counter(e.line for e in findings if e.code == "oz.duplicate") == expected
+    found = Counter(reported(e.line) for e in findings if e.code == "oz.duplicate")
+    assert found == expected, (raw, [(e.code, e.line) for e in findings])
     oracle.record("rules", "detected duplicate OZ")
 
 
@@ -256,8 +268,17 @@ def xpath(node: ET._Element, namespace: str) -> str:
 
 def changeable(root: ET._Element) -> list[tuple[ET._Element, str | None]]:
     """Leaf text nodes (None) and attributes that a change affects in isolation."""
+    # Version, release and phase identify the profile; changing them makes
+    # a different document type, which test_contradictions covers.
+    identifying = {
+        *root.iterfind("{*}GAEBInfo/{*}Version"),
+        *root.iterfind("{*}GAEBInfo/{*}VersDate"),
+        *root.iterfind("{*}*/{*}DP"),
+    }
     texts: list[tuple[ET._Element, str | None]] = [
-        (n, None) for n in root.iter("*") if not len(n) and n.text and n.text.strip()
+        (n, None)
+        for n in root.iter("*")
+        if not len(n) and n.text and n.text.strip() and n not in identifying
     ]
     attributes = [(n, str(key)) for n in root.iter("*") for key in n.attrib]
     return texts + attributes

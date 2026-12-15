@@ -1,5 +1,6 @@
 """Hypothesis edit sequences over numbered elements in the input XML."""
 
+from collections import Counter
 from collections.abc import Callable, Iterator
 from copy import deepcopy
 from decimal import Decimal
@@ -106,13 +107,32 @@ def draw_edit(root: ET._Element, node: ET._Element, action: str, draw: Draw) -> 
     return Edit(key, ET.tostring(fragment, with_tail=False))
 
 
-def effect(root: ET._Element, action: str, key: str, edit: Edit) -> None:
+def clashes(root: ET._Element) -> Counter[tuple[str | None, ...]]:
+    """Count repeated sibling numbers, keyed by the enclosing ID and container."""
+    numbers: Counter[tuple[str | None, ...]] = Counter()
+    for n in numbered(root):
+        parent = n.getparent()
+        assert parent is not None
+        owner = next((a.get("ID") for a in n.iterancestors() if a.get("ID")), None)
+        key = owner, ET.QName(parent).localname, n.get("RNoPart"), n.get("RNoIndex")
+        numbers[key] += 1
+    return Counter({k: c - 1 for k, c in numbers.items() if c > 1})
+
+
+def effect(
+    root: ET._Element,
+    action: str,
+    key: str,
+    edit: Edit,
+    existing: Counter[tuple[str | None, ...]],
+) -> None:
     nodes = numbered(root)
     ids = [n.get("ID") for n in nodes]
     assert len(set(ids)) == len(ids)
     # GAEB 3.1 §2.7.2.3 and 3.2–3.4 §4.2.3 require unique sibling numbers.
-    numbers = {(n.getparent(), n.get("RNoPart"), n.get("RNoIndex")) for n in nodes}
-    assert len(numbers) == len(nodes)
+    # The editor keeps violations of its input but must not add any.
+    added = clashes(root) - existing
+    assert not added, added
     assert (key not in ids) == (action == "remove")
     for change in edit.renumbering:
         row = nodes[ids.index(change.id)]
@@ -167,14 +187,88 @@ def positions(root: ET._Element) -> list[ET._Element]:
 
 
 def repeated(root: ET._Element) -> list[ET._Element]:
-    """Return positions that repeat an earlier OZ, computed with lxml."""
+    """Return positions whose number string repeats an earlier one."""
     seen = set()
     result = []
     for node in positions(root):
-        # GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1: the OZ joins the category
-        # numbers, the item number and the index.
         categories = [c.get("RNoPart") for c in node.iterancestors("{*}BoQCtgy")]
         key = (*categories[::-1], node.get("RNoPart"), node.get("RNoIndex"))
+        if key in seen:
+            result.append(node)
+        seen.add(key)
+    return result
+
+
+class Level(NamedTuple):
+    """One BoQBkdn entry: tgBoQBkdn Type, Length, Num and Alignment."""
+
+    kind: str
+    width: int
+    numeric: bool
+    right: bool
+
+    def part(self, text: str | None) -> str | None:
+        """Spell a number part at its fixed width, or None if it does not fit."""
+        if not text or len(text) > self.width:
+            return None
+        if self.numeric:
+            return text.zfill(self.width) if text.isascii() and text.isdigit() else None
+        # GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1: letters, digits, blank and underscore.
+        if not all(c.isascii() and (c.isalnum() or c in " _") for c in text):
+            return None
+        return text.rjust(self.width) if self.right else text.ljust(self.width)
+
+
+def breakdown(bill: ET._Element) -> list[Level]:
+    return [
+        Level(
+            str(level.findtext("{*}Type")),
+            int(str(level.findtext("{*}Length") or 0)),
+            level.findtext("{*}Num") == "Yes",
+            level.findtext("{*}Alignment") == "right",
+        )
+        for level in bill.iterfind("{*}BoQInfo/{*}BoQBkdn")
+    ]
+
+
+def oz(node: ET._Element) -> tuple[str | None, ...] | None:
+    """The fixed-width OZ of a position, or None where the breakdown leaves it undefined."""
+    bill = next(node.iterancestors("{*}BoQ"), None)
+    levels = [] if bill is None else breakdown(bill)
+    kinds = [level.kind for level in levels]
+    if "Item" not in kinds:
+        return None
+    # GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1: up to five levels, the item, an index.
+    hierarchy = levels[: kinds.index("Item")]
+    item, *suffix = levels[kinds.index("Item") :]
+    if len(hierarchy) > 5 or any(level.kind != "Index" for level in suffix):
+        return None
+    path = [c.get("RNoPart") for c in node.iterancestors("{*}BoQCtgy")][::-1]
+    if len(path) > len(hierarchy):
+        return None
+    parts = [level.part(text) for level, text in zip(hierarchy, path, strict=False)]
+    parts += [None] * (len(hierarchy) - len(path))
+    parts.append(item.part(node.get("RNoPart")))
+    if parts[-1] is None or any(p is None for p in parts[: len(path)]):
+        return None
+    index = node.get("RNoIndex")
+    if index is not None and (not suffix or suffix[0].part(index) != index):
+        return None
+    return (
+        bill.getroottree().getpath(bill) if bill is not None else None,
+        *parts,
+        index,
+    )
+
+
+def duplicates(root: ET._Element) -> list[ET._Element]:
+    """Return positions with a defined OZ that repeats an earlier one."""
+    seen = set()
+    result = []
+    for node in positions(root):
+        key = oz(node)
+        if key is None:
+            continue
         if key in seen:
             result.append(node)
         seen.add(key)
@@ -232,8 +326,9 @@ def sequence(
         assert doc.phase != "84"
         raw = editor.document().to_bytes()
         assert validate(raw)
+        existing = clashes(root)
         root = ET.fromstring(raw)
-        effect(root, action, key, edit)
+        effect(root, action, key, edit, existing)
         event(f"accepted {action}")
         yield f"accepted {action}"
     assert doc.to_bytes() == original
