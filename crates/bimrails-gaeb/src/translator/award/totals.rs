@@ -2,9 +2,9 @@ use super::{Document, Node, categories, child, error, position, required, scalar
 use crate::{
     BillTotal, Decimal, Diagnostic, ItemAmount,
     award::totals::{Adjustment, Contract, Line, Reference, Section},
-    rules::structure::Observation,
+    rules::structure::{Observation, TaxBasis},
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub(in crate::translator) fn number(
     parent: Node<'_, '_>,
@@ -256,5 +256,52 @@ impl Document {
             .flat_map(|award| award.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
             .map(|bill| contract(bill, ns, &mut ids).map(&evaluate))
             .collect()
+    }
+}
+
+fn rate(item: Node<'_, '_>, ns: &str) -> Option<Decimal> {
+    if let Some(rate) = number(item, "VAT").ok()? {
+        return Some(rate);
+    }
+    item.ancestors()
+        .filter(|n| n.has_tag_name((ns, "BoQCtgy")) || n.has_tag_name((ns, "BoQ")))
+        .filter_map(totals)
+        .find_map(|t| number(t, "VAT").ok().flatten())
+}
+
+pub(in crate::translator) fn surcharge_rates(
+    bill: Node<'_, '_>,
+    ns: &'static str,
+    out: &mut Vec<(usize, Observation)>,
+) {
+    // ListInSubQty references may cross category boundaries.
+    let rates: HashMap<_, _> = crate::translator::items(bill, ns)
+        .filter_map(|item| Some((super::token(item.attribute("ID")?), rate(item, ns)?)))
+        .collect();
+    if rates.len() < 2 {
+        return;
+    }
+    for list in bill
+        .descendants()
+        .filter(|n| n.has_tag_name((ns, "Itemlist")))
+    {
+        let mut basis = TaxBasis::default();
+        for node in list.children() {
+            if node.has_tag_name((ns, "Item")) {
+                let vat = node
+                    .attribute("ID")
+                    .and_then(|id| rates.get(super::token(id)));
+                basis.item(vat, super::text(node, "MarkupIt").as_deref() == Some("Yes"));
+            } else if node.has_tag_name((ns, "MarkupItem")) {
+                let listed = node
+                    .children()
+                    .filter(|n| n.has_tag_name((ns, "MarkupSubQty")))
+                    .filter_map(|n| child(n, "RefItem")?.attribute("IDRef"))
+                    .filter_map(|id| rates.get(super::token(id)));
+                if basis.mixed(&super::markup(node), listed) {
+                    out.push((node.range().start, Observation::MixedVat));
+                }
+            }
+        }
     }
 }

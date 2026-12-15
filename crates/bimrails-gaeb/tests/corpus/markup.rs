@@ -69,6 +69,27 @@ fn wrong_amounts(path: &Path, request: &Document, schema: &Schema) -> Result<(),
     Ok(())
 }
 
+fn taxes(out: &Path, schemas: &HashMap<&str, Schema>) -> Result<(), Box<dyn Error>> {
+    let cases = fs::read_to_string(out.join("tax.tsv"))?;
+    assert_eq!(cases.lines().count(), 30);
+    for line in cases.lines() {
+        let row: Vec<_> = line.split('\t').collect();
+        let &[xsd, path, point] = row.as_slice() else {
+            return Err("invalid VAT case".into());
+        };
+        let doc = Document::read(&fs::read(path)?);
+        assert_eq!(doc.diagnostics(), []);
+        assert_eq!(schemas[xsd].validate(&doc), [], "{path}");
+        let expected = (point != "-").then(|| format!("markup.vat@{point}"));
+        let issues = doc.check_rules()?;
+        let actual = issues
+            .iter()
+            .map(|d| format!("{}@{}:{}", d.code, d.line, d.column));
+        assert!(actual.eq(expected), "{path}: {issues:?}");
+    }
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("markup");
     let cases = fs::read_to_string(out.join("cases.tsv"))?;
@@ -117,5 +138,5 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         let amount = terms.split('\t').next().ok_or("sum")?;
         assert_eq!(totals[0].net, Some(amount.parse()?));
     }
-    Ok(())
+    taxes(&out, &schemas)
 }

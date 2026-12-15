@@ -28,6 +28,7 @@ pub(crate) enum Contract {
 pub(crate) enum Observation {
     Discount(bool),
     CategoryTax,
+    MixedVat,
     LotGroupWithoutLots,
     InvalidLotReference,
     Level {
@@ -200,6 +201,14 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
+        code: "markup.vat",
+        source: "GAEB 3.1 §2.8.2.11, 3.2 §4.6.13, 3.3/3.4 §4.6.14",
+        message: "all items in the surcharge basis must have the same VAT rate",
+        versions: ALL,
+        phases: super::ORDINARY_BILLS,
+        violated: |v| matches!(v, Observation::MixedVat),
+    },
+    Rule {
         code: "ref.item",
         source: "GAEB 3.1 §2.7.5.4, 3.2–3.4 §4.5.4 and Lib MarkupSubQty/RefItem",
         message: "markup must reference an item",
@@ -283,5 +292,55 @@ impl Structure {
         }
         self.observations.sort_by_key(|(at, _)| *at);
         self.observations
+    }
+}
+
+#[derive(Default)]
+struct Rates<'a> {
+    first: Option<&'a Decimal>,
+    mixed: bool,
+}
+
+impl<'a> Rates<'a> {
+    fn add(&mut self, rate: &'a Decimal) {
+        self.mixed |= self.first.get_or_insert(rate).value() != rate.value();
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct TaxBasis<'a> {
+    all: Rates<'a>,
+    marked: Rates<'a>,
+    after_markup: bool,
+}
+
+impl<'a> TaxBasis<'a> {
+    // GAEB 3.1 §2.8.2.11: consecutive surcharges refer to the same group.
+    pub fn item(&mut self, rate: Option<&'a Decimal>, marked: bool) {
+        if self.after_markup {
+            *self = Self::default();
+        }
+        if let Some(rate) = rate {
+            self.all.add(rate);
+            if marked {
+                self.marked.add(rate);
+            }
+        }
+    }
+
+    pub fn mixed(&mut self, kind: &Markup, listed: impl Iterator<Item = &'a Decimal>) -> bool {
+        self.after_markup = true;
+        match kind {
+            Markup::All => self.all.mixed,
+            Markup::Marked => self.marked.mixed,
+            Markup::Listed => {
+                let mut rates = Rates::default();
+                for rate in listed {
+                    rates.add(rate);
+                }
+                rates.mixed
+            }
+            Markup::Other => false,
+        }
     }
 }

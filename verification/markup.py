@@ -4,6 +4,7 @@ import subprocess
 from copy import deepcopy
 from decimal import Decimal
 from functools import cache
+from itertools import product
 from pathlib import Path
 
 import bids
@@ -192,6 +193,55 @@ def wrong_amounts(base):
     )
 
 
+def tax_cases(base):
+    # GAEB 3.1 §2.8.2.11, 3.2 §4.6.13, 3.3/3.4 §4.6.14.
+    data = base.with_suffix(".X86").read_bytes()
+    kinds = ("ListInSubQty", "AllInCat", "IdentAsMark")
+    for kind, rate in product(kinds, ("19.00", "7")):
+        tree = xml(data)
+        ns = f"{{{ET.QName(tree).namespace}}}"
+        left, right = tree.findall(".//{*}Itemlist/{*}Item")
+        markup = tree.find(".//{*}Itemlist/{*}MarkupItem")
+        for item, value in [(left, "19"), (right, rate)]:
+            tax = ET.Element(ns + "VAT")
+            tax.text = value
+            item.find("{*}IT").addnext(tax)
+            if kind == "IdentAsMark":
+                mark = ET.Element(ns + "MarkupIt")
+                mark.text = "Yes"
+                item.insert(0, mark)
+        if kind != "ListInSubQty":
+            markup.find("{*}MarkupType").text = kind
+            for ref in markup.findall("{*}MarkupSubQty"):
+                markup.remove(ref)
+        raw = ET.tostring(tree, encoding="utf-8")
+        path = base.with_suffix(f".{kind}-{rate}.X86")
+        path.write_bytes(raw)
+        yield path, locations(raw, tree)[markup] if rate == "7" else "-"
+
+
+def taxes(out, cases):
+    with (out / "tax.tsv").open("w", encoding="utf-8") as stream:
+        for key, version, _, _, schema in cases:
+            if key.endswith("-multiple"):
+                for path, point in tax_cases(out / key):
+                    print(schema, path, point, sep="\t", file=stream)
+                    yield schema, path, version, "86", "Award", "markup"
+
+
+def check_taxes(out, schema):
+    lines = (out / "tax.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 30
+    for line in lines:
+        xsd, path, point = line.split("\t")
+        doc = gaeb.Document(Path(path).read_bytes())
+        assert not doc.diagnostics and not schema(Path(xsd)).validate(doc)
+        expected = [] if point == "-" else [f"markup.vat@{point}"]
+        assert [
+            f"{d.code}@{d.line}:{d.column}" for d in doc.check_rules()
+        ] == expected, path
+
+
 def run(root, rows, verdicts):
     out = root / "markup"
     out.mkdir(exist_ok=True)
@@ -221,12 +271,13 @@ def run(root, rows, verdicts):
         ]:
             path = base.with_suffix(suffix)
             probes.append((schema, path, v, suffix[-2:], "Award", "markup"))
+    probes.extend(taxes(out, cases))
     manifest = out / "probe.tsv"
     with manifest.open("w", encoding="utf-8") as stream:
         for probe in sorted(probes):
             print(*probe, sep="\t", file=stream)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 100, [a for a in answers if a != "valid"][:3]
+    assert answers == ["valid"] * 130, [a for a in answers if a != "valid"][:3]
 
 
 def numbers(doc):
@@ -240,6 +291,7 @@ def numbers(doc):
 def check(root):
     schema = cache(gaeb.Schema)
     out = root / "markup"
+    check_taxes(out, schema)
     cases = (out / "cases.tsv").read_text(encoding="utf-8").splitlines()
     assert len(cases) == 20
     for row in cases:
