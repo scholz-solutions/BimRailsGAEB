@@ -22,7 +22,8 @@ X83/X84 subtotals exclude category and bill discounts and VAT.
 
 Use the dev container or install [rustup](https://rustup.rs),
 [uv](https://docs.astral.sh/uv/) and the [pinned tools](.devcontainer/requirements-tools.txt).
-Building the Rust adapter needs libxml2 headers, pkg-config and libclang.
+Building the libxml2 adapter (the opt-in `libxml` feature of the Rust crate,
+enabled by the Python bindings) needs libxml2 headers, pkg-config and libclang.
 Run `uv sync` and `just hooks` once. `just` lists the available commands.
 
 Run `just check` for routine checks. `just verify` runs the [schema suite](verification/README.md)

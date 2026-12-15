@@ -7,8 +7,12 @@ license.workspace = true
 publish = false
 
 [features]
-default = ["libxml", "parallel"]
+# The libxml2 adapter needs C headers, pkg-config and libclang at build time,
+# so it is opt-in. Validation goes through the `SchemaValidator` trait either way.
+default = ["parallel"]
+# `Schema`: XSD 1.0 validation with libxml2.
 libxml = ["dep:libxml"]
+# Read large documents on several threads. Pure Rust, no extra dependencies.
 parallel = []
 
 [dependencies]

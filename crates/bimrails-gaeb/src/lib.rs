@@ -12,6 +12,13 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! # Features
+//!
+//! - `parallel` (default): read documents larger than 512 KiB on several threads.
+//! - `libxml`: `Schema`, an XSD validator based on libxml2. Building it needs
+//!   libxml2 headers, pkg-config and libclang. Without it, supply any
+//!   [`SchemaValidator`] to the operations that validate.
 
 #![forbid(unsafe_code)]
 

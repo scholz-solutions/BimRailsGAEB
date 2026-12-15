@@ -11,8 +11,13 @@ crate-type = ["cdylib"]
 name = "_core"
 
 [dependencies]
-bimrails-gaeb = { path = "../../crates/bimrails-gaeb" }
 pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
+
+# Enable the validator explicitly: the core crate's defaults omit libxml2.
+[dependencies.bimrails-gaeb]
+path = "../../crates/bimrails-gaeb"
+default-features = false
+features = ["libxml", "parallel"]
 
 [lints]
 workspace = true
