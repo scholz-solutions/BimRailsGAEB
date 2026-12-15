@@ -19,7 +19,7 @@ fn sites(errors: &[Diagnostic]) -> Vec<String> {
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(root.join("invoices/cases.tsv"))?;
     let mut schemas = HashMap::new();
-    assert_eq!(cases.lines().count(), 100);
+    assert_eq!(cases.lines().count(), 135);
     for line in cases.lines() {
         let [x, a, y, b, expected]: [&str; 5] = line
             .split('\t')
@@ -38,7 +38,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         let mut wanted: Vec<_> = expected.split(',').filter(|s| *s != "-").collect();
         wanted.sort_unstable();
         assert_eq!(sites(&source.check_invoice(&reply)?), wanted, "{b}");
-        wanted.retain(|d| d.starts_with("invoice.approval@"));
+        wanted.retain(|d| d.starts_with("invoice.approval@") || d.starts_with("invoice.amount@"));
         assert_eq!(sites(&reply.check_rules()?), wanted, "{b}");
     }
     Ok(())

@@ -1,8 +1,10 @@
 use super::{Rule, SINCE_32};
+use crate::{Decimal, pricing};
 
 #[derive(Debug)]
 pub(crate) enum Observation {
     Status(bool),
+    Amount(bool),
     Bill(bool, bool),
     Unknown,
     Cancelled,
@@ -10,6 +12,21 @@ pub(crate) enum Observation {
 }
 
 impl Observation {
+    pub fn amount(
+        markup: bool,
+        quantity: &Decimal,
+        rate: &Decimal,
+        discount: Option<&Decimal>,
+        declared: &Decimal,
+    ) -> Self {
+        let expected = if markup {
+            pricing::surcharge(quantity.value(), rate, discount)
+        } else {
+            pricing::line_amounts(quantity, rate, discount).after_discount
+        };
+        Self::Amount(declared.value() != &expected)
+    }
+
     pub fn status(change: Option<u16>, approved: bool) -> Self {
         Self::Status(crate::invoice::supplement(change).is_some() && !approved)
     }
@@ -26,6 +43,14 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: SINCE_32,
         phases: PHASES,
         violated: |o| matches!(o, Observation::Status(true)),
+    },
+    Rule {
+        code: "invoice.amount",
+        source: "GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/X89B tgItem, tgMarkupItem IT",
+        message: "billed total differs from the rounded amount after discount",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Amount(true)),
     },
     Rule {
         code: "invoice.bill",

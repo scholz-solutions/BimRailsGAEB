@@ -178,7 +178,7 @@ def branch_issues(doc, version, phase):
             yield "item.price-components"
 
 
-def rule_codes(doc, version, phase, family, kind):
+def rule_codes(doc, version, phase, family, kind, invoice):
     if kind == "lexical" and family == "Order":
         xml = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
         yield from order_issues(xml, phase)
@@ -207,7 +207,7 @@ def rule_codes(doc, version, phase, family, kind):
         yield from numbering.missing(doc, family)
     yield from numbering.additional(doc, kind, version)
     yield from costs.additional(doc, phase, kind)
-    yield from invoices.additional(doc, phase, kind)
+    yield from invoice
     yield from refcodes.additional(doc, version, phase, family, kind)
     yield from descriptions.additional(doc, version, phase, family, kind)
 
@@ -271,8 +271,9 @@ def references(root, rows):
         for line in (root / "ava/net.tsv").read_text(encoding="utf-8").splitlines()
     )
     assert len(net) == 15
+    invoice = invoices.references(rows)
     for index, (_, doc, version, phase, family, kind, _) in enumerate(rows):
-        codes = rule_codes(doc, version, phase, family, kind)
+        codes = rule_codes(doc, version, phase, family, kind, invoice.get(doc, ()))
         (folder / f"{index}.rules").write_text("\n".join(codes), encoding="utf-8")
         generated_totals(folder, index, doc, kind)
         if phase != "86" or kind not in {"foreign", "lump-implicit"}:

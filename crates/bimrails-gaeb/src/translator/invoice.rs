@@ -4,7 +4,7 @@ use super::{
     parse,
 };
 use crate::{
-    Diagnostic, Document, Profile,
+    Decimal, Diagnostic, Document, Profile,
     invoice::{Line, Statement},
     rules::invoice::{Observation, RULES},
 };
@@ -25,14 +25,40 @@ fn approved(n: Node<'_, '_>) -> bool {
     text(n, "COStatus").as_deref() == Some("Approved")
 }
 
+fn amount(node: Node<'_, '_>) -> Option<(usize, Observation)> {
+    let markup = node.tag_name().name() == "MarkupItem";
+    let (base, rate) = if markup {
+        ("ITMarkup", "Markup")
+    } else {
+        ("BillQty", "UP")
+    };
+    let number = |name| Decimal::parse(&text(node, name)?);
+    let total = child(node, "IT")?;
+    let discount = match child(node, "DiscountPcnt") {
+        Some(_) => Some(number("DiscountPcnt")?),
+        None => None,
+    };
+    Some((
+        total.range().start,
+        Observation::amount(
+            markup,
+            &number(base)?,
+            &number(rate)?,
+            discount.as_ref(),
+            &number("IT")?,
+        ),
+    ))
+}
+
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
     if profile.family != "Invoice" {
         return Vec::new();
     }
     positions(root, profile.namespace)
-        .map(|node| {
+        .flat_map(|node| {
             let at = child(node, "COStatus").unwrap_or(node).range().start;
-            (at, Observation::status(change(node), approved(node)))
+            let status = Observation::status(change(node), approved(node));
+            std::iter::once((at, status)).chain(amount(node))
         })
         .collect()
 }
@@ -64,7 +90,7 @@ fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
 }
 
 impl Document {
-    /// Check billed position numbers, cancellations and approvals against this X86.
+    /// Check billed amounts, position numbers, cancellations and approvals against this X86.
     ///
     /// # Errors
     /// Requires X86 and X89 or X89B with identifiable position numbers.

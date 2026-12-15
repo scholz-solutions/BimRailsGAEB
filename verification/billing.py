@@ -13,15 +13,12 @@ from tender import DATE, PROGRAM, name, xml
 
 
 def pairs(root):
-    seen = set()
-    for x, y, v, h, source, reply, *_ in invoices.pairs(root):
-        if (v, h) not in seen:
-            seen.add((v, h))
-            # 3.2 §4.2.1 requires numeric OZ without leading zeroes.
-            if v == "3.2":
-                source = source.replace(b'RNoPart="01"', b'RNoPart="1"')
-                reply = reply.replace(b'RNoPart="01"', b'RNoPart="1"')
-            yield x, y, v, h, source, reply
+    for x, y, v, h, source, reply in invoices.originals(root):
+        # 3.2 §4.2.1 requires numeric OZ without leading zeroes.
+        if v == "3.2":
+            source = source.replace(b'RNoPart="01"', b'RNoPart="1"')
+            reply = reply.replace(b'RNoPart="01"', b'RNoPart="1"')
+        yield x, y, v, h, source, reply
 
 
 def split(tree, amounts):

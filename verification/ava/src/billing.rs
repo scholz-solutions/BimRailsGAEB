@@ -1,5 +1,5 @@
 use super::{Decimal, Document, Path, Result};
-use gaebboss_core::decimal::item_total;
+use gaebboss_core::decimal::{item_total, total_after_discount};
 use std::{fmt::Write, fs};
 
 pub(super) fn run(root: &Path) -> Result<()> {
@@ -47,6 +47,29 @@ pub(super) fn run(root: &Path) -> Result<()> {
             root.join(format!("billing/{mode}.tsv")),
             format!("{totals}\n{rows}"),
         )?;
+    }
+    Ok(())
+}
+
+pub(super) fn amounts() -> Result<()> {
+    for line in std::io::stdin().lines() {
+        let row = line?;
+        let [kind, base, rate, pct]: [&str; 4] = row
+            .split('\t')
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| "invoice operands")?;
+        let base = Decimal::parse(base)?;
+        let rate = Decimal::parse(rate)?;
+        let total = match kind {
+            "Item" => item_total(base, rate).ok_or("invoice item")?,
+            "MarkupItem" => base.percent_of(rate).ok_or("invoice markup")?.rescale(2),
+            _ => return Err("unexpected line type".into()),
+        };
+        println!(
+            "{}",
+            total_after_discount(total, Decimal::parse(pct)?).ok_or("invoice discount")?
+        );
     }
     Ok(())
 }

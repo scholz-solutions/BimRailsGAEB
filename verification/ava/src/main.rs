@@ -163,6 +163,9 @@ fn order(doc: &Document) -> Result<(String, Decimal)> {
 
 fn main() -> Result<()> {
     let root = PathBuf::from(env::args_os().nth(1).ok_or("missing corpus path")?);
+    if env::args_os().nth(2).is_some_and(|mode| mode == "amounts") {
+        return billing::amounts();
+    }
     if env::args_os().nth(2).is_some_and(|mode| mode == "billing") {
         return billing::run(&root);
     }

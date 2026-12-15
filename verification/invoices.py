@@ -1,6 +1,9 @@
 """GAEB 3.2 §§8.4.3, 8.4.7–9, 3.3/3.4 §§8.1.3, 8.2.2. Sortsys contract and invoice."""
 
 import re
+import subprocess
+from decimal import Decimal
+from itertools import chain
 from pathlib import Path
 from xml.parsers import expat
 
@@ -9,21 +12,86 @@ from lxml import etree as ET
 from profiles import entries
 
 
-def additional(path, phase, kind):
-    if phase not in {"89", "89B"} or kind in {"truncated", "entity", "utf8"}:
-        return
+def amounts(rows):
+    cargo = Path(__file__).with_name("ava") / "Cargo.toml"
+    table = "".join("\t".join(row) + "\n" for row in rows)
+    run = subprocess.run(
+        [
+            "cargo",
+            "run",
+            "--quiet",
+            "--locked",
+            "--manifest-path",
+            cargo,
+            "--",
+            ".",
+            "amounts",
+        ],
+        check=True,
+        input=table,
+        encoding="utf-8",
+        stdout=subprocess.PIPE,
+    )
+    return dict(zip(rows, map(Decimal, run.stdout.splitlines()), strict=True))
+
+
+def operands(item):
+    tag = ET.QName(item).localname
+    first, second = ("BillQty", "UP") if tag == "Item" else ("ITMarkup", "Markup")
+    data = [
+        item.findtext(
+            "{*}" + field, default="0" if field == "DiscountPcnt" else ""
+        ).strip()
+        for field in (first, second, "DiscountPcnt", "IT")
+    ]
+    if all(re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)", v) for v in data):
+        return (tag, *data[:-1]), Decimal(data[-1])
+    return None
+
+
+def observations(path):
     tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
     ns = {"g": ET.QName(tree.getroot()).namespace}
-    # GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8. XSD tgCONo reserves
-    # 0 for the main contract and 999 for the entire order.
-    for change in tree.xpath(
-        "/g:GAEB/g:Invoice//g:Itemlist/*[self::g:Item or self::g:MarkupItem]"
-        "[not(g:COStatus='Approved')]/g:CONo",
+    for item in tree.xpath(
+        "/g:GAEB/g:Invoice//g:Itemlist/*[self::g:Item or self::g:MarkupItem]",
         namespaces=ns,
     ):
-        number = (change.text or "").strip()
-        if re.fullmatch(r"[+]?[0-9]+", number) and 1 <= int(number) < 999:
+        # tgCONo reserves 0 for the main contract and 999 for the entire order.
+        number = item.findtext("{*}CONo", default="").strip()
+        if (
+            re.fullmatch(r"[+]?[0-9]+", number)
+            and 1 <= int(number) < 999
+            and item.findtext("{*}COStatus") != "Approved"
+        ):
             yield "invoice.approval"
+        if pair := operands(item):
+            yield pair
+
+
+def references(rows):
+    facts = {
+        path: list(observations(path))
+        for _, path, _, phase, _, kind, _ in rows
+        if phase in {"89", "89B"} and kind not in {"truncated", "entity", "utf8"}
+    }
+    inputs = sorted(
+        {
+            pair[0]
+            for checks in facts.values()
+            for pair in checks
+            if isinstance(pair, tuple)
+        }
+    )
+    expected = amounts(inputs)
+    return {path: list(violations(checks, expected)) for path, checks in facts.items()}
+
+
+def violations(checks, expected):
+    for entry in checks:
+        if isinstance(entry, str):
+            yield entry
+        elif expected[entry[0]] != entry[1]:
+            yield "invoice.amount"
 
 
 def adapt(raw, schema, version):
@@ -107,7 +175,7 @@ def locations(raw, code, count):
         return "-"
     parser = expat.ParserCreate()
     points = []
-    tag = {"approval": "COStatus", "bill": "Invoice"}.get(code, "Item")
+    tag = {"approval": "COStatus", "bill": "Invoice", "amount": "IT"}.get(code, "Item")
 
     def start(name, _attrs):
         if name == tag:
@@ -122,7 +190,7 @@ def locations(raw, code, count):
     return ",".join(selected)
 
 
-def pairs(root):
+def originals(root):
     schemas = {
         (v, h): x
         for x, v, h, _, _ in entries(root / "files")
@@ -136,8 +204,66 @@ def pairs(root):
         contract = schemas[version, "86"]
         source = adapt(original, contract, version)
         reply = adapt(receipt if phase == "89" else supporting(receipt), xsd, version)
+        yield contract, xsd, version, phase, source, reply
+
+
+def pairs(root):
+    for contract, xsd, version, phase, source, reply in originals(root):
         for a, b, code, count in variants(source, reply, phase):
             yield contract, xsd, version, phase, a, b, locations(b, code, count)
+
+
+def charged(data, row, total):
+    kind, base, price, pct = row
+    item = data.split(b"<Item ", 1)[1].split(b"</Item>", 1)[0]
+    start, body = item.split(b">", 1)
+    description = body[body.index(b"<Description>") :]
+    if kind == "Item":
+        qty = "Qty" if b"<Award>" in data else "BillQty"
+        fields = f"<{qty}>{base}</{qty}><QU>m</QU><UP>{price}</UP>"
+    else:
+        fields = f"<MarkupType>AllInCat</MarkupType><ITMarkup>{base}</ITMarkup><Markup>{price}</Markup>"
+    fields += f"<DiscountPcnt>{pct}</DiscountPcnt><IT>{total}</IT>"
+    part = (
+        b"<"
+        + kind.encode()
+        + b" "
+        + start
+        + b">"
+        + fields.encode()
+        + description
+        + b"</"
+        + kind.encode()
+        + b">"
+    )
+    return data.replace(b"<Item " + item + b"</Item>", part, 1)
+
+
+def calculations(root):
+    # GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17. The first example needs two rounding steps.
+    expected = amounts(
+        [
+            ("Item", "73.789", "9.770", "1.5"),
+            ("Item", "-5.000", "72.717", "-1.5"),
+            ("MarkupItem", "75.50", "1.000000", "2.5"),
+        ]
+    )
+    for x, y, v, h, source, reply in originals(root):
+        for row, total in expected.items():
+            contract = charged(source, row, total)
+            for diff in (Decimal(0), Decimal("0.01")):
+                bill = charged(reply, row, total + diff)
+                yield (
+                    x,
+                    y,
+                    v,
+                    h,
+                    contract,
+                    bill,
+                    locations(bill, "amount", 1) if diff else "-",
+                )
+        # UP may be absent from an invoice. IT then cannot be checked in isolation.
+        yield x, y, v, h, source, reply.replace(b"<UP>72.717</UP>", b"", 1), "-"
 
 
 def run(root, verdicts):
@@ -146,7 +272,9 @@ def run(root, verdicts):
     manifest = out / "probe.tsv"
     tests = []
     with (out / "cases.tsv").open("w", encoding="utf-8") as cases:
-        for i, (contract, invoice, v, h, a, b, expected) in enumerate(pairs(root)):
+        for i, (contract, invoice, v, h, a, b, expected) in enumerate(
+            chain(pairs(root), calculations(root))
+        ):
             source = out / f"{i}.X86"
             target = out / f"{i}.X{h}"
             source.write_bytes(a)
@@ -158,7 +286,7 @@ def run(root, verdicts):
         for test in sorted(tests):
             print(*test, "invoice", sep="\t", file=probe)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 200, [
+    assert answers == ["valid"] * 270, [
         (i, v) for i, v in enumerate(answers) if v != "valid"
     ][:6]
 
@@ -183,7 +311,9 @@ def check(root):
         wanted = sorted(expected.split(",")) if expected != "-" else []
         actual = sites(source.check_invoice(reply))
         assert actual == wanted, (b, actual, wanted)
-        assert sites(reply.check_rules()) == [d for d in wanted if "approval" in d], b
+        assert sites(reply.check_rules()) == [
+            d for d in wanted if d.startswith(("invoice.approval@", "invoice.amount@"))
+        ], b
     print(
         len(cases),
         "X86 → X89/X89B pairs checked against the Sortsys example and GAEB §8",
