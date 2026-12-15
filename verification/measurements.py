@@ -7,10 +7,11 @@ from random import Random
 
 import bimrails_gaeb as gaeb
 from mapping_keys import reject_keys
-from tender import DATE, PROGRAM, xml
+from tender import DATE, xml
 
 EARTH, AREA = "001.002.0010", "001.002.0030"
 IMAGE = "musterzeichnung.jpg"
+PROGRAM = f"bimrails-gaeb {gaeb.version()}"
 
 
 def references():
@@ -137,7 +138,8 @@ def apply(schema, source, edits):
         header.findtext("{*}Date") == DATE
         and header.findtext("{*}ProgSystem") == PROGRAM
     )
-    assert output.version == "3.3" and header.findtext("{*}VersDate") == "2021-05"
+    assert output.version == header.findtext("{*}Version") == "3.3"
+    assert header.findtext("{*}VersDate") == "2021-05"
     return output
 
 

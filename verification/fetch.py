@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import ZipFile
 
-REFERENCE_PRINTS = {"46.pdf", "55.pdf", "56.pdf"}
+REFERENCE_PRINTS = {"46.pdf", "51.pdf", "55.pdf", "56.pdf"}
 
 
 def download(url: str) -> bytes:

@@ -64,7 +64,7 @@ fn apply(schema: &Schema, source: &str, edits: &Path) -> Result<Document> {
     }
     let issue = IssueData {
         date: "2026-11-17",
-        program: "AVA Prüfung & Partner 1.2",
+        program: &format!("bimrails-gaeb {}", bimrails_gaeb::version()),
         ..IssueData::default()
     };
     let output = doc.add_takeoffs(schema, &issue, &additions)?;

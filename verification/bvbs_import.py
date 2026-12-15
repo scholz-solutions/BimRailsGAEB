@@ -159,18 +159,21 @@ def ava_text(doc, items, root):
     assert bid_labels(items["2.1.1.9999.Z"]) == ["61", "62", "63"]
 
 
-def ava_groups(items, areas):
+def ava_groups(doc, items, areas):
     for series, numbers in enumerate((range(10, 14), range(20, 23), range(30, 35))):
         for number in numbers:
             entry = items[f"1.10.20.{number}"]
             assert entry.findtext("{*}ALNGroupNo") == "1"
             assert entry.findtext("{*}ALNSerNo") == str(series)
     catalog = [items[f"1.10.25.{i}"] for i in (10, 20, 30)]
-    assert [n.findtext("{*}CtlgAssign/{*}CtlgCode") for n in catalog] == [
-        "331",
-        "332",
-        "334",
-    ]
+    # BVBS AVA §1.10, X81 archive 47.
+    (definition,) = doc.findall(".//{*}Ctlg[{*}CtlgID='CANKDEDI']")
+    assert definition.findtext("{*}CtlgType") == "cost group DIN 276-06"
+    assert definition.findtext("{*}CtlgName") == "DIN276_06"
+    for item, code in zip(catalog, ("331", "332", "334"), strict=True):
+        (link,) = item.findall("{*}CtlgAssign")
+        assert link.findtext("{*}CtlgID") == definition.findtext("{*}CtlgID")
+        assert link.findtext("{*}CtlgCode") == code
     assert all(n.findtext("{*}Provis") == "WithTotal" for n in catalog[:2])
     assert all(n.findtext("{*}Provis") in (None, "WithTotal") for n in items.values())
     for series, key in enumerate(("1.10.30", "1.10.40")):
@@ -204,7 +207,22 @@ def ava_markups(items):
         assert ref.get("IDRef") == items[target].attrib["ID"]
 
 
-def construction(doc, items, areas):
+# BVBS Bauausführung §1.15, PDF 51 p. 6.
+def printed_plaster(root):
+    page = PdfReader(root / "downloads/51.pdf").pages[5].extract_text()
+    block = page.split("002.001.0040", 1)[1].split("Gruppensumme 002.001", 1)[0]
+    lines = [row.strip() for row in block.splitlines()[1:] if row.strip()]
+    assert len(lines) == 12
+    return lines
+
+
+def lines(item, tag):
+    for p in item.find(".//{*}" + tag).iter("{*}p"):
+        text = "".join("\n" if name(n) == "br" else n.text for n in p)
+        yield from (row.strip() for row in text.split("\n"))
+
+
+def construction(doc, items, areas, printed):
     assert not list(doc.iter("{*}UP", "{*}IT", "{*}Markup", "{*}Totals"))
     regular = items["001.001.0010"]
     assert regular.find("{*}Provis") is None and regular.findtext("{*}Qty") == "1.000"
@@ -218,9 +236,8 @@ def construction(doc, items, areas):
     assert "002.000" in areas and "002.000.0000" in items
     assert items["002.001.0030"].findtext("{*}MarkupType") == "AllInCat"
     plaster = items["002.001.0040"]
-    for tag, count in (("OutlineText", 9), ("DetailTxt", 3)):
-        block = plaster.find(".//{*}" + tag)
-        assert len(list(block.iter("{*}p", "{*}br"))) == count
+    assert list(lines(plaster, "OutlineText")) == printed[:9]
+    assert list(lines(plaster, "DetailTxt")) == printed[9:]
     assert bid_labels(items["002.002.0020"]) == ["60", "61"]
     # BVBS §1.17, offer 51 p. 7.
     lead = items["002.003.0010"]
@@ -256,6 +273,7 @@ def run(root, rows, verdicts):
             print(xsd, target, "3.3", phase, source, "bvbs", sep="\t", file=probe)
     answers = verdicts(root, manifest)
     assert answers == ["valid"] * 2, answers
+    (out / "0040.txt").write_text("\n".join(printed_plaster(root)), encoding="utf-8")
     tree = xml((out / "BVBS.X81").read_bytes())
     (out / "notes.html").write_text(render_notes(tree), encoding="utf-8")
 
@@ -281,7 +299,8 @@ def check(root):
         assert len(items) + len(areas) == count
         if phase == "81":
             ava_text(tree, items, root)
-            ava_groups(items, areas)
+            ava_groups(tree, items, areas)
             ava_markups(items)
         else:
-            construction(tree, items, areas)
+            printed = (root / "bvbs-import/0040.txt").read_text(encoding="utf-8")
+            construction(tree, items, areas, printed.splitlines())

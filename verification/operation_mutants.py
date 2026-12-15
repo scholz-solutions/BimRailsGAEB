@@ -564,6 +564,19 @@ MUTATIONS = [
     ),
     ("bill_numbering", "rules/numbering", "c.number.starts_with('0')", "false"),
     ("bill_numbering", "rules/numbering", "l.width != 1", "false"),
+    ("bill_numbering", "rules", "profile.sets.contains(&self.set)", "false"),
+    (
+        "bid_discounts",
+        "pricing",
+        "line_amounts(quantity?, price, self.discount)",
+        "line_amounts(quantity?, price, None)",
+    ),
+    (
+        "bvbs_tender",
+        "transition",
+        "EXPORT.0.accepts(source) && EXPORT.1.accepts(source)",
+        "false",
+    ),
 ]
 
 
