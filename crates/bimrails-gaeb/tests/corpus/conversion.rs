@@ -86,7 +86,10 @@ fn check_return(raw: &[u8], back: &Conversion, mode: &str, upgrade: Option<&Rege
     if let Some(pattern) = upgrade {
         check_labels(pattern, raw, back, line);
     }
-    if matches!(mode, "agreement" | "annotated" | "linked" | "currencyopen") {
+    if matches!(
+        mode,
+        "agreement" | "annotated" | "linked" | "currencyopen" | "splitopen"
+    ) {
         assert!(
             back.losses.is_empty() && back.document.as_bytes() == raw,
             "{line}"
@@ -207,10 +210,16 @@ fn report(result: &Conversion, mode: &str, context: &str) {
             b"<Qty>001.200</Qty>",
             context,
         ),
+        "split" => single_loss(
+            result,
+            "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/QtySplit",
+            b"<QtySplit><Qty>1.2</Qty></QtySplit>",
+            context,
+        ),
         "modifier" => check_modifier(result, context),
         "currency" => single_loss(result, "/GAEB/Order/OrderInfo/Cur", b"<![CDATA[EUR]]>", context),
         "lots" => single_loss(result,"/GAEB/Award/BoQ/LotGrp",br#"<LotGrp ID="group"><LotGrNo>A</LotGrNo><Totals><Total>1.00</Total></Totals></LotGrp>"#,context),
-        "annotated" | "linked" | "currencyopen" => assert!(
+        "annotated" | "linked" | "currencyopen" | "splitopen" => assert!(
             result.losses.is_empty() && !result.open.is_empty(),
             "{context}"
         ),

@@ -30,6 +30,32 @@ pub(super) fn empty_modifier(node: Node<'_, '_>) -> bool {
         && factor.children().all(blank)
 }
 
+// Item rule 6 (3.3 §11.2.3, 3.4 §12.2.3): a single split covers the
+// position. In 3.1/3.2 tgQtySplit cannot express an unassigned share.
+pub(super) fn whole_quantity(item: Node<'_, '_>, split: Node<'_, '_>) -> bool {
+    let Some(qty) = child(split, "Qty") else {
+        return false;
+    };
+    let ns = item.tag_name().namespace().unwrap_or_default();
+    if item.tag_name().name() != "Item"
+        || split.attributes().len() != 0
+        || qty.attributes().len() != 0
+        || source(split).contains("xmlns")
+        || !split.children().all(|n| n == qty || blank(n))
+        || !qty.children().all(|n| n.is_text())
+        || item
+            .children()
+            .any(|n| n != split && n.has_tag_name((ns, "QtySplit")))
+    {
+        return false;
+    }
+    let decimal = |node| scalar(node).and_then(|s| crate::Decimal::parse(&s));
+    match (child(item, "Qty").and_then(decimal), decimal(qty)) {
+        (Some(total), Some(part)) => total.value() == part.value(),
+        _ => false,
+    }
+}
+
 fn blank(node: Node<'_, '_>) -> bool {
     node.is_text() && node.text().is_some_and(|s| s.trim().is_empty())
 }

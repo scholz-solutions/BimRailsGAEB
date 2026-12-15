@@ -337,6 +337,13 @@ impl Plan<'_> {
         let Some(target) = to.child(name) else {
             return self.order_alias(child, to);
         };
+        if name == "QtySplit"
+            && target.required().any(|n| n == "CtlgAssign")
+            && !old.required().any(|n| n == "CtlgAssign")
+            && legacy::whole_quantity(node, child)
+        {
+            return None;
+        }
         // Order tgInvoiceInfo: no shared fields between the two meanings.
         if name == "InvoiceInfo"
             && node.tag_name().name() == "Order"

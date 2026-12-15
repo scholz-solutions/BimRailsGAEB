@@ -241,6 +241,37 @@ EMPTY_MODIFIER = b"<PriceModification><Multiplicator/></PriceModification>"
 LABEL_TEXT = b"<![CDATA[ab]]><!--contract-->&amp;c"
 
 
+WHOLE = b"<QtySplit><Qty>1.2</Qty></QtySplit>"
+
+
+def splits(targets, stage):
+    # 3.3+ tgQtySplit allows an unassigned quantity. Test a duplicate,
+    # an assigned quantity and shares that cannot safely be removed.
+    base, _, path = targets["3.1", "83"]
+    raw = path.read_bytes().replace(
+        b"<BoQBody/>",
+        b'<BoQBody><Itemlist><Item ID="p" RNoPart="1"><Qty>001.200</Qty>'
+        b"<QU>m</QU></Item></Itemlist></BoQBody>",
+    )
+    link = b"<CtlgAssign><CtlgID>C</CtlgID><CtlgCode>007</CtlgCode></CtlgAssign>"
+    half = b"<QtySplit><Qty>0.600</Qty></QtySplit>"
+    for version, target in (("3.3", "3.1"), ("3.4", "3.2")):
+        current, schema, _ = targets[version, "83"]
+        new, xsd, _ = targets[target, "83"]
+        stage(xsd, rebase(raw, base, new), True)
+        for part, mode in (
+            (WHOLE, "split"),
+            (WHOLE.replace(b"</Qty>", b"</Qty>" + link), "preserve"),
+            (half, "splitopen"),
+            (half + half, "splitopen"),
+            (WHOLE.replace(b"<Qty>", b"<!--allocation--><Qty>"), "splitopen"),
+        ):
+            data = raw.replace(b"<QU>", part + b"<QU>")
+            source = stage(schema, rebase(data, base, current), True)
+            reference = stage(xsd, rebase(data, base, new), mode == "preserve")
+            yield source, current, "83", new, reference, mode
+
+
 def currencies(targets, stage):
     # 3.1 tgISOCur only permits @ISO. Project Cur, by contrast, is tgCur.
     old, schema, path = targets["3.1", "93"]
@@ -405,6 +436,7 @@ def candidates(rows, targets, stage):
     yield from catalogues(targets, stage)
     yield from complements(targets, stage)
     yield from legacy(targets, stage)
+    yield from splits(targets, stage)
     yield from currencies(targets, stage)
     yield from fields(targets, stage)
 
@@ -626,6 +658,7 @@ def retained(raw, projected, result, context, version):
 SINGLE_LOSSES = {
     "iban": ("/GAEB/Award/OWN/Address/Bank/IBAN", IBAN),
     "lots": ("/GAEB/Award/BoQ/LotGrp", LOT),
+    "split": ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/QtySplit", WHOLE),
     "quantity": ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty", b"<Qty>001.200</Qty>"),
     "modifier": ("/GAEB/Order/OrderInfo/PriceModification", EMPTY_MODIFIER),
     "currency": ("/GAEB/Order/OrderInfo/Cur", b"<![CDATA[EUR]]>"),
@@ -647,7 +680,7 @@ def check_report(result, mode, context):
         assert [(loss.path, loss.original) for loss in result.losses] == [
             SINGLE_LOSSES[mode]
         ], context
-    elif mode in {"annotated", "linked", "currencyopen"}:
+    elif mode in {"annotated", "linked", "currencyopen", "splitopen"}:
         assert result.open and not result.losses, context
     elif mode == "required":
         assert not result.losses and any(
@@ -704,7 +737,7 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
             if "/LblUPComp" in loss.path
         ]
         assert actual == expected, context
-    if mode in {"agreement", "annotated", "linked", "currencyopen"}:
+    if mode in {"agreement", "annotated", "linked", "currencyopen", "splitopen"}:
         assert back.document.to_bytes() == raw and not back.losses, context
     elif mode == "quantity":
         assert not back.open, context
@@ -741,6 +774,8 @@ def check(root):
             "required",
             "labels",
             "lots",
+            "split",
+            "splitopen",
             "linked",
             "currency",
             "currencyopen",
