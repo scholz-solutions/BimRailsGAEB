@@ -362,6 +362,24 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     })
 }
 
+fn check_prices(lines: &award::IndependentPrices<'_>) -> Vec<award::Issue> {
+    if lines.runs() < 1024 {
+        return lines.check(0..lines.len());
+    }
+    let middle = lines.len() / 2;
+    std::thread::scope(|scope| {
+        let second = || lines.check(middle..lines.len());
+        let worker = std::thread::Builder::new().spawn_scoped(scope, second);
+        let mut issues = lines.check(0..middle);
+        let tail = match worker {
+            Ok(thread) => thread.join().unwrap_or_else(|_| second()),
+            Err(_) => second(),
+        };
+        issues.extend(tail);
+        issues
+    })
+}
+
 fn matching<'a>(request: &Award, bid: &'a Document) -> Result<&'a Award, Diagnostic> {
     let response = bid.bid_model("84")?;
     if let Some(issue) = award::check_terms(request, response).into_iter().next() {
@@ -388,7 +406,7 @@ impl Document {
     pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let request = self.bid_model("83")?;
         let response = bid.bid_model("84")?;
-        Ok(award::check_bid(request, response)
+        Ok(award::check_bid(request, response, check_prices)
             .into_iter()
             .map(|issue| bid.at(issue.offset, issue.code, issue.message))
             .collect())

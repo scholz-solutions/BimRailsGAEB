@@ -50,6 +50,8 @@ pub(crate) struct Award {
 pub(crate) struct Layout {
     keys: Vec<u8>,
     surcharges: bool,
+    price_ends: Vec<usize>,
+    prices: usize,
     details: BTreeSet<usize>,
     comments: Vec<usize>,
 }
@@ -81,6 +83,15 @@ impl Layout {
                 layout.details.insert(i);
             }
             layout.comments.extend_from_slice(&p.comments);
+        }
+        if !layout.surcharges {
+            for run in positions
+                .chunk_by(|a, b| a.unit_only == b.unit_only && a.item.facts == b.item.facts)
+            {
+                let end = layout.price_ends.len() + run.len();
+                layout.price_ends.resize(end, end);
+                layout.prices += 1;
+            }
         }
         layout
     }
@@ -291,12 +302,57 @@ impl Declared {
     }
 }
 
-pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
+pub(crate) struct IndependentPrices<'a> {
+    request: &'a Award,
+    bid: &'a Award,
+}
+
+impl IndependentPrices<'_> {
+    pub fn len(&self) -> usize {
+        self.bid.amounts.len()
+    }
+
+    pub fn runs(&self) -> usize {
+        self.request.layout.prices.max(self.bid.layout.prices)
+    }
+
+    pub fn check(&self, range: std::ops::Range<usize>) -> Vec<Issue> {
+        // Equal inputs can share one calculation. A run stops at the first
+        // change in either bill, and each declared IT retains its own location.
+        let mut errors = Vec::new();
+        let mut start = range.start;
+        while start < range.end {
+            let end = self.request.layout.price_ends[start]
+                .min(self.bid.layout.price_ends[start])
+                .min(range.end);
+            let priced = offer(
+                &self.request.positions[start],
+                &self.bid.positions[start].item.facts,
+            );
+            for stated in &self.bid.amounts[start..end] {
+                stated.check(&priced, None, &mut errors);
+            }
+            start = end;
+        }
+        errors
+    }
+}
+
+pub(crate) fn check_bid(
+    request: &Award,
+    bid: &Award,
+    ordinary: impl FnOnce(&IndependentPrices<'_>) -> Vec<Issue>,
+) -> Vec<Issue> {
     let mut errors = check_terms(request, bid);
-    if request.layout.keys == bid.layout.keys && !bid.amounts.is_empty() {
+    if request.layout.keys != bid.layout.keys || bid.amounts.is_empty() {
+        return errors;
+    }
+    if request.layout.surcharges {
         price_bid(request, bid, |i, offer, base| {
             bid.amounts[i].check(&offer, base, &mut errors);
         });
+    } else {
+        errors.extend(ordinary(&IndependentPrices { request, bid }));
     }
     errors
 }

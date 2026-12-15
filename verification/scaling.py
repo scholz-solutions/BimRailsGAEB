@@ -14,6 +14,7 @@ from time import perf_counter_ns
 import bimrails_gaeb as gaeb
 from foreign import foreign
 from lxml import etree as ET
+from prices import rates
 
 SIZES = (28, 2800)
 OPERATIONS = ("read", "schema", "rules", "check_bid", "differences", "write", "copy")
@@ -36,16 +37,33 @@ def build(path, phase, count):
         category.getparent()[:] = [category]
         category.set("RNoPart", "1")
     items[:] = []
+    terms = rates()
+    # DuckDB SUM(net) and ROUND(SUM(net) * 0.19, 2) over rounding.tsv
+    # plus rows 5–8 to end each block on the original quantity of 1.000.
+    block = terms + terms[4:8]
+    amounts = {
+        28: ("2058677.60", "391148.74", "2449826.34"),
+        2800: ("205867760.00", "39114874.40", "244982634.40"),
+    }
     if phase == "84":
-        first.find("{*}UP").text = "0.000"
-        first.find("{*}IT").text = "0.00"
-        for name in ("Total", "VATAmount", "TotalGross"):
+        totals = ("Total", "VATAmount", "TotalGross")
+        for name, value in zip(totals, amounts[count], strict=True):
             for node in tree.findall(".//{*}Totals/{*}" + name):
-                node.text = "0.00"
+                node.text = value
     for number in range(1, count + 1):
         item = deepcopy(first)
         item.set("ID", f"item{phase}_{number:04d}")
         item.set("RNoPart", str(number))
+        qty, price, pct, _, _, net = block[(number - 1) % len(block)]
+        if phase == "83":
+            item.find("{*}Qty").text = qty
+        else:
+            up = item.find("{*}UP")
+            up.text = price
+            discount = ET.Element(f"{{{ET.QName(item).namespace}}}DiscountPcnt")
+            discount.text = pct
+            up.addnext(discount)
+            item.find("{*}IT").text = net
         items.append(item)
     yield "scale", ET.tostring(tree, encoding="utf-8")
     if phase == "83":
