@@ -61,6 +61,10 @@ def header_cases(data, phase):
 def mutations(data, phase):
     yield from cost_elements(data, phase)
     yield from header_cases(data, phase)
+    # XSD 1.0 Structures §3.4.4. Attribute names are expanded names.
+    extra = data.replace(b"<GAEB ", b'<GAEB xmlns:f="urn:extra" a="1" f:a="2" ', 1)
+    extra = extra.replace(b"<GAEBInfo>", b'<GAEBInfo f:a="3" a="4">', 1)
+    yield "extra-attributes", extra.replace(b"<Date>", b'<Date a="5" f:a="6">', 1)
     # First line is wholly ASCII. The invalid byte is placed at a different
     # character column in each document, after a multi-byte Unicode scalar.
     rng = random.Random(data)

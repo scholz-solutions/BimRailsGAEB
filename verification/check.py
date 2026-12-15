@@ -254,6 +254,7 @@ def check_identity(doc, path, version, phase, family, kind):
             "dp-token",
             "no-invoice",
             "mixed-text",
+            "extra-attributes",
             "invalid-id",
         )
     ):
@@ -365,7 +366,7 @@ def check_python(rows, root):
             assert all(e.line > 0 and e.column > 0 and e.code for e in errors), path
             check_locations(kind, data, errors, path)
             index = next(indices)
-            if kind in {"lexical", "mixed-text"}:
+            if kind in {"lexical", "mixed-text", "extra-attributes"}:
                 located[kind] += lexical.check(errors, root, index)
             prices.check(doc, kind, phase, root, index)
             if valid:
@@ -375,10 +376,14 @@ def check_python(rows, root):
     prices.check_rates()
     check_operations(root, OPERATIONS)
     threads.check(rows, root)
-    if set(located) != {"lexical", "mixed-text"}:
+    if set(located) != {"lexical", "mixed-text", "extra-attributes"}:
         raise AssertionError("missing System.Xml locations")
     print(located["lexical"], "datatype violations located independently by System.Xml")
     print(located["mixed-text"], "text violations located independently by System.Xml")
+    print(
+        located["extra-attributes"],
+        "attribute violations located independently by System.Xml",
+    )
     if compared == 0:
         raise AssertionError("no XSD-typed decimal fields compared")
     print(f"{compared} decimal fields checked against XSD declarations and BigInteger")

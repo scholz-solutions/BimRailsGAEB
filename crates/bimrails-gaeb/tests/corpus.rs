@@ -255,7 +255,7 @@ fn verify_lexical(
     errors: &[bimrails_gaeb::Diagnostic],
 ) -> Result<(), Box<dyn std::error::Error>> {
     use std::collections::BTreeSet;
-    if !matches!(kind, "lexical" | "mixed-text") {
+    if !matches!(kind, "lexical" | "mixed-text" | "extra-attributes") {
         return Ok(());
     }
     let report = manifest

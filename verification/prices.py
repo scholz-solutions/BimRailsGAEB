@@ -210,6 +210,7 @@ def rule_codes(doc, version, phase, family, kind, financial):
         "hint-no-ns",
         "split-dp",
         "mixed-text",
+        "extra-attributes",
         "date",
         "invalid-id",
         "foreign",
