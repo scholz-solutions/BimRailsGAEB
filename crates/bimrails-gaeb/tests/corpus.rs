@@ -228,7 +228,7 @@ fn verify_lexical(
     errors: &[bimrails_gaeb::Diagnostic],
 ) -> Result<(), Box<dyn std::error::Error>> {
     use std::collections::BTreeSet;
-    if kind != "lexical" {
+    if !matches!(kind, "lexical" | "mixed-text") {
         return Ok(());
     }
     let report = manifest
@@ -284,7 +284,7 @@ fn verify_locations(
         "date" | "hint-date" => &["<Date>"],
         "hint-uri" => &["xsi:schemaLocation="],
         "hint-no-ns" => &["xsi:noNamespaceSchemaLocation="],
-        "mixed-text" | "duplicate-header" => &["<GAEBInfo>"],
+        "duplicate-header" => &["<GAEBInfo>"],
         "multiple" => &["<Version>", "<Date>", "<DP>"],
         _ => &[],
     };

@@ -258,7 +258,6 @@ def check_locations(kind, data, errors, path):
         "catalogue-dp": ("DP",),
         "date": ("Date",),
         "hint-date": ("Date",),
-        "mixed-text": ("GAEBInfo",),
         "nested-dp": ("DP",),
         "duplicate-dp": ("DP",),
         "duplicate-header": ("GAEBInfo",),
@@ -310,7 +309,7 @@ def check_operations(root, names):
 def check_python(rows, root):
     indices = iter(range(len(rows)))
     compared = 0
-    located = 0
+    located = Counter()
     for xsd, group in groupby(rows, lambda row: row[0]):
         schema = gaeb.Schema(xsd)
         for _, path, version, phase, family, kind, valid in group:
@@ -328,8 +327,8 @@ def check_python(rows, root):
             assert all(e.line > 0 and e.column > 0 and e.code for e in errors), path
             check_locations(kind, data, errors, path)
             index = next(indices)
-            if kind == "lexical":
-                located += lexical.check(errors, root, index)
+            if kind in {"lexical", "mixed-text"}:
+                located[kind] += lexical.check(errors, root, index)
             prices.check(doc, kind, phase, root, index)
             if valid:
                 compared += check_decimals(
@@ -338,9 +337,10 @@ def check_python(rows, root):
     prices.check_rates()
     check_operations(root, OPERATIONS)
     threads.check(rows)
-    if located == 0:
-        raise AssertionError("no individual datatype violations checked")
-    print(located, "datatype violations located independently by System.Xml")
+    if set(located) != {"lexical", "mixed-text"}:
+        raise AssertionError("missing System.Xml locations")
+    print(located["lexical"], "datatype violations located independently by System.Xml")
+    print(located["mixed-text"], "text violations located independently by System.Xml")
     if compared == 0:
         raise AssertionError("no XSD-typed decimal fields compared")
     print(f"{compared} decimal fields checked against XSD declarations and BigInteger")

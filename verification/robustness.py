@@ -69,7 +69,11 @@ def mutations(data, phase):
     yield "split-dp", data.replace(field, f"<DP>{encoded}</DP>".encode(), 1)
     yield "duplicate-dp", data.replace(field, field * 2, 1)
     text = rng.choice([b"!", b"&amp;", b"&#xA0;", b"<![CDATA[!]]>"])
-    yield "mixed-text", data.replace(b"<GAEBInfo>", b"<GAEBInfo>" + text, 1)
+    mixed = data.replace(b"<GAEBInfo>", b"<GAEBInfo>" + text, 1)
+    yield (
+        "mixed-text",
+        mixed.replace(b"</Version>", b"</Version>!<![CDATA[#]]>&amp;", 1),
+    )
     if phase == "31":
         depth = rng.randrange(512, 769)
         nested = b"<n>" * depth + phase.encode() + b"</n>" * depth

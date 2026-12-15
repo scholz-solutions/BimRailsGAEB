@@ -1,6 +1,6 @@
 //! Map XSD instance paths back to the original source without changing the XML.
 use roxmltree::{Document, Node, NodeId};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use xsd_schema::validation::InstancePath;
 
 type Key<'a> = (NodeId, Option<&'a str>, &'a str);
@@ -9,6 +9,7 @@ type Key<'a> = (NodeId, Option<&'a str>, &'a str);
 /// not prefixes. Deferred ID/IDREF errors refer to the original attribute.
 pub(super) struct Locations<'a> {
     root: Node<'a, 'a>,
+    text: HashMap<NodeId, VecDeque<usize>>,
     children: HashMap<Key<'a>, Vec<Node<'a, 'a>>>,
 }
 
@@ -26,11 +27,12 @@ impl<'a> Locations<'a> {
         }
         Self {
             root: xml.root(),
+            text: HashMap::new(),
             children,
         }
     }
 
-    pub(super) fn offset(&self, path: &InstancePath) -> Option<usize> {
+    pub(super) fn offset(&mut self, path: &InstancePath, constraint: &str) -> Option<usize> {
         let mut node = self.root;
         let mut offset = None;
         for step in path.steps() {
@@ -46,8 +48,48 @@ impl<'a> Locations<'a> {
                 offset = Some(attr.range().start);
             }
         }
+        if constraint == "cvc-complex-type.2.3" {
+            return self
+                .text
+                .entry(node.id())
+                .or_insert_with(|| text_offsets(node))
+                .pop_front()
+                .or(offset);
+        }
         offset
     }
+}
+
+// XSD 1.0 Structures §3.4.4 clause 2.3, XML 1.0 §2.3. roxmltree joins
+// adjacent CDATA and text, while the validator reports each run separately.
+fn text_offsets(node: Node<'_, '_>) -> VecDeque<usize> {
+    let source = node.document().input_text();
+    let mut offsets = VecDeque::new();
+    let illegal = |s: &str| !s.trim_matches([' ', '\t', '\r', '\n']).is_empty();
+    for child in node.children().filter(Node::is_text) {
+        let mut start = child.range().start;
+        while let Some(rest) = source.get(start..) {
+            if let Some((data, tail)) = rest
+                .strip_prefix("<![CDATA[")
+                .and_then(|s| s.split_once("]]>"))
+            {
+                if illegal(data) {
+                    offsets.push_back(start + "<![CDATA[".len());
+                }
+                start = source.len() - tail.len();
+            } else if let Some((raw, _)) = rest.split_once('<')
+                && !raw.is_empty()
+            {
+                if quick_xml::escape::unescape(raw).is_ok_and(|s| illegal(&s)) {
+                    offsets.push_back(start);
+                }
+                start += raw.len();
+            } else {
+                break;
+            }
+        }
+    }
+    offsets
 }
 
 // Bound the scan per diagnostic even for compact XML without newlines.

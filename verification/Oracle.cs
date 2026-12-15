@@ -56,6 +56,8 @@ string Validate(XmlSchemaSet set, string[] row, string file)
         ValidationFlags = XmlSchemaValidationFlags.ProcessIdentityConstraints
     };
     bool lexical = row[5] == "lexical", types = row[5] == "type-invalid";
+    var mixed = row[5] == "mixed-text";
+    var runs = new List<string>();
     var errors = new SortedSet<int>();
     var expected = new SortedSet<int>();
     int opening = 0;
@@ -64,6 +66,7 @@ string Validate(XmlSchemaSet set, string[] row, string file)
     settings.ValidationEventHandler += (_, e) =>
     {
         first ??= e.Exception;
+        if (mixed) runs.Add($"{e.Exception.LineNumber}\t{e.Exception.LinePosition}");
         if (lexical) errors.Add(opening);
         if (types) errors.Add(e.Exception.LineNumber);
     };
@@ -115,6 +118,11 @@ string Validate(XmlSchemaSet set, string[] row, string file)
     catch (XmlException e) when (!lexical && !types)
     {
         return Invalid(e);
+    }
+    if (mixed)
+    {
+        if (runs.Count != 4) throw new InvalidDataException(row[1]);
+        File.WriteAllLines(Path.Combine(output, "locations", file), runs);
     }
     if (types || lexical)
     {

@@ -68,7 +68,7 @@ impl Schema {
                 .retain(|e| !matches!(e.constraint, "cvc-schema-location" | "sch-late-component"));
         }
         let lookup = errors.len() != reported;
-        let locations = xml
+        let mut locations = xml
             .as_ref()
             .filter(|_| !errors.is_empty())
             .map(Locations::new);
@@ -77,7 +77,7 @@ impl Schema {
             .map(|e| {
                 let (line, column) = e
                     .instance_path()
-                    .and_then(|path| locations.as_ref()?.offset(path))
+                    .and_then(|path| locations.as_mut()?.offset(path, e.constraint))
                     .map(|offset| document.position(offset))
                     .or_else(|| e.location.as_ref().map(|l| (l.line, l.column)))
                     .unwrap_or((1, 1));
