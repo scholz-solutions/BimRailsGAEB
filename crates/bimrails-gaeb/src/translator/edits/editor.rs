@@ -133,6 +133,27 @@ impl Editor {
         self.update(|doc| doc.insert_before(schema, id, fragment))
     }
 
+    /// Apply [`Document::append`].
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn append(
+        &self,
+        schema: &Schema,
+        parent_id: &str,
+        fragment: &[u8],
+    ) -> Result<(), Diagnostic> {
+        self.update(|doc| doc.append(schema, parent_id, fragment))
+    }
+
+    /// Apply [`Document::move_to`].
+    ///
+    /// # Errors
+    /// Invalid edits leave the working copy unchanged.
+    pub fn move_to(&self, schema: &Schema, id: &str, parent_id: &str) -> Result<(), Diagnostic> {
+        self.update(|doc| doc.move_to(schema, id, parent_id))
+    }
+
     /// Apply [`Document::replace`].
     ///
     /// # Errors

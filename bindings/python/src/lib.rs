@@ -244,6 +244,26 @@ impl Document {
         schema.edit(py, |s| self.0.insert_before(s, id, fragment))
     }
 
+    fn append(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        parent_id: &str,
+        fragment: &[u8],
+    ) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.append(s, parent_id, fragment))
+    }
+
+    fn move_to(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        id: &str,
+        parent_id: &str,
+    ) -> PyResult<Self> {
+        schema.edit(py, |s| self.0.move_to(s, id, parent_id))
+    }
+
     fn move_before(
         &self,
         py: Python<'_>,

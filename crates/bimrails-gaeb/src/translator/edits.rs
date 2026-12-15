@@ -5,7 +5,7 @@ use super::{
 use crate::{Diagnostic, Schema};
 use quick_xml::escape::escape;
 
-fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
+fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let mut matches = root.descendants().filter(|n| n.attribute("ID") == Some(id));
     let element = matches
         .next()
@@ -13,6 +13,11 @@ fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Di
     if matches.next().is_some() {
         return Err(error(element, "edit.id", "ambiguous ID"));
     }
+    Ok(element)
+}
+
+fn target<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {
+    let element = unique(root, id)?;
     let parent = element.parent_element();
     let numbered = match element.tag_name().name() {
         "BoQCtgy" => parent.is_some_and(|n| n.has_tag_name((ns, "BoQBody"))),
@@ -101,6 +106,7 @@ impl Document {
     }
 }
 
+mod append;
 pub(crate) mod editor;
 
 #[derive(Clone, Copy)]
@@ -115,7 +121,7 @@ fn fragment<'a>(
     bytes: &'a [u8],
     ns: &str,
     previous: Option<Node<'_, '_>>,
-) -> Result<&'a str, Diagnostic> {
+) -> Result<(&'a str, bool), Diagnostic> {
     let xml = parse(bytes)?;
     let root = xml.root_element();
     let tag = root.tag_name();
@@ -139,7 +145,7 @@ fn fragment<'a>(
             "replacement must keep the ID and element kind",
         ));
     }
-    Ok(text)
+    Ok((text, tag.name() == "BoQCtgy"))
 }
 
 impl Document {
@@ -166,12 +172,12 @@ impl Document {
             Change::Replace(bytes) => {
                 vec![Edit {
                     range,
-                    value: fragment(bytes, ns, Some(node))?,
+                    value: fragment(bytes, ns, Some(node))?.0,
                 }]
             }
             Change::Insert(bytes) => vec![Edit {
                 range: range.start..range.start,
-                value: fragment(bytes, ns, None)?,
+                value: fragment(bytes, ns, None)?.0,
             }],
             Change::Move(anchor_id) => {
                 let anchor = target(root, anchor_id, ns)?.range().start;

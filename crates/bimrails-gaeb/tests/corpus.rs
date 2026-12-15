@@ -13,6 +13,8 @@ mod differences;
 mod handles;
 #[path = "corpus/markup.rs"]
 mod markup;
+#[path = "corpus/moving.rs"]
+mod moving;
 #[path = "corpus/orders.rs"]
 mod orders;
 #[path = "corpus/preparation.rs"]
@@ -117,6 +119,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     conversion::check(root)?;
     renumber::check(root)?;
     tree_edits::check(root)?;
+    moving::check(root)?;
     sequences::check(root)?;
     handles::check(root)?;
     relations::check(root)?;

@@ -49,6 +49,20 @@ impl Editor {
     fn replace(&self, py: Python<'_>, schema: &Schema, id: &str, fragment: &[u8]) -> PyResult<()> {
         schema.apply(py, |s| self.0.replace(s, id, fragment))
     }
+    fn append(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        parent_id: &str,
+        fragment: &[u8],
+    ) -> PyResult<()> {
+        schema.apply(py, |s| self.0.append(s, parent_id, fragment))
+    }
+
+    fn move_to(&self, py: Python<'_>, schema: &Schema, id: &str, parent_id: &str) -> PyResult<()> {
+        schema.apply(py, |s| self.0.move_to(s, id, parent_id))
+    }
+
     fn move_before(
         &self,
         py: Python<'_>,

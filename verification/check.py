@@ -20,6 +20,7 @@ import handles
 import lexical
 import lump
 import markup
+import moving
 import numbering
 import orders
 import preparation
@@ -225,6 +226,7 @@ def check_python(rows, root):
     components.check(root)
     renumber.check(root)
     tree_edits.check(root)
+    moving.check(root)
     sequences.check(root)
     handles.check(root)
     relations.check(root)
@@ -285,6 +287,7 @@ def run(root):
     components.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
+    moving.run(root, rows, verdicts)
     sequences.run(root, verdicts)
     check_python(rows, root)
     subprocess.run(
