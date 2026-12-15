@@ -1,7 +1,7 @@
 """Reproducible byte mutations of every release and every external sample."""
 
 import random
-from itertools import groupby
+from itertools import chain, groupby
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
@@ -21,16 +21,43 @@ def mutate(data):
         yield head + b"\0" + segment + tail
 
 
+def declarations(data):
+    # XML 1.0 §§2.8–2.9, 4.3.3. The generated body is UTF-8 without a declaration.
+    assert data.startswith(b"<GAEB") and data.isascii()
+    for prefix in (
+        b'<?xml version="1.0"?>',
+        b"\xef\xbb\xbf<?xml version='1.0' encoding='utf-8' standalone='yes'?>",
+        b'<?xml version="1.0"\r\n standalone="no"?>',
+        b'<?xml version="1.0" encoding="US-ASCII"?>',
+        b'<?xml version="1.0" encoding="ISO-8859-1"?>',
+        b'<?xml-stylesheet type="text/xsl"?>',
+        b'<?xml version="1.1"?>',
+        b'<?xml version="2.0"?>',
+        b"\xef\xbb\xbf<?xml version='1.1'?>",
+        b'<?xml version="1.0" encoding="UTF-16"?>',
+        b'<?xml version="1.0" encoding="unknown"?>',
+        b'<?xml version="1.0" standalone="invalid"?>',
+        b'<?xml version="1.0"\r\n standalone="YES"?>',
+    ):
+        yield prefix + data
+
+
 def run(root, rows, verdicts):
     folder = root / "fuzz"
     folder.mkdir(exist_ok=True)
     manifest = folder / "probe.tsv"
     files = []
+    covered = set()
     with manifest.open("w", encoding="utf-8") as probe:
         for xsd, path, v, dp, family, kind, _ in rows:
             if kind not in {"valid", "foreign"} and path.parent.name != "dangl-opencde":
                 continue
-            for data in mutate(path.read_bytes()):
+            raw = path.read_bytes()
+            samples = mutate(raw)
+            if kind == "valid" and v not in covered:
+                covered.add(v)
+                samples = chain(samples, declarations(raw))
+            for data in samples:
                 file = folder / f"{len(files)}.xml"
                 file.write_bytes(data)
                 files.append((xsd, file))

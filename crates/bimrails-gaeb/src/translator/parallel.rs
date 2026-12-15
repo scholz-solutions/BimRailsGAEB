@@ -143,7 +143,7 @@ pub(super) fn read(bytes: &[u8]) -> Option<Document> {
     if u32::try_from(bytes.len()).is_err() {
         return None;
     }
-    let input = std::str::from_utf8(bytes).ok()?;
+    let input = super::source(bytes).ok()?;
     let ranges = descriptions(input)?;
     if ranges.len() < workers || ranges.iter().map(Range::len).sum::<usize>() < input.len() / 2 {
         return None;

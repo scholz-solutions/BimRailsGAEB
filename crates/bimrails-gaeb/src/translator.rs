@@ -177,7 +177,7 @@ impl Document {
     }
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
+fn source(bytes: &[u8]) -> Result<&str, Diagnostic> {
     let source = std::str::from_utf8(bytes).map_err(|e| {
         let (line, column) = crate::location::prefix(&bytes[..e.valid_up_to()]);
         Diagnostic {
@@ -187,6 +187,12 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
             column,
         }
     })?;
+    declaration::check(source)?;
+    Ok(source)
+}
+
+pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
+    let source = source(bytes)?;
     Xml::parse(source).map_err(|e| {
         let (line, column) = syntax_position(source, e.pos());
         Diagnostic {
@@ -592,6 +598,7 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
 mod award;
 pub(crate) mod conversion;
 mod costs;
+mod declaration;
 mod difference;
 mod edits;
 mod invoice;
