@@ -4,6 +4,8 @@ use std::collections::HashSet;
 #[derive(Debug)]
 pub(crate) enum Observation {
     MissingMethod,
+    AttachmentName,
+    AttachmentData,
     InvalidAddress,
     Duplicate,
     Explanation {
@@ -71,6 +73,22 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         phases: WITH_EXTENSION,
         violated: |v| matches!(v, Observation::Explanation { comment: true, .. }),
     },
+    Rule {
+        code: "measurement.attachment-name",
+        source: "GAEB 3.3/2023 and 3.4 §7.4",
+        message: "one embedded attachment per name, even for multiple references",
+        versions: &["3.3", "3.4"],
+        phases: &["31"],
+        violated: |v| matches!(v, Observation::AttachmentName),
+    },
+    Rule {
+        code: "measurement.attachment-data",
+        source: "GAEB 3.3/2023 and 3.4 §7.4, XML Schema Part 2 §3.2.16",
+        message: "embedded attachment data must be Base64",
+        versions: &["3.3", "3.4"],
+        phases: &["31"],
+        violated: |v| matches!(v, Observation::AttachmentData),
+    },
 ];
 
 pub(crate) fn address(row: &str, seen: &mut HashSet<String>) -> Option<Observation> {
@@ -89,4 +107,32 @@ pub(crate) fn explanation(row: &str, text: &str) -> Observation {
         long: text.chars().nth(56).is_some(),
         comment,
     }
+}
+
+// XML Schema Part 2 §3.2.16. B04 and B16 restrict unused bits before padding.
+// Validate encoded text without materializing the image or PDF.
+pub(crate) fn base64(bytes: impl Iterator<Item = u8>) -> bool {
+    let mut input = bytes.filter(|b| !matches!(b, b' ' | b'\t' | b'\r' | b'\n'));
+    let alphabet = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/');
+    while let Some(first) = input.next() {
+        let (Some(second), Some(third), Some(last)) = (input.next(), input.next(), input.next())
+        else {
+            return false;
+        };
+        if !alphabet(first) || !alphabet(second) {
+            return false;
+        }
+        if last == b'=' {
+            let valid = if third == b'=' {
+                b"AQgw".contains(&second)
+            } else {
+                b"AEIMQUYcgkosw048".contains(&third)
+            };
+            return valid && input.next().is_none();
+        }
+        if !alphabet(third) || !alphabet(last) {
+            return false;
+        }
+    }
+    true
 }

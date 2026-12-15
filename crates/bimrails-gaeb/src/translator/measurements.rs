@@ -33,13 +33,11 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
         .flat_map(|qty| qty.children())
         .filter(|n| n.has_tag_name((ns, "QDetermItem")))
         .peekable();
-    if rows.peek().is_none() {
-        return facts;
-    }
     let header = child(boq, "BoQInfo").unwrap_or(group);
-    if child(header, "QtyDetermInfo")
-        .and_then(|n| child(n, "MethodDescription"))
-        .is_none()
+    if rows.peek().is_some()
+        && child(header, "QtyDetermInfo")
+            .and_then(|n| child(n, "MethodDescription"))
+            .is_none()
     {
         facts.push((header.range().start, Observation::MissingMethod));
     }
@@ -63,7 +61,53 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
             }
         }
     }
+    attachments(root, boq, profile, &mut facts);
     facts
+}
+
+fn attachments(
+    root: Node<'_, '_>,
+    boq: Node<'_, '_>,
+    profile: crate::Profile,
+    facts: &mut Vec<(usize, Observation)>,
+) {
+    let Some(catalog) = child(boq, "CtlgAttachment") else {
+        return;
+    };
+    let Some(date) = child(root, "GAEBInfo").and_then(|n| text(n, "VersDate")) else {
+        return;
+    };
+    let supported = super::shapes::Edition::find(profile.version, profile.phase, Some(&date))
+        .and_then(|e| e.root.child(profile.family))
+        .and_then(|s| s.child("BoQ"))
+        .and_then(|s| s.child("CtlgAttachment"));
+    if supported.is_none() {
+        return;
+    }
+    let mut names = std::collections::HashSet::new();
+    for file in catalog
+        .children()
+        .filter(|n| n.has_tag_name((profile.namespace, "Attachment")))
+    {
+        if let Some(name) = child(file, "Name")
+            && let Some(key) = super::scalar(name)
+            && !names.insert(key)
+        {
+            facts.push((name.range().start, Observation::AttachmentName));
+        }
+        if let Some(data) = child(file, "Data")
+            && !data.children().any(|n| n.is_element())
+        {
+            let bytes = data
+                .children()
+                .filter(Node::is_text)
+                .filter_map(|n| n.text())
+                .flat_map(str::bytes);
+            if !takeoff::base64(bytes) {
+                facts.push((data.range().start, Observation::AttachmentData));
+            }
+        }
+    }
 }
 
 fn item(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<Source, Diagnostic> {

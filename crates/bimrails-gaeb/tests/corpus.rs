@@ -388,6 +388,17 @@ fn requirement_tag(code: &str) -> &'static str {
     }
 }
 
+fn takeoff_tag(kind: &str) -> &'static str {
+    match kind {
+        "takeoff-bvbs" => "<BVBS:Explanation>Äusnahme",
+        "takeoff-method" => "<BoQInfo>",
+        "takeoff-name" => "<Name>",
+        "takeoff-data" | "takeoff-bits" | "takeoff-pad-bits" | "takeoff-padding" => "<Data>",
+        "takeoff-address" | "takeoff-duplicate" => "<QTakeoff ",
+        _ => "<q:Explanation ",
+    }
+}
+
 fn check_rule_locations(
     doc: &Document,
     kind: &str,
@@ -408,12 +419,7 @@ fn check_rule_locations(
             let tag = if kind == "wrong-discount" {
                 "<TotAfterDisc>"
             } else if kind.starts_with("takeoff-") {
-                match kind {
-                    "takeoff-bvbs" => "<BVBS:Explanation>Äusnahme",
-                    "takeoff-method" => "<BoQInfo>",
-                    "takeoff-address" | "takeoff-duplicate" => "<QTakeoff ",
-                    _ => "<q:Explanation ",
-                }
+                takeoff_tag(kind)
             } else if kind.starts_with("text-") {
                 match issue.code {
                     "text.outline" | "text.short" => "<OutlTxt>",
@@ -434,7 +440,7 @@ fn check_rule_locations(
             } else {
                 "<BoQInfo>"
             };
-            let (prefix, _) = if issue.code == "measurement.duplicate" {
+            let (prefix, _) = if matches!(kind, "takeoff-duplicate" | "takeoff-name") {
                 xml.rsplit_once(tag)
             } else {
                 xml.split_once(tag)
