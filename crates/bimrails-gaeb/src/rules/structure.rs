@@ -124,7 +124,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
     },
     Rule {
         code: "total.discount",
-        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1",
+        source: "GAEB 3.1 §2.8.2.3, 3.2 §4.6.6, 3.3/3.4 §4.6.7, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1",
         message: "TotAfterDisc must equal Total less the stated discount",
         versions: ALL,
         phases: super::ORDINARY_BILLS,
@@ -225,7 +225,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
     },
     Rule {
         code: "ref.performance",
-        source: "GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3",
+        source: "GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 PerfDescr 1–2",
         message: "a performance description must precede its uses and have a unique number of at most four digits",
         versions: ALL,
         phases: PHASES,

@@ -35,7 +35,7 @@ pub(crate) static DEPTH_RULES: &[Rule<Depth>] = &[Rule {
 pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     Rule {
         code: "oz.width",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 2",
+        source: "GAEB 3.1 §§2.7.2.1, 2.7.3.3, 3.2–3.4 §§4.2.1, 4.3.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 2",
         message: "the OZ exceeds 14 characters",
         versions: ALL,
         phases: PHASES,

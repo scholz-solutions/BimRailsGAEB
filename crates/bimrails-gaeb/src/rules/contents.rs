@@ -69,7 +69,7 @@ pub(crate) static RULES: &[Rule<Content>] = &[
     },
     Rule {
         code: "item.sub-description",
-        source: ITEM_RULES_80_86,
+        source: "GAEB 3.1 §2.8.2.9, 3.2 §4.6.11, 3.3/3.4 §4.6.12, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3",
         message: "SumDescr requires SubDescr outside a repetition",
         versions: ALL,
         phases: ORDINARY_BILLS,
