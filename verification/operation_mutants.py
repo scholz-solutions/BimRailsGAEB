@@ -176,6 +176,35 @@ MUTATIONS = [
         "span.range.start",
     ),
     ("conversion_headers", "translator/conversion/identity", "value != new", "false"),
+    ("purchase_calls", "order/delivery", "amount.value() <= limit.value()", "true"),
+    (
+        "purchase_calls",
+        "order/delivery",
+        "amount.value() > &bigdecimal::BigDecimal::from(0)",
+        "true",
+    ),
+    ("purchase_calls", "order/delivery", "v.0 != DELIVERY", "false"),
+    (
+        "purchase_calls",
+        "order/delivery",
+        "self.header.number.as_ref() != reply.reference.as_ref().map(|v| &v.0)",
+        "false",
+    ),
+    ("purchase_calls", "order/delivery", "v != value", "false"),
+    (
+        "purchase_calls",
+        "translator/transition/supplier",
+        'fields.push(("RepOrder", Some(id)))',
+        "()",
+    ),
+    ("markup_changes", "rules/contents", 's != "Filed"', "false"),
+    ("markup_changes", "rules/contents", 's != "Offered"', "false"),
+    (
+        "markup_changes",
+        "rules/contents",
+        'i.status().is_some_and(|s| {\n                !matches!(\n                    s,\n                    "Withdrawn" | "Rejected" | "ObjToRecj" | "FormAckn" | "Approved"\n                )\n            })',
+        "false",
+    ),
 ]
 
 

@@ -32,9 +32,10 @@ uv run --no-sync python verification/check.py ../gaeb-data --only invoices
 
 ## Mutations
 
-[Focused results on 812c0f7](mutations-812c0f7.txt) use both APIs.
-[Results for IDs 21–36 on 827e167](mutations-827e167.txt) cover six more operations.
-[Results for IDs 37–50 on 2d7c459](mutations-2d7c459.txt) include UTF-16 and totals.
+Results by mutation ID for both APIs are
+[1–20 and REB](mutations-812c0f7.txt), [21–36](mutations-827e167.txt),
+[37–50](mutations-2d7c459.txt), [51–66](mutations-3221dc0.txt)
+and [67–75](mutations-bb9308a.txt).
 
 ```sh
 uv run --no-sync python verification/operation_mutants.py . ../gaeb-data ../operations-run
