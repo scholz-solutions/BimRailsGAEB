@@ -70,7 +70,7 @@ impl Document {
             .filter_map(|field| {
                 let category = field.parent_element()?.parent_element()?;
                 let id = token(category.attribute("ID")?);
-                let key = (id.to_owned(), self.as_bytes().get(field.range())?);
+                let key = (id.to_owned(), self.xml_bytes().get(field.range())?);
                 Some((self.position(field.range().start), key))
             })
             .collect())
@@ -151,7 +151,7 @@ impl Document {
             }
             (Some(attr), None) => {
                 let mut range = attr.range();
-                if range.start != 0 && self.as_bytes()[range.start - 1] == b' ' {
+                if range.start != 0 && self.xml_bytes()[range.start - 1] == b' ' {
                     range.start -= 1;
                 }
                 changes.push(Edit { range, value: "" });
@@ -178,7 +178,7 @@ fn fragment<'a>(
     ns: &str,
     previous: Option<Node<'_, '_>>,
 ) -> Result<(&'a str, &'static str), Diagnostic> {
-    let xml = super::parse_bytes(bytes)?;
+    let xml = super::parse_bytes(bytes, None)?;
     let root = xml.root_element();
     let tag = root.tag_name();
     let text = xml.input_text();

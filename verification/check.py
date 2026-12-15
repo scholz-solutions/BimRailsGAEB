@@ -32,6 +32,8 @@ import descriptions
 import difference_awards
 import differences
 import embedded
+import encoding
+import encoding_edits
 import estimates
 import extraction
 import fuzz
@@ -96,6 +98,8 @@ OPERATIONS = {
         preparation,
         sustainability,
         alternatives,
+        encoding,
+        encoding_edits,
         estimates,
         billing,
         bvbs_ava,
@@ -432,6 +436,8 @@ def run(root):
     time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
     sustainability.run(root, verdicts)
+    encoding.run(root, rows, verdicts)
+    encoding_edits.run(root, rows, verdicts)
     estimates.run(root, rows, verdicts)
     inquiry.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)

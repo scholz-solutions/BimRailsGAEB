@@ -1,3 +1,4 @@
+use super::utf16::Order;
 use crate::{Diagnostic, location::prefix};
 use quick_xml::events::BytesStart;
 use std::sync::Arc;
@@ -13,7 +14,7 @@ fn compatible(name: &str, body: &str) -> bool {
 
 // XML 1.0 §§2.8–2.9, 4.3.3. roxmltree checks declaration order but
 // discards the pseudo-attribute values.
-pub(super) fn check(source: &str) -> Result<(), Diagnostic> {
+pub(super) fn check(source: &str, order: Option<Order>) -> Result<(), Diagnostic> {
     let xml = source.strip_prefix('\u{feff}').unwrap_or(source);
     if !matches!(
         xml.as_bytes().strip_prefix(b"<?xml"),
@@ -31,8 +32,15 @@ pub(super) fn check(source: &str) -> Result<(), Diagnostic> {
         let key = attr.key.0;
         let (code, message) = match (key, attr.value.as_ref()) {
             ("version", "1.0") | ("standalone", "yes" | "no") => continue,
-            ("encoding", name) if compatible(name, body) => continue,
-            ("encoding", _) => ("xml.encoding", "expected UTF-8 input"),
+            ("encoding", name)
+                if order.map_or_else(|| compatible(name, body), |o| o.matches(name)) =>
+            {
+                continue;
+            }
+            ("encoding", _) => (
+                "xml.encoding",
+                "declaration does not match the input encoding",
+            ),
             ("version", _) => ("xml.version", "expected XML 1.0"),
             ("standalone", _) => ("xml.standalone", "expected yes or no"),
             _ => ("xml.syntax", "unexpected XML declaration attribute"),
@@ -52,12 +60,12 @@ pub(super) fn check(source: &str) -> Result<(), Diagnostic> {
 // XML 1.0 [3], [23]–[24] allow any S after "<?xml". roxmltree 0.21.3
 // expects a space. Verify the declaration separately, then hide it from
 // that parser without shifting the BOM, byte offsets or line endings.
-pub(super) fn view(bytes: &[u8]) -> Option<Arc<[u8]>> {
+pub(super) fn view(bytes: &[u8], order: Option<Order>) -> Option<Arc<[u8]>> {
     let xml = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let [b'\t' | b'\n' | b'\r', ..] = xml.strip_prefix(b"<?xml")? else {
         return None;
     };
-    let source = super::source(bytes).ok()?;
+    let source = super::source(bytes, order).ok()?;
     let end = source.find("?>")? + 2;
     let start = bytes.len() - xml.len();
     let mut header = bytes[start..end].to_vec();

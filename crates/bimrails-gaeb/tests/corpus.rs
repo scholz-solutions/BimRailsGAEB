@@ -37,6 +37,10 @@ mod difference_awards;
 mod differences;
 #[path = "corpus/embedded.rs"]
 mod embedded;
+#[path = "corpus/encoding.rs"]
+mod encoding;
+#[path = "corpus/encoding_edits.rs"]
+mod encoding_edits;
 #[path = "corpus/estimates.rs"]
 mod estimates;
 #[path = "corpus/extraction.rs"]
@@ -209,6 +213,8 @@ operations!(
     difference_awards,
     differences,
     embedded,
+    encoding,
+    encoding_edits,
     estimates,
     extraction,
     fuzz,

@@ -14,12 +14,23 @@ pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document
     let mut output = Vec::with_capacity(bytes.len());
     let mut offset = 0;
     for edit in edits {
-        let Some(unchanged) = bytes.get(offset..edit.range.start) else {
-            return Err(doc.at(offset, "gaeb.rewrite", "overlapping changes".into()));
+        if edit.range.end > doc.xml_bytes().len() || edit.range.start > edit.range.end {
+            return Err(doc.at(0, "gaeb.rewrite", "invalid source range".into()));
+        }
+        let Some(unchanged) = bytes.get(offset..doc.original_offset(edit.range.start)) else {
+            return Err(doc.at(
+                edit.range.start,
+                "gaeb.rewrite",
+                "overlapping changes".into(),
+            ));
         };
         output.extend_from_slice(unchanged);
-        output.extend_from_slice(edit.value.as_bytes());
-        offset = edit.range.end;
+        if let Some(source) = &doc.encoded {
+            source.order.append(edit.value, &mut output);
+        } else {
+            output.extend_from_slice(edit.value.as_bytes());
+        }
+        offset = doc.original_offset(edit.range.end);
     }
     output.extend_from_slice(
         bytes
@@ -43,7 +54,7 @@ pub(super) fn namespaces(
     if old == new {
         return Ok(());
     }
-    let bytes = doc.as_bytes();
+    let bytes = doc.xml_bytes();
     let mut reader = Reader::from_reader(bytes);
     loop {
         let event = reader
@@ -91,7 +102,7 @@ pub(super) fn scalar(
         return Ok(());
     }
     let start = node.range().start;
-    let bytes = &doc.as_bytes()[node.range()];
+    let bytes = &doc.xml_bytes()[node.range()];
     let mut reader = Reader::from_reader(bytes);
     let mut replacement = value;
     loop {

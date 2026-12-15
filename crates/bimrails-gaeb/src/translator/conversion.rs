@@ -15,7 +15,7 @@ pub struct Loss {
     pub path: String,
     /// Why the target cannot carry these bytes.
     pub reason: String,
-    /// Offset in the original UTF-8 input.
+    /// Offset in the original input.
     pub offset: usize,
     /// Exact fragment, including leading whitespace for attributes.
     pub original: Vec<u8>,
@@ -113,6 +113,13 @@ impl Document {
         )?;
         rewrite::scalar(self, member("Version")?, target.profile.version, &mut edits)?;
         rewrite::scalar(self, date, target.date, &mut edits)?;
+        if self.encoded.is_some() {
+            for loss in &mut plan.losses {
+                let end = self.original_offset(loss.offset + loss.original.len());
+                loss.offset = self.original_offset(loss.offset);
+                loss.original = self.as_bytes()[loss.offset..end].to_vec();
+            }
+        }
         Ok(Conversion {
             document: rewrite::write(self, edits)?,
             losses: plan.losses,
@@ -198,7 +205,7 @@ impl Plan<'_> {
             },
             path,
             offset: range.start,
-            original: self.doc.as_bytes()[range].to_vec(),
+            original: self.doc.xml_bytes()[range].to_vec(),
         });
     }
 
@@ -220,7 +227,7 @@ impl Plan<'_> {
     }
 
     fn remove_attribute(&mut self, node: Node<'_, '_>, name: &str, mut range: Range<usize>) {
-        let data = self.doc.as_bytes();
+        let data = self.doc.xml_bytes();
         while range.start > 0 && data[range.start - 1].is_ascii_whitespace() {
             range.start -= 1;
         }
@@ -294,7 +301,7 @@ impl Plan<'_> {
                 // component label carries no classification.
                 let range = node.range();
                 let start = range.start
-                    + self.doc.as_bytes()[range]
+                    + self.doc.xml_bytes()[range]
                         .iter()
                         .position(|&b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'))
                         .unwrap_or_default();
@@ -404,7 +411,7 @@ impl Plan<'_> {
                 reason: "tgCtlgType does not list this category, classified as miscellaneous"
                     .into(),
                 offset: range.start,
-                original: self.doc.as_bytes()[range].to_vec(),
+                original: self.doc.xml_bytes()[range].to_vec(),
             });
         }
         Ok(())

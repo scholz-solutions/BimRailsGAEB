@@ -92,7 +92,7 @@ fn plain(bytes: &[u8]) -> Option<String> {
 // event and byte-identical closing tag through EOF prove there is no other edit.
 fn text_change(source: &Document, right: &[u8]) -> Option<Difference> {
     use quick_xml::{Reader, events::Event};
-    let left = source.as_bytes();
+    let left = source.xml_bytes();
     let mismatch = left.iter().zip(right).position(|(a, b)| a != b)?;
     let mut reader = Reader::from_reader(left);
     let mut items = source.content.items().peekable();
@@ -158,15 +158,15 @@ impl Document {
     pub fn differences(&self, other: &Self) -> Result<Vec<Difference>, Diagnostic> {
         let a = self.identified()?;
         let b = other.identified()?;
-        if self.as_bytes() == other.as_bytes() {
+        if self.xml_bytes() == other.xml_bytes() {
             return Ok(vec![]);
         }
         if a.namespace == b.namespace
-            && let Some(change) = text_change(self, other.as_bytes())
+            && let Some(change) = text_change(self, other.xml_bytes())
         {
             return Ok(vec![change]);
         }
-        let (left, right) = if self.as_bytes().len().min(other.as_bytes().len()) < 256 * 1024 {
+        let (left, right) = if self.xml_bytes().len().min(other.xml_bytes().len()) < 256 * 1024 {
             (parse(self)?, parse(other)?)
         } else {
             std::thread::scope(|scope| {

@@ -80,6 +80,7 @@ impl Projection {
 #[derive(Clone, Debug)]
 pub struct Document {
     bytes: Arc<[u8]>,
+    encoded: Option<utf16::Utf16>,
     view: Option<Arc<[u8]>>,
     profile: Option<Profile>,
     diagnostics: Vec<Diagnostic>,
@@ -89,19 +90,32 @@ pub struct Document {
 }
 
 impl Document {
-    /// Read UTF-8 XML in memory. DTDs are disabled, including internal subsets.
+    /// Read UTF-8 or BOM-marked UTF-16 XML in memory. DTDs are disabled, including internal subsets.
     /// No URI in an instance is ever dereferenced.
     #[must_use]
     pub fn read(bytes: &[u8]) -> Self {
-        let view = declaration::view(bytes);
+        if let Some((encoded, text)) = utf16::Utf16::decode(bytes) {
+            let mut doc = Self::read_inner(text.as_bytes(), Some(encoded.order));
+            for field in &mut doc.decimals {
+                field.offset = encoded.offset(&doc.bytes, field.offset);
+            }
+            doc.encoded = Some(encoded);
+            return doc;
+        }
+        Self::read_inner(bytes, None)
+    }
+
+    fn read_inner(bytes: &[u8], order: Option<utf16::Order>) -> Self {
+        let view = declaration::view(bytes, order);
         if bytes.len() > 512 * 1024
             && view.is_none()
-            && let Some(doc) = parallel::read(bytes)
+            && let Some(doc) = parallel::read(bytes, order)
         {
             return doc;
         }
         let mut doc = Self {
             bytes: bytes.into(),
+            encoded: None,
             view,
             profile: None,
             diagnostics: vec![],
@@ -109,7 +123,7 @@ impl Document {
             content: Arc::default(),
             well_formed: false,
         };
-        match parse_bytes(doc.view.as_deref().unwrap_or(bytes)) {
+        match parse_bytes(doc.view.as_deref().unwrap_or(bytes), order) {
             Err(error) => doc.diagnostics.push(error),
             Ok(xml) => {
                 doc.well_formed = true;
@@ -129,14 +143,30 @@ impl Document {
     /// Return the original bytes including BOM, comments and unknown markup.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
+        self.serialized()
+    }
+
+    fn serialized(&self) -> &Arc<[u8]> {
+        self.encoded
+            .as_ref()
+            .map_or(&self.bytes, |source| &source.raw)
+    }
+
+    pub(super) fn xml_bytes(&self) -> &[u8] {
         &self.bytes
+    }
+
+    fn original_offset(&self, offset: usize) -> usize {
+        self.encoded
+            .as_ref()
+            .map_or(offset, |source| source.offset(&self.bytes, offset))
     }
 
     /// Return the serialized XML in an owned immutable buffer. Cloning the
     /// handle shares the bytes and leaves them valid after the document drops.
     #[must_use]
     pub fn to_bytes(&self) -> Arc<[u8]> {
-        Arc::clone(&self.bytes)
+        Arc::clone(self.serialized())
     }
 
     pub(super) fn position(&self, offset: usize) -> (usize, usize) {
@@ -185,7 +215,7 @@ impl Document {
     }
 }
 
-fn source(bytes: &[u8]) -> Result<&str, Diagnostic> {
+fn source(bytes: &[u8], order: Option<utf16::Order>) -> Result<&str, Diagnostic> {
     let source = std::str::from_utf8(bytes).map_err(|e| {
         let (line, column) = crate::location::prefix(&bytes[..e.valid_up_to()]);
         Diagnostic {
@@ -195,16 +225,19 @@ fn source(bytes: &[u8]) -> Result<&str, Diagnostic> {
             column,
         }
     })?;
-    declaration::check(source)?;
+    declaration::check(source, order)?;
     Ok(source)
 }
 
 pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
-    parse_bytes(doc.view.as_deref().unwrap_or(&doc.bytes))
+    parse_bytes(
+        doc.view.as_deref().unwrap_or(&doc.bytes),
+        doc.encoded.as_ref().map(|s| s.order),
+    )
 }
 
-fn parse_bytes(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
-    let source = source(bytes)?;
+fn parse_bytes(bytes: &[u8], order: Option<utf16::Order>) -> Result<Xml<'_>, Diagnostic> {
+    let source = source(bytes, order)?;
     Xml::parse(source).map_err(|e| {
         let (line, column) = syntax_position(source, e.pos());
         Diagnostic {
@@ -680,6 +713,7 @@ mod invoice;
 mod structure;
 mod sustainability;
 mod text;
+mod utf16;
 pub use edits::editor::{Editor, Element};
 mod measurements;
 mod order;

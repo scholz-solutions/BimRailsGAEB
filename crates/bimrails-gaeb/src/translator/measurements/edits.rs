@@ -38,7 +38,7 @@ fn replace(
     let mut spans = clear.into_iter();
     if let Some(first) = spans.next() {
         // rewrite::scalar reports only the contents of a CDATA section.
-        let text = if doc.as_bytes()[..first.range.start].ends_with(b"<![CDATA[") {
+        let text = if doc.xml_bytes()[..first.range.start].ends_with(b"<![CDATA[") {
             value.replace("]]>", "]]]]><![CDATA[>")
         } else {
             escape(value).into_owned()

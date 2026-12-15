@@ -130,6 +130,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     }
     Some(Document {
         view: None,
+        encoded: None,
         bytes: input.as_bytes().into(),
         profile: Some(profile),
         diagnostics: vec![],
@@ -139,12 +140,12 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     })
 }
 
-pub(super) fn read(bytes: &[u8]) -> Option<Document> {
+pub(super) fn read(bytes: &[u8], order: Option<super::utf16::Order>) -> Option<Document> {
     let workers = thread::available_parallelism().ok()?.get().min(4) - 1;
     if u32::try_from(bytes.len()).is_err() {
         return None;
     }
-    let input = super::source(bytes).ok()?;
+    let input = super::source(bytes, order).ok()?;
     let ranges = descriptions(input)?;
     if ranges.len() < workers || ranges.iter().map(Range::len).sum::<usize>() < input.len() / 2 {
         return None;

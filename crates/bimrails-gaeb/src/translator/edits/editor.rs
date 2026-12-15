@@ -192,7 +192,7 @@ impl Editor {
 }
 
 impl Element {
-    /// XML bytes of the current subtree.
+    /// UTF-8 XML fragment of the current subtree, suitable for editing.
     ///
     /// # Errors
     /// Deleted elements report `edit.deleted`, including after reuse of their ID.
@@ -207,6 +207,6 @@ impl Element {
                     .doc
                     .at(0, "edit.deleted", format!("deleted element {}", self.id))
             })?;
-        Ok(current.doc.as_bytes()[link.range.clone()].to_vec())
+        Ok(current.doc.xml_bytes()[link.range.clone()].to_vec())
     }
 }

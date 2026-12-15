@@ -51,7 +51,7 @@ impl Schema {
             errors: &mut errors,
             warnings: &mut warnings,
         });
-        let outcome = drive_quick_xml(document.as_bytes(), &mut run, &self.0);
+        let outcome = drive_quick_xml(document.xml_bytes(), &mut run, &self.0);
         let hints = !run.schema_location_hints().is_empty()
             || !run.no_namespace_schema_location_hints().is_empty();
         drop(run);
