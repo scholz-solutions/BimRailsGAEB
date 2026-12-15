@@ -8,7 +8,19 @@ use crate::{
     CostApproach, Decimal, Diagnostic, Document, Profile,
     rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES, RULES},
 };
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
+
+// GAEB Lib tgCostType/@Key and tgCostApproach/@Key use xs:normalizedString.
+// XSD 1.0 §3.3.1 replaces whitespace left by character references without collapsing it.
+pub(super) fn cost_key<'a>(node: Node<'a, '_>) -> Option<Cow<'a, str>> {
+    let key = node.attribute("Key")?;
+    let whitespace = ['\t', '\r', '\n'];
+    Some(if key.contains(whitespace) {
+        Cow::Owned(key.replace(whitespace, " "))
+    } else {
+        Cow::Borrowed(key)
+    })
+}
 
 fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {
     node.children()
@@ -46,17 +58,14 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
                 unit: has_text(kind, "CostTypeUnit", ns),
                 markup: kind.children().any(|n| n.has_tag_name((ns, "Markup"))),
             };
-            observations.push((
-                kind.range().start,
-                types.define(kind.attribute("Key"), fields),
-            ));
+            observations.push((kind.range().start, types.define(cost_key(kind), fields)));
         }
         for item in super::items(bill, ns) {
             for n in item
                 .children()
                 .filter(|n| n.has_tag_name((ns, "CostApproach")))
             {
-                observations.push((n.range().start, types.reference(n.attribute("Key"))));
+                observations.push((n.range().start, types.reference(cost_key(n).as_deref())));
             }
         }
     }
@@ -134,10 +143,10 @@ impl Document {
     }
 }
 
-fn units<'a>(bill: Node<'a, 'a>, ns: &'static str) -> HashMap<&'a str, Option<String>> {
+fn units<'a>(bill: Node<'a, 'a>, ns: &'static str) -> HashMap<Cow<'a, str>, Option<String>> {
     let mut units = HashMap::new();
     for kind in definitions(bill, ns) {
-        if let Some(key) = kind.attribute("Key") {
+        if let Some(key) = cost_key(kind) {
             units
                 .entry(key)
                 .and_modify(|unit| *unit = None)
@@ -150,14 +159,14 @@ fn units<'a>(bill: Node<'a, 'a>, ns: &'static str) -> HashMap<&'a str, Option<St
 fn approach(
     item: Node<'_, '_>,
     node: Node<'_, '_>,
-    catalog: &HashMap<&str, Option<String>>,
+    catalog: &HashMap<Cow<'_, str>, Option<String>>,
 ) -> Result<CostApproach, Diagnostic> {
     let id = item
         .attribute("ID")
         .ok_or_else(|| error(item, "gaeb.missing", "missing Item/@ID"))?;
-    let key = node
-        .attribute("Key")
-        .ok_or_else(|| error(node, "gaeb.missing", "missing CostApproach/@Key"))?;
+    let normalized =
+        cost_key(node).ok_or_else(|| error(node, "gaeb.missing", "missing CostApproach/@Key"))?;
+    let key = normalized.as_ref();
     // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Keys are local to the containing BoQ.
     let unit = text(node, "CostApproachQU")
         .or_else(|| catalog.get(key)?.clone())
@@ -187,7 +196,7 @@ fn approach(
     let value = number("Value")?;
     Ok(CostApproach {
         item_id: id.to_owned(),
-        key: key.to_owned(),
+        key: normalized.into_owned(),
         unit,
         unit_cost: crate::cost::unit_cost(quantity.as_ref(), performance.as_ref(), value.as_ref()),
         quantity,

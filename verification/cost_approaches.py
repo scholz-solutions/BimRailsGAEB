@@ -6,9 +6,10 @@ from functools import cache
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+import xmlschema
 from awards import rows
 from lxml import etree as ET
-from tender import xml
+from tender import DATE, PROGRAM, xml
 
 FIELDS = ("CostApproachQty", "CostApproachQU", "Performance", "Value")
 OPERANDS = (
@@ -35,21 +36,52 @@ def unit_cost(quantity, performance, value):
 
 
 def reference(doc):
+    normalized = xmlschema.XMLSchema10.builtin_types()["normalizedString"]
     for bill in doc.findall("*/{*}BoQ"):
         units = {
-            node.get("Key"): node.findtext("{*}CostTypeUnit")
+            normalized.decode(node.get("Key")): node.findtext("{*}CostTypeUnit")
             for node in bill.findall("{*}BoQInfo/{*}CostType")
         }
         for item in bill.iter("{*}Item"):
             for node in item.findall("{*}CostApproach"):
-                key = node.get("Key")
+                key = normalized.decode(node.get("Key"))
                 qty, unit, perf, value = (node.findtext("{*}" + tag) for tag in FIELDS)
                 args = [Decimal(s) if s else None for s in (qty, perf, value)]
                 price = unit_cost(*args)
                 yield item.get("ID"), key, unit or units[key], qty, perf, value, price
 
 
+def keys(doc):
+    # XSD 1.0 Part 2 §3.3.1. Character references survive XML attribute normalization.
+    primary = doc.find(".//{*}CostType")
+    bill = doc.findtext("{*}Award/{*}DP") == "80"
+    primary.set("Key", "Lohn A" if bill else "Lohn\tA")
+    for key, unit in ((" Lohn A", "min"), ("Lohn A ", "Tag"), ("Lohn  A", "W")):
+        extra = deepcopy(primary)
+        extra.set("Key", key)
+        extra.find("{*}CostTypeUnit").text = unit
+        primary.addnext(extra)
+    if bill:
+        primary.find("{*}Markup").text = "10"
+    entries = doc.findall(".//{*}CostApproach")
+    names = ["Lohn\nA", "Lohn\rA", " Lohn A", "Lohn A ", "Lohn  A"]
+    for index, entry in enumerate(entries):
+        entry.set("Key", names[index] if index < len(names) else "Lohn A")
+        if (unit := entry.find("{*}CostApproachQU")) is not None:
+            entry.remove(unit)
+    yield "keys", doc, "-"
+    unknown = deepcopy(doc)
+    unknown.find(".//{*}CostApproach").set("Key", "Lohn   A")
+    yield "spaces", unknown, "cost.key-missing"
+    other = deepcopy(primary)
+    other.set("Key", "Lohn\rA")
+    other.find("{*}CostTypeUnit").text = "Tag"
+    primary.addnext(other)
+    yield "duplicate", doc, "cost.key-duplicate"
+
+
 def variants(doc):
+    yield from keys(deepcopy(doc))
     first = doc.find(".//{*}Item")
     ns = f"{{{ET.QName(first).namespace}}}"
     primary = doc.find(".//{*}CostType")
@@ -108,7 +140,7 @@ def examples(root):
 
 
 def write_reference(path, doc, kind):
-    if kind in {"unknown", "unit", "ambiguous"}:
+    if kind in {"unknown", "unit", "ambiguous", "duplicate", "spaces"}:
         return "-"
     with path.open("w", encoding="utf-8") as stream:
         for fields in reference(doc):
@@ -139,7 +171,7 @@ def run(root, verdicts):
             rules = ",".join([rule] * 11) if kind == "sortsys" else rule
             print(x, path, int(good), rules, expected, sep="\t", file=cases)
     answers = verdicts(root, probe)
-    assert len(answers) == 51 and [a == "valid" for a in answers] == valid, answers
+    assert len(answers) == 69 and [a == "valid" for a in answers] == valid, answers
 
 
 def compare(actual, record):
@@ -153,10 +185,24 @@ def compare(actual, record):
             assert n is None
 
 
+def conflict(folder, version):
+    raw = (folder / f"{version}-80-keys.xml").read_bytes()
+    bill = gaeb.Document(raw)
+    costs = gaeb.Document((folder / f"{version}-52-keys.xml").read_bytes())
+    assert not bill.check_calculation(costs)
+    try:
+        bill.import_calculation(costs, DATE, PROGRAM)
+    except ValueError as exc:
+        assert "cost.conflict" in str(exc)
+    else:
+        raise AssertionError("different markups on the same cost key")
+    assert bill.to_bytes() == raw
+
+
 def check(root):
     schemas = cache(gaeb.Schema)
     cases = list(rows(root / "cost_approaches/cases.tsv"))
-    assert len(cases) == 51
+    assert len(cases) == 69
     for x, path, valid, rule, expected in cases:
         raw = Path(path).read_bytes()
         doc = gaeb.Document(raw)
@@ -176,3 +222,5 @@ def check(root):
             for actual, record in zip(found, rows(Path(expected)), strict=True):
                 compare(actual, record)
         assert doc.to_bytes() == raw
+    for version in ("3.2", "3.3", "3.4"):
+        conflict(root / "cost_approaches", version)

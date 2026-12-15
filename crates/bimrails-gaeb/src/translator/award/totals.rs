@@ -147,6 +147,8 @@ pub(super) fn bid_section(
         Some((field.range().start, Decimal::parse(&scalar(field)?)?))
     };
     crate::award::bid_amounts::Section {
+        id: node.attribute("ID").map(str::to_owned),
+        offset: node.range().start,
         first,
         parent,
         active: !unselected(node),

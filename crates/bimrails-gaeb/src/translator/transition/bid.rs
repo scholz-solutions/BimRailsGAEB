@@ -1,7 +1,7 @@
 use super::{Node, Writer};
 use crate::{
     BidData, Bidder, Diagnostic,
-    award::{Award, Issue, preparation::Plan},
+    award::{Award, Issue, preparation::Plan, totals::Adjustment},
     translator::{award::categories, error},
 };
 use quick_xml::escape::escape;
@@ -13,7 +13,7 @@ pub(super) struct Response<'a> {
 }
 
 impl<'a> Writer<'a> {
-    // X84/X85 tgItem and tgMarkupItem share the same DiscountPcnt facets.
+    // X84/X85 tgItem, tgMarkupItem and tgTotals share the same DiscountPcnt facets.
     pub(super) fn validate_discounts(
         &self,
         award: &Award,
@@ -35,6 +35,18 @@ impl<'a> Writer<'a> {
                 "phase.discount",
                 format!("DiscountPcnt outside GAEB tgDecimal_{digits}_{scale}"),
             ));
+        }
+        for section in &award.sections {
+            let Some(id) = &section.id else { continue };
+            if data
+                .section_discounts
+                .get(id)
+                .is_some_and(|rate| !rate.fits(digits, scale))
+                || data.section_amounts.get(id).is_some_and(|d| !d.fits(13, 2))
+            {
+                return Err(self.source.at(section.offset, "phase.discount",
+                    format!("GAEB tgTotals requires DiscountPcnt tgDecimal_{digits}_{scale} or DiscountAmt tgDecimal_13_2")));
+            }
         }
         Ok(())
     }
@@ -156,8 +168,17 @@ impl<'a> Writer<'a> {
     }
 
     pub(super) fn bid_totals(&self, plan: &Plan, path: &[String]) -> Option<String> {
-        let total = plan.totals.get(path)?.as_ref()?;
-        let mut xml = format!("<Totals><Total>{}</Total>", total.to_plain_string());
+        let row = plan.totals.get(path)?;
+        let mut xml = format!("<Totals><Total>{}</Total>", row.total.to_plain_string());
+        let discount = match &row.adjustment {
+            Some(Adjustment::Percent(p)) => Some(("DiscountPcnt", p)),
+            Some(Adjustment::Amount(a)) => Some(("DiscountAmt", a)),
+            _ => None,
+        };
+        if let Some((tag, value)) = discount {
+            super::field(&mut xml, tag, value.lexical());
+            super::field(&mut xml, "TotAfterDisc", &row.net.to_plain_string());
+        }
         if path.is_empty()
             && let Some(vat) = &plan.vat
         {

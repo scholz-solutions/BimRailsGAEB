@@ -123,7 +123,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
             return None;
         }
     }
-    let model = Projection::read(root, profile);
+    let mut model = Projection::read(root, profile);
     // Diagnostics from roxmltree need the original line breaks.
     if matches!(model.bid, Some(Err(_))) {
         return None;
@@ -134,7 +134,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
         bytes: input.as_bytes().into(),
         profile: Some(profile),
         diagnostics: vec![],
-        decimals: fields(root, profile).collect(),
+        decimals: fields(root, profile, &mut model.widths),
         content: Arc::new(model),
         well_formed: true,
     })

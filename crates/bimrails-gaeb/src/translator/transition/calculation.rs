@@ -3,6 +3,7 @@ use crate::{
     Diagnostic, Document, IssueData,
     translator::{
         award::{position_number, required},
+        costs::cost_key,
         edits::append::{at_end, wrap},
         error, positions,
         rewrite::{self, Edit},
@@ -142,7 +143,7 @@ impl<'a> Writer<'a> {
     ) -> Result<(), Diagnostic> {
         let mut types = HashMap::new();
         for kind in nodes(left, "CostType") {
-            if types.insert(kind.attribute("Key"), kind).is_some() {
+            if types.insert(cost_key(kind), kind).is_some() {
                 return Err(error(
                     kind,
                     "cost.key-duplicate",
@@ -152,7 +153,7 @@ impl<'a> Writer<'a> {
         }
         let mut xml = String::new();
         for kind in nodes(right, "CostType") {
-            if let Some(&original) = types.get(&kind.attribute("Key")) {
+            if let Some(&original) = types.get(&cost_key(kind)) {
                 if ["CostDescription", "CostTypeUnit", "Markup"]
                     .iter()
                     .any(|tag| member(original, tag).map(content) != member(kind, tag).map(content))
@@ -179,10 +180,10 @@ impl<'a> Writer<'a> {
         let mut xml = String::new();
         let mut keys = HashSet::new();
         for term in nodes(item, "CostApproach") {
-            keys.insert(term.attribute("Key"));
+            keys.insert(cost_key(term));
             xml.push_str(&self.fragment(line, term)?);
         }
-        for old in nodes(line, "CostApproach").filter(|n| keys.contains(&n.attribute("Key"))) {
+        for old in nodes(line, "CostApproach").filter(|n| keys.contains(&cost_key(*n))) {
             changes.push((old.range(), String::new()));
         }
         append(line, xml, changes)

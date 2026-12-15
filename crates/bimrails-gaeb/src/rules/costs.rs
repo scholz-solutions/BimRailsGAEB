@@ -1,6 +1,9 @@
 use super::{Rule, SINCE_32};
 use crate::PositionNumber;
-use std::collections::{HashMap, HashSet};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 pub(crate) const PHASES: &[&str] = &["50.1", "50.2", "51.1", "51.2", "52", "80"];
 const SOURCE: &str = "GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem";
@@ -23,10 +26,10 @@ pub(crate) enum Observation {
 }
 
 #[derive(Default)]
-pub(crate) struct Catalog<'a>(HashSet<&'a str>);
+pub(crate) struct Catalog<'a>(HashSet<Cow<'a, str>>);
 
 impl<'a> Catalog<'a> {
-    pub fn define(&mut self, key: Option<&'a str>, fields: Definition) -> Observation {
+    pub fn define(&mut self, key: Option<Cow<'a, str>>, fields: Definition) -> Observation {
         Observation::Type {
             duplicate: key.is_some_and(|k| !self.0.insert(k)),
             fields,

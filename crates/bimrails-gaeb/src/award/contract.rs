@@ -167,6 +167,15 @@ fn zero() -> BigDecimal {
 }
 
 impl Prices {
+    pub(super) fn add_line(&mut self, path: &[String], value: Option<&BigDecimal>) {
+        add(
+            self.groups
+                .entry(path.to_vec())
+                .or_insert_with(|| Some(zero())),
+            value,
+        );
+    }
+
     // GAEB 3.2 §4.6.16, 3.3–3.4 §4.6.17 points 3–7. Retain the total
     // of an unselected group, but carry only selected net totals upward.
     pub fn close(
@@ -195,14 +204,7 @@ pub(crate) fn price(request: &Award, bid: &Award) -> Prices {
     let mut prices = Prices::default();
     price_bid(request, bid, |index, offer, base| {
         let line = &request.positions[index];
-        let path = &line.number.categories;
-        add(
-            prices
-                .groups
-                .entry(path.clone())
-                .or_insert_with(|| Some(zero())),
-            offer.summand(),
-        );
+        prices.add_line(&line.number.categories, offer.summand());
         prices.lines.push(Amount {
             total: offer.contribution.filter(|_| !line.unit_only),
             basis: base.cloned(),

@@ -326,6 +326,8 @@ class Document:
         sustainability: dict[tuple[str, str], Indicator] | None = None,
         comments: dict[str, list[str]] | None = None,
         discounts: dict[str, Decimal] | None = None,
+        section_discounts: dict[str, Decimal] | None = None,
+        section_amounts: dict[str, Decimal] | None = None,
         not_offered: list[str] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
@@ -346,6 +348,8 @@ class Document:
         sustainability: dict[tuple[str, str], Indicator] | None = None,
         comments: dict[str, list[str]] | None = None,
         discounts: dict[str, Decimal] | None = None,
+        section_discounts: dict[str, Decimal] | None = None,
+        section_amounts: dict[str, Decimal] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,

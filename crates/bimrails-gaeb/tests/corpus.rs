@@ -69,6 +69,8 @@ mod invoice_lump;
 mod invoice_markup;
 #[path = "corpus/invoices.rs"]
 mod invoices;
+#[path = "corpus/item_digits.rs"]
+mod item_digits;
 #[path = "corpus/lot_edits.rs"]
 mod lot_edits;
 #[path = "corpus/markup.rs"]
@@ -101,6 +103,8 @@ mod reconcile;
 mod relations;
 #[path = "corpus/renumber.rs"]
 mod renumber;
+#[path = "corpus/section_bids.rs"]
+mod section_bids;
 #[path = "corpus/sequences.rs"]
 mod sequences;
 #[path = "corpus/subnumbers.rs"]
@@ -227,6 +231,8 @@ operations!(
     supplement_awards,
     price_breakdown,
     award_pairs,
+    item_digits,
+    section_bids,
     awards,
     invoice_markup,
     bid_comments,

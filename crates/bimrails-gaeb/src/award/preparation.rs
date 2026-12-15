@@ -1,4 +1,5 @@
-use super::{Award, Basis, Issue, ItemFacts, Offer, Position, add};
+mod sections;
+use super::{Award, Basis, Issue, ItemFacts, Offer, Position, contract::Prices};
 use crate::{Decimal, Profile, rules::PRICE_COMPONENTS};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -16,7 +17,7 @@ pub struct Bidder {
     pub city: String,
 }
 
-/// Values keyed by the invitation's item IDs. Omission leaves an open field.
+/// Bidder inputs keyed by the invitation's original XML identifiers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BidData {
     /// Contractor supplied by the bidder.
@@ -35,6 +36,10 @@ pub struct BidData {
     pub markups: BTreeMap<String, Decimal>,
     /// Signed percentage discounts on items and surcharges. A negative rate adds to the amount.
     pub discounts: BTreeMap<String, Decimal>,
+    /// Signed percentage discounts keyed by `BoQCtgy` or `BoQ` ID. Negative rates add a surcharge.
+    pub section_discounts: BTreeMap<String, Decimal>,
+    /// Absolute discounts in bill currency. Mutually exclusive with `section_discounts` per ID.
+    pub section_amounts: BTreeMap<String, Decimal>,
     /// GAEB 3.4 §11.1.2, keyed by (item ID, indicator key).
     pub sustainability: BTreeMap<(String, String), crate::Indicator>,
     /// Ordered plain-text comments per item ID, permitted by X83 `BidCommPerm`.
@@ -65,7 +70,7 @@ pub(crate) struct Plan {
     pub comments: HashMap<usize, Vec<String>>,
     pub indicators: HashMap<usize, Vec<super::sustainability::Answer>>,
     pub lines: HashMap<usize, Line>,
-    pub totals: HashMap<Vec<String>, Option<BigDecimal>>,
+    pub totals: HashMap<Vec<String>, sections::SectionTotal>,
     pub open: Vec<Issue>,
 }
 
@@ -194,6 +199,7 @@ impl Plan {
         basis: &mut Basis,
         listed: Option<&BigDecimal>,
         texts: Vec<(String, String)>,
+        prices: &mut Prices,
     ) {
         let position = quote.position;
         let percentage = quote.percentage;
@@ -238,16 +244,7 @@ impl Plan {
             self.open
                 .push(Issue::new(offset, "phase.price", "missing unit price", BID));
         }
-        // GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17. Only complete
-        // subtrees may carry totals. A missing price never implies a zero price.
-        let path = &position.number.categories;
-        for level in 0..=path.len() {
-            let total = self
-                .totals
-                .entry(path[..level].to_vec())
-                .or_insert_with(|| Some(BigDecimal::from(0).with_scale(2)));
-            add(total, offer.summand());
-        }
+        prices.add_line(&position.number.categories, offer.summand());
         self.lines.insert(
             offset,
             Line {
@@ -296,9 +293,10 @@ impl Plan {
         if !rate.fits(5, 2) {
             return Err(invalid("VAT outside tgDecimal_5_2"));
         }
-        let Some(Some(net)) = self.totals.get(&Vec::new()) else {
+        let Some(total) = self.totals.get(&Vec::new()) else {
             return Ok(None);
         };
+        let net = &total.net;
         let amount = crate::pricing::surcharge(net, rate, None);
         let money = |value: &BigDecimal| {
             Decimal::parse(&value.to_plain_string())
@@ -339,6 +337,7 @@ impl Plan {
                 percentage: data.markups.get(id),
             });
         }
+        let mut prices = Prices::default();
         for quote in &quotes {
             let position = quote.position;
             let basis = groups.entry(&position.number.categories).or_default();
@@ -355,7 +354,7 @@ impl Plan {
                 ));
             }
             let texts = plan.complements(position, quote.id, &mut pending);
-            plan.line(quote, basis, list.as_ref(), texts);
+            plan.line(quote, basis, list.as_ref(), texts, &mut prices);
         }
         for id in data
             .prices
@@ -387,6 +386,7 @@ impl Plan {
         plan.comments(award, data, &ids)?;
         plan.indicators =
             super::sustainability::prepare(award, data, profile.phase == "84", &mut plan.open)?;
+        plan.totals = sections::totals(award, data, &mut prices)?;
         plan.vat = plan.bill_vat(data.vat.as_ref(), award.offset)?;
         Ok(plan)
     }

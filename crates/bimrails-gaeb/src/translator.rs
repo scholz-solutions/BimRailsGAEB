@@ -2,7 +2,10 @@ use crate::location::Coordinates;
 use crate::{
     Decimal, Diagnostic, Profile,
     profiles::{PROFILES, decimal_name},
-    rules::ObservedItem,
+    rules::{
+        ObservedItem,
+        digits::{self, Width},
+    },
 };
 use roxmltree::{Document as Xml, Node};
 use std::sync::{Arc, OnceLock};
@@ -26,6 +29,7 @@ struct Projection {
     bid: Option<Result<crate::award::Award, Diagnostic>>,
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
+    widths: Vec<(usize, Width)>,
     costs: Vec<(usize, crate::rules::costs::Observation)>,
     invoice: Vec<(usize, crate::rules::invoice::Observation)>,
     order: Vec<(usize, crate::rules::order::Observation)>,
@@ -51,6 +55,7 @@ impl Projection {
             bid,
             other,
             coordinates: OnceLock::new(),
+            widths: vec![],
             costs: costs::observe(root, profile),
             invoice: invoice::observe(root, profile),
             order: order::observe(root, profile),
@@ -409,20 +414,27 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
 }
 
 fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projection>) {
-    let decimals = || fields(root, profile).collect();
-    let content = || Arc::new(Projection::read(root, profile));
-    if root.range().len() < 256 * 1024 {
-        return (decimals(), content());
-    }
-    std::thread::scope(|scope| {
-        let worker = std::thread::Builder::new().spawn_scoped(scope, decimals);
-        let model = content();
-        let numbers = match worker {
-            Ok(thread) => thread.join().unwrap_or_else(|_| decimals()),
-            Err(_) => decimals(),
-        };
-        (numbers, model)
-    })
+    let decimals = || {
+        let mut widths = Vec::new();
+        let fields = fields(root, profile, &mut widths);
+        (fields, widths)
+    };
+    let content = || Projection::read(root, profile);
+    let ((fields, widths), mut model) = if root.range().len() < 256 * 1024 {
+        (decimals(), content())
+    } else {
+        std::thread::scope(|scope| {
+            let worker = std::thread::Builder::new().spawn_scoped(scope, decimals);
+            let model = content();
+            let numbers = match worker {
+                Ok(thread) => thread.join().unwrap_or_else(|_| decimals()),
+                Err(_) => decimals(),
+            };
+            (numbers, model)
+        })
+    };
+    model.widths = widths;
+    (fields, Arc::new(model))
 }
 
 // GAEB_DA_XML_Order.xsd 3.1, tgPriceModification: Multiplicator has xs:anyType.
@@ -451,7 +463,24 @@ fn decimal_factor(node: Node<'_, '_>, namespace: &str) -> bool {
     }
 }
 
-fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Field> + 'a {
+fn width(parent: &str, name: &str, value: &Decimal) -> Option<Width> {
+    let digits = || digits::integer_digits(value);
+    match (parent, name) {
+        ("Item" | "HourItem", "Qty" | "BillQty" | "PredQty")
+        | ("QtySplit" | "SubDescr", "Qty")
+        | ("RefItem", "SubQty") => Some(Width::Quantity(digits())),
+        ("Item" | "SubDescr" | "HourItem", "UP" | "UP110") => Some(Width::UnitPrice(digits())),
+        ("Item" | "SubDescr", part) if COMPONENTS.contains(&part) => {
+            Some(Width::UnitPrice(digits()))
+        }
+        ("Item" | "MarkupItem" | "HourItem", "IT") | ("MaterialItem", "PredIT") => {
+            Some(Width::Total(digits()))
+        }
+        _ => None,
+    }
+}
+
+fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>) -> Vec<Field> {
     root.descendants()
         .filter(move |n| n.is_element() && n.tag_name().namespace() == Some(profile.namespace))
         .filter_map(move |node| {
@@ -473,12 +502,20 @@ fn fields<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Fiel
             if !context.is_empty() && !parent.has_tag_name((profile.namespace, context)) {
                 return None;
             }
+            let number = Decimal::parse(&scalar(node)?)?;
+            let offset = node.range().start;
+            if parent.tag_name().namespace() == Some(profile.namespace)
+                && let Some(width) = width(parent.tag_name().name(), name, &number)
+            {
+                widths.push((offset, width));
+            }
             Some(Field {
                 name,
-                offset: node.range().start,
-                number: Decimal::parse(&scalar(node)?)?,
+                offset,
+                number,
             })
         })
+        .collect()
 }
 
 impl Document {
@@ -535,14 +572,7 @@ impl Document {
         );
     }
 
-    /// Apply registered business rules to the original document.
-    ///
-    /// # Errors
-    /// Invalid or conflicting identities prevent selection of a rule set.
-    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let profile = self.identified()?;
-        let mut errors = vec![];
-        let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
+    fn check_items(&self, profile: Profile, mut report: impl FnMut(usize, &'static str, String)) {
         crate::rules::check(
             profile,
             crate::rules::ITEM_RULES,
@@ -570,8 +600,19 @@ impl Document {
             self.content
                 .positions()
                 .map(|i| (i.offset, &i.facts.content)),
-            &mut report,
+            report,
         );
+    }
+
+    /// Apply registered business rules to the original document.
+    ///
+    /// # Errors
+    /// Invalid or conflicting identities prevent selection of a rule set.
+    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
+        let profile = self.identified()?;
+        let mut errors = vec![];
+        let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
+        self.check_items(profile, &mut report);
         self.check_numbering(profile, &mut report);
         crate::rules::check(
             profile,
@@ -613,6 +654,12 @@ impl Document {
             profile,
             crate::rules::sustainability::RULES,
             located(&self.content.sustainability),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            digits::RULES,
+            located(&self.content.widths),
             report,
         );
         Ok(errors)

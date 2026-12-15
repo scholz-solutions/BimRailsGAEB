@@ -20,6 +20,8 @@ pub(crate) struct Part {
 
 #[derive(Debug)]
 pub(crate) struct Section {
+    pub id: Option<String>,
+    pub offset: usize,
     pub first: usize,
     pub parent: Option<usize>,
     pub active: bool,

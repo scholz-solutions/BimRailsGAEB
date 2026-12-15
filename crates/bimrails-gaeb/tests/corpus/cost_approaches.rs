@@ -1,5 +1,5 @@
 use bigdecimal::BigDecimal;
-use bimrails_gaeb::{CostApproach, Document, Schema};
+use bimrails_gaeb::{CostApproach, Document, IssueData, Schema};
 use std::{
     collections::{HashMap, hash_map::Entry},
     error::Error,
@@ -40,7 +40,7 @@ fn compare(actual: &CostApproach, row: &str) -> Result<()> {
 
 pub(super) fn check(root: &Path) -> Result<()> {
     let cases = fs::read_to_string(root.join("cost_approaches/cases.tsv"))?;
-    assert_eq!(cases.lines().count(), 51);
+    assert_eq!(cases.lines().count(), 69);
     let mut schemas = HashMap::new();
     for row in cases.lines() {
         let [xsd, path, valid, rule, expected]: [&str; 5] = row
@@ -77,6 +77,25 @@ pub(super) fn check(root: &Path) -> Result<()> {
             }
         }
         assert!(doc.as_bytes() == raw);
+    }
+    check_conflicts(root)
+}
+
+fn check_conflicts(root: &Path) -> Result<()> {
+    let issue = IssueData {
+        date: "2026-11-17",
+        program: "AVA Prüfung & Partner 1.2",
+        ..IssueData::default()
+    };
+    for version in ["3.2", "3.3", "3.4"] {
+        let out = root.join("cost_approaches");
+        let raw = fs::read(out.join(format!("{version}-80-keys.xml")))?;
+        let bill = Document::read(&raw);
+        let costs = Document::read(&fs::read(out.join(format!("{version}-52-keys.xml")))?);
+        assert_eq!(bill.check_calculation(&costs)?, []);
+        let result = bill.import_calculation(&issue, &costs);
+        assert!(result.is_err_and(|e| e.code == "cost.conflict"));
+        assert!(bill.as_bytes() == raw);
     }
     Ok(())
 }

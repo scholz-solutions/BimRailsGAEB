@@ -1,6 +1,7 @@
 //! Business checks on values projected by the translator.
 pub(super) mod contents;
 pub(super) mod costs;
+pub(super) mod digits;
 pub(super) mod invoice;
 pub(super) mod numbering;
 pub(super) mod order;

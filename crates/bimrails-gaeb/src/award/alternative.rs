@@ -72,11 +72,11 @@ impl AlternativeData {
         profile: Profile,
         permission: bool,
     ) -> Result<Plan, Issue> {
-        if self.reference_name.is_some() && self.bid.vat.is_some() {
+        if self.reference_name.is_some() && (self.bid.vat.is_some() || self.bid.has_adjustments()) {
             return Err(Issue::new(
                 award.offset,
                 "phase.input",
-                "a difference bid has no bill total for VAT",
+                "a difference bid has no complete totals for VAT or discounts",
                 SOURCE,
             ));
         }

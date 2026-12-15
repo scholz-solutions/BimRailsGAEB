@@ -48,6 +48,7 @@ import inquiry
 import invoice_lump
 import invoice_markup
 import invoices
+import item_digits
 import lexical
 import lot_edits
 import lump
@@ -71,6 +72,7 @@ import relations
 import renumber
 import requirements
 import scaling
+import section_bids
 import sequences
 import subnumbers
 import supplement_awards
@@ -139,6 +141,8 @@ OPERATIONS = {
         extraction,
         calculations,
         components,
+        item_digits,
+        section_bids,
         awards,
         supplement_awards,
         price_breakdown,
@@ -507,6 +511,8 @@ def run(root):
     extraction.run(root, verdicts)
     reb_editions.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
+    item_digits.run(root, verdicts)
+    section_bids.run(root, verdicts)
     awards.run(root, verdicts)
     supplement_awards.run(root, verdicts)
     price_breakdown.run(root, verdicts)
