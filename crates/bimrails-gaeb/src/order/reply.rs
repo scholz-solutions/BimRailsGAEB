@@ -15,7 +15,7 @@ pub struct OrderReply {
 }
 
 /// Supplier prices in the document currency (GAEB tgOrderItem).
-#[derive(Debug, Clone, Default, Eq, PartialEq)]
+#[derive(Debug, Clone, Default, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub struct OrderPrice {
     /// Net unit price.

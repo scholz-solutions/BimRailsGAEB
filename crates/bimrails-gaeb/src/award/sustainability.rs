@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 const SOURCE: &str = "GAEB 3.4 §§11.1.2, 11.3.1–2 and X84 tgSustainabilityIndicator";
 
 /// Values supplied for one sustainability indicator (GAEB 3.4 §11.1.2).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Indicator {
     /// Unrounded value. Zero and omission are distinct.

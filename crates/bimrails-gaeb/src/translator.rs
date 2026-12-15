@@ -282,6 +282,15 @@ impl Document {
         self.profile
     }
 
+    /// Identity, or the reason it is missing.
+    ///
+    /// # Errors
+    /// Returns the first parsing or identity diagnostic, or `gaeb.identity`
+    /// when the document has none but still no unambiguous phase.
+    pub fn identity(&self) -> Result<Profile, crate::Error> {
+        self.identified().map_err(Into::into)
+    }
+
     /// Parsing and identity errors. Use [`crate::SchemaValidator::validate`] for XSD errors.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {

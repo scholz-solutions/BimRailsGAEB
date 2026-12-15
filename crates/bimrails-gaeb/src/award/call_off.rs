@@ -32,7 +32,7 @@ pub struct CallOff {
 }
 
 /// One ordered service. Repeating a service requires a distinct output ID.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct CallOffLine {
     /// Framework service ID.

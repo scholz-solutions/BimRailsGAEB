@@ -104,3 +104,14 @@ pub struct Profile {
     /// Direct child of GAEB containing the phase.
     pub family: Family,
 }
+
+impl Profile {
+    /// The supported profile for a version and phase. Each pair has at most one.
+    #[must_use]
+    pub fn find(version: Version, phase: Phase) -> Option<Self> {
+        profiles()
+            .iter()
+            .find(|p| p.version == version && p.phase == phase)
+            .copied()
+    }
+}
