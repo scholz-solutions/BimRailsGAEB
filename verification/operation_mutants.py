@@ -205,6 +205,33 @@ MUTATIONS = [
         "!award_status(s)",
         "false",
     ),
+    ("supplements", "award/supplement", "(1..999).contains(v)", "true"),
+    (
+        "supplements",
+        "translator/transition/supplement",
+        "!requested.contains(reference(link)?)",
+        "false",
+    ),
+    (
+        "supplements",
+        "translator/transition/supplement",
+        "selected.numbers.contains(&number)",
+        "true",
+    ),
+    ("supplement_awards", "award/acceptance", "original != number(actual)", "false"),
+    (
+        "supplement_awards",
+        "award/acceptance",
+        '!actual.get("COStatus").is_some_and(award_status)',
+        "false",
+    ),
+    ("supplement_awards", "award/contract", "!award_status(status)", "false"),
+    (
+        "supplement_awards",
+        "award/contract",
+        'issue.code == "phase.supplement"',
+        "false",
+    ),
 ]
 
 
