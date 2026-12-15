@@ -60,9 +60,10 @@ fn compare(
         return None;
     }
     match replies.get(&line.number) {
-        Some(Some(Pricing::BilledMarkup(Some((offset, stated))))) if stated.value() != base => {
-            Some((*offset, Observation::MarkupBase))
-        }
+        Some(Some(Pricing::BilledMarkup {
+            basis: Some((offset, stated)),
+            ..
+        })) if stated.value() != base => Some((*offset, Observation::MarkupBase)),
         None if surcharge(base, rate.as_ref()?, discount.as_ref()) != 0 => {
             Some((at, Observation::MarkupMissing))
         }

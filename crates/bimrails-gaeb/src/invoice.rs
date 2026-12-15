@@ -46,12 +46,17 @@ pub(crate) enum Pricing {
         references: Vec<MarkupReference>,
     },
     BilledItem(Option<Decimal>),
-    BilledMarkup(Option<(usize, Decimal)>),
+    /// A billed markup: `ITMarkup` is the surcharge basis with its offset, `IT` the markup amount
+    /// (GAEB 3.2 §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9).
+    BilledMarkup {
+        basis: Option<(usize, Decimal)>,
+        total: Option<Decimal>,
+    },
 }
 
 impl Pricing {
     fn is_markup(&self) -> bool {
-        matches!(self, Self::OrderedMarkup { .. } | Self::BilledMarkup(_))
+        matches!(self, Self::OrderedMarkup { .. } | Self::BilledMarkup { .. })
     }
 }
 
@@ -123,8 +128,9 @@ impl Statement {
             },
             unit_price: line.price.as_ref(),
             total: match &line.pricing {
-                Pricing::BilledItem(value) => value.as_ref(),
-                Pricing::BilledMarkup(Some((_, value))) => Some(value),
+                Pricing::BilledItem(value) | Pricing::BilledMarkup { total: value, .. } => {
+                    value.as_ref()
+                }
                 _ => None,
             },
             source: crate::Span(line.offset),

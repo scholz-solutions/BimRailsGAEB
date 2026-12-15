@@ -156,9 +156,11 @@ fn pricing(node: Node<'_, '_>, ns: &str, contract: bool) -> Result<Pricing, Diag
             references: super::award::totals::references(node, ns)?,
         },
         (false, false) => Pricing::BilledItem(number("IT")),
-        (false, true) => Pricing::BilledMarkup(
-            child(node, "ITMarkup").and_then(|n| Some((n.range().start, number("ITMarkup")?))),
-        ),
+        (false, true) => Pricing::BilledMarkup {
+            basis: child(node, "ITMarkup")
+                .and_then(|n| Some((n.range().start, number("ITMarkup")?))),
+            total: number("IT"),
+        },
     })
 }
 
