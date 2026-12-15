@@ -1,8 +1,10 @@
 //! Business checks on values projected by the translator.
+pub(super) mod contents;
 pub(super) mod costs;
 pub(super) mod numbering;
 pub(super) mod order;
 pub(super) mod structure;
+pub(super) mod text;
 use crate::{Decimal, Profile};
 use bigdecimal::BigDecimal;
 
@@ -19,6 +21,7 @@ pub(super) struct ItemFacts {
     pub discount: Option<Decimal>,
     pub invalid_discount: bool,
     pub allocations: Vec<Option<Allocation>>,
+    pub content: contents::Content,
 }
 
 #[derive(Debug)]
@@ -50,6 +53,7 @@ impl ItemFacts {
 pub(super) struct OfferStatus {
     pub not_offered: bool,
     pub cancelled: bool,
+    pub full_alternative: bool,
 }
 
 #[derive(Debug)]

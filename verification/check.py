@@ -15,6 +15,7 @@ import bvbs_offer
 import components
 import conversion
 import costs
+import descriptions
 import differences
 import handles
 import lexical
@@ -30,6 +31,7 @@ import prices
 import reconcile
 import relations
 import renumber
+import requirements
 import scaling
 import sequences
 import tender
@@ -71,8 +73,10 @@ def oracle(root, cases):
             kind != "foreign"
             and (
                 kind in allocations.EXPECTED
+                or kind in requirements.VALID
                 or kind in numbering.CASES
                 or kind in orders.CASES
+                or kind in descriptions.EXPECTED
                 or kind in costs.EXPECTED
                 or kind in lump.EXPECTED
                 or kind in bids.EXPECTED
@@ -289,11 +293,13 @@ def prepare(root):
             *cases,
             *allocations.variants(cases, root),
             *costs.variants(cases, root),
+            *requirements.variants(cases, root),
             *reconcile.variants(cases, root),
         ]
     )
     cases = sorted([*cases, *lump.variants(cases, root)])
     cases = sorted([*cases, *numbering.variants(cases, root)])
+    cases = sorted([*cases, *descriptions.variants(cases, root)])
     rows = oracle(root, sorted([*cases, *other_edition(samples, root / "files")]))
     prices.references(root, rows)
     bids.references(root, rows)

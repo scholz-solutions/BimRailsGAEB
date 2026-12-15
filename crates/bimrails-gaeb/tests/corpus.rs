@@ -275,7 +275,7 @@ fn check_business(
             .iter()
             .all(|d| d.line > 0 && d.column > 0 && d.message.contains('§'))
     );
-    check_oz_locations(doc, kind, &issues)?;
+    check_rule_locations(doc, kind, &issues)?;
     if phase == "86" && matches!(kind, "foreign" | "vat") {
         check_contract(
             doc,
@@ -296,26 +296,39 @@ fn check_business(
     Ok(())
 }
 
-fn check_oz_locations(
+fn check_rule_locations(
     doc: &Document,
     kind: &str,
     issues: &[bimrails_gaeb::Diagnostic],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if (kind.starts_with("oz-") || kind.starts_with("category-") || kind.starts_with("position-"))
+    if (kind.starts_with("oz-")
+        || kind.starts_with("category-")
+        || kind.starts_with("position-")
+        || kind.starts_with("req-")
+        || kind.starts_with("text-"))
         && !issues.is_empty()
     {
         let xml = std::str::from_utf8(doc.as_bytes())?;
         for issue in issues {
-            let tag = if issue.code == "oz.category-duplicate" {
+            let tag = if kind.starts_with("text-") {
+                match issue.code {
+                    "text.outline" | "text.short" => "<OutlTxt>",
+                    "text.short-bidder" => r#"<TextComplement MarkLbl="2""#,
+                    "text.label" => r#"<TextComplement MarkLbl="+01""#,
+                    _ => "<DetailTxt>",
+                }
+            } else if issue.code == "oz.category-duplicate" {
                 r#"<BoQCtgy ID="ozGroup""#
             } else if kind.starts_with("category-") {
                 "<BoQCtgy "
+            } else if kind.starts_with("req-") {
+                r#"<Item ID="req""#
             } else if kind.starts_with("position-") {
                 r#"<Item ID="ozTest""#
             } else {
                 "<BoQInfo>"
             };
-            let (prefix, _) = xml.split_once(tag).ok_or("missing OZ tag")?;
+            let (prefix, _) = xml.split_once(tag).ok_or("missing rule tag")?;
             let expected = (
                 prefix.split('\n').count(),
                 prefix

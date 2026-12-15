@@ -7,9 +7,11 @@ from pathlib import Path
 import allocations
 import bimrails_gaeb as gaeb
 import costs
+import descriptions
 import lump
 import numbering
 import refcodes
+import requirements
 from lxml import etree as ET
 from profiles import entries
 
@@ -19,8 +21,10 @@ from profiles import entries
 EXPECTATIONS = {
     **allocations.EXPECTED,
     **costs.EXPECTED,
+    **descriptions.EXPECTED,
     **lump.EXPECTED,
     **numbering.CASES,
+    **requirements.EXPECTED,
     "components-legacy": [],
     "components": ["item.price-components"],
     "not-offered": ["item.not-offered"],
@@ -181,6 +185,7 @@ def rule_codes(doc, version, phase, family, kind):
         yield from EXPECTATIONS.get(kind, [])
     if kind == "foreign":
         yield from allocations.foreign(doc, phase)
+    yield from requirements.additional(doc, phase, kind)
     if kind in {
         "valid",
         "branch",
@@ -200,6 +205,7 @@ def rule_codes(doc, version, phase, family, kind):
     yield from numbering.additional(doc, kind, version)
     yield from costs.additional(doc, phase, kind)
     yield from refcodes.additional(doc, version, phase, family, kind)
+    yield from descriptions.additional(doc, version, phase, family, kind)
 
 
 def verify_recalculated(oracle, published):
@@ -319,6 +325,15 @@ def check(doc, kind, phase, root, index):
 
 
 def locations(doc, kind, issues):
+    if kind in requirements.EXPECTED and issues:
+        prefix, _ = doc.to_bytes().split(b'<Item ID="req"', 1)
+        position = (prefix.count(b"\n") + 1, 1)
+        assert all((e.line, e.column) == position for e in issues)
+    if kind in descriptions.EXPECTED:
+        for issue in issues:
+            assert (issue.line, issue.column) == descriptions.location(
+                doc.to_bytes().decode("utf-8"), issue.code
+            )
     if kind in costs.EXPECTED and issues:
         assert (issues[0].line, issues[0].column) == costs.location(
             doc.to_bytes().decode("utf-8"), kind

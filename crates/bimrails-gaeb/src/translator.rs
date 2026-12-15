@@ -29,6 +29,7 @@ struct Projection {
     costs: Vec<(usize, crate::rules::costs::Observation)>,
     order: Vec<(usize, crate::rules::order::Observation)>,
     structure: Vec<(usize, crate::rules::structure::Observation)>,
+    texts: Vec<(usize, crate::rules::text::Observation)>,
     masks: Vec<crate::rules::numbering::Mask>,
 }
 
@@ -50,6 +51,7 @@ impl Projection {
             costs: costs::observe(root, profile),
             order: order::observe(root, profile),
             structure: structure::observe(root, profile),
+            texts: text::observe(root, profile),
             masks: award::masks(root, profile.namespace),
         }
     }
@@ -368,6 +370,15 @@ impl Document {
         );
         crate::rules::check(
             profile,
+            crate::rules::contents::RULES,
+            self.content
+                .items()
+                .filter(|i| i.facts.full_required(profile))
+                .map(|i| (i.offset, &i.facts.content)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
             crate::rules::numbering::MASK_RULES,
             self.content.masks.iter().map(|m| (m.offset, m)),
             &mut report,
@@ -395,32 +406,33 @@ impl Document {
         crate::rules::check(
             profile,
             crate::rules::costs::RULES,
-            self.content
-                .costs
-                .iter()
-                .map(|(offset, facts)| (*offset, facts)),
+            located(&self.content.costs),
             &mut report,
         );
         crate::rules::check(
             profile,
             crate::rules::order::RULES,
-            self.content
-                .order
-                .iter()
-                .map(|(offset, value)| (*offset, value)),
+            located(&self.content.order),
             &mut report,
         );
         crate::rules::check(
             profile,
             crate::rules::structure::RULES,
-            self.content
-                .structure
-                .iter()
-                .map(|(offset, facts)| (*offset, facts)),
+            located(&self.content.structure),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::text::RULES,
+            located(&self.content.texts),
             report,
         );
         Ok(errors)
     }
+}
+
+fn located<T>(entries: &[(usize, T)]) -> impl Iterator<Item = (usize, &T)> {
+    entries.iter().map(|(offset, value)| (*offset, value))
 }
 
 fn items<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
@@ -469,6 +481,22 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
         .filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns))
     {
         let number = || scalar(child).as_deref().and_then(Decimal::parse);
+        let content = &mut facts.content;
+        match child.tag_name().name() {
+            "Qty" | "QtyTBD" | "LumpSumItem" => content.quantity_or_exception = true,
+            "QU" => content.unit = true,
+            "Description" => content.description = true,
+            "SumDescr" => content.lead.declared = true,
+            "SubDescr" => content.lead.parts = true,
+            "RefRNo" => content.lead.repetition = true,
+            "CONo" => content.change_number = scalar(child).and_then(|s| s.trim().parse().ok()),
+            "COStatus" => content.change_status = scalar(child),
+            "AlterBidStatus" => {
+                facts.status.full_alternative =
+                    matches!(scalar(child).as_deref(), Some("New" | "Modified"));
+            }
+            _ => {}
+        }
         match child.tag_name().name() {
             "Qty" | "BillQty" => {
                 facts.quantity = number();
@@ -505,6 +533,7 @@ mod costs;
 mod difference;
 mod edits;
 mod structure;
+mod text;
 pub use edits::editor::{Editor, Element};
 mod order;
 mod parallel;

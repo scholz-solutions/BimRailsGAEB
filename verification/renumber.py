@@ -51,6 +51,12 @@ def flat(data):
     layout.find("{*}Num").text = "No"
     layout.find("{*}Length").text = "2"
     item.attrib.pop("RNoIndex", None)
+    ns = f"{{{ET.QName(item).namespace}}}"
+    ET.SubElement(item, ns + "QU").text = "m"
+    text = item
+    for name in ("Description", "CompleteText", "DetailTxt", "Text", "p", "span"):
+        text = ET.SubElement(text, ns + name)
+    text.text = "A"
     return ET.tostring(doc)
 
 
