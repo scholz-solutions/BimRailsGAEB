@@ -1,7 +1,11 @@
 """One pytest case per property and official XSD profile or publisher file."""
 
+import os
+import select
+import signal
+import warnings
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from copy import deepcopy
 from decimal import Decimal
 from functools import cache, lru_cache
@@ -82,7 +86,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 if r.tree.find(".//{*}IT") is not None
             ],
         )
-    else:
+    elif "source" in metafunc.fixturenames:
         metafunc.parametrize("source", generated + originals, scope="module")
 
 
@@ -443,7 +447,7 @@ def test_model(oracle: Reference, source: Source, data: st.DataObject) -> None:
     model_lines(tree, model.lines, family)
 
 
-def model_lines(tree: ET._Element, lines: list[gaeb.Line], family: str) -> None:
+def model_lines(tree: ET._Element, lines: Sequence[gaeb.Line], family: str) -> None:
     nodes = {n.get("ID"): n for n in tree.iter("*") if n.get("ID")}
     for line in lines:
         assert line.source
@@ -465,3 +469,34 @@ def model_lines(tree: ET._Element, lines: list[gaeb.Line], family: str) -> None:
             if text is not None:
                 assert isinstance(value, Decimal)
                 assert value.as_tuple() == Decimal(text).as_tuple()
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+def test_fork(root: Path) -> None:
+    validator = schema(entries(root / "files")[0].xsd)
+    doc = gaeb.Document(b"<GAEB/>")
+    validator.validate(doc)
+    read, write = os.pipe()
+    with warnings.catch_warnings():
+        # Forking with threads is the situation under test.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        pid = os.fork()
+    if pid == 0:
+        try:
+            validator.validate(doc)
+            outcome = "validated"
+        except gaeb.GaebError as exc:
+            outcome = exc.code
+        os.write(write, outcome.encode())
+        os._exit(0)
+    os.close(write)
+    try:
+        ready, _, _ = select.select([read], [], [], 60)
+        if not ready:
+            os.kill(pid, signal.SIGKILL)
+        answer = os.read(read, 100).decode() if ready else "no answer"
+    finally:
+        os.close(read)
+        os.waitpid(pid, 0)
+    # The worker thread does not survive fork; waiting on it would hang.
+    assert answer == "xsd.forked"
