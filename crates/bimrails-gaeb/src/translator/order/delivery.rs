@@ -87,6 +87,29 @@ fn read(doc: &Document, source: bool) -> Result<&Order, Diagnostic> {
     ))
 }
 
+// GAEB 3.1 §§4.3, 7.1, 3.2–3.4 §§3.3, 9.1: an X96 placed on one X94 quotation.
+pub(super) fn check_purchase(
+    doc: &Document,
+    reply: &Document,
+) -> Result<Vec<Diagnostic>, crate::Error> {
+    let single = |doc| match crate::Translated::<crate::Order>::try_from(doc)?
+        .data
+        .orders
+        .as_slice()
+    {
+        [order] => Ok(order),
+        _ => Err(Diagnostic::unlocated(
+            "order.phase",
+            "expected one X94 quotation and one X96 order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
+        )),
+    };
+    Ok(single(doc)?
+        .compare_purchase(single(reply)?)
+        .into_iter()
+        .map(|m| reply.located(m.offset, m.code, m.message.into()))
+        .collect())
+}
+
 pub(super) fn check(doc: &Document, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
     Ok(read(doc, true)?
         .compare_delivery(read(reply, false)?)

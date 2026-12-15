@@ -120,18 +120,30 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<OrderDocum
 }
 
 impl crate::Translated<'_, crate::Order> {
-    /// Check X93/X94 and X96/X97 references or an X96 delivery against its call order.
+    /// Check X93/X94 and X96/X97 references, an X96 order against its X94
+    /// quotation or an X96 delivery against its call order.
     ///
     /// # Errors
     /// Requires an identifiable request and the matching response phase.
     pub fn check_order(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
         let target = reply.identified()?.phase.as_str();
         let source = self.source.identified()?.phase.as_str();
-        if source == target
-            && crate::transition::find(source, target).is_some_and(|route| {
-                matches!(route.strategy, crate::transition::Strategy::Purchase)
-            })
-        {
+        let issues = self.order_issues(reply, source, target)?;
+        Ok(Document::with_header(issues, reply, &[self.source]))
+    }
+
+    fn order_issues(
+        &self,
+        reply: &Document,
+        source: &str,
+        target: &str,
+    ) -> Result<Vec<Diagnostic>, crate::Error> {
+        let purchase = crate::transition::find(source, target)
+            .is_some_and(|route| matches!(route.strategy, crate::transition::Strategy::Purchase));
+        if purchase && source != target {
+            return delivery::check_purchase(self.source, reply);
+        }
+        if purchase {
             return delivery::check(self.source, reply);
         }
         let (_, exchange) = crate::transition::supplier(source)
@@ -139,7 +151,7 @@ impl crate::Translated<'_, crate::Order> {
             .ok_or_else(|| {
                 Diagnostic::unlocated(
                     "order.phase",
-                    "expected X93/X94, X96/X96 or X96/X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
+                    "expected X93/X94, X94/X96, X96/X96 or X96/X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
                 )
             })?;
         Ok(self

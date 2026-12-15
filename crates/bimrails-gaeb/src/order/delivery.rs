@@ -63,7 +63,12 @@ pub(crate) enum Term {
 
 pub(crate) type Terms = BTreeMap<Term, (Value, usize)>;
 
-fn compare_terms(source: &Terms, target: &Terms, offset: usize, issues: &mut Vec<Mismatch>) {
+pub(super) fn compare_terms(
+    source: &Terms,
+    target: &Terms,
+    offset: usize,
+    issues: &mut Vec<Mismatch>,
+) {
     const TERMS: &str = "delivery must retain the order terms (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo and tgOrderItem)";
     for (name, (value, at)) in target {
         if source.get(name).is_none_or(|(v, _)| v != value) {

@@ -178,3 +178,61 @@ impl Purchase {
         Ok(())
     }
 }
+
+const ITEM: &str = "order must reference each available quotation item at most once (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem)";
+
+impl super::Order {
+    /// Compare an X96 placed on this X94 quotation (GAEB 3.1 §§4.3, 7.1,
+    /// 3.2–3.4 §§3.3, 9.1). The order keeps the quotation's header and item
+    /// terms and customer positions, orders only supplied items and gives a
+    /// positive quantity for each.
+    pub(crate) fn compare_purchase(&self, reply: &Self) -> Vec<Mismatch> {
+        let mut issues = Vec::new();
+        // tgOrderInfo/CallOrder: COfromCO needs an X96 call order as source,
+        // V only permits calls in an X93 or X97.
+        if let Some((kind, at)) = &reply.header.kind
+            && !matches!(kind.as_str(), "CO" | "COfromOffer" | "CreateCOfromOffer")
+        {
+            issues.push(error(
+                *at,
+                "order.call",
+                "an order on a quotation is CO, COfromOffer or CreateCOfromOffer (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder)",
+            ));
+        }
+        delivery::compare_terms(&self.terms, &reply.terms, reply.header.offset, &mut issues);
+        if reply.lines.is_empty() {
+            issues.push(error(reply.header.offset, "order.item", ITEM));
+        }
+        let mut source: std::collections::HashMap<_, _> = self
+            .lines
+            .iter()
+            .filter(|line| line.delivery.as_deref() != Some("no supply"))
+            .filter_map(|line| Some((line.id.as_deref()?, line)))
+            .collect();
+        for line in &reply.lines {
+            let at = line.offset;
+            let Some(original) = line.id.as_deref().and_then(|id| source.remove(id)) else {
+                issues.push(error(at, "order.item", ITEM));
+                continue;
+            };
+            super::compare_customers(
+                original.customers.iter(),
+                line.customers.iter(),
+                at,
+                &mut issues,
+            );
+            if line.quantity.as_ref().is_none_or(|(q, _)| {
+                !super::reply::valid_decimal(q, 13) || !delivery::permitted(q, None)
+            }) {
+                issues.push(error(
+                    line.quantity.as_ref().map_or(at, |q| q.1),
+                    "order.quantity",
+                    "invalid order quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)",
+                ));
+            }
+            delivery::compare_terms(&original.terms, &line.terms, at, &mut issues);
+        }
+        issues.sort_by_key(|e| e.offset);
+        issues
+    }
+}
