@@ -44,7 +44,23 @@ def vat(rows):
     return next((Decimal(r[2]) for r in rows if r[:2] == ("amount", "VAT")), None)
 
 
+def printed_terms(doc):
+    # BVBS §1.22, offer 51 pp. 2–9. No discount on positions, groups or the bill.
+    prices = (
+        "5000 500 600 5 6 0.01 11 12 50 60 470 475 77 78 79 1 "
+        "1 2 1.11 100 200 300 4 5500 43.97 55 66"
+    )
+    assert [Decimal(n.text) for n in doc.iter("{*}UP")] == list(
+        map(Decimal, prices.split())
+    )
+    assert not list(doc.iter("{*}DiscountPcnt", "{*}DiscountAmt", "{*}TotAfterDisc"))
+    entry = positions(doc)["002", "002", "0020", None]
+    assert labels(entry) == {"60": "55", "61": "55"}
+
+
 def inputs(source, reply):
+    if source.findtext("{*}GAEBInfo/{*}Version") == "3.3":
+        printed_terms(reply)
     request, published = positions(source), positions(reply)
     assert request.keys() == published.keys() and len(request) == 28
     address = [reply.findtext(".//{*}CTR/{*}Address/{*}" + k, "") for k in ADDRESS]
@@ -93,6 +109,7 @@ def mask(tree):
 
 
 def construction(result):
+    printed_terms(result)
     info = result.find("{*}GAEBInfo")
     assert info.findtext("{*}VersDate") == "2021-05"
     # BVBS 51, p. 1, and X84 archive 53.

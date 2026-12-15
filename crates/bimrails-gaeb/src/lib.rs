@@ -23,6 +23,8 @@ mod tests {
 }
 
 mod award;
+mod cost;
+pub use cost::CostApproach;
 mod decimal;
 mod difference;
 mod invoice;

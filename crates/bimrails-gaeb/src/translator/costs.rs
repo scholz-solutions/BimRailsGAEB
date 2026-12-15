@@ -1,13 +1,14 @@
 use super::{
     Node,
-    award::{child, position_number, required},
+    award::{child, position_number, required, text},
     error, parse, positions, scalar,
     text::label,
 };
 use crate::{
-    Diagnostic, Document, Profile,
+    CostApproach, Decimal, Diagnostic, Document, Profile,
     rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES, RULES},
 };
+use std::collections::HashMap;
 
 fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {
     node.children()
@@ -16,25 +17,30 @@ fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {
         .any(|n| n.is_text() && n.text().is_some_and(|t| !t.trim().is_empty()))
 }
 
+fn bills<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Node<'a, 'a>> {
+    let ns = profile.namespace;
+    root.children()
+        .filter(move |n| n.has_tag_name((ns, profile.family)))
+        .flat_map(|family| family.children())
+        .filter(move |n| n.has_tag_name((ns, "BoQ")))
+}
+
+fn definitions<'a>(bill: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
+    bill.children()
+        .filter(move |n| n.has_tag_name((ns, "BoQInfo")))
+        .flat_map(|info| info.children())
+        .filter(move |n| n.has_tag_name((ns, "CostType")))
+}
+
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
     let mut observations = Vec::new();
     if !PHASES.contains(&profile.phase) {
         return observations;
     }
     let ns = profile.namespace;
-    for bill in root
-        .children()
-        .filter(|n| n.has_tag_name((ns, profile.family)))
-        .flat_map(|family| family.children())
-        .filter(|n| n.has_tag_name((ns, "BoQ")))
-    {
+    for bill in bills(root, profile) {
         let mut types = Catalog::default();
-        for kind in bill
-            .children()
-            .filter(|n| n.has_tag_name((ns, "BoQInfo")))
-            .flat_map(|info| info.children())
-            .filter(|n| n.has_tag_name((ns, "CostType")))
-        {
+        for kind in definitions(bill, ns) {
             let fields = Definition {
                 description: has_text(kind, "CostDescription", ns),
                 unit: has_text(kind, "CostTypeUnit", ns),
@@ -125,5 +131,96 @@ impl Document {
             |offset, code, message| errors.push(calculation.at(offset, code, message)),
         );
         Ok(errors)
+    }
+}
+
+fn units<'a>(bill: Node<'a, 'a>, ns: &'static str) -> HashMap<&'a str, Option<String>> {
+    let mut units = HashMap::new();
+    for kind in definitions(bill, ns) {
+        if let Some(key) = kind.attribute("Key") {
+            units
+                .entry(key)
+                .and_modify(|unit| *unit = None)
+                .or_insert_with(|| text(kind, "CostTypeUnit"));
+        }
+    }
+    units
+}
+
+fn approach(
+    item: Node<'_, '_>,
+    node: Node<'_, '_>,
+    catalog: &HashMap<&str, Option<String>>,
+) -> Result<CostApproach, Diagnostic> {
+    let id = item
+        .attribute("ID")
+        .ok_or_else(|| error(item, "gaeb.missing", "missing Item/@ID"))?;
+    let key = node
+        .attribute("Key")
+        .ok_or_else(|| error(node, "gaeb.missing", "missing CostApproach/@Key"))?;
+    // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Keys are local to the containing BoQ.
+    let unit = text(node, "CostApproachQU")
+        .or_else(|| catalog.get(key)?.clone())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| {
+            error(
+                node,
+                "cost.unit",
+                "missing or ambiguous unit (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2)",
+            )
+        })?;
+    let number = |name| {
+        let Some(field) = child(node, name) else {
+            return Ok(None);
+        };
+        let value = scalar(field).unwrap_or_default();
+        if value.trim().is_empty() {
+            return Ok(None);
+        }
+        Decimal::parse(&value)
+            .filter(|v| v.fits(13, 3))
+            .map(Some)
+            .ok_or_else(|| error(field, "gaeb.number", "expected tgDecimal_13_3"))
+    };
+    let quantity = number("CostApproachQty")?;
+    let performance = number("Performance")?;
+    let value = number("Value")?;
+    Ok(CostApproach {
+        item_id: id.to_owned(),
+        key: key.to_owned(),
+        unit,
+        unit_cost: crate::cost::unit_cost(quantity.as_ref(), performance.as_ref(), value.as_ref()),
+        quantity,
+        performance,
+        value,
+    })
+}
+
+impl Document {
+    /// Resolve cost entries in document order for X50, X51, X52 or X80.
+    ///
+    /// # Errors
+    /// Returns a diagnostic for an incompatible phase, missing identifiers,
+    /// unresolved units or malformed numeric operands.
+    pub fn cost_approaches(&self) -> Result<Vec<CostApproach>, Diagnostic> {
+        let profile = self.identified()?;
+        if !PHASES.contains(&profile.phase) {
+            return Err(self.at(0, "gaeb.phase", "expected X50, X51, X52 or X80".into()));
+        }
+        let doc = parse(self)?;
+        let ns = profile.namespace;
+        let mut result = Vec::new();
+        for bill in bills(doc.root_element(), profile) {
+            let catalog = units(bill, ns);
+            for item in super::items(bill, ns) {
+                for node in item
+                    .children()
+                    .filter(|n| n.has_tag_name((ns, "CostApproach")))
+                {
+                    result.push(approach(item, node, &catalog)?);
+                }
+            }
+        }
+        Ok(result)
     }
 }

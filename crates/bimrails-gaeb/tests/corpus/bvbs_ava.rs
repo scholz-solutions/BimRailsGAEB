@@ -1,8 +1,27 @@
-use bimrails_gaeb::{Decimal, Document, Schema};
+use bigdecimal::BigDecimal;
+use bimrails_gaeb::{Decimal, Document, ItemAmount, Schema};
 use std::{error::Error, fs, path::Path};
 
 fn price(value: &str) -> Result<Decimal, &'static str> {
     Decimal::parse(value).ok_or("invalid BVBS amount")
+}
+
+fn amount<'a>(rows: &'a [ItemAmount], id: &str) -> Result<&'a BigDecimal, &'static str> {
+    rows.iter()
+        .find(|row| row.id == id)
+        .and_then(|row| row.total.as_ref())
+        .ok_or("missing BVBS amount in 1.10.20")
+}
+
+// BVBS AVA 4.6/5.7, Ausdruck 46 pp. 21, 24. Section 1.10.20 carries a 5% surcharge.
+pub(super) fn section_surcharge(
+    rows: &[ItemAmount],
+    subtotal: &BigDecimal,
+) -> Result<(), &'static str> {
+    assert_eq!(subtotal, price("11520.00")?.value());
+    let net = amount(rows, "CBNDKOKA")?;
+    assert_eq!(&(net - subtotal), price("576.00")?.value());
+    Ok(())
 }
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
@@ -53,7 +72,14 @@ fn prices(doc: &Document, target: &Path, mode: &str) -> Result<(), Box<dyn Error
         return Err("expected one bill".into());
     };
     let (net, gross) = match mode {
-        "export" => ("1421003968.15", "1690994722.10"),
+        "export" => {
+            let subtotal = ["CBNDLFJI", "CBNDLLEA", "CBNDLPPI", "CBNDMEEI"]
+                .into_iter()
+                .map(|id| amount(&amounts, id))
+                .sum::<Result<BigDecimal, _>>()?;
+            section_surcharge(&amounts, &subtotal)?;
+            ("1421003968.15", "1690994722.10")
+        }
         "selected" => ("1420990550.25", "1690978754.80"),
         _ => return Err("invalid BVBS mode".into()),
     };

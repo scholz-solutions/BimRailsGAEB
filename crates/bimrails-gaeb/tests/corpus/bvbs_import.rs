@@ -1,5 +1,34 @@
-use bimrails_gaeb::{Document, Schema};
+use bimrails_gaeb::{Document, Editor, Schema};
 use std::{error::Error, fs, path::Path};
+
+// BVBS §1.17, offer 51 p. 7, X83 archive 52: 002.003.0010.
+fn lead(editor: &Editor) -> Result<(), Box<dyn Error>> {
+    fn field<'a>(node: roxmltree::Node<'a, '_>, tag: &str) -> &'a str {
+        node.children()
+            .find(|n| n.has_tag_name(tag))
+            .and_then(|n| n.text())
+            .unwrap_or_default()
+    }
+
+    let bytes = editor.element("ID0F9802D8")?.to_bytes()?;
+    let xml = roxmltree::Document::parse(str::from_utf8(&bytes)?)?;
+    let item = xml.root_element();
+    assert_eq!(field(item, "SumDescr"), "Yes");
+    assert_eq!((field(item, "Qty"), field(item, "QU")), ("1.000", "Stck"));
+    let parts: Vec<_> = item
+        .children()
+        .filter(|node| node.has_tag_name("SubDescr"))
+        .map(|node| ["SubDNo", "QtySpec", "Qty", "QU"].map(|tag| field(node, tag)))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ["01", "Yes", "2.000", "Stck"],
+            ["02", "Yes", "3.000", "Stck"]
+        ]
+    );
+    Ok(())
+}
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("bvbs-import");
@@ -21,6 +50,9 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         let spans = fs::read_to_string(out.join(format!("{phase}.tsv")))?;
         assert_eq!(spans.lines().count(), count);
         let editor = doc.editor();
+        if phase == "83" {
+            lead(&editor)?;
+        }
         for line in spans.lines() {
             let parts: Vec<_> = line.split('\t').collect();
             let &[id, start, end] = parts.as_slice() else {

@@ -1,4 +1,4 @@
-use bimrails_gaeb::{Decimal, Document, IssueData, Schema, version};
+use bimrails_gaeb::{Decimal, Document, IssueData, Schema, bid_subtotal, version};
 use std::{error::Error, fs, path::Path};
 
 // BVBS AVA §1.2, PDF 46 pp. 3–10, archives 48 and 49.
@@ -30,6 +30,9 @@ fn printed_notes(source: &[u8], request: &Document, bid: &Document) -> Result<()
 fn table(request: &Document, bid: &Document, expected: &str) -> Result<(), Box<dyn Error>> {
     assert_eq!(request.check_bid(bid)?, []);
     let rows = request.compare_bids(&[bid])?;
+    let path = ["1", "10", "20"].map(str::to_owned);
+    let subtotal = bid_subtotal(&rows, 0, &path).ok_or("missing BVBS subtotal")?;
+    super::bvbs_ava::section_surcharge(&request.bid_totals(bid)?, &subtotal)?;
     assert_eq!(rows.len(), 74);
     assert_eq!(rows.len(), expected.lines().count());
     for (row, line) in rows.into_iter().zip(expected.lines()) {

@@ -8,7 +8,7 @@ from pathlib import Path
 import bid_tax
 import bimrails_gaeb as gaeb
 from award_pairs import locations
-from bvbs_ava import SECTIONS, expected, printed_prices, samples
+from bvbs_ava import SECTIONS, expected, printed_prices, samples, section_surcharge
 from bvbs_import import printed_notes
 from foreign import entry
 from lxml import etree as ET
@@ -352,6 +352,8 @@ def run(root, cases, verdicts):
 def check_table(source, reference, request, bid):
     assert not request.check_bid(bid)
     table = request.compare_bids([bid])
+    subtotal = gaeb.bid_subtotal(table, 0, ["1", "10", "20"])
+    section_surcharge(dict(request.bid_totals(bid)), subtotal)
     items = positions(xml(bid.to_bytes()))
     for row, (key, rate, amount) in zip(table, rows(source, reference), strict=True):
         assert (

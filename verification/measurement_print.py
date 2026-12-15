@@ -1,11 +1,8 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["pypdf==7.4.0", "reportlab==5.1.3"]
-# ///
-"""BVBS Mengenermittlung 3.3 §2.7. Run after measurements.py with the local wheel."""
+"""BVBS Mengenermittlung 3.3 §§2.3, 2.7. Run after measurements.py with the local wheel."""
 
 import re
 import sys
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -186,18 +183,35 @@ def draw(drawing, positions):
     return result
 
 
-def extract(path, drawing):
+def placement(page):
+    labels, images = {}, []
+
+    def text(value, _matrix, position, *_):
+        labels[value.strip()] = position[5]
+
+    def operator(op, _args, matrix, _position):
+        if op == b"Do":
+            images.append(tuple(matrix))
+
+    page.extract_text(visitor_text=text, visitor_operand_before=operator)
+    # ReportLab draws the JPEG as a transformed unit square, with y increasing upwards.
+    ((width, a, b, height, x, y),) = images
+    assert a == b == 0 and 0 <= x < x + width <= page.mediabox.width
+    assert labels["001.002.0030"] > labels["0004I0"] > y + height > y > labels["0004I5"]
+
+
+def extract(path, drawing, *, generated=False):
     pdf = PdfReader(path)
     # BVBS shares the image resources across all pages. Count drawn images only.
-    assert (
-        sum(
-            p.images[args[0]].data == drawing
-            for p in pdf.pages
-            for args, op in p.get_contents().operations
-            if op == b"Do"
-        )
-        == 1
-    )
+    pages = [
+        p
+        for p in pdf.pages
+        for args, op in p.get_contents().operations
+        if op == b"Do" and p.images[args[0]].data == drawing
+    ]
+    assert len(pages) == 1
+    if generated:
+        placement(pages[0])
     for p in pdf.pages:
         for line in p.extract_text(extraction_mode="layout").splitlines():
             key = "".join(line.split()).removeprefix("Zwischensumme")
@@ -205,11 +219,33 @@ def extract(path, drawing):
                 yield key
 
 
-def main(root):
+def criteria(lines):
+    # BVBS §§2.5–2.6 specify "neu" and factor 999. PDF 56 omits the factor.
+    # Reference 54 in measurements.tsv uses the specified factor in DuckDB.
+    source = Path(__file__).with_name("measurements.tsv").read_text(encoding="utf-8")
+    totals = {
+        key: amount(Decimal(value))
+        for ref, key, value in (row.split("\t") for row in source.splitlines())
+        if ref == "54"
+    }
+    changes = {
+        "0004O5910004P0=15.345,000": "0004O5neu999,000910004P0=" + totals["0004O5"],
+        "0004P0HNeu04155,00099,000(15.345,000)": "0004P0Hneu04155,00099,000(15.345,000)",
+        "SummePosition001.002.0030m218.481,000": "SummePosition001.002.0030m2"
+        + totals["001.002.0030"],
+    }
+    assert changes.keys() <= set(lines)
+    return [changes.get(line, line) for line in lines]
+
+
+def check(root, *, archive=False):
     drawing = (root / "files/59/Musterzeichnung.jpg").read_bytes()
+    original = next((root / "files/57").glob("*.[Xx]31"))
+    export = root / "measurements" / ("Ex" + original.name)
     for source, reference, counts in (
-        (next((root / "files/57").glob("*.[Xx]31")), "55.pdf", (105, 49, 14)),
+        (original, "55.pdf", (105, 49, 14)),
         (root / "measurements/Ex-print.X31", "56.pdf", (109, 52, 14)),
+        (export, "56.pdf", (109, 52, 14)),
     ):
         positions = list(records(root, source))
         rows = [r for *_, m in positions for r in m.rows]
@@ -221,13 +257,18 @@ def main(root):
         result = draw(drawing, positions)
         expected = list(extract(root / "downloads" / reference, drawing))
         assert len(expected) == counts[0] + 2 + counts[2]
-        for actual, line in zip(extract(result, drawing), expected, strict=True):
+        if source == export:
+            expected = criteria(expected)
+        for actual, line in zip(
+            extract(result, drawing, generated=True), expected, strict=True
+        ):
             assert actual == line, (actual, line)
-    (root / NAME).write_bytes(result.getvalue())
+        if archive and source == export:
+            (root / NAME).write_bytes(result.getvalue())
     print(
         f"{NAME} – 109 Adressen, 52 Ergebnisse, 2 Zwischensummen, 14 Positionssummen und Musterzeichnung geprüft."
     )
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    check(Path(sys.argv[1]), archive=True)

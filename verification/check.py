@@ -32,6 +32,7 @@ import components
 import confirmation
 import conversion
 import conversion_headers
+import cost_approaches
 import costs
 import descriptions
 import difference_awards
@@ -52,6 +53,7 @@ import lot_edits
 import lump
 import markup
 import markup_changes
+import measurement_print
 import measurements
 import moving
 import numbering
@@ -120,6 +122,7 @@ OPERATIONS = {
         encoding,
         encoding_edits,
         estimates,
+        cost_approaches,
         billing,
         bill_summary,
         bvbs_ava,
@@ -368,7 +371,7 @@ def check_profiles(rows):
     assert {(p.version, p.phase, p.namespace, p.family) for p in actual} == expected
 
 
-def check_python(rows, root):
+def check_python(rows, root, *, archive_print=False):
     check_profiles(rows)
     indices = iter(range(len(rows)))
     compared = 0
@@ -399,6 +402,7 @@ def check_python(rows, root):
                 )
     prices.check_rates()
     check_operations(root, OPERATIONS)
+    measurement_print.check(root, archive=archive_print)
     threads.check(rows, root)
     if set(located) != {"lexical", "mixed-text", "extra-attributes"}:
         raise AssertionError("missing System.Xml locations")
@@ -478,6 +482,7 @@ def run(root):
     invoice_lump.run(root, verdicts)
     invoices.run(root, verdicts)
     calculations.run(root, rows, verdicts)
+    cost_approaches.run(root, verdicts)
     billing.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
     bill_summary.run(root, verdicts)
@@ -512,8 +517,8 @@ def run(root):
     lot_edits.run(root, verdicts)
     sequences.run(root, verdicts)
     fuzz.run(root, rows, verdicts)
+    check_python(rows, root, archive_print=True)
     (root / "corpus.sha256").write_text(fingerprint(root), encoding="ascii")
-    check_python(rows, root)
     check_rust(root)
 
 

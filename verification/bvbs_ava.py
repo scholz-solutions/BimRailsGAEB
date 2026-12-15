@@ -46,6 +46,12 @@ MARKUPS = {
 }
 
 
+# BVBS AVA 4.6/5.7, Ausdruck 46 pp. 21, 24. Section 1.10.20 carries a 5% surcharge.
+def section_surcharge(totals, subtotal):
+    assert subtotal == Decimal("11520.00")
+    assert totals["CBNDKOKA"] - subtotal == Decimal("576.00")
+
+
 def printed_prices(doc):
     items = {oz(n): n for n in doc.iter("{*}Item")}
     assert items["2.1.1.10"].findtext("{*}UP") == "30.123"
@@ -173,6 +179,9 @@ def check_case(doc, original, mode):
     assert all(isinstance(amount, Decimal) for _, amount in actual)
     (total,) = doc.bill_totals()
     if mode == "export":
+        amounts = dict(actual)
+        base = ("CBNDLFJI", "CBNDLLEA", "CBNDLPPI", "CBNDMEEI")
+        section_surcharge(amounts, sum(amounts[key] for key in base))
         assert (total.net, total.gross) == (
             Decimal("1421003968.15"),
             Decimal("1690994722.10"),

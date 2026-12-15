@@ -66,6 +66,17 @@ struct BillTotal {
 }
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+struct CostApproach {
+    item_id: String,
+    key: String,
+    unit: String,
+    quantity: Option<Py<PyAny>>,
+    performance: Option<Py<PyAny>>,
+    value: Option<Py<PyAny>>,
+    unit_cost: Option<Py<PyAny>>,
+}
+
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 struct Reconciliation {
     categories: Vec<String>,
     item: String,
@@ -1028,6 +1039,29 @@ impl Document {
     }
 
     /// Compare item prices across X84 responses in input order.
+    fn cost_approaches(&self, py: Python<'_>) -> PyResult<Vec<CostApproach>> {
+        let entries = py
+            .detach(|| self.0.cost_approaches())
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let original =
+            |value: Option<gaeb::Decimal>| amount(&decimal, value.map(|v| v.lexical().to_owned()));
+        entries
+            .into_iter()
+            .map(|entry| {
+                Ok(CostApproach {
+                    item_id: entry.item_id,
+                    key: entry.key,
+                    unit: entry.unit,
+                    quantity: original(entry.quantity)?,
+                    performance: original(entry.performance)?,
+                    value: original(entry.value)?,
+                    unit_cost: amount(&decimal, entry.unit_cost.map(|v| v.to_plain_string()))?,
+                })
+            })
+            .collect()
+    }
+
     fn reconcile_items(&self, py: Python<'_>, other: &Document) -> PyResult<Vec<Reconciliation>> {
         let rows = py
             .detach(|| self.0.reconcile_items(&other.0))
@@ -1168,7 +1202,9 @@ mod _core {
     #[pymodule_export]
     use super::pricing::{CallOffLine, Indicator, LineAmounts, OrderPrice, line_amounts};
     #[pymodule_export]
-    use super::{BillTotal, Diagnostic, Document, Field, Profile, Reconciliation, Schema};
+    use super::{
+        BillTotal, CostApproach, Diagnostic, Document, Field, Profile, Reconciliation, Schema,
+    };
     use pyo3::prelude::*;
 
     #[pyfunction]

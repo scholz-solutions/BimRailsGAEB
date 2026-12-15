@@ -176,9 +176,14 @@ def construction(doc, items, areas):
         block = plaster.find(".//{*}" + tag)
         assert len(list(block.iter("{*}p", "{*}br"))) == count
     assert bid_labels(items["002.002.0020"]) == ["60", "61"]
+    # BVBS §1.17, offer 51 p. 7.
     lead = items["002.003.0010"]
     assert lead.findtext("{*}SumDescr") == "Yes"
-    assert [q.text for q in lead.iter("{*}Qty")] == ["1.000", "2.000", "3.000"]
+    assert (lead.findtext("{*}Qty"), lead.findtext("{*}QU")) == ("1.000", "Stck")
+    assert [
+        tuple(part.findtext("{*}" + tag) for tag in ("SubDNo", "QtySpec", "Qty", "QU"))
+        for part in lead.findall("{*}SubDescr")
+    ] == [("01", "Yes", "2.000", "Stck"), ("02", "Yes", "3.000", "Stck")]
     assert max(areas) == "999.999"
     assert "999.999.9999" in items and max(items) == "999.999.9999.z"
     last = list(doc.iter("{*}Itemlist"))[-1][-1]

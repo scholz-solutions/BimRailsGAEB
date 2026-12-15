@@ -41,6 +41,8 @@ mod confirmation;
 mod conversion;
 #[path = "corpus/conversion_headers.rs"]
 mod conversion_headers;
+#[path = "corpus/cost_approaches.rs"]
+mod cost_approaches;
 #[path = "corpus/difference_awards.rs"]
 mod difference_awards;
 #[path = "corpus/differences.rs"]
@@ -230,6 +232,7 @@ operations!(
     bid_intent,
     bid_headers,
     bids,
+    cost_approaches,
     billing,
     bill_summary,
     bvbs_ava,

@@ -88,6 +88,19 @@ fn check_rate(
     Ok(())
 }
 
+fn no_discounts(reference: &str, offer: &Document) -> Result<(), Box<dyn Error>> {
+    // BVBS §1.22, offer 51 pp. 2–9 and X84 archive 53.
+    let published = fs::read(reference)?;
+    for bytes in [published.as_slice(), offer.as_bytes()] {
+        let xml = roxmltree::Document::parse(str::from_utf8(bytes)?)?;
+        assert!(!xml.descendants().any(|n| matches!(
+            n.tag_name().name(),
+            "DiscountPcnt" | "DiscountAmt" | "TotAfterDisc"
+        )));
+    }
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("bvbs-offer");
     let cases = fs::read_to_string(out.join("cases.tsv"))?;
@@ -99,7 +112,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     };
     for line in cases.lines() {
         let parts: Vec<_> = line.split('\t').collect();
-        let &[archive, source, _, version, xsd] = parts.as_slice() else {
+        let &[archive, source, reference, version, xsd] = parts.as_slice() else {
             return Err("invalid BVBS case".into());
         };
         let raw = fs::read(source)?;
@@ -110,8 +123,13 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         assert_eq!(done.open, []);
         assert_eq!(doc.check_bid(&done.document)?, []);
         amounts(&table, &done.document)?;
-        let count = data.complements.len();
-        assert_eq!(count, if version == "3.3" { 2 } else { 4 });
+        let count = if version == "3.3" {
+            no_discounts(reference, &done.document)?;
+            2
+        } else {
+            4
+        };
+        assert_eq!(data.complements.len(), count);
         data.complements.clear();
         let pending = doc.prepare_bid(&issue, &data)?;
         assert_eq!(pending.open.len(), count);
