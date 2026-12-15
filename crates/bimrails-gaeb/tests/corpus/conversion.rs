@@ -83,7 +83,12 @@ fn check_return(raw: &[u8], back: &Conversion, mode: &str, upgrade: Option<&Rege
     if let Some(pattern) = upgrade {
         check_labels(pattern, raw, back, line);
     }
-    if mode == "labels" {
+    if matches!(mode, "agreement" | "annotated") {
+        assert!(
+            back.losses.is_empty() && back.document.as_bytes() == raw,
+            "{line}"
+        );
+    } else if mode == "labels" {
         assert_eq!(back.losses.len(), 6, "{line}");
         assert!(back.open.is_empty(), "{line}");
         assert!(back.document.as_bytes() == raw, "{line}");
@@ -124,9 +129,41 @@ fn check_schemas(root: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn check_catalogue(result: &Conversion, context: &str) {
+    assert!(result.open.is_empty(), "{context}");
+    let values = ["BIM", "A &amp; B", "cost group DIN 276 2018-12"];
+    assert!(
+        result
+            .losses
+            .iter()
+            .map(|loss| loss.original.as_slice())
+            .eq(values.map(str::as_bytes))
+    );
+    assert!(
+        result
+            .losses
+            .iter()
+            .all(|loss| loss.path.ends_with("/Ctlg/CtlgType")
+                && loss.reason.contains("miscellaneous"))
+    );
+}
+
+fn check_modifier(result: &Conversion, context: &str) {
+    assert!(result.open.is_empty(), "{context}");
+    assert_eq!(result.losses.len(), 1, "{context}");
+    assert_eq!(
+        result.losses[0].path,
+        "/GAEB/Order/OrderInfo/PriceModification"
+    );
+    assert_eq!(
+        result.losses[0].original,
+        b"<PriceModification><Multiplicator/></PriceModification>"
+    );
+}
+
 fn report(result: &Conversion, mode: &str, context: &str) {
     match mode {
-        "preserve" | "required" | "labels" | "complements" => {
+        "preserve" | "required" | "labels" | "complements" | "agreement" | "description" => {
             assert!(result.losses.is_empty(), "{context}");
             if mode == "required" {
                 assert!(
@@ -140,24 +177,12 @@ fn report(result: &Conversion, mode: &str, context: &str) {
                 assert!(result.open.is_empty(), "{context}");
             }
         }
-        "catalogue" => {
-            assert!(result.open.is_empty(), "{context}");
-            let values = ["BIM", "A &amp; B", "cost group DIN 276 2018-12"];
-            assert!(
-                result
-                    .losses
-                    .iter()
-                    .map(|loss| loss.original.as_slice())
-                    .eq(values.map(str::as_bytes))
-            );
-            assert!(
-                result
-                    .losses
-                    .iter()
-                    .all(|loss| loss.path.ends_with("/Ctlg/CtlgType")
-                        && loss.reason.contains("miscellaneous"))
-            );
-        }
+        "modifier" => check_modifier(result, context),
+        "annotated" => assert!(
+            result.losses.is_empty() && !result.open.is_empty(),
+            "{context}"
+        ),
+        "catalogue" => check_catalogue(result, context),
         "forbidden" => assert!(!result.losses.is_empty(), "{context}"),
         "project" => {}
         original => {
@@ -193,9 +218,14 @@ fn check_labels(labels: &Regex, raw: &[u8], back: &Conversion, context: &str) {
 }
 
 fn complete_text(pattern: &regex::Regex, data: &[u8]) -> Vec<u8> {
-    let text = String::from_utf8_lossy(data);
-    if !text.contains("<TextComplement") {
-        return data.to_vec();
+    let mut text = String::from_utf8_lossy(data)
+        .replace("<MastAgrLbl><span>", "<MastAgrLbl>")
+        .replace("</span></MastAgrLbl>", "</MastAgrLbl>");
+    if text.contains("<OutlCompl>AllTxt</OutlCompl>") {
+        text = text.replace(
+            "<Description/>",
+            "<Description><CompleteText><DetailTxt/></CompleteText></Description>",
+        );
     }
     pattern
         .replace_all(&text, |m: &regex::Captures<'_>| {
@@ -251,8 +281,11 @@ fn retained(
     expected.extend_from_slice(&projected[target..]);
     if let Some(labels) = upgrade {
         let enrich = |data: &[u8]| {
+            let wrapped = String::from_utf8_lossy(data)
+                .replace("<MastAgrLbl>", "<MastAgrLbl><span>")
+                .replace("</MastAgrLbl>", "</span></MastAgrLbl>");
             labels
-                .replace_all(data, &br#"<$1 Type="Unknown"$2"#[..])
+                .replace_all(wrapped.as_bytes(), &br#"<$1 Type="Unknown"$2"#[..])
                 .into_owned()
         };
         expected = enrich(&expected);

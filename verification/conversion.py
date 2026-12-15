@@ -147,6 +147,9 @@ COMPLEMENT = re.compile(
 )
 
 
+DESCRIPTION = b"<Description><CompleteText><DetailTxt/></CompleteText></Description>"
+
+
 def complete_text(data):
     def fill(match):
         start, text, end = match.groups()
@@ -156,7 +159,19 @@ def complete_text(data):
             text += b"<ComplTail/>"
         return start + text + end
 
+    if b"<OutlCompl>AllTxt</OutlCompl>" in data:
+        data = data.replace(b"<Description/>", DESCRIPTION)
+    data = data.replace(b"<MastAgrLbl><span>", b"<MastAgrLbl>").replace(
+        b"</span></MastAgrLbl>", b"</MastAgrLbl>"
+    )
     return COMPLEMENT.sub(fill, data)
+
+
+def enrich(data):
+    data = data.replace(b"<MastAgrLbl>", b"<MastAgrLbl><span>").replace(
+        b"</MastAgrLbl>", b"</span></MastAgrLbl>"
+    )
+    return LABEL.sub(rb'<\1 Type="Unknown"\2', data)
 
 
 def complements(targets, stage):
@@ -183,6 +198,60 @@ def complements(targets, stage):
         current, schema, _ = targets[version, "83"]
         source = stage(schema, rebase(data, base, current), True)
         yield source, current, "83", base, invalid, "complements"
+
+
+EMPTY_MODIFIER = b"<PriceModification><Multiplicator/></PriceModification>"
+LABEL_TEXT = b"<![CDATA[ab]]><!--contract-->&amp;c"
+
+
+def legacy(targets, stage):
+    # 3.1 tgMastAgrInfo, tgDescription and Order tgPriceModification.
+    base, schema, path = targets["3.1", "83"]
+    award = (
+        b"<AwardInfo><MastAgrInfo><MastAgrLbl>"
+        + LABEL_TEXT
+        + b"</MastAgrLbl><MastAgrBeg>2021-01-01</MastAgrBeg>"
+        b"<MastAgrDur>1</MastAgrDur></MastAgrInfo></AwardInfo>"
+    )
+    raw = path.read_bytes().replace(b"</DP>", b"</DP>" + award)
+    source = stage(schema, raw, True)
+    for version in ("3.2", "3.3", "3.4"):
+        new, schema, _ = targets[version, "83"]
+        sample = rebase(raw, base, new)
+        fixed = sample.replace(LABEL_TEXT, b"<span>" + LABEL_TEXT + b"</span>")
+        stage(schema, fixed, True)
+        yield source, base, "83", new, stage(schema, sample, False), "agreement"
+
+    old, schema, path = targets["3.1", "81"]
+    raw = path.read_bytes().replace(
+        b"<BoQBody/>", b'<BoQBody><Remark ID="remark"><Description/></Remark></BoQBody>'
+    )
+    invalid = stage(schema, raw, False)
+    stage(schema, raw.replace(b"<Description/>", DESCRIPTION), True)
+    for version in ("3.2", "3.3", "3.4"):
+        new, schema, _ = targets[version, "81"]
+        source = stage(schema, rebase(raw, old, new), True)
+        yield source, new, "81", old, invalid, "description"
+
+    old, schema, path = targets["3.1", "93"]
+    annotated = (
+        b"<PriceModification><Name>Freight</Name>"
+        b'<Multiplicator xmlns:x="urn:test" x:id="a"><!--price--></Multiplicator>'
+        b"</PriceModification>"
+    )
+    for variant, mode in ((EMPTY_MODIFIER, "modifier"), (annotated, "annotated")):
+        data = path.read_bytes().replace(
+            b"</DP>",
+            b"</DP><OrderInfo><Inquiry>project-inquires</Inquiry>"
+            + variant
+            + b"</OrderInfo>",
+        )
+        source = stage(targets["3.1", "93"][1], data, True)
+        for version in ("3.2", "3.3", "3.4"):
+            new, schema, _ = targets[version, "93"]
+            sample = rebase(data, old, new)
+            stage(schema, sample.replace(variant, b""), True)
+            yield source, old, "93", new, stage(schema, sample, False), mode
 
 
 def candidates(rows, targets, stage):
@@ -213,6 +282,7 @@ def candidates(rows, targets, stage):
     yield from labels(targets, stage)
     yield from catalogues(targets, stage)
     yield from complements(targets, stage)
+    yield from legacy(targets, stage)
 
 
 def classify(result, valid_source):
@@ -365,8 +435,8 @@ def retained(raw, projected, result, context, upgrade):
         source[i:j] = substitute
         end = i
     if upgrade:
-        expected = LABEL.sub(rb'<\1 Type="Unknown"\2', expected)
-        source = LABEL.sub(rb'<\1 Type="Unknown"\2', source)
+        expected = enrich(expected)
+        source = enrich(source)
     if result.document.version == "3.1" and result.document.phase != "84":
         expected = complete_text(expected)
         source = complete_text(source)
@@ -375,8 +445,15 @@ def retained(raw, projected, result, context, upgrade):
 
 
 def check_report(result, mode, context):
-    if mode in {"preserve", "labels", "complements"}:
+    if mode in {"preserve", "labels", "complements", "agreement", "description"}:
         assert not result.losses and not result.open, context
+    elif mode == "modifier":
+        assert not result.open, context
+        assert [(loss.path, loss.original) for loss in result.losses] == [
+            ("/GAEB/Order/OrderInfo/PriceModification", EMPTY_MODIFIER)
+        ], context
+    elif mode == "annotated":
+        assert result.open and not result.losses, context
     elif mode == "required":
         assert not result.losses and any(
             "BoQ" in d.message and d.line and d.column for d in result.open
@@ -432,7 +509,9 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
             if "/LblUPComp" in loss.path
         ]
         assert actual == expected, context
-    if mode == "labels":
+    if mode in {"agreement", "annotated"}:
+        assert back.document.to_bytes() == raw and not back.losses, context
+    elif mode == "labels":
         assert len(back.losses) == 6 and not back.open, context
         assert back.document.to_bytes() == raw, context
     elif mode not in {"project", "forbidden"}:
@@ -460,6 +539,10 @@ def check(root):
             "labels",
             "catalogue",
             "complements",
+            "agreement",
+            "description",
+            "modifier",
+            "annotated",
         )
     )
     check_schemas(root)

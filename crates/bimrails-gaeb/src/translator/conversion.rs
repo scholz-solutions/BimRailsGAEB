@@ -92,7 +92,7 @@ impl Document {
             doc: self,
             target,
             edits: vec![],
-            insertions: vec![],
+            fragments: vec![],
             losses: vec![],
             open: vec![],
         };
@@ -100,8 +100,8 @@ impl Document {
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
         let mut edits = plan.edits;
-        edits.extend(plan.insertions.iter().map(|(at, value)| Edit {
-            range: *at..*at,
+        edits.extend(plan.fragments.iter().map(|(range, value)| Edit {
+            range: range.clone(),
             value,
         }));
         rewrite::namespaces(
@@ -125,7 +125,7 @@ struct Plan<'a> {
     doc: &'a Document,
     target: Edition,
     edits: Vec<Edit<'static>>,
-    insertions: Vec<(usize, String)>,
+    fragments: Vec<(Range<usize>, String)>,
     losses: Vec<Loss>,
     open: Vec<Diagnostic>,
 }
@@ -142,6 +142,8 @@ fn path(node: Node<'_, '_>) -> String {
         p
     })
 }
+
+mod legacy;
 
 impl Plan<'_> {
     fn omit(&mut self, path: String, range: Range<usize>) {
@@ -198,7 +200,7 @@ impl Plan<'_> {
                 .namespace()
                 .and_then(|ns| node.lookup_prefix(ns));
             let empty = prefix.map_or_else(|| format!("<{name}/>"), |p| format!("<{p}:{name}/>"));
-            self.insertions.push((at, empty));
+            self.fragments.push((at..at, empty));
         }
     }
 
@@ -208,7 +210,11 @@ impl Plan<'_> {
                 Some(attribute) => node.has_attribute(attribute),
                 None => name.split('|').any(|n| retained.contains(&n)),
             };
-            if found {
+            if found
+                || (name == "CompleteText|OutlineText"
+                    && !from.required().any(|n| n == name)
+                    && self.empty_description(node))
+            {
                 continue;
             }
             if self.target.profile.version == "3.1"
@@ -307,6 +313,12 @@ impl Plan<'_> {
         let mut pending = vec![(root, source.root, self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
             self.attributes(node, from, to);
+            if node.tag_name().name() == "MastAgrLbl"
+                && (source.profile.version == "3.1") != (self.target.profile.version == "3.1")
+            {
+                self.agreement_label(node, source.profile.version);
+                continue;
+            }
             let mut retained = Vec::new();
             for child in node.children().filter(Node::is_element) {
                 if child.tag_name().namespace() != Some(namespace) {
@@ -326,8 +338,25 @@ impl Plan<'_> {
                     retained.push(name);
                     continue;
                 };
-                if let Some(new) = self.keep(node, child, old, to) {
+                if name == "PriceModification"
+                    && source.profile.version == "3.1"
+                    && self.target.profile.version != "3.1"
+                    && legacy::empty_modifier(child)
+                {
+                    self.omit(path(child), child.range());
+                } else if let Some(new) = self.keep(node, child, old, to) {
                     pending.push((child, old, new));
+                    retained.push(name);
+                } else if name == "Multiplicator"
+                    && node.tag_name().name() == "PriceModification"
+                    && to.child(name).is_some()
+                {
+                    // Keep annotations and unknown data when the factor itself is unavailable.
+                    self.open.push(self.doc.at(
+                        child.range().start,
+                        "gaeb.required",
+                        format!("missing decimal value at {}", path(child)),
+                    ));
                     retained.push(name);
                 } else if name == "CtlgType"
                     && node.tag_name().name() == "Ctlg"
