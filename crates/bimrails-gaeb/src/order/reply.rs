@@ -36,13 +36,8 @@ pub(crate) struct Reply<'a> {
     pub data: &'a OrderReply,
 }
 
-// XSD 1.0 §4.3.11–12. Leading integer zeros and trailing fractional zeros
-// do not consume the GAEB tgDecimal_10_2 digit budget.
 pub(super) fn valid_decimal(amount: &Decimal, digits: usize) -> bool {
-    let s = amount.lexical().trim().trim_start_matches(['-', '+']);
-    let (integer, fraction) = s.split_once('.').unwrap_or((s, ""));
-    let places = fraction.trim_end_matches('0').len();
-    places <= 2 && integer.trim_start_matches('0').len() + places <= digits
+    amount.fits(digits, 2)
 }
 
 impl Reply<'_> {

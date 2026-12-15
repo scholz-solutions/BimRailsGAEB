@@ -5,6 +5,8 @@ mod award_pairs;
 mod awards;
 #[path = "corpus/bids.rs"]
 mod bids;
+#[path = "corpus/billing.rs"]
+mod billing;
 #[path = "corpus/bvbs_ava.rs"]
 mod bvbs_ava;
 #[path = "corpus/bvbs_import.rs"]
@@ -164,6 +166,7 @@ operations!(
     award_pairs,
     awards,
     bids,
+    billing,
     bvbs_ava,
     bvbs_import,
     bvbs_offer,

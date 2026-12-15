@@ -1,5 +1,12 @@
-use crate::{PositionNumber, rules::invoice::Observation};
-use std::collections::{HashMap, HashSet};
+use crate::{
+    Decimal, PositionNumber,
+    award::{
+        Award, Issue, Position,
+        contract::{Prices, price},
+    },
+    rules::invoice::Observation,
+};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Debug)]
 pub(crate) struct Statement {
@@ -60,4 +67,83 @@ impl Statement {
         }
         findings
     }
+}
+
+const SOURCE: &str = "GAEB 3.2 §§8.4.8–10, 3.3/3.4 §§8.1.3.7–9, 8.2.2.7–9 and X89/B tgItem/BillQty";
+
+fn excluded(line: &Position) -> bool {
+    let facts = &line.item.facts;
+    let status = &facts.content;
+    line.unit_only
+        || facts.status.cancelled
+        || supplement(status.change_number).is_some()
+            && status.change_status.as_deref() != Some("Approved")
+}
+
+pub(crate) struct Billing {
+    pub prices: Prices,
+    pub open: Vec<Issue>,
+}
+
+pub(crate) fn prepare(
+    bill: &mut Award,
+    quantities: &BTreeMap<String, Decimal>,
+) -> Result<Billing, Issue> {
+    let mut ids = HashSet::new();
+    let mut open = Vec::new();
+    let mut supplied = 0;
+    for line in &mut bill.positions {
+        let at = line.item.offset;
+        let id = line
+            .item
+            .id
+            .as_ref()
+            .filter(|id| ids.insert((*id).clone()))
+            .ok_or_else(|| {
+                Issue::new(
+                    at,
+                    "phase.input",
+                    "missing or duplicate contract ID",
+                    SOURCE,
+                )
+            })?;
+        if excluded(line) {
+            bill.omitted.insert(id.clone());
+            continue;
+        }
+        if line.markup.is_some() {
+            continue;
+        }
+        let qty = quantities.get(id);
+        if let Some(q) = qty {
+            if !q.fits(11, 3) {
+                return Err(Issue::new(at, "phase.quantity", "invalid BillQty", SOURCE));
+            }
+            supplied += 1;
+        } else {
+            open.push(Issue::new(at, "phase.quantity", "missing BillQty", SOURCE));
+        }
+        let facts = &mut line.item.facts;
+        facts.quantity = qty.cloned();
+        // An implicit contract quantity of one is not an invoice quantity.
+        facts.lump_sum.declared = false;
+    }
+    if supplied != quantities.len() {
+        return Err(Issue::new(
+            bill.offset,
+            "phase.input",
+            "quantity for unknown or excluded position",
+            SOURCE,
+        ));
+    }
+    bill.positions.retain(|p| {
+        p.item
+            .id
+            .as_ref()
+            .is_some_and(|id| !bill.omitted.contains(id))
+    });
+    Ok(Billing {
+        prices: price(bill, bill),
+        open,
+    })
 }

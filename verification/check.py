@@ -13,6 +13,7 @@ import allocations
 import award_pairs
 import awards
 import bids
+import billing
 import bimrails_gaeb as gaeb
 import bvbs_ava
 import bvbs_import
@@ -76,6 +77,7 @@ OPERATIONS = {
         time_bid,
         preparation,
         estimates,
+        billing,
         bvbs_ava,
         bvbs_import,
         bvbs_offer,
@@ -384,6 +386,7 @@ def run(root):
     purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
     invoices.run(root, verdicts)
+    billing.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
     bvbs_ava.run(root, rows, verdicts)
     bvbs_import.run(root, rows, verdicts)

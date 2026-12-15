@@ -318,6 +318,36 @@ impl Document {
         conversion::derive(py, result)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keyword-only Python invoice inputs"
+    )]
+    #[pyo3(signature = (phase, date, program, *, quantities=None, details=None))]
+    fn prepare_invoice(
+        &self,
+        py: Python<'_>,
+        phase: &str,
+        date: &str,
+        program: &str,
+        quantities: Option<&Bound<'_, PyDict>>,
+        details: Option<&Document>,
+    ) -> PyResult<conversion::Derivation> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let values = pricing::amounts(&decimal, quantities)?;
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| {
+                self.0
+                    .prepare_invoice(phase, &issue, &values, details.map(|d| &d.0))
+            })
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
     fn convert(&self, py: Python<'_>, version: &str) -> PyResult<conversion::Conversion> {
         conversion::wrap(py, py.detach(|| self.0.convert(version)))
     }

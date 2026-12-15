@@ -128,7 +128,7 @@ const COMPLEMENTS: &str = "GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.
 const QUANTITY: &str = "GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84";
 
 impl Issue {
-    fn new(offset: usize, code: &'static str, detail: &str, source: &str) -> Self {
+    pub(crate) fn new(offset: usize, code: &'static str, detail: &str, source: &str) -> Self {
         Self {
             offset,
             code,

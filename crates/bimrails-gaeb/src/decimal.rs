@@ -32,6 +32,14 @@ impl Decimal {
         })
     }
 
+    // XSD 1.0 §4.3.11–12. Insignificant zeroes are outside the digit budget.
+    pub(crate) fn fits(&self, digits: usize, scale: usize) -> bool {
+        let token = self.lexical.trim().trim_start_matches(['+', '-']);
+        let (integer, fraction) = token.split_once('.').unwrap_or((token, ""));
+        let places = fraction.trim_end_matches('0').len();
+        places <= scale && integer.trim_start_matches('0').len() + places <= digits
+    }
+
     /// The original XML character data.
     #[must_use]
     pub fn lexical(&self) -> &str {

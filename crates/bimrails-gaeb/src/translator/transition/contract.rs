@@ -51,7 +51,7 @@ impl<'a> Writer<'a> {
         self.generated(node, key, xml);
     }
 
-    fn copy(&mut self, node: Element<'a>, source: Element<'a>, key: &'static str) {
+    pub(super) fn copy(&mut self, node: Element<'a>, source: Element<'a>, key: &'static str) {
         let ns = source.tag_name().namespace().unwrap_or_default();
         let copies: Vec<_> = source
             .children()

@@ -24,6 +24,7 @@ pub(crate) enum Strategy {
     ContractBid,
     Contract,
     Confirmation,
+    Invoice,
     Purchase,
 }
 
@@ -33,6 +34,7 @@ impl Strategy {
             Self::Supplier(_)
             | Self::Estimate
             | Self::Contract
+            | Self::Invoice
             | Self::Confirmation
             | Self::TimeBid
             | Self::Purchase => true,
@@ -151,6 +153,17 @@ const TRANSITIONS: &[Transition] = &[
         sources: &["86"],
         target: "87",
         strategy: Strategy::Confirmation,
+    },
+    // GAEB 3.2 §8.4, 3.3/3.4 §§8.1.3 and 8.2.2.
+    Transition {
+        sources: &["86"],
+        target: "89",
+        strategy: Strategy::Invoice,
+    },
+    Transition {
+        sources: &["86"],
+        target: "89B",
+        strategy: Strategy::Invoice,
     },
     // GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
     Transition {

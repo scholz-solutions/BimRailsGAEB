@@ -1,4 +1,5 @@
 mod bid;
+mod billing;
 mod contract;
 mod estimate;
 mod supplier;
@@ -56,6 +57,7 @@ pub(super) fn calendar(value: &str) -> bool {
 
 #[derive(Default, Clone, Copy)]
 struct Inputs<'a> {
+    billing: billing::Inputs<'a>,
     bid: Option<&'a BidData>,
     time_bid: Option<&'a crate::TimeBid>,
     order: Option<&'a OrderReply>,
@@ -199,6 +201,27 @@ impl Document {
         })
     }
 
+    fn writer<'a>(
+        &'a self,
+        data: &'a IssueData<'a>,
+        target: Edition,
+        route: &'static Transition,
+    ) -> Writer<'a> {
+        Writer {
+            source: self,
+            target,
+            route,
+            bid: None,
+            time_bid: None,
+            order: None,
+            skipped: std::collections::HashSet::new(),
+            changes: contract::Changes::new(),
+            data,
+            open: Vec::new(),
+            xml: String::with_capacity(self.as_bytes().len()),
+        }
+    }
+
     fn project(
         &self,
         route: &'static Transition,
@@ -213,22 +236,17 @@ impl Document {
             .map(|(selected, _)| parse(selected.as_bytes()))
             .transpose()?;
         let empty_time_bid = crate::TimeBid::default();
-        let mut writer = Writer {
-            source: self,
-            target,
-            route,
-            bid: None,
-            time_bid: None,
-            order: None,
-            changes: contract::Changes::new(),
-            data,
-            open: Vec::new(),
-            xml: String::with_capacity(self.as_bytes().len()),
-        };
+        let details = input.billing.template(target)?;
+        let mut writer = self.writer(data, target, route);
         let empty_bid = BidData::default();
         let empty_order = OrderReply::default();
         let empty_purchase = Purchase::default();
         match route.strategy {
+            Strategy::Invoice => writer.invoice(
+                root,
+                input.billing,
+                details.as_ref().map(roxmltree::Document::root_element),
+            )?,
             Strategy::TimeBid => {
                 writer.time_offer(root, input.time_bid.unwrap_or(&empty_time_bid))?;
             }
@@ -285,6 +303,7 @@ struct Writer<'a> {
     bid: Option<bid::Response<'a>>,
     time_bid: Option<&'a crate::TimeBid>,
     order: Option<supplier::Preparation<'a>>,
+    skipped: std::collections::HashSet<Node<'a, 'a>>,
     changes: contract::Changes<'a>,
     open: Vec<Diagnostic>,
     xml: String,
@@ -527,6 +546,18 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let name = node.tag_name().name();
+        if matches!(self.route.strategy, Strategy::Invoice) {
+            if self.skipped.contains(&node) {
+                return Ok(());
+            }
+            if name == "Award" {
+                self.xml.push_str("<Invoice>");
+                self.field("DP", self.route.target);
+                stack.push(Step::End("Invoice"));
+                self.contents(node, shape, stack);
+                return Ok(());
+            }
+        }
         if name == "OrderItem"
             && self
                 .order

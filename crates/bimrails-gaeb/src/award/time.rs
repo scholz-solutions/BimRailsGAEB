@@ -56,10 +56,7 @@ impl Kind {
     // X84Z tgBidUpDownPct and Markup use tgDecimal_9_6, HourItem/UP tgDecimal_13_3.
     fn valid(self, value: &Decimal) -> bool {
         let (digits, scale) = if self == Self::Hour { (13, 3) } else { (9, 6) };
-        let token = value.lexical().trim().trim_start_matches(['+', '-']);
-        let (integer, fraction) = token.split_once('.').unwrap_or((token, ""));
-        let places = fraction.trim_end_matches('0').len();
-        places <= scale && integer.trim_start_matches('0').len() + places <= digits
+        value.fits(digits, scale)
     }
 }
 
