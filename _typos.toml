@@ -14,3 +14,7 @@ ALNSerNo = "ALNSerNo"
 COfromCO = "COfromCO"
 COfromOffer = "COfromOffer"
 CreateCOfromOffer = "CreateCOfromOffer"
+
+[type.bvbs-print]
+extend-glob = ["measurement_print.py"]
+extend-words = { Adresse = "Adresse", Faktor = "Faktor" }
