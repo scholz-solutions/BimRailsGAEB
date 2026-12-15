@@ -15,7 +15,7 @@ import bimrails_gaeb as gaeb
 import branches
 import reach
 import xmlschema
-from foreign import foreign
+from foreign import edition, foreign, select
 from generate import Builder, collect, plans, values
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -62,6 +62,69 @@ def check(oracle, path, raw, expected=None):
     return doc, fields is not None
 
 
+def translated(oracle, source, result, xsd, expected):
+    located(result.open)
+    for loss in result.losses:
+        assert loss.original and loss.reason and loss.path
+        assert source[loss.offset : loss.offset + len(loss.original)] == loss.original
+    raw = result.document.to_bytes()
+    doc, valid = check(oracle, xsd, raw, expected)
+    assert valid or result.open, (xsd, schema(xsd).validate(doc)[0].message)
+    return doc
+
+
+def content(raw, losses=()):
+    kept = bytearray(raw)
+    for loss in reversed(losses):
+        del kept[loss.offset : loss.offset + len(loss.original)]
+    root = ET.fromstring(bytes(kept))
+    ns = f"{{{ET.QName(root).namespace}}}"
+    fields = Counter()
+    for node in root.iter("*"):
+        path = tuple(n.tag.removeprefix(ns) for n in (node, *node.iterancestors()))[
+            ::-1
+        ]
+        fields[path] += 1
+        fields.update((path, key, value) for key, value in node.items())
+        texts = (node.text, *(child.tail for child in node))
+        fields.update((path, text) for text in texts if text and text.strip())
+    return fields
+
+
+def round_trip(oracle, xsd, doc, tree, version):
+    original = doc.to_bytes()
+    phase = doc.phase
+    files = xsd.parent.parent
+    target = select(files, version, phase)
+    try:
+        forward = doc.convert(version)
+    except ValueError as exc:
+        assert target is None and str(exc), exc
+        assert doc.to_bytes() == original
+        return
+    assert target
+    other = translated(
+        oracle, original, forward, target[0], (version, phase, target[4])
+    )
+    release = edition(xsd)
+    source = select(files, doc.version, phase, release)
+    assert source
+    back = other.convert_release(doc.version, release)
+    expected = doc.version, phase, doc.family
+    restored = translated(oracle, other.to_bytes(), back, source[0], expected)
+    if forward.losses or back.losses:
+        missing = content(original, forward.losses) - content(restored.to_bytes())
+        if missing:
+            # Return losses refer to offsets in the intermediate document.
+            raw = other.to_bytes()
+            reported = content(raw) - content(raw, back.losses)
+            assert missing <= reported, (xsd, version, missing - reported)
+    else:
+        root = ET.fromstring(restored.to_bytes())
+        assert ET.canonicalize(tree) == ET.canonicalize(root.getroottree())
+    assert doc.to_bytes() == original
+
+
 def render(row, entry, sample, pick):
     plan, overrides = sample
     builder = Builder(row, pick)
@@ -83,7 +146,11 @@ def explore(oracle, row, entry, samples, attempts):
             return data.draw(st.sampled_from(xs)) if len(xs) > 1 else xs[0]
 
         tree = render(row, entry, data.draw(st.sampled_from(samples)), pick)
-        check(oracle, x, ET.tostring(tree), (v, h, family))
+        doc, valid = check(oracle, x, ET.tostring(tree), (v, h, family))
+        if valid:
+            round_trip(
+                oracle, x, doc, tree, data.draw(st.sampled_from(sorted(versions)))
+            )
         for path, options in (("GAEBInfo/Version", versions), (f"{family}/DP", phases)):
             field = tree.find(path, namespaces={None: ns})
             original = field.text
@@ -152,8 +219,7 @@ def amounts(oracle, xsd, tree):
     return len(expected)
 
 
-def run(oracle, root, attempts, match):
-    files = root / "files"
+def originals(oracle, files, match):
     inputs = list(foreign(files))
     assert inputs
     collect(r[-1] for r in inputs)
@@ -166,8 +232,15 @@ def run(oracle, root, attempts, match):
         parser = ET.XMLParser(no_network=True, resolve_entities=False)
         saved = ET.fromstring(doc.to_bytes(), parser)
         assert ET.canonicalize(tree) == ET.canonicalize(saved.getroottree())
+        for version in sorted({r[1] for r in entries(files)} - {v}):
+            round_trip(oracle, x, doc, tree, version)
         prices += amounts(oracle, x, tree)
     print(f"{prices} item totals from source files")
+
+
+def run(oracle, root, attempts, match):
+    files = root / "files"
+    originals(oracle, files, match)
     folder = root / "types"
     folder.mkdir(exist_ok=True)
     visited = 0

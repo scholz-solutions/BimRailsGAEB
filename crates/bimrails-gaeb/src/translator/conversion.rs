@@ -233,6 +233,14 @@ impl Plan<'_> {
         self.omit(format!("{}/{name}", path(node)), range);
     }
 
+    fn length(&mut self, at: usize, field: &str, limit: usize) {
+        self.open.push(self.doc.at(
+            at,
+            "gaeb.length",
+            format!("{field} exceeds maxLength of {limit} characters"),
+        ));
+    }
+
     fn attributes(&mut self, node: Node<'_, '_>, from: Shape, to: Shape) {
         for attr in node.attributes() {
             let name = match attr.namespace() {
@@ -243,10 +251,15 @@ impl Plan<'_> {
             let Some(old) = from.child(&name) else {
                 continue;
             };
-            if to
-                .child(&name)
-                .is_none_or(|new| new.incompatible(old, || Some(attr.value().to_owned())))
+            if let Some(new) = to.child(&name)
+                && !new.incompatible(old, || Some(attr.value().to_owned()))
             {
+                if let Some(limit) = new.max_length()
+                    && attr.value().chars().count() > limit
+                {
+                    self.length(attr.range().start, &format!("{}/{name}", path(node)), limit);
+                }
+            } else {
                 self.remove_attribute(node, &name, attr.range());
             }
         }
@@ -310,19 +323,6 @@ impl Plan<'_> {
                     format!("missing {}/{name}", path(node)),
                 ));
             }
-        }
-        // GAEB 3.1 tgSubDescr: choice. From 3.2 tgSubDescr requires
-        // QtySpec before QtyTBD. Keep the decision visible to the caller.
-        if node.tag_name().name() == "SubDescr"
-            && !self.target.legacy()
-            && retained.contains(&"QtyTBD")
-            && !retained.contains(&"QtySpec")
-        {
-            self.open.push(self.doc.at(
-                node.range().start,
-                "gaeb.required",
-                format!("missing {}/QtySpec before QtyTBD", path(node)),
-            ));
         }
     }
 
@@ -416,6 +416,11 @@ impl Plan<'_> {
         while let Some((node, from, to)) = pending.pop() {
             let (from, to) = self.specialize(node, from, to);
             self.attributes(node, from, to);
+            if let Some(limit) = to.max_length()
+                && scalar(node).is_some_and(|s| s.chars().count() > limit)
+            {
+                self.length(node.range().start, &path(node), limit);
+            }
             if node.tag_name().name() == "Cur" && to.child("^tgISOCur").is_some() {
                 self.order_currency(node);
             }
@@ -481,7 +486,7 @@ impl Plan<'_> {
                     self.omit(path(child), child.range());
                 }
             }
-            self.complete_fields(node, from, to, &mut retained);
+            self.free_quantity(node, &mut retained);
             self.required(node, from, to, &retained);
         }
         Ok(())

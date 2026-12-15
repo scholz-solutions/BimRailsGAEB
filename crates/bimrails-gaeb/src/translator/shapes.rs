@@ -86,6 +86,8 @@ struct Member {
 struct Definition {
     members: Vec<Member>,
     choices: Vec<&'static str>,
+    sequences: Vec<(&'static str, &'static str)>,
+    max_length: Option<usize>,
     enumeration: Option<&'static str>,
     pattern: Option<Regex>,
     decimal: bool,
@@ -100,6 +102,10 @@ impl Definition {
             };
             if let Some(alternatives) = name.strip_prefix('?') {
                 def.choices.push(alternatives.trim_end_matches('!'));
+            } else if let Some(sequence) = name.strip_prefix("#if:") {
+                def.sequences.extend(sequence.split_once(':'));
+            } else if let Some(length) = name.strip_prefix("#max:") {
+                def.max_length = length.parse().ok();
             } else if let Some(values) = name.strip_prefix("#enum:") {
                 def.enumeration = Some(values);
             } else if let Some(pattern) = name.strip_prefix("#pattern:") {
@@ -135,6 +141,10 @@ static SHAPES: LazyLock<Vec<Definition>> = LazyLock::new(|| {
 });
 
 impl Shape {
+    pub fn max_length(self) -> Option<usize> {
+        SHAPES.get(self.0)?.max_length
+    }
+
     pub fn child(self, name: &str) -> Option<Shape> {
         SHAPES
             .get(self.0)?
@@ -168,7 +178,14 @@ impl Shape {
         node: super::Node<'_, '_>,
         retained: &[&str],
     ) -> impl Iterator<Item = &'static str> {
+        let conditional = SHAPES
+            .get(self.0)
+            .into_iter()
+            .flat_map(|def| &def.sequences)
+            .filter(move |(names, _)| names.split('|').any(|n| retained.contains(&n)))
+            .flat_map(|(_, fields)| fields.split('|'));
         self.required()
+            .chain(conditional)
             .filter(move |key| match key.strip_prefix('@') {
                 Some(attribute) => !node.has_attribute(attribute),
                 None => !key.split('|').any(|name| retained.contains(&name)),

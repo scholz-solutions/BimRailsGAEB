@@ -20,8 +20,26 @@ def children(group, required=True):
             yield part, mandatory and part.min_occurs > 0
 
 
+def optional_sequence(group, namespace):
+    # In tgItem, for example, UseDur implies HoldOutType despite minOccurs=0
+    # on the enclosing sequence.
+    if group.model != "sequence" or len(group) < 2:
+        return
+    if all(
+        isinstance(e, xmlschema.validators.XsdElement)
+        and e.target_namespace == namespace
+        and e.max_occurs != 0
+        for e in group
+    ):
+        required = [e.local_name for e in group if e.min_occurs]
+        if required:
+            names = "|".join(e.local_name for e in group)
+            yield f"#if:{names}:{'|'.join(required)}", False, None
+
+
 def choices(group, namespace):
     if group.min_occurs == 0:
+        yield from optional_sequence(group, namespace)
         return
     if group.model == "choice":
         if not group.is_emptiable():
@@ -43,8 +61,11 @@ def constraints(t):
         if not t.has_simple_content():
             return
         t = t.content
-    if getattr(getattr(t, "primitive_type", None), "local_name", None) == "decimal":
+    primitive = getattr(getattr(t, "primitive_type", None), "local_name", None)
+    if primitive == "decimal":
         yield "#decimal", False, None
+    if primitive == "string" and t.max_length is not None:
+        yield f"#max:{t.max_length}", False, None
     if getattr(t, "enumeration", None) and all(
         isinstance(s, str) for s in t.enumeration
     ):

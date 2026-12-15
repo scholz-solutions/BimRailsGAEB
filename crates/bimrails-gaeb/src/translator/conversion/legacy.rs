@@ -137,80 +137,22 @@ impl Plan<'_> {
         Some((alias, target))
     }
 
-    // tgAddress, tgSupplierInfo, tgBank. Only fill newly required fields
-    // whose normalized strings allow empty content.
-    pub(super) fn complete_fields(
-        &mut self,
-        node: Node<'_, '_>,
-        from: Shape,
-        to: Shape,
-        kept: &mut Vec<&str>,
-    ) {
-        let newly_required =
-            |key| to.required().any(|n| n == key) && !from.required().any(|n| n == key);
-        match node.tag_name().name() {
-            // Order tgPrjInfo/NamePrj is tgNormalizedString8 in 3.1, 60 from 3.2.
-            "NamePrj"
-                if self.target.profile.family == "Order"
-                    && to.child("^tgNormalizedString8").is_some()
-                    && scalar(node).is_some_and(|s| s.chars().count() > 8) =>
-            {
-                self.open.push(self.doc.at(
-                    node.range().start,
-                    "gaeb.length",
-                    format!("{} exceeds the GAEB 3.1 limit of 8 characters", path(node)),
-                ));
-            }
-            "Address" if newly_required("Street") && newly_required("City") => {
-                let Some(code) = child(node, "PCode") else {
-                    return;
-                };
-                for (name, at) in [("Street", code.range().start), ("City", code.range().end)] {
-                    if !kept.contains(&name) {
-                        self.fragments
-                            .push((at..at, format!("<{}{name}/>", prefix(node))));
-                        kept.push(name);
-                    }
-                }
-            }
-            // tgSupplierInfo and tgBank require a pair of normalized strings.
-            "SupplierInfo" | "Bank" => {
-                let (anchor, first, second) = if node.tag_name().name() == "Bank" {
-                    ("LblBank", "BRNo", "AcctNo")
-                } else {
-                    ("Address", "TaxNo", "RegNo")
-                };
-                if [first, second]
-                    .iter()
-                    .all(|n| newly_required(n) && !kept.contains(n))
-                    && let Some(field) = child(node, anchor)
-                {
-                    let at = field.range().end;
-                    let p = prefix(node);
-                    self.fragments
-                        .push((at..at, format!("<{p}{first}/><{p}{second}/>")));
-                    kept.extend([first, second]);
-                }
-            }
-            // 3.1 tgSubDescr chooses QtySpec or QtyTBD. In 3.2+ the
-            // bidder must supply the free quantity (QtySpec = Yes).
-            "SubDescr"
-                if self.source.legacy()
-                    && !self.target.legacy()
-                    && kept.contains(&"QtyTBD")
-                    && !kept.contains(&"QtySpec") =>
-            {
-                if let Some(qty) =
-                    child(node, "QtyTBD").filter(|&n| scalar(n).as_deref() == Some("Yes"))
-                {
-                    let at = qty.range().start;
-                    let p = prefix(node);
-                    self.fragments
-                        .push((at..at, format!("<{p}QtySpec>Yes</{p}QtySpec>")));
-                    kept.push("QtySpec");
-                }
-            }
-            _ => {}
+    // 3.1 tgSubDescr chooses QtySpec or QtyTBD. From 3.2 the
+    // bidder must supply the free quantity (QtySpec = Yes).
+    pub(super) fn free_quantity(&mut self, node: Node<'_, '_>, kept: &mut Vec<&str>) {
+        if self.source.legacy()
+            && !self.target.legacy()
+            && node.tag_name().name() == "SubDescr"
+            && kept.contains(&"QtyTBD")
+            && !kept.contains(&"QtySpec")
+            && let Some(qty) = child(node, "QtyTBD")
+            && scalar(qty).as_deref() == Some("Yes")
+        {
+            let at = qty.range().start;
+            let p = prefix(node);
+            self.fragments
+                .push((at..at, format!("<{p}QtySpec>Yes</{p}QtySpec>")));
+            kept.push("QtySpec");
         }
     }
 
