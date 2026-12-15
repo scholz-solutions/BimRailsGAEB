@@ -1,0 +1,3 @@
+Ubuntu 26.04.1 x86_64, CPython 3.14.11, core 7c2999e
+operation_mutants.py --only 128–133. Both controls passed.
+Both APIs detected all six bidder text mutations. No survivors.

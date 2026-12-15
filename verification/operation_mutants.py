@@ -352,6 +352,12 @@ MUTATIONS = [
         "computed.remove(&row.range().start)",
         "None",
     ),
+    ("remark_answers", "award/complements", "self.id != reply.id", "false"),
+    ("remark_answers", "award/complements", "!expected.remove(&label(key))", "false"),
+    ("remark_answers", "award/complements", "expected.contains(&label(key))", "false"),
+    ("remark_answers", "award/complements", "!part.optional", "true"),
+    ("remark_answers", "translator/transition/bid", 'node.attribute("ID")', "None"),
+    ("remark_answers", "award/complements", "x84 && *id != owner", "false"),
 ]
 
 
