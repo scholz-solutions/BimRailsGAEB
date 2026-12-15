@@ -1,4 +1,4 @@
-"""GAEB 3.2–3.4 §§5.2–5.3, X86ZR and X86ZE, Beispiel 01 of 2014-03-24."""
+"""GAEB 3.2–3.4 §§5.1–5.3, X86, X86ZR and X86ZE, Beispiel 01 of 2014-03-24."""
 
 from collections import Counter
 from copy import deepcopy
@@ -178,15 +178,25 @@ def call_off(agreement, mode, lines):
         DATE,
         PROGRAM,
         **ORDER,
+        award_number="BVBS-4711" if mode == "assigned" else None,
         sites=[gaeb.Bidder(*ADDRESS)],
         lines=[line(n) for n in lines],
     )
-    missing = ("quantity", "material", "reference") if mode == "partial" else ()
+    missing = {
+        "partial": ("quantity", "material", "reference"),
+        "no-award": ("required",),
+    }.get(mode, ())
     raw = result(issued, missing)
     header(raw, ORDER)
     tree = xml(raw)
     base = xml(agreement.to_bytes())
-    for key in ("AwardNo", "BoQInfo/{*}Name", "BoQInfo/{*}LblBoQ"):
+    number = (
+        "BVBS-4711"
+        if mode == "assigned"
+        else base.findtext("{*}Award/{*}OWN/{*}AwardNo")
+    )
+    assert tree.findtext("{*}Award/{*}OWN/{*}AwardNo") == number
+    for key in ("BoQInfo/{*}Name", "BoQInfo/{*}LblBoQ"):
         assert tree.findtext(".//{*}" + key) == base.findtext(".//{*}" + key)
     assert tree.find(".//{*}BoQ").get("ID") == base.find(".//{*}BoQ").get("ID")
     assert tuple(c.text for c in tree.find(".//{*}CnstSite/{*}Address")) == ADDRESS
@@ -400,6 +410,98 @@ def calls(root, target, agreement):
         )
 
 
+# §5.1: turn the BVBS 58/77 bill into a unit-price framework. The X86ZE
+# restriction projects §5.3 services to Qty and the original OZ in WICNo.
+def unit_sources(root, version):
+    folder = "77" if version == "3.2" else "58"
+    raw = next((root / "files" / folder).glob("*.x86")).read_bytes()
+    if version == "3.4":
+        raw = (
+            raw.replace(b"/DA86/3.3", b"/DA86/3.4")
+            .replace(b"<Version>3.3", b"<Version>3.4")
+            .replace(b"2021-05", b"2026-09")
+        )
+    yield "ordinary", raw
+    tree = xml(raw)
+    ns = f"{{{ET.QName(tree).namespace}}}"
+    framework = ET.SubElement(tree.find("{*}Award/{*}AwardInfo"), ns + "MastAgrInfo")
+    ET.SubElement(framework, ns + "MastAgrBeg").text = "2013-09-01"
+    cancelled = tree.find('.//{*}Item[@ID="ID057DB168"]')
+    cancelled.insert(0, ET.Element(ns + "NotAppl"))
+    cancelled[0].text = "Yes"
+    yield "unit-source", ET.tostring(tree, encoding="utf-8")
+    number = tree.find("{*}Award/{*}OWN/{*}AwardNo")
+    number.getparent().remove(number)
+    yield "unassigned-source", ET.tostring(tree, encoding="utf-8")
+
+
+def unit_orders(root, corpus):
+    targets = {v: xsd for xsd, _, v, phase, *_ in corpus if phase == "86ZE"}
+    lines = [
+        ("ID057DB540", "", "0.000", "", "", "001.002.0030", "Item"),
+        ("ID057DB020", "", "12.501", "", "", "001.002.0010", "Item"),
+        ("ID057DB020", "more", "45.125", "", "", "001.002.0010", "Item"),
+    ]
+    table = root / "time-contract/unit.tsv"
+    with table.open("w", encoding="utf-8") as stream:
+        for record in lines:
+            print(*record, sep="\t", file=stream)
+    for xsd, _, version, phase, _, kind, _ in corpus:
+        if phase != "86" or kind != "valid" or version == "3.1":
+            continue
+        for label, raw in unit_sources(root, version):
+            source = root / f"time-contract/{version}-{label}.X86"
+            source.write_bytes(raw)
+            yield xsd, source, "-", label, raw, "-", "-", True
+            if label != "ordinary":
+                yield from individual_orders(
+                    targets[version], source, table, lines, label
+                )
+
+
+def individual_orders(target, source, table, lines, label):
+    doc = gaeb.Document(source.read_bytes())
+    if label == "unassigned-source":
+        for mode in ("no-award", "assigned"):
+            raw = call_off(doc, mode, lines)
+            yield target, source, table, mode, raw, "-", "-", mode == "assigned"
+        return
+    yield target, source, "-", "empty", call_off(doc, "empty", []), "-", "-", False
+    raw = call_off(doc, "unit", lines)
+    assert xml(raw).findtext("{*}GAEBInfo/{*}VersDate") == target.stem.split("_")[-1]
+    yield target, source, table, "unit", raw, "-", "-", True
+    for code, path, operation, value in COMMON + (
+        CALL_OFF[0],
+        CALL_OFF[4],
+        CALL_OFF[5],
+    ):
+        data, point = mutate(raw, path, operation, value)
+        yield (
+            target,
+            source,
+            "-",
+            "wrong",
+            data,
+            "time." + code,
+            point,
+            operation != "precision",
+        )
+
+
+def unit_rejections(doc):
+    for changes, code in (
+        ({"award_number": "other"}, "phase.award"),
+        ({"lines": [gaeb.CallOffLine("ID057DA870")]}, "phase.reference"),
+        ({"lines": [gaeb.CallOffLine("ID057DB168")]}, "phase.id"),
+    ):
+        try:
+            doc.prepare_call_off(DATE, PROGRAM, **changes)
+        except ValueError as exc:
+            assert code in str(exc)
+        else:
+            raise AssertionError(code)
+
+
 def drafts(corpus):
     for xsd, path, _, phase, _, kind, valid in corpus:
         if valid and phase == "86ZR" and kind != "foreign":
@@ -414,7 +516,7 @@ def run(root, corpus, verdicts):
     tests = []
     with (out / "cases.tsv").open("w", encoding="utf-8") as cases:
         for i, (xsd, source, bid, kind, raw, code, point, valid) in enumerate(
-            chain(invitations(root), drafts(corpus))
+            chain(invitations(root), drafts(corpus), unit_orders(root, corpus))
         ):
             phase = xsd.stem.split("_")[3]
             path = out / f"{i}-{kind}.X{phase}"
@@ -432,18 +534,34 @@ def run(root, corpus, verdicts):
         assert (answer == "valid") == case[-1], (case, answer)
 
 
+def check_source(doc, reply, mode):
+    assert doc.to_bytes() == reply.to_bytes()
+    if mode == "ordinary":
+        try:
+            doc.derive("86ZE", DATE, PROGRAM)
+        except ValueError as exc:
+            assert "phase.transition" in str(exc)
+        else:
+            raise AssertionError("ordinary X86 accepted")
+
+
 def verify(doc, bid, reply, mode):
+    if reply.phase == "86":
+        check_source(doc, reply, mode)
+        return []
     if mode == "unassigned":
         assert unassigned(doc) == reply.to_bytes()
         return []
     if mode in {"draft", "frame"}:
         assert frame(doc, bid, mode == "draft") == reply.to_bytes()
-    if mode in {"empty", "order", "partial", "subset"}:
+    if mode in {"empty", "order", "partial", "subset", "unit", "no-award", "assigned"}:
         lines = [] if mode == "empty" else list(rows(Path(bid)))
         assert call_off(doc, mode, lines) == reply.to_bytes()
         if mode == "order":
             rejections(doc, lines)
-    if mode in {"draft", "empty", "partial"}:
+        if mode == "unit":
+            unit_rejections(doc)
+    if mode in {"draft", "empty", "partial", "no-award"}:
         return []
     if reply.phase == "86ZR":
         return doc.check_time_award(bid, reply)
@@ -496,3 +614,10 @@ def check(root):
     assert counts["draft"] == counts["frame"] >= 53
     assert counts["order"] == counts["subset"] == counts["partial"] == 3
     assert counts["empty"] >= 44
+    assert (
+        counts["ordinary"]
+        == counts["unit"]
+        == counts["no-award"]
+        == counts["assigned"]
+        == 3
+    )

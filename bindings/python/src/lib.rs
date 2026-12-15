@@ -770,7 +770,7 @@ impl Document {
         clippy::too_many_arguments,
         reason = "keyword-only Python individual order inputs"
     )]
-    #[pyo3(signature=(date,program,*,time=None,program_name=None,contract_number=None,contract_date=None,bill_date=None,start=None,end=None,sites=None,lines=None))]
+    #[pyo3(signature=(date,program,*,time=None,program_name=None,contract_number=None,contract_date=None,bill_date=None,start=None,end=None,sites=None,lines=None,award_number=None))]
     fn prepare_call_off(
         &self,
         py: Python<'_>,
@@ -785,8 +785,10 @@ impl Document {
         end: Option<String>,
         sites: Option<&Bound<'_, PyList>>,
         lines: Option<&Bound<'_, PyList>>,
+        award_number: Option<String>,
     ) -> PyResult<conversion::Derivation> {
         let order = gaeb::CallOff {
+            award_number,
             time,
             program_name,
             contract_number,

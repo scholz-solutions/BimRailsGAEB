@@ -99,6 +99,27 @@ fn rejections(doc: &Document, order: &CallOff) {
     }
 }
 
+fn unit_rejections(doc: &Document) {
+    for (number, source, code) in [
+        (Some("other"), "ID057DB540", "phase.award"),
+        (None, "ID057DA870", "phase.reference"),
+        (None, "ID057DB168", "phase.id"),
+    ] {
+        let data = CallOff {
+            award_number: number.map(str::to_owned),
+            lines: vec![CallOffLine {
+                source_id: source.into(),
+                ..CallOffLine::default()
+            }],
+            ..CallOff::default()
+        };
+        assert_eq!(
+            doc.prepare_call_off(&ISSUE, &data).err().map(|d| d.code),
+            Some(code)
+        );
+    }
+}
+
 fn call_off(doc: &Document, table: &str, raw: &[u8], mode: &str) -> Result<(), Box<dyn Error>> {
     if mode == "empty" {
         issued(
@@ -110,6 +131,7 @@ fn call_off(doc: &Document, table: &str, raw: &[u8], mode: &str) -> Result<(), B
         return Ok(());
     }
     let order = CallOff {
+        award_number: (mode == "assigned").then(|| "BVBS-4711".into()),
         time: Some("14:22:39".into()),
         program_name: Some("nextbau".into()),
         contract_number: Some("2013-02-Z".into()),
@@ -128,16 +150,28 @@ fn call_off(doc: &Document, table: &str, raw: &[u8], mode: &str) -> Result<(), B
             .map(line)
             .collect::<Result<_, _>>()?,
     };
-    let expected: &[&str] = if mode == "partial" {
-        &["quantity", "material", "reference"]
-    } else {
-        &[]
+    let expected: &[&str] = match mode {
+        "partial" => &["quantity", "material", "reference"],
+        "no-award" => &["required"],
+        _ => &[],
     };
     issued(&doc.prepare_call_off(&ISSUE, &order)?, expected, raw);
     if mode == "order" {
         rejections(doc, &order);
+    } else if mode == "unit" {
+        unit_rejections(doc);
     }
     Ok(())
+}
+
+fn check_source(doc: &Document, raw: &[u8], mode: &str) {
+    assert_eq!(doc.as_bytes(), raw);
+    if mode == "ordinary" {
+        assert_eq!(
+            doc.derive("86ZE", &ISSUE).err().map(|d| d.code),
+            Some("phase.transition")
+        );
+    }
 }
 
 fn verify(schema: &Schema, row: &[&str; 8]) -> Result<(), Box<dyn Error>> {
@@ -151,7 +185,12 @@ fn verify(schema: &Schema, row: &[&str; 8]) -> Result<(), Box<dyn Error>> {
         valid == "True",
         "{path}"
     );
-    let issues = if reply.profile().ok_or("missing contract phase")?.phase == "86ZR" {
+    let phase = reply.profile().ok_or("missing contract phase")?.phase;
+    if phase == "86" {
+        check_source(&doc, &raw, mode);
+        return Ok(());
+    }
+    let issues = if phase == "86ZR" {
         let quoted = fs::read(bid)?;
         let offer = Document::read(&quoted);
         framework(&doc, &offer, &raw, mode)?;
@@ -166,7 +205,7 @@ fn verify(schema: &Schema, row: &[&str; 8]) -> Result<(), Box<dyn Error>> {
         if bid != "-" || mode == "empty" {
             call_off(&doc, bid, &raw, mode)?;
         }
-        if matches!(mode, "partial" | "empty") {
+        if matches!(mode, "partial" | "empty" | "no-award") {
             Vec::new()
         } else {
             doc.check_call_off(&reply)?

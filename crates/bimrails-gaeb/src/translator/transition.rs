@@ -201,7 +201,12 @@ impl Document {
             .and_then(|h| member(h, "VersDate"))
             .and_then(scalar)
             .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
-        Edition::find(profile.version, phase, Some(&release)).ok_or_else(|| {
+        // The 3.2 X86 and X86ZE schemas were issued in different releases.
+        let release = match (profile.version, profile.phase, phase, release.as_str()) {
+            ("3.2", "86", "86ZE", "2013-10") => "2014-03",
+            (_, _, _, date) => date,
+        };
+        Edition::find(profile.version, phase, Some(release)).ok_or_else(|| {
             self.at(
                 0,
                 "phase.edition",

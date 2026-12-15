@@ -54,8 +54,16 @@ fn row(node: Node<'_, '_>, kind: Kind, ns: &str) -> Result<Row, Diagnostic> {
 }
 
 pub(super) fn project(award: Node<'_, '_>, ns: &str) -> Result<Bill, Diagnostic> {
+    project_services(award, ns, |_| true)
+}
+
+pub(super) fn project_services(
+    award: Node<'_, '_>,
+    ns: &str,
+    include: impl Fn(Node<'_, '_>) -> bool,
+) -> Result<Bill, Diagnostic> {
     let owner = required(award, "OWN")?;
-    let reference = member(owner, "AwardNo").unwrap_or(owner);
+    let reference = member(owner, "AwardNo");
     let bill = required(award, "BoQ")?;
     let info = required(bill, "BoQInfo")?;
     let breakdown = info
@@ -78,11 +86,12 @@ pub(super) fn project(award: Node<'_, '_>, ns: &str) -> Result<Bill, Diagnostic>
         at: bill.range().start,
         id: bill.attribute("ID").unwrap_or_default().to_owned(),
         award: (
-            reference.range().start,
-            scalar(reference).unwrap_or_default(),
+            reference.unwrap_or(owner).range().start,
+            reference.and_then(scalar).unwrap_or_default(),
         ),
         breakdown,
         rows: lines(bill, ns)
+            .filter(|(node, _)| include(*node))
             .map(|(n, k)| row(n, k, ns))
             .collect::<Result<_, _>>()?,
     })

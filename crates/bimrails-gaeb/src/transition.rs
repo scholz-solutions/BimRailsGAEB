@@ -149,8 +149,9 @@ const TRANSITIONS: &[Transition] = &[
         target: "86ZR",
         strategy: Strategy::TimeAward,
     },
+    // GAEB 3.2–3.4 §§5.1–5.3: unit-price and percentage frameworks.
     Transition {
-        sources: &["86ZR"],
+        sources: &["86", "86ZR"],
         target: "86ZE",
         strategy: Strategy::CallOff,
     },

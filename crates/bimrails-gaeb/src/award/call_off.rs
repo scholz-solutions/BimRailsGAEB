@@ -5,13 +5,15 @@ use super::{
 use crate::{Bidder, Decimal};
 use std::collections::{HashMap, HashSet};
 
-/// Individual order against an X86ZR framework agreement (GAEB 3.2–3.4 §5.3).
+/// Individual order against an X86 or X86ZR framework (GAEB 3.2–3.4 §§5.1–5.3).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CallOff {
     /// File creation time.
     pub time: Option<String>,
     /// Name of the issuing application.
     pub program_name: Option<String>,
+    /// Framework award number, only needed when the X86 omitted OWN/AwardNo.
+    pub award_number: Option<String>,
     /// Individual order number.
     pub contract_number: Option<String>,
     /// Individual order date, YYYY-MM-DD.
@@ -31,7 +33,7 @@ pub struct CallOff {
 /// One ordered service. Repeating a service requires a distinct output ID.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CallOffLine {
-    /// X86ZR service ID.
+    /// Framework service ID.
     pub source_id: String,
     /// X86ZE service ID. Defaults to the source ID.
     pub id: Option<String>,
@@ -43,7 +45,7 @@ pub struct CallOffLine {
     pub references: Vec<String>,
 }
 
-const SOURCE: &str = "GAEB 3.2–3.4 §5.3, X86ZE tgDescription, tgItem, tgMastAgrItems";
+const SOURCE: &str = "GAEB 3.2–3.4 §§5.1–5.3, X86ZE tgDescription, tgItem, tgMastAgrItems";
 
 pub(crate) struct Selection<'a> {
     pub kind: Kind,
@@ -142,7 +144,10 @@ impl CallOff {
                 .get(line.source_id.as_str())
                 .filter(|row| row.kind != Kind::Category)
             else {
-                return Err(problem("phase.id", "unknown X86ZR service ID"));
+                return Err(problem(
+                    "phase.id",
+                    "unknown or unawarded framework service ID",
+                ));
             };
             let id = line.id.as_deref().unwrap_or(&line.source_id);
             if id == source.id
@@ -222,7 +227,18 @@ impl Entry {
 
 pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue> {
     let mut issues = vec![];
-    time::identity(source, reply, &mut issues);
+    // Unlike X86ZE, the X86 tgOWN permits omission of AwardNo.
+    if reply.award.1.trim().is_empty()
+        || !source.award.1.trim().is_empty() && source.award.1 != reply.award.1
+    {
+        issues.push(Issue::new(
+            reply.award.0,
+            "time.award",
+            "missing or changed AwardNo",
+            SOURCE,
+        ));
+    }
+    time::bill_reference(source, reply, &mut issues);
     let services: HashMap<_, _> = source
         .rows
         .iter()

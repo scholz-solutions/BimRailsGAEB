@@ -193,7 +193,18 @@ impl TimeBid {
     }
 }
 
-pub(super) fn identity(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
+pub(super) fn bill_reference(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
+    if source.id != reply.id {
+        errors.push(Issue::new(
+            reply.at,
+            "time.bill",
+            "changed BoQ ID",
+            "GAEB 3.2–3.4 §§5.1–5.3, tgBoQ, GAEB Beispiel 01 2014-03",
+        ));
+    }
+}
+
+pub(super) fn references(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
     if source.award.1 != reply.award.1 {
         errors.push(Issue::new(
             reply.award.0,
@@ -202,17 +213,7 @@ pub(super) fn identity(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
             IDENTITY,
         ));
     }
-    if source.id != reply.id {
-        errors.push(Issue::new(
-            reply.at,
-            "time.bill",
-            "changed BoQ ID",
-            IDENTITY,
-        ));
-    }
-}
-pub(super) fn references(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
-    identity(source, reply, errors);
+    bill_reference(source, reply, errors);
     if source.breakdown.len() != reply.breakdown.len() {
         errors.push(Issue::new(
             reply.at,

@@ -1,23 +1,48 @@
 use super::{
     Derivation, Inputs, Node, Writer, calendar, escape, field, member, parse, scalar,
-    time::{lines, nonempty, project},
+    time::{lines, nonempty, project, project_services},
 };
 use crate::{
-    CallOff, Decimal, Diagnostic, Document, IssueData,
+    CallOff, Decimal, Diagnostic, Document, IssueData, Profile,
     award::{
         Issue,
         call_off::{self, Entry, Selection},
-        time::Kind,
+        time::{Bill, Kind},
     },
     translator::{
-        award::{required, text},
+        award::{alternative, required, text, unselected},
         error,
     },
 };
 use std::fmt::Write;
 
+// GAEB 3.2–3.4 §§5.1, 5.3 and X86 tgAwardInfo. MastAgrInfo is specific
+// to framework agreements. An ordinary X86 does not authorize call-offs.
+fn framework(award: Node<'_, '_>, profile: Profile) -> Result<Bill, Diagnostic> {
+    if profile.phase == "86ZR" {
+        return project(award, profile.namespace);
+    }
+    if member(award, "AwardInfo")
+        .and_then(|n| member(n, "MastAgrInfo"))
+        .is_none()
+    {
+        return Err(error(
+            award,
+            "phase.transition",
+            "X86 call-offs require a framework agreement (MastAgrInfo, GAEB §5.1)",
+        ));
+    }
+    // GAEB §§4.5.1–4.5.2, X86 tgItem/NotAppl and tgBoQCtgy/NotApplBoQ.
+    project_services(award, profile.namespace, |node| {
+        !unselected(node)
+            && !alternative(node, "ALNSerNo")
+            && text(node, "NotAppl").as_deref() != Some("Yes")
+            && text(node, "ProvisAccpt").as_deref() != Some("No")
+    })
+}
+
 impl Document {
-    /// Issue an X86ZE for selected services under this X86ZR.
+    /// Issue X86ZE for selected services under this X86 or X86ZR framework.
     ///
     /// # Errors
     /// Rejects inconsistent service IDs, references, values and dates.
@@ -36,18 +61,21 @@ impl Document {
         )
     }
 
-    /// Check X86ZE services, quantities and surcharge references against this X86ZR.
+    /// Check X86ZE services, quantities and surcharge references against this framework.
     ///
     /// # Errors
-    /// Requires readable X86ZR and X86ZE documents of the same version.
+    /// Requires an X86 or X86ZR framework and X86ZE of the same version.
     pub fn check_call_off(&self, order: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let source = self.identified()?;
         let target = order.identified()?;
-        if source.phase != "86ZR" || target.phase != "86ZE" || source.version != target.version {
+        if target.phase != "86ZE"
+            || source.version != target.version
+            || crate::transition::find(source.phase, target.phase).is_none()
+        {
             return Err(order.at(
                 0,
                 "gaeb.phase",
-                "expected X86ZR and X86ZE of the same version".into(),
+                "expected X86 or X86ZR and X86ZE of the same version".into(),
             ));
         }
         let source_xml = parse(self)?;
@@ -58,10 +86,7 @@ impl Document {
             .map(|(line, _)| entry(line, target.namespace))
             .collect();
         let issues = call_off::check(
-            &project(
-                required(source_xml.root_element(), "Award")?,
-                source.namespace,
-            )?,
+            &framework(required(source_xml.root_element(), "Award")?, source)?,
             &project(award, target.namespace)?,
             &entries,
         );
@@ -120,6 +145,8 @@ fn name(id: &str) -> bool {
     ID.as_ref().is_some_and(|p| p.is_match(id))
 }
 
+// X86ZE restricts tgItem to Qty and Description/WICNo. The text and price
+// of §5.3 remain in the framework identified by the original OZ.
 fn service(xml: &mut String, item: &Selection<'_>, number: usize, width: usize) {
     let tag = match item.kind {
         Kind::Item => "Item",
@@ -211,6 +238,29 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    // X86 tgOWN/AwardNo is optional, X86ZE tgOWN requires it.
+    fn reference(
+        &mut self,
+        award: Node<'a, 'a>,
+        data: &CallOff,
+        number: &str,
+    ) -> Result<(), Diagnostic> {
+        let owner = required(award, "OWN")?;
+        if let Some(value) = nonempty(data.award_number.as_deref()) {
+            if value.chars().count() > 60 || (!number.trim().is_empty() && value != number) {
+                return Err(error(
+                    owner,
+                    "phase.award",
+                    "invalid or changed OWN/AwardNo",
+                ));
+            }
+            self.replace(owner, "AwardNo", Some(value));
+        } else if number.trim().is_empty() {
+            self.replace(owner, "AwardNo", None);
+        }
+        Ok(())
+    }
+
     fn sites(&mut self, award: Node<'a, 'a>, data: &CallOff) -> Result<(), Diagnostic> {
         let mut xml = String::new();
         if data.sites.is_empty() {
@@ -257,11 +307,12 @@ impl<'a> Writer<'a> {
     ) -> Result<(), Diagnostic> {
         self.time_header(root, data.time.as_deref(), data.program_name.as_deref())?;
         let award = required(root, "Award")?;
+        let source = framework(award, self.source.identified()?)?;
+        self.reference(award, data, &source.award.1)?;
         self.order_dates(award, data)?;
         self.sites(award, data)?;
         let bill = required(award, "BoQ")?;
         let info = required(bill, "BoQInfo")?;
-        let source = project(award, self.source.identified()?.namespace)?;
         let mut open = vec![];
         let diagnostic = |i: Issue| self.source.at(i.offset, i.code, i.message);
         let selected = data.select(&source, &mut open).map_err(diagnostic)?;
