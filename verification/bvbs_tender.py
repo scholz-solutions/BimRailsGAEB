@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+from award_pairs import locations
 from bvbs_ava import SECTIONS, expected, printed_prices, samples
 from bvbs_import import printed_notes
 from foreign import entry
@@ -120,6 +121,80 @@ def controls(reply):
     yield "mismatch", ET.tostring(bid, encoding="utf-8")
 
 
+def sum_cases(out, catalog, files):
+    xsd, _ = entry(catalog, "72", "3.2", "84")
+    source = next((files / "71").glob("*.[Xx]83"))
+    bid = xml(next((files / "72").glob("*.[Xx]84")).read_bytes())
+    for node, value in zip(bid.iter("{*}Total"), ("2000000.00", "6100.00")):
+        assert node.text == value
+        node.text = str(Decimal(value) + Decimal("0.01"))
+        yield xsd, source, "3.2", bid, [node]
+        node.text = value
+    for row in (out / "probe.tsv").read_text(encoding="utf-8").splitlines()[1::2]:
+        xsd, path, version, *_ = row.split("\t")
+        source = Path(path).with_suffix(".X83")
+        bid = xml(Path(path).read_bytes())
+        fields = adjusted(bid, version)
+        if version != "3.1":
+            yield xsd, source, version, bid, []
+        for field in fields:
+            field.text = str(Decimal(field.text) + Decimal("0.01"))
+        yield xsd, source, version, bid, fields
+
+
+def adjusted(bid, version):
+    # BVBS 46 p. 43 and tgTotals: Total precedes adjustments, TotalNet follows them.
+    fields = []
+    for group in bid.iter("{*}BoQCtgy"):
+        totals = group.find("{*}Totals")
+        net = totals.find("{*}TotAfterDisc")
+        if net is not None:
+            assert net.text == SECTIONS[oz(group)]
+            fields.append(net)
+        else:
+            net = totals.find("{*}TotalLSUM")
+            if net is None:
+                continue
+            base = totals.find("{*}Total")
+            assert base.text == "23705.51"
+            fields.append(base)
+        if version != "3.1":
+            node = ET.SubElement(totals, f"{{{ET.QName(net).namespace}}}TotalNet")
+            node.text = SECTIONS[oz(group)]
+            fields.append(node)
+    assert len(fields) == (5 if version == "3.1" else 10)
+    return fields
+
+
+def sum_probes(root, catalog, verdicts):
+    out = root / "bvbs-tender"
+    probe = out / "sums.tsv"
+    with probe.open("w", encoding="utf-8") as stream:
+        cases = sum_cases(out, catalog, root / "files")
+        for i, (xsd, source, version, bid, fields) in enumerate(cases):
+            target = out / f"sum-{i}.X84"
+            raw = ET.tostring(bid, encoding="utf-8")
+            target.write_bytes(raw)
+            points = locations(raw, bid)
+            sites = ",".join(points[f] for f in fields) or "-"
+            print(xsd, target, version, "84", source, sites, sep="\t", file=stream)
+    assert verdicts(root, probe) == ["valid"] * 9
+
+
+def check_sums(root):
+    rows = (root / "bvbs-tender/sums.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(rows) == 9
+    for line in rows:
+        xsd, path, _, _, source, expected_ = line.split("\t")
+        bid = gaeb.Document(Path(path).read_bytes())
+        assert not gaeb.Schema(Path(xsd)).validate(bid)
+        request = gaeb.Document(Path(source).read_bytes())
+        issues = request.check_bid(bid)
+        assert all(d.code == "bid.total" and "§" in d.message for d in issues)
+        sites = [] if expected_ == "-" else expected_.split(",")
+        assert sorted(f"{d.line}:{d.column}" for d in issues) == sorted(sites), path
+
+
 def totals_cases(root, verdicts):
     out = root / "bvbs-tender"
     probe = out / "totals.tsv"
@@ -178,6 +253,9 @@ def check_declared(request, bid, path):
     if path.endswith(("-stale.X84", "-incomplete.X84", "-mismatch.X84")):
         expected["bid.amount"] = 63 if path.endswith("-stale.X84") else 62
         expected["bid.basis"] = 6
+        # 22 sums and four after discounts. Four ancestors and two discounts
+        # are indeterminate without the first position.
+        expected["bid.total"] = 26 if path.endswith("-stale.X84") else 20
     if path.endswith("-mismatch.X84"):
         expected["bid.project"] = 1
     assert codes == expected, (path, codes)
@@ -239,6 +317,7 @@ def run(root, cases, verdicts):
     answers_ = verdicts(root, manifest)
     assert answers_ == ["valid"] * 8, answers_
     totals_cases(root, verdicts)
+    sum_probes(root, catalog, verdicts)
 
 
 def check_table(source, reference, request, bid):
@@ -269,6 +348,7 @@ def notes(tree):
 
 def check(root):
     check_totals(root)
+    check_sums(root)
     lines = (root / "bvbs-tender/probe.tsv").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 8
     for i in range(0, len(lines), 2):

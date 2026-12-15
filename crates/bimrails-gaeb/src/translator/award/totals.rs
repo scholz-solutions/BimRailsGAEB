@@ -121,6 +121,27 @@ fn totals<'a>(node: Node<'a, 'a>) -> Option<Node<'a, 'a>> {
     child(child(node, "BoQInfo").unwrap_or(node), "Totals")
 }
 
+pub(super) fn bid_section(
+    node: Node<'_, '_>,
+    first: usize,
+    parent: Option<usize>,
+) -> crate::award::bid_amounts::Section {
+    let header = totals(node);
+    let value = |tag| {
+        let field = child(header?, tag)?;
+        Some((field.range().start, Decimal::parse(&scalar(field)?)?))
+    };
+    crate::award::bid_amounts::Section {
+        first,
+        parent,
+        active: !unselected(node),
+        total: value("Total"),
+        after: value("TotAfterDisc"),
+        net: value("TotalNet"),
+        adjustment: header.and_then(|t| adjustment(t).ok().flatten()),
+    }
+}
+
 fn contract<'a>(
     bill: Node<'a, '_>,
     ns: &str,

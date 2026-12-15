@@ -1,6 +1,7 @@
 //! Version-independent projection of invitations and bids.
 pub(crate) mod acceptance;
 pub(crate) mod alternative;
+pub(crate) mod bid_amounts;
 pub(crate) mod call_off;
 pub(crate) mod confirmation;
 pub(crate) mod contract;
@@ -46,6 +47,7 @@ pub(crate) struct Award {
     pub comments_allowed: bool,
     pub positions: Vec<Position>,
     pub amounts: Vec<Declared>,
+    pub sections: Vec<bid_amounts::Section>,
     pub omitted: HashSet<String>,
     pub layout: Layout,
     pub offset: usize,
@@ -347,10 +349,10 @@ impl IndependentPrices<'_> {
         self.request.layout.prices.max(self.bid.layout.prices)
     }
 
-    pub fn check(&self, range: std::ops::Range<usize>) -> Vec<Issue> {
+    pub fn check(&self, range: std::ops::Range<usize>) -> bid_amounts::Check {
         // A price can be reused only when both the X83 and X84 facts match.
         // Declared totals and their locations remain specific to each position.
-        let mut errors = Vec::new();
+        let mut checked = bid_amounts::Check::new(self.bid);
         let mut quotes = HashMap::new();
         let unique = self.distinct() == self.len();
         for i in range {
@@ -367,34 +369,39 @@ impl IndependentPrices<'_> {
                 );
                 quotes.entry(key).or_insert_with(|| offer(line, facts))
             };
-            self.bid.amounts[i].check(line, facts, priced, None, &mut errors);
+            self.bid.amounts[i].check(line, facts, priced, None, &mut checked.issues);
+            checked.add(self.bid, i, priced);
         }
-        errors
+        checked
     }
 }
 
 pub(crate) fn check_bid(
     request: &Award,
     bid: &Award,
-    ordinary: impl FnOnce(&IndependentPrices<'_>) -> Vec<Issue>,
+    ordinary: impl FnOnce(&IndependentPrices<'_>) -> bid_amounts::Check,
 ) -> Vec<Issue> {
     let mut errors = check_terms(request, bid);
     if request.layout.keys != bid.layout.keys || bid.amounts.is_empty() {
         return errors;
     }
-    if request.layout.surcharges {
+    let priced = if request.layout.surcharges {
+        let mut checked = bid_amounts::Check::new(bid);
         price_bid(request, bid, |i, offer, base| {
             bid.amounts[i].check(
                 &request.positions[i],
                 &bid.positions[i].item.facts,
                 &offer,
                 base,
-                &mut errors,
+                &mut checked.issues,
             );
+            checked.add(bid, i, &offer);
         });
+        checked
     } else {
-        errors.extend(ordinary(&IndependentPrices { request, bid }));
-    }
+        ordinary(&IndependentPrices { request, bid })
+    };
+    errors.extend(priced.finish(request, bid));
     errors
 }
 

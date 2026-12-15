@@ -66,16 +66,39 @@ fn check_declared(request: &Document, bid: &Document, path: &str) -> Result<(), 
     if missing || path.ends_with("-stale.X84") {
         assert_eq!(count("bid.amount"), if missing { 62 } else { 63 });
         assert_eq!(count("bid.basis"), 6);
-        assert_eq!(
-            issues.len(),
-            if path.ends_with("-incomplete.X84") {
-                68
-            } else {
-                69
-            }
-        );
+        let sums = if missing { 20 } else { 26 };
+        assert_eq!(count("bid.total"), sums);
+        let project = usize::from(path.ends_with("-mismatch.X84"));
+        assert_eq!(count("bid.project"), project);
+        assert_eq!(issues.len(), sums + project + if missing { 68 } else { 69 });
     } else {
         assert_eq!(issues, []);
+    }
+    Ok(())
+}
+
+fn declared_sums(dir: &Path) -> Result<(), Box<dyn Error>> {
+    let cases = fs::read_to_string(dir.join("sums.tsv"))?;
+    assert_eq!(cases.lines().count(), 9);
+    for line in cases.lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        let &[xsd, path, _, "84", source, expected] = fields.as_slice() else {
+            return Err("invalid sum probe".into());
+        };
+        let request = Document::read(&fs::read(source)?);
+        let bid = Document::read(&fs::read(path)?);
+        assert_eq!(Schema::compile(xsd)?.validate(&bid), []);
+        let issues = request.check_bid(&bid)?;
+        let mut sites = Vec::new();
+        for d in issues {
+            assert_eq!(d.code, "bid.total");
+            assert!(d.message.contains('§'));
+            sites.push(format!("{}:{}", d.line, d.column));
+        }
+        let mut reference: Vec<_> = expected.split(',').filter(|s| *s != "-").collect();
+        sites.sort_unstable();
+        reference.sort_unstable();
+        assert_eq!(sites, reference, "{path}");
     }
     Ok(())
 }
@@ -116,6 +139,7 @@ fn net_totals(dir: &Path) -> Result<(), Box<dyn Error>> {
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let dir = root.join("bvbs-tender");
     net_totals(&dir)?;
+    declared_sums(&dir)?;
     let cases = fs::read_to_string(dir.join("probe.tsv"))?;
     let rows: Vec<_> = cases
         .lines()

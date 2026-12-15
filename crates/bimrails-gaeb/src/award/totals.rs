@@ -15,6 +15,7 @@ pub struct BillTotal {
     pub gross: Option<BigDecimal>,
 }
 
+#[derive(Debug)]
 pub(crate) enum Adjustment {
     Percent(Decimal),
     Amount(Decimal),

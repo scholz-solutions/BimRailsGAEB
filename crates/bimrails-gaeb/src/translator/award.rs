@@ -350,9 +350,19 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     let info = required(bill, "BoQInfo")?;
     let mut paths = Vec::new();
     let mut nodes = Vec::new();
+    let mut sections = vec![totals::bid_section(bill, 0, None)];
+    let mut levels = vec![0];
     for node in bill.descendants() {
         if node.has_tag_name((ns, "BoQCtgy")) {
-            paths.push(categories(node, ns)?);
+            let path = categories(node, ns)?;
+            levels.truncate(path.len());
+            sections.push(totals::bid_section(
+                node,
+                nodes.len(),
+                levels.last().copied(),
+            ));
+            levels.push(sections.len() - 1);
+            paths.push(path);
         } else if (node.has_tag_name((ns, "Item")) || node.has_tag_name((ns, "MarkupItem")))
             && node
                 .parent_element()
@@ -386,6 +396,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     }
     Ok(Award {
         amounts,
+        sections,
         project: project.and_then(|p| text(p, "NamePrj")),
         project_id: project_id.and_then(scalar),
         project_offset: project_id.or(project).unwrap_or(root).range().start,
@@ -405,7 +416,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     })
 }
 
-fn check_prices(lines: &award::IndependentPrices<'_>) -> Vec<award::Issue> {
+fn check_prices(lines: &award::IndependentPrices<'_>) -> award::bid_amounts::Check {
     if lines.distinct() < 1024 {
         return lines.check(0..lines.len());
     }
@@ -418,7 +429,7 @@ fn check_prices(lines: &award::IndependentPrices<'_>) -> Vec<award::Issue> {
             Ok(thread) => thread.join().unwrap_or_else(|_| second()),
             Err(_) => second(),
         };
-        issues.extend(tail);
+        issues.merge(tail);
         issues
     })
 }
