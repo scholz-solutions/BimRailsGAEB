@@ -15,7 +15,9 @@ pub(super) fn run() -> Result<()> {
             "Item" => item_total(base, rate).ok_or("invoice item")?,
             "MarkupItem" => base.percent_of(rate).ok_or("invoice markup")?.rescale(2),
             "DiscountPcnt" => base,
+            "Sum" => base.checked_add(rate).ok_or("sum")?,
             "DiscountAmt" => base.checked_sub(rate).ok_or("discount amount")?,
+            "Difference" => base.checked_sub(rate).ok_or("difference")?,
             _ => return Err("unexpected line type".into()),
         };
         println!(

@@ -49,13 +49,18 @@ def template(path, source):
     # Numeric category parts in 3.2 must not have leading zeros (§4.2.1).
     for category in bill.findall(".//{*}BoQCtgy"):
         category.set("RNoPart", str(int(category.get("RNoPart"))))
+    add_wages(bill)
+    return tree
+
+
+def add_wages(bill):
+    ns = ET.QName(bill).namespace
     info = bill.find("{*}BoQInfo")
     primary = ET.SubElement(info, f"{{{ns}}}CostType", Key="Lohn")
     label = ET.SubElement(primary, f"{{{ns}}}CostDescription")
     ET.SubElement(label, f"{{{ns}}}span").text = "Stundenlohn"
     ET.SubElement(primary, f"{{{ns}}}CostTypeUnit").text = "h"
     ET.SubElement(primary, f"{{{ns}}}Markup").text = "0"
-    return tree
 
 
 def example(tree, name):

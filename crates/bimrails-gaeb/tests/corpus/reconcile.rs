@@ -1,9 +1,19 @@
-use bimrails_gaeb::Document;
+use bimrails_gaeb::{Document, Schema};
 use std::{error::Error, fs, path::Path};
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let pairs = fs::read_to_string(root.join("reconcile.tsv"))?;
-    assert_eq!(pairs.lines().count(), 260);
+    for line in fs::read_to_string(root.join("reconcile/probe.tsv"))?.lines() {
+        let [xsd, source, ..] = line.split('\t').collect::<Vec<_>>()[..] else {
+            return Err("invalid surcharge case".into());
+        };
+        let doc = Document::read(&fs::read(source)?);
+        assert!(
+            Schema::compile(xsd)?.validate(&doc).is_empty() && doc.check_rules()?.is_empty(),
+            "{source}"
+        );
+    }
+    assert_eq!(pairs.lines().count(), 350);
     let mut rejected = 0;
     for pair in pairs.lines() {
         let fields: Vec<_> = pair.split('\t').collect();

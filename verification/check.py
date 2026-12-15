@@ -388,7 +388,7 @@ def prepare(root):
     prices.references(root, rows)
     bids.references(root, rows)
     orders.references(root, rows)
-    reconcile.references(root, rows)
+    reconcile.references(root, rows, verdicts)
     differences.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
     conversion.run(root, rows, verdicts)

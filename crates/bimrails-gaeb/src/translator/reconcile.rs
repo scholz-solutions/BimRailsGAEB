@@ -56,9 +56,18 @@ impl<'a> Source<'a> {
         let ns = self.profile.namespace;
         let name = child(bill, "BoQInfo").and_then(|info| text(info, "Name"));
         let mut items = vec![];
-        for node in super::items(bill, ns) {
+        for node in super::positions(bill, ns) {
             let number = position_number(node, ns)?;
-            let total = crate::pricing::item_total(&super::item_facts(node, ns));
+            let facts = super::item_facts(node, ns);
+            // GAEB 3.2 §10.2, 3.3/3.4 §§4.5.4, 10.3.2. Lib5x tgMarkupItem
+            // permits the discounted IT without the operands for recalculation.
+            let total = if node.has_tag_name((ns, "MarkupItem")) && !facts.status.cancelled {
+                super::award::confirmation::surcharge(node).or_else(|| {
+                    Decimal::parse(&text(node, "IT")?).map(|total| total.value().clone())
+                })
+            } else {
+                crate::pricing::item_total(&facts)
+            };
             items.push((number, total, node.range().start));
         }
         Ok(Bill {

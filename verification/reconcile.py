@@ -3,7 +3,9 @@ from itertools import chain, permutations, product
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+from costs import add_wages
 from lxml import etree as ET
+from valuation import amounts
 
 MISSING = {"missing-project", "wrong-project"}
 CASES = MISSING | {"native", "project"}
@@ -152,7 +154,84 @@ def comparisons(rows):
     )
 
 
-def references(root, rows):
+# GAEB 3.3/3.4 §§4.5.4, 4.6.17 and Lib5x tgMarkupItem. AllInCat
+# covers every preceding position in the sole section of the Sortsys bill.
+def markup(tree, phase, operands, amount, total):
+    bill = tree.find(".//{*}BoQ")
+    if phase == "52":
+        # Sortsys includes wage costs without declaring the cost type.
+        add_wages(bill)
+    for value in bill.findall(".//{*}Totals/{*}Total"):
+        value.text = str(total)
+    listing = bill.find(".//{*}Itemlist")
+    line = add(listing, "MarkupItem", ID="extra", RNoPart="90")
+    add(line, "MarkupType", "AllInCat")
+    _, base, rate, discount = operands
+    if phase != "52":
+        add(line, "ITMarkup", base)
+    add(line, "Markup", rate)
+    add(line, "DiscountPcnt", discount)
+    if phase in {"52", "86"}:
+        add(line, "IT", str(amount))
+    text = line
+    for tag in ("Description", "CompleteText", "DetailTxt", "Text", "p"):
+        text = add(text, tag)
+    add(text, "span", "Zuschlag")
+
+
+def marked(root, rows, verdicts):
+    out = root / "reconcile"
+    out.mkdir(exist_ok=True)
+    data = []
+    for xsd, source, v, phase, family, kind, valid in rows:
+        if kind != "embedded" and not (
+            source.parent.name == "sortsys" and phase in {"52", "86"}
+        ):
+            continue
+        assert valid
+        tree = parse(source)
+        base = tree.findtext(".//{*}BoQInfo/{*}Totals/{*}Total")
+        rate = {"52": "1.75", "86": "3.25"}.get(
+            phase, "2.225" if phase.endswith(".1") else "2.75"
+        )
+        data.append((xsd, v, phase, family, tree, ("MarkupItem", base, rate, "1.5")))
+    prices = amounts([row[-1] for row in data])
+    sums = amounts([("Sum", row[1], str(value), "0") for row, value in prices.items()])
+    manifest = out / "probe.tsv"
+    docs = []
+    with manifest.open("w", encoding="utf-8") as probes:
+        for xsd, v, phase, family, tree, row in data:
+            value = str(prices[row])
+            markup(tree, phase, row, value, sums["Sum", row[1], value, "0"])
+            path = out / f"{v}.X{phase}"
+            tree.write(path, encoding="utf-8")
+            print(xsd, path, v, phase, family, "markup", sep="\t", file=probes)
+            docs.append((path, int(phase.startswith("51")), value))
+    assert verdicts(root, manifest) == ["valid"] * 10
+    return docs
+
+
+def marked_pairs(root, rows, verdicts):
+    docs = marked(root, rows, verdicts)
+    diffs = amounts(
+        [("Difference", b, a, "0") for (_, _, a), (_, _, b) in permutations(docs, 2)]
+    )
+    for i, ((left, x, a), (right, y, b)) in enumerate(permutations(docs, 2)):
+        base = root / "ava" / f"reconcile-{x}{y}.tsv"
+        target = root / "reconcile" / f"{i}.tsv"
+        delta = diffs["Difference", b, a, "0"]
+        lines = base.read_text(encoding="utf-8").splitlines()
+        # Positions unique to the right-hand bill follow all left-hand ones.
+        first_right = next(
+            (j for j, line in enumerate(lines) if line.split("\t")[3] == "-"),
+            len(lines),
+        )
+        lines.insert(first_right, f"01\t90\t\t{a}\t{b}\t{delta}")
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        yield left, right, target
+
+
+def references(root, rows, verdicts):
     with (root / "reconcile.tsv").open("w", encoding="utf-8") as out:
         for (left, a, i, x), (right, b, j, y) in comparisons(rows):
             if a == b == "86":
@@ -163,6 +242,8 @@ def references(root, rows):
                 else root / "ava" / f"reconcile-{i}{j}.tsv"
             )
             print(left, right, expected, sep="\t", file=out)
+        for pair in marked_pairs(root, rows, verdicts):
+            print(*pair, sep="\t", file=out)
 
 
 def check_row(row, line, pair):
@@ -185,7 +266,13 @@ def check_row(row, line, pair):
 
 def check(root):
     pairs = (root / "reconcile.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(pairs) == 260
+    for row in (root / "reconcile/probe.tsv").read_text(encoding="utf-8").splitlines():
+        xsd, source, *_ = row.split("\t")
+        doc = gaeb.Document(Path(source).read_bytes())
+        assert not gaeb.Schema(Path(xsd)).validate(doc) and not doc.check_rules(), (
+            source
+        )
+    assert len(pairs) == 350
     rejected = 0
     for pair in pairs:
         source, target, table = pair.split("\t")
