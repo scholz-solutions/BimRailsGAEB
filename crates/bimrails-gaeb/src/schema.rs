@@ -4,7 +4,7 @@ use crate::{Diagnostic, Document};
 use libxml::{
     bindings::xmlParserErrors_XML_SCHEMAP_SRC_REDEFINE as REDEFINE,
     error::StructuredError,
-    parser::{Parser, ParserOptions},
+    parser::{Parser, ParserOptions, XmlParseFailure},
     schemas::{SchemaParserContext, SchemaValidationContext},
 };
 use std::{
@@ -119,8 +119,17 @@ fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnost
         ignore_enc: true,
         ..ParserOptions::default()
     };
-    let Ok(xml) = Parser::default().parse_string_with_options(bytes, options) else {
-        return vec![failure("cannot parse XML for schema validation")];
+    // Keep libxml2's reason when it refuses input that roxmltree accepted.
+    let xml = match Parser::default().parse_string_with_diagnostics(bytes, options) {
+        Ok((xml, _warnings)) => xml,
+        Err(XmlParseFailure::ParseFailed(errors)) if !errors.is_empty() => {
+            return errors.into_iter().map(reported).collect();
+        }
+        Err(error) => {
+            return vec![failure(&format!(
+                "cannot parse XML for schema validation: {error}"
+            ))];
+        }
     };
     let Err(errors) = context.validate_document(&xml) else {
         return Vec::new();
@@ -128,19 +137,18 @@ fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnost
     if errors.is_empty() {
         return vec![failure("XSD validation failed")];
     }
-    errors
-        .into_iter()
-        .map(|error| {
-            Diagnostic::new(
-                "xsd.validation",
-                error
-                    .message
-                    .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
-                error.line.and_then(|n| n.try_into().ok()).unwrap_or(1),
-                error.col.and_then(|n| n.try_into().ok()).unwrap_or(1),
-            )
-        })
-        .collect()
+    errors.into_iter().map(reported).collect()
+}
+
+fn reported(error: StructuredError) -> Diagnostic {
+    Diagnostic::new(
+        "xsd.validation",
+        error
+            .message
+            .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
+        error.line.and_then(|n| n.try_into().ok()).unwrap_or(1),
+        error.col.and_then(|n| n.try_into().ok()).unwrap_or(1),
+    )
 }
 
 // libxml2 usually reports only the line, even for an entire LV on one line.
