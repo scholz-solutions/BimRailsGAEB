@@ -27,7 +27,7 @@ pub(super) fn prefix(bytes: &[u8]) -> (usize, usize) {
 }
 
 impl Coordinates {
-    pub fn new(bytes: &[u8]) -> Self {
+    pub(crate) fn new(bytes: &[u8]) -> Self {
         let mut points = Vec::with_capacity(bytes.len() / BLOCK + 1);
         let mut pos = (1, 1);
         points.push(pos);
@@ -40,7 +40,7 @@ impl Coordinates {
         Self(points)
     }
 
-    pub fn position(&self, bytes: &[u8], offset: usize) -> (usize, usize) {
+    pub(crate) fn position(&self, bytes: &[u8], offset: usize) -> (usize, usize) {
         let index = offset / BLOCK;
         let start = index * BLOCK;
         advance(

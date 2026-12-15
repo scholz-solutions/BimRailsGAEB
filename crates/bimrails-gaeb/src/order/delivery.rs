@@ -14,11 +14,11 @@ pub(crate) struct Call {
 }
 
 impl Call {
-    pub fn provided_number(&self) -> Option<&str> {
+    pub(crate) fn provided_number(&self) -> Option<&str> {
         self.number.as_deref().filter(|s| !s.trim().is_empty())
     }
 
-    pub fn eligible(&self) -> bool {
+    pub(crate) fn eligible(&self) -> bool {
         matches!(
             self.kind.as_ref().map(|v| v.0.as_str()),
             Some("CO" | "CreateCOfromOffer")
@@ -104,7 +104,7 @@ impl Order {
         compare_terms(&self.terms, &reply.terms, header.offset, issues);
     }
 
-    pub fn compare_delivery(&self, reply: &Self) -> Vec<Mismatch> {
+    pub(crate) fn compare_delivery(&self, reply: &Self) -> Vec<Mismatch> {
         const AMOUNT: &str = "invalid call quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)";
         const ITEM: &str = "delivery must reference an order item once (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/RepOrder)";
         let mut issues = Vec::new();

@@ -26,12 +26,12 @@ impl Bidder {
 
 impl From<&Bidder> for gaeb::Bidder {
     fn from(value: &Bidder) -> Self {
-        Self {
-            name: value.name.clone(),
-            street: value.street.clone(),
-            postal_code: value.postal_code.clone(),
-            city: value.city.clone(),
-        }
+        let mut bidder = Self::default();
+        bidder.name.clone_from(&value.name);
+        bidder.street.clone_from(&value.street);
+        bidder.postal_code.clone_from(&value.postal_code);
+        bidder.city.clone_from(&value.city);
+        bidder
     }
 }
 

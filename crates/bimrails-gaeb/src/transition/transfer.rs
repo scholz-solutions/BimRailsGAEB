@@ -47,14 +47,14 @@ pub(crate) struct Transfer {
 }
 
 impl Transfer {
-    pub fn copies(&self, parent: &str) -> Names {
+    pub(crate) fn copies(&self, parent: &str) -> Names {
         self.copies
             .iter()
             .find_map(|&(name, fields)| (name == parent).then_some(fields))
             .unwrap_or_default()
     }
 
-    pub fn condition(&self, parent: &str, tag: &str) -> Condition {
+    pub(crate) fn condition(&self, parent: &str, tag: &str) -> Condition {
         let selection = self
             .fields
             .iter()
@@ -74,7 +74,7 @@ impl Transfer {
             .unwrap_or(Condition::Always)
     }
 
-    pub fn family(&self, name: &str) -> Option<&'static str> {
+    pub(crate) fn family(&self, name: &str) -> Option<&'static str> {
         self.families
             .iter()
             .find_map(|&(source, target)| (name == source).then_some(target))

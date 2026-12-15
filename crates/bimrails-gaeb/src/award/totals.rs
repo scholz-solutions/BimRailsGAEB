@@ -232,7 +232,7 @@ impl Contract {
         None
     }
 
-    pub fn amounts(self) -> Vec<ItemAmount> {
+    pub(crate) fn amounts(self) -> Vec<ItemAmount> {
         let mut rows = vec![];
         let _ = self.calculate(|id, value| {
             rows.push(ItemAmount {
@@ -243,7 +243,7 @@ impl Contract {
         rows
     }
 
-    pub fn total(self) -> BillTotal {
+    pub(crate) fn total(self) -> BillTotal {
         let amounts = self.calculate(|_, _| {});
         BillTotal {
             id: self.id,

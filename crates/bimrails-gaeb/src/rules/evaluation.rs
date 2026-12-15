@@ -100,7 +100,7 @@ impl Evaluation {
 }
 
 impl Observations {
-    pub fn check<'a>(
+    pub(crate) fn check<'a>(
         &self,
         context: RuleContext,
         positions: impl Iterator<Item = &'a ObservedItem> + Clone,
@@ -121,7 +121,7 @@ impl Observations {
 
     // GAEB 3.1 §5.4 Totals 2. Musterdatei 2008-004.X86 already has
     // misplaced fields. An unrelated edit may change their byte offsets.
-    pub fn check_edit<K: Eq + std::hash::Hash>(
+    pub(crate) fn check_edit<K: Eq + std::hash::Hash>(
         &self,
         context: RuleContext,
         prior: impl Iterator<Item = K>,
@@ -144,7 +144,7 @@ impl Observations {
         })
     }
 
-    pub fn check_costs(
+    pub(crate) fn check_costs(
         &self,
         context: RuleContext,
         pair: &[(usize, costs::Observation)],
@@ -154,7 +154,7 @@ impl Observations {
         run.issues
     }
 
-    pub fn check_invoice(
+    pub(crate) fn check_invoice(
         &self,
         context: RuleContext,
         pair: &[(usize, invoice::Observation)],

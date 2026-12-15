@@ -91,7 +91,7 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    pub fn from_positions(positions: &[Position], profile: RuleContext) -> Self {
+    pub(crate) fn from_positions(positions: &[Position], profile: RuleContext) -> Self {
         let request = profile.phase == "83";
         let mut layout = Self::default();
         for (i, p) in positions.iter().enumerate() {
@@ -379,15 +379,15 @@ pub(crate) struct IndependentPrices<'a> {
 }
 
 impl IndependentPrices<'_> {
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.bid.amounts.len()
     }
 
-    pub fn distinct(&self) -> usize {
+    pub(crate) fn distinct(&self) -> usize {
         self.request.layout.prices.max(self.bid.layout.prices)
     }
 
-    pub fn check(&self, range: std::ops::Range<usize>) -> bid_amounts::Check {
+    pub(crate) fn check(&self, range: std::ops::Range<usize>) -> bid_amounts::Check {
         // A price can be reused only when both the X83 and X84 facts match.
         // Declared totals and their locations remain specific to each position.
         let mut checked = bid_amounts::Check::new(self.bid);
@@ -758,7 +758,7 @@ pub(crate) struct LotGroup {
 impl LotGroup {
     // GAEB 3.1 X84 tgLotGrp requires RefLotNo. Preserve referenced groups
     // even if the caller still has to supply their membership.
-    pub fn can_omit(&self) -> bool {
+    pub(crate) fn can_omit(&self) -> bool {
         !self.membership && !self.referenced
     }
 }

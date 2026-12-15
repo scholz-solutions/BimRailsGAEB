@@ -31,13 +31,13 @@ pub(super) struct Edition {
 }
 
 impl Edition {
-    pub fn legacy(self) -> bool {
+    pub(crate) fn legacy(self) -> bool {
         self.profile.version == crate::Version::V31
     }
 
     // GAEB 3.1 §5.1. The general Award schema and the narrower X84
     // schema declare DP 84 in the same namespace and release.
-    pub fn input_for(self, target: Self) -> Shape {
+    pub(crate) fn input_for(self, target: Self) -> Shape {
         if self.profile.version == target.profile.version {
             self.root
         } else {
@@ -157,19 +157,19 @@ static SHAPES: LazyLock<Vec<Definition>> = LazyLock::new(|| {
 });
 
 impl Shape {
-    pub fn at(self, path: &str) -> Option<Self> {
+    pub(crate) fn at(self, path: &str) -> Option<Self> {
         path.split('/').try_fold(self, Self::child)
     }
 
-    pub fn requires(self, name: &str) -> bool {
+    pub(crate) fn requires(self, name: &str) -> bool {
         self.required().any(|key| key == name)
     }
 
-    pub fn max_length(self) -> Option<usize> {
+    pub(crate) fn max_length(self) -> Option<usize> {
         SHAPES.get(self.0)?.max_length
     }
 
-    pub fn child(self, name: &str) -> Option<Shape> {
+    pub(crate) fn child(self, name: &str) -> Option<Shape> {
         SHAPES
             .get(self.0)?
             .members
@@ -178,7 +178,7 @@ impl Shape {
             .map(|member| member.kind)
     }
 
-    pub fn elements(self) -> impl DoubleEndedIterator<Item = (&'static str, Self)> {
+    pub(crate) fn elements(self) -> impl DoubleEndedIterator<Item = (&'static str, Self)> {
         SHAPES
             .get(self.0)
             .into_iter()
@@ -187,7 +187,7 @@ impl Shape {
             .map(|m| (m.name, m.kind))
     }
 
-    pub fn required(self) -> impl Iterator<Item = &'static str> {
+    pub(crate) fn required(self) -> impl Iterator<Item = &'static str> {
         SHAPES.get(self.0).into_iter().flat_map(|def| {
             def.members
                 .iter()
@@ -197,7 +197,7 @@ impl Shape {
         })
     }
 
-    pub fn missing(
+    pub(crate) fn missing(
         self,
         node: super::Node<'_, '_>,
         retained: &[&str],
@@ -216,7 +216,7 @@ impl Shape {
             })
     }
 
-    pub fn incompatible(self, old: Self, value: impl FnOnce() -> Option<String>) -> bool {
+    pub(crate) fn incompatible(self, old: Self, value: impl FnOnce() -> Option<String>) -> bool {
         if self.0 == old.0 {
             return false;
         }

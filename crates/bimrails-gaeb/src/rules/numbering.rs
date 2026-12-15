@@ -126,7 +126,7 @@ pub(crate) struct Category {
 pub(crate) struct CategoryNumbers(HashSet<(usize, Key)>);
 
 impl CategoryNumbers {
-    pub fn observe(
+    pub(crate) fn observe(
         &mut self,
         parent: usize,
         level: &Level,
@@ -308,7 +308,7 @@ pub(crate) struct Sequence<'a> {
 }
 
 impl<'a> Sequence<'a> {
-    pub fn new(levels: &'a [Level]) -> Option<Self> {
+    pub(crate) fn new(levels: &'a [Level]) -> Option<Self> {
         let pos = levels.iter().position(|l| l.part == Part::Item)?;
         let (hierarchy, tail) = levels.split_at(pos);
         let (item, suffix) = tail.split_first()?;
@@ -339,7 +339,7 @@ impl<'a> Sequence<'a> {
         Some(key)
     }
 
-    pub fn observe(
+    pub(crate) fn observe(
         &mut self,
         offset: usize,
         path: &[&str],

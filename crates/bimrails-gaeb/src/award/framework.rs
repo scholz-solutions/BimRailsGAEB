@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 
 /// Award of an X83Z invitation to one X84Z bidder (GAEB 3.2–3.4 §5.2).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TimeAward {
     /// File creation time.
     pub time: Option<String>,

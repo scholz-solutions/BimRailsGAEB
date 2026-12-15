@@ -18,13 +18,13 @@ pub(crate) struct SubItem {
 }
 
 impl SubItem {
-    pub fn missing_components(&self, input: &ItemFacts) -> bool {
+    pub(crate) fn missing_components(&self, input: &ItemFacts) -> bool {
         missing_components(self.required_components, input)
     }
 
     // GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Item 4:
     // UPComp can also be volunteered without UPBkdn.
-    pub fn invalid_components(&self, input: &ItemFacts) -> bool {
+    pub(crate) fn invalid_components(&self, input: &ItemFacts) -> bool {
         input.components.len() > self.allowed_components.len()
             || self.allowed_components.contains(&true)
                 && input

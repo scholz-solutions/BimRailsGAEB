@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 /// Individual order against an X86 or X86ZR framework (GAEB 3.2–3.4 §§5.1–5.3).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CallOff {
     /// File creation time.
     pub time: Option<String>,
@@ -32,6 +33,7 @@ pub struct CallOff {
 
 /// One ordered service. Repeating a service requires a distinct output ID.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CallOffLine {
     /// Framework service ID.
     pub source_id: String,

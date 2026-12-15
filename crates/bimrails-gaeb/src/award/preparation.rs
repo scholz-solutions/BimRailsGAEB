@@ -12,6 +12,7 @@ pub use subitems::SubBid;
 
 /// Bidder's address for the X84 contractor block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Bidder {
     /// Address/Name1.
     pub name: String,
@@ -25,6 +26,7 @@ pub struct Bidder {
 
 /// Bidder inputs keyed by the invitation's original XML identifiers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BidData {
     /// Contractor supplied by the bidder.
     pub bidder: Option<Bidder>,
@@ -313,7 +315,11 @@ impl Plan {
         }))
     }
 
-    pub fn prepare(award: &Award, data: &BidData, profile: RuleContext) -> Result<Self, Issue> {
+    pub(crate) fn prepare(
+        award: &Award,
+        data: &BidData,
+        profile: RuleContext,
+    ) -> Result<Self, Issue> {
         let mut plan = Self::default();
         let answers = super::complements::answers(award, data, profile.phase == "84")?;
         let mut groups = HashMap::new();

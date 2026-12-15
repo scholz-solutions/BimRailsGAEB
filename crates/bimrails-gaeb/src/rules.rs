@@ -74,7 +74,7 @@ pub(super) struct LumpSum {
 }
 
 impl ItemFacts {
-    pub fn bid(
+    pub(crate) fn bid(
         unit_price: Option<Decimal>,
         quantity: Option<Decimal>,
         components: Vec<Option<Decimal>>,
@@ -89,50 +89,50 @@ impl ItemFacts {
         }
     }
 
-    pub fn observe_quantity(&mut self, quantity: Option<Decimal>) {
+    pub(crate) fn observe_quantity(&mut self, quantity: Option<Decimal>) {
         self.malformed_quantity |= quantity.is_none();
         self.quantity = quantity;
     }
 
     // tgItem allows both Qty (basis for QtySplit) and BillQty (X89/B).
-    pub fn observe_billing(&mut self, quantity: Option<Decimal>) {
+    pub(crate) fn observe_billing(&mut self, quantity: Option<Decimal>) {
         self.malformed_quantity |= quantity.is_none();
         self.billed_quantity = quantity.map(Box::new);
     }
 
-    pub fn priced_quantity(&self) -> Option<&Decimal> {
+    pub(crate) fn priced_quantity(&self) -> Option<&Decimal> {
         self.billed_quantity.as_deref().or(self.quantity.as_ref())
     }
 
-    pub fn observe_discount(&mut self, discount: Option<Decimal>) {
+    pub(crate) fn observe_discount(&mut self, discount: Option<Decimal>) {
         self.invalid_discount = discount.is_none();
         self.discount = discount;
     }
 
     // Item 6, GAEB 3.3 §11.2.3 and 3.4 §12.2.3.
-    pub fn has_whole_split(&self) -> bool {
+    pub(crate) fn has_whole_split(&self) -> bool {
         matches!((&self.quantity, self.allocations.as_slice()),
             (Some(qty), [Some(Allocation::Quantity(part))]) if qty.value() == part.value())
     }
 
-    pub fn stated_price(&self) -> PriceTerms<'_> {
+    pub(crate) fn stated_price(&self) -> PriceTerms<'_> {
         PriceTerms {
             unit_price: self.unit_price.as_ref(),
             discount: self.discount.as_ref(),
         }
     }
 
-    pub fn price_terms(&self) -> Option<PriceTerms<'_>> {
+    pub(crate) fn price_terms(&self) -> Option<PriceTerms<'_>> {
         (!self.status.not_offered && !self.invalid_discount).then(|| self.stated_price())
     }
 
-    pub fn can_carry_total(&self) -> bool {
+    pub(crate) fn can_carry_total(&self) -> bool {
         !self.malformed_quantity && self.price_terms().is_some()
     }
 
     // GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1. A missing lump-sum quantity
     // implies one for pricing without adding a Qty element to the source.
-    pub fn implicit_one(&self) -> bool {
+    pub(crate) fn implicit_one(&self) -> bool {
         self.lump_sum.declared
             && self.priced_quantity().is_none()
             && !self.malformed_quantity
@@ -193,7 +193,7 @@ impl<T> Rule<T> {
         self.phases.contains(&profile.phase) && self.versions.contains(&profile.version)
     }
 
-    pub fn rejects(&self, profile: RuleContext, facts: &T) -> bool {
+    pub(crate) fn rejects(&self, profile: RuleContext, facts: &T) -> bool {
         self.applies(profile) && (self.violated)(facts)
     }
 }

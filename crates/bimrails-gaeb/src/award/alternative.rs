@@ -6,6 +6,7 @@ const SOURCE: &str = "GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tg
 
 /// An X85 based on an X83 containing the bidder's proposed edits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AlternativeData {
     /// Prices, quantities, text and contractor for the proposed bill.
     pub bid: BidData,

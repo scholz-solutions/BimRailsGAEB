@@ -1,4 +1,17 @@
-//! Core library for reading and writing GAEB data.
+//! Lossless GAEB DA XML documents and their typed business models.
+//!
+//! ```no_run
+//! use bimrails_gaeb::{Document, Model};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let bytes = std::fs::read("tender.x83")?;
+//! let document = Document::read(&bytes);
+//! if let Model::Award(bill) = document.model()? {
+//!     println!("{} ({} positions)", bill.name(), bill.positions().len());
+//! }
+//! # Ok(())
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 
@@ -27,7 +40,7 @@ mod rules;
 mod schema;
 mod transition;
 mod translator;
-pub use transition::IssueData;
+pub use transition::{IssueData, IssueDate};
 pub use translator::transition::Derivation;
 
 pub use award::alternative::AlternativeData;

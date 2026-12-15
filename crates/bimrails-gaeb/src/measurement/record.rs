@@ -62,7 +62,7 @@ pub(super) struct Line {
 }
 
 impl Line {
-    pub fn read(offset: usize, row: String, edition: Edition) -> Option<Self> {
+    pub(crate) fn read(offset: usize, row: String, edition: Edition) -> Option<Self> {
         // GAEB DA XML 3.2–3.4 §7.2.2 specifies characters, not UTF-8 bytes.
         let chars: Vec<_> = row.chars().collect();
         if chars.len() != 80
@@ -134,7 +134,7 @@ impl Line {
         Some(())
     }
 
-    pub fn last(&self) -> bool {
+    pub(crate) fn last(&self) -> bool {
         match self.number {
             Some(91 | 21 | 22 | 23 | 25 | 31 | 32) => self.data.contains('='),
             Some(0 | 30) => self.data.contains('=') || self.data[9..].trim().is_empty(),
@@ -200,7 +200,7 @@ pub(super) struct Block {
 }
 
 impl Block {
-    pub fn read(lines: &[Line], edition: Edition) -> Option<Self> {
+    pub(crate) fn read(lines: &[Line], edition: Edition) -> Option<Self> {
         let first = lines.first()?;
         if !consistent(lines) {
             return None;
@@ -238,7 +238,7 @@ impl Block {
         })
     }
 
-    pub fn targets(&self) -> Vec<&str> {
+    pub(crate) fn targets(&self) -> Vec<&str> {
         match &self.operation {
             Calculation::Expression(e) => e.targets().collect(),
             Calculation::Table(rows, _) => rows
@@ -251,7 +251,7 @@ impl Block {
         }
     }
 
-    pub fn result(&self, lookup: impl Fn(&str) -> Option<BigDecimal>) -> Option<BigDecimal> {
+    pub(crate) fn result(&self, lookup: impl Fn(&str) -> Option<BigDecimal>) -> Option<BigDecimal> {
         let value = match &self.operation {
             Calculation::Marker => BigDecimal::from(0),
             Calculation::Expression(e) => {

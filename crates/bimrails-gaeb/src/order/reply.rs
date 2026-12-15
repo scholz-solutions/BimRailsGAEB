@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// Supplier input keyed by the customer's order item IDs.
 #[derive(Debug, Clone, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct OrderReply {
     /// Offer or confirmation number.
     pub number: Option<String>,
@@ -15,6 +16,7 @@ pub struct OrderReply {
 
 /// Supplier prices in the document currency (GAEB tgOrderItem).
 #[derive(Debug, Clone, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct OrderPrice {
     /// Net unit price.
     pub net_price: Option<Decimal>,
@@ -40,7 +42,7 @@ pub(super) fn valid_decimal(amount: &Decimal, digits: usize) -> bool {
 }
 
 impl Reply<'_> {
-    pub fn validate<'a>(
+    pub(crate) fn validate<'a>(
         &self,
         lines: impl Iterator<Item = (usize, Option<&'a str>)>,
     ) -> Result<Vec<Mismatch>, Mismatch> {

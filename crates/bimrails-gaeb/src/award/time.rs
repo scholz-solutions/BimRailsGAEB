@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// X84Z inputs for the selected X83Z invitation (GAEB 3.2–3.4 §5.2).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TimeBid {
     /// File creation time, HH:MM:SS with optional fractional seconds and zone.
     pub time: Option<String>,
@@ -35,7 +36,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub fn field(self) -> &'static str {
+    pub(crate) fn field(self) -> &'static str {
         match self {
             Self::Hour => "UP",
             Self::Markup | Self::OwnerMarkup => "Markup",
@@ -73,7 +74,7 @@ pub(crate) struct Row {
 }
 
 impl Row {
-    pub fn retained(&self) -> bool {
+    pub(crate) fn retained(&self) -> bool {
         self.kind == Kind::Category || self.requested
     }
 

@@ -5,7 +5,6 @@ use super::{
     fields::child,
     parse,
     rewrite::{Changes, apply, replace, whitespace},
-    transition::calendar,
 };
 use crate::{Diagnostic, Document, IssueData, SchemaValidator};
 use quick_xml::escape::escape;
@@ -21,10 +20,10 @@ pub(super) fn header<'a>(
         child(root, "GAEBInfo").ok_or_else(|| error(root, "gaeb.missing", "missing GAEBInfo"))?;
     let issued =
         child(info, "Date").ok_or_else(|| error(info, "gaeb.missing", "missing GAEBInfo/Date"))?;
-    if !calendar(data.date) {
-        return Err(error(issued, "phase.date", "invalid creation date"));
-    }
-    replace(doc, issued, data.date, changes)?;
+    let creation = data
+        .date
+        .ok_or_else(|| error(issued, "phase.date", "missing creation date"))?;
+    replace(doc, issued, creation.as_str(), changes)?;
     if data.program.chars().count() > 60 {
         return Err(error(
             info,
@@ -65,11 +64,7 @@ impl Document {
         if program.trim().is_empty() {
             return Err(error(root, "phase.program", "missing ProgSystem"));
         }
-        let issuer = IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issuer = IssueData::try_new(date, program, None)?;
         let mut changes = Changes::new();
         let info = header(self, root, &issuer, &mut changes)?;
         for name in ["Time", "ProgName", "Certific"] {

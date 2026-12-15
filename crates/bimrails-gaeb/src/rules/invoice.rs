@@ -29,7 +29,7 @@ pub(crate) struct Subtotal {
 }
 
 impl Subtotal {
-    pub fn reconcile(
+    pub(crate) fn reconcile(
         mut parts: impl Iterator<Item = Option<BigDecimal>>,
         declared: Option<&Decimal>,
         adjustment: Option<&Adjustment>,
@@ -53,7 +53,7 @@ impl Subtotal {
 }
 
 impl Observation {
-    pub fn amount(
+    pub(crate) fn amount(
         markup: bool,
         quantity: &Decimal,
         rate: &Decimal,

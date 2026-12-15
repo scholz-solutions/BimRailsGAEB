@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 /// Project inquiry for selected X83 supplier articles (GAEB 3.1 §7, 3.2–3.4 §9).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Inquiry {
     /// Customer's optional inquiry number.
     pub number: Option<String>,

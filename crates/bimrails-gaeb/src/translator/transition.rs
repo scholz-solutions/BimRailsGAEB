@@ -37,27 +37,8 @@ pub struct Derivation {
     pub open: Vec<Diagnostic>,
 }
 
-pub(super) fn calendar(value: &str) -> bool {
-    let [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2] = *value.as_bytes() else {
-        return false;
-    };
-    if ![y1, y2, y3, y4, m1, m2, d1, d2]
-        .iter()
-        .all(u8::is_ascii_digit)
-    {
-        return false;
-    }
-    let year = value[..4].parse::<u32>().unwrap_or_default();
-    let month = value[5..7].parse::<u32>().unwrap_or_default();
-    let day = value[8..].parse::<u32>().unwrap_or_default();
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let last = match month {
-        2 => 28 + u32::from(leap),
-        4 | 6 | 9 | 11 => 30,
-        1..=12 => 31,
-        _ => 0,
-    };
-    year > 0 && (1..=last).contains(&day)
+fn calendar(value: &str) -> bool {
+    crate::IssueDate::parse(value).is_some()
 }
 
 enum Input<'a> {
@@ -367,17 +348,13 @@ impl<'a> Writer<'a> {
         let offset = node.range().start;
         self.field("Version", self.target.profile.version.as_str());
         self.field("VersDate", self.target.date);
-        if self.data.date.is_empty() {
+        if let Some(date) = self.data.date {
+            self.field("Date", date.as_str());
+        } else {
             self.open.push(
                 self.source
                     .at(offset, "phase.date", "missing GAEBInfo/Date".into()),
             );
-        } else if calendar(self.data.date) {
-            self.field("Date", self.data.date);
-        } else {
-            return Err(self
-                .source
-                .at(offset, "phase.date", "invalid creation date".into()));
         }
         if let Some(value) = self.stamp.time.as_deref() {
             field(&mut self.xml, "Time", value);

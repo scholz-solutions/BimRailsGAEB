@@ -87,7 +87,7 @@ pub(crate) enum Observation {
 }
 
 impl Observation {
-    pub fn discount(base: &Decimal, adjustment: &Adjustment, net: Option<&Decimal>) -> Self {
+    pub(crate) fn discount(base: &Decimal, adjustment: &Adjustment, net: Option<&Decimal>) -> Self {
         Self::Discount(net.is_none_or(|v| v.value() != &adjustment.apply(base.value())))
     }
 }
@@ -345,7 +345,7 @@ pub(crate) struct Structure {
 }
 
 impl Structure {
-    pub fn alternative(
+    pub(crate) fn alternative(
         &mut self,
         offset: usize,
         scope: Scope,
@@ -366,20 +366,20 @@ impl Structure {
         }
     }
 
-    pub fn provisional(&mut self, offset: usize, total: bool) {
+    pub(crate) fn provisional(&mut self, offset: usize, total: bool) {
         if *self.provisional_total.get_or_insert(total) != total {
             self.observations
                 .push((offset, Observation::InconsistentProvisionalTotal));
         }
     }
 
-    pub fn description(&mut self, offset: usize, number: Option<u32>) {
+    pub(crate) fn description(&mut self, offset: usize, number: Option<u32>) {
         let duplicate = number.is_some_and(|n| !self.descriptions.insert(n));
         self.observations
             .push((offset, Observation::Description { duplicate }));
     }
 
-    pub fn complete(mut self) -> Vec<(usize, Observation)> {
+    pub(crate) fn complete(mut self) -> Vec<(usize, Observation)> {
         for group in self.groups.into_values().filter(|g| !g.paired) {
             self.observations.extend(
                 group
@@ -414,7 +414,7 @@ pub(crate) struct TaxBasis<'a> {
 
 impl<'a> TaxBasis<'a> {
     // GAEB 3.1 §2.8.2.11: consecutive surcharges refer to the same group.
-    pub fn item(&mut self, rate: Option<&'a Decimal>, marked: bool) {
+    pub(crate) fn item(&mut self, rate: Option<&'a Decimal>, marked: bool) {
         if self.after_markup {
             *self = Self::default();
         }
@@ -426,7 +426,11 @@ impl<'a> TaxBasis<'a> {
         }
     }
 
-    pub fn mixed(&mut self, kind: &Markup, listed: impl Iterator<Item = &'a Decimal>) -> bool {
+    pub(crate) fn mixed(
+        &mut self,
+        kind: &Markup,
+        listed: impl Iterator<Item = &'a Decimal>,
+    ) -> bool {
         self.after_markup = true;
         match kind {
             Markup::All => self.all.mixed,

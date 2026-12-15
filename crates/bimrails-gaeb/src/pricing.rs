@@ -62,7 +62,7 @@ pub(crate) enum Adjustment {
 }
 
 impl Adjustment {
-    pub fn apply(&self, net: &BigDecimal) -> BigDecimal {
+    pub(crate) fn apply(&self, net: &BigDecimal) -> BigDecimal {
         match self {
             Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount,
             Self::Amount(value) => net - value.value(),
@@ -150,7 +150,11 @@ pub(crate) struct PriceTerms<'a> {
 }
 
 impl PriceTerms<'_> {
-    pub fn total(self, quantity: Option<&Decimal>, implicit_one: bool) -> Option<BigDecimal> {
+    pub(crate) fn total(
+        self,
+        quantity: Option<&Decimal>,
+        implicit_one: bool,
+    ) -> Option<BigDecimal> {
         let price = self.unit_price?;
         let amounts = if implicit_one {
             rounded_amounts(price.value(), self.discount)

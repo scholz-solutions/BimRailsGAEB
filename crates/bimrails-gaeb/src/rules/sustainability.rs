@@ -46,13 +46,17 @@ fn valid_host(host: &str) -> bool {
 
 // RFC 3986 §§2–3. Check syntax locally without resolving a source.
 fn valid_url(url: &str) -> bool {
-    static URL: LazyLock<Option<regex::Regex>> = LazyLock::new(|| {
-        regex::Regex::new(r"\A[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9._~!$&'()*+,;=:@/?\[\]-]|%[0-9A-Fa-f]{2})+(?:#(?:[A-Za-z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?\z").ok()
+    #[expect(
+        clippy::expect_used,
+        reason = "the URI pattern is a fixed RFC 3986 grammar"
+    )]
+    static URL: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"\A[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9._~!$&'()*+,;=:@/?\[\]-]|%[0-9A-Fa-f]{2})+(?:#(?:[A-Za-z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?\z").expect("invalid URI pattern")
     });
     let Some((scheme, body)) = url.split_once(':') else {
         return false;
     };
-    if !URL.as_ref().is_some_and(|pattern| pattern.is_match(url)) {
+    if !URL.is_match(url) {
         return false;
     }
     let Some(network) = body.strip_prefix("//") else {

@@ -6,6 +6,7 @@ const SOURCE: &str = "GAEB 3.1 §§2.7.4.2, 2.8.2.8, 3.2–3.4 §4.4.2 and X84/X
 
 /// Bidder entries for a single numbered subdescription.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SubBid {
     /// Unit price authorized by the client.
     pub price: Option<Decimal>,

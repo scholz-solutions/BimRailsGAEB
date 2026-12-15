@@ -52,7 +52,7 @@ pub(crate) fn accepts_total(item: &ItemFacts, inherited: Option<&ItemFacts>) -> 
 impl Bill {
     // GAEB 3.2 §10.2, 3.3–3.4 §10.3.2 and §4.2.1. IDs are local to the
     // file; all category levels and the optional index belong to the OZ.
-    pub fn reconcile(self, other: Self) -> Result<Vec<Reconciliation>, Fault> {
+    pub(crate) fn reconcile(self, other: Self) -> Result<Vec<Reconciliation>, Fault> {
         if matches!((&self.currency, &other.currency), (Some(a), Some(b)) if a != b) {
             return Err(Fault::Currency);
         }
@@ -102,7 +102,7 @@ pub(crate) struct CostElement {
 }
 
 impl CostElement {
-    pub fn total(&self) -> Option<BigDecimal> {
+    pub(crate) fn total(&self) -> Option<BigDecimal> {
         if let (Some(qty), Some(up)) = (&self.quantity, &self.price)
             && self.markup.as_ref().is_none_or(|m| m.value().is_zero())
         {
@@ -135,7 +135,7 @@ pub(crate) struct Project<'a> {
 }
 
 impl<'a> Project<'a> {
-    pub fn new(bill: &'a Bill) -> Self {
+    pub(crate) fn new(bill: &'a Bill) -> Self {
         let mut numbers = HashMap::new();
         for (number, _, _) in &bill.items {
             let key = number
@@ -157,7 +157,7 @@ impl<'a> Project<'a> {
         }
     }
 
-    pub fn resolve(&self, name: &str, key: &str) -> Option<PositionNumber> {
+    pub(crate) fn resolve(&self, name: &str, key: &str) -> Option<PositionNumber> {
         if name.trim().is_empty() || Some(name) != self.name {
             return None;
         }

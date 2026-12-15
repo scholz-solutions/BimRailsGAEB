@@ -29,7 +29,7 @@ pub(crate) struct Passage {
 }
 
 impl Description {
-    pub fn check(&self, reply: &Self, at: usize, x84: bool, issues: &mut Vec<Issue>) {
+    pub(crate) fn check(&self, reply: &Self, at: usize, x84: bool, issues: &mut Vec<Issue>) {
         if x84 && self.id.is_some() && self.id != reply.id {
             issues.push(Issue::new(
                 if reply.offset == 0 { at } else { reply.offset },

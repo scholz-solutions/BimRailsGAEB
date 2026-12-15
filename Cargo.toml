@@ -21,4 +21,11 @@ unwrap_used = "warn"
 
 [workspace.lints.rust]
 missing_docs = "warn"
+unreachable_pub = "warn"
 unsafe_code = "deny"
+
+[profile.release.package.bimrails-gaeb]
+overflow-checks = true
+
+[profile.release.package.bimrails-gaeb-python]
+overflow-checks = true

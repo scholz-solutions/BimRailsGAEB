@@ -4,15 +4,80 @@ pub(crate) use transfer::{Condition, Key, Tender};
 
 type Names = &'static [&'static str];
 
+/// A Gregorian creation date in the GAEB YYYY-MM-DD format.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct IssueDate<'a>(&'a str);
+
+impl<'a> IssueDate<'a> {
+    /// Parse a date without changing its spelling.
+    #[must_use]
+    pub fn parse(value: &'a str) -> Option<Self> {
+        let [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2] = *value.as_bytes() else {
+            return None;
+        };
+        if ![y1, y2, y3, y4, m1, m2, d1, d2]
+            .iter()
+            .all(u8::is_ascii_digit)
+        {
+            return None;
+        }
+        let year = value.get(..4)?.parse::<u16>().ok()?;
+        let month = value.get(5..7)?.parse::<u8>().ok()?;
+        let day = value.get(8..)?.parse::<u8>().ok()?;
+        let leap =
+            year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+        let last = match month {
+            2 if leap => 29,
+            2 => 28,
+            4 | 6 | 9 | 11 => 30,
+            1..=12 => 31,
+            _ => return None,
+        };
+        (year > 0 && (1..=last).contains(&day)).then_some(Self(value))
+    }
+
+    /// The original date for GAEBInfo/Date.
+    #[must_use]
+    pub const fn as_str(self) -> &'a str {
+        self.0
+    }
+}
+
 /// Values supplied by the issuer of a new document.
 #[derive(Debug, Default, Clone, Copy)]
+#[non_exhaustive]
 pub struct IssueData<'a> {
     /// Creation date, YYYY-MM-DD.
-    pub date: &'a str,
+    pub date: Option<IssueDate<'a>>,
     /// Issuing program and version.
     pub program: &'a str,
     /// Award key, returned unchanged by the bidder (GAEB 3.2–3.4 §4.6.1).
     pub boq_id: Option<&'a str>,
+}
+
+impl<'a> IssueData<'a> {
+    /// An empty date leaves the creation date open for the issuing party.
+    ///
+    /// # Errors
+    /// A nonempty creation date must be a valid calendar date.
+    pub fn try_new(
+        date: &'a str,
+        program: &'a str,
+        boq_id: Option<&'a str>,
+    ) -> Result<Self, crate::Diagnostic> {
+        let date = if date.is_empty() {
+            None
+        } else {
+            Some(IssueDate::parse(date).ok_or_else(|| {
+                crate::Diagnostic::new("phase.date", "invalid creation date", 1, 1)
+            })?)
+        };
+        Ok(Self {
+            date,
+            program,
+            boq_id,
+        })
+    }
 }
 
 pub(crate) struct Transition {
@@ -48,11 +113,11 @@ pub(crate) enum Strategy {
 }
 
 impl Transition {
-    pub fn accepts(&self, source: &str) -> bool {
+    pub(crate) fn accepts(&self, source: &str) -> bool {
         self.sources.contains(&source)
     }
 
-    pub fn rejection(&self, source: &str) -> String {
+    pub(crate) fn rejection(&self, source: &str) -> String {
         if let Strategy::Contract(selection) | Strategy::TimeAward(selection) = self.strategy
             && selection.phases.contains(&source)
         {

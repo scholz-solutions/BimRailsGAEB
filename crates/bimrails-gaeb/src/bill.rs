@@ -5,7 +5,7 @@ use crate::Decimal;
 pub(crate) struct SupplementNumber(u16);
 
 impl SupplementNumber {
-    pub fn new(number: u16) -> Option<Self> {
+    pub(crate) fn new(number: u16) -> Option<Self> {
         (1..999).contains(&number).then_some(Self(number))
     }
 }

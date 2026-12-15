@@ -7,14 +7,17 @@ pub(super) enum Value {
 }
 
 impl Value {
-    pub fn resolve(&self, lookup: &impl Fn(&str) -> Option<BigDecimal>) -> Option<BigDecimal> {
+    pub(crate) fn resolve(
+        &self,
+        lookup: &impl Fn(&str) -> Option<BigDecimal>,
+    ) -> Option<BigDecimal> {
         match self {
             Self::Number(n) => Some(n.clone()),
             Self::Reference(target) => lookup(target),
         }
     }
 
-    pub fn target(&self) -> Option<&str> {
+    pub(crate) fn target(&self) -> Option<&str> {
         if let Self::Reference(target) = self {
             Some(target)
         } else {
@@ -22,7 +25,7 @@ impl Value {
         }
     }
 
-    pub fn free(text: &str) -> Option<Self> {
+    pub(crate) fn free(text: &str) -> Option<Self> {
         if let Some(key) = address(text) {
             return Some(Self::Reference(key));
         }
@@ -181,7 +184,7 @@ fn combine(left: BigDecimal, symbol: char, right: &BigDecimal) -> Option<BigDeci
 }
 
 impl Expression {
-    pub fn targets(&self) -> impl Iterator<Item = &str> {
+    pub(crate) fn targets(&self) -> impl Iterator<Item = &str> {
         self.0.iter().filter_map(|op| {
             if let Op::Value(v) = op {
                 v.target()
@@ -191,7 +194,10 @@ impl Expression {
         })
     }
 
-    pub fn result(&self, lookup: &impl Fn(&str) -> Option<BigDecimal>) -> Option<BigDecimal> {
+    pub(crate) fn result(
+        &self,
+        lookup: &impl Fn(&str) -> Option<BigDecimal>,
+    ) -> Option<BigDecimal> {
         let mut stack = vec![];
         for op in &self.0 {
             let value = match op {
@@ -209,7 +215,7 @@ impl Expression {
     }
 
     // Both FN 00 and FN 91 give multiplication precedence over addition.
-    pub fn fixed(pairs: Vec<(Value, char)>) -> Option<Self> {
+    pub(crate) fn fixed(pairs: Vec<(Value, char)>) -> Option<Self> {
         let mut output = vec![];
         let mut ops = vec![];
         let count = pairs.len();
@@ -231,7 +237,7 @@ impl Expression {
         Some(Self(output))
     }
 
-    pub fn free(input: &str, edition: Edition) -> Option<Self> {
+    pub(crate) fn free(input: &str, edition: Edition) -> Option<Self> {
         let mut parser = Parser {
             input: input.trim_end().strip_suffix('=')?,
             output: vec![],

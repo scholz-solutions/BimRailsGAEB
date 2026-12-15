@@ -29,13 +29,13 @@ pub(crate) enum Observation {
 pub(crate) struct Catalog<'a>(HashSet<Cow<'a, str>>);
 
 impl<'a> Catalog<'a> {
-    pub fn define(&mut self, key: Option<Cow<'a, str>>, fields: Definition) -> Observation {
+    pub(crate) fn define(&mut self, key: Option<Cow<'a, str>>, fields: Definition) -> Observation {
         Observation::Type {
             duplicate: key.is_some_and(|k| !self.0.insert(k)),
             fields,
         }
     }
-    pub fn reference(&self, key: Option<&str>) -> Observation {
+    pub(crate) fn reference(&self, key: Option<&str>) -> Observation {
         Observation::Reference {
             known: key.is_some_and(|k| self.0.contains(k)),
         }
@@ -58,7 +58,7 @@ pub(crate) struct Bill<'a> {
 }
 
 impl Bill<'_> {
-    pub fn compare(&self, calculation: &Self) -> Vec<(usize, Observation)> {
+    pub(crate) fn compare(&self, calculation: &Self) -> Vec<(usize, Observation)> {
         let mut findings = Vec::new();
         if let (Some((_, expected)), Some((at, actual))) = (&self.currency, &calculation.currency)
             && expected != actual

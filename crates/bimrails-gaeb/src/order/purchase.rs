@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 
 /// Customer input for a purchase based on X94 or X96 (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Purchase {
     /// New purchase order number, `PartNo`.
     pub number: Option<String>,

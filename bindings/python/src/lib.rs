@@ -157,25 +157,25 @@ fn bid_data(
     sub_complements: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<gaeb::BidData> {
     let decimal = py.import("decimal")?.getattr("Decimal")?;
-    Ok(gaeb::BidData {
-        not_offered: not_offered.into_iter().flatten().collect(),
-        bidder: bidder.map(Into::into),
-        prices: pricing::amounts(&decimal, prices)?,
-        quantities: pricing::amounts(&decimal, quantities)?,
-        markups: pricing::amounts(&decimal, markups)?,
-        complements: pricing::per_item(complements, |value| value.extract())?,
-        components: pricing::components(&decimal, components)?,
-        subitems: pricing::subitems(subitems)?,
-        sub_complements: pricing::sub_complements(sub_complements)?,
-        sustainability: pricing::indicators(sustainability)?,
-        comments: pricing::comments(comments)?,
-        discounts: pricing::amounts(&decimal, discounts)?,
-        section_discounts: pricing::amounts(&decimal, section_discounts)?,
-        section_amounts: pricing::amounts(&decimal, section_amounts)?,
-        vat: vat
-            .map(|rate| pricing::from_decimal(&decimal, rate))
-            .transpose()?,
-    })
+    let mut input = gaeb::BidData::default();
+    input.not_offered = not_offered.into_iter().flatten().collect();
+    input.bidder = bidder.map(Into::into);
+    input.prices = pricing::amounts(&decimal, prices)?;
+    input.quantities = pricing::amounts(&decimal, quantities)?;
+    input.markups = pricing::amounts(&decimal, markups)?;
+    input.complements = pricing::per_item(complements, |value| value.extract())?;
+    input.components = pricing::components(&decimal, components)?;
+    input.subitems = pricing::subitems(subitems)?;
+    input.sub_complements = pricing::sub_complements(sub_complements)?;
+    input.sustainability = pricing::indicators(sustainability)?;
+    input.comments = pricing::comments(comments)?;
+    input.discounts = pricing::amounts(&decimal, discounts)?;
+    input.section_discounts = pricing::amounts(&decimal, section_discounts)?;
+    input.section_amounts = pricing::amounts(&decimal, section_amounts)?;
+    input.vat = vat
+        .map(|rate| pricing::from_decimal(&decimal, rate))
+        .transpose()?;
+    Ok(input)
 }
 
 #[pymethods]
@@ -206,11 +206,8 @@ impl Document {
     ) -> PyResult<(conversion::Derivation, conversion::Derivation)> {
         let (invitation, bid) = py
             .detach(|| {
-                self.0.export_tender(&gaeb::IssueData {
-                    date,
-                    program,
-                    boq_id,
-                })
+                self.0
+                    .export_tender(&gaeb::IssueData::try_new(date, program, boq_id)?)
             })
             .map_err(failure)?;
         Ok((
@@ -228,11 +225,7 @@ impl Document {
         items: Option<Vec<String>>,
         boq_id: Option<&str>,
     ) -> PyResult<conversion::Derivation> {
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, boq_id).map_err(failure)?;
         let result = py
             .detach(|| {
                 let selected = items.into_iter().flatten().collect();
@@ -253,14 +246,8 @@ impl Document {
     ) -> PyResult<conversion::Derivation> {
         let result = py
             .detach(|| {
-                self.0.derive(
-                    phase,
-                    &gaeb::IssueData {
-                        date,
-                        program,
-                        boq_id,
-                    },
-                )
+                self.0
+                    .derive(phase, &gaeb::IssueData::try_new(date, program, boq_id)?)
             })
             .map_err(failure)?;
         conversion::derive(py, result)
@@ -307,11 +294,7 @@ impl Document {
             subitems,
             sub_complements,
         )?;
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_bid(&issue, &bid))
             .map_err(failure)?;
@@ -361,17 +344,12 @@ impl Document {
             subitems,
             sub_complements,
         )?;
-        let offer = gaeb::AlternativeData {
-            bid,
-            statuses: pricing::per_item(statuses, |value| value.extract())?,
-            permitted,
-            reference_name,
-        };
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let mut offer = gaeb::AlternativeData::default();
+        offer.bid = bid;
+        offer.statuses = pricing::per_item(statuses, |value| value.extract())?;
+        offer.permitted = permitted;
+        offer.reference_name = reference_name;
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_alternative(&issue, &offer))
             .map_err(failure)?;
@@ -392,17 +370,12 @@ impl Document {
         markups: Option<&Bound<'_, PyDict>>,
         quantities: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let decimal = py.import("decimal")?.getattr("Decimal")?;
-        let estimate = gaeb::EstimateData {
-            prices: pricing::amounts(&decimal, prices)?,
-            markups: pricing::amounts(&decimal, markups)?,
-            quantities: pricing::amounts(&decimal, quantities)?,
-        };
+        let mut estimate = gaeb::EstimateData::default();
+        estimate.prices = pricing::amounts(&decimal, prices)?;
+        estimate.markups = pricing::amounts(&decimal, markups)?;
+        estimate.quantities = pricing::amounts(&decimal, quantities)?;
         let result = py
             .detach(|| self.0.prepare_estimate(&issue, &estimate))
             .map_err(failure)?;
@@ -428,19 +401,14 @@ impl Document {
         supplements: Option<&Bound<'_, PyDict>>,
         reference: Option<(String, PyRef<'_, Self>)>,
     ) -> PyResult<conversion::Derivation> {
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
-        let award = gaeb::AwardData {
-            contract_number,
-            contract_date,
-            owner: owner.map(Into::into),
-            alternatives: pricing::per_item(alternatives, |value| value.extract())?,
-            provisional: pricing::per_item(provisional, |value| value.extract())?,
-            supplements: pricing::per_item(supplements, |value| value.extract())?,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
+        let mut award = gaeb::AwardData::default();
+        award.contract_number = contract_number;
+        award.contract_date = contract_date;
+        award.owner = owner.map(Into::into);
+        award.alternatives = pricing::per_item(alternatives, |value| value.extract())?;
+        award.provisional = pricing::per_item(provisional, |value| value.extract())?;
+        award.supplements = pricing::per_item(supplements, |value| value.extract())?;
         let (name, base) = reference.unzip();
         let reference = name.as_deref().zip(base.as_ref().map(|doc| &doc.0));
         let result = py
@@ -466,20 +434,15 @@ impl Document {
         prices: Option<&Bound<'_, PyDict>>,
         unavailable: Option<&Bound<'_, PyList>>,
     ) -> PyResult<conversion::Derivation> {
-        let reply = gaeb::OrderReply {
-            number,
-            prices: pricing::order_prices(prices)?,
-            unavailable: unavailable
-                .into_iter()
-                .flatten()
-                .map(|id| id.extract())
-                .collect::<PyResult<_>>()?,
-        };
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let mut reply = gaeb::OrderReply::default();
+        reply.number = number;
+        reply.prices = pricing::order_prices(prices)?;
+        reply.unavailable = unavailable
+            .into_iter()
+            .flatten()
+            .map(|id| id.extract())
+            .collect::<PyResult<_>>()?;
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_order_reply(&issue, &reply))
             .map_err(failure)?;
@@ -495,10 +458,8 @@ impl Document {
         number: Option<String>,
         articles: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
-        let mut inquiry = gaeb::Inquiry {
-            number,
-            ..gaeb::Inquiry::default()
-        };
+        let mut inquiry = gaeb::Inquiry::default();
+        inquiry.number = number;
         if let Some(selected) = articles {
             let decimal = py.import("decimal")?.getattr("Decimal")?;
             // Extracting the article index can call Python's __index__.
@@ -515,11 +476,7 @@ impl Document {
                 }
             }
         }
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_inquiry(&issue, &inquiry))
             .map_err(failure)?;
@@ -541,18 +498,13 @@ impl Document {
         quantities: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
-        let purchase = gaeb::Purchase {
-            number,
-            call_order,
-            quantities: quantities
-                .map(|q| pricing::amounts(&decimal, Some(q)))
-                .transpose()?,
-        };
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let mut purchase = gaeb::Purchase::default();
+        purchase.number = number;
+        purchase.call_order = call_order;
+        purchase.quantities = quantities
+            .map(|q| pricing::amounts(&decimal, Some(q)))
+            .transpose()?;
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_purchase(&issue, &purchase))
             .map_err(failure)?;
@@ -575,11 +527,7 @@ impl Document {
     ) -> PyResult<conversion::Derivation> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let values = pricing::amounts(&decimal, quantities)?;
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| {
                 self.0
@@ -598,11 +546,7 @@ impl Document {
         program: &str,
         details: Option<&Document>,
     ) -> PyResult<conversion::Derivation> {
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| {
                 self.0
@@ -676,11 +620,7 @@ impl Document {
         program: &str,
         method: Option<&str>,
     ) -> PyResult<conversion::Derivation> {
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_measurements(&issue, method))
             .map_err(failure)?;
@@ -715,11 +655,7 @@ impl Document {
         rows: &Bound<'_, PyDict>,
     ) -> PyResult<Self> {
         let rows = pricing::per_item(Some(rows), |lines| lines.cast::<PyList>()?.extract())?;
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         schema.edit(py, |s| self.0.add_takeoffs(s, &issue, &rows))
     }
 
@@ -844,11 +780,7 @@ impl Document {
         date: &str,
         program: &str,
     ) -> PyResult<conversion::Derivation> {
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.import_calculation(&issue, &calculation.0))
             .map_err(failure)?;
@@ -914,20 +846,15 @@ impl Document {
         markups: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
-        let bid = gaeb::TimeBid {
-            time,
-            program_name,
-            bid_date,
-            bidder: bidder.map(Into::into),
-            percentages: pricing::amounts(&decimal, percentages)?,
-            prices: pricing::amounts(&decimal, prices)?,
-            markups: pricing::amounts(&decimal, markups)?,
-        };
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let mut bid = gaeb::TimeBid::default();
+        bid.time = time;
+        bid.program_name = program_name;
+        bid.bid_date = bid_date;
+        bid.bidder = bidder.map(Into::into);
+        bid.percentages = pricing::amounts(&decimal, percentages)?;
+        bid.prices = pricing::amounts(&decimal, prices)?;
+        bid.markups = pricing::amounts(&decimal, markups)?;
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_time_bid(&issue, &bid))
             .map_err(failure)?;
@@ -958,16 +885,11 @@ impl Document {
         program_name: Option<String>,
         agreement_date: Option<String>,
     ) -> PyResult<conversion::Derivation> {
-        let award = gaeb::TimeAward {
-            time,
-            program_name,
-            agreement_date,
-        };
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let mut award = gaeb::TimeAward::default();
+        award.time = time;
+        award.program_name = program_name;
+        award.agreement_date = agreement_date;
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.award_time_bid(&issue, &bid.0, &award))
             .map_err(failure)?;
@@ -1009,31 +931,26 @@ impl Document {
         lines: Option<&Bound<'_, PyList>>,
         award_number: Option<String>,
     ) -> PyResult<conversion::Derivation> {
-        let order = gaeb::CallOff {
-            award_number,
-            time,
-            program_name,
-            contract_number,
-            contract_date,
-            bill_date,
-            start,
-            end,
-            sites: sites
-                .into_iter()
-                .flatten()
-                .map(|s| Ok(s.cast::<bids::Bidder>()?.get().into()))
-                .collect::<PyResult<_>>()?,
-            lines: lines
-                .into_iter()
-                .flatten()
-                .map(|s| Ok(s.cast::<pricing::CallOffLine>()?.get().0.clone()))
-                .collect::<PyResult<_>>()?,
-        };
-        let issue = gaeb::IssueData {
-            date,
-            program,
-            boq_id: None,
-        };
+        let mut order = gaeb::CallOff::default();
+        order.award_number = award_number;
+        order.time = time;
+        order.program_name = program_name;
+        order.contract_number = contract_number;
+        order.contract_date = contract_date;
+        order.bill_date = bill_date;
+        order.start = start;
+        order.end = end;
+        order.sites = sites
+            .into_iter()
+            .flatten()
+            .map(|s| Ok(s.cast::<bids::Bidder>()?.get().into()))
+            .collect::<PyResult<_>>()?;
+        order.lines = lines
+            .into_iter()
+            .flatten()
+            .map(|s| Ok(s.cast::<pricing::CallOffLine>()?.get().0.clone()))
+            .collect::<PyResult<_>>()?;
+        let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| self.0.prepare_call_off(&issue, &order))
             .map_err(failure)?;

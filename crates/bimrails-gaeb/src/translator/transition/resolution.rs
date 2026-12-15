@@ -42,11 +42,7 @@ impl Document {
         let offer = parse(bid)?;
         let root = source.root_element();
         let reply = offer.root_element();
-        let data = IssueData {
-            date: "",
-            program: "",
-            boq_id: None,
-        };
+        let data = IssueData::default();
         let route = self.authorize(crate::transition::CONTRACT)?;
         let mut writer = self.writer(&data, self.target(root, route.target)?, route);
         let bill = required(required(root, "Award")?, "BoQ")?;

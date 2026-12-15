@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Contracting authority's decisions for the selected X84 or complete X85.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AwardData {
     /// Contract number assigned by the authority.
     pub contract_number: Option<String>,
@@ -36,7 +37,7 @@ pub(crate) struct Choices {
 const SOURCE: &str = "GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3 and tgAccepted";
 
 impl Choices {
-    pub fn alternative(
+    pub(crate) fn alternative(
         &mut self,
         data: &AwardData,
         group: &str,
@@ -60,7 +61,7 @@ impl Choices {
             .map(|choice| choice == serial)
     }
 
-    pub fn provisional(&mut self, data: &AwardData, id: &str, at: usize) -> Option<bool> {
+    pub(crate) fn provisional(&mut self, data: &AwardData, id: &str, at: usize) -> Option<bool> {
         self.provisional.insert(id.to_owned());
         let decision = data.provisional.get(id).copied();
         if decision.is_none() {
@@ -74,7 +75,7 @@ impl Choices {
         decision
     }
 
-    pub fn supplement<'a>(
+    pub(crate) fn supplement<'a>(
         &mut self,
         data: &'a AwardData,
         id: &str,
@@ -103,13 +104,13 @@ impl Choices {
 
     // GAEB 3.3/3.4 §§4.6.3, 8.1.3.8, 8.2.2.8 distinguish the
     // supplement decision from the quoted value and eligibility for billing.
-    pub fn prices_known(&self) -> bool {
+    pub(crate) fn prices_known(&self) -> bool {
         self.open
             .iter()
             .all(|issue| issue.code == "phase.supplement")
     }
 
-    pub fn check(&self, data: &AwardData, at: usize) -> Result<(), Issue> {
+    pub(crate) fn check(&self, data: &AwardData, at: usize) -> Result<(), Issue> {
         if data
             .supplements
             .keys()
@@ -179,7 +180,7 @@ impl Prices {
 
     // GAEB 3.2 §4.6.16, 3.3–3.4 §4.6.17 points 3–7. Retain the total
     // of an unselected group, but carry only selected net totals upward.
-    pub fn close(
+    pub(crate) fn close(
         &mut self,
         mut path: Vec<String>,
         include: bool,

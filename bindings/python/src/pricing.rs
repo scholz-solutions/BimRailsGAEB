@@ -102,14 +102,14 @@ impl SubBid {
     ) -> PyResult<Self> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
-        Ok(Self(gaeb::SubBid {
-            price: parse(price)?,
-            quantity: parse(quantity)?,
-            components: components
-                .into_iter()
-                .map(|n| parse(n.as_ref()))
-                .collect::<PyResult<_>>()?,
-        }))
+        let mut input = gaeb::SubBid::default();
+        input.price = parse(price)?;
+        input.quantity = parse(quantity)?;
+        input.components = components
+            .into_iter()
+            .map(|n| parse(n.as_ref()))
+            .collect::<PyResult<_>>()?;
+        Ok(Self(input))
     }
 
     #[getter]
@@ -182,11 +182,11 @@ impl OrderPrice {
     ) -> PyResult<Self> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
-        Ok(Self(gaeb::OrderPrice {
-            net_price: parse(net_price)?,
-            price_basis: parse(price_basis)?,
-            offer_price: parse(offer_price)?,
-        }))
+        let mut input = gaeb::OrderPrice::default();
+        input.net_price = parse(net_price)?;
+        input.price_basis = parse(price_basis)?;
+        input.offer_price = parse(offer_price)?;
+        Ok(Self(input))
     }
 
     #[getter]
@@ -264,13 +264,13 @@ impl CallOffLine {
     ) -> PyResult<Self> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
-        Ok(Self(gaeb::CallOffLine {
-            source_id,
-            id,
-            quantity: parse(quantity)?,
-            material: parse(material)?,
-            references: references.unwrap_or_default(),
-        }))
+        let mut input = gaeb::CallOffLine::default();
+        input.source_id = source_id;
+        input.id = id;
+        input.quantity = parse(quantity)?;
+        input.material = parse(material)?;
+        input.references = references.unwrap_or_default();
+        Ok(Self(input))
     }
 
     #[getter]
@@ -318,14 +318,14 @@ impl Indicator {
     ) -> PyResult<Self> {
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
-        Ok(Self(gaeb::Indicator {
-            value: parse(value)?,
-            unit,
-            conversion_factor: parse(conversion_factor)?,
-            stages: amounts(&decimal, stages)?,
-            source,
-            comment,
-        }))
+        let mut input = gaeb::Indicator::default();
+        input.value = parse(value)?;
+        input.unit = unit;
+        input.conversion_factor = parse(conversion_factor)?;
+        input.stages = amounts(&decimal, stages)?;
+        input.source = source;
+        input.comment = comment;
+        Ok(Self(input))
     }
     #[getter]
     fn value(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {

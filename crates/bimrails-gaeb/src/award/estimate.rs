@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 
 /// Cost estimates keyed by X81 item ID.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EstimateData {
     /// Estimated unit prices.
     pub prices: BTreeMap<String, Decimal>,
