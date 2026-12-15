@@ -9,6 +9,11 @@ pub(crate) const PHASES: &[&str] = &[
     "52", "80", "81", "82", "83", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
 
+// GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: X52 carries the LV including tgAward/AwardInfo.
+const CONTRACT_PHASES: &[&str] = &[
+    "52", "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
+];
+
 const CONTRACT_TYPE: &str =
     "GAEB 3.1 §2.8.1.1 AwardInfo/SpecialType, 3.2–3.4 §4.6.1 and tgSpecialType";
 
@@ -207,7 +212,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         source: CONTRACT_TYPE,
         message: "MaintInfo requires a maintenance contract",
         versions: ALL,
-        phases: super::AWARD_PHASES,
+        phases: CONTRACT_PHASES,
         violated: |v| matches!(v, Observation::Maintenance(Contract::Framework)),
     },
     Rule {
@@ -215,7 +220,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         source: CONTRACT_TYPE,
         message: "MastAgrInfo requires a framework agreement",
         versions: ALL,
-        phases: super::AWARD_PHASES,
+        phases: CONTRACT_PHASES,
         violated: |v| matches!(v, Observation::Framework(Contract::Maintenance)),
     },
 ];
