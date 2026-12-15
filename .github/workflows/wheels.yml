@@ -44,7 +44,7 @@ jobs:
       - run: cargo doc
       - run: uv sync --locked --no-install-workspace
       - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py --inputs-only ../gaeb-data
+        run: uv run --no-sync python verification/fetch.py --inputs-only target/gaeb-data
       - name: Build stable ABI wheel
         run: uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
       - name: Verify the installed wheel on maintained CPython releases
@@ -61,9 +61,9 @@ jobs:
             "$python" -m mypy.stubtest bimrails_gaeb
             "$python" -m mypy --strict bindings/python/python
             if [[ "$version" == 3.11 ]]; then
-              "$python" verification/check.py ../gaeb-data
+              "$python" verification/check.py target/gaeb-data
             else
-              "$python" verification/wheel.py ../gaeb-data
+              "$python" verification/wheel.py target/gaeb-data
             fi
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -79,7 +79,7 @@ jobs:
             if [[ "$RUNNER_OS" == Windows ]]; then
               python=".test-$version/Scripts/python.exe"
             fi
-            "$python" verification/scaling.py ../gaeb-data || result=1
+            "$python" verification/scaling.py target/gaeb-data || result=1
           done
           exit "$result"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -87,5 +87,5 @@ jobs:
         with:
           name: verification-${{ matrix.os }}
           path: |
-            ../gaeb-data/coverage.tsv
-            ../gaeb-data/timing-*.tsv
+            target/gaeb-data/coverage.tsv
+            target/gaeb-data/timing-*.tsv
