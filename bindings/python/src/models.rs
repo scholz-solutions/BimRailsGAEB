@@ -96,11 +96,11 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Award {
                 source: doc.clone(),
-                name: v.name().map(str::to_owned),
-                project: v.project().map(str::to_owned),
-                project_id: v.project_id().map(str::to_owned),
-                currency: v.currency().map(str::to_owned),
-                lines: py.detach(|| v.lines().map(line).collect()),
+                name: v.model().name().map(str::to_owned),
+                project: v.model().project().map(str::to_owned),
+                project_id: v.model().project_id().map(str::to_owned),
+                currency: v.model().currency().map(str::to_owned),
+                lines: py.detach(|| v.model().lines().map(line).collect()),
             },
         )?
         .into_any(),
@@ -108,7 +108,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Order {
                 source: doc.clone(),
-                lines: py.detach(|| v.lines().map(line).collect()),
+                lines: py.detach(|| v.model().lines().map(line).collect()),
             },
         )?
         .into_any(),
@@ -116,7 +116,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Invoice {
                 source: doc.clone(),
-                lines: py.detach(|| v.lines().map(line).collect()),
+                lines: py.detach(|| v.model().lines().map(line).collect()),
             },
         )?
         .into_any(),
@@ -124,17 +124,17 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             QtyDeterm {
                 source: doc.clone(),
-                lines: py.detach(|| v.lines().map(line).collect()),
+                lines: py.detach(|| v.model().lines().map(line).collect()),
             },
         )?
         .into_any(),
         gaeb::Model::ElementalCosting(v) => {
-            let entries = py.detach(|| v.approaches().cloned().collect());
+            let entries = py.detach(|| v.model().approaches().cloned().collect());
             Py::new(
                 py,
                 ElementalCosting {
                     source: doc.clone(),
-                    currency: v.currency().map(str::to_owned),
+                    currency: v.model().currency().map(str::to_owned),
                     approaches: costs(py, entries)?
                         .into_iter()
                         .map(|value| Py::new(py, value))

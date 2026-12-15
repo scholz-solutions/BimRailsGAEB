@@ -7,7 +7,7 @@
 //! let bytes = std::fs::read("tender.x83")?;
 //! let document = Document::read(&bytes);
 //! if let Model::Award(bill) = document.model()? {
-//!     println!("{} positions", bill.lines().len());
+//!     println!("{} positions", bill.model().lines().len());
 //! }
 //! # Ok(())
 //! # }
@@ -80,18 +80,29 @@ pub use translator::{
     conversion::{Conversion, Loss},
 };
 
-/// Families which carry bill prices or cost elements.
-pub trait CostSource {}
+// C-SEALED: the capability traits name fixed sets of this crate's families.
+// The private supertrait lets them be named in bounds but not implemented
+// elsewhere, so a family can gain a capability without a breaking change.
+mod sealed {
+    pub trait Family {}
+    impl Family for crate::Award {}
+    impl Family for crate::ElementalCosting {}
+    impl Family for crate::Invoice {}
+    impl Family for crate::QtyDeterm {}
+}
+
+/// Families which carry bill prices or cost elements. Sealed.
+pub trait CostSource: sealed::Family {}
 impl CostSource for Award {}
 impl CostSource for ElementalCosting {}
 
-/// Families that can supply an X31 from embedded takeoffs.
-pub trait TakeoffSource {}
+/// Families that can supply an X31 from embedded takeoffs. Sealed.
+pub trait TakeoffSource: sealed::Family {}
 impl TakeoffSource for Award {}
 impl TakeoffSource for Invoice {}
 
-/// Families with REB calculations.
-pub trait Measured {}
+/// Families with REB calculations. Sealed.
+pub trait Measured: sealed::Family {}
 impl Measured for Award {}
 impl Measured for Invoice {}
 impl Measured for QtyDeterm {}
@@ -110,9 +121,13 @@ impl<T> Clone for Translated<'_, T> {
     }
 }
 
-impl<T> std::ops::Deref for Translated<'_, T> {
-    type Target = T;
-    fn deref(&self) -> &Self::Target {
+impl<'a, T> Translated<'a, T> {
+    /// The family model, such as [`Award`] or [`Invoice`], with its declared values.
+    ///
+    /// The view does not dereference to the model, so a method on the view
+    /// never shadows a method of the same name on the model.
+    #[must_use]
+    pub const fn model(&self) -> &'a T {
         self.data
     }
 }
