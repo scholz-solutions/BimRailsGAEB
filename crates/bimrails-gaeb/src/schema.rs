@@ -1,4 +1,5 @@
 mod redefine;
+mod references;
 
 use crate::{Diagnostic, Document};
 use libxml::{
@@ -49,8 +50,8 @@ impl Schema {
         thread::Builder::new()
             .name("gaeb-xsd".into())
             .spawn(move || {
-                let mut context = match compile(&path) {
-                    Ok(context) => context,
+                let (mut context, idrefs) = match compile(&path) {
+                    Ok(compiled) => compiled,
                     Err(error) => {
                         return drop(ready.send(Err(std::io::Error::new(
                             std::io::ErrorKind::InvalidData,
@@ -64,10 +65,13 @@ impl Schema {
                     process,
                 }));
                 for (bytes, reply) in receive {
-                    let mut issues = validate(&mut context, &bytes);
-                    if !issues.is_empty() {
-                        locate(&mut context, &bytes, &mut issues);
-                    }
+                    let issues = match validate(&mut context, &bytes) {
+                        Ok(xml) => references::unresolved(&xml, &bytes, &idrefs),
+                        Err(mut issues) => {
+                            locate(&mut context, &bytes, &mut issues);
+                            issues
+                        }
+                    };
                     let _ = reply.send(issues);
                 }
             })?;
@@ -116,7 +120,7 @@ impl crate::SchemaValidator for Schema {
     }
 }
 
-fn compile(path: &Path) -> Result<SchemaValidationContext, String> {
+fn compile(path: &Path) -> Result<(SchemaValidationContext, Vec<String>), String> {
     let name = path.to_str().ok_or("schema path is not UTF-8")?;
     let mut parser = SchemaParserContext::try_from_file(name).map_err(messages)?;
     let context = match SchemaValidationContext::from_parser(&mut parser) {
@@ -133,7 +137,7 @@ fn compile(path: &Path) -> Result<SchemaValidationContext, String> {
     };
     let warnings = parser.drain_errors();
     if warnings.is_empty() {
-        Ok(context)
+        Ok((context, references::names(path)?))
     } else {
         Err(messages(warnings))
     }
@@ -152,7 +156,11 @@ fn failure(message: &str) -> Diagnostic {
     Diagnostic::unlocated("xsd.validation", message)
 }
 
-fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnostic> {
+// The parsed document on success keeps libxml2's ID table for `references`.
+fn validate(
+    context: &mut SchemaValidationContext,
+    bytes: &[u8],
+) -> Result<libxml::tree::Document, Vec<Diagnostic>> {
     let options = ParserOptions {
         no_net: true,
         recover: false,
@@ -163,24 +171,24 @@ fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnost
     let xml = match Parser::default().parse_string_with_diagnostics(bytes, options) {
         Ok((xml, _warnings)) => xml,
         Err(XmlParseFailure::ParseFailed(errors)) if !errors.is_empty() => {
-            return errors
+            return Err(errors
                 .into_iter()
                 .map(|e| reported(e, parser_line))
-                .collect();
+                .collect());
         }
         Err(error) => {
-            return vec![failure(&format!(
+            return Err(vec![failure(&format!(
                 "cannot parse XML for schema validation: {error}"
-            ))];
+            ))]);
         }
     };
     let Err(errors) = context.validate_document(&xml) else {
-        return Vec::new();
+        return Ok(xml);
     };
     if errors.is_empty() {
-        return vec![failure("XSD validation failed")];
+        return Err(vec![failure("XSD validation failed")]);
     }
-    errors.into_iter().map(|e| reported(e, node_line)).collect()
+    Err(errors.into_iter().map(|e| reported(e, node_line)).collect())
 }
 
 // Parser errors carry the parser's own `int` line counter; validation errors
@@ -261,7 +269,8 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
         return;
     };
     marked.extend_from_slice(rest);
-    for (issue, detail) in issues.iter_mut().zip(validate(context, &marked)) {
+    let details = validate(context, &marked).err().unwrap_or_default();
+    for (issue, detail) in issues.iter_mut().zip(details) {
         if issue.message == detail.message
             && let Some(&(line, column)) = detail.line.and_then(|line| positions.get(&line))
         {
