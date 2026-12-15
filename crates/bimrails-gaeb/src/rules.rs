@@ -12,7 +12,7 @@ use bigdecimal::BigDecimal;
 
 /// An item observation, including contradictory combinations for diagnostics.
 /// Invalid combinations must never be treated as an accepted price.
-#[derive(Default, Debug, Eq, PartialEq)]
+#[derive(Default, Debug, Eq, Hash, PartialEq)]
 pub(super) struct ItemFacts {
     pub unit_price: Option<Decimal>,
     pub components: Vec<Option<Decimal>>,
@@ -26,13 +26,13 @@ pub(super) struct ItemFacts {
     pub content: contents::Content,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, Hash, PartialEq)]
 pub(super) enum Allocation {
     Quantity(Decimal),
     Percent(Decimal),
 }
 
-#[derive(Default, Debug, Eq, PartialEq)]
+#[derive(Default, Debug, Eq, Hash, PartialEq)]
 pub(super) struct LumpSum {
     pub declared: bool,
     pub without_total: bool,
@@ -51,7 +51,7 @@ impl ItemFacts {
     }
 }
 
-#[derive(Default, Debug, Eq, PartialEq)]
+#[derive(Default, Debug, Eq, Hash, PartialEq)]
 pub(super) struct OfferStatus {
     pub not_offered: bool,
     pub cancelled: bool,

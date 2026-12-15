@@ -1,7 +1,7 @@
 use bigdecimal::BigDecimal;
 
 /// An exact XML decimal retaining its lexical form, including trailing zeros.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct Decimal {
     lexical: String,
     value: BigDecimal,

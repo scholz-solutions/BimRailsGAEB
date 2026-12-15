@@ -50,7 +50,7 @@ pub(crate) struct Award {
 pub(crate) struct Layout {
     keys: Vec<u8>,
     surcharges: bool,
-    price_ends: Vec<usize>,
+    price_ids: Vec<usize>,
     prices: usize,
     details: BTreeSet<usize>,
     comments: Vec<usize>,
@@ -85,13 +85,13 @@ impl Layout {
             layout.comments.extend_from_slice(&p.comments);
         }
         if !layout.surcharges {
-            for run in positions
-                .chunk_by(|a, b| a.unit_only == b.unit_only && a.item.facts == b.item.facts)
-            {
-                let end = layout.price_ends.len() + run.len();
-                layout.price_ends.resize(end, end);
-                layout.prices += 1;
+            let mut ids = HashMap::new();
+            for p in positions {
+                let key = (p.unit_only, &p.item.facts);
+                let next = ids.len();
+                layout.price_ids.push(*ids.entry(key).or_insert(next));
             }
+            layout.prices = ids.len();
         }
         layout
     }
@@ -316,26 +316,31 @@ impl IndependentPrices<'_> {
         self.bid.amounts.len()
     }
 
-    pub fn runs(&self) -> usize {
+    pub fn distinct(&self) -> usize {
         self.request.layout.prices.max(self.bid.layout.prices)
     }
 
     pub fn check(&self, range: std::ops::Range<usize>) -> Vec<Issue> {
-        // Equal inputs can share one calculation. A run stops at the first
-        // change in either bill, and each declared IT retains its own location.
+        // A price can be reused only when both the X83 and X84 facts match.
+        // Declared totals and their locations remain specific to each position.
         let mut errors = Vec::new();
-        let mut start = range.start;
-        while start < range.end {
-            let end = self.request.layout.price_ends[start]
-                .min(self.bid.layout.price_ends[start])
-                .min(range.end);
-            let line = &self.request.positions[start];
-            let facts = &self.bid.positions[start].item.facts;
-            let priced = offer(line, facts);
-            for stated in &self.bid.amounts[start..end] {
-                stated.check(line, facts, &priced, None, &mut errors);
-            }
-            start = end;
+        let mut quotes = HashMap::new();
+        let unique = self.distinct() == self.len();
+        for i in range {
+            let line = &self.request.positions[i];
+            let facts = &self.bid.positions[i].item.facts;
+            let single;
+            let priced = if unique {
+                single = offer(line, facts);
+                &single
+            } else {
+                let key = (
+                    self.request.layout.price_ids[i],
+                    self.bid.layout.price_ids[i],
+                );
+                quotes.entry(key).or_insert_with(|| offer(line, facts))
+            };
+            self.bid.amounts[i].check(line, facts, priced, None, &mut errors);
         }
         errors
     }

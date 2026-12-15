@@ -363,7 +363,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
 }
 
 fn check_prices(lines: &award::IndependentPrices<'_>) -> Vec<award::Issue> {
-    if lines.runs() < 1024 {
+    if lines.distinct() < 1024 {
         return lines.check(0..lines.len());
     }
     let middle = lines.len() / 2;
