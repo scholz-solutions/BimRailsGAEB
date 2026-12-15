@@ -202,7 +202,7 @@ MUTATIONS = [
     (
         "markup_changes",
         "rules/contents",
-        'i.status().is_some_and(|s| {\n                !matches!(\n                    s,\n                    "Withdrawn" | "Rejected" | "ObjToRecj" | "FormAckn" | "Approved"\n                )\n            })',
+        "!award_status(s)",
         "false",
     ),
 ]

@@ -65,6 +65,7 @@ import renumber
 import requirements
 import scaling
 import sequences
+import supplement_awards
 import supplements
 import surcharges
 import sustainability
@@ -126,6 +127,7 @@ OPERATIONS = {
         calculations,
         components,
         awards,
+        supplement_awards,
         award_pairs,
         alternative_awards,
         renumber,
@@ -484,6 +486,7 @@ def run(root):
     reb_editions.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)
+    supplement_awards.run(root, verdicts)
     award_pairs.run(root, verdicts)
     alternative_awards.run(root, verdicts)
     difference_awards.run(root, verdicts)

@@ -1,5 +1,8 @@
 use super::{Award, Issue, add, price_bid, totals::Adjustment};
-use crate::Bidder;
+use crate::{
+    Bidder,
+    rules::contents::{CHANGE, award_status},
+};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -14,6 +17,9 @@ pub struct AwardData {
     pub alternatives: BTreeMap<String, String>,
     /// Acceptance per provisional X83 item ID.
     pub provisional: BTreeMap<String, bool>,
+    /// X86 decisions by bill, category or position ID (GAEB tgCOStatus).
+    /// The offer retains its prices. Only approved supplements are billable.
+    pub supplements: BTreeMap<String, String>,
     /// Authority's address when missing in the invitation.
     pub owner: Option<Bidder>,
 }
@@ -22,6 +28,7 @@ pub struct AwardData {
 pub(crate) struct Choices {
     groups: BTreeMap<String, BTreeSet<u16>>,
     provisional: BTreeSet<String>,
+    supplements: BTreeSet<String>,
     pub open: Vec<Issue>,
 }
 
@@ -66,7 +73,54 @@ impl Choices {
         decision
     }
 
+    pub fn supplement<'a>(
+        &mut self,
+        data: &'a AwardData,
+        id: &str,
+        at: usize,
+    ) -> Result<Option<&'a str>, Issue> {
+        self.supplements.insert(id.to_owned());
+        let Some(status) = data.supplements.get(id) else {
+            self.open.push(Issue::new(
+                at,
+                "phase.supplement",
+                "missing supplement decision",
+                CHANGE,
+            ));
+            return Ok(None);
+        };
+        if !award_status(status) {
+            return Err(Issue::new(
+                at,
+                "phase.supplement",
+                "invalid X86 supplement status",
+                CHANGE,
+            ));
+        }
+        Ok(Some(status))
+    }
+
+    // GAEB 3.3/3.4 §§4.6.3, 8.1.3.8, 8.2.2.8 distinguish the
+    // supplement decision from the quoted value and eligibility for billing.
+    pub fn prices_known(&self) -> bool {
+        self.open
+            .iter()
+            .all(|issue| issue.code == "phase.supplement")
+    }
+
     pub fn check(&self, data: &AwardData, at: usize) -> Result<(), Issue> {
+        if data
+            .supplements
+            .keys()
+            .any(|id| !self.supplements.contains(id))
+        {
+            return Err(Issue::new(
+                at,
+                "phase.supplement",
+                "unknown supplement decision",
+                CHANGE,
+            ));
+        }
         for (group, selected) in &data.alternatives {
             if !selected.parse::<u16>().is_ok_and(|serial| {
                 self.groups

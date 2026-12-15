@@ -346,6 +346,7 @@ class Document:
         owner: Bidder | None = None,
         alternatives: dict[str, str] | None = None,
         provisional: dict[str, bool] | None = None,
+        supplements: dict[str, str] | None = None,
         reference: tuple[str, Document] | None = None,
     ) -> Derivation: ...
     def prepare_inquiry(

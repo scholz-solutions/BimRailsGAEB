@@ -276,12 +276,38 @@ impl<'a> Writer<'a> {
             }
         }
     }
+    fn supplement_status(
+        &mut self,
+        node: Element<'a>,
+        choices: &mut Choices,
+        data: &AwardData,
+    ) -> Result<(), Diagnostic> {
+        let number = text(node, "CONo").and_then(|v| v.trim().parse::<u16>().ok());
+        if !matches!(number, Some(1..=998)) {
+            return Ok(());
+        }
+        let owner = if node.tag_name().name() == "BoQInfo" {
+            node.parent_element().unwrap_or(node)
+        } else {
+            node
+        };
+        let id = owner
+            .attribute("ID")
+            .ok_or_else(|| error(owner, "phase.id", "missing supplement ID"))?;
+        let status = choices
+            .supplement(data, id.trim(), node.range().start)
+            .map_err(|issue| self.source.at(issue.offset, issue.code, issue.message))?;
+        self.replace(node, "COStatus", status);
+        Ok(())
+    }
+
     fn execution(
         &mut self,
         node: Element<'a>,
         choices: &mut Choices,
         data: &AwardData,
     ) -> Result<Option<bool>, Diagnostic> {
+        self.supplement_status(node, choices, data)?;
         let (group, serial) = if node.tag_name().name() == "BoQCtgy" {
             ("ALNBGroupNo", "ALNBSerNo")
         } else {
@@ -423,6 +449,7 @@ impl<'a> Writer<'a> {
         for ((item, offer), position) in items(root).zip(items(reply)).zip(&mut request.positions) {
             self.detail(item, offer);
             if text(offer, "AlterBidStatus").as_deref() == Some("N/A") {
+                self.supplement_status(item, &mut choices, data)?;
                 position.unit_only = true;
                 continue;
             }
@@ -431,7 +458,7 @@ impl<'a> Writer<'a> {
         }
         let diagnostic = |i: crate::award::Issue| self.source.at(i.offset, i.code, i.message);
         choices.check(data, request.offset).map_err(diagnostic)?;
-        let complete = choices.open.is_empty();
+        let complete = choices.prices_known();
         self.open.extend(choices.open.into_iter().map(diagnostic));
         let mut prices = price(&request, bid);
         for (((item, response), pos), line) in items(root)
@@ -473,6 +500,13 @@ impl<'a> Writer<'a> {
             ));
         }
         self.contract_header(required(root, "Award")?, required(offer, "Award")?, data)?;
+        // GAEB §4.6.3 and tgCOInfo: item decisions take precedence. No collective
+        // status or award date is implied by an earlier invitation.
+        for info in nodes(root, "COInfo") {
+            self.replace(info, "COPhase", Some("SupplAgree"));
+            self.replace(info, "COStatus", None);
+            self.replace(info, "CODate", None);
+        }
         self.valuation(root, offer, bid, data)
     }
 }

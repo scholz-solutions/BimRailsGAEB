@@ -357,7 +357,7 @@ impl Document {
         clippy::too_many_arguments,
         reason = "keyword-only Python contract inputs"
     )]
-    #[pyo3(signature=(bid, date, program, *, contract_number=None, contract_date=None, owner=None, alternatives=None, provisional=None, reference=None))]
+    #[pyo3(signature=(bid, date, program, *, contract_number=None, contract_date=None, owner=None, alternatives=None, provisional=None, supplements=None, reference=None))]
     fn award_bid(
         &self,
         py: Python<'_>,
@@ -369,6 +369,7 @@ impl Document {
         owner: Option<&bids::Bidder>,
         alternatives: Option<std::collections::BTreeMap<String, String>>,
         provisional: Option<std::collections::BTreeMap<String, bool>>,
+        supplements: Option<std::collections::BTreeMap<String, String>>,
         reference: Option<(String, PyRef<'_, Self>)>,
     ) -> PyResult<conversion::Derivation> {
         let issue = gaeb::IssueData {
@@ -382,6 +383,7 @@ impl Document {
             owner: owner.map(Into::into),
             alternatives: alternatives.unwrap_or_default(),
             provisional: provisional.unwrap_or_default(),
+            supplements: supplements.unwrap_or_default(),
         };
         let (name, base) = reference.unzip();
         let reference = name.as_deref().zip(base.as_ref().map(|doc| &doc.0));

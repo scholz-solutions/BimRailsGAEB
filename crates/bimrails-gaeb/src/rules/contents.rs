@@ -35,7 +35,7 @@ impl Content {
 }
 
 const FULL: &[&str] = &["80", "81", "82", "83", "85", "86"];
-const CHANGE: &str = "GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo";
+pub(crate) const CHANGE: &str = "GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo";
 
 pub(crate) static RULES: &[Rule<Content>] = &[
     Rule {
@@ -95,13 +95,14 @@ pub(crate) static CHANGE_RULES: &[Rule<Content>] = &[
         message: "invalid supplement status for X86",
         versions: ALL,
         phases: &["86"],
-        violated: |i| {
-            i.status().is_some_and(|s| {
-                !matches!(
-                    s,
-                    "Withdrawn" | "Rejected" | "ObjToRecj" | "FormAckn" | "Approved"
-                )
-            })
-        },
+        violated: |i| i.status().is_some_and(|s| !award_status(s)),
     },
 ];
+
+// GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCOStatus.
+pub(crate) fn award_status(status: &str) -> bool {
+    matches!(
+        status,
+        "Withdrawn" | "Rejected" | "ObjToRecj" | "FormAckn" | "Approved"
+    )
+}

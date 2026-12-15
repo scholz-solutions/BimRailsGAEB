@@ -91,6 +91,8 @@ mod relations;
 mod renumber;
 #[path = "corpus/sequences.rs"]
 mod sequences;
+#[path = "corpus/supplement_awards.rs"]
+mod supplement_awards;
 #[path = "corpus/supplements.rs"]
 mod supplements;
 #[path = "corpus/sustainability.rs"]
@@ -208,6 +210,7 @@ macro_rules! operations {
 operations!(
     alternative_awards,
     alternatives,
+    supplement_awards,
     award_pairs,
     awards,
     bid_comments,

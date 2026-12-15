@@ -121,7 +121,20 @@ impl Findings {
         }
     }
 
+    fn supplement(&mut self, source: &Fields, actual: &Fields) {
+        use crate::rules::contents::{CHANGE, award_status};
+        let number = |item: &Fields| item.get("CONo")?.trim().parse::<u16>().ok();
+        let original = number(source);
+        if original != number(actual) {
+            self.mismatch(actual, "CONo", "award.supplement", CHANGE);
+        }
+        if matches!(original, Some(1..=998)) && !actual.get("COStatus").is_some_and(award_status) {
+            self.mismatch(actual, "COStatus", "award.supplement", CHANGE);
+        }
+    }
+
     fn line(&mut self, source: &Fields, quote: &Fields, actual: &Fields) {
+        self.supplement(source, actual);
         self.detail(source, quote, actual);
         self.indexed(
             actual,
@@ -367,6 +380,7 @@ fn groups(
         .rev()
     {
         let Some(actual) = actual else { continue };
+        findings.supplement(&entry.fields, actual);
         findings.fields(
             actual,
             &entry.fields,
