@@ -9,9 +9,9 @@ use std::{
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(root.join("reb-editions/cases.tsv"))?;
     let mut schemas = HashMap::new();
-    assert_eq!(cases.lines().count(), 267);
+    assert_eq!(cases.lines().count(), 343);
     for line in cases.lines() {
-        let [xsd, path, _, _, _, _, expected]: [&str; 7] = line
+        let [xsd, path, _, _, _, kind, expected]: [&str; 7] = line
             .split('\t')
             .collect::<Vec<_>>()
             .try_into()
@@ -23,19 +23,35 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             Entry::Vacant(slot) => slot.insert(Schema::compile(xsd)?),
         };
         assert!(schema.validate(&doc).is_empty(), "{path}");
+        if kind == "reb-fixed" {
+            let found: Vec<_> = doc
+                .check_rules()?
+                .iter()
+                .map(|d| format!("{}@{}:{}", d.code, d.line, d.column))
+                .collect();
+            let wanted: Vec<_> = expected
+                .contains('@')
+                .then_some(expected)
+                .into_iter()
+                .collect();
+            assert_eq!(found, wanted, "{path}");
+        }
         verify(&doc, path, expected)?;
     }
     Ok(())
 }
 
 fn verify(doc: &Document, path: &str, expected: &str) -> Result<(), Box<dyn Error>> {
-    if expected == "reject" {
+    if expected == "reject" || expected.contains('@') {
         let fault = doc
             .measurements()
             .err()
             .ok_or("accepted illegal REB takeoff")?;
         assert_eq!(fault.code, "measurement.row", "{path}");
         assert!(fault.line > 0 && fault.column > 0, "{path}");
+        if let Some((_, site)) = expected.split_once('@') {
+            assert_eq!(format!("{}:{}", fault.line, fault.column), site, "{path}");
+        }
         return Ok(());
     }
     let items = doc.measurements()?;

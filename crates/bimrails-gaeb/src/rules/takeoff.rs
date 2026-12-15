@@ -1,4 +1,5 @@
 use super::{Rule, SINCE_32};
+use crate::measurement::FieldIssue;
 use std::collections::HashSet;
 
 #[derive(Debug)]
@@ -7,6 +8,7 @@ pub(crate) enum Observation {
     AttachmentName,
     AttachmentData,
     InvalidAddress,
+    Field(FieldIssue),
     Duplicate,
     Explanation {
         mismatch: bool,
@@ -40,6 +42,22 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: SINCE_32,
         phases: PHASES,
         violated: |v| matches!(v, Observation::InvalidAddress),
+    },
+    Rule {
+        code: "measurement.sign",
+        source: "GAEB 3.2–3.4 §§7.1, 7.2.2, REB-VB 23.003 (2009) §§2.1.2–3, table 1 pp. 18–20",
+        message: "only coordinates and stations may carry signs in fixed fields",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Field(FieldIssue::Sign)),
+    },
+    Rule {
+        code: "measurement.operator",
+        source: "GAEB 3.2–3.4 §§7.1, 7.2.2, REB-VB 23.003 (2009) §§2.1.3, 2.2.2.2, table 1 p. 19",
+        message: "FN 00 and FN 30 permit only +, -, *, / and the closing =",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |v| matches!(v, Observation::Field(FieldIssue::Operator)),
     },
     Rule {
         code: "measurement.duplicate",

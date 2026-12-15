@@ -5,6 +5,7 @@ mod record;
 use crate::{Decimal, PositionNumber};
 use bigdecimal::{BigDecimal, RoundingMode};
 use record::{Block, Line};
+pub(crate) use record::{FieldIssue, field_issues};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Quantity determination for a single bill position.

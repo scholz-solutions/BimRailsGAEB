@@ -66,27 +66,42 @@ fn verify(schema: &Schema, row: &[&str; 6]) -> Result<()> {
         values(&reply, Path::new(path))?;
     }
     if !matches!(kind, "empty" | "method" | "source") {
-        let issues = doc.check_measurements(&reply)?;
-        if code == "-" {
-            assert!(issues.is_empty(), "{path} {issues:?}");
-        } else {
-            assert!(
-                issues
-                    .iter()
-                    .any(|d| d.code == format!("measurement.{code}")
-                        && format!("{}:{}", d.line, d.column) == point),
-                "{path} {issues:?}"
-            );
-        }
+        verify_pair(&doc, &reply, path, code, point)?;
     }
     assert!(doc.as_bytes() == original && reply.as_bytes() == raw);
+    Ok(())
+}
+
+fn verify_pair(
+    doc: &Document,
+    reply: &Document,
+    path: &str,
+    code: &str,
+    point: &str,
+) -> Result<()> {
+    let issues = doc.check_measurements(reply)?;
+    if code == "assignment" {
+        assert_eq!(issues.len(), 1, "{path} {issues:?}");
+    }
+    if code == "-" {
+        assert!(issues.is_empty(), "{path} {issues:?}");
+    } else {
+        assert!(
+            issues
+                .iter()
+                .any(|d| d.code == format!("measurement.{code}")
+                    && format!("{}:{}", d.line, d.column) == point),
+            "{path} {issues:?}"
+        );
+    }
     Ok(())
 }
 
 pub(super) fn check(root: &Path) -> Result<()> {
     let cases = fs::read_to_string(root.join("extraction/cases.tsv"))?;
     let mut schemas = HashMap::new();
-    let mut count = 0;
+    let mut extracted = 0;
+    let mut compared = 0;
     for line in cases.lines() {
         let fields: Vec<_> = line.split('\t').collect();
         let row: &[&str; 6] = fields.as_slice().try_into()?;
@@ -94,8 +109,9 @@ pub(super) fn check(root: &Path) -> Result<()> {
             slot.insert(Schema::compile(row[0])?);
         }
         verify(&schemas[row[0]], row)?;
-        count += usize::from(row[3] == "extract");
+        extracted += usize::from(row[3] == "extract");
+        compared += usize::from(row[3] == "compare");
     }
-    assert_eq!(count, 31);
+    assert_eq!((extracted, compared), (33, 18));
     Ok(())
 }

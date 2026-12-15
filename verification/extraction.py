@@ -8,6 +8,7 @@ import bimrails_gaeb as gaeb
 import measurements
 from award_pairs import locations
 from awards import rows
+from invoices import adapt
 from lxml import etree as ET
 from profiles import entries
 from tender import DATE, PROGRAM, xml
@@ -52,6 +53,16 @@ def compare(data, result):
     )
 
 
+def assignment(line, kind=None, value=None):
+    ns = f"{{{ET.QName(line).namespace}}}"
+    node = ET.SubElement(line, ns + "CtlgAssign")
+    ET.SubElement(node, ns + "CtlgID").text = "site"
+    ET.SubElement(node, ns + "CtlgCode").text = "south"
+    if kind is not None:
+        ET.SubElement(node, ns + "Quantity", Type=kind).text = value
+    return node
+
+
 def changes(raw):
     for code, tag, replacement in (
         ("reference", "RefBoQName", "Different bill"),
@@ -75,15 +86,44 @@ def changes(raw):
             value = node.get("Row")
             node.set("Row", value[:13] + "Changed  " + value[22:])
         elif code == "assignment":
-            ns = f"{{{ET.QName(node).namespace}}}"
-            node = ET.SubElement(node, ns + "CtlgAssign")
-            ET.SubElement(node, ns + "CtlgID").text = "site"
-            ET.SubElement(node, ns + "CtlgCode").text = "south"
+            node = assignment(node)
         else:
             assert node.text != replacement
             node.text = replacement
         data = ET.tostring(tree, encoding="utf-8")
         yield data, code, locations(data, tree)[node]
+
+
+def assigned(raw, kind, value):
+    tree = xml(raw)
+    node = assignment(tree.find(".//{*}QDetermItem"), kind, value)
+    data = ET.tostring(tree, encoding="utf-8")
+    return data, locations(data, tree)[node]
+
+
+# GAEB 3.3/2021 §7.4.3, 3.3/2023 and 3.4 §7.5.3, tgCtlgAssignQuantity.
+def catalogues(root, schemas):
+    original = (root / "files/sortsys/sortsys.x31").read_bytes()
+    for xsd, path, v, h, _, mode in rows(root / "embedded/cases.tsv"):
+        if h != "86" or mode != "ok" or v == "3.2":
+            continue
+        source = root / f"extraction/{v}-assigned.X86"
+        data, _ = assigned(Path(path).read_bytes(), "Pct", "25")
+        source.write_bytes(data)
+        yield source, Path(xsd), "source", data, "-", "-"
+        target = schemas[v, "31", Path(xsd).stem.split("_")[-1]]
+        yield source, target, "extract", None, "-", "-"
+        for (version, phase, release), schema in schemas.items():
+            if (version, phase) != (v, "31"):
+                continue
+            reply = adapt(original.replace(b"2023-01", release.encode()), schema, v)
+            for kind, value, code in (
+                ("Pct", "+025.000", "-"),
+                ("Absolut", "25", "assignment"),
+                ("Pct", "25.000001", "assignment"),
+            ):
+                body, point = assigned(reply, kind, value)
+                yield source, schema, "compare", body, code, point
 
 
 def probes(root, schemas):
@@ -159,7 +199,11 @@ def run(root, verdicts):
         for x, v, h, _, _ in entries(root / "files")
         if h in {"31", "86"} and v != "3.1"
     }
-    matrix = [*probes(root, schemas), *published(root, schemas)]
+    matrix = [
+        *probes(root, schemas),
+        *published(root, schemas),
+        *catalogues(root, schemas),
+    ]
     with (out / "cases.tsv").open("w", encoding="utf-8") as cases:
         for i, (source, xsd, kind, data, code, point) in enumerate(matrix):
             if data is None:
@@ -214,6 +258,8 @@ def values(doc, path):
 
 def check_pair(doc, reply, code, point, path):
     issues = doc.check_measurements(reply)
+    if code == "assignment":
+        assert len(issues) == 1, (path, issues)
     if code == "-":
         assert not issues, (path, issues)
     else:
@@ -242,4 +288,4 @@ def check(root):
             check_pair(doc, reply, code, point, path)
         assert doc.to_bytes() == data and reply.to_bytes() == raw
         counts[kind] += 1
-    assert counts["extract"] == 31 and counts["native"] == 5 and counts["compare"] == 9
+    assert counts["extract"] == 33 and counts["native"] == 5 and counts["compare"] == 18

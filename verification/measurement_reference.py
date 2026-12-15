@@ -78,6 +78,10 @@ def editions():
             "triangle": "1*1*0.5",
             "subtotal": "(1+2)*2",
             "double": "2+2",
+            "negative": "-1",
+            "negative_product": "-(1*2)",
+            "fixed_math": "2+3*4/6-2",
+            "free_power": "pow(2,3)",
         }.items()
     }
 

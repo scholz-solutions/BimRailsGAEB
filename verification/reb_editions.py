@@ -17,6 +17,51 @@ def cells(*values, end=" "):
     return " ".join(fields) + end
 
 
+def fixed_fields():
+    # REB-VB 23.003 (2009) §§2.1.2–3, 2.2.8 and §2.5.1 table 1 pp. 18–20.
+    a, b = "0001A0", "0001B0"
+    for sign in ("-1000", "+1000"):
+        yield [take(a, 0, cells(sign, end="="))], "sign"
+        yield [take(a, 4, cells(2000, sign))], "sign"
+    for fn in (0, 30):
+        yield [take(a, fn, "     2000^  3000=")], "operator"
+    yield [take(a, 0, "     2000+ -1000=")], "sign"
+    for fn, data, value in (
+        (0, cells(1000, end="="), "negative"),
+        (4, cells(1000, 2000), "negative_product"),
+    ):
+        line = take(a, fn, data)
+        yield [line[:22] + "-" + line[23:]], value
+    expr = "     2000+  3000*  4000/  6000-  2000="
+    yield [take(a, 0, expr)], "fixed_math"
+    yield [take(a, 91, "2**3=")], "free_power"
+    yield [take(a, 21, cells("", -3000, 0, 0, "+4000", end="="))], "distance"
+    yield [take(a, 21, cells(-1000, 0, 0, 3000, 4000, end="="))], "sign"
+    start = take(a, 22, cells("", -1000, 0, -1000, 1000))
+    for depth, result in (("", "triangle"), ("+1000", "sign")):
+        yield [start, take(b, 22, cells(depth, 0, 1000, -1000, 0, end="="))], result
+    for fn, fields, result in ((23, (), "profile"), (25, (2000, 2000), "trapezoid")):
+        start = take(a, fn, cells("-0,5", 1000, *fields))
+        station = "+1,5" if fn == 23 else "+0,5"
+        for height, expected in ((1000, result), (-1000, "sign")):
+            yield (
+                [start, take(b, fn, cells(station, height, *fields, end="="))],
+                expected,
+            )
+
+
+def fixed_cases(out, xsd, template, table):
+    for i, (lines, expected) in enumerate(fixed_fields()):
+        target = out / f"{xsd.stem}-fixed-{i}.X31"
+        data = document(template, 2009, {1: lines})
+        target.write_bytes(data.encode())
+        if expected in {"sign", "operator"}:
+            prefix = data[: data.rindex("<QTakeoff ")].splitlines()
+            site = f"{len(prefix)}:{len(prefix[-1]) + 1}"
+            expected = f"measurement.{expected}@{site}"
+        yield target, table.get(expected, expected)
+
+
 def references_by_oz():
     # MWM, Das Freie REB Buch (2019), §2.8 and p. 16. Position 2 precedes
     # position 10 numerically even if its XML and sheet address come later.
@@ -160,6 +205,18 @@ def run(root, rows, verdicts):
             if phase != "31" or kind != "valid" or not valid:
                 continue
             template = path.read_text(encoding="utf-8")
+            for target, result in fixed_cases(out, x, template, table):
+                print(
+                    x,
+                    target,
+                    v,
+                    phase,
+                    family,
+                    "reb-fixed",
+                    result,
+                    sep="\t",
+                    file=stream,
+                )
             for i, (positions, old, new) in enumerate(cases):
                 for edition, expected in [(1979, old), (2009, new)]:
                     target = out / f"{x.stem}-{edition}-{i}.X31"
@@ -181,32 +238,40 @@ def run(root, rows, verdicts):
         for entry in foreign(out, rows):
             print(*entry, sep="\t", file=stream)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * (8 * len(cases) + 3), [
+    assert answers == ["valid"] * (8 * len(cases) + 4 * 19 + 3), [
         (i, x) for i, x in enumerate(answers) if x != "valid"
     ][:3]
 
 
 def check(root):
     cases = (root / "reb-editions/cases.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(cases) == 267
+    assert len(cases) == 343
     schemas = {}
     for line in cases:
-        x, path, _, _, _, _, expected = line.split("\t")
+        x, path, _, _, _, kind, expected = line.split("\t")
         raw = Path(path).read_bytes()
         doc = gaeb.Document(raw)
         if x not in schemas:
             schemas[x] = gaeb.Schema(Path(x))
         assert not schemas[x].validate(doc), path
+        if kind == "reb-fixed":
+            found = [f"{d.code}@{d.line}:{d.column}" for d in doc.check_rules()]
+            assert found == ([expected] if "@" in expected else []), (
+                path,
+                found,
+                expected,
+            )
         verify(doc, expected, raw, path)
     print(len(cases), "REB 1979 and 2009 calculations in X31")
 
 
 def verify(doc, expected, raw, path):
-    if expected == "reject":
+    if expected.startswith(("reject", "measurement.")):
         try:
             doc.measurements()
         except ValueError as exc:
-            assert str(exc).startswith("measurement.row at "), (path, exc)
+            site = expected.partition("@")[2]
+            assert str(exc).startswith(f"measurement.row at {site}"), (path, exc)
             return
         raise AssertionError(path)
     for item, amount in zip(doc.measurements(), expected.split(","), strict=True):

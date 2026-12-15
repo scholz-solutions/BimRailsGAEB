@@ -5,6 +5,40 @@ use super::{
 };
 use bigdecimal::{BigDecimal, One};
 
+const FIELDS: [(usize, usize); 5] = [(0, 9), (10, 16), (17, 23), (24, 30), (31, 37)];
+
+#[derive(Debug)]
+pub(crate) enum FieldIssue {
+    Sign,
+    Operator,
+}
+
+fn formula_number(row: &[char]) -> Option<u8> {
+    row[29..31].iter().collect::<String>().trim().parse().ok()
+}
+
+// REB-VB 23.003 (2009) §§2.1.2–3, 2.2.2.2, table 1 pp. 18–20.
+pub(crate) fn field_issues(row: &[char]) -> Vec<FieldIssue> {
+    let mut issues = vec![];
+    if row.len() != 80 || row[12] == '*' {
+        return issues;
+    }
+    let Some(number @ 0..=90) = formula_number(row) else {
+        return issues;
+    };
+    let data = &row[31..69];
+    for (i, (start, end)) in FIELDS.into_iter().enumerate() {
+        let coordinate = matches!((number, i), (21 | 22, 1..=4) | (23 | 25, 0));
+        if !coordinate && data[start..end].iter().any(|c| matches!(c, '+' | '-')) {
+            issues.push(FieldIssue::Sign);
+        }
+        if matches!(number, 0 | 30) && !matches!(data[end], ' ' | '+' | '-' | '*' | '/' | '=') {
+            issues.push(FieldIssue::Operator);
+        }
+    }
+    issues
+}
+
 // REB-VB 23.003 (2009) §§2.1.2, 2.2.2.2, REB-Allgemein §4.4.1–2.
 // Outside the explanation, trailing blanks in fixed numeric fields stand for zeros.
 fn fixed(text: &str) -> Option<BigDecimal> {
@@ -31,7 +65,10 @@ impl Line {
     pub fn read(offset: usize, row: String, edition: Edition) -> Option<Self> {
         // GAEB DA XML 3.2–3.4 §7.2.2 specifies characters, not UTF-8 bytes.
         let chars: Vec<_> = row.chars().collect();
-        if chars.len() != 80 || chars[..11].iter().any(|&c| c != ' ') {
+        if chars.len() != 80
+            || chars[..11].iter().any(|&c| c != ' ')
+            || (edition == Edition::Reb2009 && !field_issues(&chars).is_empty())
+        {
             return None;
         }
         let address = address(&chars[69..75].iter().collect::<String>())?;
@@ -78,9 +115,8 @@ impl Line {
     }
 
     fn fields(&mut self, chars: &[char]) -> Option<()> {
-        let digits = chars[29..31].iter().collect::<String>();
-        if !digits.trim().is_empty() {
-            self.number = Some(digits.trim().parse().ok()?);
+        if chars[29..31].iter().any(|c| !c.is_whitespace()) {
+            self.number = Some(formula_number(chars)?);
         }
         self.data = chars[31..69].iter().collect();
         if !self.data.is_ascii() {
@@ -112,8 +148,7 @@ type Slots = Vec<Option<Value>>;
 fn slots(line: &Line, n: u8, edition: Edition) -> Option<(Slots, [char; 5])> {
     let mut signs = [' '; 5];
     let mut entries = vec![];
-    let mut start = 0;
-    for (i, end) in [9, 16, 23, 30, 37].into_iter().enumerate() {
+    for (i, (start, end)) in FIELDS.into_iter().enumerate() {
         let token = &line.data[start..end];
         // REB-VB 23.003 (2009) §4.1 pp. 28–30: fixed fields in 1979.
         if edition == Edition::Reb1979 && token.contains(['+', '-', '.', ',']) {
@@ -133,7 +168,6 @@ fn slots(line: &Line, n: u8, edition: Edition) -> Option<(Slots, [char; 5])> {
         };
         entries.push(value);
         signs[i] = char::from(line.data.as_bytes()[end]);
-        start = end + 1;
     }
     Some((entries, signs))
 }

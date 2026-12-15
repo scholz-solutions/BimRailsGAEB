@@ -1,10 +1,34 @@
-use super::{Diagnostic, Document, Node, child, item, parse, required};
+use super::{Decimal, Diagnostic, Document, Node, child, item, parse, required};
 use crate::{
     measurement::pair::{self, Entry, Fields, Record},
     transition,
     translator::{items, scalar},
 };
 use std::collections::BTreeMap;
+
+fn assignment(row: &str, field: Node<'_, '_>, ns: &str) -> String {
+    let mut key = row.to_owned();
+    for part in field.descendants().filter(Node::is_element) {
+        key.push('\0');
+        key.push_str(part.tag_name().name());
+        key.push('\0');
+        let text = scalar(part).unwrap_or_default();
+        // GAEB 3.3/2021 §7.4.3, 3.3/2023 and 3.4 §7.5.3, tgCtlgAssignQuantity.
+        // The same decimal can denote a percentage or an absolute quantity.
+        if part.has_tag_name((ns, "Quantity")) {
+            if let Some(kind) = part.attribute("Type") {
+                key.push_str(kind);
+                key.push('\0');
+            }
+            if let Some(number) = Decimal::parse(&text) {
+                key.push_str(&number.value().normalized().to_string());
+                continue;
+            }
+        }
+        key.push_str(&text);
+    }
+    key
+}
 
 fn entry(node: Node<'_, '_>, ns: &str) -> Result<Entry, Diagnostic> {
     let detail = child(node, "QtyDeterm");
@@ -23,14 +47,7 @@ fn entry(node: Node<'_, '_>, ns: &str) -> Result<Entry, Diagnostic> {
         for field in line.children().filter(|n| {
             n.has_tag_name((ns, "CtlgAssign")) || n.has_tag_name(("BVBS", "Explanation"))
         }) {
-            let mut value = address.to_owned();
-            for part in field.descendants().filter(Node::is_element) {
-                value.push('\0');
-                value.push_str(part.tag_name().name());
-                value.push('\0');
-                value.push_str(&scalar(part).unwrap_or_default());
-            }
-            assignments.push((field.range().start, value));
+            assignments.push((field.range().start, assignment(address, field, ns)));
         }
     }
     Ok(Entry {

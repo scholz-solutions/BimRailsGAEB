@@ -35,13 +35,11 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
         .filter(|n| n.has_tag_name((ns, "QDetermItem")))
         .peekable();
     let header = child(boq, "BoQInfo").unwrap_or(group);
-    if rows.peek().is_some()
-        && child(header, "QtyDetermInfo")
-            .and_then(|n| child(n, "MethodDescription"))
-            .is_none()
-    {
+    let method = child(header, "QtyDetermInfo").and_then(|n| child(n, "MethodDescription"));
+    if rows.peek().is_some() && method.is_none() {
         facts.push((header.range().start, Observation::MissingMethod));
     }
+    let reb_2009 = method.and_then(super::scalar).as_deref() == Some("REB23003-2009");
     for line in rows {
         let Some(takeoff) = child(line, "QTakeoff") else {
             continue;
@@ -51,6 +49,12 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
         };
         if let Some(issue) = takeoff::address(row, &mut seen) {
             facts.push((takeoff.range().start, issue));
+        }
+        if reb_2009 {
+            let chars: Vec<_> = row.chars().take(81).collect();
+            for issue in measurement::field_issues(&chars) {
+                facts.push((takeoff.range().start, Observation::Field(issue)));
+            }
         }
         // BVBS Muster Lange Erlaeuterung und Kriterien.x31 declares xmlns:BVBS="BVBS".
         for detail in line
