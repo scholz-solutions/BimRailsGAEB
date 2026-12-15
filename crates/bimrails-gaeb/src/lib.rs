@@ -44,6 +44,7 @@ mod pricing;
 mod reconcile;
 pub use reconcile::Reconciliation;
 mod rules;
+pub use rules::{BusinessRule, business_rules};
 #[cfg(feature = "libxml")]
 mod schema;
 mod transition;

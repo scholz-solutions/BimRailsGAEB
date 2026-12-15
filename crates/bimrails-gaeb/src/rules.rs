@@ -179,6 +179,59 @@ impl RuleContext {
     }
 }
 
+/// A registered business rule: identifier, GAEB or BVBS reference and scope.
+///
+/// [`Document::check_rules`](crate::Document::check_rules) reports a
+/// violation with [`code`](Self::code) and [`source`](Self::source). Pair
+/// checks such as `Award::check_bid` apply further rules that are listed here
+/// too. Several entries may share a code when the scope or the reference
+/// differs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BusinessRule {
+    code: &'static str,
+    source: &'static str,
+    message: &'static str,
+    versions: &'static [Version],
+    phases: &'static [&'static str],
+}
+
+impl BusinessRule {
+    /// Diagnostic code reported for a violation.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        self.code
+    }
+
+    /// GAEB or BVBS reference (Fundstelle) of the rule.
+    #[must_use]
+    pub const fn source(&self) -> &'static str {
+        self.source
+    }
+
+    /// Description of a violation.
+    #[must_use]
+    pub const fn message(&self) -> &'static str {
+        self.message
+    }
+
+    /// DA XML versions the rule applies to.
+    #[must_use]
+    pub const fn versions(&self) -> &'static [Version] {
+        self.versions
+    }
+
+    /// Exchange phases the rule applies to.
+    pub fn phases(&self) -> impl ExactSizeIterator<Item = crate::Phase> + use<> {
+        self.phases.iter().map(|&phase| crate::Phase(phase))
+    }
+}
+
+/// Returns every registered business rule.
+#[must_use]
+pub fn business_rules() -> Vec<BusinessRule> {
+    evaluation::registry()
+}
+
 pub(crate) struct Rule<T> {
     pub code: &'static str,
     pub source: &'static str,
@@ -195,6 +248,16 @@ impl<T> Rule<T> {
 
     pub(crate) fn rejects(&self, profile: RuleContext, facts: &T) -> bool {
         self.applies(profile) && (self.violated)(facts)
+    }
+
+    pub(super) const fn describe(&self) -> BusinessRule {
+        BusinessRule {
+            code: self.code,
+            source: self.source,
+            message: self.message,
+            versions: self.versions,
+            phases: self.phases,
+        }
     }
 }
 

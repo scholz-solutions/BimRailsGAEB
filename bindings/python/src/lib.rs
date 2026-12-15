@@ -13,6 +13,7 @@ mod measurements;
 mod models;
 mod order;
 mod pricing;
+mod rules;
 mod takeoffs;
 mod value;
 use bimrails_gaeb as gaeb;
@@ -887,6 +888,8 @@ mod _core {
     use super::models::{Award, ElementalCosting, Invoice, Line, Order, QtyDeterm};
     #[pymodule_export]
     use super::pricing::{CallOffLine, Indicator, LineAmounts, OrderPrice, SubBid, line_amounts};
+    #[pymodule_export]
+    use super::rules::{BusinessRule, business_rules};
     #[pymodule_export]
     use super::{
         BillTotal, CostApproach, Diagnostic, Document, Field, GaebError, Profile, Reconciliation,

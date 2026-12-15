@@ -1,6 +1,6 @@
 use super::{
-    ITEM_RULES, Issue, ObservedItem, PRICE_COMPONENTS, Rule, RuleContext, contents, costs, digits,
-    invoice, numbering, order, structure, sustainability, takeoff, text,
+    BusinessRule, ITEM_RULES, ITEM_TOTAL, Issue, ObservedItem, PRICE_COMPONENTS, Rule, RuleContext,
+    contents, costs, digits, invoice, numbering, order, structure, sustainability, takeoff, text,
 };
 
 #[derive(Debug, Default)]
@@ -55,7 +55,7 @@ impl Evaluation {
         let items = positions.clone().filter(|i| !i.is_markup);
         self.apply(ITEM_RULES, items.clone().map(|i| (i.offset, &i.facts)));
         self.apply(
-            &[super::ITEM_TOTAL],
+            &[ITEM_TOTAL],
             items
                 .clone()
                 .filter_map(|i| Some((i.total.as_ref()?.offset, i))),
@@ -152,4 +152,29 @@ impl Observations {
         run.apply(invoice::RULES, located(pair).chain(located(&self.invoice)));
         run.issues
     }
+}
+
+// Every slice that Observations::check, check_costs and check_invoice apply.
+// PRICE_COMPONENTS is part of ITEM_RULES and also applies to SubDescr prices.
+pub(super) fn registry() -> Vec<BusinessRule> {
+    fn all<T>(rules: &[Rule<T>]) -> impl Iterator<Item = BusinessRule> + '_ {
+        rules.iter().map(Rule::describe)
+    }
+    all(ITEM_RULES)
+        .chain(std::iter::once(ITEM_TOTAL.describe()))
+        .chain(all(contents::RULES))
+        .chain(all(contents::CHANGE_RULES))
+        .chain(all(numbering::MASK_RULES))
+        .chain(all(numbering::DEPTH_RULES))
+        .chain(all(numbering::CATEGORY_RULES))
+        .chain(all(numbering::POSITION_RULES))
+        .chain(all(costs::RULES))
+        .chain(all(invoice::RULES))
+        .chain(all(order::RULES))
+        .chain(all(structure::RULES))
+        .chain(all(text::RULES))
+        .chain(all(takeoff::RULES))
+        .chain(all(sustainability::RULES))
+        .chain(all(digits::RULES))
+        .collect()
 }
