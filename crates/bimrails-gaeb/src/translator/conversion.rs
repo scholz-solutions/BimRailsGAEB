@@ -404,7 +404,7 @@ impl Plan<'_> {
     fn project(&mut self, root: Node<'_, '_>, source: Edition) -> Result<(), Diagnostic> {
         let namespace = source.profile.namespace;
         let groups = unrepresentable_groups(root, source, self.target);
-        let mut pending = vec![(root, source.root, self.target.root)];
+        let mut pending = vec![(root, source.input_for(self.target), self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
             let (from, to) = self.specialize(node, from, to);
             self.attributes(node, from, to);

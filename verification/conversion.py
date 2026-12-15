@@ -779,6 +779,11 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
     assert (not result.open) == valid, context
     assert all(d.line and d.column and d.code for d in result.open), context
     assert (output.version, output.phase) == (target, phase), context
+    assert all(
+        d.code != "gaeb.extension"
+        for d in result.open
+        if (version, phase, mode) == ("3.1", "84", "forbidden")
+    ), context
     check_report(result, mode, context)
     upgrade = version == "3.1" and phase != "84"
     kept = retained(raw, Path(reference).read_bytes(), result, context, version)

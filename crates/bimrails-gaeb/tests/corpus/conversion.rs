@@ -65,6 +65,12 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             (target, phase),
             "{line}"
         );
+        if (version, phase, mode) == ("3.1", "84", "forbidden") {
+            assert!(
+                forward.open.iter().all(|d| d.code != "gaeb.extension"),
+                "{line}"
+            );
+        }
         report(&forward, mode, line);
         let upgrade = (version == "3.1" && phase != "84").then_some(&patterns.labels);
         let kept = retained(

@@ -7,9 +7,20 @@ pub(super) struct Edition {
     pub profile: Profile,
     pub date: &'static str,
     pub root: Shape,
+    input: Shape,
 }
 
 impl Edition {
+    // GAEB 3.1 §5.1. The general Award schema and the narrower X84
+    // schema declare DP 84 in the same namespace and release.
+    pub fn input_for(self, target: Self) -> Shape {
+        if self.profile.version == target.profile.version {
+            self.root
+        } else {
+            self.input
+        }
+    }
+
     pub fn find(version: &str, phase: &str, date: Option<&str>) -> Option<Self> {
         let profile = *PROFILES
             .iter()
@@ -25,10 +36,16 @@ impl Edition {
                 if date.is_some_and(|d| d != release) {
                     return None;
                 }
+                let root = Shape(fields.next()?.parse().ok()?);
+                let input = match fields.next() {
+                    Some(index) => Shape(index.parse().ok()?),
+                    None => root,
+                };
                 Some(Self {
                     profile,
                     date: release,
-                    root: Shape(fields.next()?.parse().ok()?),
+                    root,
+                    input,
                 })
             })
             .max_by_key(|e| e.date)

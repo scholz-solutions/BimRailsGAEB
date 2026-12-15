@@ -146,12 +146,12 @@ def generate(files):
         date, index = add_schema(graph, schema)
         for _, version, phase, *_ in rows:
             key = (version, phase, date)
-            # Phase 84 in 3.1 has its own narrower entry schema.
-            if key not in releases or "_84" in path.name:
-                releases[key] = index
+            # GAEB 3.1 §5.1. Write X84 with its specific schema, but accept
+            # fields of the general schema that also declares DP 84.
+            releases.setdefault(key, {})["_84" not in path.name] = index
     groups, labels = compact(graph)
-    for (version, phase, date), root in sorted(releases.items()):
-        print(version, phase, date, labels[root], sep="\t")
+    for key, roots in sorted(releases.items()):
+        print(*key, *(labels[roots[k]] for k in sorted(roots)), sep="\t")
     print()
     for edges, label in groups.items():
         fields = [f"{name}{'!' if req else ''}={v}" for name, req, v in edges]
