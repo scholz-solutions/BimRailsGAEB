@@ -1,12 +1,24 @@
 """Extract phase identities from entry schemas and decimal field names from XSD."""
 
 import sys
+from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 from xml.etree import ElementTree as ET
 
 
-def published(files: Path, pattern: str):
+class Entry(NamedTuple):
+    """One phase of an official entry schema."""
+
+    xsd: Path
+    version: str
+    phase: str
+    namespace: str
+    family: str
+
+
+def published(files: Path, pattern: str) -> Iterator[Path]:
     for record in Path(__file__).with_name("sources.tsv").read_text().splitlines():
         archive = Path(record.split("\t", 1)[0])
         if archive.suffix == ".zip":
@@ -14,11 +26,11 @@ def published(files: Path, pattern: str):
 
 
 @cache
-def entries(files: Path):
+def entries(files: Path) -> tuple[Entry, ...]:
     return tuple(_entries(files))
 
 
-def _entries(files: Path):
+def _entries(files: Path) -> Iterator[Entry]:
     for path in sorted(published(files, "GAEB*xsd")):
         root = ET.parse(path).getroot()
         entry = root.find('./{*}element[@name="GAEB"]')
@@ -45,7 +57,7 @@ def _entries(files: Path):
                 if e.attrib["name"] not in {"GAEBInfo", "PrjInfo", "AddText"}
             )
         for phase in phases:
-            yield path, version, phase, ns, family
+            yield Entry(path, version, phase, ns, family)
 
 
 def decimal_names(files: Path) -> list[str]:

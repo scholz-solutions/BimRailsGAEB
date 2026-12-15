@@ -1,11 +1,24 @@
 """Plan compatible paths to local declarations in a phase's effective schema."""
 
 from collections import deque
+from collections.abc import Iterable, Iterator
+from typing import TYPE_CHECKING, Any
 
 from xmlschema.validators import XsdGroup
 
+if TYPE_CHECKING:
+    from generate import Builder
+    from lxml import etree as ET
 
-def particles(group, path):
+# Schema components are inspected by duck typing across simple, complex, list
+# and union types and copied with replaced types, so they stay dynamic here.
+Component = Any
+Path = tuple[Component, ...]
+# Each path prefix maps to the particles selected beneath it.
+Plan = dict[Path, set[Component]]
+
+
+def particles(group: Component, path: Path) -> Iterator[Path]:
     if group.max_occurs == 0:
         return
     for part in group:
@@ -17,10 +30,10 @@ def particles(group, path):
             yield (*path, part)
 
 
-def paths(root):
+def paths(root: Component) -> Iterator[Path]:
     """Use a shortest path to each declaring type, including recursive edges once."""
-    todo = deque([(root,)])
-    visited = set()
+    todo: deque[Path] = deque([(root,)])
+    visited: set[Component] = set()
     while todo:
         path = todo.popleft()
         yield path
@@ -31,9 +44,9 @@ def paths(root):
         todo.extend(particles(t.content, (*path, t.content)))
 
 
-def plans(targets):
+def plans(targets: Iterable[Path]) -> list[Plan]:
     """Pack paths until a single-occurrence choice needs a different arm."""
-    result = []
+    result: list[Plan] = []
     for path in targets:
         constraints = [
             (path[: i + 1], path[i + 1])
@@ -59,15 +72,17 @@ def plans(targets):
     return result
 
 
-def group_nodes(builder, plan, path, ancestors):
+def group_nodes(
+    builder: "Builder", plan: Plan, path: Path, ancestors: Path
+) -> list["ET._Element"]:
     group = path[-1]
-    selected = plan.get(path, set())
+    selected: set[Component] = plan.get(path, set())
     if not selected:
         return builder.children(group, ())
     parts = list(group)
     if group.model == "choice":
         parts = [p for p in parts if p in selected]
-    children = []
+    children: list[ET._Element] = []
     for part in parts:
         if part not in selected:
             children.extend(
@@ -77,12 +92,15 @@ def group_nodes(builder, plan, path, ancestors):
             children.extend(group_nodes(builder, plan, (*path, part), ancestors))
         else:
             children.append(node(builder, plan, (*path, part), ancestors))
-            for _ in range(1, part.min_occurs):
-                children.append(builder.node(part, ancestors))
+            children.extend(
+                builder.node(part, ancestors) for _ in range(1, part.min_occurs)
+            )
     return children
 
 
-def node(builder, plan, path, ancestors=()):
+def node(
+    builder: "Builder", plan: Plan, path: Path, ancestors: Path = ()
+) -> "ET._Element":
     decl = path[-1]
     if decl in builder.overrides:
         return builder.alternate(decl, ancestors)

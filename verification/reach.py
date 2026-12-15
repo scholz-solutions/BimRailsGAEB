@@ -2,21 +2,27 @@
 
 import os
 from collections import deque
+from collections.abc import Iterable, Iterator
+from collections.abc import Set as AbstractSet
 from copy import copy
 from pathlib import Path
 from urllib.parse import quote
 
+import xmlschema
+from branches import Component
 from lxml import etree as ET
 
 XS = "http://www.w3.org/2001/XMLSchema"
+Declaration = Component
+Type = Component
 
 
-def declarations(root):
+def declarations(root: Component) -> tuple[set[Declaration], set[Declaration]]:
     """Count local declarations by component identity, including anonymous types."""
     todo = deque([root])
-    seen_types = set()
-    elements = set()
-    attributes = set()
+    seen_types: set[Type] = set()
+    elements: set[Declaration] = set()
+    attributes: set[Declaration] = set()
     while todo:
         element = todo.popleft()
         elements.add(element)
@@ -38,7 +44,7 @@ def declarations(root):
     return elements, attributes
 
 
-def members(t, text):
+def members(t: Type, text: str | None) -> Iterator[Type]:
     for member in getattr(t, "member_types", ()):
         if text is None or member.is_valid(text):
             yield from types(member, text)
@@ -46,7 +52,7 @@ def members(t, text):
                 break
 
 
-def types(t, text=None):
+def types(t: Type, text: str | None = None) -> Iterator[Type]:
     """Traverse all alternatives, or the ones used by a serialized value."""
     while t is not None:
         yield t
@@ -60,15 +66,19 @@ def types(t, text=None):
 XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
 
 
-def alternatives(schema, elements, attrs):
+def alternatives(
+    schema: xmlschema.XMLSchema10,
+    elements: AbstractSet[Declaration],
+    attrs: AbstractSet[Declaration],
+) -> Iterator[tuple[Declaration, Type]]:
     named = set(schema.types.values())
     static = {t for d in elements | attrs for t in types(d.type)}
-    origins = {}
+    origins: dict[Type, Declaration] = {}
     for decl in elements:
         if decl.fixed is None:
             origins.setdefault(decl.type, decl)
     any_types = [b for b in origins if b.name == schema.maps.any_type.name]
-    for t in sorted(named - static, key=lambda t: t.name):
+    for t in sorted(named - static, key=lambda t: t.name or ""):
         for base in (*types(t), *any_types):
             if (
                 base in origins
@@ -79,10 +89,13 @@ def alternatives(schema, elements, attrs):
                 break
 
 
-def observe(schema, documents):
-    hits, used = set(), set()
+def observe(
+    schema: xmlschema.XMLSchema10, documents: Iterable[bytes]
+) -> tuple[set[Declaration], set[Type]]:
+    hits: set[Declaration] = set()
+    used: set[Type] = set()
 
-    def visit(node, decl):
+    def visit(node: Component, decl: Declaration) -> bool:
         hits.add(decl)
         explicit = node.get(XSI_TYPE)
         t = schema.types[explicit] if explicit else decl.type
@@ -99,21 +112,23 @@ def observe(schema, documents):
         for error in schema.iter_errors(
             document, validation_hook=visit, use_defaults=False
         ):
-            raise ValueError(f"{document}: {error.reason}")
+            raise ValueError(f"{document!r}: {error.reason}")
     return hits, used
 
 
-def as_type(decl, t):
+def as_type(decl: Declaration, t: Type) -> Declaration:
     sample = copy(decl)
     sample.type = t
     sample.attributes = getattr(t, "attributes", {})
     return sample
 
 
-def components(schema):
+def components(
+    schema: xmlschema.XMLSchema10,
+) -> tuple[set[Declaration], set[Declaration], set[Type], set[Type]]:
     elements, attrs = declarations(schema.elements["GAEB"])
     static = {t for d in elements | attrs for t in types(d.type)}
-    dynamic = set()
+    dynamic: set[Type] = set()
     for decl, t in list(alternatives(schema, elements, attrs)):
         dynamic.add(t)
         if t.is_complex():
@@ -124,7 +139,7 @@ def components(schema):
     return elements, attrs, static, dynamic
 
 
-def wrapper(source, target, namespace, names):
+def wrapper(source: Path, target: Path, namespace: str, names: list[str]) -> None:
     schema = ET.Element(
         f"{{{XS}}}schema",
         nsmap={"xs": XS, None: namespace},

@@ -1,20 +1,38 @@
 """Walk the official schema graph. Sample lexical values from its facets and public files."""
 
 from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Iterator
 from functools import lru_cache
 from itertools import count
 from string import printable
+from typing import Protocol, TypeVar
 
 import branches
 import reach
 import xmlschema
+from branches import Component, Plan
 from hypothesis import strategies as st
 from lxml import etree as ET
+from profiles import Entry
 
-vocabulary = defaultdict(Counter)
+T = TypeVar("T")
+Options = tuple[str, ...] | st.SearchStrategy[str]
+Pick = Callable[[Options], str]
+# An xsi:type replacement and whether it is written into the instance.
+Overrides = dict[Component, tuple[Component, bool]]
+Sample = tuple[Plan, Overrides]
 
 
-def collect(trees):
+class Draw(Protocol):
+    """Hypothesis `data.draw` passed into helpers."""
+
+    def __call__(self, strategy: st.SearchStrategy[T], /) -> T: ...
+
+
+vocabulary: defaultdict[str | None, Counter[str]] = defaultdict(Counter)
+
+
+def collect(trees: Iterable[ET._ElementTree]) -> None:
     for tree in trees:
         for node in tree.iter("*"):
             if not len(node) and node.text and len(node.text) < 100:
@@ -23,7 +41,7 @@ def collect(trees):
 
 
 @lru_cache(maxsize=1024)
-def values(t, name):
+def values(t: Component, name: str) -> Options:
     if t.enumeration:
         return tuple(map(str, t.enumeration))
     samples = vocabulary[None].most_common(50) + vocabulary[name].most_common(10)
@@ -40,15 +58,20 @@ def values(t, name):
 
 
 class Builder:
-    def __init__(self, row, pick):
-        self.version, self.phase, self.ns, self.family = row[1:]
+    """Instantiate schema declarations with values chosen by `pick`."""
+
+    def __init__(self, row: Entry, pick: Pick) -> None:
+        self.version = row.version
+        self.phase = row.phase
+        self.ns = row.namespace
+        self.family = row.family
         self.pick = pick
         self.ids = count(1)
-        self.overrides = {}
+        self.overrides: Overrides = {}
 
-    def literal(self, decl):
+    def literal(self, decl: Component) -> str:
         if decl.fixed is not None:
-            return decl.fixed
+            return str(decl.fixed)
         if decl.local_name == "Version":
             return self.version
         if decl.local_name == "DP" and decl.type.is_valid(self.phase):
@@ -60,7 +83,9 @@ class Builder:
             return "id1"
         return self.pick(values(t, decl.local_name))
 
-    def children(self, group, ancestors):
+    def children(
+        self, group: Component, ancestors: tuple[Component, ...]
+    ) -> list[ET._Element]:
         if not group.min_occurs:
             return []
         parts = [part for part in group if part.max_occurs != 0]
@@ -74,7 +99,8 @@ class Builder:
             )
             for part in parts:
                 try:
-                    return self.expand(part, ancestors) * group.min_occurs
+                    nodes = self.expand(part, ancestors)
+                    return nodes * int(group.min_occurs)
                 except ValueError:
                     pass
             raise ValueError(group)
@@ -85,7 +111,9 @@ class Builder:
             for child in self.expand(part, ancestors)
         ]
 
-    def expand(self, part, ancestors):
+    def expand(
+        self, part: Component, ancestors: tuple[Component, ...]
+    ) -> list[ET._Element]:
         if isinstance(part, xmlschema.validators.XsdGroup):
             return self.children(part, ancestors)
         required = part.local_name == self.family and len(ancestors) == 1
@@ -94,7 +122,9 @@ class Builder:
             for _ in range(max(int(required), part.min_occurs))
         ]
 
-    def node(self, decl, ancestors=()):
+    def node(
+        self, decl: Component, ancestors: tuple[Component, ...] = ()
+    ) -> ET._Element:
         if decl.type in ancestors:
             raise ValueError("recursive branch")
         node = self.element(decl)
@@ -105,7 +135,9 @@ class Builder:
             node.extend(self.children(t.content, (*ancestors, t)))
         return node
 
-    def alternate(self, decl, ancestors):
+    def alternate(
+        self, decl: Component, ancestors: tuple[Component, ...]
+    ) -> ET._Element:
         t, dynamic = self.overrides[decl]
         sample = reach.as_type(decl, t)
         plan = branches.plans(branches.paths(sample))[0]
@@ -114,7 +146,7 @@ class Builder:
             result.set(reach.XSI_TYPE, t.local_name)
         return result
 
-    def element(self, decl):
+    def element(self, decl: Component) -> ET._Element:
         node = ET.Element(decl.name, nsmap={None: self.ns})
         for name, attr in decl.attributes.items():
             if attr.use == "required":
@@ -122,13 +154,13 @@ class Builder:
         return node
 
 
-def plans(schema, entry):
+def plans(schema: xmlschema.XMLSchema10, entry: Component) -> Iterator[Sample]:
     paths = list(branches.paths(entry))
     complete = branches.plans(paths)
     for plan in complete:
         yield plan, {}
     by_decl = {path[-1]: path for path in paths}
-    seen = set()
+    seen: set[Component] = set()
     for decl, path in by_decl.items():
         for member in getattr(decl.type, "member_types", ()):
             if member.enumeration and member not in seen:

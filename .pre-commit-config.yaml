@@ -100,6 +100,12 @@ repos:
         language: system
         types_or: [python, pyi]
         pass_filenames: false
+      - id: mypy
+        name: mypy --strict verification
+        entry: uv run --no-sync mypy
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
       - id: lint-imports
         name: import-linter
         entry: uv run --no-sync lint-imports

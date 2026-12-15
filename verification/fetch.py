@@ -19,7 +19,8 @@ def download(url: str) -> bytes:
         time.sleep(delay)
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
-                return response.read()
+                data: bytes = response.read()
+                return data
         except (OSError, http.client.HTTPException) as exc:
             print(f"Download failed for {url}: {exc}", flush=True)
             if delay == 30:

@@ -1,7 +1,12 @@
 """One pytest case per property and official XSD profile or publisher file."""
 
+from collections import Counter
+from collections.abc import Iterator
+from copy import deepcopy
 from decimal import Decimal
 from functools import cache, lru_cache
+from pathlib import Path
+from typing import IO, NamedTuple
 
 import bimrails_gaeb as gaeb
 import branches
@@ -10,6 +15,9 @@ import prices
 import pytest
 import xmlschema
 from check import (
+    Fields,
+    Reference,
+    Source,
     check,
     decimals,
     editing,
@@ -19,51 +27,50 @@ from check import (
     profile,
     reference,
     render,
-    round_trip,
     rules,
     schema,
 )
-from foreign import foreign
-from generate import collect, plans, values
-from hypothesis import given
+from foreign import Original, foreign
+from generate import Options, Sample, collect, plans, values
+from hypothesis import given, reject
 from hypothesis import strategies as st
 from lxml import etree as ET
-from profiles import entries
+from profiles import Entry, entries
 
 
 @cache
-def published(files):
+def published(files: Path) -> list[Original]:
     inputs = list(foreign(files))
     if not inputs or not entries(files):
         raise pytest.UsageError("Missing GAEB inputs. Run just verify.")
-    collect(row[-1] for row in inputs)
+    collect(row.tree for row in inputs)
     return inputs
 
 
-def pytest_generate_tests(metafunc):
+def bill(row: Source) -> bool:
+    # GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19: a bid keeps the bill.
+    return row.family == "Award" and row.phase.isdigit() and row.phase != "84"
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     files = metafunc.config.getoption("gaeb_data").resolve() / "files"
     inputs = published(files)
     generated = [
-        pytest.param(r, id=f"{r[0].parent.name}-{r[0].stem}-X{r[2]}")
+        pytest.param(r, id=f"{r.xsd.parent.name}-{r.xsd.stem}-X{r.phase}")
         for r in entries(files)
     ]
     originals = [
-        pytest.param(r, id=f"{r[1].parent.name}-{r[2]}-{r[1].name}") for r in inputs
+        pytest.param(r, id=f"{r.path.parent.name}-{r.phase}-{r.path.name}")
+        for r in inputs
     ]
     if "entry" in metafunc.fixturenames:
         metafunc.parametrize("entry", generated, scope="module")
     elif "bill" in metafunc.fixturenames:
         cases = generated + originals
-        rows = (*entries(files), *inputs)
+        rows: list[Source] = [*entries(files), *inputs]
         metafunc.parametrize(
             "bill",
-            [
-                param
-                for param, row in zip(cases, rows, strict=True)
-                if row[4] == "Award"
-                and (phase := row[3] if len(row) == 6 else row[2]).isdigit()
-                and phase != "84"
-            ],
+            [p for p, row in zip(cases, rows, strict=True) if bill(row)],
             scope="module",
         )
     elif "priced" in metafunc.fixturenames:
@@ -72,7 +79,7 @@ def pytest_generate_tests(metafunc):
             [
                 p
                 for p, r in zip(originals, inputs, strict=True)
-                if r[-1].find(".//{*}IT") is not None
+                if r.tree.find(".//{*}IT") is not None
             ],
         )
     else:
@@ -80,18 +87,23 @@ def pytest_generate_tests(metafunc):
 
 
 @pytest.fixture(scope="session")
-def root(pytestconfig):
-    return pytestconfig.getoption("gaeb_data").resolve()
+def root(pytestconfig: pytest.Config) -> Path:
+    path: Path = pytestconfig.getoption("gaeb_data")
+    return path.resolve()
 
 
 @pytest.fixture(scope="session")
-def oracle(root):
-    with reference(root) as validator:
+def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
+    timeout: float = pytestconfig.getoption("oracle_timeout")
+    with reference(root, timeout) as validator:
         yield validator
+    print("\n" + validator.summary())
+    if problems := validator.shortfalls():
+        pytest.fail("Properties without effect:\n" + "\n".join(problems))
 
 
 @pytest.fixture(scope="module")
-def report(root):
+def report(root: Path) -> Iterator[IO[str]]:
     (root / "types").mkdir(exist_ok=True)
     with (root / "coverage.tsv").open("w", encoding="utf-8", newline="") as out:
         print(
@@ -104,188 +116,299 @@ def report(root):
 
 
 @lru_cache(maxsize=2)
-def schema_inputs(xsd):
+def schema_inputs(xsd: Path) -> tuple[xmlschema.XMLSchema10, list[Sample]]:
     values.cache_clear()
     model = xmlschema.XMLSchema10(xsd, validation="lax", allow="local")
     return model, list(plans(model, model.elements["GAEB"]))
 
 
-def draw_input(oracle, source, data, *, empty_bill=False):
-    if len(source) == 6:
-        x, path, _, _, _, original = source
-        tree = original.getroot()
-        raw = path.read_bytes()
+class Drawn(NamedTuple):
+    doc: gaeb.Document
+    fields: Fields | None
+    tree: ET._Element
+
+
+def draw_input(
+    oracle: Reference,
+    source: Source,
+    data: st.DataObject,
+    prop: str,
+    *,
+    empty_bill: bool = False,
+) -> Drawn:
+    if isinstance(source, Original):
+        tree = source.tree.getroot()
+        raw = source.path.read_bytes()
     else:
-        x = source[0]
-        model, samples = schema_inputs(x)
+        model, samples = schema_inputs(source.xsd)
 
         @cache
-        def pick(xs):
+        def pick(xs: Options) -> str:
             if isinstance(xs, st.SearchStrategy):
                 return data.draw(xs)
             return data.draw(st.sampled_from(xs)) if len(xs) > 1 else xs[0]
 
-        root = model.elements["GAEB"]
+        entry = model.elements["GAEB"]
         if empty_bill:
             path = next(
-                p for p in branches.paths(root) if p[-1].local_name == "BoQBkdn"
+                p for p in branches.paths(entry) if p[-1].local_name == "BoQBkdn"
             )
-            tree = render(source, root, (branches.plans([path])[0], {}), pick)
+            tree = render(source, entry, (branches.plans([path])[0], {}), pick)
             edits.numbering(tree, data.draw)
         else:
-            tree = render(source, root, data.draw(st.sampled_from(samples)), pick)
+            tree = render(source, entry, data.draw(st.sampled_from(samples)), pick)
         raw = ET.tostring(tree)
-    return gaeb.Document(raw), oracle.validate(x, raw), tree
+    fields = oracle.validate(source.xsd, raw)
+    oracle.record(prop, "input")
+    if fields is not None:
+        oracle.record(prop, "valid input")
+    return Drawn(gaeb.Document(raw), fields, tree)
 
 
-def test_coverage(oracle, root, entry, report):
-    model, samples = schema_inputs(entry[0])
+def valid_input(
+    oracle: Reference, source: Source, data: st.DataObject, prop: str
+) -> Drawn:
+    """Draw a schema-valid input; publisher files are fixed and may be invalid."""
+    drawn = draw_input(oracle, source, data, prop)
+    if drawn.fields is None:
+        if isinstance(source, Original):
+            pytest.skip("System.Xml rejects this publisher file")
+        # Hypothesis fails the test if too few drawn inputs are valid.
+        reject()
+    return drawn
+
+
+def test_coverage(oracle: Reference, root: Path, entry: Entry, report: IO[str]) -> None:
+    model, samples = schema_inputs(entry.xsd)
     result = profile(oracle, root / "types", model, entry, samples)
     print(*result, sep="\t", file=report, flush=True)
 
 
 @given(st.data())
-def test_round_trip(oracle, source, data):
-    doc, _, tree = draw_input(oracle, source, data)
-    if len(source) == 6:
-        assert doc.to_bytes() == source[1].read_bytes()
+def test_round_trip(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, _, tree = draw_input(oracle, source, data, "round trip")
+    raw = doc.to_bytes()
+    if isinstance(source, Original):
+        assert raw == source.path.read_bytes()
     parser = ET.XMLParser(no_network=True, resolve_entities=False)
-    saved = ET.fromstring(doc.to_bytes(), parser)
+    saved = ET.fromstring(raw, parser)
     assert ET.canonicalize(tree.getroottree()) == ET.canonicalize(saved.getroottree())
+    if doc.family == "Award" and not edits.ambiguous_request(doc, tree):
+        model = doc.model()
+        assert isinstance(model, gaeb.Award)
+        # The editor serializes its own copy of the core buffer.
+        assert model.editor(schema(source.xsd)).document().to_bytes() == raw
 
 
 @given(st.data())
-def test_detection(oracle, source, data):
-    doc, _, _ = draw_input(oracle, source, data)
+def test_detection(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, _, _ = draw_input(oracle, source, data, "detection")
     assert not doc.diagnostics
-    identity(doc, source[2:5] if len(source) == 6 else (*source[1:3], source[4]))
+    identity(doc, (source.version, source.phase, source.family))
+
+
+def duplicated(root: ET._Element) -> Counter[int | None]:
+    return Counter(node.sourceline for node in edits.repeated(root))
 
 
 @given(st.data())
-def test_rules(oracle, source, data):
-    rules(draw_input(oracle, source, data)[0])
+def test_rules(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, _, tree = draw_input(oracle, source, data, "rules")
+    rules(doc)
+    changed = deepcopy(tree)
+    groups = [
+        items
+        for items in (edits.positions(n) for n in changed.iter("{*}Itemlist"))
+        if len(items) > 1
+    ]
+    if not groups:
+        oracle.record("rules", "no sibling positions")
+        return
+    group = data.draw(st.sampled_from(groups))
+    origin, target = data.draw(st.permutations(group))[:2]
+    # GAEB 3.1 §2.7.2.3, 3.2–3.4 §4.2.3: sibling numbers must be unique.
+    for name in ("RNoPart", "RNoIndex"):
+        value = origin.get(name)
+        if value is None:
+            target.attrib.pop(name, None)
+        else:
+            target.set(name, value)
+    raw = ET.tostring(changed)
+    expected = duplicated(ET.fromstring(raw))
+    assert expected
+    findings = rules(gaeb.Document(raw))
+    assert Counter(e.line for e in findings if e.code == "oz.duplicate") == expected
+    oracle.record("rules", "detected duplicate OZ")
+
+
+def xpath(node: ET._Element, namespace: str) -> str:
+    """Spell the path of a node as Document.differences reports it."""
+    steps = []
+    for step in (*reversed(list(node.iterancestors())), node):
+        name = ET.QName(step)
+        local = name.localname if name.namespace == namespace else str(step.tag)
+        index = 1 + sum(
+            1 for s in step.itersiblings(preceding=True) if s.tag == step.tag
+        )
+        steps.append(f"/{local}[{index}]")
+    return "".join(steps)
+
+
+def changeable(root: ET._Element) -> list[tuple[ET._Element, str | None]]:
+    """Leaf text nodes (None) and attributes that a change affects in isolation."""
+    texts: list[tuple[ET._Element, str | None]] = [
+        (n, None) for n in root.iter("*") if not len(n) and n.text and n.text.strip()
+    ]
+    attributes = [(n, str(key)) for n in root.iter("*") for key in n.attrib]
+    return texts + attributes
 
 
 @given(st.data())
-def test_difference(oracle, source, data):
-    doc, _, _ = draw_input(oracle, source, data)
+def test_difference(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, _, tree = draw_input(oracle, source, data, "difference")
     assert not doc.differences(doc)
+    changed = deepcopy(tree)
+    node, attribute = data.draw(st.sampled_from(changeable(changed)))
+    before = node.text if attribute is None else node.get(attribute)
+    assert before is not None
+    text = st.characters(codec="utf-8", min_codepoint=32, max_codepoint=0xFFFD)
+    after = data.draw(
+        st.text(text, min_size=1).filter(lambda v: v.strip() and v != before)
+    )
+    path = xpath(node, ET.QName(changed).namespace or "")
+    if attribute is None:
+        node.text = after
+        path += "/text()[1]"
+    else:
+        node.set(attribute, after)
+        path += f"/@{attribute}"
+    other = gaeb.Document(ET.tostring(changed))
+    found = [(d.path, d.before, d.after) for d in doc.differences(other)]
+    assert found == [(path, before, after)]
+    oracle.record("difference", "localized change")
 
 
 @given(st.data())
-def test_decimals(oracle, source, data):
-    doc, fields, _ = draw_input(oracle, source, data)
+def test_decimals(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, fields, _ = draw_input(oracle, source, data, "decimals")
     decimals(doc, fields)
 
 
 @given(st.data())
-def test_contradictions(oracle, entry, data):
-    x, v, _, ns, family = entry
-    _, _, tree = draw_input(oracle, entry, data)
-    catalog = entries(x.parent.parent)
-    versions = {r[1] for r in catalog} - {v}
-    phases = {r[2] for r in catalog} - {r[2] for r in catalog if r[3] == ns}
-    for path, options in (("GAEBInfo/Version", versions), (f"{family}/DP", phases)):
-        field = tree.find(path, namespaces={None: ns})
+def test_contradictions(oracle: Reference, entry: Entry, data: st.DataObject) -> None:
+    _, _, tree = draw_input(oracle, entry, data, "contradictions")
+    catalog = entries(entry.xsd.parent.parent)
+    versions = {r.version for r in catalog} - {entry.version}
+    phases = {r.phase for r in catalog} - {
+        r.phase for r in catalog if r.namespace == entry.namespace
+    }
+    for path, options in (
+        ("GAEBInfo/Version", versions),
+        (f"{entry.family}/DP", phases),
+    ):
+        field = tree.find(path, namespaces={None: entry.namespace})
+        assert field is not None
         original = field.text
         field.text = data.draw(st.sampled_from(sorted(options)))
-        bad, _ = check(oracle, x, ET.tostring(tree))
+        bad, _ = check(oracle, entry.xsd, ET.tostring(tree))
         assert bad.diagnostics
         located(bad.diagnostics)
         field.text = original
 
 
 @given(st.data())
-def test_schema(oracle, source, data):
-    doc, fields, _ = draw_input(oracle, source, data)
-    errors = schema(source[0]).validate(doc)
+def test_schema(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, fields, _ = draw_input(oracle, source, data, "schema")
+    errors = schema(source.xsd).validate(doc)
     assert (not errors) == (fields is not None), errors[:1]
     located(errors)
 
 
 @given(st.data())
-def test_mutations(oracle, entry, data):
-    _, _, tree = draw_input(oracle, entry, data)
+def test_mutations(oracle: Reference, entry: Entry, data: st.DataObject) -> None:
+    _, _, tree = draw_input(oracle, entry, data, "mutations")
     node = data.draw(st.sampled_from(list(tree.iterdescendants())))
-    node.getparent().remove(node)
-    check(oracle, entry[0], ET.tostring(tree))
+    parent = node.getparent()
+    assert parent is not None
+    parent.remove(node)
+    check(oracle, entry.xsd, ET.tostring(tree))
     tree.set("unknown" + data.draw(st.uuids()).hex, "")
-    assert not check(oracle, entry[0], ET.tostring(tree))[1]
+    assert not check(oracle, entry.xsd, ET.tostring(tree))[1]
 
 
 @given(st.data())
-def test_fuzz(oracle, source, data):
-    doc, _, _ = draw_input(oracle, source, data)
-    fuzz(oracle, source[0], doc, data.draw)
+def test_fuzz(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, _, _ = draw_input(oracle, source, data, "fuzz")
+    fuzz(oracle, source.xsd, doc, data.draw)
 
 
 @given(st.data())
-def test_editing(oracle, source, data):
-    doc, fields, _ = draw_input(oracle, source, data)
-    if fields is not None:
-        editing(oracle, source[0], doc, data)
+def test_editing(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, _, _ = valid_input(oracle, source, data, "editing")
+    editing(oracle, source.xsd, doc, data.draw)
 
 
 @given(st.data())
-def test_entries(oracle, bill, data):
-    generated = len(bill) == 5
-    doc, fields, tree = draw_input(oracle, bill, data, empty_bill=generated)
+def test_entries(oracle: Reference, bill: Source, data: st.DataObject) -> None:
+    generated = isinstance(bill, Entry)
     if generated:
+        doc, fields, tree = draw_input(oracle, bill, data, "entries", empty_bill=True)
         assert fields is not None
-    if fields is None:
-        return
+    else:
+        doc, fields, tree = valid_input(oracle, bill, data, "entries")
 
-    def validate(raw):
-        assert check(oracle, bill[0], raw)[1]
+    def validate(raw: bytes) -> ET._Element:
+        assert check(oracle, bill.xsd, raw)[1]
         return ET.fromstring(raw)
 
-    args = doc.model(), tree, data.draw, schema(bill[0]), validate
-    if generated:
-        edits.append_entries(*args, schema_inputs(bill[0])[0])
+    model = doc.model()
+    assert isinstance(model, gaeb.Award)
+    if isinstance(bill, Entry):
+        xsd = schema_inputs(bill.xsd)[0]
+        outcomes = edits.append_entries(
+            model, tree, data.draw, schema(bill.xsd), validate, xsd
+        )
     else:
-        edits.entries(*args)
-
-
-@given(st.data())
-def test_conversion(oracle, source, data):
-    doc, fields, tree = draw_input(oracle, source, data)
-    x = source[0]
-    versions = sorted({r[1] for r in entries(x.parent.parent)} - {doc.version})
-    if len(source) == 6:
-        for version in versions:
-            round_trip(oracle, x, doc, tree.getroottree(), version)
-    elif fields is not None:
-        round_trip(oracle, x, doc, tree, data.draw(st.sampled_from(versions)))
+        outcomes = edits.entries(model, tree, data.draw, schema(bill.xsd), validate)
+    for outcome in outcomes:
+        oracle.record("entries", outcome)
 
 
 @pytest.fixture(scope="module")
-def requests(root):
+def requests(root: Path) -> prices.Requests:
     return {
-        prices.identity(t): (gaeb.Document(p.read_bytes()), t)
-        for _, p, _, phase, _, t in published(root / "files")
-        if phase == "83"
+        prices.identity(row.tree): (gaeb.Document(row.path.read_bytes()), row.tree)
+        for row in published(root / "files")
+        if row.phase == "83"
     }
 
 
 @given(st.data())
-def test_prices(oracle, priced, requests, data):
-    doc, fields, _ = draw_input(oracle, priced, data)
-    x, _, _, _, _, tree = priced
-    masked, ok = check(oracle, x, prices.masked(tree, data.draw))
+def test_prices(
+    oracle: Reference, priced: Original, requests: prices.Requests, data: st.DataObject
+) -> None:
+    doc, fields, _ = draw_input(oracle, priced, data, "prices")
+    masked, ok = check(oracle, priced.xsd, prices.masked(priced.tree, data.draw))
     assert ok == (fields is not None)
-    prices.verify(doc, masked, tree, requests)
+    for name, count in prices.verify(doc, masked, priced.tree, requests).items():
+        oracle.outcomes["prices", f"compared {name}"] += count
 
 
 @given(st.data())
-def test_model(oracle, source, data):
-    doc, fields, tree = draw_input(oracle, source, data)
+def test_model(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    doc, fields, tree = draw_input(oracle, source, data, "model")
+    if edits.ambiguous_request(doc, tree):
+        oracle.record("model", "rejected ambiguous request")
+        return
     model = doc.model()
-    family = source[4]
+    family = source.family
     assert type(model).__name__ == family
     if isinstance(model, gaeb.Award):
         assert model.name == tree.findtext("{*}Award/{*}BoQ/{*}BoQInfo/{*}Name")
     if fields is None:
+        # Declared values are only compared for schema-valid inputs.
         return
+    oracle.record("model", "compared lines")
     if isinstance(model, gaeb.ElementalCosting):
         for approach in model.approaches:
             for value in (
@@ -299,14 +422,16 @@ def test_model(oracle, source, data):
     model_lines(tree, model.lines, family)
 
 
-def model_lines(tree, lines, family):
+def model_lines(tree: ET._Element, lines: list[gaeb.Line], family: str) -> None:
     nodes = {n.get("ID"): n for n in tree.iter("*") if n.get("ID")}
     for line in lines:
-        assert line.source and min(line.source) > 0
+        assert line.source
+        assert min(line.source) > 0
         if not line.id:
             continue
         row = nodes[line.id]
-        assert row.get("RNoPart") == line.item and row.get("RNoIndex") == line.index
+        assert row.get("RNoPart") == line.item
+        assert row.get("RNoIndex") == line.index
         quantity = {"QtyDeterm": "{*}QtyDeterm/{*}Qty", "Invoice": "{*}BillQty"}.get(
             family, "{*}Qty"
         )

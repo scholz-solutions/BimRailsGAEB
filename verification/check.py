@@ -2,47 +2,146 @@
 
 import base64
 import json
+import queue
 import subprocess
+import threading
 from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Protocol
 
 import bimrails_gaeb as gaeb
 import branches
 import edits
 import reach
 import xmlschema
-from foreign import edition, select
-from generate import Builder, plans
+from foreign import Original, edition, select
+from generate import Builder, Draw, Options, Pick, Sample, plans
 from hypothesis import find, settings
 from hypothesis import strategies as st
 from lxml import etree as ET
+from profiles import Entry
+
+Fields = list[tuple[str, str]]
+Source = Entry | Original
+Identity = tuple[str, str, str]
+
+
+class OracleError(RuntimeError):
+    """The reference validator stopped answering."""
+
+
+class Located(Protocol):
+    @property
+    def code(self) -> str: ...
+    @property
+    def line(self) -> int | None: ...
+    @property
+    def column(self) -> int | None: ...
 
 
 class Reference:
-    def __init__(self, process):
+    """System.Xml on the original XSD, one JSON request and answer per line."""
+
+    def __init__(self, process: subprocess.Popen[str], timeout: float) -> None:
         self.process = process
-        self.count = Counter()
-        self.edits = Counter()
+        self.timeout = timeout
+        self.answers: queue.SimpleQueue[str] = queue.SimpleQueue()
+        # A reader thread allows a timeout on pipes on every platform.
+        threading.Thread(target=self._read, daemon=True).start()
+        self.validity: Counter[bool] = Counter()
+        self.outcomes: Counter[tuple[str, str]] = Counter()
 
-    def validate(self, xsd, raw):
+    def _read(self) -> None:
+        assert self.process.stdout is not None
+        for line in self.process.stdout:
+            self.answers.put(line)
+        self.answers.put("")
+
+    def _stopped(self, xsd: Path) -> OracleError:
+        code = self.process.poll()
+        state = "is running" if code is None else f"exited with code {code}"
+        return OracleError(f"reference validator {state}, no answer for {xsd}")
+
+    def validate(self, xsd: Path, raw: bytes) -> Fields | None:
         request = [str(xsd), base64.b64encode(raw).decode("ascii")]
-        print(json.dumps(request), file=self.process.stdin, flush=True)
-        result = json.loads(self.process.stdout.readline())
-        self.count[result is not None] += 1
-        return result
+        assert self.process.stdin is not None
+        try:
+            print(json.dumps(request), file=self.process.stdin, flush=True)
+        except OSError as exc:
+            raise self._stopped(xsd) from exc
+        try:
+            line = self.answers.get(timeout=self.timeout)
+        except queue.Empty:
+            self.process.kill()
+            message = f"reference validator took over {self.timeout} s for {xsd}"
+            raise OracleError(message) from None
+        if not line:
+            raise self._stopped(xsd)
+        answer: list[list[str]] | None = json.loads(line)
+        self.validity[answer is not None] += 1
+        if answer is None:
+            return None
+        return [(name, lexical) for name, lexical in answer]
+
+    def record(self, prop: str, outcome: str) -> None:
+        self.outcomes[prop, outcome] += 1
+
+    def shortfalls(self) -> list[str]:
+        """Return properties whose assertions never ran on a relevant input."""
+        props = {prop for prop, _ in self.outcomes}
+        problems = [
+            f"{prop}: no schema-valid input"
+            for prop in sorted(props)
+            if self.outcomes[prop, "input"] and not self.outcomes[prop, "valid input"]
+        ]
+        for prop, wanted in REQUIRED.items():
+            if prop in props:
+                missing = [o for o in wanted if not self.outcomes[prop, o]]
+                if missing:
+                    problems.append(f"{prop}: never {', '.join(missing)}")
+        return problems
+
+    def summary(self) -> str:
+        rows = sorted(self.outcomes.items())
+        width = max((len(f"{p}: {o}") for (p, o), _ in rows), default=0)
+        lines = [f"{f'{p}: {o}':<{width}}  {n}" for (p, o), n in rows]
+        lines.append(
+            f"oracle: {self.validity[True]} valid, {self.validity[False]} invalid"
+        )
+        return "\n".join(lines)
 
 
-schema = lru_cache(maxsize=8)(gaeb.Schema)
+# Outcomes each property must reach at least once in a session.
+REQUIRED = {
+    "editing": [f"accepted {action}" for action in edits.actions],
+    "rules": ["detected duplicate OZ"],
+    "difference": ["localized change"],
+}
 
 
-def located(errors):
-    assert all(e.line > 0 and e.column > 0 and e.code for e in errors), errors
+@lru_cache(maxsize=8)
+def schema(path: Path) -> gaeb.Schema:
+    return gaeb.Schema(path)
 
 
-def fuzz(oracle, path, doc, draw):
+def located(errors: Iterable[Located]) -> None:
+    for e in errors:
+        assert e.code, e
+        position(e)
+
+
+def position(e: Located) -> None:
+    # Known positions are one-based. A column needs a line; a line can come
+    # without a column, e.g. from libxml2.
+    assert e.line is None or e.line > 0, e
+    assert e.column is None or (e.line is not None and e.column > 0), e
+
+
+def fuzz(oracle: Reference, path: Path, doc: gaeb.Document, draw: Draw) -> None:
     raw = doc.to_bytes()
     start = draw(st.integers(0, len(raw)))
     noise = draw(st.binary(min_size=1))
@@ -51,7 +150,9 @@ def fuzz(oracle, path, doc, draw):
     located(parsed.diagnostics)
 
 
-def check(oracle, path, raw, expected=None):
+def check(
+    oracle: Reference, path: Path, raw: bytes, expected: Identity | None = None
+) -> tuple[gaeb.Document, bool]:
     fields = oracle.validate(path, raw)
     doc = gaeb.Document(raw)
     assert doc.to_bytes() == raw
@@ -66,17 +167,18 @@ def check(oracle, path, raw, expected=None):
     return doc, fields is not None
 
 
-def identity(doc, expected):
+def identity(doc: gaeb.Document, expected: Identity) -> None:
     assert (doc.version, doc.phase, doc.family) == expected
 
 
-def rules(doc):
+def rules(doc: gaeb.Document) -> list[gaeb.Diagnostic]:
     findings = doc.check_rules()
     located(findings)
     assert all(e.rule_source and e.message for e in findings)
+    return findings
 
 
-def decimals(doc, fields):
+def decimals(doc: gaeb.Document, fields: Fields | None) -> None:
     if fields is not None and not doc.diagnostics:
         for field, (name, lexical) in zip(doc.decimals, fields, strict=True):
             assert (field.name, field.lexical) == (name, lexical)
@@ -84,10 +186,18 @@ def decimals(doc, fields):
             assert field.value.as_tuple() == Decimal(lexical).as_tuple()
 
 
-def translated(oracle, source, result, xsd, expected):
+def translated(
+    oracle: Reference,
+    source: bytes,
+    result: gaeb.Conversion,
+    xsd: Path,
+    expected: Identity,
+) -> gaeb.Document:
     located(result.open)
     for loss in result.losses:
-        assert loss.original and loss.reason and loss.path
+        assert loss.original, loss
+        assert loss.reason, loss
+        assert loss.path, loss
         assert source[loss.offset : loss.offset + len(loss.original)] == loss.original
     raw = result.document.to_bytes()
     doc, valid = check(oracle, xsd, raw, expected)
@@ -95,25 +205,38 @@ def translated(oracle, source, result, xsd, expected):
     return doc
 
 
-def content(raw, losses=()):
+FieldKey = (
+    tuple[tuple[str, ...]]
+    | tuple[tuple[str, ...], str]
+    | tuple[tuple[str, ...], str, str]
+)
+
+
+def content(raw: bytes, losses: Sequence[gaeb.Loss] = ()) -> Counter[FieldKey]:
     kept = bytearray(raw)
     for loss in reversed(losses):
         del kept[loss.offset : loss.offset + len(loss.original)]
     root = ET.fromstring(bytes(kept))
     ns = f"{{{ET.QName(root).namespace}}}"
-    fields = Counter()
+    fields: Counter[FieldKey] = Counter()
     for node in root.iter("*"):
-        path = tuple(n.tag.removeprefix(ns) for n in (node, *node.iterancestors()))[
-            ::-1
-        ]
-        fields[path] += 1
-        fields.update((path, key, value) for key, value in node.items())
+        path = tuple(
+            str(n.tag).removeprefix(ns) for n in (node, *node.iterancestors())
+        )[::-1]
+        fields[path,] += 1
+        fields.update((path, str(key), str(value)) for key, value in node.items())
         texts = (node.text, *(child.tail for child in node))
         fields.update((path, text) for text in texts if text and text.strip())
     return fields
 
 
-def round_trip(oracle, xsd, doc, tree, version):
+def round_trip(
+    oracle: Reference,
+    xsd: Path,
+    doc: gaeb.Document,
+    tree: ET._ElementTree,
+    version: str,
+) -> None:
     original = doc.to_bytes()
     phase = doc.phase
     files = xsd.parent.parent
@@ -122,19 +245,20 @@ def round_trip(oracle, xsd, doc, tree, version):
         forward = doc.convert(version)
     except gaeb.GaebError as exc:
         located([exc])
-        assert target is None and exc.message, exc
+        assert target is None, exc
+        assert exc.message, exc
         assert doc.to_bytes() == original
         return
     assert target
     other = translated(
-        oracle, original, forward, target[0], (version, phase, target[4])
+        oracle, original, forward, target.xsd, (version, phase, target.family)
     )
     release = edition(xsd)
     source = select(files, doc.version, phase, release)
     assert source
     back = other.convert_release(doc.version, release)
     expected = doc.version, phase, doc.family
-    restored = translated(oracle, other.to_bytes(), back, source[0], expected)
+    restored = translated(oracle, other.to_bytes(), back, source.xsd, expected)
     if forward.losses or back.losses:
         missing = content(original, forward.losses) - content(restored.to_bytes())
         if missing:
@@ -148,38 +272,48 @@ def round_trip(oracle, xsd, doc, tree, version):
     assert doc.to_bytes() == original
 
 
-def render(row, entry, sample, pick):
+def render(
+    row: Entry,
+    entry: xmlschema.XsdElement,
+    sample: Sample,
+    pick: Pick,
+) -> ET._Element:
     plan, overrides = sample
     builder = Builder(row, pick)
     builder.overrides = overrides
     return branches.node(builder, plan, (entry,))
 
 
-def editing(oracle, xsd, doc, data):
-    oracle.edits.update(
-        edits.sequence(
-            doc, data.draw, schema(xsd), lambda raw: check(oracle, xsd, raw)[1]
-        )
-    )
+def editing(oracle: Reference, xsd: Path, doc: gaeb.Document, draw: Draw) -> None:
+    for outcome in edits.sequence(
+        doc, draw, schema(xsd), lambda raw: check(oracle, xsd, raw)[1]
+    ):
+        oracle.record("editing", outcome)
 
 
 @lru_cache(maxsize=32)
-def first(options):
+def first(options: Options) -> str:
     if isinstance(options, st.SearchStrategy):
         config = settings(database=None, derandomize=True)
-        return find(options, lambda _: True, settings=config)
-    return options[0]
+        return str(find(options, lambda _: True, settings=config))
+    return str(options[0])
 
 
-def coverage(oracle, row, model, root, samples=None):
+def coverage(
+    oracle: Reference,
+    row: Entry,
+    model: xmlschema.XMLSchema10,
+    root: str,
+    samples: list[Sample] | None = None,
+) -> tuple[set[reach.Declaration], set[reach.Type]]:
     entry = model.elements[root]
     if samples is None:
         samples = list(plans(model, entry))
     documents = []
     for sample in samples:
         raw = ET.tostring(render(row, entry, sample, first))
-        expected = (row[1], row[2], row[4]) if root == "GAEB" else None
-        assert check(oracle, row[0], raw, expected)[1], row
+        expected = (row.version, row.phase, row.family) if root == "GAEB" else None
+        assert check(oracle, row.xsd, raw, expected)[1], row
         documents.append(raw)
     seen, used = reach.observe(model, documents)
     elements, attrs = reach.declarations(entry)
@@ -188,27 +322,33 @@ def coverage(oracle, row, model, root, samples=None):
     return seen, used
 
 
-def profile(oracle, folder, model, row, samples):
-    source, v, h, ns, _ = row
+def profile(
+    oracle: Reference,
+    folder: Path,
+    model: xmlschema.XMLSchema10,
+    row: Entry,
+    samples: list[Sample],
+) -> tuple[str, str, str, int, int, int, int]:
     seen, used = coverage(oracle, row, model, "GAEB", samples)
     elements, attrs, static, dynamic = reach.components(model)
     assert elements | attrs <= seen
     named = set(model.types.values())
     reachable = named & {b for t in static | dynamic for b in reach.types(t)}
     assert reachable <= used, (row, reachable - used)
-    extra = sorted(t.local_name for t in named - reachable)
+    extra = sorted(str(t.local_name) for t in named - reachable)
+    archive = row.xsd.parent.name
     if extra:
-        target = folder / f"{source.parent.name}-{v}-{h}.xsd"
-        reach.wrapper(source, target, ns, extra)
+        target = folder / f"{archive}-{row.version}-{row.phase}.xsd"
+        reach.wrapper(row.xsd, target, row.namespace, extra)
         probes = xmlschema.XMLSchema10(target, validation="lax", allow="local")
-        _, tested = coverage(oracle, (target, *row[1:]), probes, "TypeTests")
+        _, tested = coverage(oracle, row._replace(xsd=target), probes, "TypeTests")
         assert {probes.types[name] for name in extra} <= tested
     counts = len(elements), len(attrs), len(reachable), len(extra)
-    return source.parent.name, v, h, *counts
+    return archive, row.version, row.phase, *counts
 
 
 @contextmanager
-def reference(root):
+def reference(root: Path, timeout: float) -> Iterator[Reference]:
     if not __debug__:
         raise RuntimeError("Assertions must be enabled")
     out = root / "oracle"
@@ -221,6 +361,6 @@ def reference(root):
         text=True,
         encoding="utf-8",
     ) as proc:
-        yield Reference(proc)
+        yield Reference(proc, timeout)
     if proc.returncode:
-        raise RuntimeError("reference validator failed")
+        raise OracleError(f"reference validator exited with code {proc.returncode}")

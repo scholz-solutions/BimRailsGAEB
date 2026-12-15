@@ -1,26 +1,34 @@
 """Generate version and phase profiles for structural translation from the GAEB XSD."""
 
 import sys
+from collections.abc import Iterator
 from itertools import groupby
 from pathlib import Path
 from types import SimpleNamespace
 
 import xmlschema
+from branches import Component
 from profiles import entries
 
+# A member name, whether it is required and the declaration it leads to.
+Member = tuple[str, bool, Component | None]
+Graph = list[dict[str, tuple[bool, int]]]
 
-def children(group, required=True):
+
+def children(
+    group: Component, *, required: bool = True
+) -> Iterator[tuple[Component, bool]]:
     mandatory = required and group.min_occurs > 0 and group.model != "choice"
     for part in group:
         if part.max_occurs == 0:
             continue
         if isinstance(part, xmlschema.validators.XsdGroup):
-            yield from children(part, mandatory)
+            yield from children(part, required=mandatory)
         elif part.name:
             yield part, mandatory and part.min_occurs > 0
 
 
-def optional_sequence(group, namespace):
+def optional_sequence(group: Component, namespace: str) -> Iterator[Member]:
     # In tgItem, for example, UseDur implies HoldOutType despite minOccurs=0
     # on the enclosing sequence.
     if group.model != "sequence" or len(group) < 2:
@@ -37,7 +45,7 @@ def optional_sequence(group, namespace):
             yield f"#if:{names}:{'|'.join(required)}", False, None
 
 
-def choices(group, namespace):
+def choices(group: Component, namespace: str) -> Iterator[Member]:
     if group.min_occurs == 0:
         yield from optional_sequence(group, namespace)
         return
@@ -56,7 +64,7 @@ def choices(group, namespace):
             yield from choices(part, namespace)
 
 
-def constraints(t):
+def constraints(t: Component) -> Iterator[Member]:
     if t.is_complex():
         if not t.has_simple_content():
             return
@@ -75,7 +83,7 @@ def constraints(t):
         yield "#pattern:" + "|".join(patterns.regexps), False, None
 
 
-def members(element, namespace):
+def members(element: Component, namespace: str) -> Iterator[Member]:
     for attr in getattr(element, "attributes", {}).values():
         if attr.name and attr.use != "prohibited":
             name = attr.name.replace("{http://www.w3.org/XML/1998/namespace}", "xml:")
@@ -89,10 +97,12 @@ def members(element, namespace):
                 yield child.local_name, required, child
 
 
-def specializations(schema):
+def specializations(
+    schema: Component,
+) -> dict[Component, dict[Component, SimpleNamespace]]:
     # XSD 1.0 Structures §3.3.4. An xsi:type can refine the declared type.
-    derived = {}
-    for t in sorted(schema.types.values(), key=lambda t: t.name):
+    derived: dict[Component, dict[Component, SimpleNamespace]] = {}
+    for t in sorted(schema.types.values(), key=lambda t: t.name or ""):
         item = SimpleNamespace(type=t, attributes=getattr(t, "attributes", {}))
         base = t
         while base is not None:
@@ -102,20 +112,22 @@ def specializations(schema):
     return derived
 
 
-def refinements(element, derived):
+def refinements(
+    element: Component, derived: dict[Component, dict[Component, SimpleNamespace]]
+) -> Iterator[tuple[str, SimpleNamespace]]:
     base = element.type
     for t, instance in derived.get(base.name or base, {}).items():
         if t.is_derived(base):
             yield "^" + t.local_name, instance
 
 
-def add_schema(graph, schema):
+def add_schema(graph: Graph, schema: Component) -> tuple[str, int]:
     root = schema.elements["GAEB"]
     work = [root]
     start = len(graph)
     indices = {root.type: start}
 
-    def index(element):
+    def index(element: Component | None) -> int:
         if element is None:
             return 0
         if element.type not in indices:
@@ -125,7 +137,7 @@ def add_schema(graph, schema):
 
     derived = specializations(schema)
     for e in work:
-        edges = {}
+        edges: dict[str, tuple[bool, int]] = {}
         for name, required, child in members(e, root.target_namespace):
             value = index(child)
             if name in edges and edges[name][1] != value:
@@ -145,12 +157,14 @@ def add_schema(graph, schema):
     return str(release), start
 
 
-def compact(graph):
+def compact(
+    graph: Graph,
+) -> tuple[dict[tuple[tuple[str, bool, int], ...], int], list[int]]:
     # Recursive types (e.g. BoQCtgy) need a fixed point, not a bottom-up hash.
     labels = [0] * len(graph)
     while True:
-        groups = {}
-        refined = []
+        groups: dict[tuple[tuple[str, bool, int], ...], int] = {}
+        refined: list[int] = []
         for edges in graph:
             key = tuple((name, req, labels[v]) for name, (req, v) in edges.items())
             refined.append(groups.setdefault(key, len(groups)))
@@ -159,14 +173,14 @@ def compact(graph):
         labels = refined
 
 
-def generate(files):
-    releases = {}
-    graph = [{}]
-    for path, rows in groupby(entries(files), key=lambda r: r[0]):
+def generate(files: Path) -> None:
+    releases: dict[tuple[str, str, str, str, str], dict[bool, int]] = {}
+    graph: Graph = [{}]
+    for path, rows in groupby(entries(files), key=lambda r: r.xsd):
         schema = xmlschema.XMLSchema10(path, validation="lax", allow="local")
         date, index = add_schema(graph, schema)
-        for _, version, phase, namespace, family in rows:
-            key = (version, phase, date, namespace, family)
+        for row in rows:
+            key = (row.version, row.phase, date, row.namespace, row.family)
             # GAEB 3.1 §5.1. Write X84 with its specific schema, but accept
             # fields of the general schema that also declares DP 84.
             releases.setdefault(key, {})["_84" not in path.name] = index
