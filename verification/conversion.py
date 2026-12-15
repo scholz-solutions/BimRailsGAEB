@@ -241,6 +241,27 @@ EMPTY_MODIFIER = b"<PriceModification><Multiplicator/></PriceModification>"
 LABEL_TEXT = b"<![CDATA[ab]]><!--contract-->&amp;c"
 
 
+def currencies(targets, stage):
+    # 3.1 tgISOCur only permits @ISO. Project Cur, by contrast, is tgCur.
+    old, schema, path = targets["3.1", "93"]
+    for attr in (b' ISO="EUR"', b' ISO="CHF"', b""):
+        body = (
+            b"<PrjInfo><NamePrj>Test</NamePrj><Cur>EUR</Cur></PrjInfo><Order>"
+            b"<DP>93</DP><OrderInfo><Inquiry>project-inquires</Inquiry>"
+            b"<Cur" + attr + b"><!--order--><![CDATA[EUR]]></Cur></OrderInfo>"
+        )
+        raw = re.sub(rb"<Order>\s*<DP>93</DP>", body, path.read_bytes())
+        reference = stage(schema, raw, False)
+        mode = "currencyopen"
+        if attr == b' ISO="EUR"':
+            stage(schema, raw.replace(b"<![CDATA[EUR]]>", b""), True)
+            mode = "currency"
+        for version in ("3.2", "3.3", "3.4"):
+            new, xsd, _ = targets[version, "93"]
+            source = stage(xsd, rebase(raw, old, new), True)
+            yield source, new, "93", old, reference, mode
+
+
 def legacy(targets, stage):
     # 3.1 tgMastAgrInfo, tgDescription and Order tgPriceModification.
     base, schema, path = targets["3.1", "83"]
@@ -384,6 +405,7 @@ def candidates(rows, targets, stage):
     yield from catalogues(targets, stage)
     yield from complements(targets, stage)
     yield from legacy(targets, stage)
+    yield from currencies(targets, stage)
     yield from fields(targets, stage)
 
 
@@ -606,6 +628,7 @@ SINGLE_LOSSES = {
     "lots": ("/GAEB/Award/BoQ/LotGrp", LOT),
     "quantity": ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty", b"<Qty>001.200</Qty>"),
     "modifier": ("/GAEB/Order/OrderInfo/PriceModification", EMPTY_MODIFIER),
+    "currency": ("/GAEB/Order/OrderInfo/Cur", b"<![CDATA[EUR]]>"),
 }
 
 
@@ -624,7 +647,7 @@ def check_report(result, mode, context):
         assert [(loss.path, loss.original) for loss in result.losses] == [
             SINGLE_LOSSES[mode]
         ], context
-    elif mode in {"annotated", "linked"}:
+    elif mode in {"annotated", "linked", "currencyopen"}:
         assert result.open and not result.losses, context
     elif mode == "required":
         assert not result.losses and any(
@@ -681,7 +704,7 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
             if "/LblUPComp" in loss.path
         ]
         assert actual == expected, context
-    if mode in {"agreement", "annotated", "linked"}:
+    if mode in {"agreement", "annotated", "linked", "currencyopen"}:
         assert back.document.to_bytes() == raw and not back.losses, context
     elif mode == "quantity":
         assert not back.open, context
@@ -719,6 +742,8 @@ def check(root):
             "labels",
             "lots",
             "linked",
+            "currency",
+            "currencyopen",
             "catalogue",
             "complements",
             "agreement",

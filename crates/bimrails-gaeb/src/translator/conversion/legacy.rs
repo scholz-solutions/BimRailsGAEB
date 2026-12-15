@@ -1,5 +1,5 @@
 use super::super::award::child;
-use super::{Edit, Node, Plan, Shape, scalar};
+use super::{Edit, Node, Plan, Shape, path, scalar};
 
 fn source<'a>(node: Node<'_, 'a>) -> &'a str {
     &node.document().input_text()[node.range()]
@@ -35,6 +35,39 @@ fn blank(node: Node<'_, '_>) -> bool {
 }
 
 impl Plan<'_> {
+    // Order tgISOCur, 3.2 Lib change log 2013-04-26: mixed text was
+    // introduced alongside @ISO. Only the attribute identifies an ISO code.
+    pub(super) fn order_currency(&mut self, node: Node<'_, '_>, version: &str) {
+        if version == "3.1" || self.target.profile.version != "3.1" {
+            return;
+        }
+        let Some(value) = scalar(node) else {
+            return;
+        };
+        if !value.is_empty() && node.attribute("ISO") != Some(value.as_str()) {
+            self.open.push(self.doc.at(
+                node.range().start,
+                "gaeb.required",
+                format!(
+                    "{} text has no matching ISO attribute in GAEB 3.1",
+                    path(node)
+                ),
+            ));
+            return;
+        }
+        let Some(end) = source(node).rfind("</") else {
+            return;
+        };
+        // A text node can merge adjacent CDATA sections. Even an empty
+        // CDATA section violates the 3.1 empty content model.
+        for text in node.children().filter(Node::is_text) {
+            let next = text
+                .next_sibling()
+                .map_or(node.range().start + end, |n| n.range().start);
+            self.omit(path(node), text.range().start..next);
+        }
+    }
+
     // The 3.1 Order XSD spells these fields differently in tgOrder,
     // tgOrderItem and tgRefItems. Only replace the local names of the tags.
     pub(super) fn order_alias(

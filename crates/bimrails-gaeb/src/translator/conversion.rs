@@ -401,6 +401,9 @@ impl Plan<'_> {
         while let Some((node, from, to)) = pending.pop() {
             let (from, to) = self.specialize(node, from, to);
             self.attributes(node, from, to);
+            if node.tag_name().name() == "Cur" && to.child("^tgISOCur").is_some() {
+                self.order_currency(node, source.profile.version);
+            }
             if node.tag_name().name() == "MastAgrLbl"
                 && (source.profile.version == "3.1") != (self.target.profile.version == "3.1")
             {
