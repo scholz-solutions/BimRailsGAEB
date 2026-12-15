@@ -1,3 +1,7 @@
+//! roxmltree retains source ranges for nodes and attribute values. Edits splice
+//! those ranges in the original XML, preserving untouched text and decimal spelling.
+//! libxml2 provides XSD validation but its tree API lacks these byte ranges.
+
 use self::{decimals::decimal_name, version::Translator};
 use crate::location::Coordinates;
 use crate::{
@@ -96,6 +100,7 @@ pub struct Document {
     diagnostics: Vec<Diagnostic>,
     decimals: Vec<Field>,
     content: Arc<Projection>,
+    well_formed: bool,
 }
 
 impl Document {
@@ -130,10 +135,12 @@ impl Document {
             diagnostics: vec![],
             decimals: vec![],
             content: Arc::default(),
+            well_formed: false,
         };
         match parse_bytes(doc.view.as_deref().unwrap_or(bytes), order) {
             Err(error) => doc.diagnostics.push(error),
             Ok(xml) => {
+                doc.well_formed = true;
                 let root = xml.root_element();
                 match detect(root) {
                     Ok((reader, profile)) => {
@@ -157,6 +164,11 @@ impl Document {
         self.encoded
             .as_ref()
             .map_or(&self.bytes, |source| &source.raw)
+    }
+
+    pub(super) fn validation_source(&self) -> Option<Arc<[u8]>> {
+        self.well_formed
+            .then(|| Arc::clone(self.view.as_ref().unwrap_or(&self.bytes)))
     }
 
     pub(super) fn xml_bytes(&self) -> &[u8] {

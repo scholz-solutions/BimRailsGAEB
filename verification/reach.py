@@ -4,6 +4,7 @@ import os
 from collections import deque
 from copy import copy
 from pathlib import Path
+from urllib.parse import quote
 
 from lxml import etree as ET
 
@@ -131,7 +132,7 @@ def wrapper(source, target, namespace, names):
         elementFormDefault="qualified",
     )
     ref = Path(os.path.relpath(source, target.parent)).as_posix()
-    ET.SubElement(schema, f"{{{XS}}}include", schemaLocation=ref)
+    ET.SubElement(schema, f"{{{XS}}}include", schemaLocation=quote(ref))
     entry = ET.SubElement(schema, f"{{{XS}}}element", name="TypeTests")
     body = ET.SubElement(entry, f"{{{XS}}}complexType")
     group = ET.SubElement(body, f"{{{XS}}}choice", maxOccurs="unbounded")

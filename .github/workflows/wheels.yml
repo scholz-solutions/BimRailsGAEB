@@ -22,7 +22,7 @@ env:
 jobs:
   linux:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps: &verify
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +36,23 @@ jobs:
           python-version: '3.14'
           enable-cache: false
       - run: rustup toolchain install
+      - name: Install libxml2 build dependencies
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              sudo apt-get update
+              sudo apt-get install -y libxml2-dev libclang-dev pkg-config patchelf
+              ;;
+            macOS)
+              brew install libxml2 pkg-config
+              echo "PKG_CONFIG_PATH=$(brew --prefix libxml2)/lib/pkgconfig" >> "$GITHUB_ENV"
+              echo "LIBXML2_STATIC=1" >> "$GITHUB_ENV"
+              ;;
+            Windows)
+              vcpkg install libxml2:x64-windows-static-md
+              echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
+              ;;
+          esac
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
@@ -91,5 +108,5 @@ jobs:
       matrix:
         os: [macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps: *verify

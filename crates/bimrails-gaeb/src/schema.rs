@@ -1,21 +1,173 @@
-use crate::{Diagnostic, Document};
-use std::{convert::Infallible, path::Path};
+mod redefine;
 
-/// XSD validation is unavailable until a replacement validator is integrated.
-pub struct Schema(Infallible);
+use crate::{Diagnostic, Document};
+use libxml::{
+    bindings::xmlParserErrors_XML_SCHEMAP_SRC_REDEFINE as REDEFINE,
+    error::StructuredError,
+    parser::{Parser, ParserOptions},
+    schemas::{SchemaParserContext, SchemaValidationContext},
+};
+use std::{
+    path::Path,
+    sync::{Arc, mpsc},
+    thread,
+};
+
+type Request = (Arc<[u8]>, mpsc::Sender<Vec<Diagnostic>>);
+
+/// A compiled, reusable XSD 1.0 schema. Validation never follows instance hints.
+pub struct Schema(mpsc::SyncSender<Request>);
 
 impl Schema {
-    /// Compile a trusted local GAEB entry schema.
+    /// Compile a trusted local GAEB schema with its companion files.
     ///
     /// # Errors
-    /// Always returns an error while the library has no XSD validator.
-    pub fn compile(_path: impl AsRef<Path>) -> Result<Self, String> {
-        Err("XSD validation is currently unavailable".into())
+    /// Returns an error if loading the schema or starting the validator fails.
+    pub fn compile(path: impl AsRef<Path>) -> Result<Self, String> {
+        let path = path.as_ref().to_owned();
+        let (ready, result) = mpsc::channel();
+        // libxml2's validation context is mutable and !Send. Keep it on its
+        // owning thread even when callers share a compiled schema across threads.
+        thread::Builder::new()
+            .name("gaeb-xsd".into())
+            .spawn(move || {
+                let mut context = match compile(&path) {
+                    Ok(context) => context,
+                    Err(error) => return drop(ready.send(Err(error))),
+                };
+                let (send, receive) = mpsc::sync_channel(0);
+                let _ = ready.send(Ok(Self(send)));
+                for (bytes, reply) in receive {
+                    let mut issues = validate(&mut context, &bytes);
+                    if !issues.is_empty() {
+                        locate(&mut context, &bytes, &mut issues);
+                    }
+                    let _ = reply.send(issues);
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        result.recv().map_err(|e| e.to_string())?
     }
 
-    /// Check a document against a compiled schema.
+    /// Check XSD constraints separately from GAEB identity and business rules.
     #[must_use]
-    pub fn validate(&self, _document: &Document) -> Vec<Diagnostic> {
-        match self.0 {}
+    pub fn validate(&self, document: &Document) -> Vec<Diagnostic> {
+        let Some(bytes) = document.validation_source() else {
+            return document.diagnostics().to_vec();
+        };
+        let (send, receive) = mpsc::channel();
+        let _ = self.0.send((bytes, send));
+        receive
+            .recv()
+            .unwrap_or_else(|_| vec![failure("validator unavailable")])
+    }
+}
+
+fn compile(path: &Path) -> Result<SchemaValidationContext, String> {
+    let name = path.to_str().ok_or("schema path is not UTF-8")?;
+    let mut parser = SchemaParserContext::try_from_file(name).map_err(messages)?;
+    let context = match SchemaValidationContext::from_parser(&mut parser) {
+        Err(errors)
+            if errors
+                .iter()
+                .any(|e| i64::from(e.code) == i64::from(REDEFINE)) =>
+        {
+            parser = SchemaParserContext::try_from_buffer(redefine::expand(path, 8)?)
+                .map_err(messages)?;
+            SchemaValidationContext::from_parser(&mut parser).map_err(messages)?
+        }
+        other => other.map_err(messages)?,
+    };
+    let warnings = parser.drain_errors();
+    if warnings.is_empty() {
+        Ok(context)
+    } else {
+        Err(messages(warnings))
+    }
+}
+
+fn messages(errors: Vec<StructuredError>) -> String {
+    let lines: Vec<_> = errors.into_iter().filter_map(|e| e.message).collect();
+    if lines.is_empty() {
+        "could not compile XSD".into()
+    } else {
+        lines.join("\n")
+    }
+}
+
+fn failure(message: &str) -> Diagnostic {
+    Diagnostic {
+        code: "xsd.validation",
+        message: message.to_owned(),
+        line: 1,
+        column: 1,
+    }
+}
+
+fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnostic> {
+    let options = ParserOptions {
+        no_net: true,
+        recover: false,
+        ignore_enc: true,
+        ..ParserOptions::default()
+    };
+    let Ok(xml) = Parser::default().parse_string_with_options(bytes, options) else {
+        return vec![failure("cannot parse XML for schema validation")];
+    };
+    let Err(errors) = context.validate_document(&xml) else {
+        return Vec::new();
+    };
+    if errors.is_empty() {
+        return vec![failure("XSD validation failed")];
+    }
+    errors
+        .into_iter()
+        .map(|error| Diagnostic {
+            line: error.line.and_then(|n| n.try_into().ok()).unwrap_or(1),
+            column: error.col.and_then(|n| n.try_into().ok()).unwrap_or(1),
+            code: "xsd.validation",
+            message: error
+                .message
+                .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
+        })
+        .collect()
+}
+
+// libxml2 usually reports only the line, even for an entire LV on one line.
+// XML 1.0 §3.1 permits whitespace after the element name. On error, map
+// distinct start-tag lines in a second parse back to the original offsets.
+fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Diagnostic]) {
+    use quick_xml::{Reader, events::Event};
+    let mut reader = Reader::from_reader(bytes);
+    let coordinates = crate::location::Coordinates::new(bytes);
+    let mut positions = std::collections::HashMap::new();
+    let mut marked = Vec::with_capacity(bytes.len());
+    let mut start = 0;
+    loop {
+        let (tag, closing) = match reader.read_event() {
+            Ok(Event::Start(tag)) => (tag, 1),
+            Ok(Event::Empty(tag)) => (tag, 2),
+            Ok(Event::Eof) => break,
+            Err(_) => return,
+            _ => continue,
+        };
+        let Ok(end) = usize::try_from(reader.buffer_position()) else {
+            return;
+        };
+        let at = end - closing;
+        let offset = at - tag.as_ref().len() - 1;
+        marked.extend_from_slice(&bytes[start..at]);
+        marked.extend_from_slice(b" \n");
+        start = at;
+        let line = coordinates.position(bytes, end).0 + positions.len() + 1;
+        positions.insert(line, coordinates.position(bytes, offset));
+    }
+    marked.extend_from_slice(&bytes[start..]);
+    for (issue, detail) in issues.iter_mut().zip(validate(context, &marked)) {
+        if issue.message == detail.message
+            && let Some(&pos) = positions.get(&detail.line)
+        {
+            (issue.line, issue.column) = pos;
+        }
     }
 }

@@ -17,13 +17,8 @@ vocabulary = defaultdict(Counter)
 
 def collect(trees):
     for tree in trees:
-        for node in tree.iter():
-            if (
-                isinstance(node.tag, str)
-                and not len(node)
-                and node.text
-                and len(node.text) < 100
-            ):
+        for node in tree.iter("*"):
+            if not len(node) and node.text and len(node.text) < 100:
                 vocabulary[ET.QName(node).localname][node.text] += 1
                 vocabulary[None][node.text] += 1
 

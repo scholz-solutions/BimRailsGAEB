@@ -1156,9 +1156,7 @@ impl Document {
 
 /// A reusable validator compiled from a trusted local schema.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-// The validator interns names in a RefCell. Share it only under a lock,
-// acquired while detached from the interpreter.
-struct Schema(std::sync::Mutex<gaeb::Schema>);
+struct Schema(gaeb::Schema);
 
 impl Schema {
     fn apply<T: Send>(
@@ -1166,13 +1164,8 @@ impl Schema {
         py: Python<'_>,
         operation: impl FnOnce(&gaeb::Schema) -> Result<T, gaeb::Diagnostic> + Send,
     ) -> PyResult<T> {
-        py.detach(|| {
-            let validator = self
-                .0
-                .lock()
-                .map_err(|_| PyValueError::new_err("schema unavailable"))?;
-            operation(&validator).map_err(|e| PyValueError::new_err(e.to_string()))
-        })
+        py.detach(|| operation(&self.0))
+            .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     fn edit(
@@ -1190,21 +1183,17 @@ impl Schema {
     #[new]
     fn new(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
         py.detach(|| gaeb::Schema::compile(path))
-            .map(|schema| Self(std::sync::Mutex::new(schema)))
-            .map_err(pyo3::exceptions::PyNotImplementedError::new_err)
+            .map(Self)
+            .map_err(PyValueError::new_err)
     }
     /// Return the XSD violations, separately from identity diagnostics.
-    fn validate(&self, py: Python<'_>, document: &Document) -> PyResult<Vec<Diagnostic>> {
+    fn validate(&self, py: Python<'_>, document: &Document) -> Vec<Diagnostic> {
         py.detach(|| {
-            let schema = self
-                .0
-                .lock()
-                .map_err(|_| PyValueError::new_err("schema unavailable"))?;
-            Ok(schema
+            self.0
                 .validate(&document.0)
                 .iter()
                 .map(Into::into)
-                .collect())
+                .collect()
         })
     }
 }

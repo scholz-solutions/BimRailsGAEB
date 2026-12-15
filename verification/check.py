@@ -2,7 +2,6 @@
 
 import argparse
 import base64
-import csv
 import json
 import subprocess
 from collections import Counter
@@ -28,7 +27,6 @@ class Reference:
     def __init__(self, process):
         self.process = process
         self.count = Counter()
-        self.compare = True
 
     def validate(self, xsd, raw):
         request = [str(xsd), base64.b64encode(raw).decode("ascii")]
@@ -49,10 +47,9 @@ def check(oracle, path, raw, expected=None):
     fields = oracle.validate(path, raw)
     doc = gaeb.Document(raw)
     assert doc.to_bytes() == raw
-    if oracle.compare:
-        errors = schema(path).validate(doc)
-        assert (not errors) == (fields is not None), (path, errors[:1])
-        located(errors)
+    errors = schema(path).validate(doc)
+    assert (not errors) == (fields is not None), (path, errors[:1])
+    located(errors)
     if expected:
         assert (doc.version, doc.phase, doc.family) == expected
         assert not doc.differences(doc)
@@ -73,7 +70,10 @@ def render(row, entry, sample, pick):
 
 
 def explore(oracle, row, entry, samples, attempts):
-    x, v, h, _, family = row
+    x, v, h, ns, family = row
+    catalog = list(entries(x.parent.parent))
+    versions = {r[1] for r in catalog} - {v}
+    phases = {r[2] for r in catalog} - {r[2] for r in catalog if r[3] == ns}
 
     @settings(max_examples=attempts, deadline=None, print_blob=True)
     @given(st.data())
@@ -82,14 +82,18 @@ def explore(oracle, row, entry, samples, attempts):
         def pick(xs):
             return data.draw(st.sampled_from(xs)) if len(xs) > 1 else xs[0]
 
-        sample = samples[data.draw(st.integers(0, len(samples) - 1))]
-        tree = render(row, entry, sample, pick)
-        raw = ET.tostring(tree)
-        check(oracle, x, raw, (v, h, family))
-        nodes = list(tree.iterdescendants())
-        node = nodes[data.draw(st.integers(0, len(nodes) - 1))]
-        parent = node.getparent()
-        parent.remove(node)
+        tree = render(row, entry, data.draw(st.sampled_from(samples)), pick)
+        check(oracle, x, ET.tostring(tree), (v, h, family))
+        for path, options in (("GAEBInfo/Version", versions), (f"{family}/DP", phases)):
+            field = tree.find(path, namespaces={None: ns})
+            original = field.text
+            field.text = pick(tuple(sorted(options)))
+            bad, _ = check(oracle, x, ET.tostring(tree))
+            assert bad.diagnostics
+            located(bad.diagnostics)
+            field.text = original
+        node = data.draw(st.sampled_from(list(tree.iterdescendants())))
+        node.getparent().remove(node)
         check(oracle, x, ET.tostring(tree))
         tree.set("unknown" + data.draw(st.uuids()).hex, "")
         assert not check(oracle, x, ET.tostring(tree))[1]
@@ -168,20 +172,19 @@ def run(oracle, root, attempts, match):
     folder.mkdir(exist_ok=True)
     visited = 0
     with (root / "coverage.tsv").open("w", encoding="utf-8", newline="") as out:
-        report = csv.writer(out, delimiter="\t")
-        header = (
+        fields = (
             "archive version phase elements attributes reachable_named isolated_named"
         )
-        report.writerow(header.split())
+        print(*fields.split(), sep="\t", file=out)
         for x, group in groupby(entries(files), lambda r: r[0]):
             if match not in x.name:
                 continue
             print(x.name, flush=True)
             model = xmlschema.XMLSchema10(x, validation="lax", allow="local")
             for row in group:
-                report.writerow(profile(oracle, folder, model, row, attempts))
+                result = profile(oracle, folder, model, row, attempts)
+                print(*result, sep="\t", file=out, flush=True)
                 visited += 1
-                out.flush()
             values.cache_clear()
     assert visited
     print(
@@ -213,13 +216,9 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--examples", type=int, default=5)
     parser.add_argument("--match", default="")
-    parser.add_argument("--without-k3", action="store_true")
     args = parser.parse_args()
     root = args.directory.resolve()
     with reference(root) as oracle:
-        if args.without_k3:
-            print("K3 excluded. Only System.Xml validates XSD.")
-            oracle.compare = False
         run(oracle, root, args.examples, args.match)
 
 

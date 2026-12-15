@@ -1,6 +1,7 @@
 """Extract phase identities from entry schemas and decimal field names from XSD."""
 
 import sys
+from functools import cache
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -12,7 +13,12 @@ def published(files: Path, pattern: str):
             yield from (files / archive.stem).glob(pattern)
 
 
+@cache
 def entries(files: Path):
+    return tuple(_entries(files))
+
+
+def _entries(files: Path):
     for path in sorted(published(files, "GAEB*xsd")):
         root = ET.parse(path).getroot()
         entry = root.find('./{*}element[@name="GAEB"]')

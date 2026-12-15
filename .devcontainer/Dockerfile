@@ -7,6 +7,9 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 ENV UV_TOOL_DIR=/opt/uv-tools \
     UV_TOOL_BIN_DIR=/usr/local/bin
 
+RUN apt-get update && apt-get install -y --no-install-recommends libxml2-dev libclang-dev pkg-config patchelf \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN --mount=type=bind,source=requirements-tools.txt,target=/tmp/requirements-tools.txt \
     xargs -n1 uv tool install --python /usr/bin/python3 < /tmp/requirements-tools.txt
 
