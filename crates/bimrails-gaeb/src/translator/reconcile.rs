@@ -1,12 +1,13 @@
 use super::{
     Node,
-    award::{child, position_number, required, text},
+    award::{child, position_number, required, text, token},
     error,
 };
 use crate::{
     Decimal, Diagnostic, Document, PositionNumber, Profile,
     reconcile::{Bill, CostElement, Project, full_number},
 };
+use std::collections::HashMap;
 
 struct Source<'a> {
     profile: Profile,
@@ -49,6 +50,39 @@ impl<'a> Source<'a> {
         })
     }
 
+    // GAEB 3.3/3.4 Lib5x tgBoQItemRef/AddItem: only the supplied elements
+    // replace values on the referenced item. Multiple prices cannot share one OZ.
+    fn overrides(&self) -> Result<HashMap<&'a str, Node<'a, 'a>>, Diagnostic> {
+        let mut overrides = HashMap::new();
+        let ns = self.profile.namespace;
+        let Some(body) = child(self.family, "ECBody") else {
+            return Ok(overrides);
+        };
+        for reference in body
+            .descendants()
+            .filter(|n| n.has_tag_name((ns, "BoQItemRef")))
+        {
+            let Some(extra) = child(reference, "AddItem") else {
+                continue;
+            };
+            let id = reference.attribute("IDRef").map(token).ok_or_else(|| {
+                error(
+                    reference,
+                    "bill.reference",
+                    "missing item IDRef for AddItem",
+                )
+            })?;
+            if overrides.insert(id, extra).is_some() {
+                return Err(error(
+                    extra,
+                    "bill.ambiguous",
+                    "multiple AddItem overrides for one position",
+                ));
+            }
+        }
+        Ok(overrides)
+    }
+
     fn priced(self) -> Result<Bill, Diagnostic> {
         let bill = self
             .bill
@@ -56,9 +90,17 @@ impl<'a> Source<'a> {
         let ns = self.profile.namespace;
         let name = child(bill, "BoQInfo").and_then(|info| text(info, "Name"));
         let mut items = vec![];
+        let mut overrides = self.overrides()?;
         for node in super::positions(bill, ns) {
             let number = position_number(node, ns)?;
-            let facts = super::item_facts(node, ns);
+            let extra = node
+                .attribute("ID")
+                .filter(|_| node.has_tag_name((ns, "Item")))
+                .and_then(|id| overrides.remove(token(id)));
+            let fields = node
+                .children()
+                .chain(extra.into_iter().flat_map(|n| n.children()));
+            let facts = super::item_fields(fields, ns);
             // GAEB 3.2 §10.2, 3.3/3.4 §§4.5.4, 10.3.2. Lib5x tgMarkupItem
             // permits the discounted IT without the operands for recalculation.
             let total = if node.has_tag_name((ns, "MarkupItem")) && !facts.status.cancelled {
@@ -69,6 +111,13 @@ impl<'a> Source<'a> {
                 crate::pricing::item_total(&facts)
             };
             items.push((number, total, node.range().start));
+        }
+        if let Some(extra) = overrides.into_values().min_by_key(|n| n.range().start) {
+            return Err(error(
+                extra,
+                "bill.reference",
+                "AddItem does not reference an Item in this BoQ",
+            ));
         }
         Ok(Bill {
             currency: self.currency,
@@ -185,6 +234,7 @@ fn pair(left: Source<'_>, right: Source<'_>) -> Result<(Bill, Bill), Diagnostic>
 
 impl Document {
     /// Match two bills by OZ or two native cost documents by full element identifier.
+    /// Embedded X50/X51 bills apply at most one `AddItem` override per position.
     /// To compare native X51 elements with a bill, each needs one project reference.
     /// Unmatched right-hand rows follow the left document.
     ///

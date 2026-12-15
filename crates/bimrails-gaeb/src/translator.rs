@@ -651,11 +651,15 @@ const COMPONENTS: [&str; 6] = [
 // GAEB Lib tgItem. Only direct children are price components of this item.
 // SubDescr has its own fields which must not be added to the main price.
 fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
+    item_fields(node.children(), ns)
+}
+
+fn item_fields<'a>(
+    fields: impl Iterator<Item = Node<'a, 'a>>,
+    ns: &str,
+) -> crate::rules::ItemFacts {
     let mut facts = crate::rules::ItemFacts::default();
-    for child in node
-        .children()
-        .filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns))
-    {
+    for child in fields.filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns)) {
         let number = || scalar(child).as_deref().and_then(Decimal::parse);
         let content = &mut facts.content;
         match child.tag_name().name() {

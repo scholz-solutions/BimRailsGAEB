@@ -5,7 +5,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let pairs = fs::read_to_string(root.join("reconcile.tsv"))?;
     for line in fs::read_to_string(root.join("reconcile/probe.tsv"))?.lines() {
         let [xsd, source, ..] = line.split('\t').collect::<Vec<_>>()[..] else {
-            return Err("invalid surcharge case".into());
+            return Err("invalid reconciliation case".into());
         };
         let doc = Document::read(&fs::read(source)?);
         assert!(
@@ -13,7 +13,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             "{source}"
         );
     }
-    assert_eq!(pairs.lines().count(), 350);
+    assert_eq!(pairs.lines().count(), 382);
     let mut rejected = 0;
     for pair in pairs.lines() {
         let fields: Vec<_> = pair.split('\t').collect();
@@ -23,8 +23,8 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         let left = Document::read(&fs::read(source)?);
         let right = Document::read(&fs::read(target)?);
         let result = left.reconcile_items(&right);
-        if table == "bill.reference" {
-            let error = result.err().ok_or("accepted invalid project reference")?;
+        if ["bill.reference", "bill.ambiguous"].contains(&table) {
+            let error = result.err().ok_or("accepted invalid bill reference")?;
             assert_eq!(error.code, table, "{pair}");
             assert!(error.line > 0 && error.column > 0);
             rejected += 1;
@@ -59,6 +59,6 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    assert_eq!(rejected, 48);
+    assert_eq!(rejected, 56);
     Ok(())
 }

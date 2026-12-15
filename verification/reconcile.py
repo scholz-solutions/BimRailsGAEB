@@ -179,7 +179,59 @@ def markup(tree, phase, operands, amount, total):
     add(text, "span", "Zuschlag")
 
 
-def marked(root, rows, verdicts):
+# GAEB 3.3/3.4 Lib5x tgBoQItemRef/AddItem: move one operand of the
+# independent AVA result to AddItem. The other remains on the original Item.
+def overridden(source, phase, issue):
+    tree = parse(source)
+    index, field = (0, "UP") if phase.endswith(".1") else (1, "Qty")
+    item = tree.findall(".//{*}Itemlist/{*}Item")[index]
+    ref = tree.findall(".//{*}BoQItemRef")[index]
+    assert ref.get("IDRef") == item.get("ID")
+    value = item.find("{*}" + field)
+    extra = add(ref, "AddItem", ID="replacement", RNoPart=item.get("RNoPart"))
+    add(extra, field, value.text)
+    value.text = "1.000"
+    if (total := item.find("{*}IT")) is not None:
+        item.remove(total)
+    if issue == "bill.reference":
+        ref.set("IDRef", tree.find(".//{*}BoQ").get("ID"))
+    elif issue == "bill.ambiguous":
+        other = add(ref.getparent(), "BoQItemRef", IDRef=item.get("ID"), Type="base")
+        add(
+            add(other, "AddItem", ID="conflict", RNoPart=item.get("RNoPart")),
+            field,
+            "2.000",
+        )
+    return tree
+
+
+def override_pairs(root, rows, stream):
+    bill = root / "files/sortsys/sortsys.x52"
+    sources = {}
+    for xsd, source, v, phase, family, kind, _ in rows:
+        if kind != "embedded":
+            continue
+        i = int(phase.startswith("51"))
+        issues = ("", "bill.reference", "bill.ambiguous") if phase == "51.1" else ("",)
+        for issue in issues:
+            path = root / "reconcile" / f"override-{v}-{issue or 'item'}.X{phase}"
+            overridden(source, phase, issue).write(path, encoding="utf-8")
+            print(xsd, path, v, phase, family, "override", file=stream, sep="\t")
+            if issue:
+                yield path, bill, issue
+                yield bill, path, issue
+            else:
+                sources[v, phase] = path
+                yield path, bill, root / "ava" / f"reconcile-{i}0.tsv"
+                yield bill, path, root / "ava" / f"reconcile-0{i}.tsv"
+    for (v, phase), path in sources.items():
+        if phase.startswith("51"):
+            catalog = sources[v, phase.replace("51", "50")]
+            yield path, catalog, root / "ava/reconcile-10.tsv"
+            yield catalog, path, root / "ava/reconcile-01.tsv"
+
+
+def additional(root, rows, verdicts):
     out = root / "reconcile"
     out.mkdir(exist_ok=True)
     data = []
@@ -207,12 +259,14 @@ def marked(root, rows, verdicts):
             tree.write(path, encoding="utf-8")
             print(xsd, path, v, phase, family, "markup", sep="\t", file=probes)
             docs.append((path, int(phase.startswith("51")), value))
-    assert verdicts(root, manifest) == ["valid"] * 10
-    return docs
+        overrides = list(override_pairs(root, rows, probes))
+    assert verdicts(root, manifest) == ["valid"] * 22
+    return docs, overrides
 
 
-def marked_pairs(root, rows, verdicts):
-    docs = marked(root, rows, verdicts)
+def extra_pairs(root, rows, verdicts):
+    docs, overrides = additional(root, rows, verdicts)
+    yield from overrides
     diffs = amounts(
         [("Difference", b, a, "0") for (_, _, a), (_, _, b) in permutations(docs, 2)]
     )
@@ -242,7 +296,7 @@ def references(root, rows, verdicts):
                 else root / "ava" / f"reconcile-{i}{j}.tsv"
             )
             print(left, right, expected, sep="\t", file=out)
-        for pair in marked_pairs(root, rows, verdicts):
+        for pair in extra_pairs(root, rows, verdicts):
             print(*pair, sep="\t", file=out)
 
 
@@ -272,13 +326,13 @@ def check(root):
         assert not gaeb.Schema(Path(xsd)).validate(doc) and not doc.check_rules(), (
             source
         )
-    assert len(pairs) == 350
+    assert len(pairs) == 382
     rejected = 0
     for pair in pairs:
         source, target, table = pair.split("\t")
         left = gaeb.Document(Path(source).read_bytes())
         right = gaeb.Document(Path(target).read_bytes())
-        if table == "bill.reference":
+        if table in {"bill.reference", "bill.ambiguous"}:
             try:
                 left.reconcile_items(right)
             except ValueError as error:
@@ -290,9 +344,9 @@ def check(root):
         assert expected
         for row, line in zip(left.reconcile_items(right), expected, strict=True):
             check_row(row, line, pair)
-    assert rejected == 48
+    assert rejected == 56
     print(
         len(pairs) - rejected,
         "X50–X52 and X86 comparisons checked against gaebboss-core",
     )
-    print(rejected, "missing or mismatched project references rejected")
+    print(rejected, "invalid or ambiguous bill references rejected")
