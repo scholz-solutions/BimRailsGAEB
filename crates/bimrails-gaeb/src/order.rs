@@ -119,6 +119,21 @@ impl Order {
 }
 
 impl OrderDocument {
+    /// Supplier lines in document order, across all orders.
+    pub fn lines(&self) -> impl Iterator<Item = crate::Line<'_>> {
+        self.orders
+            .iter()
+            .flat_map(|o| &o.lines)
+            .map(|item| crate::Line {
+                id: item.id.as_deref(),
+                number: None,
+                quantity: item.quantity.as_ref().map(|(value, _)| value),
+                unit_price: None,
+                total: None,
+                source: crate::Span(item.offset),
+            })
+    }
+
     /// Item identifiers and quantities, in order and line sequence.
     pub fn items(&self) -> impl Iterator<Item = (Option<&str>, Option<&Decimal>)> {
         self.orders

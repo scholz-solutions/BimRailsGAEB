@@ -192,6 +192,14 @@ impl Document {
         Arc::clone(self.serialized())
     }
 
+    /// Resolve a span obtained from this document to a one-based line and column.
+    #[must_use]
+    pub fn locate(&self, source: crate::Span) -> Option<(usize, usize)> {
+        self.xml_bytes()
+            .get(source.0)
+            .map(|_| self.position(source.0))
+    }
+
     pub(super) fn position(&self, offset: usize) -> (usize, usize) {
         self.content
             .coordinates

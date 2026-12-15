@@ -7,7 +7,7 @@
 //! let bytes = std::fs::read("tender.x83")?;
 //! let document = Document::read(&bytes);
 //! if let Model::Award(bill) = document.model()? {
-//!     println!("{} ({} positions)", bill.name(), bill.positions().len());
+//!     println!("{} positions", bill.lines().len());
 //! }
 //! # Ok(())
 //! # }
@@ -54,7 +54,7 @@ pub use award::sustainability::Indicator;
 pub use award::time::TimeBid;
 pub use award::totals::BillTotal;
 pub use award::{Award, BidRow, BidStatistics, Offer, bid_subtotal};
-pub use bill::PositionNumber;
+pub use bill::{Line, PositionNumber};
 pub use decimal::Decimal;
 pub use difference::Difference;
 pub use invoice::Statement as Invoice;

@@ -53,7 +53,7 @@ pub struct Award {
     pub(crate) key: Option<String>,
     pub(crate) key_offset: usize,
     pub(crate) label: Option<String>,
-    pub(crate) bill: String,
+    pub(crate) bill: Option<String>,
     pub(crate) breakdown: Option<Vec<crate::bill::Level>>,
     pub(crate) categories: Vec<Vec<String>>,
     pub(crate) comment_permission: Option<usize>,
@@ -67,10 +67,46 @@ pub struct Award {
 }
 
 impl Award {
+    /// Project name.
+    #[must_use]
+    pub fn project(&self) -> Option<&str> {
+        self.project.as_deref()
+    }
+
+    /// Project identifier.
+    #[must_use]
+    pub fn project_id(&self) -> Option<&str> {
+        self.project_id.as_deref()
+    }
+
+    /// Currency of the bill.
+    #[must_use]
+    pub fn currency(&self) -> Option<&str> {
+        self.currency.as_deref()
+    }
+
+    /// Declared quantities, unit prices and totals in bill order.
+    pub fn lines(&self) -> impl ExactSizeIterator<Item = crate::Line<'_>> {
+        self.positions.iter().enumerate().map(|(i, p)| crate::Line {
+            id: p.item.id.as_deref(),
+            number: Some(&p.number),
+            quantity: p.item.facts.quantity.as_ref(),
+            unit_price: p.item.facts.unit_price.as_ref(),
+            total: p.item.total.as_ref().map(|v| &v.amount).or_else(|| {
+                self.amounts
+                    .get(i)?
+                    .total
+                    .as_ref()
+                    .map(|(_, amount)| amount)
+            }),
+            source: crate::Span(p.item.offset),
+        })
+    }
+
     /// Name of the bill as supplied by the issuing party.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.bill
+    pub fn name(&self) -> Option<&str> {
+        self.bill.as_deref()
     }
 
     /// Position numbers, including surcharges, in bill order.

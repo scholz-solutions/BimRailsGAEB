@@ -1,5 +1,6 @@
 """One pytest case per property and official XSD profile or publisher file."""
 
+from decimal import Decimal
 from functools import cache, lru_cache
 
 import bimrails_gaeb as gaeb
@@ -231,3 +232,48 @@ def test_prices(oracle, priced, requests, data):
     masked, ok = check(oracle, x, prices.masked(tree, data.draw))
     assert ok == (fields is not None)
     prices.verify(doc, masked, tree, requests)
+
+
+@given(st.data())
+def test_model(oracle, source, data):
+    doc, fields, tree = draw_input(oracle, source, data)
+    model = doc.model()
+    family = source[4]
+    assert type(model).__name__ == family
+    if isinstance(model, gaeb.Award):
+        assert model.name == tree.findtext("{*}Award/{*}BoQ/{*}BoQInfo/{*}Name")
+    if fields is None:
+        return
+    if isinstance(model, gaeb.ElementalCosting):
+        for approach in model.approaches:
+            for value in (
+                approach.quantity,
+                approach.performance,
+                approach.value,
+                approach.unit_cost,
+            ):
+                assert value is None or isinstance(value, Decimal)
+        return
+    model_lines(tree, model.lines, family)
+
+
+def model_lines(tree, lines, family):
+    nodes = {n.get("ID"): n for n in tree.iter("*") if n.get("ID")}
+    for line in lines:
+        assert line.source and min(line.source) > 0
+        if not line.id:
+            continue
+        row = nodes[line.id]
+        assert row.get("RNoPart") == line.item and row.get("RNoIndex") == line.index
+        quantity = {"QtyDeterm": "{*}QtyDeterm/{*}Qty", "Invoice": "{*}BillQty"}.get(
+            family, "{*}Qty"
+        )
+        for value, path in (
+            (line.quantity, quantity),
+            (line.unit_price, "{*}UP"),
+            (line.total, "{*}IT"),
+        ):
+            text = row.findtext(path)
+            if text is not None:
+                assert isinstance(value, Decimal)
+                assert value.as_tuple() == Decimal(text).as_tuple()

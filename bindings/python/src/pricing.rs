@@ -205,7 +205,10 @@ impl OrderPrice {
     }
 }
 
-fn as_decimal(py: Python<'_>, value: Option<&gaeb::Decimal>) -> PyResult<Option<Py<PyAny>>> {
+pub(super) fn as_decimal(
+    py: Python<'_>,
+    value: Option<&gaeb::Decimal>,
+) -> PyResult<Option<Py<PyAny>>> {
     let decimal = py.import("decimal")?.getattr("Decimal")?;
     super::amount(&decimal, value.map(|v| v.lexical().to_owned()))
 }

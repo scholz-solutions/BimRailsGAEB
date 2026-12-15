@@ -6,6 +6,7 @@ from os import PathLike
 from typing import final
 
 __all__ = [
+    "Award",
     "BidRow",
     "BidStatistics",
     "Bidder",
@@ -20,15 +21,20 @@ __all__ = [
     "Document",
     "Editor",
     "Element",
+    "ElementalCosting",
     "Field",
     "GaebError",
     "Indicator",
+    "Invoice",
+    "Line",
     "LineAmounts",
     "Loss",
     "Measurement",
     "Offer",
+    "Order",
     "OrderPrice",
     "Profile",
+    "QtyDeterm",
     "Reconciliation",
     "Schema",
     "SubBid",
@@ -321,7 +327,62 @@ class Difference:
     def after(self) -> str | None: ...
 
 @final
+class Line:
+    @property
+    def id(self) -> str | None: ...
+    @property
+    def categories(self) -> list[str]: ...
+    @property
+    def item(self) -> str | None: ...
+    @property
+    def index(self) -> str | None: ...
+    @property
+    def source(self) -> tuple[int, int] | None: ...
+    @property
+    def quantity(self) -> Decimal | None: ...
+    @property
+    def unit_price(self) -> Decimal | None: ...
+    @property
+    def total(self) -> Decimal | None: ...
+
+@final
+class Award:
+    @property
+    def name(self) -> str | None: ...
+    @property
+    def project(self) -> str | None: ...
+    @property
+    def project_id(self) -> str | None: ...
+    @property
+    def currency(self) -> str | None: ...
+    @property
+    def lines(self) -> list[Line]: ...
+
+@final
+class Invoice:
+    @property
+    def lines(self) -> list[Line]: ...
+
+@final
+class Order:
+    @property
+    def lines(self) -> list[Line]: ...
+
+@final
+class QtyDeterm:
+    @property
+    def lines(self) -> list[Line]: ...
+
+@final
+class ElementalCosting:
+    @property
+    def currency(self) -> str | None: ...
+    @property
+    def approaches(self) -> list[CostApproach]: ...
+
+@final
 class Document:
+    def model(self) -> Award | Invoice | Order | QtyDeterm | ElementalCosting: ...
     def editor(self) -> Editor: ...
     def __new__(cls, data: bytes) -> Document: ...
     def to_bytes(self) -> bytes: ...

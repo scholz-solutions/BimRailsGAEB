@@ -164,7 +164,6 @@ fn projected_position(
     let mut item = position(node, profile.namespace)?;
     // X84 can omit quantities. Its amounts are checked against X83 by check_bid.
     if profile.phase != "84"
-        && !item.item.is_markup
         && let Some(field) = child(node, "IT")
         && let Some(amount) = scalar(field).as_deref().and_then(crate::Decimal::parse)
     {
@@ -417,7 +416,8 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         key: key.and_then(scalar),
         key_offset: key.or(details).unwrap_or(award).range().start,
         label: project.and_then(|p| text(p, "LblPrj")),
-        bill: scalar(required(info, "Name")?).unwrap_or_default(),
+        // X84Z tgBoQInfo does not declare Name.
+        bill: text(info, "Name"),
         breakdown: super::numbering::breakdown(info, profile),
         categories: paths,
         passages,

@@ -21,6 +21,8 @@ pub struct Statement {
 
 #[derive(Debug)]
 pub(crate) struct Line {
+    pub id: Option<String>,
+    pub price: Option<Decimal>,
     pub offset: usize,
     pub number: PositionNumber,
     pub supplement: Option<SupplementNumber>,
@@ -110,6 +112,25 @@ impl Line {
 }
 
 impl Statement {
+    /// Billed quantities and amounts including markups.
+    pub fn lines(&self) -> impl ExactSizeIterator<Item = crate::Line<'_>> {
+        self.lines.iter().map(|line| crate::Line {
+            id: line.id.as_deref(),
+            number: Some(&line.number),
+            quantity: match &line.quantity {
+                Some(Quantity::Billed { value, .. }) => Some(value),
+                _ => None,
+            },
+            unit_price: line.price.as_ref(),
+            total: match &line.pricing {
+                Pricing::BilledItem(value) => value.as_ref(),
+                Pricing::BilledMarkup(Some((_, value))) => Some(value),
+                _ => None,
+            },
+            source: crate::Span(line.offset),
+        })
+    }
+
     /// Invoice position numbers in document order.
     pub fn positions(&self) -> impl ExactSizeIterator<Item = &PositionNumber> {
         self.lines.iter().map(|line| &line.number)

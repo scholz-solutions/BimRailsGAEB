@@ -64,6 +64,18 @@ pub struct QtyDeterm {
 }
 
 impl QtyDeterm {
+    /// Declared quantities before evaluation of the takeoff records.
+    pub fn lines(&self) -> impl ExactSizeIterator<Item = crate::Line<'_>> {
+        self.entries.iter().map(|entry| crate::Line {
+            id: Some(entry.id.as_str()),
+            number: Some(&entry.number),
+            quantity: entry.stated.as_ref(),
+            unit_price: None,
+            total: None,
+            source: crate::Span(entry.at),
+        })
+    }
+
     /// Position numbers and declared quantities, before evaluating the takeoffs.
     pub fn quantities(&self) -> impl ExactSizeIterator<Item = (&PositionNumber, Option<&Decimal>)> {
         self.entries.iter().map(|e| (&e.number, e.stated.as_ref()))

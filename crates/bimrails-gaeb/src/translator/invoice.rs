@@ -174,6 +174,8 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Statement,
             });
         let supplement = supplement_number(node);
         lines.push(Line {
+            id: node.attribute("ID").map(str::to_owned),
+            price: text(node, "UP").as_deref().and_then(Decimal::parse),
             offset: node.range().start,
             number: position_number(node, ns)?,
             supplement,

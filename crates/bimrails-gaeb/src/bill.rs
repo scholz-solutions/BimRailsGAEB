@@ -10,6 +10,25 @@ impl SupplementNumber {
     }
 }
 
+/// A borrowed line from a bill, invoice, supplier order or quantity determination.
+/// Missing terms stay absent. Values are the declared amounts before recalculation.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct Line<'a> {
+    /// Identifier in this document, when provided.
+    pub id: Option<&'a str>,
+    /// Complete OZ. Supplier orders need not use bill numbering.
+    pub number: Option<&'a PositionNumber>,
+    /// Stated, billed or ordered quantity.
+    pub quantity: Option<&'a Decimal>,
+    /// Stated unit price.
+    pub unit_price: Option<&'a Decimal>,
+    /// Declared item amount or markup.
+    pub total: Option<&'a Decimal>,
+    /// Opening element, for use with [`crate::Document::locate`].
+    pub source: crate::Span,
+}
+
 /// A bill position, distinguished by all category parts and its optional index.
 /// The parts retain their original spelling, including leading zeroes.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

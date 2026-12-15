@@ -3,6 +3,7 @@ mod bids;
 mod conversion;
 mod editor;
 mod measurements;
+mod models;
 mod pricing;
 use bimrails_gaeb as gaeb;
 use pyo3::{
@@ -581,6 +582,10 @@ impl Document {
     fn namespace(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.namespace)
     }
+    fn model(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        models::wrap(py, &self.0)
+    }
+
     #[getter]
     fn family(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.family.as_str())
@@ -939,26 +944,9 @@ impl Document {
         bids::check(py, self, bid)
     }
 
-    /// Compare item prices across X84 responses in input order.
     fn cost_approaches(&self, py: Python<'_>) -> PyResult<Vec<CostApproach>> {
         let entries = py.detach(|| self.0.cost_approaches()).map_err(failure)?;
-        let decimal = py.import("decimal")?.getattr("Decimal")?;
-        let original =
-            |value: Option<gaeb::Decimal>| amount(&decimal, value.map(|v| v.lexical().to_owned()));
-        entries
-            .into_iter()
-            .map(|entry| {
-                Ok(CostApproach {
-                    item_id: entry.item_id,
-                    key: entry.key,
-                    unit: entry.unit,
-                    quantity: original(entry.quantity)?,
-                    performance: original(entry.performance)?,
-                    value: original(entry.value)?,
-                    unit_cost: amount(&decimal, entry.unit_cost.map(|v| v.to_plain_string()))?,
-                })
-            })
-            .collect()
+        models::costs(py, entries)
     }
 
     fn reconcile_items(&self, py: Python<'_>, other: &Document) -> PyResult<Vec<Reconciliation>> {
@@ -1082,6 +1070,8 @@ mod _core {
     use super::editor::{BillEdit, Editor, Element};
     #[pymodule_export]
     use super::measurements::{Measurement, Takeoff};
+    #[pymodule_export]
+    use super::models::{Award, ElementalCosting, Invoice, Line, Order, QtyDeterm};
     #[pymodule_export]
     use super::pricing::{CallOffLine, Indicator, LineAmounts, OrderPrice, SubBid, line_amounts};
     #[pymodule_export]

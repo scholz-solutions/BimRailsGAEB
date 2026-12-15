@@ -109,6 +109,12 @@ impl Element {
 }
 
 impl ElementalCosting {
+    /// Currency shared by the embedded bills.
+    #[must_use]
+    pub fn currency(&self) -> Option<&str> {
+        self.currency.as_deref()
+    }
+
     /// Cost approaches in element order.
     pub fn approaches(&self) -> impl Iterator<Item = &CostApproach> {
         self.bills.values().flat_map(|bill| &bill.approaches)
