@@ -53,7 +53,7 @@ def verdicts(root, manifest):
         check=True,
         capture_output=False,
         stdout=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
     )
     return result.stdout.splitlines()
 

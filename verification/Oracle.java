@@ -71,6 +71,7 @@ class Oracle {
     }
 
     public static void main(String[] args) throws Exception {
+        var verdict = new PrintStream(System.out, true, java.nio.charset.StandardCharsets.UTF_8);
         SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
         factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file");
@@ -109,7 +110,7 @@ class Oracle {
             String filename = (index++) + ".tsv";
             if ("lexical".equals(row[5])) {
                 int count = lexical(validator, Path.of(row[1]), positions.resolve(filename));
-                System.out.println("invalid\t" + count + " invalid values");
+                verdict.println("invalid\t" + count + " invalid values");
                 continue;
             }
             Path data = numbers.resolve(filename);
@@ -119,9 +120,9 @@ class Oracle {
                 DOMResult result = new DOMResult(document);
                 validator.validate(new DOMSource(document), result);
                 values(original, document, data);
-                System.out.println("valid");
+                verdict.println("valid");
             } catch (SAXException e) {
-                System.out.println("invalid\t" + e.getMessage().replaceAll("[\\r\\n]+", " "));
+                verdict.println("invalid\t" + e.getMessage().replaceAll("[\\r\\n]+", " "));
             }
         }
     }
