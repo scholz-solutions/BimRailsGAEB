@@ -27,7 +27,7 @@ impl<'a> Writer<'a> {
             ));
         }
         let diagnostic = |issue: Issue| self.source.at(issue.offset, issue.code, issue.message);
-        let mut plan = Plan::prepare(request, data).map_err(diagnostic)?;
+        let mut plan = Plan::prepare(request, data, self.target.profile).map_err(diagnostic)?;
         self.open.extend(plan.open.drain(..).map(diagnostic));
         self.bid = Some(Response {
             plan,
@@ -77,6 +77,11 @@ impl<'a> Writer<'a> {
         }
         if let Some(up) = &offer.unit_price {
             super::field(&mut self.xml, "UP", up.lexical());
+        }
+        for (name, value) in super::super::COMPONENTS.iter().zip(&line.components) {
+            if let Some(value) = value {
+                super::field(&mut self.xml, name, value.lexical());
+            }
         }
         if let Some(base) = &line.base {
             super::field(&mut self.xml, "ITMarkup", &base.to_plain_string());

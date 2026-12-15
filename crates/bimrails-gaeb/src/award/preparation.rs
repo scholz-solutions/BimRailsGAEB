@@ -1,5 +1,5 @@
 use super::{Award, Basis, Issue, ItemFacts, Offer, Position, add};
-use crate::Decimal;
+use crate::{Decimal, Profile, rules::PRICE_COMPONENTS};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, HashMap};
 
@@ -23,6 +23,8 @@ pub struct BidData {
     pub bidder: Option<Bidder>,
     /// Unit prices.
     pub prices: BTreeMap<String, Decimal>,
+    /// Slots 1–6 in order. A gap is distinct from an explicit zero.
+    pub components: BTreeMap<String, Vec<Option<Decimal>>>,
     /// Quantities requested via `QtyTBD`.
     pub quantities: BTreeMap<String, Decimal>,
     /// Surcharge percentages for markup items.
@@ -33,6 +35,7 @@ pub struct BidData {
 
 pub(crate) struct Line {
     pub offer: Offer,
+    pub components: Vec<Option<Decimal>>,
     pub base: Option<BigDecimal>,
     pub free: bool,
     pub unit_only: bool,
@@ -48,10 +51,16 @@ pub(crate) struct Plan {
 
 const BID: &str = "GAEB 3.1 §4.3 and DA84, 3.2–3.4 §3.3, X84 Item and MarkupItem";
 
-fn terms(position: &Position, id: &str, data: &BidData) -> Result<ItemFacts, Issue> {
+fn terms(
+    position: &Position,
+    id: &str,
+    data: &BidData,
+    profile: Profile,
+) -> Result<ItemFacts, Issue> {
     let unit_price = data.prices.get(id).cloned();
     let quantity = data.quantities.get(id).cloned();
-    let bad_kind = position.markup.is_some() && unit_price.is_some()
+    let components = data.components.get(id).cloned().unwrap_or_default();
+    let bad_kind = position.markup.is_some() && (unit_price.is_some() || !components.is_empty())
         || position.markup.is_none() && data.markups.contains_key(id);
     if bad_kind || (quantity.is_some() && !position.item.facts.free_quantity) {
         return Err(Issue::new(
@@ -61,11 +70,29 @@ fn terms(position: &Position, id: &str, data: &BidData) -> Result<ItemFacts, Iss
             BID,
         ));
     }
-    Ok(ItemFacts {
+    let input = ItemFacts {
         unit_price,
+        components,
         quantity,
         ..ItemFacts::default()
-    })
+    };
+    if input.components.len() > 6 {
+        return Err(Issue::new(
+            position.item.offset,
+            "phase.components",
+            "at most six unit price components",
+            super::BREAKDOWN,
+        ));
+    }
+    if !position.missing_components(&input) && PRICE_COMPONENTS.rejects(profile, &input) {
+        return Err(Issue::new(
+            position.item.offset,
+            "phase.components",
+            PRICE_COMPONENTS.message,
+            PRICE_COMPONENTS.source,
+        ));
+    }
+    Ok(input)
 }
 
 struct Quote<'a> {
@@ -140,6 +167,7 @@ impl Plan {
                 base,
                 free,
                 unit_only: position.unit_only,
+                components: input.components.clone(),
                 texts,
             },
         );
@@ -170,7 +198,7 @@ impl Plan {
         texts
     }
 
-    pub fn prepare(award: &Award, data: &BidData) -> Result<Self, Issue> {
+    pub fn prepare(award: &Award, data: &BidData, profile: Profile) -> Result<Self, Issue> {
         let mut plan = Self::default();
         let mut pending = data.complements.clone();
         let mut groups = HashMap::new();
@@ -193,7 +221,7 @@ impl Plan {
             quotes.push(Quote {
                 id,
                 position,
-                input: terms(position, id, data)?,
+                input: terms(position, id, data, profile)?,
                 percentage: data.markups.get(id),
             });
         }
@@ -204,12 +232,21 @@ impl Plan {
                 let item = quotes.get(*ids.get(key)?)?;
                 Some((item.position, &item.input))
             });
+            if position.missing_components(&quote.input) {
+                plan.open.push(Issue::new(
+                    position.item.offset,
+                    "phase.components",
+                    "missing requested unit price components",
+                    super::BREAKDOWN,
+                ));
+            }
             let texts = plan.complements(position, quote.id, &mut pending);
             plan.line(quote, basis, list.as_ref(), texts);
         }
         for id in data
             .prices
             .keys()
+            .chain(data.components.keys())
             .chain(data.quantities.keys())
             .chain(data.markups.keys())
         {

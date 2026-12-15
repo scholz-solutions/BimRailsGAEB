@@ -169,6 +169,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     Ok(Position {
         number,
         item: observe(node, ns),
+        required_components: [false; 6],
         references: if node.has_tag_name((ns, "MarkupItem")) {
             totals::references(node, ns)?
         } else {
@@ -196,6 +197,19 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
         comments,
         complements,
     })
+}
+
+// GAEB 3.1 §2.8.2.1 allows gaps. NoUPComps counts labels, not the highest index.
+pub(super) fn component_labels(info: Node<'_, '_>) -> [bool; 6] {
+    [
+        "LblUPComp1",
+        "LblUPComp2",
+        "LblUPComp3",
+        "LblUPComp4",
+        "LblUPComp5",
+        "LblUPComp6",
+    ]
+    .map(|label| child(info, label).is_some())
 }
 
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
@@ -236,13 +250,17 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
             nodes.push(node);
         }
     }
-    let positions = nodes
+    let mut positions = nodes
         .iter()
         .map(|&node| position(node, ns))
         .collect::<Result<Vec<_>, _>>()?;
     if phase == "83" {
         let mut seen = HashSet::with_capacity(positions.len());
-        for (node, item) in nodes.into_iter().zip(&positions) {
+        let labels = component_labels(info);
+        for (node, item) in nodes.into_iter().zip(&mut positions) {
+            if text(node, "UPBkdn").as_deref() == Some("Yes") {
+                item.required_components = labels;
+            }
             if !seen.insert(&item.number) {
                 return Err(error(
                     node,

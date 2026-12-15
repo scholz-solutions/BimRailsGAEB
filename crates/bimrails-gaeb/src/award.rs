@@ -62,7 +62,8 @@ impl Layout {
                 .keys
                 .push(if p.markup.is_some() { 0xfd } else { 0xfc });
             if !p.complements.is_empty()
-                || (request && p.item.facts.free_quantity)
+                || (request
+                    && (p.item.facts.free_quantity || p.required_components.contains(&true)))
                 || (!request && p.item.facts.quantity.is_some())
             {
                 layout.details.insert(i);
@@ -87,11 +88,25 @@ pub(crate) struct Position {
     pub item: ObservedItem,
     pub markup: Option<Markup>,
     pub references: Vec<totals::Reference>,
+    pub required_components: [bool; 6],
     pub marked: bool,
     pub percentage: Option<Decimal>,
     pub unit_only: bool,
     pub comments: Vec<usize>,
     pub complements: Vec<(String, usize)>,
+}
+
+impl Position {
+    fn missing_components(&self, input: &ItemFacts) -> bool {
+        !input.status.not_offered
+            && self
+                .required_components
+                .iter()
+                .enumerate()
+                .any(|(i, &required)| {
+                    required && input.components.get(i).is_none_or(Option::is_none)
+                })
+    }
 }
 
 pub(crate) struct Issue {
@@ -101,6 +116,7 @@ pub(crate) struct Issue {
 }
 
 const STRUCTURE: &str = "GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19";
+const BREAKDOWN: &str = "GAEB 3.1 §2.8.2.1, 3.2 §4.6.4, 3.3/3.4 §4.6.5 and tgItem/UPBkdn";
 const COMMENTS: &str = "GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13";
 const COMPLEMENTS: &str = "GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16";
 const QUANTITY: &str = "GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84";
@@ -122,6 +138,14 @@ fn check_position(request: &Position, bid: &Position, errors: &mut Vec<Issue>) {
             "bid.kind",
             "position kind changed",
             STRUCTURE,
+        ));
+    }
+    if request.missing_components(&bid.item.facts) {
+        errors.push(Issue::new(
+            bid.item.offset,
+            "bid.components",
+            "requested unit price breakdown incomplete",
+            BREAKDOWN,
         ));
     }
     let fixed = request.item.facts.quantity.as_ref().map(Decimal::value);

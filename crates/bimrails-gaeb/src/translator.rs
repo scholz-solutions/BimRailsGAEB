@@ -445,6 +445,10 @@ fn allocation(node: Node<'_, '_>, ns: &str) -> Option<crate::rules::Allocation> 
     })
 }
 
+const COMPONENTS: [&str; 6] = [
+    "UPComp1", "UPComp2", "UPComp3", "UPComp4", "UPComp5", "UPComp6",
+];
+
 // GAEB Lib tgItem. Only direct children are price components of this item.
 // SubDescr has its own fields which must not be added to the main price.
 fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
@@ -473,8 +477,11 @@ fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
                 facts.invalid_discount = facts.discount.is_none();
             }
             "UP" => facts.unit_price = number(),
-            "UPComp1" | "UPComp2" | "UPComp3" | "UPComp4" | "UPComp5" | "UPComp6" => {
-                facts.components.extend(number());
+            name if name.starts_with("UPComp") => {
+                if let Some(index) = COMPONENTS.iter().position(|&tag| tag == name) {
+                    facts.components.resize_with(6, || None);
+                    facts.components[index] = number();
+                }
             }
             _ => {}
         }

@@ -55,6 +55,7 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
     let limit = levels(bill, ns);
     let mut layout = Structure::default();
     let mut references = vec![];
+    let mut requested = false;
     for node in bill
         .descendants()
         .filter(|n| n.tag_name().namespace() == Some(ns))
@@ -94,10 +95,25 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
                     );
                 }
             }
+            "UPBkdn" => requested |= super::scalar(node).as_deref() == Some("Yes"),
             "PerfDescr" => layout.description(offset, number(node, "PerfNo")),
             "RefItem" | "RefRNo" | "RefPerfNo" => references.push(node),
             _ => {}
         }
+    }
+    if let Some(info) = child(bill, "BoQInfo") {
+        let labels = super::award::component_labels(info)
+            .into_iter()
+            .filter(|&present| present)
+            .count();
+        layout.observations.push((
+            info.range().start,
+            Observation::Components {
+                declared: number(info, "NoUPComps"),
+                labels,
+                requested,
+            },
+        ));
     }
     if !references.is_empty() {
         let ids: HashMap<_, _> = bill

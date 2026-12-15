@@ -95,6 +95,20 @@ def references(bill, ns):
             bases[node.get("ID").strip()] = unit
 
 
+# BoQInfo 9–10, GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3.
+def components(bill, ns, phase):
+    info = bill.find(ns + "BoQInfo")
+    if info is None or phase not in {"80", "81", "82", "83", "85", "86"}:
+        return
+    labels = sum(info.find(ns + f"LblUPComp{i}") is not None for i in range(1, 7))
+    count = number(info, ns + "NoUPComps")
+    if count is None:
+        if labels or bill.find(f".//{ns}UPBkdn[.='Yes']") is not None:
+            yield info, "boq.components"
+    elif labels != count:
+        yield info, "boq.components"
+
+
 def codes(tree, version, phase):
     if phase not in PHASES:
         return
@@ -102,6 +116,7 @@ def codes(tree, version, phase):
         ns = f"{{{ET.QName(bill).namespace}}}"
         by_node = defaultdict(list)
         for node, code in [
+            *components(bill, ns, phase),
             *hierarchy(bill, ns, version),
             *descriptions(bill, ns),
             *references(bill, ns),

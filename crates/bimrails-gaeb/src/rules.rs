@@ -10,7 +10,7 @@ use bigdecimal::BigDecimal;
 #[derive(Default, Debug)]
 pub(super) struct ItemFacts {
     pub unit_price: Option<Decimal>,
-    pub components: Vec<Decimal>,
+    pub components: Vec<Option<Decimal>>,
     pub free_quantity: bool,
     pub lump_sum: LumpSum,
     pub quantity: Option<Decimal>,
@@ -67,12 +67,23 @@ pub(crate) struct Rule<T> {
     violated: fn(&T) -> bool,
 }
 
+impl<T> Rule<T> {
+    fn applies(&self, profile: Profile) -> bool {
+        self.versions.contains(&profile.version) && self.phases.contains(&profile.phase)
+    }
+
+    pub fn rejects(&self, profile: Profile, facts: &T) -> bool {
+        self.applies(profile) && (self.violated)(facts)
+    }
+}
+
 fn inconsistent_components(item: &ItemFacts) -> bool {
     item.unit_price.as_ref().is_some_and(|price| {
-        !item.components.is_empty()
+        item.components.iter().any(Option::is_some)
             && item
                 .components
                 .iter()
+                .flatten()
                 .map(Decimal::value)
                 .sum::<BigDecimal>()
                 != *price.value()
@@ -108,6 +119,16 @@ const BILLS: &[&str] = &[
     "50.1", "50.2", "51.1", "51.2", "52", "80", "81", "82", "83", "84", "85", "86", "87", "88",
     "89", "89B", "83Z", "84Z", "86ZR", "86ZE",
 ];
+
+// 3.1 §2.8.2.1 explicitly allows a difference here.
+pub(super) const PRICE_COMPONENTS: Rule<ItemFacts> = Rule {
+    code: "item.price-components",
+    source: "GAEB 3.2 §4.6.4, 3.3/3.4 §4.6.5",
+    message: "the unit price must equal the sum of its components",
+    versions: SINCE_32,
+    phases: AWARD_PHASES,
+    violated: inconsistent_components,
+};
 
 pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
     Rule {
@@ -190,15 +211,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         phases: &["84", "84Z"],
         violated: |i| i.status.not_offered && i.unit_price.is_some(),
     },
-    // 3.1 §2.8.2.1 explicitly allows a difference here.
-    Rule {
-        code: "item.price-components",
-        source: "GAEB 3.2 §4.6.4, 3.3/3.4 §4.6.5",
-        message: "the unit price must equal the sum of its components",
-        versions: SINCE_32,
-        phases: AWARD_PHASES,
-        violated: inconsistent_components,
-    },
+    PRICE_COMPONENTS,
 ];
 
 pub(super) fn check<'a, T: 'static>(
@@ -207,10 +220,7 @@ pub(super) fn check<'a, T: 'static>(
     observations: impl Iterator<Item = (usize, &'a T)>,
     mut report: impl FnMut(usize, &'static str, String),
 ) {
-    let applicable: Vec<_> = rules
-        .iter()
-        .filter(|r| r.versions.contains(&profile.version) && r.phases.contains(&profile.phase))
-        .collect();
+    let applicable: Vec<_> = rules.iter().filter(|r| r.applies(profile)).collect();
     for (offset, facts) in observations {
         for rule in applicable.iter().filter(|r| (r.violated)(facts)) {
             report(

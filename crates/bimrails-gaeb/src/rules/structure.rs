@@ -11,6 +11,11 @@ pub(crate) enum Observation {
         actual: usize,
         limit: usize,
     },
+    Components {
+        declared: Option<usize>,
+        labels: usize,
+        requested: bool,
+    },
     Unpaired,
     MissingVariant,
     Repetition {
@@ -29,6 +34,17 @@ pub(crate) enum Observation {
 }
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "boq.components",
+        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10",
+        message: "a unit price breakdown requires NoUPComps matching the number of labels",
+        versions: ALL,
+        phases: super::ORDINARY_BILLS,
+        violated: |v| {
+            matches!(v, Observation::Components { declared, labels, requested }
+            if declared.unwrap_or_default() != *labels || (*requested && declared.is_none()))
+        },
+    },
     Rule {
         code: "oz.depth",
         source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1",

@@ -12,6 +12,7 @@ import allocations
 import bids
 import bimrails_gaeb as gaeb
 import bvbs_offer
+import components
 import conversion
 import costs
 import differences
@@ -221,6 +222,7 @@ def check_python(rows, root):
     preparation.check(root)
     bvbs_offer.check(root)
     markup.check(root)
+    components.check(root)
     renumber.check(root)
     tree_edits.check(root)
     sequences.check(root)
@@ -280,6 +282,7 @@ def run(root):
     preparation.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
+    components.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     sequences.run(root, verdicts)

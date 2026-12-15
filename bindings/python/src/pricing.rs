@@ -3,7 +3,7 @@ use bimrails_gaeb as gaeb;
 use pyo3::{
     exceptions::{PyTypeError, PyValueError},
     prelude::*,
-    types::PyDict,
+    types::{PyDict, PyList},
 };
 use std::collections::BTreeMap;
 
@@ -23,19 +23,46 @@ fn from_decimal(class: &Bound<'_, PyAny>, obj: &Bound<'_, PyAny>) -> PyResult<ga
     gaeb::Decimal::parse(&text).ok_or_else(|| PyValueError::new_err("expected a finite decimal"))
 }
 
+fn per_item<T>(
+    values: Option<&Bound<'_, PyDict>>,
+    convert: impl Fn(&Bound<'_, PyAny>) -> PyResult<T>,
+) -> PyResult<BTreeMap<String, T>> {
+    let Some(values) = values else {
+        return Ok(BTreeMap::new());
+    };
+    // A Decimal subclass can modify its source containers during __format__.
+    values
+        .copy()?
+        .into_iter()
+        .map(|(key, value)| Ok((key.extract()?, convert(&value)?)))
+        .collect()
+}
+
 pub(super) fn amounts(
     decimal: &Bound<'_, PyAny>,
     values: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<BTreeMap<String, gaeb::Decimal>> {
-    let Some(values) = values else {
-        return Ok(BTreeMap::new());
-    };
-    // A Decimal subclass can modify its source dictionary during __format__.
-    values
-        .copy()?
-        .into_iter()
-        .map(|(key, value)| Ok((key.extract()?, from_decimal(decimal, &value)?)))
-        .collect()
+    per_item(values, |value| from_decimal(decimal, value))
+}
+
+pub(super) fn components(
+    decimal: &Bound<'_, PyAny>,
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<String, Vec<Option<gaeb::Decimal>>>> {
+    per_item(values, |parts| {
+        parts
+            .cast::<PyList>()?
+            .to_tuple()
+            .iter()
+            .map(|part| {
+                if part.is_none() {
+                    Ok(None)
+                } else {
+                    from_decimal(decimal, &part).map(Some)
+                }
+            })
+            .collect()
+    })
 }
 
 /// Price a quantity with an optional signed percentage.
