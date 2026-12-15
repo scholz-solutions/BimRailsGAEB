@@ -75,7 +75,6 @@ jobs:
             "$python" -m pytest verification
             "$python" -m mypy.stubtest bimrails_gaeb
             "$python" -m mypy --strict bindings/python/python
-            "$python" verification/check.py target/gaeb-data
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

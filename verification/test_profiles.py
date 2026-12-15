@@ -1,0 +1,231 @@
+"""One pytest case per property and official XSD profile or publisher file."""
+
+from functools import cache, lru_cache
+
+import bimrails_gaeb as gaeb
+import prices
+import pytest
+import xmlschema
+from check import (
+    check,
+    decimals,
+    editing,
+    fuzz,
+    identity,
+    located,
+    profile,
+    reference,
+    render,
+    round_trip,
+    rules,
+    schema,
+)
+from foreign import foreign
+from generate import collect, plans, values
+from hypothesis import given
+from hypothesis import strategies as st
+from lxml import etree as ET
+from profiles import entries
+
+
+@cache
+def published(files):
+    inputs = list(foreign(files))
+    if not inputs or not entries(files):
+        raise pytest.UsageError("Missing GAEB inputs. Run just verify.")
+    collect(row[-1] for row in inputs)
+    return inputs
+
+
+def pytest_generate_tests(metafunc):
+    files = metafunc.config.getoption("gaeb_data").resolve() / "files"
+    inputs = published(files)
+    generated = [
+        pytest.param(r, id=f"{r[0].parent.name}-{r[0].stem}-X{r[2]}")
+        for r in entries(files)
+    ]
+    originals = [
+        pytest.param(r, id=f"{r[1].parent.name}-{r[2]}-{r[1].name}") for r in inputs
+    ]
+    if "entry" in metafunc.fixturenames:
+        metafunc.parametrize("entry", generated, scope="module")
+    elif "priced" in metafunc.fixturenames:
+        metafunc.parametrize(
+            "priced",
+            [
+                p
+                for p, r in zip(originals, inputs, strict=True)
+                if r[-1].find(".//{*}IT") is not None
+            ],
+        )
+    else:
+        metafunc.parametrize("source", generated + originals, scope="module")
+
+
+@pytest.fixture(scope="session")
+def root(pytestconfig):
+    return pytestconfig.getoption("gaeb_data").resolve()
+
+
+@pytest.fixture(scope="session")
+def oracle(root):
+    with reference(root) as validator:
+        yield validator
+
+
+@pytest.fixture(scope="module")
+def report(root):
+    (root / "types").mkdir(exist_ok=True)
+    with (root / "coverage.tsv").open("w", encoding="utf-8", newline="") as out:
+        print(
+            "archive version phase elements attributes reachable_named isolated_named".replace(
+                " ", "\t"
+            ),
+            file=out,
+        )
+        yield out
+
+
+@lru_cache(maxsize=2)
+def schema_inputs(xsd):
+    values.cache_clear()
+    model = xmlschema.XMLSchema10(xsd, validation="lax", allow="local")
+    return model, list(plans(model, model.elements["GAEB"]))
+
+
+def draw_input(oracle, source, data):
+    if len(source) == 6:
+        x, path, _, _, _, original = source
+        tree = original.getroot()
+        raw = path.read_bytes()
+    else:
+        x = source[0]
+        model, samples = schema_inputs(x)
+
+        @cache
+        def pick(xs):
+            return data.draw(st.sampled_from(xs)) if len(xs) > 1 else xs[0]
+
+        tree = render(
+            source, model.elements["GAEB"], data.draw(st.sampled_from(samples)), pick
+        )
+        raw = ET.tostring(tree)
+    return gaeb.Document(raw), oracle.validate(x, raw), tree
+
+
+def test_coverage(oracle, root, entry, report):
+    model, samples = schema_inputs(entry[0])
+    result = profile(oracle, root / "types", model, entry, samples)
+    print(*result, sep="\t", file=report, flush=True)
+
+
+@given(st.data())
+def test_round_trip(oracle, source, data):
+    doc, _, tree = draw_input(oracle, source, data)
+    if len(source) == 6:
+        assert doc.to_bytes() == source[1].read_bytes()
+    parser = ET.XMLParser(no_network=True, resolve_entities=False)
+    saved = ET.fromstring(doc.to_bytes(), parser)
+    assert ET.canonicalize(tree.getroottree()) == ET.canonicalize(saved.getroottree())
+
+
+@given(st.data())
+def test_detection(oracle, source, data):
+    doc, _, _ = draw_input(oracle, source, data)
+    assert not doc.diagnostics
+    identity(doc, source[2:5] if len(source) == 6 else (*source[1:3], source[4]))
+
+
+@given(st.data())
+def test_rules(oracle, source, data):
+    rules(draw_input(oracle, source, data)[0])
+
+
+@given(st.data())
+def test_difference(oracle, source, data):
+    doc, _, _ = draw_input(oracle, source, data)
+    assert not doc.differences(doc)
+
+
+@given(st.data())
+def test_decimals(oracle, source, data):
+    doc, fields, _ = draw_input(oracle, source, data)
+    decimals(doc, fields)
+
+
+@given(st.data())
+def test_contradictions(oracle, entry, data):
+    x, v, _, ns, family = entry
+    _, _, tree = draw_input(oracle, entry, data)
+    catalog = entries(x.parent.parent)
+    versions = {r[1] for r in catalog} - {v}
+    phases = {r[2] for r in catalog} - {r[2] for r in catalog if r[3] == ns}
+    for path, options in (("GAEBInfo/Version", versions), (f"{family}/DP", phases)):
+        field = tree.find(path, namespaces={None: ns})
+        original = field.text
+        field.text = data.draw(st.sampled_from(sorted(options)))
+        bad, _ = check(oracle, x, ET.tostring(tree))
+        assert bad.diagnostics
+        located(bad.diagnostics)
+        field.text = original
+
+
+@given(st.data())
+def test_schema(oracle, source, data):
+    doc, fields, _ = draw_input(oracle, source, data)
+    errors = schema(source[0]).validate(doc)
+    assert (not errors) == (fields is not None), errors[:1]
+    located(errors)
+
+
+@given(st.data())
+def test_mutations(oracle, entry, data):
+    _, _, tree = draw_input(oracle, entry, data)
+    node = data.draw(st.sampled_from(list(tree.iterdescendants())))
+    node.getparent().remove(node)
+    check(oracle, entry[0], ET.tostring(tree))
+    tree.set("unknown" + data.draw(st.uuids()).hex, "")
+    assert not check(oracle, entry[0], ET.tostring(tree))[1]
+
+
+@given(st.data())
+def test_fuzz(oracle, source, data):
+    doc, _, _ = draw_input(oracle, source, data)
+    fuzz(oracle, source[0], doc, data.draw)
+
+
+@given(st.data())
+def test_editing(oracle, source, data):
+    doc, fields, _ = draw_input(oracle, source, data)
+    if fields is not None:
+        editing(oracle, source[0], doc, data)
+
+
+@given(st.data())
+def test_conversion(oracle, source, data):
+    doc, fields, tree = draw_input(oracle, source, data)
+    x = source[0]
+    versions = sorted({r[1] for r in entries(x.parent.parent)} - {doc.version})
+    if len(source) == 6:
+        for version in versions:
+            round_trip(oracle, x, doc, tree.getroottree(), version)
+    elif fields is not None:
+        round_trip(oracle, x, doc, tree, data.draw(st.sampled_from(versions)))
+
+
+@pytest.fixture(scope="module")
+def requests(root):
+    return {
+        prices.identity(t): (gaeb.Document(p.read_bytes()), t)
+        for _, p, _, phase, _, t in published(root / "files")
+        if phase == "83"
+    }
+
+
+@given(st.data())
+def test_prices(oracle, priced, requests, data):
+    doc, fields, _ = draw_input(oracle, priced, data)
+    x, _, _, _, _, tree = priced
+    masked, ok = check(oracle, x, prices.masked(tree, data.draw))
+    assert ok == (fields is not None)
+    prices.verify(doc, masked, tree, requests)

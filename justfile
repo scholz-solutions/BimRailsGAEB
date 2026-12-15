@@ -22,11 +22,11 @@ test-rust:
     cargo test --workspace
 
 test-python:
-    uv run pytest verification
+    uv run pytest verification/test_api.py
 
 verify *args:
     uv run python verification/fetch.py target/gaeb-data
-    uv run python verification/check.py target/gaeb-data {{ args }}
+    uv run pytest verification {{ args }}
 
 deny:
     cargo deny check

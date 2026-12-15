@@ -212,7 +212,16 @@ jobs:
       - name: Sync environment (builds the extension)
         run: uv sync --locked
       - run: prek run --color=always --all-files ty lint-imports
-      - run: uv run --no-sync pytest verification
+      - if: matrix.python == '3.11'
+        run: uv run --no-sync pytest verification/test_api.py
+      - if: matrix.python == '3.15'
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.405'
+      - if: matrix.python == '3.15'
+        run: |
+          uv run --no-sync python verification/fetch.py target/gaeb-data
+          uv run --no-sync pytest verification --examples 1 -k 'not test_coverage'
 
   # No scheduled run: Dependabot alerts report new vulnerabilities in existing
   # dependencies (the GitHub Advisory Database imports RustSec).
