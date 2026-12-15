@@ -23,6 +23,23 @@ pub(crate) struct Line {
     pub approved: bool,
     pub cancelled: bool,
     pub markup: bool,
+    pub terms: Option<Terms>,
+}
+
+#[derive(Debug)]
+pub(crate) enum Terms {
+    Contract {
+        price: Decimal,
+        discount: Option<Decimal>,
+        unit: String,
+    },
+    Unpriced {
+        quantity: Decimal,
+        total: Decimal,
+        unit: String,
+        unit_at: usize,
+        at: usize,
+    },
 }
 
 // GAEB tgCONo reserves 0 and 999 for the main and entire contract.
@@ -31,6 +48,34 @@ pub(crate) fn supplement(change: Option<u16>) -> Option<u16> {
 }
 
 impl Line {
+    // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/B tgItem. Omitting
+    // the price sequence omits its discount too. Use the same contract unit.
+    fn contract_total(&self, original: &Self) -> Option<(usize, Observation)> {
+        let Terms::Unpriced {
+            quantity,
+            total,
+            unit,
+            unit_at,
+            at,
+        } = self.terms.as_ref()?
+        else {
+            return None;
+        };
+        let Terms::Contract {
+            price,
+            discount,
+            unit: ordered,
+        } = original.terms.as_ref()?
+        else {
+            return None;
+        };
+        if unit != ordered {
+            return Some((*unit_at, Observation::ContractUnit));
+        }
+        let expected = crate::pricing::line_amounts(quantity, price, discount.as_ref());
+        (&expected.after_discount != total.value()).then_some((*at, Observation::ContractAmount))
+    }
+
     fn supplement(&self) -> Option<u16> {
         supplement(self.change)
     }
@@ -56,6 +101,7 @@ impl Statement {
             if !seen.insert(&line.number) || line.markup != original.markup {
                 findings.push((at, Observation::Unknown));
             }
+            findings.extend(line.contract_total(original));
             if original.cancelled {
                 findings.push((at, Observation::Cancelled));
             }

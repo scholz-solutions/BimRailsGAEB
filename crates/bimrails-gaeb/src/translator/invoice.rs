@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
-    invoice::{Line, Statement},
+    invoice::{Line, Statement, Terms},
     rules::invoice::{Observation, RULES},
 };
 
@@ -55,6 +55,32 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         .collect()
 }
 
+fn terms(node: Node<'_, '_>, contract: bool) -> Option<Terms> {
+    let number = |name| Decimal::parse(&text(node, name)?);
+    let unit = text(node, "QU")?;
+    if contract {
+        let discount = match child(node, "DiscountPcnt") {
+            Some(_) => Some(number("DiscountPcnt")?),
+            None => None,
+        };
+        Some(Terms::Contract {
+            price: number("UP")?,
+            discount,
+            unit,
+        })
+    } else if child(node, "UP").is_none() {
+        Some(Terms::Unpriced {
+            quantity: number("BillQty")?,
+            unit_at: child(node, "QU")?.range().start,
+            total: number("IT")?,
+            unit,
+            at: child(node, "IT")?.range().start,
+        })
+    } else {
+        None
+    }
+}
+
 fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
     let xml = parse(doc)?;
     let family = required(xml.root_element(), profile.family)?;
@@ -71,6 +97,7 @@ fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
             change: change(node),
             approved: approved(node),
             cancelled,
+            terms: terms(node, profile.phase == "86"),
             markup: node.has_tag_name((ns, "MarkupItem")),
         });
     }
@@ -83,6 +110,7 @@ fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
 
 impl Document {
     /// Check billed amounts, position numbers, cancellations and approvals against this X86.
+    /// A line without UP uses the matching contract unit price and discount for its `BillQty`.
     ///
     /// # Errors
     /// Requires X86 and X89 or X89B with identifiable position numbers.

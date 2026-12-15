@@ -151,7 +151,13 @@ def locations(raw, code, count):
         return "-"
     parser = expat.ParserCreate()
     points = []
-    tag = {"approval": "COStatus", "bill": "Invoice", "amount": "IT"}.get(code, "Item")
+    tag = {
+        "approval": "COStatus",
+        "bill": "Invoice",
+        "amount": "IT",
+        "contract-amount": "IT",
+        "contract-unit": "QU",
+    }.get(code, "Item")
 
     def start(name, _attrs):
         if name == tag:
@@ -242,6 +248,43 @@ def calculations(root):
         yield x, y, v, h, source, reply.replace(b"<UP>72.717</UP>", b"", 1), "-"
 
 
+def omitted_prices(root):
+    # X89/B tgItem groups UP, UPComp* and DiscountPcnt in one optional sequence.
+    # GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 use BillQty rather than the ordered Qty.
+    rows = [
+        ("Item", "73.789", "9.770", "1.5"),
+        ("Item", "-5.000", "72.717", "-1.5"),
+        ("Item", "0.000", "9.770", "1.5"),
+    ]
+    contract = [("Item", "100.000", rate, pct) for _, _, rate, pct in rows]
+    totals = amounts([*rows, *contract])
+    for x, y, v, h, source, reply in originals(root):
+        for ordered, billed in zip(contract, rows, strict=True):
+            original = charged(source, ordered, totals[ordered])
+            for change in (Decimal(0), Decimal("0.01"), Decimal("-0.01")):
+                data = charged(reply, billed, totals[billed] + change)
+                bill = re.sub(
+                    b"<UP>[^<]+</UP><DiscountPcnt>[^<]+</DiscountPcnt>",
+                    b"",
+                    data,
+                    count=1,
+                )
+                assert data != bill
+                expected = locations(bill, "contract-amount", 1) if change else "-"
+                yield x, y, v, h, original, bill, expected
+                if not change:
+                    other = bill.replace(b"<QU>m</QU>", b"<QU>m2</QU>", 1)
+                    yield (
+                        x,
+                        y,
+                        v,
+                        h,
+                        original,
+                        other,
+                        locations(other, "contract-unit", 1),
+                    )
+
+
 def run(root, verdicts):
     out = root / "invoices"
     out.mkdir(exist_ok=True)
@@ -249,7 +292,7 @@ def run(root, verdicts):
     tests = []
     with (out / "cases.tsv").open("w", encoding="utf-8") as cases:
         for i, (contract, invoice, v, h, a, b, expected) in enumerate(
-            chain(pairs(root), calculations(root))
+            chain(pairs(root), calculations(root), omitted_prices(root))
         ):
             source = out / f"{i}.X86"
             target = out / f"{i}.X{h}"
@@ -262,7 +305,7 @@ def run(root, verdicts):
         for test in sorted(tests):
             print(*test, "invoice", sep="\t", file=probe)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 290, [
+    assert answers == ["valid"] * 410, [
         (i, v) for i, v in enumerate(answers) if v != "valid"
     ][:6]
 

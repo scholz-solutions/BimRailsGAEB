@@ -19,7 +19,7 @@ fn sites(errors: &[Diagnostic]) -> Vec<String> {
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(root.join("invoices/cases.tsv"))?;
     let mut schemas = HashMap::new();
-    assert_eq!(cases.lines().count(), 145);
+    assert_eq!(cases.lines().count(), 205);
     for line in cases.lines() {
         let [x, a, y, b, expected]: [&str; 5] = line
             .split('\t')

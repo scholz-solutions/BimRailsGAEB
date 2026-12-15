@@ -5,6 +5,8 @@ use crate::{Decimal, pricing};
 pub(crate) enum Observation {
     Status(bool),
     Amount(bool),
+    ContractAmount,
+    ContractUnit,
     Bill(bool, bool),
     Unknown,
     Cancelled,
@@ -51,6 +53,22 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         versions: SINCE_32,
         phases: PHASES,
         violated: |o| matches!(o, Observation::Amount(true)),
+    },
+    Rule {
+        code: "invoice.contract-amount",
+        source: "GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/X89B tgItem UP, DiscountPcnt, IT",
+        message: "billed amount differs from BillQty at the contract price after discount",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::ContractAmount),
+    },
+    Rule {
+        code: "invoice.contract-unit",
+        source: "GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/X89B tgItem QU, UP",
+        message: "cannot apply the contract unit price to a different billing unit",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::ContractUnit),
     },
     Rule {
         code: "invoice.bill",
