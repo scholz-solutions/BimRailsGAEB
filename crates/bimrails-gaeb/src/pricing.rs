@@ -168,6 +168,9 @@ pub(super) fn item_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
     if item.status.cancelled {
         return Some(BigDecimal::from(0).with_scale(2));
     }
-    item.price_terms()?
-        .total(item.quantity.as_ref(), item.implicit_one())
+    if !item.can_carry_total() {
+        return None;
+    }
+    item.stated_price()
+        .total(item.priced_quantity(), item.implicit_one())
 }

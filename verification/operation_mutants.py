@@ -49,7 +49,7 @@ MUTATIONS = [
     ),
     ("reb_editions", "measurement", "!graph.addresses.contains_key(*key)", "false"),
     ("handles", "translator/edits/editor", "Arc::weak_count(&link.token) > 0", "false"),
-    ("tree_edits", "translator/edits", 'd.code.starts_with("oz.")', "false"),
+    ("tree_edits", "rules/evaluation", 'd.code.starts_with("oz.")', "false"),
     ("bid_headers", "award", "request.currency != bid.currency", "false"),
     ("bid_headers", "award", "request.project_id != bid.project_id", "false"),
     ("bids", "award", "cents - count / 2", "cents"),
@@ -66,8 +66,8 @@ MUTATIONS = [
     ("sustainability", "award/sustainability", "data.value.is_none()", "false"),
     (
         "lot_edits",
-        "translator/edits",
-        "!unchanged.contains(&(d.line, d.column))",
+        "rules/evaluation",
+        "!unchanged.contains(&d.offset)",
         "false",
     ),
     (

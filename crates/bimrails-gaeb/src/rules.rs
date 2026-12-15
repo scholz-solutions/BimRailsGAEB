@@ -40,6 +40,7 @@ pub(super) struct ItemFacts {
     pub free_quantity: bool,
     pub lump_sum: LumpSum,
     pub quantity: Option<Decimal>,
+    billed_quantity: Option<Box<Decimal>>,
     pub status: OfferStatus,
     pub discount: Option<Decimal>,
     invalid_discount: bool,
@@ -78,13 +79,29 @@ impl ItemFacts {
     }
 
     pub fn observe_quantity(&mut self, quantity: Option<Decimal>) {
-        self.malformed_quantity = quantity.is_none();
+        self.malformed_quantity |= quantity.is_none();
         self.quantity = quantity;
+    }
+
+    // tgItem allows both Qty (basis for QtySplit) and BillQty (X89/B).
+    pub fn observe_billing(&mut self, quantity: Option<Decimal>) {
+        self.malformed_quantity |= quantity.is_none();
+        self.billed_quantity = quantity.map(Box::new);
+    }
+
+    pub fn priced_quantity(&self) -> Option<&Decimal> {
+        self.billed_quantity.as_deref().or(self.quantity.as_ref())
     }
 
     pub fn observe_discount(&mut self, discount: Option<Decimal>) {
         self.invalid_discount = discount.is_none();
         self.discount = discount;
+    }
+
+    // Item 6, GAEB 3.3 §11.2.3 and 3.4 §12.2.3.
+    pub fn has_whole_split(&self) -> bool {
+        matches!((&self.quantity, self.allocations.as_slice()),
+            (Some(qty), [Some(Allocation::Quantity(part))]) if qty.value() == part.value())
     }
 
     pub fn stated_price(&self) -> PriceTerms<'_> {
@@ -106,7 +123,7 @@ impl ItemFacts {
     // implies one for pricing without adding a Qty element to the source.
     pub fn implicit_one(&self) -> bool {
         self.lump_sum.declared
-            && self.quantity.is_none()
+            && self.priced_quantity().is_none()
             && !self.malformed_quantity
             && !self.free_quantity
     }
@@ -310,7 +327,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         message: "an invoiced lump-sum quantity must not exceed one",
         set: RuleSet::Common,
         phases: &["89", "89B"],
-        violated: |i| i.lump_sum.declared && i.quantity.as_ref().is_some_and(exceeds_lump_sum),
+        violated: |i| i.lump_sum.declared && i.priced_quantity().is_some_and(exceeds_lump_sum),
     },
     Rule {
         code: "item.lump-unit",

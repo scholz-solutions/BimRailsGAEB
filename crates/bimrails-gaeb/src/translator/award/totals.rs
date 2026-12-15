@@ -72,7 +72,12 @@ pub(in crate::translator) fn observe(
                     .children()
                     .filter(|n| n.has_tag_name((ns, "VAT")) || n.has_tag_name((ns, "TotalGross")))
                 {
-                    observations.push((tax.range().start, Observation::CategoryTax));
+                    let category = header.attribute("ID").map(super::token).map(str::to_owned);
+                    let end = tax.range().end;
+                    observations.push((
+                        tax.range().start,
+                        Observation::CategoryTax { category, end },
+                    ));
                 }
             }
         }

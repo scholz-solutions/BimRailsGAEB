@@ -1,12 +1,17 @@
 use super::{
-    Diagnostic, Document, parse,
+    Diagnostic, Document,
+    fields::required,
+    parse,
     rewrite::{self, Edit},
     scalar,
     shapes::{Edition, Shape},
     version::Translator,
 };
 use roxmltree::Node;
-use std::{collections::HashSet, ops::Range};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
 
 /// Source bytes omitted by the target translator.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -90,31 +95,29 @@ impl Translator {
             .ok_or_else(unavailable)?;
         let xml = parse(doc)?;
         let root = xml.root_element();
-        let header = |node: Node<'_, '_>, name: &str| node.has_tag_name((profile.namespace, name));
-        let info = root
-            .children()
-            .find(|&n| header(n, "GAEBInfo"))
-            .ok_or_else(|| doc.at(0, "gaeb.missing", "missing GAEBInfo".into()))?;
-        let member = |name| {
-            info.children().find(|&n| header(n, name)).ok_or_else(|| {
-                doc.at(
-                    info.range().start,
-                    "gaeb.missing",
-                    format!("missing GAEBInfo/{name}"),
-                )
-            })
-        };
-        let date = member("VersDate")?;
+        let info = required(root, "GAEBInfo")?;
+        let date = required(info, "VersDate")?;
         let mut plan = Plan {
             doc,
+            source,
             target,
+            quantities: doc
+                .content
+                .items()
+                .filter(|item| item.facts.free_quantity || item.facts.has_whole_split())
+                .map(|item| (item.offset, &item.facts))
+                .collect(),
             edits: vec![],
             fragments: vec![],
             losses: vec![],
             open: vec![],
         };
-        plan.project(root, source)?;
-        plan.identity(member("Version")?, profile.version, target.profile.version)?;
+        plan.project(root)?;
+        plan.identity(
+            required(info, "Version")?,
+            profile.version,
+            target.profile.version,
+        )?;
         plan.identity(date, source.date, target.date)?;
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
@@ -147,7 +150,9 @@ impl Translator {
 
 struct Plan<'a> {
     doc: &'a Document,
+    source: Edition,
     target: Edition,
+    quantities: HashMap<usize, &'a crate::rules::ItemFacts>,
     edits: Vec<Edit<'static>>,
     fragments: Vec<(Range<usize>, String)>,
     losses: Vec<Loss>,
@@ -172,15 +177,12 @@ mod legacy;
 mod namespaces;
 
 impl Plan<'_> {
-    fn omitted_groups(&self, source: Edition) -> HashSet<usize> {
-        if source.profile.version == "3.1" || self.target.profile.version != "3.1" {
-            return HashSet::new();
-        }
+    fn omitted_groups(&self) -> HashSet<usize> {
         self.doc
             .content
             .lots
             .iter()
-            .filter(|g| g.can_omit())
+            .filter(|g| !self.source.legacy() && self.target.legacy() && g.can_omit())
             .map(|g| g.offset)
             .collect()
     }
@@ -269,19 +271,14 @@ impl Plan<'_> {
     }
 
     fn required(&mut self, node: Node<'_, '_>, from: Shape, to: Shape, retained: &[&str]) {
-        for name in to.required() {
-            let found = match name.strip_prefix('@') {
-                Some(attribute) => node.has_attribute(attribute),
-                None => name.split('|').any(|n| retained.contains(&n)),
-            };
-            if found
-                || (name == "CompleteText|OutlineText"
-                    && !from.required().any(|n| n == name)
-                    && self.empty_description(node))
+        for name in to.missing(node, retained) {
+            if name == "CompleteText|OutlineText"
+                && !from.required().any(|n| n == name)
+                && self.empty_description(node)
             {
                 continue;
             }
-            if self.target.profile.version == "3.1"
+            if self.target.legacy()
                 && node.tag_name().name() == "TextComplement"
                 && retained.contains(&"ComplBody")
                 && matches!(name, "ComplCaption" | "ComplTail")
@@ -317,7 +314,7 @@ impl Plan<'_> {
         // GAEB 3.1 tgSubDescr: choice. From 3.2 tgSubDescr requires
         // QtySpec before QtyTBD. Keep the decision visible to the caller.
         if node.tag_name().name() == "SubDescr"
-            && self.target.profile.version != "3.1"
+            && !self.target.legacy()
             && retained.contains(&"QtyTBD")
             && !retained.contains(&"QtySpec")
         {
@@ -335,25 +332,24 @@ impl Plan<'_> {
         child: Node<'a, '_>,
         old: Shape,
         to: Shape,
-        version: &str,
     ) -> Option<(&'a str, Shape)> {
         let name = child.tag_name().name();
         let Some(target) = to.child(name) else {
             return self.order_alias(child, to);
         };
         if name == "Description"
-            && version == "3.1"
             && self.target.profile.phase == "84"
-            && self.target.profile.version != "3.1"
             && !to.required().any(|n| n == name)
             && legacy::outline_only(child, old, target)
         {
             return None;
         }
+        let item = || self.quantities.get(&node.range().start);
         if name == "QtySplit"
             && target.required().any(|n| n == "CtlgAssign")
             && !old.required().any(|n| n == "CtlgAssign")
-            && legacy::whole_quantity(node, child)
+            && item().is_some_and(|item| item.has_whole_split())
+            && legacy::plain_split(child)
         {
             return None;
         }
@@ -375,20 +371,18 @@ impl Plan<'_> {
         // 3.1 §2.8.2.8 forbids a preset quantity in X83 for free
         // quantities. The X83 tgItem choice enforces it from 3.2.
         if name == "Qty"
-            && version == "3.1"
-            && self.target.profile.version != "3.1"
+            && self.source.legacy()
+            && !self.target.legacy()
             && self.target.profile.phase == "83"
             && node.tag_name().name() == "Item"
-            && super::fields::text(node, "QtyTBD").as_deref() == Some("Yes")
+            && item().is_some_and(|item| item.free_quantity)
         {
             return None;
         }
         if name == "QtySpec"
             && node.tag_name().name() == "SubDescr"
-            && self.target.profile.version == "3.1"
-            && node.children().any(|n| {
-                n.has_tag_name((node.tag_name().namespace().unwrap_or_default(), "QtyTBD"))
-            })
+            && self.target.legacy()
+            && super::fields::child(node, "QtyTBD").is_some()
         {
             return None;
         }
@@ -414,20 +408,21 @@ impl Plan<'_> {
         Ok(())
     }
 
-    fn project(&mut self, root: Node<'_, '_>, source: Edition) -> Result<(), Diagnostic> {
+    fn project(&mut self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
+        let source = self.source;
         let namespace = source.profile.namespace;
-        let groups = self.omitted_groups(source);
+        let groups = self.omitted_groups();
         let mut pending = vec![(root, source.input_for(self.target), self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
             let (from, to) = self.specialize(node, from, to);
             self.attributes(node, from, to);
             if node.tag_name().name() == "Cur" && to.child("^tgISOCur").is_some() {
-                self.order_currency(node, source.profile.version);
+                self.order_currency(node);
             }
             if node.tag_name().name() == "MastAgrLbl"
-                && (source.profile.version == "3.1") != (self.target.profile.version == "3.1")
+                && from.child("span").is_some() != to.child("span").is_some()
             {
-                self.agreement_label(node, source.profile.version);
+                self.agreement_label(node, to);
                 continue;
             }
             let mut retained = Vec::new();
@@ -456,14 +451,12 @@ impl Plan<'_> {
                 };
                 if (name == "LotGrp" && groups.contains(&child.range().start))
                     || (name == "PriceModification"
-                        && source.profile.version == "3.1"
-                        && self.target.profile.version != "3.1"
+                        && source.legacy()
+                        && !self.target.legacy()
                         && legacy::empty_modifier(child))
                 {
                     self.omit(path(child), child.range());
-                } else if let Some((name, new)) =
-                    self.keep(node, child, old, to, source.profile.version)
-                {
+                } else if let Some((name, new)) = self.keep(node, child, old, to) {
                     pending.push((child, old, new));
                     retained.push(name);
                 } else if name == "Multiplicator"
@@ -480,7 +473,6 @@ impl Plan<'_> {
                 } else if name == "CtlgType"
                     && node.tag_name().name() == "Ctlg"
                     && to.child(name).is_some()
-                    && matches!(self.target.profile.version, "3.1" | "3.2")
                     && scalar(child).is_some_and(|s| !s.trim().is_empty())
                 {
                     self.catalogue_type(child)?;
@@ -489,7 +481,7 @@ impl Plan<'_> {
                     self.omit(path(child), child.range());
                 }
             }
-            self.complete_fields(node, source.profile.version, &mut retained);
+            self.complete_fields(node, from, to, &mut retained);
             self.required(node, from, to, &retained);
         }
         Ok(())

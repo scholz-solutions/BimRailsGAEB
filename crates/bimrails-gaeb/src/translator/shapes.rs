@@ -11,6 +11,10 @@ pub(super) struct Edition {
 }
 
 impl Edition {
+    pub fn legacy(self) -> bool {
+        self.profile.version == "3.1"
+    }
+
     // GAEB 3.1 §5.1. The general Award schema and the narrower X84
     // schema declare DP 84 in the same namespace and release.
     pub fn input_for(self, target: Self) -> Shape {
@@ -157,6 +161,18 @@ impl Shape {
                 .map(|m| m.name)
                 .chain(def.choices.iter().copied())
         })
+    }
+
+    pub fn missing(
+        self,
+        node: super::Node<'_, '_>,
+        retained: &[&str],
+    ) -> impl Iterator<Item = &'static str> {
+        self.required()
+            .filter(move |key| match key.strip_prefix('@') {
+                Some(attribute) => !node.has_attribute(attribute),
+                None => !key.split('|').any(|name| retained.contains(&name)),
+            })
     }
 
     pub fn incompatible(self, old: Self, value: impl FnOnce() -> Option<String>) -> bool {

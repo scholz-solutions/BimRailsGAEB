@@ -579,15 +579,8 @@ impl<'a> Writer<'a> {
 
     fn required(&mut self, node: Node<'_, '_>, shape: Shape, retained: &[&str]) {
         let name = node.tag_name().name();
-        for key in shape.required() {
-            if self.route.transfer.supplied.contains(&key) {
-                continue;
-            }
-            let present = match key.strip_prefix('@') {
-                Some(attr) => node.has_attribute(attr),
-                None => key.split('|').any(|tag| retained.contains(&tag)),
-            };
-            if !present {
+        for key in shape.missing(node, retained) {
+            if !self.route.transfer.supplied.contains(&key) {
                 self.open.push(self.source.at(
                     node.range().start,
                     "phase.required",

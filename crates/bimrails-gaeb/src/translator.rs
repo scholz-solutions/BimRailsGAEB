@@ -665,7 +665,8 @@ fn item_fields<'a>(
             _ => {}
         }
         match child.tag_name().name() {
-            "Qty" | "BillQty" => facts.observe_quantity(number()),
+            "Qty" => facts.observe_quantity(number()),
+            "BillQty" => facts.observe_billing(number()),
             "LumpSumItem" => facts.lump_sum.declared = scalar(child).as_deref() == Some("Yes"),
             "QU" => facts.lump_sum.unit = scalar(child),
             "Provis" => {

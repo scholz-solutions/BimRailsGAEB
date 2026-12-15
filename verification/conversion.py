@@ -244,10 +244,10 @@ LABEL_TEXT = b"<![CDATA[ab]]><!--contract-->&amp;c"
 WHOLE = b"<QtySplit><Qty>1.2</Qty></QtySplit>"
 
 
-def splits(targets, stage):
+def splits(targets, stage, phase, billing=b""):
     # 3.3+ tgQtySplit allows an unassigned quantity. Test a duplicate,
     # an assigned quantity and shares that cannot safely be removed.
-    base, _, path = targets["3.1", "83"]
+    base, _, path = targets["3.1", phase]
     raw = path.read_bytes().replace(
         b"<BoQBody/>",
         b'<BoQBody><Itemlist><Item ID="p" RNoPart="1"><Qty>001.200</Qty>'
@@ -256,8 +256,8 @@ def splits(targets, stage):
     link = b"<CtlgAssign><CtlgID>C</CtlgID><CtlgCode>007</CtlgCode></CtlgAssign>"
     half = b"<QtySplit><Qty>0.600</Qty></QtySplit>"
     for version, target in (("3.3", "3.1"), ("3.4", "3.2")):
-        current, schema, _ = targets[version, "83"]
-        new, xsd, _ = targets[target, "83"]
+        current, schema, _ = targets[version, phase]
+        new, xsd, _ = targets[target, phase]
         stage(xsd, rebase(raw, base, new), True)
         for part, mode in (
             (WHOLE, "split"),
@@ -266,10 +266,10 @@ def splits(targets, stage):
             (half + half, "splitopen"),
             (WHOLE.replace(b"<Qty>", b"<!--allocation--><Qty>"), "splitopen"),
         ):
-            data = raw.replace(b"<QU>", part + b"<QU>")
+            data = raw.replace(b"<QU>", part + billing + b"<QU>")
             source = stage(schema, rebase(data, base, current), True)
             reference = stage(xsd, rebase(data, base, new), mode == "preserve")
-            yield source, current, "83", new, reference, mode
+            yield source, current, phase, new, reference, mode
 
 
 ORDER_NUMBER = b"<OrderPosNo>007</OrderPosNo>"
@@ -519,7 +519,9 @@ def candidates(rows, targets, stage):
     yield from catalogues(targets, stage)
     yield from complements(targets, stage)
     yield from legacy(targets, stage)
-    yield from splits(targets, stage)
+    yield from splits(targets, stage, "83")
+    # Item 6 (3.3 §11.2.3, 3.4 §12.2.3) refers to Qty, even when BillQty matches a share.
+    yield from splits(targets, stage, "82", b"<BillQty>0.600</BillQty>")
     yield from currencies(targets, stage)
     yield from order_requirements(targets, stage)
     yield from fields(targets, stage)

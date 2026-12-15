@@ -47,30 +47,16 @@ pub(super) fn outline_only(node: Node<'_, '_>, from: Shape, to: Shape) -> bool {
         })
 }
 
-// Item rule 6 (3.3 §11.2.3, 3.4 §12.2.3): a single split covers the
-// position. In 3.1/3.2 tgQtySplit cannot express an unassigned share.
-pub(super) fn whole_quantity(item: Node<'_, '_>, split: Node<'_, '_>) -> bool {
+// A redundant amount may still carry extensions that must survive conversion.
+pub(super) fn plain_split(split: Node<'_, '_>) -> bool {
     let Some(qty) = child(split, "Qty") else {
         return false;
     };
-    let ns = item.tag_name().namespace().unwrap_or_default();
-    if item.tag_name().name() != "Item"
-        || split.attributes().len() != 0
-        || qty.attributes().len() != 0
-        || source(split).contains("xmlns")
-        || !split.children().all(|n| n == qty || blank(n))
-        || !qty.children().all(|n| n.is_text())
-        || item
-            .children()
-            .any(|n| n != split && n.has_tag_name((ns, "QtySplit")))
-    {
-        return false;
-    }
-    let decimal = |node| scalar(node).and_then(|s| crate::Decimal::parse(&s));
-    match (child(item, "Qty").and_then(decimal), decimal(qty)) {
-        (Some(total), Some(part)) => total.value() == part.value(),
-        _ => false,
-    }
+    split.attributes().len() == 0
+        && qty.attributes().len() == 0
+        && !source(split).contains("xmlns")
+        && split.children().all(|n| n == qty || blank(n))
+        && qty.children().all(|n| n.is_text())
 }
 
 fn blank(node: Node<'_, '_>) -> bool {
@@ -80,8 +66,8 @@ fn blank(node: Node<'_, '_>) -> bool {
 impl Plan<'_> {
     // Order tgISOCur, 3.2 Lib change log 2013-04-26: mixed text was
     // introduced alongside @ISO. Only the attribute identifies an ISO code.
-    pub(super) fn order_currency(&mut self, node: Node<'_, '_>, version: &str) {
-        if version == "3.1" || self.target.profile.version != "3.1" {
+    pub(super) fn order_currency(&mut self, node: Node<'_, '_>) {
+        if self.source.legacy() || !self.target.legacy() {
             return;
         }
         let Some(value) = scalar(node) else {
@@ -122,17 +108,18 @@ impl Plan<'_> {
             return None;
         }
         let name = node.tag_name().name();
-        let alias = match name {
-            "CostumerInfo" => "CustomerInfo",
-            "CustomerInfo" => "CostumerInfo",
-            "CustumerArtNo" => "CustomerArtNo",
-            "CustomerArtNo" => "CustumerArtNo",
-            "Costumer" => "Customer",
-            "Customer" => "Costumer",
-            "CostumerSubNo" => "CustomerSubNo",
-            "CustomerSubNo" => "CostumerSubNo",
-            _ => return None,
-        };
+        let alias = [
+            ("CostumerInfo", "CustomerInfo"),
+            ("CustumerArtNo", "CustomerArtNo"),
+            ("Costumer", "Customer"),
+            ("CostumerSubNo", "CustomerSubNo"),
+        ]
+        .into_iter()
+        .find_map(|(old, new)| match name {
+            n if n == old => Some(new),
+            n if n == new => Some(old),
+            _ => None,
+        })?;
         let target = to.child(alias)?;
         let offset = node.range().start + prefix(node).len();
         let mut rename = |start| {
@@ -150,19 +137,22 @@ impl Plan<'_> {
         Some((alias, target))
     }
 
-    // tgAddress in 3.2+ requires Street and City around PCode; tgBank
-    // in 3.1–3.3 requires both domestic fields even for an IBAN-only account.
-    // All four are normalized strings with no minimum length.
+    // tgAddress, tgSupplierInfo, tgBank. Only fill newly required fields
+    // whose normalized strings allow empty content.
     pub(super) fn complete_fields(
         &mut self,
         node: Node<'_, '_>,
-        version: &str,
+        from: Shape,
+        to: Shape,
         kept: &mut Vec<&str>,
     ) {
-        match (node.tag_name().name(), version, self.target.profile.version) {
+        let newly_required =
+            |key| to.required().any(|n| n == key) && !from.required().any(|n| n == key);
+        match node.tag_name().name() {
             // Order tgPrjInfo/NamePrj is tgNormalizedString8 in 3.1, 60 from 3.2.
-            ("NamePrj", _, "3.1")
+            "NamePrj"
                 if self.target.profile.family == "Order"
+                    && to.child("^tgNormalizedString8").is_some()
                     && scalar(node).is_some_and(|s| s.chars().count() > 8) =>
             {
                 self.open.push(self.doc.at(
@@ -171,7 +161,7 @@ impl Plan<'_> {
                     format!("{} exceeds the GAEB 3.1 limit of 8 characters", path(node)),
                 ));
             }
-            ("Address", "3.1", "3.2" | "3.3" | "3.4") => {
+            "Address" if newly_required("Street") && newly_required("City") => {
                 let Some(code) = child(node, "PCode") else {
                     return;
                 };
@@ -183,36 +173,32 @@ impl Plan<'_> {
                     }
                 }
             }
-            // Order tgSupplierInfo from 3.2 requires both identifiers,
-            // each a normalized string without a minimum length.
-            ("SupplierInfo", "3.1", "3.2" | "3.3" | "3.4")
-                if self.target.profile.family == "Order"
-                    && !kept.contains(&"TaxNo")
-                    && !kept.contains(&"RegNo") =>
-            {
-                if let Some(address) = child(node, "Address") {
-                    let at = address.range().end;
+            // tgSupplierInfo and tgBank require a pair of normalized strings.
+            "SupplierInfo" | "Bank" => {
+                let (anchor, first, second) = if node.tag_name().name() == "Bank" {
+                    ("LblBank", "BRNo", "AcctNo")
+                } else {
+                    ("Address", "TaxNo", "RegNo")
+                };
+                if [first, second]
+                    .iter()
+                    .all(|n| newly_required(n) && !kept.contains(n))
+                    && let Some(field) = child(node, anchor)
+                {
+                    let at = field.range().end;
                     let p = prefix(node);
                     self.fragments
-                        .push((at..at, format!("<{p}TaxNo/><{p}RegNo/>")));
-                    kept.extend(["TaxNo", "RegNo"]);
-                }
-            }
-            ("Bank", "3.4", "3.1" | "3.2" | "3.3")
-                if !kept.contains(&"BRNo") && !kept.contains(&"AcctNo") =>
-            {
-                if let Some(label) = child(node, "LblBank") {
-                    let at = label.range().end;
-                    let p = prefix(node);
-                    self.fragments
-                        .push((at..at, format!("<{p}BRNo/><{p}AcctNo/>")));
-                    kept.extend(["BRNo", "AcctNo"]);
+                        .push((at..at, format!("<{p}{first}/><{p}{second}/>")));
+                    kept.extend([first, second]);
                 }
             }
             // 3.1 tgSubDescr chooses QtySpec or QtyTBD. In 3.2+ the
             // bidder must supply the free quantity (QtySpec = Yes).
-            ("SubDescr", "3.1", "3.2" | "3.3" | "3.4")
-                if kept.contains(&"QtyTBD") && !kept.contains(&"QtySpec") =>
+            "SubDescr"
+                if self.source.legacy()
+                    && !self.target.legacy()
+                    && kept.contains(&"QtyTBD")
+                    && !kept.contains(&"QtySpec") =>
             {
                 if let Some(qty) =
                     child(node, "QtyTBD").filter(|&n| scalar(n).as_deref() == Some("Yes"))
@@ -232,7 +218,7 @@ impl Plan<'_> {
     // tgCompleteText, whose DetailTxt accepts empty tgBoQText.
     pub(super) fn empty_description(&mut self, node: Node<'_, '_>) -> bool {
         let ns = node.tag_name().namespace().unwrap_or_default();
-        if self.target.profile.version != "3.1"
+        if !self.target.legacy()
             || node.tag_name().name() != "Description"
             || !node
                 .children()
@@ -240,8 +226,8 @@ impl Plan<'_> {
             || node
                 .ancestors()
                 .find(|n| n.has_tag_name((ns, "BoQ")))
-                .and_then(|n| n.children().find(|n| n.has_tag_name((ns, "BoQInfo"))))
-                .and_then(|n| n.children().find(|n| n.has_tag_name((ns, "OutlCompl"))))
+                .and_then(|n| child(n, "BoQInfo"))
+                .and_then(|n| child(n, "OutlCompl"))
                 .and_then(scalar)
                 .as_deref()
                 != Some("AllTxt")
@@ -266,12 +252,12 @@ impl Plan<'_> {
 
     // 3.1 tgMastAgrInfo/MastAgrLbl is a scalar of at most 60 characters.
     // From 3.2 tgMLText permits a plain span but no direct text.
-    pub(super) fn agreement_label(&mut self, node: Node<'_, '_>, version: &str) {
+    pub(super) fn agreement_label(&mut self, node: Node<'_, '_>, to: Shape) {
         let Some(first) = node.first_child() else {
             return;
         };
         let p = prefix(node);
-        if version == "3.1"
+        if to.child("span").is_some()
             && node.first_element_child().is_none()
             && let Some(i) = source(node).rfind("</")
         {
@@ -279,7 +265,7 @@ impl Plan<'_> {
             let end = node.range().start + i;
             self.fragments.push((start..start, format!("<{p}span>")));
             self.fragments.push((end..end, format!("</{p}span>")));
-        } else if self.target.profile.version == "3.1"
+        } else if to.child("span").is_none()
             && let Some(span) = node.first_element_child()
         {
             let ns = node.tag_name().namespace().unwrap_or_default();
