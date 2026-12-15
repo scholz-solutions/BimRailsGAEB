@@ -47,6 +47,7 @@ import lexical
 import lot_edits
 import lump
 import markup
+import markup_changes
 import measurements
 import moving
 import numbering
@@ -116,6 +117,7 @@ OPERATIONS = {
         bvbs_tender,
         bvbs_text,
         markup,
+        markup_changes,
         measurements,
         embedded,
         extraction,
@@ -472,6 +474,7 @@ def run(root):
     bid_comments.run(root, verdicts)
     bid_discounts.run(root, verdicts)
     bid_headers.run(root, verdicts)
+    markup_changes.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
     embedded.run(root, verdicts)
     extraction.run(root, verdicts)

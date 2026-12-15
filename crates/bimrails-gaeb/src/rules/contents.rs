@@ -70,6 +70,9 @@ pub(crate) static RULES: &[Rule<Content>] = &[
         phases: ORDINARY_BILLS,
         violated: |i| i.lead.declared && !i.lead.parts && !i.lead.repetition,
     },
+];
+
+pub(crate) static CHANGE_RULES: &[Rule<Content>] = &[
     Rule {
         code: "item.change-status",
         source: CHANGE,

@@ -223,13 +223,19 @@ def additional(path, phase, kind):
         "84": {"Offered"},
         "86": {"Withdrawn", "Rejected", "ObjToRecj", "FormAckn", "Approved"},
     }
-    for item in tree.findall(".//{*}Itemlist/{*}Item"):
-        if phase == "85" and item.findtext("{*}AlterBidStatus") not in {
-            "New",
-            "Modified",
-        }:
+    for item in tree.findall(".//{*}Itemlist/*"):
+        tag = ET.QName(item).localname
+        if tag not in {"Item", "MarkupItem"}:
             continue
-        yield from missing(item, phase)
+        if tag == "Item" and (
+            phase != "85"
+            or item.findtext("{*}AlterBidStatus")
+            in {
+                "New",
+                "Modified",
+            }
+        ):
+            yield from missing(item, phase)
         number = item.findtext("{*}CONo", "").strip()
         status = item.findtext("{*}COStatus")
         if (

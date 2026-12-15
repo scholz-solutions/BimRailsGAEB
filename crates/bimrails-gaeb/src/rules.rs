@@ -61,6 +61,7 @@ pub(super) struct OfferStatus {
 
 #[derive(Debug)]
 pub(crate) struct ObservedItem {
+    pub is_markup: bool,
     pub id: Option<String>,
     pub offset: usize,
     pub end: usize,

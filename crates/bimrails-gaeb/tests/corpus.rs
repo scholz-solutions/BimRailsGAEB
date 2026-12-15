@@ -63,6 +63,8 @@ mod invoices;
 mod lot_edits;
 #[path = "corpus/markup.rs"]
 mod markup;
+#[path = "corpus/markup_changes.rs"]
+mod markup_changes;
 #[path = "corpus/measurements.rs"]
 mod measurements;
 #[path = "corpus/moving.rs"]
@@ -234,6 +236,7 @@ operations!(
     invoices,
     lot_edits,
     markup,
+    markup_changes,
     measurements,
     moving,
     order_reply,

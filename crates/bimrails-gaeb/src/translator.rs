@@ -43,7 +43,7 @@ impl Projection {
         let other = if matches!(bid, Some(Ok(_))) {
             Vec::new()
         } else {
-            items(root, profile.namespace)
+            positions(root, profile.namespace)
                 .map(|node| observe(node, profile.namespace))
                 .collect()
         };
@@ -63,13 +63,16 @@ impl Projection {
     }
 
     fn items(&self) -> impl Iterator<Item = &ObservedItem> {
+        self.positions().filter(|item| !item.is_markup)
+    }
+
+    fn positions(&self) -> impl Iterator<Item = &ObservedItem> {
         self.other.iter().chain(
             self.bid
                 .as_ref()
                 .and_then(|b| b.as_ref().ok())
                 .into_iter()
                 .flat_map(|b| b.positions.iter())
-                .filter(|p| p.markup.is_none())
                 .map(|p| &p.item),
         )
     }
@@ -555,6 +558,14 @@ impl Document {
                 .map(|i| (i.offset, &i.facts.content)),
             &mut report,
         );
+        crate::rules::check(
+            profile,
+            crate::rules::contents::CHANGE_RULES,
+            self.content
+                .positions()
+                .map(|i| (i.offset, &i.facts.content)),
+            &mut report,
+        );
         self.check_numbering(profile, &mut report);
         crate::rules::check(
             profile,
@@ -620,6 +631,7 @@ fn positions<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = N
 
 fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
     ObservedItem {
+        is_markup: node.has_tag_name((ns, "MarkupItem")),
         id: node.attribute("ID").map(str::to_owned),
         offset: node.range().start,
         end: node.range().end,
