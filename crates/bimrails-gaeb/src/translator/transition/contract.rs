@@ -88,6 +88,16 @@ impl<'a> Writer<'a> {
             return false;
         };
         let ns = node.tag_name().namespace().unwrap_or_default();
+        // Children are rebuilt by name, so markup outside the GAEB element
+        // tree is reported here; a takeoff keeps comments at the end.
+        for child in node.children() {
+            if !child.is_text()
+                && (!child.is_element() || child.tag_name().namespace() != Some(ns))
+                && !self.takeoff_extension(child, stack)
+            {
+                self.foreign(child);
+            }
+        }
         let mut kept = vec![];
         for (tag, kind) in shape.elements().rev() {
             if tag == "DP" && !matches!(self.route.strategy, super::Strategy::Takeoff) {

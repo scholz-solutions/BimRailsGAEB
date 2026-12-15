@@ -468,6 +468,14 @@ impl<'a> Writer<'a> {
     // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
     fn header(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let offset = node.range().start;
+        // The header is written anew, so markup between its fields has no
+        // place in the result.
+        let ns = node.tag_name().namespace();
+        for child in node.children() {
+            if !child.is_text() && (!child.is_element() || child.tag_name().namespace() != ns) {
+                self.foreign(child);
+            }
+        }
         self.field("Version", self.target.profile.version.as_str());
         self.field("VersDate", self.target.date);
         if let Some(date) = self.data.date {
