@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+import sustainability_rules
 from award_pairs import locations
 from foreign import entry
 from profiles import entries
@@ -133,6 +134,7 @@ def run(root, verdicts):
             print(xsd, path, "3.4", phase, "Award", kind, site, sep="\t", file=stream)
     got = verdicts(root, manifest)
     assert [v == "valid" for v in got] == expected, got
+    sustainability_rules.run(root, verdicts)
 
 
 def invalid(doc, data):
@@ -173,6 +175,7 @@ def pair(source, data, doc, phase, kind, site):
 
 
 def check(root):
+    sustainability_rules.check(root)
     out = root / "sustainability"
     data = supplied(root / "preparation")
     raw = (out / "request.X83").read_bytes()

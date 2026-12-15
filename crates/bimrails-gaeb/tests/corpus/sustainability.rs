@@ -127,8 +127,35 @@ fn pair(
     Ok(())
 }
 
+fn rules(out: &Path) -> Result<()> {
+    let rows = fs::read_to_string(out.join("rules.tsv"))?;
+    assert_eq!(rows.lines().count(), 21);
+    let mut schemas = HashMap::new();
+    for row in rows.lines() {
+        let [xsd, path, _, _, _, _, expected]: [&str; 7] = row
+            .split('\t')
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| "sustainability rules")?;
+        let schema = match schemas.entry(xsd) {
+            Entry::Occupied(hit) => hit.into_mut(),
+            Entry::Vacant(slot) => slot.insert(Schema::compile(xsd)?),
+        };
+        let doc = Document::read(&fs::read(path)?);
+        assert_eq!(schema.validate(&doc), [], "{path}");
+        let got: Vec<_> = doc
+            .check_rules()?
+            .into_iter()
+            .map(|d| format!("{}@{}:{}", d.code, d.line, d.column))
+            .collect();
+        assert_eq!(got.join(","), expected.trim_matches('-'), "{path}");
+    }
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<()> {
     let out = root.join("sustainability");
+    rules(&out)?;
     let raw = fs::read(out.join("request.X83"))?;
     let request = Document::read(&raw);
     let bid =

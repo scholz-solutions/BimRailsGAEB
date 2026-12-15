@@ -15,6 +15,7 @@ import numbering
 import refcodes
 import requirements
 import surcharges
+import sustainability_rules
 import takeoff_rules
 from lxml import etree as ET
 from profiles import entries
@@ -223,6 +224,7 @@ def rule_codes(doc, version, phase, family, kind, financial):
         yield from financial
     yield from descriptions.additional(doc, version, phase, family, kind)
     yield from takeoff_rules.additional(doc, family, kind)
+    yield from sustainability_rules.additional(doc, version, phase)
 
 
 def verify_recalculated(oracle, published):

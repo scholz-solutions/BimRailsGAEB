@@ -30,6 +30,7 @@ struct Projection {
     invoice: Vec<(usize, crate::rules::invoice::Observation)>,
     order: Vec<(usize, crate::rules::order::Observation)>,
     structure: Vec<(usize, crate::rules::structure::Observation)>,
+    sustainability: Vec<(usize, crate::rules::sustainability::Observation)>,
     takeoffs: Vec<(usize, crate::rules::takeoff::Observation)>,
     texts: Vec<(usize, crate::rules::text::Observation)>,
     masks: Vec<crate::rules::numbering::Mask>,
@@ -54,6 +55,7 @@ impl Projection {
             invoice: invoice::observe(root, profile),
             order: order::observe(root, profile),
             structure: structure::observe(root, profile),
+            sustainability: sustainability::observe(root, profile),
             takeoffs: measurements::observe(root, profile),
             texts: text::observe(root, profile),
             masks: award::masks(root, profile.namespace),
@@ -465,29 +467,11 @@ impl Document {
             .collect()
     }
 
-    /// Apply registered business rules to the original document.
-    ///
-    /// # Errors
-    /// Invalid or conflicting identities prevent selection of a rule set.
-    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let profile = self.identified()?;
-        let mut errors = vec![];
-        let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
-        crate::rules::check(
-            profile,
-            crate::rules::ITEM_RULES,
-            self.content.items().map(|i| (i.offset, &i.facts)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::contents::RULES,
-            self.content
-                .items()
-                .filter(|i| i.facts.full_required(profile))
-                .map(|i| (i.offset, &i.facts.content)),
-            &mut report,
-        );
+    fn check_numbering(
+        &self,
+        profile: Profile,
+        mut report: impl FnMut(usize, &'static str, String),
+    ) {
         let masks = &self.content.masks;
         crate::rules::check(
             profile,
@@ -511,8 +495,34 @@ impl Document {
                 .iter()
                 .flat_map(|m| &m.positions)
                 .map(|p| (p.offset, p)),
+            report,
+        );
+    }
+
+    /// Apply registered business rules to the original document.
+    ///
+    /// # Errors
+    /// Invalid or conflicting identities prevent selection of a rule set.
+    pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
+        let profile = self.identified()?;
+        let mut errors = vec![];
+        let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
+        crate::rules::check(
+            profile,
+            crate::rules::ITEM_RULES,
+            self.content.items().map(|i| (i.offset, &i.facts)),
             &mut report,
         );
+        crate::rules::check(
+            profile,
+            crate::rules::contents::RULES,
+            self.content
+                .items()
+                .filter(|i| i.facts.full_required(profile))
+                .map(|i| (i.offset, &i.facts.content)),
+            &mut report,
+        );
+        self.check_numbering(profile, &mut report);
         crate::rules::check(
             profile,
             crate::rules::costs::RULES,
@@ -547,6 +557,12 @@ impl Document {
             profile,
             crate::rules::takeoff::RULES,
             located(&self.content.takeoffs),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
+            crate::rules::sustainability::RULES,
+            located(&self.content.sustainability),
             report,
         );
         Ok(errors)
@@ -662,6 +678,7 @@ mod difference;
 mod edits;
 mod invoice;
 mod structure;
+mod sustainability;
 mod text;
 pub use edits::editor::{Editor, Element};
 mod measurements;
