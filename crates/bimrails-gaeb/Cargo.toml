@@ -12,7 +12,7 @@ publish = false
 default = ["parallel"]
 # `Schema`: XSD 1.0 validation with libxml2.
 libxml = ["dep:libxml"]
-# Read large documents on several threads. Pure Rust, no extra dependencies.
+# Use a second thread for large documents. Pure Rust, no extra dependencies.
 parallel = []
 
 [[example]]

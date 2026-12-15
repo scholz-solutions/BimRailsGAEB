@@ -270,3 +270,45 @@ routes.
   provisional items, so the award leaves these choices open to the caller.
   The X84 exported from an X86 has no total for an item that the X86 cancels
   (NotAppl), because the X86 holds 0.00 and not the bidder's amount.
+
+## K14: scaling and binding overhead
+
+- **Inputs.** The deleted benchmark timed one copied item in a collapsed
+  bill, a hand-built document. `test_scaling.py` takes the largest official
+  X83 and X86 bill per version up to 1 MiB (six bills, 28–74 positions) and
+  repeats every numbered entry of each item list 100 times, renumbered in
+  order, with fresh IDs. Copies leave out `ALNGroupNo`/`ALNSerNo`: the
+  group number stops at 999 (`tgALNGroupNo`), and System.Xml rejected
+  copies with fresh groups. Each 100× copy must be valid for System.Xml and
+  libxml2 and yield the same rule codes as the original. The 1× input is the
+  original file.
+- **Size limit.** The 2.8 MB bill of 2560 positions (3.1 `2008-003.X86`)
+  becomes 246 MB at 100×; reading, validating and comparing it needs more
+  than the 6 GB the shared machine allows per process (libxml2 failed to
+  allocate its identity-constraint node sets, `differences` a 590 MB
+  buffer). Measured once without that limit: read 91×, schema 120×, rules
+  142× repeated on hot caches; with cold caches rules 96×, schema 119×.
+  Per position, the cost stopped growing from 30× on, so the excess is
+  the 1× working set fitting in the CPU cache (96 MB L3 here), not an
+  algorithm. libxml2's schema validation builds a full tree; streaming
+  validation (`validate_file`) measured 12.9 ms at 1× and 1097 ms at 100×
+  (85×), but the `libxml` crate streams only from a file path, and a
+  temporary file per validation was not worth it here. Left open.
+- **Timing.** Rust (`examples/scaling.rs`) and Python use the same
+  procedure: one warm-up call, then single calls, each after writing one
+  byte per cache line of a 256 MiB buffer, median of 7. Repeating a call in
+  a loop would time the small bill from the cache, which the single call on
+  the large bill never sees. Ratios use medians; the test fails above 100×.
+- **Operations.** Read: `Document(bytes)`. Check: `check_rules` and
+  `Schema.validate`, timed separately. Compare: `differences` against a
+  copy with the first and last quantity changed, so the single-edit shortcut
+  does not apply. Write: `to_bytes` plus writing the file.
+- **`parallel` (review 5.6).** Measured on the ten real bills above 512 KiB
+  and on 100× copies, built with and without the feature and with only the
+  fast read path disabled (median of 9 cold calls each). The fast read path
+  in `translator/parallel.rs` never changed the result: read times with and
+  without it agreed within 7 % on every file, because none of them passes
+  its preconditions. It is removed (about 170 lines). The second thread that
+  `both` provides stays: `differences` is 30–46 % faster with it on every
+  file. For reading it is mixed: 20–50 % slower on the 0.6–0.7 MB bills and
+  their 100× copies, 31 % faster on the 2.8 MB bill.

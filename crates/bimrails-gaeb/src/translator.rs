@@ -155,13 +155,6 @@ impl Document {
 
     fn read_inner(bytes: &[u8], order: Option<utf16::Order>) -> Self {
         let view = declaration::view(bytes, order);
-        if cfg!(feature = "parallel")
-            && bytes.len() > 512 * 1024
-            && view.is_none()
-            && let Some(doc) = parallel::read(bytes, order)
-        {
-            return doc.with_limits();
-        }
         let mut doc = Self {
             bytes: bytes.into(),
             encoded: None,
