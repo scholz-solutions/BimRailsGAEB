@@ -1,5 +1,6 @@
 mod expression;
 mod formula;
+pub(crate) mod pair;
 mod record;
 use crate::{Decimal, PositionNumber};
 use bigdecimal::{BigDecimal, RoundingMode};

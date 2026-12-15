@@ -543,6 +543,34 @@ impl Document {
         measurements::wrap(py, values)
     }
 
+    #[pyo3(signature=(date, program, *, method=None))]
+    fn prepare_measurements(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        method: Option<&str>,
+    ) -> PyResult<conversion::Derivation> {
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_measurements(&issue, method))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    fn check_measurements(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_measurements(&reply.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
     fn add_takeoffs(
         &self,
         py: Python<'_>,

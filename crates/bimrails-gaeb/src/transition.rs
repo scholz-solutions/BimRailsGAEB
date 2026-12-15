@@ -27,6 +27,7 @@ pub(crate) enum Strategy {
     ContractBid,
     Contract,
     Confirmation,
+    Takeoff,
     Invoice,
     Inquiry,
     Purchase,
@@ -38,6 +39,7 @@ impl Strategy {
             Self::Supplier(_)
             | Self::Estimate
             | Self::Contract
+            | Self::Takeoff
             | Self::Invoice
             | Self::Confirmation
             | Self::TimeAward
@@ -180,6 +182,12 @@ const TRANSITIONS: &[Transition] = &[
         sources: &["86"],
         target: "87",
         strategy: Strategy::Confirmation,
+    },
+    // GAEB 3.2–3.4 §§7.1–7.3. X31 is the reduced representation of embedded measurements.
+    Transition {
+        sources: &["80", "81", "82", "83", "84", "85", "86", "87", "89", "89B"],
+        target: "31",
+        strategy: Strategy::Takeoff,
     },
     // GAEB 3.2 §8.4, 3.3/3.4 §§8.1.3 and 8.2.2.
     Transition {

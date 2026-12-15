@@ -1,4 +1,5 @@
 mod edits;
+mod pair;
 use super::{
     Diagnostic, Document, Node,
     award::{child, level, position_number, required, text},

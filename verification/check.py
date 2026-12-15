@@ -32,6 +32,7 @@ import difference_awards
 import differences
 import embedded
 import estimates
+import extraction
 import fuzz
 import handles
 import inquiry
@@ -101,6 +102,7 @@ OPERATIONS = {
         markup,
         measurements,
         embedded,
+        extraction,
         calculations,
         components,
         awards,
@@ -436,6 +438,7 @@ def run(root):
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
     embedded.run(root, verdicts)
+    extraction.run(root, verdicts)
     reb_editions.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)

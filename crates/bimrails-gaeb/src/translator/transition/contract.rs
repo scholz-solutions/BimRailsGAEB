@@ -82,7 +82,7 @@ impl<'a> Writer<'a> {
         let ns = node.tag_name().namespace().unwrap_or_default();
         let mut kept = vec![];
         for (tag, kind) in shape.elements().rev() {
-            if tag == "DP" {
+            if tag == "DP" && !matches!(self.route.strategy, super::Strategy::Takeoff) {
                 kept.push(tag);
                 continue;
             }

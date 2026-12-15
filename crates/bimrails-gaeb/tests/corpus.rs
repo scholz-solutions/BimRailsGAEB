@@ -37,6 +37,8 @@ mod differences;
 mod embedded;
 #[path = "corpus/estimates.rs"]
 mod estimates;
+#[path = "corpus/extraction.rs"]
+mod extraction;
 #[path = "corpus/fuzz.rs"]
 mod fuzz;
 #[path = "corpus/handles.rs"]
@@ -200,6 +202,7 @@ operations!(
     differences,
     embedded,
     estimates,
+    extraction,
     fuzz,
     handles,
     inquiry,

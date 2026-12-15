@@ -9,6 +9,7 @@ mod framework;
 mod inquiry;
 mod resolution;
 mod supplier;
+mod takeoff;
 mod tender;
 mod time;
 use super::{
@@ -74,6 +75,7 @@ struct Inputs<'a> {
     framework: Option<(&'a Document, &'a crate::TimeAward)>,
     call_off: Option<&'a crate::CallOff>,
     estimate: Option<&'a crate::EstimateData>,
+    method: Option<&'a str>,
 }
 
 impl Document {
@@ -274,6 +276,7 @@ impl Document {
                 input.billing,
                 details.as_ref().map(roxmltree::Document::root_element),
             )?,
+            Strategy::Takeoff => writer.takeoffs(root, input.method)?,
             Strategy::TimeAward => writer.framework(
                 root,
                 input
@@ -555,6 +558,7 @@ impl<'a> Writer<'a> {
                 continue;
             }
             if !child.is_element() || child.tag_name().namespace() != ns {
+                self.takeoff_extension(child, stack);
                 continue;
             }
             let tag = child.tag_name().name();
@@ -611,6 +615,14 @@ impl<'a> Writer<'a> {
         }
     }
 
+    fn family_tag(&self, name: &str) -> Option<&'static str> {
+        match (&self.route.strategy, name) {
+            (Strategy::Takeoff, "Award" | "Invoice") => Some("QtyDeterm"),
+            (Strategy::Invoice, "Award") => Some("Invoice"),
+            _ => None,
+        }
+    }
+
     fn start(
         &mut self,
         node: Node<'a, 'a>,
@@ -625,10 +637,12 @@ impl<'a> Writer<'a> {
         if self.skipped.contains(&node) {
             return Ok(());
         }
-        if matches!(self.route.strategy, Strategy::Invoice) && name == "Award" {
-            self.xml.push_str("<Invoice>");
-            self.field("DP", self.route.target);
-            stack.push(Step::End("Invoice"));
+        if let Some(tag) = self.family_tag(name) {
+            let _ = write!(self.xml, "<{tag}>");
+            if tag == "Invoice" {
+                self.field("DP", self.route.target);
+            }
+            stack.push(Step::End(tag));
             self.contents(node, shape, stack);
             return Ok(());
         }
