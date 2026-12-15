@@ -62,7 +62,7 @@ pub trait SchemaValidator {
 #[cfg(feature = "libxml")]
 pub use schema::Schema;
 pub use translator::{
-    Document, Editor, Element, Field, Version,
+    Document, Editor, Element, Field,
     conversion::{Conversion, Loss},
 };
 
@@ -80,6 +80,24 @@ pub enum Model<'a> {
     QtyDeterm(&'a QtyDeterm),
     /// Elemental costing.
     ElementalCosting(&'a ElementalCosting),
+}
+
+/// A GAEB DA XML version. The release date and exchange phase select its XSD.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
+pub enum Version {
+    /// DA XML 3.1.
+    V31,
+    /// DA XML 3.2.
+    V32,
+    /// DA XML 3.3.
+    V33,
+    /// DA XML 3.4.
+    V34,
+}
+
+impl Version {
+    pub(crate) const ALL: [Self; 4] = [Self::V31, Self::V32, Self::V33, Self::V34];
 }
 
 /// An identity from the GAEB entry schemas (targetNamespace, tgGAEB and DP).
@@ -110,6 +128,8 @@ pub struct Diagnostic {
     pub code: &'static str,
     /// Human-readable description.
     pub message: String,
+    /// GAEB or BVBS reference for a registered business rule.
+    pub rule_source: Option<&'static str>,
     /// Source line.
     pub line: usize,
     /// Source column.
@@ -123,6 +143,7 @@ impl Diagnostic {
         Self {
             code,
             message: message.into(),
+            rule_source: None,
             line,
             column,
         }
@@ -135,7 +156,11 @@ impl std::fmt::Display for Diagnostic {
             f,
             "{} at {}:{}: {}",
             self.code, self.line, self.column, self.message
-        )
+        )?;
+        if let Some(source) = self.rule_source {
+            write!(f, " ({source})")?;
+        }
+        Ok(())
     }
 }
 

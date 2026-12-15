@@ -11,7 +11,11 @@ pub(super) mod structure;
 pub(super) mod sustainability;
 pub(super) mod takeoff;
 pub(super) mod text;
-use crate::{Decimal, pricing::PriceTerms};
+use crate::{
+    Decimal, Version,
+    Version::{V31, V32, V33, V34},
+    pricing::PriceTerms,
+};
 use bigdecimal::BigDecimal;
 
 #[derive(Clone, Debug)]
@@ -19,14 +23,21 @@ pub(crate) struct Issue {
     pub code: &'static str,
     pub offset: usize,
     pub message: String,
+    pub source: &'static str,
 }
 
 impl Issue {
-    pub(crate) fn new(offset: usize, code: &'static str, detail: &str, source: &str) -> Self {
+    pub(crate) fn new(
+        offset: usize,
+        code: &'static str,
+        detail: &str,
+        source: &'static str,
+    ) -> Self {
         Self {
             offset,
             code,
-            message: format!("{detail} ({source})"),
+            message: detail.into(),
+            source,
         }
     }
 }
@@ -154,44 +165,17 @@ pub(crate) struct ReportedTotal {
     pub unit_only: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RuleSet {
-    Common,
-    AlphanumericIndex,
-    BaseUseItems,
-    BidderOutlineFlag,
-    CommentExplanations,
-    ComponentSum,
-    Costing,
-    DeclaredComponents,
-    EmbeddedAttachments,
-    ExplicitOffers,
-    Invoicing,
-    IssuerOutline,
-    LeftAlignedIndex,
-    LotTax,
-    LumpSumTerms,
-    NonzeroLevels,
-    RequiredVariant,
-    SupportingBill,
-    Sustainability,
-    Takeoffs,
-    TypedComponents,
-    UniformMarkupMethod,
-    UniformProvisionalTotals,
-    UniqueComplements,
-    UnpaddedLevels,
-}
+const ALL: &[Version] = &Version::ALL;
 
 #[derive(Clone, Copy)]
 pub(crate) struct RuleContext {
     pub phase: &'static str,
-    sets: &'static [RuleSet],
+    version: Version,
 }
 
 impl RuleContext {
-    pub(crate) const fn new(phase: &'static str, sets: &'static [RuleSet]) -> Self {
-        Self { phase, sets }
+    pub(crate) const fn new(phase: &'static str, version: Version) -> Self {
+        Self { phase, version }
     }
 }
 
@@ -199,15 +183,14 @@ pub(crate) struct Rule<T> {
     pub code: &'static str,
     pub source: &'static str,
     pub message: &'static str,
-    set: RuleSet,
+    versions: &'static [Version],
     phases: &'static [&'static str],
     violated: fn(&T) -> bool,
 }
 
 impl<T> Rule<T> {
     pub(super) fn applies(&self, profile: RuleContext) -> bool {
-        self.phases.contains(&profile.phase)
-            && (self.set == RuleSet::Common || profile.sets.contains(&self.set))
+        self.phases.contains(&profile.phase) && self.versions.contains(&profile.version)
     }
 
     pub fn rejects(&self, profile: RuleContext, facts: &T) -> bool {
@@ -265,7 +248,7 @@ pub(super) const PRICE_COMPONENTS: Rule<ItemFacts> = Rule {
     code: "item.price-components",
     source: "GAEB 3.2 §§4.4.2, 4.6.4, 10.2, 3.3/3.4 §§4.4.2, 4.6.5, 10.3.2",
     message: "the unit price must equal the sum of its components",
-    set: RuleSet::ComponentSum,
+    versions: &[V32, V33, V34],
     phases: structure::CONTRACT_PHASES,
     violated: inconsistent_components,
 };
@@ -274,7 +257,7 @@ pub(super) const ITEM_TOTAL: Rule<ObservedItem> = Rule {
     code: "item.total",
     source: "GAEB 3.1 §§2.1.2, 2.7.5.2–3, 3.2 §§4.5.2–3, 4.6.16, 3.3/3.4 §§4.5.2–3, 4.6.17",
     message: "IT differs from the rounded position amount after discount",
-    set: RuleSet::Common,
+    versions: ALL,
     phases: &["80", "81", "82", "85", "86", "87", "88"],
     violated: |item| {
         let Some(total) = &item.total else {
@@ -292,7 +275,7 @@ pub(super) const NOT_OFFERED: Rule<ItemFacts> = Rule {
     code: "item.not-offered",
     source: "GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4",
     message: "a position marked NotOffered cannot carry a unit price, including zero",
-    set: RuleSet::ExplicitOffers,
+    versions: &[V32, V33, V34],
     phases: &["84", "84Z"],
     violated: |i| i.status.not_offered && i.unit_price.is_some(),
 };
@@ -301,7 +284,7 @@ pub(super) const MISSING_OFFER: Rule<ItemFacts> = Rule {
     code: "item.offer-missing",
     source: NOT_OFFERED.source,
     message: "an item requires a unit price or NotOffered=Yes",
-    set: RuleSet::ExplicitOffers,
+    versions: &[V32, V33, V34],
     phases: &["84"],
     violated: |i| !i.status.not_offered && i.unit_price.is_none(),
 };
@@ -311,7 +294,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.free-quantity",
         source: FREE_QUANTITY,
         message: "a free quantity must not be specified by the issuer",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: &["83", "83Z"],
         violated: |i| i.free_quantity && i.quantity.is_some(),
     },
@@ -319,7 +302,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.free-split",
         source: ITEM_RULES_80_86,
         message: "a free quantity must not require a split",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: ORDINARY_BILLS,
         violated: |i| i.free_quantity && !i.allocations.is_empty(),
     },
@@ -327,7 +310,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.split-total",
         source: ITEM_RULES_80_86,
         message: "allocated quantities must sum to the position quantity",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: ORDINARY_BILLS,
         violated: inconsistent_split,
     },
@@ -335,7 +318,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.lump-free",
         source: "GAEB 3.1 §2.7.5.5, 3.2–3.4 §4.5.5",
         message: "a lump sum cannot have a free quantity",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: BILLS,
         violated: |i| i.lump_sum.declared && i.free_quantity,
     },
@@ -343,7 +326,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.lump-quantity",
         source: LUMP_SUM,
         message: "an explicit lump-sum quantity must be one",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: AWARD_PHASES,
         violated: |i| i.lump_sum.declared && i.quantity.as_ref().is_some_and(|q| q.value() != 1),
     },
@@ -351,7 +334,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.lump-invoice",
         source: LUMP_SUM,
         message: "an invoiced lump-sum quantity must not exceed one",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: &["89", "89B"],
         violated: |i| i.lump_sum.declared && i.priced_quantity().is_some_and(exceeds_lump_sum),
     },
@@ -359,7 +342,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.lump-unit",
         source: "GAEB 3.1 §2.7.5.1",
         message: "a lump-sum unit must be psch, PSCH or Psch",
-        set: RuleSet::LumpSumTerms,
+        versions: &[V31],
         phases: AWARD_PHASES,
         violated: |i| {
             i.lump_sum.declared
@@ -370,7 +353,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         code: "item.lump-provisional",
         source: "GAEB 3.1 §2.7.5.1",
         message: "a provisional lump sum without total requires an explicit quantity",
-        set: RuleSet::LumpSumTerms,
+        versions: &[V31],
         phases: AWARD_PHASES,
         violated: |i| i.lump_sum.declared && i.lump_sum.without_total && i.quantity.is_none(),
     },

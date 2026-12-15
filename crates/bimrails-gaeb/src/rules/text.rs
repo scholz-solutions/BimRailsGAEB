@@ -1,4 +1,4 @@
-use super::{Rule, RuleSet};
+use super::{ALL, Rule, V31, V32, V33, V34};
 
 // tgInteger is unbounded. "+01" and "1" identify the same addition.
 pub(crate) fn label(raw: &str) -> (bool, &str) {
@@ -36,7 +36,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.owner",
         source: DETAIL,
         message: "owner additions in DetailTxt require ComplTSA",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: MARKED,
         violated: |v| matches!(v, Observation::Owner(false)),
     },
@@ -44,7 +44,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.bidder",
         source: DETAIL,
         message: "bidder additions in DetailTxt require ComplTSB",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: MARKED,
         violated: |v| matches!(v, Observation::Bidder(false)),
     },
@@ -52,7 +52,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.outline",
         source: "GAEB 3.1 §5.4 Description 2",
         message: "an OutlTxt addition in CompleteText requires ComplTSB",
-        set: RuleSet::BidderOutlineFlag,
+        versions: &[V31],
         phases: MARKED,
         violated: |v| matches!(v, Observation::Outline { bidder: false, .. }),
     },
@@ -60,7 +60,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.outline",
         source: "GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 2",
         message: "an OutlTxt addition in CompleteText requires ComplTSA",
-        set: RuleSet::IssuerOutline,
+        versions: &[V32, V33, V34],
         phases: MARKED,
         violated: |v| matches!(v, Observation::Outline { owner: false, .. }),
     },
@@ -68,7 +68,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.short",
         source: "GAEB 3.1 §2.8.2.6, 3.2 §4.6.9, 3.3/3.4 §4.6.10, tgOutlineText",
         message: "standalone outline additions require OutlTSA",
-        set: RuleSet::Common,
+        versions: ALL,
         phases: MARKED,
         violated: |v| matches!(v, Observation::Standalone(false)),
     },
@@ -76,7 +76,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.short-bidder",
         source: COMPLEMENT,
         message: "only the issuer may add outline text",
-        set: RuleSet::IssuerOutline,
+        versions: &[V32, V33, V34],
         phases: BILLS,
         violated: |v| matches!(v, Observation::BidderInOutline),
     },
@@ -84,7 +84,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "text.label",
         source: COMPLEMENT,
         message: "MarkLbl must be unique within a description",
-        set: RuleSet::UniqueComplements,
+        versions: &[V32, V33, V34],
         phases: BILLS,
         violated: |v| matches!(v, Observation::Duplicate),
     },

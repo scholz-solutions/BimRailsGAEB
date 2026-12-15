@@ -25,6 +25,7 @@ fn failure(issue: gaeb::Diagnostic) -> PyErr {
         let value = error.value(py);
         value.setattr("code", issue.code)?;
         value.setattr("message", issue.message)?;
+        value.setattr("rule_source", issue.rule_source)?;
         value.setattr("line", issue.line)?;
         value.setattr("column", issue.column)
     });
@@ -43,6 +44,7 @@ struct Profile {
 struct Diagnostic {
     code: &'static str,
     message: String,
+    rule_source: Option<&'static str>,
     line: usize,
     column: usize,
 }
@@ -52,6 +54,7 @@ impl From<&gaeb::Diagnostic> for Diagnostic {
         Self {
             code: d.code,
             message: d.message.clone(),
+            rule_source: d.rule_source,
             line: d.line,
             column: d.column,
         }

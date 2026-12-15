@@ -58,12 +58,9 @@ impl Document {
 
 impl Editor {
     fn current(&self) -> Result<MutexGuard<'_, Current>, Diagnostic> {
-        self.0.lock().map_err(|_| Diagnostic {
-            code: "edit.lock",
-            message: "working copy unavailable".into(),
-            line: 1,
-            column: 1,
-        })
+        self.0
+            .lock()
+            .map_err(|_| Diagnostic::new("edit.lock", "working copy unavailable", 1, 1))
     }
 
     /// Snapshot of the last successful edit.

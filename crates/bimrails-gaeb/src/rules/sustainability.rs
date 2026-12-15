@@ -1,4 +1,4 @@
-use super::{Rule, RuleSet};
+use super::{Rule, V34};
 use bigdecimal::{BigDecimal, Zero};
 use std::sync::LazyLock;
 
@@ -74,7 +74,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "sustainability.catalog",
         source: KEYS,
         message: "duplicate sustainability catalogue key within the bill",
-        set: RuleSet::Sustainability,
+        versions: &[V34],
         phases: PHASES,
         violated: |o| matches!(o, Observation::Catalog),
     },
@@ -82,7 +82,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "sustainability.indicator",
         source: KEYS,
         message: "duplicate indicator key within one position",
-        set: RuleSet::Sustainability,
+        versions: &[V34],
         phases: PHASES,
         violated: |o| matches!(o, Observation::Indicator),
     },
@@ -90,7 +90,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "sustainability.stage",
         source: KEYS,
         message: "duplicate life cycle stage within one indicator",
-        set: RuleSet::Sustainability,
+        versions: &[V34],
         phases: PHASES,
         violated: |o| matches!(o, Observation::Stage),
     },
@@ -98,7 +98,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "sustainability.value",
         source: "GAEB 3.4 §11.3.1 pp. 81–82",
         message: "indicator value must not be negative",
-        set: RuleSet::Sustainability,
+        versions: &[V34],
         phases: PHASES,
         violated: |o| matches!(o,Observation::Value(v) if negative(v)),
     },
@@ -107,7 +107,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "sustainability.source",
         source: "GAEB 3.4 §11.3.1 and X84 tgSustainabilityIndicator/Source",
         message: "the source of an X84 indicator must be a URL",
-        set: RuleSet::Sustainability,
+        versions: &[V34],
         phases: &["84"],
         violated: |o| matches!(o,Observation::Source(s) if !valid_url(s)),
     },

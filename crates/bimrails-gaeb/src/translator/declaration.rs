@@ -47,12 +47,7 @@ pub(super) fn check(source: &str, order: Option<Order>) -> Result<(), Diagnostic
         };
         let offset = source.find(key).unwrap_or_default();
         let (line, column) = prefix(&source.as_bytes()[..offset]);
-        return Err(Diagnostic {
-            code,
-            message: message.into(),
-            line,
-            column,
-        });
+        return Err(Diagnostic::new(code, message, line, column));
     }
     Ok(())
 }

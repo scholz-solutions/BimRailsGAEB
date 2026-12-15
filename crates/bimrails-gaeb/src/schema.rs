@@ -130,13 +130,15 @@ fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnost
     }
     errors
         .into_iter()
-        .map(|error| Diagnostic {
-            line: error.line.and_then(|n| n.try_into().ok()).unwrap_or(1),
-            column: error.col.and_then(|n| n.try_into().ok()).unwrap_or(1),
-            code: "xsd.validation",
-            message: error
-                .message
-                .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
+        .map(|error| {
+            Diagnostic::new(
+                "xsd.validation",
+                error
+                    .message
+                    .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
+                error.line.and_then(|n| n.try_into().ok()).unwrap_or(1),
+                error.col.and_then(|n| n.try_into().ok()).unwrap_or(1),
+            )
         })
         .collect()
 }

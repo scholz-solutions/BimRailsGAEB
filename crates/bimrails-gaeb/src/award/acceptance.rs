@@ -73,7 +73,7 @@ impl Fields {
 struct Findings(Vec<Issue>);
 
 impl Findings {
-    fn mismatch(&mut self, actual: &Fields, key: &str, code: &'static str, source: &str) {
+    fn mismatch(&mut self, actual: &Fields, key: &str, code: &'static str, source: &'static str) {
         self.0.push(Issue::new(
             actual.location(key),
             code,
@@ -88,7 +88,7 @@ impl Findings {
         expected: &Fields,
         keys: &str,
         code: &'static str,
-        source: &str,
+        source: &'static str,
     ) {
         for key in keys.split_ascii_whitespace() {
             if actual.term(key) != expected.term(key) {
@@ -103,7 +103,7 @@ impl Findings {
         expected: &Fields,
         prefix: &str,
         code: &'static str,
-        source: &str,
+        source: &'static str,
     ) {
         for key in expected.terms.keys().filter(|k| k.starts_with(prefix)) {
             if actual.term(key) != expected.term(key) {
@@ -177,7 +177,7 @@ impl Findings {
         expected: &Fields,
         prefix: &str,
         code: &'static str,
-        source: &str,
+        source: &'static str,
     ) {
         self.subset(actual, expected, prefix, code, source);
         for key in actual
@@ -433,7 +433,7 @@ fn align<'a, K: std::fmt::Debug + Eq + std::hash::Hash>(
     ordered: &'a [Entry<K>],
     offset: usize,
     kind: &str,
-    source: &str,
+    source: &'static str,
     findings: &mut Findings,
 ) -> Vec<Option<&'a Fields>> {
     let mut keys: HashMap<_, _> = requested

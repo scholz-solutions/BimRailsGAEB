@@ -5,7 +5,7 @@
 use self::decimals::decimal_name;
 use crate::location::Coordinates;
 use crate::{
-    Decimal, Diagnostic, Profile,
+    Decimal, Diagnostic, Profile, Version,
     rules::{
         Issue, Observations, ObservedItem,
         digits::{self, Width},
@@ -13,7 +13,6 @@ use crate::{
 };
 use roxmltree::{Document as Xml, Node};
 use std::sync::{Arc, OnceLock};
-pub use version::Version;
 pub(crate) use version::profiles;
 
 /// A decimal occurrence in a translated document, in source order.
@@ -202,12 +201,7 @@ impl Document {
 
     fn at(&self, offset: usize, code: &'static str, message: String) -> Diagnostic {
         let (line, column) = self.position(offset);
-        Diagnostic {
-            code,
-            message,
-            line,
-            column,
-        }
+        Diagnostic::new(code, message, line, column)
     }
 
     fn identified(&self) -> Result<Profile, Diagnostic> {
@@ -242,12 +236,7 @@ impl Document {
 fn source(bytes: &[u8], order: Option<utf16::Order>) -> Result<&str, Diagnostic> {
     let source = std::str::from_utf8(bytes).map_err(|e| {
         let (line, column) = crate::location::prefix(&bytes[..e.valid_up_to()]);
-        Diagnostic {
-            code: "xml.encoding",
-            message: e.to_string(),
-            line,
-            column,
-        }
+        Diagnostic::new("xml.encoding", e.to_string(), line, column)
     })?;
     declaration::check(source, order)?;
     Ok(source)
@@ -264,12 +253,7 @@ fn parse_bytes(bytes: &[u8], order: Option<utf16::Order>) -> Result<Xml<'_>, Dia
     let source = source(bytes, order)?;
     Xml::parse(source).map_err(|e| {
         let (line, column) = syntax_position(source, e.pos());
-        Diagnostic {
-            code: "xml.syntax",
-            message: e.to_string(),
-            line,
-            column,
-        }
+        Diagnostic::new("xml.syntax", e.to_string(), line, column)
     })
 }
 
@@ -297,12 +281,7 @@ fn syntax_position(source: &str, pos: roxmltree::TextPos) -> (usize, usize) {
 fn error(node: Node<'_, '_>, code: &'static str, message: &str) -> Diagnostic {
     let (line, column) =
         crate::location::prefix(&node.document().input_text().as_bytes()[..node.range().start]);
-    Diagnostic {
-        code,
-        message: message.into(),
-        line,
-        column,
-    }
+    Diagnostic::new(code, message, line, column)
 }
 
 fn single(parent: Node<'_, '_>, name: &str, errors: &mut Vec<Diagnostic>) -> Option<String> {
@@ -550,7 +529,10 @@ impl Document {
     }
 
     fn diagnostic(&self, issue: Issue) -> Diagnostic {
-        self.at(issue.offset, issue.code, issue.message)
+        Diagnostic {
+            rule_source: Some(issue.source),
+            ..self.at(issue.offset, issue.code, issue.message)
+        }
     }
 
     fn report(&self, issues: Vec<Issue>) -> Vec<Diagnostic> {
@@ -710,6 +692,5 @@ mod order;
 mod parallel;
 mod reconcile;
 mod rewrite;
-mod rule_context;
 mod shapes;
 pub(crate) mod transition;

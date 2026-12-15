@@ -61,6 +61,8 @@ class Diagnostic:
     @property
     def message(self) -> str: ...
     @property
+    def rule_source(self) -> str | None: ...
+    @property
     def line(self) -> int: ...
     @property
     def column(self) -> int: ...
@@ -68,6 +70,7 @@ class Diagnostic:
 class GaebError(ValueError):
     code: str
     message: str
+    rule_source: str | None
     line: int
     column: int
 

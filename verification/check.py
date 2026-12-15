@@ -65,7 +65,9 @@ def check(oracle, path, raw, expected=None):
     if expected:
         assert (doc.version, doc.phase, doc.family) == expected
         assert not doc.differences(doc)
-        located(doc.check_rules())
+        findings = doc.check_rules()
+        located(findings)
+        assert all(e.rule_source and e.message for e in findings)
     if fields is not None and not doc.diagnostics:
         for field, (name, lexical) in zip(doc.decimals, fields, strict=True):
             assert (field.name, field.lexical) == (name, lexical)

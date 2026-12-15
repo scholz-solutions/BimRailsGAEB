@@ -2,22 +2,8 @@ use super::{
     Node, Projection, fields,
     shapes::{self, Edition},
 };
-use crate::Profile;
+use crate::{Profile, Version, rules::RuleContext};
 use std::sync::LazyLock;
-
-/// A GAEB DA XML version. The release date and exchange phase select its XSD.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[non_exhaustive]
-pub enum Version {
-    /// DA XML 3.1.
-    V31,
-    /// DA XML 3.2.
-    V32,
-    /// DA XML 3.3.
-    V33,
-    /// DA XML 3.4.
-    V34,
-}
 
 impl AsRef<str> for Version {
     fn as_ref(&self) -> &str {
@@ -62,9 +48,7 @@ impl Version {
     /// Identify a supported version by its exact GAEB spelling.
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::V31, Self::V32, Self::V33, Self::V34]
-            .into_iter()
-            .find(|v| v.as_str() == name)
+        Self::ALL.into_iter().find(|v| v.as_str() == name)
     }
 
     // GAEB 3.1 §2.8.2.12 and 3.2 §4.6.14 permit difference bids.
@@ -96,6 +80,10 @@ impl Version {
 }
 
 impl Profile {
+    pub(crate) fn rules(self) -> RuleContext {
+        RuleContext::new(self.phase, self.version)
+    }
+
     pub(super) fn supports(self, month: &str) -> bool {
         // Only the 2007-06 XSD leaves tgVersDate unrestricted.
         CATALOG.editions.iter().any(|e| {
