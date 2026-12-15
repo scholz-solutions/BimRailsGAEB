@@ -1,3 +1,4 @@
+use super::super::award::child;
 use super::{Edit, Node, Plan, scalar};
 
 fn source<'a>(node: Node<'_, 'a>) -> &'a str {
@@ -34,6 +35,60 @@ fn blank(node: Node<'_, '_>) -> bool {
 }
 
 impl Plan<'_> {
+    // tgAddress in 3.2+ requires Street and City around PCode; tgBank
+    // in 3.2/3.3 requires the domestic pair even for an IBAN account.
+    // All four are normalized strings with no minimum length.
+    pub(super) fn complete_fields(
+        &mut self,
+        node: Node<'_, '_>,
+        version: &str,
+        kept: &mut Vec<&str>,
+    ) {
+        match (node.tag_name().name(), version, self.target.profile.version) {
+            ("Address", "3.1", "3.2" | "3.3" | "3.4") => {
+                let Some(code) = child(node, "PCode") else {
+                    return;
+                };
+                for (name, at) in [("Street", code.range().start), ("City", code.range().end)] {
+                    if !kept.contains(&name) {
+                        self.fragments
+                            .push((at..at, format!("<{}{name}/>", prefix(node))));
+                        kept.push(name);
+                    }
+                }
+            }
+            ("Bank", "3.4", "3.2" | "3.3")
+                if kept.contains(&"IBAN")
+                    && !kept.contains(&"BRNo")
+                    && !kept.contains(&"AcctNo") =>
+            {
+                if let Some(label) = child(node, "LblBank") {
+                    let at = label.range().end;
+                    let p = prefix(node);
+                    self.fragments
+                        .push((at..at, format!("<{p}BRNo/><{p}AcctNo/>")));
+                    kept.extend(["BRNo", "AcctNo"]);
+                }
+            }
+            // 3.1 tgSubDescr chooses QtySpec or QtyTBD. In 3.2+ the
+            // bidder must supply the free quantity (QtySpec = Yes).
+            ("SubDescr", "3.1", "3.2" | "3.3" | "3.4")
+                if kept.contains(&"QtyTBD") && !kept.contains(&"QtySpec") =>
+            {
+                if let Some(qty) =
+                    child(node, "QtyTBD").filter(|&n| scalar(n).as_deref() == Some("Yes"))
+                {
+                    let at = qty.range().start;
+                    let p = prefix(node);
+                    self.fragments
+                        .push((at..at, format!("<{p}QtySpec>Yes</{p}QtySpec>")));
+                    kept.push("QtySpec");
+                }
+            }
+            _ => {}
+        }
+    }
+
     // 3.1 tgDescription requires a text choice. AllTxt selects
     // tgCompleteText, whose DetailTxt accepts empty tgBoQText.
     pub(super) fn empty_description(&mut self, node: Node<'_, '_>) -> bool {

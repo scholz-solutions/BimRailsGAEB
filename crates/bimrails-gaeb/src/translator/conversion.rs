@@ -271,11 +271,23 @@ impl Plan<'_> {
         child: Node<'_, '_>,
         old: Shape,
         to: Shape,
+        version: &str,
     ) -> Option<Shape> {
         let name = child.tag_name().name();
         let target = to.child(name)?;
         if node.tag_name().name() == "GAEBInfo" && matches!(name, "Version" | "VersDate") {
             return Some(target);
+        }
+        // 3.1 §2.8.2.8 forbids a preset quantity in X83 for free
+        // quantities. The X83 tgItem choice enforces it from 3.2.
+        if name == "Qty"
+            && version == "3.1"
+            && self.target.profile.version != "3.1"
+            && self.target.profile.phase == "83"
+            && node.tag_name().name() == "Item"
+            && super::award::text(node, "QtyTBD").as_deref() == Some("Yes")
+        {
+            return None;
         }
         if name == "QtySpec"
             && node.tag_name().name() == "SubDescr"
@@ -321,7 +333,13 @@ impl Plan<'_> {
             }
             let mut retained = Vec::new();
             for child in node.children().filter(Node::is_element) {
-                if child.tag_name().namespace() != Some(namespace) {
+                let name = child.tag_name().name();
+                let old = from.child(name);
+                if child.tag_name().namespace() != Some(namespace)
+                    || (old.is_none()
+                        && to.child(name).is_none()
+                        && source.profile.version != self.target.profile.version)
+                {
                     self.open.push(self.doc.at(
                         child.range().start,
                         "gaeb.extension",
@@ -333,8 +351,7 @@ impl Plan<'_> {
                     ));
                     continue;
                 }
-                let name = child.tag_name().name();
-                let Some(old) = from.child(name) else {
+                let Some(old) = old else {
                     retained.push(name);
                     continue;
                 };
@@ -344,7 +361,7 @@ impl Plan<'_> {
                     && legacy::empty_modifier(child)
                 {
                     self.omit(path(child), child.range());
-                } else if let Some(new) = self.keep(node, child, old, to) {
+                } else if let Some(new) = self.keep(node, child, old, to, source.profile.version) {
                     pending.push((child, old, new));
                     retained.push(name);
                 } else if name == "Multiplicator"
@@ -370,6 +387,7 @@ impl Plan<'_> {
                     self.omit(path(child), child.range());
                 }
             }
+            self.complete_fields(node, source.profile.version, &mut retained);
             self.required(node, from, to, &retained);
         }
         Ok(())

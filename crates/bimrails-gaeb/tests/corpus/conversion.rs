@@ -2,10 +2,20 @@ use bimrails_gaeb::{Conversion, Document, Schema};
 use regex::bytes::Regex;
 use std::{collections::HashMap, error::Error, fs, path::Path};
 
+struct Patterns {
+    labels: Regex,
+    complements: regex::Regex,
+    addresses: regex::Regex,
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
-    let labels = Regex::new(r"<(LblUPComp[1-6])([/>])")?;
-    let complements =
-        regex::Regex::new(r"(?s)(<TextComplement\b[^>]*>\s*)(.*?)(\s*</TextComplement>)")?;
+    let patterns = Patterns {
+        labels: Regex::new(r"<(LblUPComp[1-6])([/>])")?,
+        complements: regex::Regex::new(
+            r"(?s)(<TextComplement\b[^>]*>\s*)(.*?)(\s*</TextComplement>)",
+        )?,
+        addresses: regex::Regex::new(r"(?s)(<(?:CTR|Product)>\s*)?<Address>.*?</Address>")?,
+    };
     let cases = fs::read_to_string(root.join("conversions.tsv"))?;
     assert_ne!(cases, "");
     let folder = root.join("conversion/audit");
@@ -56,25 +66,18 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             "{line}"
         );
         report(&forward, mode, line);
-        let upgrade = (version == "3.1" && phase != "84").then_some(&labels);
+        let upgrade = (version == "3.1" && phase != "84").then_some(&patterns.labels);
         let kept = retained(
             &raw,
             &fs::read(reference)?,
             &forward,
             line,
-            upgrade,
-            &complements,
+            version,
+            &patterns,
         );
         let back = output.convert_release(version, release)?;
         check_return(&raw, &back, mode, upgrade, line);
-        retained(
-            output.as_bytes(),
-            &kept,
-            &back,
-            line,
-            (target == "3.1" && phase != "84").then_some(&labels),
-            &complements,
-        );
+        retained(output.as_bytes(), &kept, &back, line, target, &patterns);
     }
     check_schemas(root)
 }
@@ -87,6 +90,13 @@ fn check_return(raw: &[u8], back: &Conversion, mode: &str, upgrade: Option<&Rege
         assert!(
             back.losses.is_empty() && back.document.as_bytes() == raw,
             "{line}"
+        );
+    } else if mode == "quantity" {
+        quantity_loss(
+            back,
+            "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/SubDescr/QtySpec",
+            b"<QtySpec>Yes</QtySpec>",
+            line,
         );
     } else if mode == "labels" {
         assert_eq!(back.losses.len(), 6, "{line}");
@@ -161,9 +171,17 @@ fn check_modifier(result: &Conversion, context: &str) {
     );
 }
 
+fn quantity_loss(result: &Conversion, path: &str, value: &[u8], line: &str) {
+    assert!(result.open.is_empty(), "{line}");
+    assert_eq!(result.losses.len(), 1, "{line}");
+    assert_eq!(result.losses[0].path, path, "{line}");
+    assert_eq!(result.losses[0].original, value, "{line}");
+}
+
 fn report(result: &Conversion, mode: &str, context: &str) {
     match mode {
-        "preserve" | "required" | "labels" | "complements" | "agreement" | "description" => {
+        "preserve" | "required" | "labels" | "complements" | "agreement" | "description"
+        | "bank" => {
             assert!(result.losses.is_empty(), "{context}");
             if mode == "required" {
                 assert!(
@@ -177,6 +195,12 @@ fn report(result: &Conversion, mode: &str, context: &str) {
                 assert!(result.open.is_empty(), "{context}");
             }
         }
+        "quantity" => quantity_loss(
+            result,
+            "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty",
+            b"<Qty>001.200</Qty>",
+            context,
+        ),
         "modifier" => check_modifier(result, context),
         "annotated" => assert!(
             result.losses.is_empty() && !result.open.is_empty(),
@@ -247,8 +271,8 @@ fn retained(
     projected: &[u8],
     result: &Conversion,
     context: &str,
-    upgrade: Option<&Regex>,
-    complements: &regex::Regex,
+    version: &str,
+    patterns: &Patterns,
 ) -> Vec<u8> {
     let mut source = Vec::with_capacity(raw.len());
     let mut expected = Vec::with_capacity(projected.len());
@@ -279,26 +303,60 @@ fn retained(
     }
     source.extend_from_slice(&raw[original..]);
     expected.extend_from_slice(&projected[target..]);
-    if let Some(labels) = upgrade {
-        let enrich = |data: &[u8]| {
-            let wrapped = String::from_utf8_lossy(data)
-                .replace("<MastAgrLbl>", "<MastAgrLbl><span>")
-                .replace("</MastAgrLbl>", "</span></MastAgrLbl>");
-            labels
-                .replace_all(wrapped.as_bytes(), &br#"<$1 Type="Unknown"$2"#[..])
-                .into_owned()
+    let structure = |data| patterns.structure(data, version, &result.document);
+    assert!(
+        result.document.as_bytes() == structure(expected),
+        "{context}"
+    );
+    structure(source)
+}
+
+impl Patterns {
+    fn structure(&self, data: Vec<u8>, version: &str, output: &Document) -> Vec<u8> {
+        let Some(profile) = output.profile() else {
+            return data;
         };
-        expected = enrich(&expected);
-        source = enrich(&source);
+        if version == "3.1" {
+            let text = String::from_utf8_lossy(&data);
+            let addressed = self
+                .addresses
+                .replace_all(&text, |m: &regex::Captures<'_>| {
+                    let mut address = m[0].to_owned();
+                    if profile.phase == "84" && m.get(1).is_none() {
+                        return address;
+                    }
+                    if !address.contains("<Street") {
+                        address = address.replace("<PCode>", "<Street/><PCode>");
+                    }
+                    if !address.contains("<City") {
+                        address = address.replace("</PCode>", "</PCode><City/>");
+                    }
+                    address
+                });
+            if profile.phase == "84" {
+                return addressed.into_owned().into_bytes();
+            }
+            let wrapped = addressed
+                .replace("<MastAgrLbl>", "<MastAgrLbl><span>")
+                .replace("</MastAgrLbl>", "</span></MastAgrLbl>")
+                .replace(
+                    "</Description><QtyTBD>",
+                    "</Description><QtySpec>Yes</QtySpec><QtyTBD>",
+                );
+            return self
+                .labels
+                .replace_all(wrapped.as_bytes(), &br#"<$1 Type="Unknown"$2"#[..])
+                .into_owned();
+        }
+        if version == "3.4" && matches!(profile.version, "3.2" | "3.3") {
+            return String::from_utf8_lossy(&data)
+                .replace("</LblBank><BIC>", "</LblBank><BRNo/><AcctNo/><BIC>")
+                .replace("</LblBank><IBAN>", "</LblBank><BRNo/><AcctNo/><IBAN>")
+                .into_bytes();
+        }
+        if profile.version == "3.1" && profile.phase != "84" {
+            return complete_text(&self.complements, &data);
+        }
+        data
     }
-    if result
-        .document
-        .profile()
-        .is_some_and(|p| p.version == "3.1" && p.phase != "84")
-    {
-        expected = complete_text(complements, &expected);
-        source = complete_text(complements, &source);
-    }
-    assert!(result.document.as_bytes() == expected, "{context}");
-    source
 }

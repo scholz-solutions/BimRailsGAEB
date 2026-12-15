@@ -254,6 +254,52 @@ def legacy(targets, stage):
             yield source, old, "93", new, stage(schema, sample, False), mode
 
 
+def fields(targets, stage):
+    # 3.1 §2.8.2.8, X83 tgItem and tgSubDescr. Only the item-level
+    # quantity is forbidden. The partial description keeps its quantity.
+    base, schema, path = targets["3.1", "83"]
+    contact = (
+        b"<OWN><Address><Name1>Office</Name1><PCode>12345</PCode>"
+        b"<City>Berlin</City></Address></OWN>"
+    )
+    fixed = b"<Qty>001.200</Qty>"
+    items = (
+        b'<BoQBody><Itemlist><Item ID="i1" RNoPart="1">'
+        b"<QtyTBD>Yes</QtyTBD>" + fixed + b"<QU>m</QU>"
+        b"<SumDescr>Yes</SumDescr><SubDescr><SubDNo>1</SubDNo>"
+        b"<Description><CompleteText><DetailTxt/></CompleteText></Description>"
+        b"<QtyTBD>Yes</QtyTBD><Qty>2.750</Qty></SubDescr></Item></Itemlist></BoQBody>"
+    )
+    raw = (
+        path.read_bytes()
+        .replace(b"</DP>", b"</DP>" + contact)
+        .replace(b"<BoQBody/>", items)
+    )
+    source = stage(schema, raw, True)
+    for version in ("3.2", "3.3", "3.4"):
+        new, schema, _ = targets[version, "83"]
+        data = rebase(raw, base, new)
+        complete = data.replace(b"<PCode>", b"<Street/><PCode>").replace(
+            b"</Description>", b"</Description><QtySpec>Yes</QtySpec>"
+        )
+        stage(schema, complete, False)
+        stage(schema, complete.replace(fixed, b""), True)
+        yield source, base, "83", new, stage(schema, data, False), "quantity"
+
+    base, schema, path = targets["3.4", "83"]
+    bank = b"<Bank><LblBank>B</LblBank><IBAN>DE89370400440532013000</IBAN></Bank>"
+    contact = contact.replace(b"<PCode>", b"<Street>A</Street><PCode>").replace(
+        b"</Address>", bank + b"</Address>"
+    )
+    raw = path.read_bytes().replace(b"</DP>", b"</DP>" + contact)
+    source = stage(schema, raw, True)
+    for version in ("3.2", "3.3"):
+        new, schema, _ = targets[version, "83"]
+        data = rebase(raw, base, new)
+        stage(schema, data.replace(b"<IBAN>", b"<BRNo/><AcctNo/><IBAN>"), True)
+        yield source, base, "83", new, stage(schema, data, False), "bank"
+
+
 def candidates(rows, targets, stage):
     versions = {v for v, _ in targets}
     for _, path, version, phase, _, kind, valid in rows:
@@ -283,6 +329,7 @@ def candidates(rows, targets, stage):
     yield from catalogues(targets, stage)
     yield from complements(targets, stage)
     yield from legacy(targets, stage)
+    yield from fields(targets, stage)
 
 
 def classify(result, valid_source):
@@ -413,7 +460,36 @@ def check_schemas(root):
             assert all(e.line and e.column and e.code for e in errors), path
 
 
-def retained(raw, projected, result, context, upgrade):
+def structural(data, version, output):
+    def address(match):
+        value = match.group()
+        if b"<Street" not in value:
+            value = value.replace(b"<PCode>", b"<Street/><PCode>")
+        if b"<City" not in value:
+            value = value.replace(b"</PCode>", b"</PCode><City/>")
+        return value
+
+    if version == "3.1":
+        # The X84 contractor and product addresses survive the 3.2 restrictions.
+        party = rb"<(?:CTR|Product)>\s*" if output.phase == "84" else b""
+        data = re.sub(
+            party + rb"<Address>.*?</Address>", address, data, flags=re.DOTALL
+        )
+        if output.phase != "84":
+            data = enrich(data).replace(
+                b"</Description><QtyTBD>",
+                b"</Description><QtySpec>Yes</QtySpec><QtyTBD>",
+            )
+    if version == "3.4" and output.version in {"3.2", "3.3"}:
+        data = re.sub(
+            rb"</LblBank>(?=<(?:BIC|IBAN)>)", b"</LblBank><BRNo/><AcctNo/>", data
+        )
+    if output.version == "3.1" and output.phase != "84":
+        data = complete_text(data)
+    return bytes(data)
+
+
+def retained(raw, projected, result, context, version):
     expected = bytearray(projected)
     source = bytearray(raw)
     end = len(raw)
@@ -434,19 +510,27 @@ def retained(raw, projected, result, context, upgrade):
         expected[i + shift : j + shift] = substitute
         source[i:j] = substitute
         end = i
-    if upgrade:
-        expected = enrich(expected)
-        source = enrich(source)
-    if result.document.version == "3.1" and result.document.phase != "84":
-        expected = complete_text(expected)
-        source = complete_text(source)
-    assert result.document.to_bytes() == expected, context
-    return bytes(source)
+    assert result.document.to_bytes() == structural(
+        expected, version, result.document
+    ), context
+    return structural(source, version, result.document)
 
 
 def check_report(result, mode, context):
-    if mode in {"preserve", "labels", "complements", "agreement", "description"}:
+    if mode in {
+        "preserve",
+        "labels",
+        "complements",
+        "agreement",
+        "description",
+        "bank",
+    }:
         assert not result.losses and not result.open, context
+    elif mode == "quantity":
+        assert not result.open, context
+        assert [(loss.path, loss.original) for loss in result.losses] == [
+            ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty", b"<Qty>001.200</Qty>")
+        ], context
     elif mode == "modifier":
         assert not result.open, context
         assert [(loss.path, loss.original) for loss in result.losses] == [
@@ -496,7 +580,7 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
     assert (output.version, output.phase) == (target, phase), context
     check_report(result, mode, context)
     upgrade = version == "3.1" and phase != "84"
-    kept = retained(raw, Path(reference).read_bytes(), result, context, upgrade)
+    kept = retained(raw, Path(reference).read_bytes(), result, context, version)
     back = output.convert_release(version, release)
     if upgrade:
         expected = [
@@ -511,12 +595,20 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
         assert actual == expected, context
     if mode in {"agreement", "annotated"}:
         assert back.document.to_bytes() == raw and not back.losses, context
+    elif mode == "quantity":
+        assert not back.open, context
+        assert [(loss.path, loss.original) for loss in back.losses] == [
+            (
+                "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/SubDescr/QtySpec",
+                b"<QtySpec>Yes</QtySpec>",
+            )
+        ], context
     elif mode == "labels":
         assert len(back.losses) == 6 and not back.open, context
         assert back.document.to_bytes() == raw, context
     elif mode not in {"project", "forbidden"}:
         assert not back.losses, context
-    retained(output.to_bytes(), kept, back, context, target == "3.1" and phase != "84")
+    retained(output.to_bytes(), kept, back, context, target)
 
 
 def check(root):
@@ -543,6 +635,8 @@ def check(root):
             "description",
             "modifier",
             "annotated",
+            "bank",
+            "quantity",
         )
     )
     check_schemas(root)
