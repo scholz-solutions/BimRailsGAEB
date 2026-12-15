@@ -518,6 +518,36 @@ MUTATIONS = [
         "item.into_owned()",
     ),
     ("moving", "translator/edits", "&raw[closing..]", '"</MastAgrItems>"'),
+    (
+        "reconcile",
+        "translator/reconcile",
+        "normalized_key(item).into_owned()",
+        "item.to_owned()",
+    ),
+    (
+        "reconcile",
+        "translator/reconcile",
+        'key(item, "BoQName")',
+        'text(item, "BoQName")',
+    ),
+    (
+        "reconcile",
+        "translator/reconcile",
+        "reported_total(node, extra, ns, &facts)",
+        "None",
+    ),
+    (
+        "reconcile",
+        "translator/reconcile",
+        "!accepts_total(item, base.as_ref())",
+        "false",
+    ),
+    (
+        "reconcile",
+        "translator/reconcile",
+        'updated.or_else(|| child(node, "IT"))',
+        'child(node, "IT")',
+    ),
 ]
 
 
