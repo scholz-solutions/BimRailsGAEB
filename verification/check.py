@@ -29,6 +29,7 @@ import calculations
 import components
 import confirmation
 import conversion
+import conversion_headers
 import costs
 import descriptions
 import difference_awards
@@ -95,6 +96,7 @@ OPERATIONS = {
         reconcile,
         difference_awards,
         differences,
+        conversion_headers,
         conversion,
         tender,
         time_bid,
@@ -432,6 +434,7 @@ def prepare(root):
     reconcile.references(root, rows, verdicts)
     differences.references(root, rows)
     print("XSD verdicts", Counter((row[-2], row[-1]) for row in rows), flush=True)
+    conversion_headers.run(root, rows, verdicts)
     conversion.run(root, rows, verdicts)
     return rows
 

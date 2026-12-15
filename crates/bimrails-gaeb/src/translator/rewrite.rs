@@ -1,6 +1,6 @@
 use super::{Diagnostic, Document, edits::append::at_end};
 use quick_xml::escape::escape;
-use quick_xml::{Reader, XmlVersion, events::Event};
+use quick_xml::{Reader, events::Event};
 use roxmltree::Node;
 use std::ops::Range;
 
@@ -86,56 +86,6 @@ pub(super) fn write(doc: &Document, mut edits: Vec<Edit<'_>>) -> Result<Document
     let result = Document::read(&output);
     result.identified()?;
     Ok(result)
-}
-
-// roxmltree exposes in-scope namespaces without source ranges. A second,
-// borrowed token stream locates the actual declarations, including redeclarations.
-pub(super) fn namespaces(
-    doc: &Document,
-    old: &str,
-    new: &'static str,
-    removed: &[super::conversion::Loss],
-    edits: &mut Vec<Edit<'_>>,
-) -> Result<(), Diagnostic> {
-    if old == new {
-        return Ok(());
-    }
-    let bytes = doc.xml_bytes();
-    let mut reader = Reader::from_reader(bytes);
-    loop {
-        let event = reader
-            .read_event()
-            .map_err(|e| doc.at(0, "xml.namespace", e.to_string()))?;
-        let tag = match event {
-            Event::Start(tag) | Event::Empty(tag) => tag,
-            Event::Eof => break,
-            _ => continue,
-        };
-        for attr in tag.attributes().with_checks(false) {
-            let attr = attr.map_err(|e| doc.at(0, "xml.namespace", e.to_string()))?;
-            if attr.key.as_namespace_binding().is_none() {
-                continue;
-            }
-            let uri = attr
-                .normalized_value(XmlVersion::Implicit1_0)
-                .map_err(|e| doc.at(0, "xml.namespace", e.to_string()))?;
-            if uri == old {
-                let range = bytes
-                    .subslice_range(attr.value.as_bytes())
-                    .ok_or_else(|| doc.at(0, "xml.namespace", "namespace outside source".into()))?;
-                let index = removed.partition_point(|loss| loss.offset <= range.start);
-                if index == 0
-                    || range.start >= removed[index - 1].offset + removed[index - 1].original.len()
-                {
-                    edits.push(Edit {
-                        range: range.into(),
-                        value: new,
-                    });
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 pub(super) fn scalar(

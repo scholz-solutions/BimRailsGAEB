@@ -84,9 +84,7 @@ impl Document {
             })
         };
         let date = member("VersDate")?;
-        let original = scalar(date);
-        let source = Edition::find(profile.version, profile.phase, original.as_deref())
-            .or_else(|| Edition::find(profile.version, profile.phase, None))
+        let source = identity::edition(profile, date)
             .ok_or_else(|| self.at(0, "gaeb.unsupported", "unknown source edition".into()))?;
         let mut plan = Plan {
             doc: self,
@@ -97,6 +95,8 @@ impl Document {
             open: vec![],
         };
         plan.project(root, source)?;
+        plan.identity(member("Version")?, profile.version, target.profile.version)?;
+        plan.identity(date, source.date, target.date)?;
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
         let mut edits = plan.edits;
@@ -104,15 +104,13 @@ impl Document {
             range: range.clone(),
             value,
         }));
-        rewrite::namespaces(
+        namespaces::translate(
             self,
             profile.namespace,
             target.profile.namespace,
             &plan.losses,
             &mut edits,
         )?;
-        rewrite::scalar(self, member("Version")?, target.profile.version, &mut edits)?;
-        rewrite::scalar(self, date, target.date, &mut edits)?;
         if self.encoded.is_some() {
             for loss in &mut plan.losses {
                 let end = self.original_offset(loss.offset + loss.original.len());
@@ -150,7 +148,9 @@ fn path(node: Node<'_, '_>) -> String {
     })
 }
 
+mod identity;
 mod legacy;
+mod namespaces;
 
 // X84 tgLotGrp forbids RefLotNo in 3.2–3.4 and requires it in 3.1.
 // A wage adjustment may reference the group. In that case retain the group

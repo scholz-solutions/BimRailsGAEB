@@ -35,6 +35,8 @@ mod components;
 mod confirmation;
 #[path = "corpus/conversion.rs"]
 mod conversion;
+#[path = "corpus/conversion_headers.rs"]
+mod conversion_headers;
 #[path = "corpus/difference_awards.rs"]
 mod difference_awards;
 #[path = "corpus/differences.rs"]
@@ -215,6 +217,7 @@ operations!(
     calculations,
     components,
     confirmation,
+    conversion_headers,
     conversion,
     difference_awards,
     differences,
