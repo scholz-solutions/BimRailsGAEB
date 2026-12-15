@@ -122,6 +122,24 @@ pub struct Document {
 impl Document {
     /// Read UTF-8 or BOM-marked UTF-16 XML in memory. DTDs are disabled, including internal subsets.
     /// No URI in an instance is ever dereferenced.
+    ///
+    /// # Encodings
+    ///
+    /// Only UTF-8 and UTF-16, the two encodings every XML 1.0 processor must
+    /// read (XML 1.0 §4.3.3), are decoded. A declaration naming US-ASCII or
+    /// ISO-8859-1 is accepted only for pure ASCII content, which reads the same
+    /// in UTF-8. Any other declared encoding, including ISO-8859-1 with
+    /// umlauts, and bytes that are not valid UTF-8 are reported as
+    /// `xml.encoding` in [`Self::diagnostics`].
+    /// Convert such files to UTF-8 before reading; the original bytes are kept
+    /// as given.
+    ///
+    /// # Limits
+    ///
+    /// Elements nested deeper than 256 levels are reported as `xml.depth`
+    /// and the document is treated as malformed. Decimal elements longer than
+    /// 1024 characters are reported as `xml.limit` and left out of
+    /// [`Self::decimals`] and the models. See [`crate::Decimal::parse`].
     #[must_use]
     pub fn read(bytes: &[u8]) -> Self {
         if let Some((encoded, text)) = utf16::Utf16::decode(bytes) {
