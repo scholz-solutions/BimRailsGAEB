@@ -104,6 +104,8 @@ def draw_input(oracle, source, data):
 
         @cache
         def pick(xs):
+            if isinstance(xs, st.SearchStrategy):
+                return data.draw(xs)
             return data.draw(st.sampled_from(xs)) if len(xs) > 1 else xs[0]
 
         tree = render(

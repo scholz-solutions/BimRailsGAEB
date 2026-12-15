@@ -1,4 +1,4 @@
-use super::{CustomerField, Node, field, scalar};
+use super::{Node, field, scalar};
 use crate::{
     Decimal, Diagnostic, Document,
     order::{
@@ -19,7 +19,7 @@ pub(super) fn header(info: Node<'_, '_>) -> Call {
 
 // GAEB tgOrderInfo and tgOrderItem. Numeric prices and quantities compare
 // by value, while article numbers retain their leading zeroes.
-pub(super) fn terms(node: Node<'_, '_>) -> Result<Terms, Diagnostic> {
+pub(super) fn terms(node: Node<'_, '_>, profile: crate::Profile) -> Result<Terms, Diagnostic> {
     let mut terms = Terms::new();
     for child in node
         .children()
@@ -30,9 +30,7 @@ pub(super) fn terms(node: Node<'_, '_>) -> Result<Terms, Diagnostic> {
             "ArtNoID" => Term::ArticleId,
             "SupplierArtNo" => Term::SupplierArticle,
             "SupplierArtNoID" => Term::SupplierArticleId,
-            tag if CustomerField::read(tag) == Some(CustomerField::ARTICLE) => {
-                Term::CustomerArticle
-            }
+            tag if tag == profile.version.translator().order.article => Term::CustomerArticle,
             "CatalogArtNo" => Term::CatalogArticle,
             "CatalogNo" => Term::Catalog,
             "QU" => Term::Unit,

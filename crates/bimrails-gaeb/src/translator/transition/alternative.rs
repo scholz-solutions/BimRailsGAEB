@@ -36,7 +36,7 @@ pub(super) fn reference(root: Node<'_, '_>, version: crate::Version) -> Referenc
         })
         .collect();
     Reference {
-        allowed: version.permits_difference(),
+        allowed: version.translator().difference_bids,
         names,
     }
 }
@@ -169,7 +169,9 @@ impl<'a> Writer<'a> {
         root: Node<'a, 'a>,
         data: &'a AlternativeData,
     ) -> Result<(), Diagnostic> {
-        if data.reference_name.is_some() && !self.target.profile.version.permits_difference() {
+        if data.reference_name.is_some()
+            && !self.target.profile.version.translator().difference_bids
+        {
             return Err(crate::translator::error(
                 root,
                 "phase.transition",

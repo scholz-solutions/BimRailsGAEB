@@ -254,7 +254,10 @@ impl Document {
         let source = self.identified()?;
         let quote = bid.identified()?;
         let target = contract.identified()?;
-        if source.phase != "83" || !matches!(quote.phase, "84" | "85") || target.phase != "86" {
+        if source.phase != "83"
+            || !matches!(quote.phase.as_str(), "84" | "85")
+            || target.phase != "86"
+        {
             return Err(contract.at(
                 0,
                 "gaeb.phase",
@@ -275,7 +278,7 @@ impl Document {
         let basis = self.contract_terms(bid)?;
         let findings = acceptance::check(
             basis.bill_model()?,
-            bid.bid_model(quote.phase)?,
+            bid.bid_model(quote.phase.as_str())?,
             &ordered(&basis)?,
             &ordered(bid)?,
             &ordered(contract)?,

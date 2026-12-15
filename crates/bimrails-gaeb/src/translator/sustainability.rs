@@ -29,7 +29,7 @@ fn fields(node: Node<'_, '_>, ns: &str, out: &mut Vec<(usize, Observation)>) {
 }
 
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
-    if profile.version != crate::Version::V34 || !PHASES.contains(&profile.phase) {
+    if !profile.version.translator().bill.indicators || !PHASES.contains(&profile.phase.as_str()) {
         return vec![];
     }
     let ns = profile.namespace;

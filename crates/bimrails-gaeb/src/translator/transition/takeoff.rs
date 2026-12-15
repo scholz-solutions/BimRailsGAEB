@@ -52,7 +52,7 @@ impl<'a> Writer<'a> {
         method: Option<&str>,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let group = required(root, profile.family)?;
+        let group = required(root, profile.family.as_str())?;
         let bill = required(group, "BoQ")?;
         let header = required(bill, "BoQInfo")?;
         self.changes

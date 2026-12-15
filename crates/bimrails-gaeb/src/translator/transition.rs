@@ -128,29 +128,30 @@ impl Document {
         data: &IssueData<'_>,
         reply: &OrderReply,
     ) -> Result<Derivation, Diagnostic> {
-        let (target, _) = transition::supplier(self.identified()?.phase).ok_or_else(|| {
-            self.at(
-                0,
-                "phase.transition",
-                "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
-            )
-        })?;
+        let (target, _) =
+            transition::supplier(self.identified()?.phase.as_str()).ok_or_else(|| {
+                self.at(
+                    0,
+                    "phase.transition",
+                    "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+                )
+            })?;
         self.project(self.route(target)?, data, Input::Order(reply))
     }
 
     fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
         let profile = self.identified()?;
-        transition::find(profile.phase, phase).ok_or_else(|| {
+        transition::find(profile.phase.as_str(), phase).ok_or_else(|| {
             self.at(
                 0,
                 "phase.transition",
-                transition::rejection(profile.phase, phase),
+                transition::rejection(profile.phase.as_str(), phase),
             )
         })
     }
 
     fn authorize(&self, route: &'static Transition) -> Result<&'static Transition, Diagnostic> {
-        let source = self.identified()?.phase;
+        let source = self.identified()?.phase.as_str();
         if !route.accepts(source) {
             return Err(self.at(0, "phase.transition", route.rejection(source)));
         }
@@ -185,7 +186,11 @@ impl Document {
             .and_then(|h| member(h, "VersDate"))
             .and_then(scalar)
             .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
-        let release = profile.version.target_date(profile.phase, phase, &release);
+        let release =
+            profile
+                .version
+                .translator()
+                .target_date(profile.phase.as_str(), phase, &release);
         profile
             .version
             .edition(phase, Some(release))

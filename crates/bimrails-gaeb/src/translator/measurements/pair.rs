@@ -53,7 +53,7 @@ fn unparsed_changes(
     source: Profile,
     reply: &Document,
 ) -> Result<Vec<[bool; 4]>, Diagnostic> {
-    let bill = required(required(root, source.family)?, "BoQ")?;
+    let bill = required(required(root, source.family.as_str())?, "BoQ")?;
     let header = required(bill, "BoQInfo")?;
     let xml = parse(reply)?;
     let target = required(required(xml.root_element(), "QtyDeterm")?, "BoQ")?;
@@ -79,7 +79,7 @@ pub(super) fn read(
     embedded_only: bool,
 ) -> Result<QtyDeterm, Diagnostic> {
     let ns = profile.namespace;
-    let group = required(root, profile.family)?;
+    let group = required(root, profile.family.as_str())?;
     let bill = required(group, "BoQ")?;
     let standalone = profile.phase == "31";
     let header = if standalone {
@@ -152,7 +152,7 @@ impl Document {
         let target = reply.identified()?;
         if source.version != target.version
             || target.phase != "31"
-            || transition::find(source.phase, target.phase).is_none()
+            || transition::find(source.phase.as_str(), target.phase.as_str()).is_none()
         {
             return Err(reply.at(
                 0,

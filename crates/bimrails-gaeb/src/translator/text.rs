@@ -70,7 +70,7 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Observations {
     let ns = profile.namespace;
     for desc in root
         .children()
-        .filter(|n| n.has_tag_name((ns, profile.family)))
+        .filter(|n| n.has_tag_name((ns, profile.family.as_str())))
         .flat_map(|family| family.children())
         .filter(|n| n.has_tag_name((ns, "BoQ")))
         .flat_map(|bill| bill.descendants())

@@ -100,7 +100,7 @@ fn terms(doc: &Document) -> Result<Contract, Diagnostic> {
                 && n.parent_element()
                     .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
         })
-        .map(|node| line(node, ns, profile.version != crate::Version::V31))
+        .map(|node| line(node, ns, profile.version.translator().bill.supplements))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Contract {
         offset: award.range().start,

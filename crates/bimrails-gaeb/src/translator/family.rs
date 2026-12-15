@@ -20,12 +20,13 @@ pub(super) enum Family {
 impl Family {
     pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Self, Diagnostic> {
         Ok(match profile.family {
-            "Award" => Self::Award(Box::new(award::project(root, profile)?)),
-            "Invoice" => Self::Invoice(invoice::project(root, profile)?),
-            "Order" => Self::Order(order::project(root, profile)?),
-            "QtyDeterm" => Self::QtyDeterm(measurements::project(root, profile)?),
-            "ElementalCosting" => Self::ElementalCosting(costs::project(root, profile)?),
-            _ => return Err(super::error(root, "gaeb.phase", "unknown document family")),
+            crate::Family::Award => Self::Award(Box::new(award::project(root, profile)?)),
+            crate::Family::Invoice => Self::Invoice(invoice::project(root, profile)?),
+            crate::Family::Order => Self::Order(order::project(root, profile)?),
+            crate::Family::QtyDeterm => Self::QtyDeterm(measurements::project(root, profile)?),
+            crate::Family::ElementalCosting => {
+                Self::ElementalCosting(costs::project(root, profile)?)
+            }
         })
     }
 

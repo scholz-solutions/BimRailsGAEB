@@ -152,11 +152,11 @@ fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
 pub(super) fn masks(root: Node<'_, '_>, profile: Profile) -> Vec<Mask> {
     let ns = profile.namespace;
     root.children()
-        .filter(|n| n.has_tag_name((ns, profile.family)))
+        .filter(|n| n.has_tag_name((ns, profile.family.as_str())))
         .flat_map(|family| family.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
         .filter_map(|bill| {
             // X31 tgBoQQD declares BoQBkdn directly on the bill.
-            let info = if profile.family == "QtyDeterm" {
+            let info = if profile.family == crate::Family::QtyDeterm {
                 bill
             } else {
                 child(bill, "BoQInfo")?

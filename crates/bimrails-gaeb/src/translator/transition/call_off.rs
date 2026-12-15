@@ -64,7 +64,7 @@ impl Document {
         let target = order.identified()?;
         if target.phase != crate::transition::CALL_OFF.target
             || source.version != target.version
-            || !crate::transition::CALL_OFF.accepts(source.phase)
+            || !crate::transition::CALL_OFF.accepts(source.phase.as_str())
         {
             return Err(order.at(
                 0,

@@ -575,7 +575,7 @@ impl Document {
     }
     #[getter]
     fn phase(&self) -> PyResult<&'static str> {
-        Ok(self.profile()?.phase)
+        Ok(self.profile()?.phase.as_str())
     }
     #[getter]
     fn namespace(&self) -> PyResult<&'static str> {
@@ -583,7 +583,7 @@ impl Document {
     }
     #[getter]
     fn family(&self) -> PyResult<&'static str> {
-        Ok(self.profile()?.family)
+        Ok(self.profile()?.family.as_str())
     }
     #[getter]
     fn diagnostics(&self) -> Vec<Diagnostic> {
@@ -1151,9 +1151,9 @@ mod _core {
             .iter()
             .map(|p| Profile {
                 version: p.version.as_str(),
-                phase: p.phase,
+                phase: p.phase.as_str(),
                 namespace: p.namespace,
-                family: p.family,
+                family: p.family.as_str(),
             })
             .collect()
     }

@@ -5,7 +5,7 @@
 use self::decimals::decimal_name;
 use crate::location::Coordinates;
 use crate::{
-    Decimal, Diagnostic, Profile, Version,
+    Decimal, Diagnostic, Profile,
     rules::{
         Issue, Observations, ObservedItem,
         digits::{self, Width},
@@ -349,20 +349,23 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
         .iter()
         .filter(|p| Some(p.namespace) == ns)
         .collect();
-    if root.tag_name().name() != "GAEB" || candidates.is_empty() {
+    let Some(first_profile) = candidates
+        .first()
+        .filter(|_| root.tag_name().name() == "GAEB")
+    else {
         return Err(vec![error(
             root,
             "gaeb.namespace",
             "unknown GAEB root or namespace",
         )]);
-    }
+    };
     let mut errors = Vec::new();
     let mut headers = root
         .children()
         .filter(|n| n.has_tag_name((ns.unwrap_or_default(), "GAEBInfo")));
     let first = headers.next();
     if let Some(header) = first {
-        if single(header, "Version", &mut errors).as_deref() != Some(candidates[0].version.as_str())
+        if single(header, "Version", &mut errors).as_deref() != Some(first_profile.version.as_str())
         {
             errors.push(error(
                 header,
@@ -376,21 +379,21 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     } else {
         errors.push(error(root, "gaeb.missing", "missing GAEBInfo"));
     }
-    // GAEB_DA_XML_89_3.2_2013-10.xsd, tgGAEB/Invoice has minOccurs="0".
     let mut selected = match candidates.as_slice() {
-        [p] if (p.version, p.phase) == (Version::V32, "89") => Some(**p),
+        [p] if p.version.translator().optional_phase == Some(p.phase.as_str()) => Some(**p),
         _ => None,
     };
     for family in root.children().filter(|n| {
         n.is_element()
             && n.tag_name().namespace() == ns
-            && profiles().iter().any(|p| p.family == n.tag_name().name())
+            && profiles()
+                .iter()
+                .any(|p| p.family.as_str() == n.tag_name().name())
     }) {
         let dp = phase_value(family, &mut errors);
-        let matched = candidates
-            .iter()
-            .copied()
-            .find(|p| p.family == family.tag_name().name() && Some(p.phase) == dp.as_deref());
+        let matched = candidates.iter().copied().find(|p| {
+            p.family.as_str() == family.tag_name().name() && Some(p.phase.as_str()) == dp.as_deref()
+        });
         match matched {
             Some(p) if selected.is_none() || selected == Some(*p) => selected = Some(*p),
             _ => errors.push(error(
@@ -415,7 +418,7 @@ fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projectio
         let fields = fields(root, profile, &mut widths);
         (fields, widths)
     };
-    let content = || profile.read(root);
+    let content = || profile.version.translator().read(root, profile);
     let ((fields, widths), mut model) = if root.range().len() < 256 * 1024 {
         (decimals(), content())
     } else {
@@ -474,7 +477,7 @@ fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>
         .filter_map(move |node| {
             let name = decimal_name(node.tag_name().name())?;
             if name == "Multiplicator"
-                && profile.version == crate::Version::V31
+                && profile.version.translator().order.untyped_factor
                 && !decimal_factor(node, profile.namespace)
             {
                 return None;

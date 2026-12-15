@@ -140,7 +140,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
             return None;
         }
     }
-    let mut model = profile.read(root);
+    let mut model = profile.version.translator().read(root, profile);
     // Diagnostics from roxmltree need the original line breaks.
     model.family.as_ref()?.as_ref().ok()?;
     model

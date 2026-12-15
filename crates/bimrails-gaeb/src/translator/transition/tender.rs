@@ -17,7 +17,7 @@ impl Document {
         &self,
         data: &IssueData<'_>,
     ) -> Result<(Derivation, Derivation), Diagnostic> {
-        let (request, response) = transition::tender(self.identified()?.phase)
+        let (request, response) = transition::tender(self.identified()?.phase.as_str())
             .ok_or_else(|| self.at(0, "gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86".into()))?;
         Ok((
             self.project(request, data, Input::None)?,

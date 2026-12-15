@@ -174,10 +174,10 @@ fn projected_position(
             unit_only: item.unit_only,
         }));
     }
-    if item.item.facts.content.lead.parts && matches!(profile.phase, "83" | "84" | "85") {
+    if item.item.facts.content.lead.parts && matches!(profile.phase.as_str(), "83" | "84" | "85") {
         item.subitems = subitems(node, profile, labels)?;
     }
-    if profile.version == crate::Version::V34 {
+    if profile.version.translator().bill.indicators {
         item.indicators = indicators(node, profile.namespace);
     }
     Ok(item)
@@ -238,7 +238,7 @@ fn passage(
         anchor,
         descriptions,
         // DA84 (2009-12) drops Remark. X84 schemas and GAEB 2008-001 also allow its answer.
-        optional: remark && profile.version == crate::Version::V31,
+        optional: remark && profile.version.translator().bill.bid.optional_remarks,
     }))
 }
 
@@ -351,7 +351,7 @@ fn request_positions(
 }
 
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
-    let phase = profile.phase;
+    let phase = profile.phase.as_str();
     let ns = profile.namespace;
     let project = child(root, "PrjInfo");
     let award = required(root, "Award")?;

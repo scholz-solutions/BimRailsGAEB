@@ -12,7 +12,7 @@ use crate::{
 use crate::rules::order::Observation;
 
 pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize, Observation)> {
-    if profile.family != "Order" {
+    if profile.family != crate::Family::Order {
         return vec![];
     }
     let ns = profile.namespace;
@@ -34,39 +34,14 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
         .collect()
 }
 
-// Order tgOrder, tgOrderItem and tgRefItems changed spellings in 3.2.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) struct CustomerField(&'static str, &'static str);
-
-impl CustomerField {
-    const INFO: Self = Self("CostumerInfo", "CustomerInfo");
-    const ARTICLE: Self = Self("CustumerArtNo", "CustomerArtNo");
-    const NUMBER: Self = Self("Costumer", "Customer");
-    const SUB_NUMBER: Self = Self("CostumerSubNo", "CustomerSubNo");
-
-    pub(super) fn read(name: &str) -> Option<Self> {
-        [Self::INFO, Self::ARTICLE, Self::NUMBER, Self::SUB_NUMBER]
-            .into_iter()
-            .find(|field| name == field.0 || name == field.1)
-    }
-
-    pub(super) fn tag(self, version: crate::Version) -> &'static str {
-        if version == crate::Version::V31 {
-            self.0
-        } else {
-            self.1
-        }
-    }
-}
-
 fn item_customers(
     item: Node<'_, '_>,
     profile: crate::Profile,
 ) -> Result<Vec<(Customer, usize)>, Diagnostic> {
     let ns = profile.namespace;
     let mut customers = vec![];
-    let number = CustomerField::NUMBER.tag(profile.version);
-    let sub = CustomerField::SUB_NUMBER.tag(profile.version);
+    let number = profile.version.translator().order.number;
+    let sub = profile.version.translator().order.sub_number;
     for n in item
         .children()
         .filter(|n| n.has_tag_name((ns, "RefItems")))
@@ -130,14 +105,14 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<OrderDocum
                 quantity,
                 character: text(item, "ItemChara"),
                 delivery: text(item, "DeliveryChara"),
-                terms: delivery::terms(item)?,
+                terms: delivery::terms(item, profile)?,
             });
         }
         orders.push(Order {
             offset: order.range().start,
             header: delivery::header(info),
             reference: field(info, "RepOrder"),
-            terms: delivery::terms(info)?,
+            terms: delivery::terms(info, profile)?,
             lines,
         });
     }
@@ -150,8 +125,8 @@ impl Document {
     /// # Errors
     /// Requires an identifiable request and the matching response phase.
     pub fn check_order(&self, reply: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let target = reply.identified()?.phase;
-        let source = self.identified()?.phase;
+        let target = reply.identified()?.phase.as_str();
+        let source = self.identified()?.phase.as_str();
         if source == target
             && crate::transition::find(source, target).is_some_and(|route| {
                 matches!(route.strategy, crate::transition::Strategy::Purchase)

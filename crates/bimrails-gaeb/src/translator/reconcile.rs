@@ -178,7 +178,7 @@ fn key(node: Node<'_, '_>, field: &str) -> Option<String> {
 }
 
 fn element_number(node: Node<'_, '_>, profile: Profile) -> Option<PositionNumber> {
-    if profile.phase.ends_with(".2") {
+    if profile.phase.as_str().ends_with(".2") {
         return key(node, "EleNo").as_deref().and_then(full_number);
     }
     let item = node.attribute("ElePart").filter(|s| !s.trim().is_empty())?;
@@ -246,8 +246,8 @@ fn input<'a>(
             .ok_or_else(|| doc.at(model.offset, "bill.missing", "expected a BoQ".into()));
     }
     let xml = super::parse(doc)?;
-    let family = required(xml.root_element(), profile.family)?;
-    if profile.family != "Award" {
+    let family = required(xml.root_element(), profile.family.as_str())?;
+    if profile.family != crate::Family::Award {
         return Err(error(
             family,
             "bill.family",
@@ -270,10 +270,10 @@ fn input<'a>(
 fn pair(first: &Document, second: &Document) -> Result<(Bill, Bill), Diagnostic> {
     let a = first.identified()?;
     let b = second.identified()?;
-    let left = (a.family == "ElementalCosting")
+    let left = (a.family == crate::Family::ElementalCosting)
         .then(|| first.elemental_costing())
         .transpose()?;
-    let right = (b.family == "ElementalCosting")
+    let right = (b.family == crate::Family::ElementalCosting)
         .then(|| second.elemental_costing())
         .transpose()?;
     let one = input(first, a, left, right)?;

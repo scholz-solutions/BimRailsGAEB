@@ -27,32 +27,19 @@ pub(super) struct Edition {
     pub profile: Profile,
     pub date: &'static str,
     pub root: Shape,
-    input: Shape,
+    // GAEB 3.1 §5.1 permits the general Award and the dedicated X84 root.
+    pub(super) input: Shape,
 }
 
 impl Edition {
-    pub(crate) fn legacy(self) -> bool {
-        self.profile.version == crate::Version::V31
-    }
-
-    // GAEB 3.1 §5.1. The general Award schema and the narrower X84
-    // schema declare DP 84 in the same namespace and release.
-    pub(crate) fn input_for(self, target: Self) -> Shape {
-        if self.profile.version == target.profile.version {
-            self.root
-        } else {
-            self.input
-        }
-    }
-
     fn from_row(line: &'static str) -> Option<Self> {
         let mut fields = line.split('\t');
         let (version, phase, date) = (fields.next()?, fields.next()?, fields.next()?);
         let profile = Profile {
             version: crate::Version::parse(version)?,
-            phase,
+            phase: crate::Phase(phase),
             namespace: fields.next()?,
-            family: fields.next()?,
+            family: crate::Family::parse(fields.next()?)?,
         };
         let root = Shape(fields.next()?.parse().ok()?);
         let input = match fields.next() {

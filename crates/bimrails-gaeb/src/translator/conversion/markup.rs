@@ -67,7 +67,7 @@ impl Plan<'_> {
     // Order tgISOCur, 3.2 Lib change log 2013-04-26: mixed text was
     // introduced alongside @ISO. Only the attribute identifies an ISO code.
     pub(super) fn order_currency(&mut self, node: Node<'_, '_>) {
-        if self.source.legacy() || !self.target.legacy() {
+        if self.dialect.order.currency != super::CurrencyFormat::IsoOnly {
             return;
         }
         let Some(value) = scalar(node) else {
@@ -99,18 +99,8 @@ impl Plan<'_> {
 
     // The 3.1 Order XSD spells these fields differently in tgOrder,
     // tgOrderItem and tgRefItems. Only replace the local names of the tags.
-    pub(super) fn order_alias(
-        &mut self,
-        node: Node<'_, '_>,
-        to: Shape,
-    ) -> Option<(&'static str, Shape)> {
-        if self.target.profile.family != "Order" {
-            return None;
-        }
+    pub(super) fn order_alias(&mut self, node: Node<'_, '_>, alias: &'static str) {
         let name = node.tag_name().name();
-        let field = super::super::order::CustomerField::read(name)?;
-        let alias = field.tag(self.target.profile.version);
-        let target = to.child(alias)?;
         let offset = node.range().start + prefix(node).len();
         let mut rename = |start| {
             self.edits.push(Edit {
@@ -124,21 +114,21 @@ impl Plan<'_> {
         {
             rename(offset + i + 2);
         }
-        Some((alias, target))
     }
 
     // 3.1 tgSubDescr chooses QtySpec or QtyTBD. From 3.2 the
     // bidder must supply the free quantity (QtySpec = Yes).
-    pub(super) fn free_quantity(&mut self, node: Node<'_, '_>, kept: &mut Vec<&str>) {
-        if self.source.legacy()
-            && !self.target.legacy()
-            && node.tag_name().name() == "SubDescr"
+    pub(super) fn free_quantity(
+        &mut self,
+        at: Option<usize>,
+        node: Node<'_, '_>,
+        kept: &mut Vec<&str>,
+    ) {
+        if let Some(at) = at
+            && self.dialect.bill.quantity == super::FreeQuantity::Separate
             && kept.contains(&"QtyTBD")
             && !kept.contains(&"QtySpec")
-            && let Some(qty) = child(node, "QtyTBD")
-            && scalar(qty).as_deref() == Some("Yes")
         {
-            let at = qty.range().start;
             let p = prefix(node);
             self.fragments
                 .push((at..at, format!("<{p}QtySpec>Yes</{p}QtySpec>")));
@@ -150,8 +140,7 @@ impl Plan<'_> {
     // tgCompleteText, whose DetailTxt accepts empty tgBoQText.
     pub(super) fn empty_description(&mut self, node: Node<'_, '_>) -> bool {
         let ns = node.tag_name().namespace().unwrap_or_default();
-        if !self.target.legacy()
-            || node.tag_name().name() != "Description"
+        if node.tag_name().name() != "Description"
             || !node
                 .children()
                 .all(|n| n.is_comment() || n.is_pi() || blank(n))

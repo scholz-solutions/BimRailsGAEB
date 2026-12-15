@@ -164,3 +164,11 @@ impl OrderDocument {
         issues
     }
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CustomerField {
+    Info,
+    Article,
+    Number,
+    SubNumber,
+}

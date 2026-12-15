@@ -20,11 +20,7 @@ impl<'a> Writer<'a> {
         award: &Award,
         data: &BidData,
     ) -> Result<(), Diagnostic> {
-        let (digits, scale) = if self.target.profile.version == crate::Version::V31 {
-            (5, 2)
-        } else {
-            (9, 6)
-        };
+        let (digits, scale) = self.target.profile.version.translator().discount;
         if let Some((id, _)) = data.discounts.iter().find(|(_, d)| !d.fits(digits, scale))
             && let Some(row) = award
                 .positions

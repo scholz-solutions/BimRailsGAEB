@@ -487,7 +487,7 @@ impl<'a> Writer<'a> {
         data: &AwardData,
     ) -> Result<(), Diagnostic> {
         let mut request = self.source.bill_model()?.clone();
-        let bid = selected.bid_model(selected.identified()?.phase)?;
+        let bid = selected.bid_model(selected.identified()?.phase.as_str())?;
         self.contract_passages(root, reply, &request.passages, &bid.passages);
         let mut choices = Choices::default();
         let groups = |source: Element<'a>| nodes(source, "BoQInfo").chain(nodes(source, "BoQCtgy"));

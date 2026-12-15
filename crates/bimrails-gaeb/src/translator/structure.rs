@@ -257,7 +257,7 @@ fn labels(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
 fn declares_type(profile: Profile) -> bool {
     profile
         .version
-        .edition(profile.phase, None)
+        .edition(profile.phase.as_str(), None)
         .and_then(|e| e.root.at("Award/AwardInfo/SpecialType"))
         .is_some()
 }
@@ -299,10 +299,10 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
     }
     let bills = root
         .children()
-        .filter(|n| n.has_tag_name((ns, profile.family)))
+        .filter(|n| n.has_tag_name((ns, profile.family.as_str())))
         .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))));
     for bill in bills {
-        if profile.family != "Award" {
+        if profile.family != crate::Family::Award {
             let links = bill
                 .descendants()
                 .filter(|n| n.has_tag_name((ns, "RefBaseItem")))
@@ -315,16 +315,16 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         }
         let start = out.len();
         // The general 3.1 Award schema permits markup types even in X84.
-        if profile.phase == "84" && profile.version == crate::Version::V31 {
+        if profile.phase == "84" && profile.version.translator().bill.bid.general_markup {
             out.extend(
                 bill.descendants()
                     .filter(|n| n.has_tag_name((ns, "MarkupItem")))
                     .map(surcharge),
             );
-        } else if PHASES.contains(&profile.phase) {
+        } else if PHASES.contains(&profile.phase.as_str()) {
             out.extend(bill_observations(bill, ns));
         }
-        if crate::rules::ORDINARY_BILLS.contains(&profile.phase) {
+        if crate::rules::ORDINARY_BILLS.contains(&profile.phase.as_str()) {
             super::award::totals::observe(bill, ns, &mut out);
             if out[start..]
                 .iter()

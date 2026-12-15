@@ -50,3 +50,7 @@ impl Coordinates {
         )
     }
 }
+
+/// Opaque location in one translated document.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Span(pub(crate) usize);

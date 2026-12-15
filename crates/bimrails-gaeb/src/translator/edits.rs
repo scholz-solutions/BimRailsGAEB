@@ -301,7 +301,7 @@ impl Document {
                 "X84 must retain the X83 bill structure (GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19)".into(),
             ));
         }
-        if profile.family != "Award" {
+        if profile.family != crate::Family::Award {
             return Err(self.at(
                 0,
                 "edit.phase",

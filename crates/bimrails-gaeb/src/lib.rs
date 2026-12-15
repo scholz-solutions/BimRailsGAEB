@@ -29,6 +29,7 @@ mod decimal;
 mod difference;
 mod invoice;
 mod location;
+pub use location::Span;
 mod measurement;
 pub use measurement::{Measurement, QtyDeterm, Takeoff};
 mod order;
@@ -113,19 +114,8 @@ impl Version {
     pub(crate) const ALL: [Self; 4] = [Self::V31, Self::V32, Self::V33, Self::V34];
 }
 
-/// An identity from the GAEB entry schemas (targetNamespace, tgGAEB and DP).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Profile {
-    /// DA XML version, such as "3.3".
-    pub version: Version,
-    /// Exchange phase without the X prefix, e.g. "86ZR".
-    pub phase: &'static str,
-    /// Exact namespace URI, including legacy shared namespaces.
-    pub namespace: &'static str,
-    /// Direct child of GAEB containing the phase.
-    pub family: &'static str,
-}
+mod profile;
+pub use profile::{Family, Phase, Profile};
 
 /// Returns the distinct phase identities supported by the translators.
 #[must_use]

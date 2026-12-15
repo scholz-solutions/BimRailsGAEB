@@ -23,13 +23,16 @@ impl Plan<'_> {
     ) -> Result<(), Diagnostic> {
         let value = scalar(node).unwrap_or_default();
         if value.trim_ascii() != old || old.len() != new.len() {
-            if value != new {
-                self.losses.push(Loss {
-                    path: path(node),
-                    reason: "header value does not identify a reversible GAEB edition".into(),
-                    offset: node.range().start,
-                    original: self.doc.xml_bytes()[node.range()].to_vec(),
-                });
+            // The unrestricted 2007-06 VersDate can equal the target month.
+            // On return the target month would be read as a release identifier.
+            self.losses.push(Loss {
+                path: path(node),
+                reason: "header value does not identify a reversible GAEB edition".into(),
+                offset: node.range().start,
+                original: self.doc.xml_bytes()[node.range()].to_vec(),
+            });
+            if value == new {
+                return Ok(());
             }
             return rewrite::scalar(self.doc, node, new, &mut self.edits);
         }
@@ -56,7 +59,7 @@ impl Plan<'_> {
                     let digit = *rest.as_bytes().first().ok_or_else(error)?;
                     self.fragments
                         .push((span.range, reference(raw, digit).ok_or_else(error)?));
-                    rest = &rest[1..];
+                    rest = rest.get(1..).ok_or_else(error)?;
                 }
             } else {
                 let width = raw.trim_ascii().len();

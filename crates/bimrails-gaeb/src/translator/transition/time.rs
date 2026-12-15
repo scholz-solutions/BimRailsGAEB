@@ -118,7 +118,7 @@ impl Document {
     pub fn check_time_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let source = self.identified()?;
         let target = bid.identified()?;
-        if !crate::transition::TIME_BID.accepts(source.phase)
+        if !crate::transition::TIME_BID.accepts(source.phase.as_str())
             || target.phase != crate::transition::TIME_BID.target
             || source.version != target.version
         {

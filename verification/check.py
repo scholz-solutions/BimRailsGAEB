@@ -16,6 +16,7 @@ import reach
 import xmlschema
 from foreign import edition, select
 from generate import Builder, plans
+from hypothesis import find, settings
 from hypothesis import strategies as st
 from lxml import etree as ET
 
@@ -162,13 +163,21 @@ def editing(oracle, xsd, doc, data):
     )
 
 
+@lru_cache(maxsize=32)
+def first(options):
+    if isinstance(options, st.SearchStrategy):
+        config = settings(database=None, derandomize=True)
+        return find(options, lambda _: True, settings=config)
+    return options[0]
+
+
 def coverage(oracle, row, model, root, samples=None):
     entry = model.elements[root]
     if samples is None:
         samples = list(plans(model, entry))
     documents = []
     for sample in samples:
-        raw = ET.tostring(render(row, entry, sample, lambda xs: xs[0]))
+        raw = ET.tostring(render(row, entry, sample, first))
         expected = (row[1], row[2], row[4]) if root == "GAEB" else None
         assert check(oracle, row[0], raw, expected)[1], row
         documents.append(raw)

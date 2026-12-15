@@ -36,7 +36,7 @@ fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {
 fn bills<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Node<'a, 'a>> {
     let ns = profile.namespace;
     root.children()
-        .filter(move |n| n.has_tag_name((ns, profile.family)))
+        .filter(move |n| n.has_tag_name((ns, profile.family.as_str())))
         .flat_map(|family| family.children())
         .filter(move |n| n.has_tag_name((ns, "BoQ")))
 }
@@ -50,7 +50,7 @@ fn definitions<'a>(bill: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item =
 
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
     let mut observations = Vec::new();
-    if !PHASES.contains(&profile.phase) {
+    if !PHASES.contains(&profile.phase.as_str()) {
         return observations;
     }
     let ns = profile.namespace;
@@ -78,10 +78,10 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
 
 fn calculation_bill<'a>(root: Node<'a, 'a>, profile: Profile) -> Result<Bill<'a>, Diagnostic> {
     let ns = profile.namespace;
-    let family = required(root, profile.family)?;
+    let family = required(root, profile.family.as_str())?;
     let info = match profile.family {
-        "Award" => "AwardInfo",
-        "ElementalCosting" => "ECInfo",
+        crate::Family::Award => "AwardInfo",
+        crate::Family::ElementalCosting => "ECInfo",
         _ => return Err(error(family, "gaeb.phase", "expected a bill of quantities")),
     };
     let currency = child(family, info)
@@ -292,10 +292,10 @@ impl Document {
     /// unresolved units or malformed numeric operands.
     pub fn cost_approaches(&self) -> Result<Vec<CostApproach>, Diagnostic> {
         let profile = self.identified()?;
-        if !PHASES.contains(&profile.phase) {
+        if !PHASES.contains(&profile.phase.as_str()) {
             return Err(self.at(0, "gaeb.phase", "expected X50, X51, X52 or X80".into()));
         }
-        if profile.family == "ElementalCosting" {
+        if profile.family == crate::Family::ElementalCosting {
             let projection = self.elemental_costing()?;
             if let Some(issue) = projection.approach_errors.first() {
                 return Err(issue.clone());

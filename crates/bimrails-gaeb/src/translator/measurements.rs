@@ -26,7 +26,7 @@ fn edition(method: Node<'_, '_>) -> Option<Edition> {
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
     let mut facts = vec![];
     let ns = profile.namespace;
-    let Some(group) = child(root, profile.family) else {
+    let Some(group) = child(root, profile.family.as_str()) else {
         return facts;
     };
     let Some(boq) = child(group, "BoQ") else {
@@ -93,8 +93,8 @@ fn attachments(
     };
     let supported = profile
         .version
-        .edition(profile.phase, Some(&date))
-        .and_then(|e| e.root.child(profile.family))
+        .edition(profile.phase.as_str(), Some(&date))
+        .and_then(|e| e.root.child(profile.family.as_str()))
         .and_then(|s| s.child("BoQ"))
         .and_then(|s| s.child("CtlgAttachment"));
     if supported.is_none() {
@@ -196,8 +196,8 @@ impl Document {
         let profile = self.identified()?;
         let embedded;
         let model = match profile.family {
-            "QtyDeterm" if profile.phase == "31" => self.qty_determ()?,
-            "Award" | "Invoice" => {
+            crate::Family::QtyDeterm if profile.phase == "31" => self.qty_determ()?,
+            crate::Family::Award | crate::Family::Invoice => {
                 let xml = parse(self)?;
                 embedded = pair::read(xml.root_element(), profile, true)?;
                 &embedded

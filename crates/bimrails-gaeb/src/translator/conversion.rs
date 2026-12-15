@@ -1,18 +1,17 @@
 use super::{
-    Diagnostic, Document, Version,
+    Diagnostic, Document,
     fields::required,
     parse,
     rewrite::{self, Edit},
     scalar,
     shapes::{Edition, Shape},
+    version::{CurrencyFormat, FreeQuantity, Translator},
 };
+use crate::{Span, Version};
 use roxmltree::Node;
-use std::{
-    collections::{HashMap, HashSet},
-    ops::Range,
-};
+use std::ops::Range;
 
-/// Source bytes omitted by the target translator.
+/// Source bytes omitted or no longer distinguishable in the target edition.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct Loss {
@@ -32,7 +31,7 @@ pub struct Loss {
 pub struct Conversion {
     /// Document in the requested edition.
     pub document: Document,
-    /// Omitted fragments in source order.
+    /// Irreversible changes in source order.
     pub losses: Vec<Loss>,
     /// Missing target fields or preserved incompatible content, located in the source.
     pub open: Vec<Diagnostic>,
@@ -71,57 +70,42 @@ impl Document {
                 "gaeb.unsupported",
                 format!(
                     "X{} is unavailable in GAEB {version} ({})",
-                    profile.phase,
+                    profile.phase.as_str(),
                     release.unwrap_or("latest")
                 ),
             )
         };
-        let writer = Version::parse(version).ok_or_else(unavailable)?;
-        writer.write(self, release, unavailable)
+        let target = Version::parse(version)
+            .and_then(|v| v.edition(profile.phase.as_str(), release))
+            .ok_or_else(unavailable)?;
+        let xml = parse(self)?;
+        let exchange = profile
+            .version
+            .translator()
+            .exchange(self, xml.root_element())?;
+        target.profile.version.translator().write(&exchange, target)
     }
 }
 
-impl Version {
-    fn write(
-        self,
-        doc: &Document,
-        release: Option<&str>,
-        unavailable: impl Fn() -> Diagnostic,
-    ) -> Result<Conversion, Diagnostic> {
-        let source = doc
-            .content
-            .edition
-            .ok_or_else(|| doc.at(0, "gaeb.unsupported", "unknown source edition".into()))?;
-        let profile = source.profile;
-        let target = self
-            .edition(profile.phase, release)
-            .ok_or_else(unavailable)?;
-        let xml = parse(doc)?;
-        let root = xml.root_element();
-        let info = required(root, "GAEBInfo")?;
-        let date = required(info, "VersDate")?;
+impl Translator {
+    fn write(&self, exchange: &Exchange<'_>, target: Edition) -> Result<Conversion, Diagnostic> {
+        let doc = exchange.document;
         let mut plan = Plan {
             doc,
-            source,
+            dialect: self,
             target,
-            quantities: doc
-                .content
-                .items()
-                .filter(|item| item.facts.free_quantity || item.facts.has_whole_split())
-                .map(|item| (item.offset, &item.facts))
-                .collect(),
             edits: vec![],
             fragments: vec![],
             losses: vec![],
             open: vec![],
         };
-        plan.project(root)?;
+        plan.project(exchange)?;
         plan.identity(
-            required(info, "Version")?,
-            profile.version.as_str(),
+            exchange.version.0,
+            exchange.version.1,
             target.profile.version.as_str(),
         )?;
-        plan.identity(date, source.date, target.date)?;
+        plan.identity(exchange.date.0, exchange.date.1, target.date)?;
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
         let mut edits = plan.edits;
@@ -131,7 +115,7 @@ impl Version {
         }));
         namespaces::translate(
             doc,
-            profile.namespace,
+            exchange.namespace,
             target.profile.namespace,
             &plan.losses,
             &mut edits,
@@ -153,9 +137,8 @@ impl Version {
 
 struct Plan<'a> {
     doc: &'a Document,
-    source: Edition,
+    dialect: &'a Translator,
     target: Edition,
-    quantities: HashMap<usize, &'a crate::rules::ItemFacts>,
     edits: Vec<Edit<'static>>,
     fragments: Vec<(Range<usize>, String)>,
     losses: Vec<Loss>,
@@ -176,20 +159,12 @@ fn path(node: Node<'_, '_>) -> String {
 }
 
 mod identity;
-mod legacy;
+mod markup;
+mod transfer;
+use transfer::{Exchange, Meaning, Record};
 mod namespaces;
 
 impl Plan<'_> {
-    fn omitted_groups(&self) -> HashSet<usize> {
-        self.doc
-            .content
-            .lots
-            .iter()
-            .filter(|g| !self.source.legacy() && self.target.legacy() && g.can_omit())
-            .map(|g| g.offset)
-            .collect()
-    }
-
     fn omit(&mut self, path: String, range: Range<usize>) {
         self.edits.push(Edit {
             range: range.clone(),
@@ -209,23 +184,6 @@ impl Plan<'_> {
             offset: range.start,
             original: self.doc.xml_bytes()[range].to_vec(),
         });
-    }
-
-    fn specialize(&mut self, node: Node<'_, '_>, from: Shape, to: Shape) -> (Shape, Shape) {
-        let Some(name) = super::shapes::refinement(node) else {
-            return (from, to);
-        };
-        let key = format!("^{name}");
-        let Some(old) = from.child(&key) else {
-            return (from, to);
-        };
-        if let Some(new) = to.child(&key) {
-            return (old, new);
-        }
-        if let Some(attr) = node.attribute_node((super::shapes::XSI, "type")) {
-            self.remove_attribute(node, "@xsi:type", attr.range());
-        }
-        (old, to)
     }
 
     fn remove_attribute(&mut self, node: Node<'_, '_>, name: &str, mut range: Range<usize>) {
@@ -328,30 +286,37 @@ impl Plan<'_> {
         }
     }
 
-    fn keep<'a>(
+    fn keep(
         &mut self,
         node: Node<'_, '_>,
-        child: Node<'a, '_>,
+        field: &Record<'_>,
         old: Shape,
         to: Shape,
-    ) -> Option<(&'a str, Shape)> {
-        let name = child.tag_name().name();
-        let Some(target) = to.child(name) else {
-            return self.order_alias(child, to);
+    ) -> Option<Shape> {
+        let child = field.spelling;
+        let name = field.name;
+        let target = if let Meaning::Customer(key) = field.meaning {
+            let alias = self.dialect.order.tag(key);
+            let shape = to.child(alias)?;
+            if alias != name {
+                self.order_alias(child, alias);
+            }
+            return Some(shape);
+        } else {
+            to.child(name)?
         };
         if name == "Description"
             && self.target.profile.phase == "84"
             && !to.requires(name)
-            && legacy::outline_only(child, old, target)
+            && markup::outline_only(child, old, target)
         {
             return None;
         }
-        let item = || self.quantities.get(&node.range().start);
         if name == "QtySplit"
             && target.requires("CtlgAssign")
             && !old.requires("CtlgAssign")
-            && item().is_some_and(|item| item.has_whole_split())
-            && legacy::plain_split(child)
+            && field.meaning == Meaning::WholeSplit
+            && markup::plain_split(child)
         {
             return None;
         }
@@ -368,27 +333,22 @@ impl Plan<'_> {
             return None;
         }
         if node.tag_name().name() == "GAEBInfo" && matches!(name, "Version" | "VersDate") {
-            return Some((name, target));
+            return Some(target);
         }
         // 3.1 §2.8.2.8 forbids a preset quantity in X83 for free
         // quantities. The X83 tgItem choice enforces it from 3.2.
-        if name == "Qty"
-            && self.source.legacy()
-            && !self.target.legacy()
-            && self.target.profile.phase == "83"
-            && node.tag_name().name() == "Item"
-            && item().is_some_and(|item| item.free_quantity)
-        {
-            return None;
+        match field.meaning {
+            Meaning::PresetFreeQuantity if self.dialect.bill.quantity == FreeQuantity::Separate => {
+                return None;
+            }
+            Meaning::SubSpecification if self.dialect.bill.quantity == FreeQuantity::Choice => {
+                return None;
+            }
+            Meaning::EmptyModifier if !self.dialect.order.untyped_factor => return None,
+            Meaning::UnusedGroup if !self.dialect.bill.bid.empty_groups => return None,
+            _ => {}
         }
-        if name == "QtySpec"
-            && node.tag_name().name() == "SubDescr"
-            && self.target.legacy()
-            && super::fields::child(node, "QtyTBD").is_some()
-        {
-            return None;
-        }
-        (!target.incompatible(old, || scalar(child))).then_some((name, target))
+        (!target.incompatible(old, || field.value.clone())).then_some(target)
     }
 
     // tgCtlgType: 3.3/3.4 accept user-defined types; 3.1/3.2 only
@@ -410,36 +370,50 @@ impl Plan<'_> {
         Ok(())
     }
 
-    fn project(&mut self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
-        let source = self.source;
-        let namespace = source.profile.namespace;
-        let groups = self.omitted_groups();
-        let mut pending = vec![(root, source.input_for(self.target), self.target.root)];
-        while let Some((node, from, to)) = pending.pop() {
-            let (from, to) = self.specialize(node, from, to);
+    fn specialize(&mut self, record: &Record<'_>, mut to: Shape) -> Shape {
+        if let Some((key, range)) = &record.refinement {
+            if let Some(new) = to.child(key) {
+                to = new;
+            } else {
+                self.remove_attribute(record.spelling, "@xsi:type", range.clone());
+            }
+        }
+        to
+    }
+
+    fn project(&mut self, exchange: &Exchange<'_>) -> Result<(), Diagnostic> {
+        let mut pending = vec![(exchange.root()?, self.target.root)];
+        while let Some((record, to)) = pending.pop() {
+            let node = record.spelling;
+            let Some(from) = record.shape else { continue };
+            let to = self.specialize(record, to);
             self.attributes(node, from, to);
             if let Some(limit) = to.max_length()
-                && scalar(node).is_some_and(|s| s.chars().count() > limit)
+                && record
+                    .value
+                    .as_ref()
+                    .is_some_and(|s| s.chars().count() > limit)
             {
                 self.length(node.range().start, &path(node), limit);
             }
-            if node.tag_name().name() == "Cur" && to.child("^tgISOCur").is_some() {
+            if record.meaning == Meaning::LabelledCurrency && to.child("^tgISOCur").is_some() {
                 self.order_currency(node);
             }
-            if node.tag_name().name() == "MastAgrLbl"
+            if record.name == "MastAgrLbl"
                 && from.child("span").is_some() != to.child("span").is_some()
             {
                 self.agreement_label(node, to);
                 continue;
             }
             let mut retained = Vec::new();
-            for child in node.children().filter(Node::is_element) {
-                let name = child.tag_name().name();
-                let old = from.child(name);
-                if child.tag_name().namespace() != Some(namespace)
+            for field in exchange.children(record) {
+                let child = field.spelling;
+                let name = field.name;
+                let old = field.declared;
+                if field.meaning == Meaning::Extension
                     || (old.is_none()
                         && to.child(name).is_none()
-                        && source.profile.version != self.target.profile.version)
+                        && exchange.namespace != self.target.profile.namespace)
                 {
                     self.open.push(self.doc.at(
                         child.range().start,
@@ -456,16 +430,9 @@ impl Plan<'_> {
                     retained.push(name);
                     continue;
                 };
-                if (name == "LotGrp" && groups.contains(&child.range().start))
-                    || (name == "PriceModification"
-                        && source.legacy()
-                        && !self.target.legacy()
-                        && legacy::empty_modifier(child))
-                {
-                    self.omit(path(child), child.range());
-                } else if let Some((name, new)) = self.keep(node, child, old, to) {
-                    pending.push((child, old, new));
-                    retained.push(name);
+                if let Some(new) = self.keep(node, field, old, to) {
+                    pending.push((field, new));
+                    retained.push(field.output_name(self.dialect));
                 } else if name == "Multiplicator"
                     && node.tag_name().name() == "PriceModification"
                     && to.child(name).is_some()
@@ -480,7 +447,7 @@ impl Plan<'_> {
                 } else if name == "CtlgType"
                     && node.tag_name().name() == "Ctlg"
                     && to.child(name).is_some()
-                    && scalar(child).is_some_and(|s| !s.trim().is_empty())
+                    && field.value.as_ref().is_some_and(|s| !s.trim().is_empty())
                 {
                     self.catalogue_type(child)?;
                     retained.push(name);
@@ -488,7 +455,7 @@ impl Plan<'_> {
                     self.omit(path(child), child.range());
                 }
             }
-            self.free_quantity(node, &mut retained);
+            self.free_quantity(record.free_quantity, node, &mut retained);
             self.required(node, from, to, &retained);
         }
         Ok(())

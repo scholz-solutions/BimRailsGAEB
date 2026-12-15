@@ -8,7 +8,6 @@ from string import printable
 import branches
 import reach
 import xmlschema
-from hypothesis import find, settings
 from hypothesis import strategies as st
 from lxml import etree as ET
 
@@ -34,10 +33,9 @@ def values(t, name):
         candidates = tuple(s for s in ["", *more] if t.is_valid(s))
     if not candidates:
         generator = st.from_regex(
-            t.patterns.patterns[0], fullmatch=True, alphabet=printable
+            t.patterns.patterns[0], fullmatch=True, alphabet=printable.rstrip("\v\f")
         )
-        config = settings(database=None, derandomize=True)
-        return (find(generator, t.is_valid, settings=config),)
+        return generator.filter(t.is_valid)
     return candidates
 
 
