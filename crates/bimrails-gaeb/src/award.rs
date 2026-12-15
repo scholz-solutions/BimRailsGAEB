@@ -15,24 +15,19 @@ pub(crate) mod sustainability;
 pub(crate) mod time;
 pub(crate) mod totals;
 use crate::{
-    Decimal,
-    rules::{ItemFacts, MISSING_OFFER, NOT_OFFERED, ObservedItem},
+    Decimal, PositionNumber,
+    bill::{Markup, MarkupReference},
+    pricing::Basis,
+    rules::{ItemFacts, MISSING_OFFER, NOT_OFFERED, ObservedItem, RuleContext},
 };
 use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
 pub(crate) use subitems::SubItem;
 
-/// A bill position, distinguished by all category parts and its optional index.
-/// The parts retain their original spelling, including leading zeroes.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-#[non_exhaustive]
-pub struct PositionNumber {
-    /// Category numbers, outermost first.
-    pub categories: Vec<String>,
-    /// Item number within the category.
-    pub item: String,
-    /// Optional final character of the OZ.
-    pub index: Option<String>,
+#[derive(Debug)]
+pub(crate) enum AwardDocument {
+    Bill(Box<Award>),
+    Contract(crate::invoice::Statement),
 }
 
 #[derive(Debug)]
@@ -46,7 +41,7 @@ pub(crate) struct Award {
     pub key_offset: usize,
     pub label: Option<String>,
     pub bill: String,
-    pub breakdown: Vec<Vec<(String, String)>>,
+    pub breakdown: Option<Vec<crate::bill::Level>>,
     pub categories: Vec<Vec<String>>,
     pub comment_permission: Option<usize>,
     pub positions: Vec<Position>,
@@ -70,7 +65,7 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    pub fn from_positions(positions: &[Position], profile: crate::Profile) -> Self {
+    pub fn from_positions(positions: &[Position], profile: RuleContext) -> Self {
         let request = profile.phase == "83";
         let mut layout = Self::default();
         for (i, p) in positions.iter().enumerate() {
@@ -130,19 +125,11 @@ impl Layout {
 }
 
 #[derive(Debug)]
-pub(crate) enum Markup {
-    All,
-    Marked,
-    Listed,
-    Other,
-}
-
-#[derive(Debug)]
 pub(crate) struct Position {
     pub number: PositionNumber,
     pub item: ObservedItem,
     pub markup: Option<Markup>,
-    pub references: Vec<totals::Reference>,
+    pub references: Vec<MarkupReference>,
     pub required_components: [bool; 6],
     pub marked: bool,
     pub percentage: Option<Decimal>,
@@ -254,7 +241,12 @@ fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Ve
         .check(&bid.description, bid.item.offset, x84, errors);
 }
 
-fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
+fn check_header(
+    request: &Award,
+    bid: &Award,
+    alternative: bool,
+    unparsed_change: Option<bool>,
+) -> Vec<Issue> {
     let mut errors = Vec::new();
     if !alternative && request.key != bid.key {
         errors.push(Issue::new(
@@ -296,7 +288,7 @@ fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
         ),
         (request.bill != bid.bill, "bid.bill", "bill name changed"),
         (
-            request.breakdown != bid.breakdown,
+            unparsed_change.unwrap_or_else(|| request.breakdown != bid.breakdown),
             "bid.breakdown",
             "bill breakdown changed",
         ),
@@ -414,9 +406,10 @@ impl IndependentPrices<'_> {
 pub(crate) fn check_bid(
     request: &Award,
     bid: &Award,
+    unparsed_change: Option<bool>,
     ordinary: impl FnOnce(&IndependentPrices<'_>) -> bid_amounts::Check,
 ) -> Vec<Issue> {
-    let mut errors = check_terms(request, bid);
+    let mut errors = check_terms(request, bid, unparsed_change);
     errors.extend_from_slice(&bid.layout.offer_issues);
     if request.layout.keys != bid.layout.keys || bid.amounts.is_empty() {
         return errors;
@@ -441,8 +434,12 @@ pub(crate) fn check_bid(
     errors
 }
 
-pub(crate) fn check_terms(request: &Award, bid: &Award) -> Vec<Issue> {
-    let mut errors = check_header(request, bid, false);
+pub(crate) fn check_terms(
+    request: &Award,
+    bid: &Award,
+    unparsed_change: Option<bool>,
+) -> Vec<Issue> {
+    let mut errors = check_header(request, bid, false, unparsed_change);
     complements::check(request, bid, &mut errors);
     if request.layout.keys == bid.layout.keys {
         for &i in request.layout.details.union(&bid.layout.details) {
@@ -652,95 +649,36 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
     }
 }
 
-// GAEB 3.1 §2.8.2.11 and BVBS AVA X86, 1.30.20.40/50/70. MarkupItem 2
-// says "beginning of section", but the published .70 text and amounts
-// start a new basis after .50 (100, not 1500). Same interpretation for 3.4.
-pub(crate) struct Basis {
-    all: Option<BigDecimal>,
-    marked: Option<BigDecimal>,
-    after_markup: bool,
-}
-
-impl Default for Basis {
-    fn default() -> Self {
-        Self {
-            all: Some(BigDecimal::from(0)),
-            marked: Some(BigDecimal::from(0)),
-            after_markup: false,
-        }
+fn priced_offer(
+    basis: &mut Basis,
+    request: &Position,
+    bid: &ItemFacts,
+    percentage: Option<&Decimal>,
+    listed: Option<&BigDecimal>,
+) -> Offer {
+    if let Some(kind) = &request.markup {
+        let base = basis.surcharge_base(kind, listed);
+        let contribution = base.zip(percentage).and_then(|(base, percent)| {
+            if bid.invalid_discount || bid.status.not_offered {
+                return None;
+            }
+            Some(crate::pricing::surcharge(
+                base,
+                percent,
+                bid.discount.as_ref(),
+            ))
+        });
+        return Offer {
+            not_offered: false,
+            quantity: None,
+            unit_price: None,
+            markup_percent: percentage.cloned(),
+            contribution,
+        };
     }
-}
-
-fn add(total: &mut Option<BigDecimal>, value: Option<&BigDecimal>) {
-    if let Some(value) = value {
-        if let Some(amount) = total {
-            *amount += value;
-        }
-    } else {
-        *total = None;
-    }
-}
-
-impl Basis {
-    pub(crate) fn include(&mut self, marked: bool, value: Option<&BigDecimal>) {
-        if self.after_markup {
-            *self = Self::default();
-        }
-        add(&mut self.all, value);
-        if marked {
-            add(&mut self.marked, value);
-        }
-    }
-
-    pub(crate) fn surcharge_base<'a>(
-        &'a mut self,
-        kind: &Markup,
-        listed: Option<&'a BigDecimal>,
-    ) -> Option<&'a BigDecimal> {
-        self.after_markup = true;
-        self.base(kind, listed)
-    }
-
-    fn base<'a>(&'a self, kind: &Markup, listed: Option<&'a BigDecimal>) -> Option<&'a BigDecimal> {
-        match kind {
-            Markup::All => self.all.as_ref(),
-            Markup::Marked => self.marked.as_ref(),
-            Markup::Listed => listed,
-            Markup::Other => None,
-        }
-    }
-
-    fn price(
-        &mut self,
-        request: &Position,
-        bid: &ItemFacts,
-        percentage: Option<&Decimal>,
-        listed: Option<&BigDecimal>,
-    ) -> Offer {
-        if let Some(kind) = &request.markup {
-            let base = self.surcharge_base(kind, listed);
-            let contribution = base.zip(percentage).and_then(|(base, percent)| {
-                if bid.invalid_discount || bid.status.not_offered {
-                    return None;
-                }
-                Some(crate::pricing::surcharge(
-                    base,
-                    percent,
-                    bid.discount.as_ref(),
-                ))
-            });
-            return Offer {
-                not_offered: false,
-                quantity: None,
-                unit_price: None,
-                markup_percent: percentage.cloned(),
-                contribution,
-            };
-        }
-        let result = offer(request, bid);
-        self.include(request.marked, result.summand());
-        result
-    }
+    let result = offer(request, bid);
+    basis.include(request.marked, result.summand());
+    result
 }
 
 // Caller has checked one-to-one correspondence and order via check_bid.
@@ -782,7 +720,8 @@ fn price_bid(
         let list = totals::referenced(&line.references, &request.omitted, |id| {
             items.get(id).copied()
         });
-        let price = basis.price(
+        let price = priced_offer(
+            basis,
             line,
             &response.item.facts,
             response.percentage.as_ref(),
@@ -813,4 +752,19 @@ pub fn bid_subtotal<'a>(
     matched
         .map(|row| row.offers.get(column)?.summand().cloned())
         .sum()
+}
+
+#[derive(Debug)]
+pub(crate) struct LotGroup {
+    pub offset: usize,
+    pub referenced: bool,
+    pub membership: bool,
+}
+
+impl LotGroup {
+    // GAEB 3.1 X84 tgLotGrp requires RefLotNo. Preserve referenced groups
+    // even if the caller still has to supply their membership.
+    pub fn can_omit(&self) -> bool {
+        !self.membership && !self.referenced
+    }
 }

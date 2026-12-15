@@ -8,15 +8,23 @@ use super::{
     parse,
 };
 use crate::{
-    Decimal, Measurement,
-    measurement::{self, Edition, Source},
+    Decimal, Measurement, Profile,
+    measurement::{self, Edition, Entry, QtyDeterm},
     rules::{
         numbering::Sequence,
         takeoff::{self, Observation},
     },
 };
 
-pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize, Observation)> {
+fn edition(method: Node<'_, '_>) -> Option<Edition> {
+    match super::scalar(method)?.as_str() {
+        "REB23003-1979" => Some(Edition::Reb1979),
+        "REB23003-2009" => Some(Edition::Reb2009),
+        _ => None,
+    }
+}
+
+pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
     let mut facts = vec![];
     let ns = profile.namespace;
     let Some(group) = child(root, profile.family) else {
@@ -41,7 +49,7 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
     if rows.peek().is_some() && method.is_none() {
         facts.push((header.range().start, Observation::MissingMethod));
     }
-    let reb_2009 = method.and_then(super::scalar).as_deref() == Some("REB23003-2009");
+    let reb_2009 = method.and_then(edition) == Some(Edition::Reb2009);
     for line in rows {
         let Some(takeoff) = child(line, "QTakeoff") else {
             continue;
@@ -117,16 +125,19 @@ fn attachments(
     }
 }
 
-fn item(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<Source, Diagnostic> {
+fn entry(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<Entry, Diagnostic> {
     let id = node
         .attribute("ID")
         .ok_or_else(|| error(node, "measurement.id", "missing Item ID"))?
         .to_owned();
     let number = position_number(node, ns)?;
     let mut rows = vec![];
+    let mut assignments = vec![];
+    let detail = child(node, "QtyDeterm");
+    let quantity = detail.and_then(|n| child(n, "Qty"));
     let mut stated = None;
-    if let Some(detail) = child(node, "QtyDeterm") {
-        if let Some(qty) = child(detail, "Qty") {
+    if let Some(detail) = detail {
+        if let Some(qty) = quantity {
             stated = Some(
                 super::scalar(qty)
                     .as_deref()
@@ -146,19 +157,32 @@ fn item(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<So
                 .attribute("Row")
                 .ok_or_else(|| error(takeoff, "measurement.row", "missing QTakeoff/Row"))?;
             rows.push((takeoff.range().start, row.to_owned()));
+            for field in line.children().filter(|n| {
+                n.has_tag_name((ns, "CtlgAssign")) || n.has_tag_name(("BVBS", "Explanation"))
+            }) {
+                assignments.push((field.range().start, pair::assignment(row, field, ns)));
+            }
         }
     }
     let key = order.and_then(|seq| {
         let path: Vec<_> = number.categories.iter().map(String::as_str).collect();
         seq.key(&path, &number.item, number.index.as_deref())
     });
-    Ok(Source {
+    Ok(Entry {
+        at: node.range().start,
+        detail: detail.map(|n| n.range().start),
+        quantity: quantity.map(|n| n.range().start),
+        assignments,
         key,
         id,
         number,
         stated,
         rows,
     })
+}
+
+pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<QtyDeterm, Diagnostic> {
+    pair::read(root, profile, false)
 }
 
 impl Document {
@@ -169,18 +193,13 @@ impl Document {
     /// Rejects unsupported methods, invalid rows, undefined calculations and circular references.
     pub fn measurements(&self) -> Result<Vec<Measurement>, Diagnostic> {
         let profile = self.identified()?;
-        let xml = parse(self)?;
-        let root = xml.root_element();
-        let ns = profile.namespace;
-        let group = required(root, profile.family)?;
-        // GAEB 3.2–3.4 §§7.1, 7.2.1, 7.5.2. In an LV the shared method
-        // belongs to BoQInfo, whereas each takeoff belongs to its item.
-        let standalone = profile.phase == "31";
-        let (scope, header) = match profile.family {
-            "QtyDeterm" if standalone => (group, group),
+        let embedded;
+        let model = match profile.family {
+            "QtyDeterm" if profile.phase == "31" => self.qty_determ()?,
             "Award" | "Invoice" => {
-                let boq = required(group, "BoQ")?;
-                (boq, required(boq, "BoQInfo")?)
+                let xml = parse(self)?;
+                embedded = pair::read(xml.root_element(), profile, true)?;
+                &embedded
             }
             _ => {
                 return Err(self.at(
@@ -190,34 +209,14 @@ impl Document {
                 ));
             }
         };
-        let info = child(header, "QtyDetermInfo").unwrap_or(header);
-        let edition = match text(info, "MethodDescription").as_deref() {
-            Some("REB23003-1979") => Edition::Reb1979,
-            Some("REB23003-2009") => Edition::Reb2009,
-            _ => {
-                return Err(error(
-                    info,
-                    "measurement.method",
-                    "expected REB23003-1979 or REB23003-2009 (GAEB §7.1)",
-                ));
-            }
-        };
-        let levels: Vec<_> = if edition == Edition::Reb1979 {
-            child(scope, "BoQ")
-                .unwrap_or(header)
-                .children()
-                .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
-                .filter_map(level)
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let order = Sequence::new(&levels);
-        let input = super::items(scope, ns)
-            .filter(|node| standalone || child(*node, "QtyDeterm").is_some())
-            .map(|node| item(node, ns, order.as_ref()))
-            .collect::<Result<Vec<_>, _>>()?;
-        measurement::calculate(input, edition).map_err(|e| {
+        let edition = model.edition.ok_or_else(|| {
+            self.at(
+                model.info_at,
+                "measurement.method",
+                "expected REB23003-1979 or REB23003-2009 (GAEB §7.1)".into(),
+            )
+        })?;
+        measurement::calculate(&model.entries, edition).map_err(|e| {
             self.at(
                 e.0,
                 "measurement.row",

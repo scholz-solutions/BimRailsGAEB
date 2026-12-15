@@ -173,7 +173,7 @@ impl Document {
         award: &TimeAward,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "86ZR",
+            crate::transition::TIME_AWARD,
             data,
             Inputs {
                 framework: Some((bid, award)),
@@ -192,7 +192,9 @@ impl Document {
         contract: &Self,
     ) -> Result<Vec<Diagnostic>, Diagnostic> {
         let target = contract.identified()?;
-        if target.phase != "86ZR" || target.version != self.identified()?.version {
+        if target.phase != crate::transition::TIME_AWARD.target
+            || target.version != self.identified()?.version
+        {
             return Err(contract.at(0, "gaeb.phase", "expected X86ZR of the same version".into()));
         }
         let mut errors = self.check_time_bid(bid)?;
@@ -210,6 +212,7 @@ impl<'a> Writer<'a> {
     pub(super) fn framework(
         &mut self,
         root: Node<'a, 'a>,
+        missing: &str,
         selection: Option<(&Document, &TimeAward, Node<'a, 'a>)>,
     ) -> Result<(), Diagnostic> {
         let empty = TimeAward::default();
@@ -229,16 +232,15 @@ impl<'a> Writer<'a> {
         }
         self.replace(master, "MastAgrDate", signed);
         let Some((bid, _, xml)) = selection else {
-            self.open
-                .push(error(source, "phase.bid", "missing X84Z selection"));
+            self.open.push(error(source, "phase.bid", missing));
             return Ok(());
         };
         if let Some(error) = self.source.check_time_bid(bid)?.into_iter().next() {
             return Err(error);
         }
         let reply = required(xml, "Award")?;
-        self.copy(source, reply, "CTR");
-        self.copy(info, required(reply, "AwardInfo")?, "BidDate");
+        self.copy_fields(source, reply);
+        self.copy_fields(info, required(reply, "AwardInfo")?);
         let ns = bid.identified()?.namespace;
         let prices: HashMap<_, _> = lines(required(reply, "BoQ")?, ns)
             .filter_map(|(n, _)| Some((n.attribute("ID")?, n)))

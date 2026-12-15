@@ -1,5 +1,5 @@
 use super::{
-    Mismatch,
+    Line, Mismatch,
     delivery::{self, Call},
     error,
 };
@@ -16,14 +16,6 @@ pub struct Purchase {
     /// The items ordered and their quantities by source ID. Omission takes the
     /// available regular X94 items but leaves an X96 delivery open.
     pub quantities: Option<BTreeMap<String, Decimal>>,
-}
-
-pub(crate) struct Line<'a> {
-    pub offset: usize,
-    pub id: Option<&'a str>,
-    pub delivery: Option<String>,
-    pub character: Option<String>,
-    pub quantity: Option<Decimal>,
 }
 
 #[derive(Default)]
@@ -69,7 +61,7 @@ impl Purchase {
                     "missing new delivery number (GAEB tgOrderInfo/PartNo)",
                 ));
             }
-            if base.number.is_none() {
+            if base.provided_number().is_none() {
                 selected.open.push(error(
                     base.offset,
                     "phase.reference",
@@ -89,23 +81,27 @@ impl Purchase {
         Ok(())
     }
 
-    pub(crate) fn select<'a>(
+    pub(crate) fn select(
         &self,
-        lines: impl Iterator<Item = Line<'a>>,
+        lines: &[Line],
         call: Option<&Call>,
     ) -> Result<Selection, Mismatch> {
         let mut selected = Selection::default();
         self.check_header(call, &mut selected)?;
         let mut seen = HashSet::new();
         for line in lines {
-            let Some(id) = line.id.filter(|id| !id.is_empty() && seen.insert(*id)) else {
+            let Some(id) = line
+                .id
+                .as_deref()
+                .filter(|id| !id.is_empty() && seen.insert(*id))
+            else {
                 return Err(error(
                     line.offset,
                     "phase.id",
                     "missing or ambiguous OrderItem ID (GAEB tgOrderItem rule 1)",
                 ));
             };
-            self.select_line(id, &line, &mut selected, call.is_some())?;
+            self.select_line(id, line, &mut selected, call.is_some())?;
         }
         if self
             .quantities
@@ -131,7 +127,7 @@ impl Purchase {
     fn select_line(
         &self,
         id: &str,
-        line: &Line<'_>,
+        line: &Line,
         selected: &mut Selection,
         call: bool,
     ) -> Result<(), Mismatch> {
@@ -158,7 +154,7 @@ impl Purchase {
                     "quantity outside GAEB tgDecimal_13_2",
                 ));
             }
-            if call && !delivery::permitted(quantity, line.quantity.as_ref()) {
+            if call && !delivery::permitted(quantity, line.quantity.as_ref().map(|q| &q.0)) {
                 return Err(error(
                     line.offset,
                     "phase.quantity",

@@ -1,7 +1,8 @@
-use super::{ALL, Rule, SINCE_32};
+use super::{Rule, RuleSet};
 use crate::{
     Decimal,
-    award::{Markup, totals::Adjustment},
+    bill::{Markup, Part},
+    pricing::Adjustment,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -46,7 +47,7 @@ pub(crate) enum Observation {
         actual: usize,
     },
     InconsistentProvisionalTotal,
-    BreakdownLabel(super::numbering::Part),
+    BreakdownLabel(Part),
     MixedVat,
     LotGroupWithoutLots,
     InvalidLotReference,
@@ -93,7 +94,7 @@ const COMPONENT_LABEL: Rule<Observation> = Rule {
     code: "item.component-label",
     source: "GAEB 3.1 §§2.8.2.1, 5.4, 3.2 §§4.6.4, 11.2.4 BoQInfo 9–10",
     message: "each price component must have a matching LblUPComp field",
-    versions: &["3.1", "3.2"],
+    set: RuleSet::DeclaredComponents,
     phases: PHASES,
     violated: |v| matches!(v, Observation::MissingComponentLabel { declared: true }),
 };
@@ -103,7 +104,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "item.sub-number",
         source: "GAEB 3.1 §§2.7.4.2, 2.7.4.4, 3.2–3.4 §§4.4.2, 4.4.4",
         message: "subdescription numbers must start at one and increase without gaps",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| matches!(v, Observation::SubNumber { ordinal, actual } if ordinal != actual),
     },
@@ -111,14 +112,14 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "bill.provisional-total",
         source: "GAEB 3.1 §2.7.5.3",
         message: "all provisional items in a bill must use the same total option",
-        versions: &["3.1"],
+        set: RuleSet::UniformProvisionalTotals,
         phases: PHASES,
         violated: |v| matches!(v, Observation::InconsistentProvisionalTotal),
     },
     COMPONENT_LABEL,
     Rule {
         source: "GAEB 3.3/3.4 §§4.4.2, 4.6.5 and tgLblUpComp/@Type",
-        versions: &["3.3", "3.4"],
+        set: RuleSet::TypedComponents,
         violated: |v| matches!(v, Observation::MissingComponentLabel { .. }),
         ..COMPONENT_LABEL
     },
@@ -126,7 +127,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "total.discount",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1",
         message: "TotAfterDisc must equal Total less the stated discount",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: super::ORDINARY_BILLS,
         violated: |v| matches!(v, Observation::Discount(true)),
     },
@@ -134,7 +135,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "total.category-tax",
         source: "GAEB 3.1 §5.4 Totals 2",
         message: "VAT and TotalGross are only allowed for a whole bill or lot",
-        versions: &["3.1"],
+        set: RuleSet::LotTax,
         phases: super::ORDINARY_BILLS,
         violated: |v| matches!(v, Observation::CategoryTax),
     },
@@ -142,15 +143,15 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "boq.label",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 1",
         message: "LblBoQBkdn is only allowed on a BoQLevel",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: super::ORDINARY_BILLS,
-        violated: |v| matches!(v, Observation::BreakdownLabel(part) if *part != super::numbering::Part::Category),
+        violated: |v| matches!(v, Observation::BreakdownLabel(part) if !part.allows_label()),
     },
     Rule {
         code: "oz.lot-group",
         source: "GAEB 3.1 §§2.8.2.5, 5.4, 3.2 §§4.6.8, 11.2.4, 3.3 §§4.6.9, 11.2.3, 3.4 §§4.6.9, 12.2.3 BoQBody 1",
         message: "a lot group requires a bill with lots",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| matches!(v, Observation::LotGroupWithoutLots),
     },
@@ -158,7 +159,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "ref.lot",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 LotGrp 1 and tgRefBoQCtgy",
         message: "RefLotNo must identify a lot at the top level of the bill",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| matches!(v, Observation::InvalidLotReference),
     },
@@ -166,7 +167,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "boq.components",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10",
         message: "a unit price breakdown requires NoUPComps matching the number of labels",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: super::ORDINARY_BILLS,
         violated: |v| {
             matches!(v, Observation::Components { declared, labels, requested }
@@ -177,7 +178,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "oz.alternative",
         source: "GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2",
         message: "base and alternatives require the same scope, with the base first",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| matches!(v, Observation::Unpaired),
     },
@@ -185,7 +186,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "oz.alternative",
         source: "GAEB 3.2–3.4 §4.5.2",
         message: "a base must have at least one alternative",
-        versions: SINCE_32,
+        set: RuleSet::RequiredVariant,
         phases: PHASES,
         violated: |v| matches!(v, Observation::MissingVariant),
     },
@@ -193,7 +194,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "ref.base-use",
         source: "GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem",
         message: "RefBaseItem must identify a BaseUseItem with a different role",
-        versions: SINCE_32,
+        set: RuleSet::BaseUseItems,
         phases: super::BILLS,
         violated: |v| matches!(v, Observation::HoldOut { source, target, .. } if *target != HoldOut::Base || source == target),
     },
@@ -201,7 +202,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "ref.use-unit",
         source: "GAEB 3.2–3.4 §4.5.6",
         message: "linked BaseUseItem and ExtUseItem positions must have the same QU",
-        versions: SINCE_32,
+        set: RuleSet::BaseUseItems,
         phases: super::BILLS,
         violated: |v| {
             matches!(
@@ -218,7 +219,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "ref.repetition",
         source: "GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4",
         message: "a repetition requires a preceding base with the same unit",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| matches!(v, Observation::Repetition { preceding_base, same_unit } if !preceding_base || !same_unit),
     },
@@ -226,7 +227,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "ref.performance",
         source: "GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3",
         message: "a performance description must precede its uses and have a unique number of at most four digits",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| match v {
             Observation::Description { duplicate } => *duplicate,
@@ -238,7 +239,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "markup.list",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 4",
         message: "MarkupSubQty is required for ListInSubQty and forbidden for other markup types",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: super::ORDINARY_BILLS,
         violated: |v| {
             matches!(
@@ -259,7 +260,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "markup.group",
         source: "GAEB 3.1 §2.8.2.11",
         message: "consecutive markups on preceding items must use the same method",
-        versions: &["3.1"],
+        set: RuleSet::UniformMarkupMethod,
         phases: super::ORDINARY_BILLS,
         violated: |v| {
             matches!(
@@ -280,7 +281,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "markup.vat",
         source: "GAEB 3.1 §2.8.2.11, 3.2 §4.6.13, 3.3/3.4 §4.6.14",
         message: "all items in the surcharge basis must have the same VAT rate",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: super::ORDINARY_BILLS,
         violated: |v| matches!(v, Observation::MixedVat),
     },
@@ -288,7 +289,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "ref.item",
         source: "GAEB 3.1 §2.7.5.4, 3.2–3.4 §4.5.4 and Lib MarkupSubQty/RefItem",
         message: "markup must reference an item",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: PHASES,
         violated: |v| matches!(v, Observation::Markup { is_item: false }),
     },
@@ -296,7 +297,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "award.maintenance",
         source: CONTRACT_TYPE,
         message: "MaintInfo requires a maintenance contract",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: CONTRACT_PHASES,
         violated: |v| {
             matches!(
@@ -309,7 +310,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         code: "award.framework",
         source: CONTRACT_TYPE,
         message: "MastAgrInfo requires a framework agreement",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: CONTRACT_PHASES,
         violated: |v| {
             matches!(

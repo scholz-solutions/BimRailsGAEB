@@ -1,7 +1,11 @@
 mod sections;
 mod subitems;
-use super::{Award, Basis, Issue, ItemFacts, Offer, Position, contract::Prices};
-use crate::{Decimal, Profile, rules::PRICE_COMPONENTS};
+use super::{Award, Issue, ItemFacts, Offer, Position, contract::Prices, priced_offer};
+use crate::{
+    Decimal,
+    pricing::Basis,
+    rules::{PRICE_COMPONENTS, RuleContext},
+};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub use subitems::SubBid;
@@ -90,7 +94,7 @@ fn declined(
     position: &Position,
     id: &str,
     data: &BidData,
-    profile: Profile,
+    profile: RuleContext,
 ) -> Result<ItemFacts, Issue> {
     let mut input = ItemFacts::default();
     if !super::MISSING_OFFER.applies(profile)
@@ -116,7 +120,7 @@ fn terms(
     position: &Position,
     id: &str,
     data: &BidData,
-    profile: Profile,
+    profile: RuleContext,
 ) -> Result<ItemFacts, Issue> {
     if data.not_offered.contains(id) {
         return declined(position, id, data, profile);
@@ -218,7 +222,7 @@ impl Plan {
             .as_ref()
             .and_then(|kind| basis.base(kind, listed))
             .cloned();
-        let offer = basis.price(position, input, percentage, listed);
+        let offer = priced_offer(basis, position, input, percentage, listed);
         let offset = position.item.offset;
         let free = position.item.facts.free_quantity;
         if free && input.quantity.is_none() && !offer.not_offered {
@@ -315,7 +319,7 @@ impl Plan {
         }))
     }
 
-    pub fn prepare(award: &Award, data: &BidData, profile: Profile) -> Result<Self, Issue> {
+    pub fn prepare(award: &Award, data: &BidData, profile: RuleContext) -> Result<Self, Issue> {
         let mut plan = Self::default();
         let answers = super::complements::answers(award, data, profile.phase == "84")?;
         let mut groups = HashMap::new();

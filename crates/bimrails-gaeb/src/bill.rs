@@ -1,0 +1,59 @@
+use crate::Decimal;
+
+/// A bill position, distinguished by all category parts and its optional index.
+/// The parts retain their original spelling, including leading zeroes.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub struct PositionNumber {
+    /// Category numbers, outermost first.
+    pub categories: Vec<String>,
+    /// Item number within the category.
+    pub item: String,
+    /// Optional final character of the OZ.
+    pub index: Option<String>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) enum Part {
+    Lot,
+    Category,
+    Item,
+    Index,
+}
+
+impl Part {
+    // GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 1.
+    pub(crate) fn allows_label(&self) -> bool {
+        *self == Self::Category
+    }
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) enum Alignment {
+    Left,
+    Right,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) struct Level {
+    pub part: Part,
+    pub width: u8,
+    pub numeric: bool,
+    pub alignment: Option<Alignment>,
+    pub label: Option<String>,
+    pub width_spelling: String,
+}
+
+#[derive(Debug)]
+pub(crate) enum Markup {
+    All,
+    Marked,
+    Listed,
+    Other,
+}
+
+#[derive(Debug)]
+pub(crate) struct MarkupReference {
+    pub id: String,
+    pub quantity: Option<Decimal>,
+}

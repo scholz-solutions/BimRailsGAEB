@@ -1,5 +1,4 @@
-use super::{ALL, ITEM_RULES_80_86, ItemFacts, ORDINARY_BILLS, Rule};
-use crate::Profile;
+use super::{ITEM_RULES_80_86, ItemFacts, ORDINARY_BILLS, Rule, RuleContext, RuleSet};
 
 #[derive(Debug, Default, Eq, Hash, PartialEq)]
 pub(crate) struct Content {
@@ -20,7 +19,7 @@ pub(crate) struct Lead {
 
 impl ItemFacts {
     // GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15: other X85 items follow X84.
-    pub(crate) fn full_required(&self, profile: Profile) -> bool {
+    pub(crate) fn full_required(&self, profile: RuleContext) -> bool {
         profile.phase != "85" || self.status.full_alternative
     }
 }
@@ -42,7 +41,7 @@ pub(crate) static RULES: &[Rule<Content>] = &[
         code: "item.quantity",
         source: ITEM_RULES_80_86,
         message: "missing Qty without QtyTBD or LumpSumItem",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: FULL,
         violated: |i| !i.quantity_or_exception,
     },
@@ -50,7 +49,7 @@ pub(crate) static RULES: &[Rule<Content>] = &[
         code: "item.unit",
         source: ITEM_RULES_80_86,
         message: "missing QU",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: FULL,
         violated: |i| !i.unit,
     },
@@ -58,7 +57,7 @@ pub(crate) static RULES: &[Rule<Content>] = &[
         code: "item.description",
         source: ITEM_RULES_80_86,
         message: "missing Description",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: FULL,
         violated: |i| !i.description,
     },
@@ -66,7 +65,7 @@ pub(crate) static RULES: &[Rule<Content>] = &[
         code: "item.sub-description",
         source: ITEM_RULES_80_86,
         message: "SumDescr requires SubDescr outside a repetition",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: ORDINARY_BILLS,
         violated: |i| i.lead.declared && !i.lead.parts && !i.lead.repetition,
     },
@@ -77,7 +76,7 @@ pub(crate) static CHANGE_RULES: &[Rule<Content>] = &[
         code: "item.change-status",
         source: CHANGE,
         message: "an X83 supplement requires Filed",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: &["83"],
         violated: |i| i.status().is_some_and(|s| s != "Filed"),
     },
@@ -85,7 +84,7 @@ pub(crate) static CHANGE_RULES: &[Rule<Content>] = &[
         code: "item.change-status",
         source: CHANGE,
         message: "an X84 supplement requires Offered",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: &["84"],
         violated: |i| i.status().is_some_and(|s| s != "Offered"),
     },
@@ -93,7 +92,7 @@ pub(crate) static CHANGE_RULES: &[Rule<Content>] = &[
         code: "item.change-status",
         source: CHANGE,
         message: "invalid supplement status for X86",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: &["86"],
         violated: |i| i.status().is_some_and(|s| !award_status(s)),
     },

@@ -1,8 +1,5 @@
-use super::{
-    Award, Issue, Offer,
-    totals::{Adjustment, Amounts},
-};
-use crate::Decimal;
+use super::{Award, Issue, Offer, totals::Amounts};
+use crate::{Decimal, pricing::Adjustment};
 use bigdecimal::BigDecimal;
 
 const SOURCE: &str = "GAEB 3.1 §§2.1.2, 2.8.2.3, 3.2 §4.6.16, 3.3/3.4 §4.6.17 (3–7), tgTotals";

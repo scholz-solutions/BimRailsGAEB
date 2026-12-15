@@ -1,4 +1,4 @@
-use super::{Document, Projection, Xml, detect, fields};
+use super::{Document, Xml, detect, fields};
 use std::{ops::Range, sync::Arc, thread};
 
 const OPEN: &str = "<Description>";
@@ -111,7 +111,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     }
     let xml = Xml::parse(std::str::from_utf8(&masked).ok()?).ok()?;
     let root = xml.root_element();
-    let profile = detect(root).ok()?;
+    let (reader, profile) = detect(root).ok()?;
     let mut nodes = root.descendants().filter(|n| n.has_tag_name("Description"));
     for r in ranges {
         let node = nodes.next()?;
@@ -123,9 +123,9 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
             return None;
         }
     }
-    let mut model = Projection::read(root, profile);
+    let mut model = reader.read(root, profile);
     // Diagnostics from roxmltree need the original line breaks.
-    if matches!(model.bid, Some(Err(_))) {
+    if model.family.as_ref()?.issue().is_some() {
         return None;
     }
     Some(Document {

@@ -37,7 +37,7 @@ impl Document {
         data: &IssueData<'_>,
         calculation: &Self,
     ) -> Result<Derivation, Diagnostic> {
-        let route = calculation.route("80")?;
+        let route = calculation.authorize(crate::transition::CALCULATION)?;
         let bill = self.identified()?;
         let costs = calculation.identified()?;
         if bill.phase != route.target || bill.version != costs.version {

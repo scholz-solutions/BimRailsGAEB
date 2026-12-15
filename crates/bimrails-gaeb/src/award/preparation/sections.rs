@@ -1,5 +1,5 @@
 use super::{Award, BidData, BigDecimal, Decimal, HashMap, Issue, Prices};
-use crate::award::{bid_amounts::Section, totals::Adjustment};
+use crate::{award::bid_amounts::Section, pricing::Adjustment};
 use std::collections::HashSet;
 
 const SOURCE: &str =

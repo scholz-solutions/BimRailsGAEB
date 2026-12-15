@@ -1,12 +1,19 @@
-use super::{Decimal, Diagnostic, Document, Node, child, item, parse, required};
+use super::{
+    Decimal, Diagnostic, Document, Edition, Node, Profile, Sequence, child, edition, entry, level,
+    parse, required,
+};
 use crate::{
-    measurement::pair::{self, Entry, Fields, Record},
+    measurement::{QtyDeterm, pair},
     transition,
-    translator::{items, scalar},
+    translator::{
+        items,
+        numbering::{breakdown, declarations},
+        scalar,
+    },
 };
 use std::collections::BTreeMap;
 
-fn assignment(row: &str, field: Node<'_, '_>, ns: &str) -> String {
+pub(super) fn assignment(row: &str, field: Node<'_, '_>, ns: &str) -> String {
     let mut key = row.to_owned();
     for part in field.descendants().filter(Node::is_element) {
         key.push('\0');
@@ -30,56 +37,48 @@ fn assignment(row: &str, field: Node<'_, '_>, ns: &str) -> String {
     key
 }
 
-fn entry(node: Node<'_, '_>, ns: &str) -> Result<Entry, Diagnostic> {
-    let detail = child(node, "QtyDeterm");
-    let quantity = detail
-        .and_then(|n| child(n, "Qty"))
-        .map(|n| n.range().start);
-    let mut assignments = vec![];
-    for line in detail
-        .into_iter()
-        .flat_map(|d| d.children())
-        .filter(|n| n.has_tag_name((ns, "QDetermItem")))
+fn field(node: Node<'_, '_>, name: &str) -> Option<String> {
+    let value = scalar(child(node, name)?)?;
+    if name == "Length"
+        && let Ok(n) = value.trim().parse::<u8>()
     {
-        let address = child(line, "QTakeoff")
-            .and_then(|n| n.attribute("Row"))
-            .unwrap_or_default();
-        for field in line.children().filter(|n| {
-            n.has_tag_name((ns, "CtlgAssign")) || n.has_tag_name(("BVBS", "Explanation"))
-        }) {
-            assignments.push((field.range().start, assignment(address, field, ns)));
-        }
+        return Some(n.to_string());
     }
-    Ok(Entry {
-        at: node.range().start,
-        detail: detail.map(|n| n.range().start),
-        quantity,
-        item: item(node, ns, None)?,
-        assignments,
+    Some(value)
+}
+
+// Preserve field-level diagnostics even when a declaration cannot be projected.
+fn unparsed_changes(
+    root: Node<'_, '_>,
+    source: Profile,
+    reply: &Document,
+) -> Result<Vec<[bool; 4]>, Diagnostic> {
+    let bill = required(required(root, source.family)?, "BoQ")?;
+    let header = required(bill, "BoQInfo")?;
+    let xml = parse(reply)?;
+    let target = required(required(xml.root_element(), "QtyDeterm")?, "BoQ")?;
+    Ok(declarations(header)
+        .zip(declarations(target))
+        .map(|(a, b)| pair::LEVEL_FIELDS.map(|name| field(a, name) != field(b, name)))
+        .collect())
+}
+
+fn offsets(node: Node<'_, '_>) -> [usize; 4] {
+    pair::LEVEL_FIELDS.map(|name| {
+        child(node, name)
+            .filter(|field| !field.children().any(|n| n.is_element()))
+            .unwrap_or(node)
+            .range()
+            .start
     })
 }
 
-fn breakdown(node: Node<'_, '_>) -> Fields {
-    ["Type", "Length", "Num", "Alignment"]
-        .into_iter()
-        .filter_map(|name| {
-            let field = child(node, name)?;
-            let mut value = scalar(field)?;
-            if name == "Length"
-                && let Ok(n) = value.trim().parse::<u8>()
-            {
-                value = n.to_string();
-            }
-            Some((name, (field.range().start, value)))
-        })
-        .collect()
-}
-
-fn record(doc: &Document) -> Result<Record, Diagnostic> {
-    let profile = doc.identified()?;
+pub(super) fn read(
+    root: Node<'_, '_>,
+    profile: Profile,
+    embedded_only: bool,
+) -> Result<QtyDeterm, Diagnostic> {
     let ns = profile.namespace;
-    let xml = parse(doc)?;
-    let root = xml.root_element();
     let group = required(root, profile.family)?;
     let bill = required(group, "BoQ")?;
     let standalone = profile.phase == "31";
@@ -109,21 +108,37 @@ fn record(doc: &Document) -> Result<Record, Diagnostic> {
             );
         }
     }
-    let method = child(if standalone { group } else { header }, "QtyDetermInfo")
-        .and_then(|info| child(info, "MethodDescription"))
-        .map(|n| (n.range().start, scalar(n).unwrap_or_default()));
-    Ok(Record {
+    // GAEB 3.2–3.4 §§7.1, 7.2.1, 7.5.2. Embedded methods belong to BoQInfo.
+    let scope = if standalone { group } else { header };
+    let info = child(scope, "QtyDetermInfo").unwrap_or(scope);
+    let method = child(info, "MethodDescription");
+    let edition = method.and_then(edition);
+    let levels = breakdown(header, profile);
+    let fallback: Vec<_>;
+    let sequence = if edition == Some(Edition::Reb1979) {
+        let order = if let Some(levels) = &levels {
+            levels
+        } else {
+            fallback = declarations(header).filter_map(level).collect();
+            &fallback
+        };
+        Sequence::new(order)
+    } else {
+        None
+    };
+    let entries = items(bill, ns)
+        .filter(|n| !embedded_only || child(*n, "QtyDeterm").is_some())
+        .map(|n| entry(n, ns, sequence.as_ref()))
+        .collect::<Result<_, _>>()?;
+    Ok(QtyDeterm {
         at: bill.range().start,
         references,
-        method,
-        levels: header
-            .children()
-            .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
-            .map(|n| (n.range().start, breakdown(n)))
-            .collect(),
-        entries: items(bill, ns)
-            .map(|n| entry(n, ns))
-            .collect::<Result<_, _>>()?,
+        info_at: info.range().start,
+        method_at: method.map(|m| m.range().start),
+        edition,
+        levels,
+        level_offsets: declarations(header).map(offsets).collect(),
+        entries,
     })
 }
 
@@ -145,7 +160,15 @@ impl Document {
                 "expected an LV and X31 of the same version".into(),
             ));
         }
-        Ok(pair::check(&record(self)?, &record(reply)?)
+        let xml = parse(self)?;
+        let bill = super::project(xml.root_element(), source)?;
+        let response = reply.qty_determ()?;
+        let unparsed = if bill.levels.is_some() && response.levels.is_some() {
+            vec![]
+        } else {
+            unparsed_changes(xml.root_element(), source, reply)?
+        };
+        Ok(pair::check(&bill, response, unparsed)
             .into_iter()
             .map(|i| reply.at(i.offset, i.code, i.message))
             .collect())

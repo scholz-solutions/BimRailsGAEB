@@ -6,6 +6,7 @@ use crate::{
         Award, Issue, Position,
         contract::{Prices, price},
     },
+    bill::{Markup, MarkupReference},
     rules::{LUMP_SUM, exceeds_lump_sum, invoice::Observation},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -36,10 +37,10 @@ pub(crate) enum Pricing {
         marked: bool,
     },
     OrderedMarkup {
-        kind: crate::award::Markup,
+        kind: Markup,
         rate: Option<Decimal>,
         discount: Option<Decimal>,
-        references: Vec<crate::award::totals::Reference>,
+        references: Vec<MarkupReference>,
     },
     BilledItem(Option<Decimal>),
     BilledMarkup(Option<(usize, Decimal)>),

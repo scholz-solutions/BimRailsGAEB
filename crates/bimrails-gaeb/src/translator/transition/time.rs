@@ -108,7 +108,7 @@ impl Document {
         bid: &TimeBid,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "84Z",
+            crate::transition::TIME_BID,
             data,
             Inputs {
                 time_bid: Some(bid),
@@ -124,7 +124,10 @@ impl Document {
     pub fn check_time_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let source = self.identified()?;
         let target = bid.identified()?;
-        if source.phase != "83Z" || target.phase != "84Z" || source.version != target.version {
+        if !crate::transition::TIME_BID.accepts(source.phase)
+            || target.phase != crate::transition::TIME_BID.target
+            || source.version != target.version
+        {
             return Err(bid.at(
                 0,
                 "gaeb.phase",

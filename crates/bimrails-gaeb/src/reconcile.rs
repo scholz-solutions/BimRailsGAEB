@@ -16,6 +16,7 @@ pub struct Reconciliation {
     pub difference: Option<BigDecimal>,
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct Bill {
     pub name: Option<String>,
     pub currency: Option<String>,
@@ -92,6 +93,7 @@ impl Bill {
 
 // GAEB 3.3–3.4 §§10.1–2, Lib5x tgCostElement. A catalogue price range
 // does not identify the actual unit price. Markup has no specified basis.
+#[derive(Debug)]
 pub(crate) struct CostElement {
     pub quantity: Option<Decimal>,
     pub price: Option<Decimal>,

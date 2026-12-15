@@ -1,7 +1,9 @@
 use super::{Document, Node, categories, child, error, position, required, scalar, unselected};
 use crate::{
     BillTotal, Decimal, Diagnostic, ItemAmount,
-    award::totals::{Adjustment, Contract, Line, Reference, Section},
+    award::totals::{Contract, Line, Section},
+    bill::MarkupReference,
+    pricing::Adjustment,
     rules::structure::{Observation, TaxBasis},
 };
 use std::collections::{HashMap, HashSet};
@@ -88,14 +90,14 @@ pub(in crate::translator) fn observe(
 pub(in crate::translator) fn references(
     node: Node<'_, '_>,
     ns: &str,
-) -> Result<Vec<Reference>, Diagnostic> {
+) -> Result<Vec<MarkupReference>, Diagnostic> {
     node.children()
         .filter(|n| n.has_tag_name((ns, "MarkupSubQty")))
         .map(|n| {
             let id = child(n, "RefItem")
                 .and_then(|r| r.attribute("IDRef"))
                 .ok_or_else(|| error(n, "gaeb.missing", "missing RefItem/@IDRef"))?;
-            Ok(Reference {
+            Ok(MarkupReference {
                 id: id.to_owned(),
                 quantity: number(n, "SubQty")?,
             })
@@ -243,7 +245,8 @@ impl Document {
     /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
     pub fn bid_totals(&self, bid: &Self) -> Result<Vec<ItemAmount>, Diagnostic> {
         let request = self.bid_model("83")?;
-        let mut prices = crate::award::contract::price(request, super::matching(request, bid)?);
+        let mut prices =
+            crate::award::contract::price(request, super::matching(self, request, bid)?);
         let source = super::super::parse(self)?;
         let reply = super::super::parse(bid)?;
         let groups = sections(source.root_element())?.zip(sections(reply.root_element())?);

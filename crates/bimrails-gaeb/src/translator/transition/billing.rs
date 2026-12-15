@@ -144,7 +144,7 @@ impl<'a> Writer<'a> {
             Scope::Items(values) => values,
             Scope::WithoutItems => {
                 if let Some(bill) = member(award, "BoQ") {
-                    if BILL.rejects(self.target.profile, &Observation::Bill(true, false)) {
+                    if BILL.rejects(self.target.profile.rules(), &Observation::Bill(true, false)) {
                         return Err(error(
                             bill,
                             "phase.input",

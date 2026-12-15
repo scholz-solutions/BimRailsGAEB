@@ -24,11 +24,10 @@ pub struct OrderPrice {
     pub offer_price: Option<Decimal>,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct Exchange {
-    pub reference: &'static str,
-    pub number: &'static str,
-    pub quote: bool,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Exchange {
+    Quotation,
+    Confirmation,
 }
 
 pub(crate) struct Reply<'a> {
@@ -111,10 +110,12 @@ impl Reply<'_> {
         }
         // The schema allows an unpriced line. Keep it open unless the
         // supplier has explicitly declined delivery.
-        Ok((!absent && self.exchange.quote).then_some(Mismatch {
-            offset,
-            code: "phase.price",
-            message: "missing supplier price (GAEB 3.1 §4.3, 3.2–3.4 §3.3, X94)",
-        }))
+        Ok(
+            (!absent && self.exchange == Exchange::Quotation).then_some(Mismatch {
+                offset,
+                code: "phase.price",
+                message: "missing supplier price (GAEB 3.1 §4.3, 3.2–3.4 §3.3, X94)",
+            }),
+        )
     }
 }

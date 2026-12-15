@@ -22,7 +22,7 @@ impl Document {
         method: Option<&str>,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "31",
+            crate::transition::TAKEOFF,
             issue,
             Inputs {
                 method,
@@ -67,7 +67,7 @@ impl<'a> Writer<'a> {
             .insert("QtyDeterm", Change::Copy(vec![group]));
         self.generated(group, "PrjInfo", project(root));
         self.takeoff_method(group, header, method)?;
-        self.replace(group, "DP", Some("31"));
+        self.replace(group, "DP", Some(self.route.target));
 
         // X31 tgBoQQD moves the layout and catalogues out of BoQInfo.
         let key = member(group, "AwardInfo").and_then(|n| text(n, "BoQID"));
@@ -76,9 +76,7 @@ impl<'a> Writer<'a> {
         }
         self.replace(bill, "RefBoQID", key.as_deref());
         self.replace(bill, "RefBoQName", text(header, "Name").as_deref());
-        for tag in ["BoQBkdn", "Ctlg", "CtlgAssign"] {
-            self.copy(bill, header, tag);
-        }
+        self.copy_fields(bill, header);
         self.measured_items(bill, profile.namespace);
         Ok(())
     }

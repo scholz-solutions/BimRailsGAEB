@@ -1,6 +1,7 @@
-use super::{Award, Issue, add, price_bid, totals::Adjustment};
+use super::{Award, Issue, price_bid};
 use crate::{
     Bidder,
+    pricing::{Adjustment, add},
     rules::contents::{CHANGE, award_status},
 };
 use bigdecimal::BigDecimal;

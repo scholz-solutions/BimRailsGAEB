@@ -1,4 +1,4 @@
-use super::{Award, BidData, Decimal, Issue, ItemFacts, PRICE_COMPONENTS, Plan, Profile};
+use super::{Award, BidData, Decimal, Issue, ItemFacts, PRICE_COMPONENTS, Plan, RuleContext};
 use crate::{award::SubItem, rules::digits::integer_digits};
 use std::collections::HashMap;
 
@@ -16,7 +16,7 @@ pub struct SubBid {
 }
 
 impl SubBid {
-    fn check(&self, part: &SubItem, profile: Profile) -> Result<ItemFacts, Issue> {
+    fn check(&self, part: &SubItem, profile: RuleContext) -> Result<ItemFacts, Issue> {
         let issue = |code, text| Issue::new(part.offset, code, text, SOURCE);
         if self.price.is_some() && !part.price_required
             || self.quantity.is_some() && !part.facts.free_quantity
@@ -72,7 +72,7 @@ impl Plan {
         &mut self,
         part: &SubItem,
         value: Option<&SubBid>,
-        profile: Profile,
+        profile: RuleContext,
     ) -> Result<(), Issue> {
         let input = value
             .map(|v| v.check(part, profile))
@@ -102,7 +102,7 @@ impl Plan {
         &mut self,
         award: &Award,
         data: &BidData,
-        profile: Profile,
+        profile: RuleContext,
         answers: &HashMap<usize, &str>,
     ) -> Result<(), Issue> {
         let mut values: HashMap<_, _> = data

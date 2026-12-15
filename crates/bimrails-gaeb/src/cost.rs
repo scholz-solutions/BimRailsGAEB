@@ -1,5 +1,9 @@
-use crate::Decimal;
+use crate::{
+    Decimal, PositionNumber,
+    reconcile::{Bill, CostElement, Project},
+};
 use bigdecimal::{BigDecimal, Signed, Zero};
+use std::collections::BTreeMap;
 
 /// One cost entry in an LV, with its effective unit and value in the LV currency.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -40,4 +44,113 @@ pub(crate) fn unit_cost(
     let cents = (numerator.abs() + &denominator / 2u8) / denominator;
     let negative = numerator.is_negative() != qty.is_negative();
     Some(BigDecimal::new(if negative { -cents } else { cents }, 2))
+}
+
+#[derive(Debug)]
+pub(crate) struct ElementalCosting {
+    pub offset: usize,
+    pub currency: Option<String>,
+    pub elements: Option<Vec<Element>>,
+    pub bills: BTreeMap<BillId, EmbeddedBill>,
+}
+
+// Lib5x tgElementalCosting/BoQ. Retain document order even for absent or duplicate IDs.
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub(crate) struct BillId {
+    pub offset: usize,
+    pub id: Option<String>,
+}
+
+#[derive(Debug)]
+pub(crate) struct EmbeddedBill {
+    pub prices: Option<Bill>,
+    pub approaches: Vec<CostApproach>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Element {
+    pub offset: usize,
+    pub number: Option<PositionNumber>,
+    pub value: CostElement,
+    pub references: Vec<ProjectReference>,
+}
+
+#[derive(Debug)]
+pub(crate) struct ProjectReference {
+    pub offset: usize,
+    pub bill: String,
+    pub number: String,
+}
+
+pub(crate) struct Fault(pub usize, pub &'static str, pub &'static str);
+
+impl Element {
+    // GAEB 3.3/3.4 §§10.1–2 and Lib5x tgProjectBoQItemRef.
+    fn referenced(&self, project: &Project<'_>) -> Result<PositionNumber, Fault> {
+        match self.references.as_slice() {
+            [] => Err(Fault(
+                self.offset,
+                "bill.reference",
+                "missing project bill reference",
+            )),
+            [item] => project.resolve(&item.bill, &item.number).ok_or(Fault(
+                item.offset,
+                "bill.reference",
+                "invalid project bill reference",
+            )),
+            [_, extra, ..] => Err(Fault(
+                extra.offset,
+                "bill.ambiguous",
+                "multiple project references for one amount",
+            )),
+        }
+    }
+}
+
+impl ElementalCosting {
+    pub fn approaches(&self) -> impl Iterator<Item = &CostApproach> {
+        self.bills.values().flat_map(|bill| &bill.approaches)
+    }
+
+    pub fn for_comparison(&self, other: Option<&Self>) -> Result<Option<&EmbeddedBill>, Fault> {
+        let mut bills = self.bills.iter();
+        let first = bills.next();
+        if let Some((extra, _)) = bills.next() {
+            return Err(Fault(
+                extra.offset,
+                "bill.ambiguous",
+                "expected a single BoQ",
+            ));
+        }
+        if other.is_some_and(|costs| costs.bills.is_empty()) {
+            return Ok(None);
+        }
+        Ok(first.map(|(_, bill)| bill))
+    }
+
+    // GAEB 3.3/3.4 §§10.1–2. Native comparisons use element numbers independently
+    // of project references; only comparison with an external bill resolves them.
+    pub fn catalog(&self, project: Option<&Project<'_>>) -> Result<Bill, Fault> {
+        let elements =
+            self.elements
+                .as_ref()
+                .ok_or(Fault(self.offset, "gaeb.missing", "missing ECBody"))?;
+        let mut items = Vec::with_capacity(elements.len());
+        for element in elements {
+            let number = match project {
+                Some(bill) => element.referenced(bill)?,
+                None => element.number.clone().ok_or(Fault(
+                    element.offset,
+                    "bill.number",
+                    "missing cost element identifier",
+                ))?,
+            };
+            items.push((number, element.value.total(), element.offset));
+        }
+        Ok(Bill {
+            currency: self.currency.clone(),
+            name: None,
+            items,
+        })
+    }
 }

@@ -4,7 +4,7 @@ use super::{
         child, position_number, required, text,
         totals::{adjustment, number},
     },
-    parse, positions,
+    positions,
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
@@ -169,9 +169,8 @@ fn pricing(node: Node<'_, '_>, ns: &str, contract: bool) -> Result<Pricing, Diag
     })
 }
 
-fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
-    let xml = parse(doc)?;
-    let family = required(xml.root_element(), profile.family)?;
+pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Statement, Diagnostic> {
+    let family = required(root, profile.family)?;
     let ns = profile.namespace;
     let contract = profile.phase == "86";
     let mut lines = vec![];
@@ -210,10 +209,10 @@ impl Document {
         if source.phase != "86" || !matches!(target.phase, "89" | "89B") {
             return Err(reply.at(0, "gaeb.phase", "expected X86 and X89 or X89B".into()));
         }
-        let findings = project(self, source)?.compare(&project(reply, target)?);
+        let findings = self.invoice_model()?.compare(reply.invoice_model()?);
         let mut errors = vec![];
         crate::rules::check(
-            target,
+            target.rules(),
             RULES,
             super::located(&findings).chain(super::located(&reply.content.invoice)),
             |offset, code, message| errors.push(reply.at(offset, code, message)),

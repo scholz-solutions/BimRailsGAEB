@@ -19,7 +19,7 @@ use std::fmt::Write;
 // GAEB 3.2–3.4 §§5.1, 5.3 and X86 tgAwardInfo. MastAgrInfo is specific
 // to framework agreements. An ordinary X86 does not authorize call-offs.
 fn framework(award: Node<'_, '_>, profile: Profile) -> Result<Bill, Diagnostic> {
-    if profile.phase == "86ZR" {
+    if profile.phase == crate::transition::TIME_AWARD.target {
         return project(award, profile.namespace);
     }
     if member(award, "AwardInfo")
@@ -52,7 +52,7 @@ impl Document {
         order: &CallOff,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "86ZE",
+            crate::transition::CALL_OFF,
             data,
             Inputs {
                 call_off: Some(order),
@@ -68,9 +68,9 @@ impl Document {
     pub fn check_call_off(&self, order: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let source = self.identified()?;
         let target = order.identified()?;
-        if target.phase != "86ZE"
+        if target.phase != crate::transition::CALL_OFF.target
             || source.version != target.version
-            || crate::transition::find(source.phase, target.phase).is_none()
+            || !crate::transition::CALL_OFF.accepts(source.phase)
         {
             return Err(order.at(
                 0,
@@ -325,7 +325,7 @@ impl<'a> Writer<'a> {
             return Err(error(bill, "phase.position", "X86ZE OZ exceeds 14 digits"));
         }
         let mut xml = String::from("<BoQInfo>");
-        for key in ["Name", "LblBoQ"] {
+        for &key in self.route.transfer.copies("BoQInfo") {
             if let Some(value) = text(info, key) {
                 field(&mut xml, key, &value);
             }

@@ -20,7 +20,7 @@ impl Document {
         inquiry: &Inquiry,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "93",
+            crate::transition::INQUIRY,
             data,
             Inputs {
                 inquiry: Some(inquiry),

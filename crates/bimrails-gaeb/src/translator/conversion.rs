@@ -3,6 +3,7 @@ use super::{
     rewrite::{self, Edit},
     scalar,
     shapes::{Edition, Shape},
+    version::Translator,
 };
 use roxmltree::Node;
 use std::{collections::HashSet, ops::Range};
@@ -56,7 +57,7 @@ impl Document {
         release: Option<&str>,
     ) -> Result<Conversion, Diagnostic> {
         let profile = self.identified()?;
-        let target = Edition::find(version, profile.phase, release).ok_or_else(|| {
+        let unavailable = || {
             self.at(
                 0,
                 "gaeb.unsupported",
@@ -66,17 +67,37 @@ impl Document {
                     release.unwrap_or("latest")
                 ),
             )
-        })?;
-        let xml = parse(self)?;
+        };
+        let writer = Translator::find(version).ok_or_else(unavailable)?;
+        writer.write(self, release, unavailable)
+    }
+}
+
+impl Translator {
+    fn write(
+        &self,
+        doc: &Document,
+        release: Option<&str>,
+        unavailable: impl Fn() -> Diagnostic,
+    ) -> Result<Conversion, Diagnostic> {
+        let source = doc
+            .content
+            .edition
+            .ok_or_else(|| doc.at(0, "gaeb.unsupported", "unknown source edition".into()))?;
+        let profile = source.profile;
+        let target = self
+            .edition(profile.phase, release)
+            .ok_or_else(unavailable)?;
+        let xml = parse(doc)?;
         let root = xml.root_element();
         let header = |node: Node<'_, '_>, name: &str| node.has_tag_name((profile.namespace, name));
         let info = root
             .children()
             .find(|&n| header(n, "GAEBInfo"))
-            .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo".into()))?;
+            .ok_or_else(|| doc.at(0, "gaeb.missing", "missing GAEBInfo".into()))?;
         let member = |name| {
             info.children().find(|&n| header(n, name)).ok_or_else(|| {
-                self.at(
+                doc.at(
                     info.range().start,
                     "gaeb.missing",
                     format!("missing GAEBInfo/{name}"),
@@ -84,10 +105,8 @@ impl Document {
             })
         };
         let date = member("VersDate")?;
-        let source = identity::edition(profile, date)
-            .ok_or_else(|| self.at(0, "gaeb.unsupported", "unknown source edition".into()))?;
         let mut plan = Plan {
-            doc: self,
+            doc,
             target,
             edits: vec![],
             fragments: vec![],
@@ -105,21 +124,21 @@ impl Document {
             value,
         }));
         namespaces::translate(
-            self,
+            doc,
             profile.namespace,
             target.profile.namespace,
             &plan.losses,
             &mut edits,
         )?;
-        if self.encoded.is_some() {
+        if doc.encoded.is_some() {
             for loss in &mut plan.losses {
-                let end = self.original_offset(loss.offset + loss.original.len());
-                loss.offset = self.original_offset(loss.offset);
-                loss.original = self.as_bytes()[loss.offset..end].to_vec();
+                let end = doc.original_offset(loss.offset + loss.original.len());
+                loss.offset = doc.original_offset(loss.offset);
+                loss.original = doc.as_bytes()[loss.offset..end].to_vec();
             }
         }
         Ok(Conversion {
-            document: rewrite::write(self, edits)?,
+            document: rewrite::write(doc, edits)?,
             losses: plan.losses,
             open: plan.open,
         })
@@ -152,42 +171,20 @@ mod identity;
 mod legacy;
 mod namespaces;
 
-// X84 tgLotGrp forbids RefLotNo in 3.2–3.4 and requires it in 3.1.
-// A wage adjustment may reference the group. In that case retain the group
-// and request the missing membership rather than break an IDREF.
-fn unrepresentable_groups(
-    root: Node<'_, '_>,
-    source: Edition,
-    target: Edition,
-) -> HashSet<roxmltree::NodeId> {
-    let profile = source.profile;
-    if profile.phase != "84" || profile.version == "3.1" || target.profile.version != "3.1" {
-        return HashSet::new();
-    }
-    let references: HashSet<_> = root
-        .descendants()
-        .filter_map(|n| n.attribute("IDRef"))
-        .map(str::trim)
-        .collect();
-    root.descendants()
-        .filter(|n| n.has_tag_name((profile.namespace, "LotGrp")))
-        .filter(|n| {
-            n.parent_element()
-                .is_some_and(|parent| parent.has_tag_name((profile.namespace, "BoQ")))
-        })
-        .filter(|n| {
-            n.attribute("ID")
-                .is_some_and(|id| !references.contains(id.trim()))
-        })
-        .filter(|n| {
-            !n.children()
-                .any(|child| child.has_tag_name((profile.namespace, "RefLotNo")))
-        })
-        .map(|n| n.id())
-        .collect()
-}
-
 impl Plan<'_> {
+    fn omitted_groups(&self, source: Edition) -> HashSet<usize> {
+        let Some(super::family::Family::Award { lots, .. }) = &self.doc.content.family else {
+            return HashSet::new();
+        };
+        if source.profile.version == "3.1" || self.target.profile.version != "3.1" {
+            return HashSet::new();
+        }
+        lots.iter()
+            .filter(|g| g.can_omit())
+            .map(|g| g.offset)
+            .collect()
+    }
+
     fn omit(&mut self, path: String, range: Range<usize>) {
         self.edits.push(Edit {
             range: range.clone(),
@@ -419,7 +416,7 @@ impl Plan<'_> {
 
     fn project(&mut self, root: Node<'_, '_>, source: Edition) -> Result<(), Diagnostic> {
         let namespace = source.profile.namespace;
-        let groups = unrepresentable_groups(root, source, self.target);
+        let groups = self.omitted_groups(source);
         let mut pending = vec![(root, source.input_for(self.target), self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
             let (from, to) = self.specialize(node, from, to);
@@ -457,7 +454,7 @@ impl Plan<'_> {
                     retained.push(name);
                     continue;
                 };
-                if (name == "LotGrp" && groups.contains(&child.id()))
+                if (name == "LotGrp" && groups.contains(&child.range().start))
                     || (name == "PriceModification"
                         && source.profile.version == "3.1"
                         && self.target.profile.version != "3.1"

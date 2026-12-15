@@ -72,6 +72,12 @@ impl<'a> Writer<'a> {
         }
     }
 
+    pub(super) fn copy_fields(&mut self, node: Element<'a>, from: Element<'a>) {
+        for &key in self.route.transfer.copies(from.tag_name().name()) {
+            self.copy(node, from, key);
+        }
+    }
+
     // X83 and X84 carry disjoint parts of the X86 sequence. Insert each
     // replacement at its target schema position, including repeated elements.
     pub(super) fn merge(
@@ -121,8 +127,7 @@ impl<'a> Writer<'a> {
         response: Element<'a>,
         data: &AwardData,
     ) -> Result<(), Diagnostic> {
-        self.copy(request, response, "CTR");
-        self.copy(request, response, "WgChange");
+        self.copy_fields(request, response);
         if member(response, "CTR").is_none() {
             self.open.push(error(
                 request,
@@ -168,8 +173,7 @@ impl<'a> Writer<'a> {
         }
         if let Some(node) = info {
             if let Some(offer) = member(response, "AwardInfo") {
-                self.copy(node, offer, "BidDate");
-                self.copy(node, offer, "CashDiscount");
+                self.copy_fields(node, offer);
             }
         } else {
             xml.push_str("</AwardInfo>");
@@ -252,7 +256,7 @@ impl<'a> Writer<'a> {
             return false;
         };
         self.alternative.is_some()
-            || matches!(self.route.strategy, super::Strategy::Contract)
+            || matches!(self.route.strategy, super::Strategy::Contract(_))
                 && changes.values().any(|change| match change {
                     Change::Copy(nodes) => nodes
                         .first()
@@ -264,7 +268,7 @@ impl<'a> Writer<'a> {
 
     // GAEB 3.1 §4.3 D84/D86, 3.2–3.4 §3.3 X84/X86 and tgTextComplement.
     fn answer(&mut self, gap: Element<'a>, reply: Element<'a>) {
-        for tag in ["ComplBody", "ComplBodyDec", "ComplBodyInt"] {
+        for &tag in self.route.transfer.copies("TextComplement") {
             if member(reply, tag).is_some() {
                 self.copy(gap, reply, tag);
             } else if member(gap, tag).is_some() {
@@ -304,25 +308,7 @@ impl<'a> Writer<'a> {
     }
 
     fn offered(&mut self, request: Element<'a>, response: Element<'a>) {
-        for tag in [
-            "UP",
-            "UP110",
-            "UPComp1",
-            "UPComp2",
-            "UPComp3",
-            "UPComp4",
-            "UPComp5",
-            "UPComp6",
-            "DiscountPcnt",
-            "Markup",
-            "TimeQu",
-            "VAT",
-            "BidComm",
-            "Product",
-            "Sustainability",
-        ] {
-            self.copy(request, response, tag);
-        }
+        self.copy_fields(request, response);
         if member(request, "QtyTBD").is_some() {
             self.copy(request, response, "Qty");
             self.copy(request, response, "QtyDeterm");

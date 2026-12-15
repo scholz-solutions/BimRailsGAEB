@@ -6,7 +6,7 @@ use crate::{Decimal, PositionNumber};
 use bigdecimal::{BigDecimal, RoundingMode};
 use record::{Block, Line};
 pub(crate) use record::{FieldIssue, field_issues};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// Quantity determination for a single bill position.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,13 +42,32 @@ pub struct Takeoff {
     pub value: Option<BigDecimal>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Edition {
     Reb1979,
     Reb2009,
 }
 
-pub(crate) struct Source {
+pub(crate) type Fields = BTreeMap<&'static str, (usize, String)>;
+
+#[derive(Debug)]
+pub(crate) struct QtyDeterm {
+    pub at: usize,
+    pub references: Fields,
+    pub info_at: usize,
+    pub method_at: Option<usize>,
+    pub edition: Option<Edition>,
+    pub levels: Option<Vec<crate::bill::Level>>,
+    pub level_offsets: Vec<[usize; 4]>,
+    pub entries: Vec<Entry>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Entry {
+    pub at: usize,
+    pub detail: Option<usize>,
+    pub quantity: Option<usize>,
+    pub assignments: Vec<(usize, String)>,
     pub key: Option<[u8; 14]>,
     pub id: String,
     pub number: PositionNumber,
@@ -236,10 +255,12 @@ struct Prepared {
     total: Option<usize>,
 }
 
-fn prepare(source: Source, graph: &mut Graph, seen: &mut HashSet<String>) -> Result<Prepared> {
+fn prepare(source: &Entry, graph: &mut Graph, seen: &mut HashSet<String>) -> Result<Prepared> {
     let mut lines = vec![];
-    for (at, raw) in source.rows {
-        let line = Line::read(at, raw, graph.edition).ok_or(Fault(at, "invalid REB row"))?;
+    for (at, raw) in &source.rows {
+        let at = *at;
+        let line =
+            Line::read(at, raw.clone(), graph.edition).ok_or(Fault(at, "invalid REB row"))?;
         if !seen.insert(line.takeoff.address.clone()) {
             return Err(Fault(at, "duplicate REB address"));
         }
@@ -276,11 +297,11 @@ fn prepare(source: Source, graph: &mut Graph, seen: &mut HashSet<String>) -> Res
         return Err(Fault(line.offset, "unfinished REB formula"));
     }
     let item = Measurement {
-        id: source.id,
-        number: source.number,
+        id: source.id.clone(),
+        number: source.number.clone(),
         rows: lines.into_iter().map(|l| l.takeoff).collect(),
         total: None,
-        stated: source.stated,
+        stated: source.stated.clone(),
         estimated: false,
     };
     Ok(Prepared {
@@ -307,14 +328,14 @@ impl Prepared {
     }
 }
 
-pub(crate) fn calculate(sources: Vec<Source>, edition: Edition) -> Result<Vec<Measurement>> {
+pub(crate) fn calculate(sources: &[Entry], edition: Edition) -> Result<Vec<Measurement>> {
     let mut graph = Graph {
         edition,
         nodes: vec![],
         addresses: HashMap::new(),
     };
     let mut seen = HashSet::new();
-    let mut ordered: Vec<_> = sources.into_iter().enumerate().collect();
+    let mut ordered: Vec<_> = sources.iter().enumerate().collect();
     if edition == Edition::Reb1979 {
         ordered.sort_by_key(|(_, source)| source.key);
     }

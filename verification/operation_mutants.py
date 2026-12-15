@@ -55,8 +55,8 @@ MUTATIONS = [
     ("bids", "award", "cents - count / 2", "cents"),
     ("bids", "award", "cents + count / 2", "cents"),
     ("bids", "award", "maximum.max(amount)", "maximum.min(amount)"),
-    ("markup", "award", "self.all.as_ref()", "self.marked.as_ref()"),
-    ("markup", "award", "self.after_markup = true", "self.after_markup = false"),
+    ("markup", "pricing", "self.all.as_ref()", "self.marked.as_ref()"),
+    ("markup", "pricing", "self.after_markup = true", "self.after_markup = false"),
     ("markup", "rules/structure", "self.all.mixed", "false"),
     ("markup", "rules/structure", "self.marked.mixed", "false"),
     ("markup", "rules/structure", "rates.mixed", "false"),
@@ -86,7 +86,7 @@ MUTATIONS = [
     (
         "encoding_edits",
         "translator/conversion",
-        "self.original_offset(loss.offset)",
+        "doc.original_offset(loss.offset)",
         "loss.offset",
     ),
     (
@@ -251,7 +251,7 @@ MUTATIONS = [
     (
         "bill_summary",
         "translator/transition/billing",
-        "BILL.rejects(self.target.profile, &Observation::Bill(true, false))",
+        "BILL.rejects(self.target.profile.rules(), &Observation::Bill(true, false))",
         "false",
     ),
     (
@@ -413,7 +413,7 @@ MUTATIONS = [
     (
         "reb_editions",
         "translator/measurements",
-        'method.and_then(super::scalar).as_deref() == Some("REB23003-2009")',
+        "method.and_then(edition) == Some(Edition::Reb2009)",
         "false",
     ),
     (

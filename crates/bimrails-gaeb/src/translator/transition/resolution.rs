@@ -14,7 +14,7 @@ impl Document {
         bid: &Self,
     ) -> Result<Vec<Diagnostic>, Diagnostic> {
         let profile = bid.identified()?;
-        if profile.phase != "85" {
+        if profile.phase != crate::transition::ALTERNATIVE.target {
             return self.check_bid(bid);
         }
         let mut issues = self.check_alternative(bid)?;
@@ -35,7 +35,7 @@ impl Document {
         &'a self,
         bid: &Self,
     ) -> Result<Cow<'a, Self>, Diagnostic> {
-        if bid.identified()?.phase != "85" {
+        if bid.identified()?.phase != crate::transition::ALTERNATIVE.target {
             return Ok(Cow::Borrowed(self));
         }
         let source = parse(self)?;
@@ -47,7 +47,8 @@ impl Document {
             program: "",
             boq_id: None,
         };
-        let mut writer = self.writer(&data, self.target(root, "86")?, self.route("86")?);
+        let route = self.authorize(crate::transition::CONTRACT)?;
+        let mut writer = self.writer(&data, self.target(root, route.target)?, route);
         let bill = required(required(root, "Award")?, "BoQ")?;
         let offered = required(required(reply, "Award")?, "BoQ")?;
         writer.copy(bill, offered, "BoQBody");
@@ -58,7 +59,12 @@ impl Document {
             .map(|p| &p.number)
             .zip(items(root))
             .collect();
-        for (row, node) in bid.bid_model("85")?.positions.iter().zip(items(reply)) {
+        for (row, node) in bid
+            .bid_model(crate::transition::ALTERNATIVE.target)?
+            .positions
+            .iter()
+            .zip(items(reply))
+        {
             let status = text(node, "AlterBidStatus");
             if matches!(status.as_deref(), Some("Modified" | "New")) {
                 continue;

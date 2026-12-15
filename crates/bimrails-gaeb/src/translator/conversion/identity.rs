@@ -1,13 +1,4 @@
-use super::{Diagnostic, Edition, Loss, Node, Plan, path, rewrite, scalar};
-
-pub(super) fn edition(profile: crate::Profile, date: Node<'_, '_>) -> Option<Edition> {
-    let value = scalar(date).unwrap_or_default();
-    let find = |month| Edition::find(profile.version, profile.phase, month);
-    // Only the 2007-06 XSD allows a VersDate outside the listed releases (tgVersDate).
-    find(Some(value.trim_ascii()))
-        .or_else(|| find(Some("2007-06")))
-        .or_else(|| find(None))
-}
+use super::{Diagnostic, Loss, Node, Plan, path, rewrite, scalar};
 
 // XML 1.0 §4.1. GAEB header digits are two-digit codes in decimal and
 // hexadecimal. Keep the radix and any leading zeros of a character reference.

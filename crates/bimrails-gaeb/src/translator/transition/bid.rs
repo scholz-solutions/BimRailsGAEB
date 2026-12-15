@@ -1,7 +1,8 @@
 use super::{Node, Writer};
 use crate::{
     BidData, Bidder, Diagnostic,
-    award::{Award, Issue, preparation::Plan, totals::Adjustment},
+    award::{Award, Issue, preparation::Plan},
+    pricing::Adjustment,
     translator::{award::categories, error},
 };
 use quick_xml::escape::escape;
@@ -66,7 +67,8 @@ impl<'a> Writer<'a> {
         }
         self.validate_discounts(request, data)?;
         let diagnostic = |issue: Issue| self.source.at(issue.offset, issue.code, issue.message);
-        let mut plan = Plan::prepare(request, data, self.target.profile).map_err(diagnostic)?;
+        let mut plan =
+            Plan::prepare(request, data, self.target.profile.rules()).map_err(diagnostic)?;
         self.open.extend(plan.open.drain(..).map(diagnostic));
         self.bid = Some(Response {
             plan,

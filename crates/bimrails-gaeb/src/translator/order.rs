@@ -1,8 +1,12 @@
-pub(super) mod delivery;
-use super::{Node, parse, scalar};
+mod delivery;
+use super::{
+    Node,
+    award::{child, text},
+    scalar,
+};
 use crate::{
-    Diagnostic, Document,
-    order::{self, Customer, Order},
+    Decimal, Diagnostic, Document, Profile,
+    order::{Customer, Line, Order, OrderDocument},
 };
 
 use crate::rules::order::Observation;
@@ -67,39 +71,59 @@ fn item_customers(
     Ok(customers)
 }
 
-impl Document {
-    fn orders(&self, field: &str) -> Result<Vec<Order>, Diagnostic> {
-        let profile = self.identified()?;
-        let ns = profile.namespace;
-        let xml = parse(self)?;
-        let mut orders = vec![];
-        for order in xml
-            .root_element()
+fn field(node: Node<'_, '_>, name: &str) -> Option<(String, usize)> {
+    let n = child(node, name)?;
+    Some((scalar(n)?, n.range().start))
+}
+
+pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<OrderDocument, Diagnostic> {
+    let ns = profile.namespace;
+    let mut orders = vec![];
+    for order in root.children().filter(|n| n.has_tag_name((ns, "Order"))) {
+        let info = child(order, "OrderInfo").unwrap_or(order);
+        let mut lines = vec![];
+        for item in order
             .children()
-            .filter(|n| n.has_tag_name((ns, "Order")))
+            .filter(|n| n.has_tag_name((ns, "OrderItem")))
         {
-            let reference = order
-                .children()
-                .filter(|n| n.has_tag_name((ns, "OrderInfo")))
-                .flat_map(|info| info.children())
-                .find(|n| n.has_tag_name((ns, field)))
-                .and_then(|n| Some((scalar(n)?, n.range().start)));
-            let mut customers = vec![];
-            for item in order
-                .children()
-                .filter(|n| n.has_tag_name((ns, "OrderItem")))
-            {
-                customers.extend(item_customers(item, profile)?);
-            }
-            orders.push(Order {
-                offset: order.range().start,
-                reference,
-                customers,
+            let quantity = child(item, "Qty")
+                .map(|n| {
+                    scalar(n)
+                        .as_deref()
+                        .and_then(Decimal::parse)
+                        .map(|amount| (amount, n.range().start))
+                        .ok_or_else(|| {
+                            super::error(
+                                n,
+                                "order.quantity",
+                                "invalid quantity (GAEB tgOrderItem/Qty)",
+                            )
+                        })
+                })
+                .transpose()?;
+            lines.push(Line {
+                offset: item.range().start,
+                id: item.attribute("ID").map(|id| id.trim().to_owned()),
+                reference: field(item, "RepOrder"),
+                customers: item_customers(item, profile)?,
+                quantity,
+                character: text(item, "ItemChara"),
+                delivery: text(item, "DeliveryChara"),
+                terms: delivery::terms(item)?,
             });
         }
-        Ok(orders)
+        orders.push(Order {
+            offset: order.range().start,
+            header: delivery::header(info),
+            reference: field(info, "RepOrder"),
+            terms: delivery::terms(info)?,
+            lines,
+        });
     }
+    Ok(OrderDocument { orders })
+}
 
+impl Document {
     /// Check X93/X94 and X96/X97 references or an X96 delivery against its call order.
     ///
     /// # Errors
@@ -123,8 +147,9 @@ impl Document {
                     "expected X93/X94, X96/X96 or X96/X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
                 )
             })?;
-        let field = exchange.reference;
-        Ok(order::compare(&self.orders(field)?, &reply.orders(field)?)
+        Ok(self
+            .order_model()?
+            .compare(reply.order_model()?, exchange)
             .into_iter()
             .map(|e| reply.at(e.offset, e.code, e.message.into()))
             .collect())

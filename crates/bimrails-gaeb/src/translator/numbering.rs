@@ -4,10 +4,12 @@ use super::{
 };
 use crate::{
     Profile,
-    rules::numbering::{CategoryNumbers, Depth, Level, Mask, Part, Sequence},
+    bill::{Alignment, Level, Part},
+    rules::numbering::{CategoryNumbers, Depth, MASK_RULES, Mask, Sequence},
 };
 
 pub(super) fn level(node: Node<'_, '_>) -> Option<Level> {
+    let width_spelling = text(node, "Length")?;
     Some(Level {
         part: match text(node, "Type")?.as_str() {
             "Lot" => Part::Lot,
@@ -16,10 +18,59 @@ pub(super) fn level(node: Node<'_, '_>) -> Option<Level> {
             "Index" => Part::Index,
             _ => return None,
         },
-        width: text(node, "Length")?.trim().parse().ok()?,
+        width: width_spelling.trim().parse().ok()?,
+        width_spelling,
+        label: text(node, "LblBoQBkdn"),
         numeric: text(node, "Num").as_deref() == Some("Yes"),
-        right_aligned: text(node, "Alignment").as_deref() == Some("right"),
+        alignment: match text(node, "Alignment").as_deref() {
+            Some("right") => Some(Alignment::Right),
+            Some("left") => Some(Alignment::Left),
+            _ => None,
+        },
     })
+}
+
+pub(super) fn declarations<'a>(header: Node<'a, 'a>) -> impl Iterator<Item = Node<'a, 'a>> {
+    let ns = header.tag_name().namespace().unwrap_or_default();
+    header
+        .children()
+        .filter(move |n| n.has_tag_name((ns, "BoQBkdn")))
+}
+
+// X31 and X80–X89B tgBoQBkdn. Keep malformed declarations out of the bill without
+// losing the observations used by the single-document checks.
+fn declared(node: Node<'_, '_>) -> Option<Level> {
+    let level = level(node)?;
+    if !(1..=14).contains(&level.width)
+        || !matches!(text(node, "Num")?.as_str(), "Yes" | "No")
+        || level
+            .label
+            .as_ref()
+            .is_some_and(|s| !level.part.allows_label() || s.chars().count() > 40)
+    {
+        return None;
+    }
+    let names = [
+        Some("Type"),
+        level.label.as_ref().map(|_| "LblBoQBkdn"),
+        Some("Length"),
+        Some("Num"),
+        level.alignment.as_ref().map(|_| "Alignment"),
+    ];
+    let fields = node
+        .children()
+        .filter(|n| n.is_element() && n.tag_name().namespace() == node.tag_name().namespace())
+        .map(|n| n.tag_name().name());
+    fields.eq(names.into_iter().flatten()).then_some(level)
+}
+
+pub(super) fn breakdown(info: Node<'_, '_>, profile: Profile) -> Option<Vec<Level>> {
+    let mask = Mask {
+        levels: declarations(info).map(declared).collect::<Option<_>>()?,
+        ..Mask::default()
+    };
+    let context = profile.rules();
+    (!MASK_RULES.iter().any(|rule| rule.rejects(context, &mask))).then_some(mask.levels)
 }
 
 fn numbered<'a>(list: Node<'a, 'a>, ns: &'a str) -> impl Iterator<Item = Node<'a, 'a>> {
@@ -109,20 +160,14 @@ pub(super) fn masks(root: Node<'_, '_>, profile: Profile) -> Vec<Mask> {
             } else {
                 child(bill, "BoQInfo")?
             };
-            let levels = info
-                .children()
-                .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
-                .map(level)
-                .collect::<Option<Vec<_>>>()?;
+            let levels = declarations(info).map(level).collect::<Option<Vec<_>>>()?;
             if levels.is_empty() {
                 return None;
             }
             let mut mask = Mask {
                 offset: info.range().start,
-                categories: Vec::new(),
-                positions: Vec::new(),
-                depths: Vec::new(),
                 levels,
+                ..Mask::default()
             };
             numbers(bill, ns, &mut mask);
             Some(mask)

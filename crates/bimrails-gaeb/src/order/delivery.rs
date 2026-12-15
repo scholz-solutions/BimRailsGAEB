@@ -1,17 +1,23 @@
-use super::{Mismatch, Order, error};
+use super::{Mismatch, Order, compare_customers, error};
 use crate::Decimal;
 use std::collections::{BTreeMap, HashMap};
 
 // GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1, tgOrderInfo/CallOrder.
 pub(crate) const DELIVERY: &str = "COfromCO";
 
+#[derive(Debug)]
 pub(crate) struct Call {
     pub offset: usize,
     pub kind: Option<(String, usize)>,
     pub number: Option<String>,
+    pub number_at: usize,
 }
 
 impl Call {
+    pub fn provided_number(&self) -> Option<&str> {
+        self.number.as_deref().filter(|s| !s.trim().is_empty())
+    }
+
     pub fn eligible(&self) -> bool {
         matches!(
             self.kind.as_ref().map(|v| v.0.as_str()),
@@ -26,27 +32,36 @@ pub(super) fn permitted(amount: &Decimal, ordered: Option<&Decimal>) -> bool {
         && ordered.is_none_or(|limit| amount.value() <= limit.value())
 }
 
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub(crate) enum Value {
     Text(String),
     Currency(Option<String>, String),
     Number(bigdecimal::BigDecimal),
 }
 
-pub(crate) type Terms = BTreeMap<String, (Value, usize)>;
-
-pub(crate) struct Delivery {
-    pub header: Call,
-    pub reference: Option<(String, usize)>,
-    pub terms: Terms,
-    pub lines: Vec<Line>,
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum Term {
+    Article,
+    ArticleId,
+    SupplierArticle,
+    SupplierArticleId,
+    CustomerArticle,
+    CatalogArticle,
+    Catalog,
+    Unit,
+    AlternativeUnit,
+    Offer,
+    Inquiry,
+    PriceType,
+    Currency,
+    Ean,
+    OfferPrice,
+    NetPrice,
+    PriceBasis,
+    Vat,
 }
 
-pub(crate) struct Line {
-    pub key: Order,
-    pub quantity: Option<(Decimal, usize)>,
-    pub terms: Terms,
-}
+pub(crate) type Terms = BTreeMap<Term, (Value, usize)>;
 
 fn compare_terms(source: &Terms, target: &Terms, offset: usize, issues: &mut Vec<Mismatch>) {
     const TERMS: &str = "delivery must retain the order terms (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo and tgOrderItem)";
@@ -60,7 +75,7 @@ fn compare_terms(source: &Terms, target: &Terms, offset: usize, issues: &mut Vec
     }
 }
 
-impl Delivery {
+impl Order {
     fn check_header(&self, reply: &Self, issues: &mut Vec<Mismatch>) {
         let header = &reply.header;
         if header.kind.as_ref().is_none_or(|v| v.0 != DELIVERY) {
@@ -70,7 +85,7 @@ impl Delivery {
                 "expected delivery from a call order (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo)",
             ));
         }
-        if self.header.number.is_none()
+        if self.header.provided_number().is_none()
             || self.header.number.as_ref() != reply.reference.as_ref().map(|v| &v.0)
         {
             issues.push(error(
@@ -79,7 +94,7 @@ impl Delivery {
                 super::REFERENCE,
             ));
         }
-        if header.number.is_none() {
+        if header.provided_number().is_none() {
             issues.push(error(
                 header.offset,
                 "order.number",
@@ -89,7 +104,7 @@ impl Delivery {
         compare_terms(&self.terms, &reply.terms, header.offset, issues);
     }
 
-    pub fn compare(&self, reply: &Self) -> Vec<Mismatch> {
+    pub fn compare_delivery(&self, reply: &Self) -> Vec<Mismatch> {
         const AMOUNT: &str = "invalid call quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)";
         const ITEM: &str = "delivery must reference an order item once (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/RepOrder)";
         let mut issues = Vec::new();
@@ -100,16 +115,21 @@ impl Delivery {
         let mut source: HashMap<_, _> = self
             .lines
             .iter()
-            .filter_map(|line| Some((&line.key.reference.as_ref()?.0, line)))
+            .filter_map(|line| Some((line.id.as_ref()?, line)))
             .collect();
         for line in &reply.lines {
-            let at = line.key.offset;
-            let key = line.key.reference.as_ref();
+            let at = line.offset;
+            let key = line.reference.as_ref();
             let Some(original) = key.and_then(|(id, _)| source.remove(id)) else {
                 issues.push(error(key.map_or(at, |v| v.1), "order.item", ITEM));
                 continue;
             };
-            original.key.compare(&line.key, &mut issues);
+            compare_customers(
+                original.customers.iter(),
+                line.customers.iter(),
+                at,
+                &mut issues,
+            );
             let limit = original.quantity.as_ref().map(|q| &q.0);
             if line
                 .quantity

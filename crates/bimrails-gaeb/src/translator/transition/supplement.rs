@@ -1,5 +1,5 @@
 use super::{
-    Derivation, Inputs, Node, Strategy, Writer,
+    Derivation, Inputs, Node, Writer,
     contract::{items, nodes},
     member,
 };
@@ -24,16 +24,8 @@ impl Document {
         data: &IssueData<'_>,
         items: &BTreeSet<String>,
     ) -> Result<Derivation, Diagnostic> {
-        let route = self.route("83")?;
-        if !matches!(route.strategy, Strategy::Invitation { supplement: true }) {
-            return Err(self.at(
-                0,
-                "phase.transition",
-                format!("expected an X86 contract ({SOURCE})"),
-            ));
-        }
-        self.project(
-            route,
+        self.transfer(
+            crate::transition::SUPPLEMENT,
             data,
             Inputs {
                 supplement: Some(items),

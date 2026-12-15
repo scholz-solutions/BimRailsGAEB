@@ -1,107 +1,94 @@
-use super::super::award::{child, text};
-use super::{Node, item_customers, parse, scalar};
+use super::{Node, field, scalar};
 use crate::{
     Decimal, Diagnostic, Document,
     order::{
         Order,
-        delivery::{Call, Delivery, Line, Terms, Value},
+        delivery::{Call, Term, Terms, Value},
     },
 };
 
-fn field(node: Node<'_, '_>, name: &str) -> Option<(String, usize)> {
-    let n = child(node, name)?;
-    Some((scalar(n)?, n.range().start))
-}
-
-pub(in crate::translator) fn header(order: Node<'_, '_>) -> Call {
-    let info = child(order, "OrderInfo").unwrap_or(order);
+pub(super) fn header(info: Node<'_, '_>) -> Call {
+    let number = field(info, "PartNo");
     Call {
         offset: info.range().start,
         kind: field(info, "CallOrder"),
-        number: text(info, "PartNo").filter(|s| !s.trim().is_empty()),
+        number_at: number.as_ref().map_or(info.range().start, |n| n.1),
+        number: number.map(|n| n.0),
     }
 }
 
 // GAEB tgOrderInfo and tgOrderItem. Numeric prices and quantities compare
 // by value, while article numbers retain their leading zeroes.
-fn terms(node: Node<'_, '_>) -> Terms {
+pub(super) fn terms(node: Node<'_, '_>) -> Result<Terms, Diagnostic> {
     let mut terms = Terms::new();
     for child in node
         .children()
         .filter(|n| n.is_element() && n.tag_name().namespace() == node.tag_name().namespace())
     {
-        let name = child.tag_name().name();
-        let Some(value) = scalar(child) else { continue };
-        let term = match name {
-            "ArtNo" | "ArtNoID" | "SupplierArtNo" | "SupplierArtNoID" | "CustomerArtNo"
-            | "CustumerArtNo" | "CatalogArtNo" | "CatalogNo" | "QU" | "AQU" | "OfferNo"
-            | "InquiryNo" | "PriceChara" => Value::Text(value),
-            "Cur" => Value::Currency(child.attribute("ISO").map(str::to_owned), value),
-            "EAN" | "OfferPrice" | "NetPrice" | "PriceBasis" | "VAT" => Decimal::parse(&value)
-                .map_or(Value::Text(value), |v| Value::Number(v.value().clone())),
+        let term = match child.tag_name().name() {
+            "ArtNo" => Term::Article,
+            "ArtNoID" => Term::ArticleId,
+            "SupplierArtNo" => Term::SupplierArticle,
+            "SupplierArtNoID" => Term::SupplierArticleId,
+            "CustomerArtNo" | "CustumerArtNo" => Term::CustomerArticle,
+            "CatalogArtNo" => Term::CatalogArticle,
+            "CatalogNo" => Term::Catalog,
+            "QU" => Term::Unit,
+            "AQU" => Term::AlternativeUnit,
+            "OfferNo" => Term::Offer,
+            "InquiryNo" => Term::Inquiry,
+            "PriceChara" => Term::PriceType,
+            "Cur" => Term::Currency,
+            "EAN" => Term::Ean,
+            "OfferPrice" => Term::OfferPrice,
+            "NetPrice" => Term::NetPrice,
+            "PriceBasis" => Term::PriceBasis,
+            "VAT" => Term::Vat,
             _ => continue,
         };
-        terms.insert(name.to_owned(), (term, child.range().start));
+        let value = scalar(child).ok_or_else(|| {
+            super::super::error(
+                child,
+                "order.terms",
+                "expected a scalar order term (GAEB tgOrderItem)",
+            )
+        })?;
+        let value = match term {
+            Term::Currency => Value::Currency(child.attribute("ISO").map(str::to_owned), value),
+            Term::Ean | Term::OfferPrice | Term::NetPrice | Term::PriceBasis | Term::Vat => {
+                let number = Decimal::parse(&value).ok_or_else(|| {
+                    super::super::error(
+                        child,
+                        "order.terms",
+                        "invalid numerical term (GAEB tgOrderItem)",
+                    )
+                })?;
+                Value::Number(number.value().clone())
+            }
+            _ => Value::Text(value),
+        };
+        terms.insert(term, (value, child.range().start));
     }
-    terms
+    Ok(terms)
 }
 
-fn read(doc: &Document, source: bool) -> Result<Delivery, Diagnostic> {
-    let profile = doc.identified()?;
-    let xml = parse(doc)?;
-    let ns = profile.namespace;
-    let mut orders = xml
-        .root_element()
-        .children()
-        .filter(|n| n.has_tag_name((ns, "Order")));
-    let invalid = || {
-        doc.at(
-            0,
-            "order.phase",
-            "expected one X96 call order and delivery (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
-        )
-    };
-    let order = orders.next().ok_or_else(invalid)?;
-    let header = header(order);
-    if orders.next().is_some() || (source && !header.eligible()) {
-        return Err(invalid());
-    }
-    let info = child(order, "OrderInfo").unwrap_or(order);
-    let mut lines = vec![];
-    for item in order
-        .children()
-        .filter(|n| n.has_tag_name((ns, "OrderItem")))
+fn read(doc: &Document, source: bool) -> Result<&Order, Diagnostic> {
+    let orders = &doc.order_model()?.orders;
+    if let [order] = orders.as_slice()
+        && (!source || order.header.eligible())
     {
-        let offset = item.range().start;
-        let reference = if source {
-            item.attribute("ID")
-                .map(|id| (id.trim().to_owned(), offset))
-        } else {
-            field(item, "RepOrder")
-        };
-        let key = Order {
-            offset,
-            reference,
-            customers: item_customers(item, profile)?,
-        };
-        let quantity = field(item, "Qty").and_then(|(v, at)| Some((Decimal::parse(&v)?, at)));
-        lines.push(Line {
-            key,
-            quantity,
-            terms: terms(item),
-        });
+        return Ok(order);
     }
-    Ok(Delivery {
-        header,
-        reference: field(info, "RepOrder"),
-        terms: terms(info),
-        lines,
-    })
+    Err(doc.at(
+        0,
+        "order.phase",
+        "expected one X96 call order and delivery (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
+    ))
 }
 
 pub(super) fn check(doc: &Document, reply: &Document) -> Result<Vec<Diagnostic>, Diagnostic> {
     Ok(read(doc, true)?
-        .compare(&read(reply, false)?)
+        .compare_delivery(read(reply, false)?)
         .into_iter()
         .map(|m| reply.at(m.offset, m.code, m.message.into()))
         .collect())

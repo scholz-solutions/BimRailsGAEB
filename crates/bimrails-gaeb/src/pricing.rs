@@ -1,5 +1,5 @@
 //! Exact unit-price arithmetic, independent of the exchange format.
-use crate::Decimal;
+use crate::{Decimal, bill::Markup};
 use bigdecimal::{BigDecimal, RoundingMode};
 
 /// Result of pricing one quantity. The difference is computed after rounding.
@@ -52,6 +52,86 @@ pub(crate) fn surcharge(
 ) -> BigDecimal {
     let rate = percent.value() * BigDecimal::new(1.into(), 2);
     rounded_amounts(&(base * rate), discount).after_discount
+}
+
+#[derive(Debug)]
+pub(crate) enum Adjustment {
+    Percent(Decimal),
+    Amount(Decimal),
+    Lump(Decimal),
+}
+
+impl Adjustment {
+    pub fn apply(&self, net: &BigDecimal) -> BigDecimal {
+        match self {
+            Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount,
+            Self::Amount(value) => net - value.value(),
+            Self::Lump(value) => value.value().clone(),
+        }
+    }
+}
+
+// GAEB 3.1 §2.8.2.11 and BVBS AVA X86, 1.30.20.40/50/70. MarkupItem 2
+// says "beginning of section", but the published .70 text and amounts
+// start a new basis after .50 (100, not 1500). Same interpretation for 3.4.
+pub(crate) struct Basis {
+    all: Option<BigDecimal>,
+    marked: Option<BigDecimal>,
+    after_markup: bool,
+}
+
+impl Default for Basis {
+    fn default() -> Self {
+        Self {
+            all: Some(BigDecimal::from(0)),
+            marked: Some(BigDecimal::from(0)),
+            after_markup: false,
+        }
+    }
+}
+
+pub(crate) fn add(total: &mut Option<BigDecimal>, value: Option<&BigDecimal>) {
+    if let Some(value) = value {
+        if let Some(amount) = total {
+            *amount += value;
+        }
+    } else {
+        *total = None;
+    }
+}
+
+impl Basis {
+    pub(crate) fn include(&mut self, marked: bool, value: Option<&BigDecimal>) {
+        if self.after_markup {
+            *self = Self::default();
+        }
+        add(&mut self.all, value);
+        if marked {
+            add(&mut self.marked, value);
+        }
+    }
+
+    pub(crate) fn surcharge_base<'a>(
+        &'a mut self,
+        kind: &Markup,
+        listed: Option<&'a BigDecimal>,
+    ) -> Option<&'a BigDecimal> {
+        self.after_markup = true;
+        self.base(kind, listed)
+    }
+
+    pub(crate) fn base<'a>(
+        &'a self,
+        kind: &Markup,
+        listed: Option<&'a BigDecimal>,
+    ) -> Option<&'a BigDecimal> {
+        match kind {
+            Markup::All => self.all.as_ref(),
+            Markup::Marked => self.marked.as_ref(),
+            Markup::Listed => listed,
+            Markup::Other => None,
+        }
+    }
 }
 
 /// Net amount of a position, surcharge or section.

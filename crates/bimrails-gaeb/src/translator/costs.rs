@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     CostApproach, Decimal, Diagnostic, Document, Profile,
+    cost::{BillId, ElementalCosting, EmbeddedBill},
     rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES, RULES},
 };
 use std::{borrow::Cow, collections::HashMap};
@@ -75,7 +76,7 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
     observations
 }
 
-fn project<'a>(root: Node<'a, 'a>, profile: Profile) -> Result<Bill<'a>, Diagnostic> {
+fn calculation_bill<'a>(root: Node<'a, 'a>, profile: Profile) -> Result<Bill<'a>, Diagnostic> {
     let ns = profile.namespace;
     let family = required(root, profile.family)?;
     let info = match profile.family {
@@ -133,11 +134,11 @@ impl Document {
         }
         let left = parse(self)?;
         let right = parse(calculation)?;
-        let findings =
-            project(left.root_element(), source)?.compare(&project(right.root_element(), target)?);
+        let findings = calculation_bill(left.root_element(), source)?
+            .compare(&calculation_bill(right.root_element(), target)?);
         let mut errors = vec![];
         crate::rules::check(
-            target,
+            target.rules(),
             RULES,
             super::located(&findings).chain(super::located(&calculation.content.costs)),
             |offset, code, message| errors.push(calculation.at(offset, code, message)),
@@ -208,6 +209,83 @@ fn approach(
     })
 }
 
+#[derive(Debug)]
+pub(super) struct Projection {
+    pub model: ElementalCosting,
+    pub price_errors: Vec<Diagnostic>,
+    approach_errors: Vec<Diagnostic>,
+}
+
+fn retain<T>(value: Result<T, Diagnostic>, errors: &mut Vec<Diagnostic>) -> Option<T> {
+    match value {
+        Ok(value) => Some(value),
+        Err(issue) => {
+            errors.push(issue);
+            None
+        }
+    }
+}
+
+fn approaches<'a>(
+    bill: Node<'a, 'a>,
+    ns: &'static str,
+) -> impl Iterator<Item = Result<CostApproach, Diagnostic>> {
+    let catalog = units(bill, ns);
+    super::items(bill, ns)
+        .flat_map(move |item| {
+            item.children()
+                .filter(move |n| n.has_tag_name((ns, "CostApproach")))
+                .map(move |node| (item, node))
+        })
+        .map(move |(item, node)| approach(item, node, &catalog))
+}
+
+pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Projection, Diagnostic> {
+    let family = required(root, "ElementalCosting")?;
+    let ns = profile.namespace;
+    let currency = child(family, "ECInfo").and_then(|i| text(i, "Cur"));
+    let elements = child(family, "ECBody").map(|body| super::reconcile::elements(body, profile));
+    let mut price_errors = Vec::new();
+    let mut approach_errors = Vec::new();
+    let additions = retain(super::reconcile::additions(family, ns), &mut price_errors);
+    let mut embedded = std::collections::BTreeMap::new();
+    for bill in bills(root, profile) {
+        let identity = BillId {
+            offset: bill.range().start,
+            id: bill
+                .attribute("ID")
+                .map(super::award::token)
+                .map(str::to_owned),
+        };
+        let prices = additions.as_ref().and_then(|entries| {
+            retain(
+                super::reconcile::priced(bill, ns, currency.clone(), entries),
+                &mut price_errors,
+            )
+        });
+        embedded.insert(
+            identity,
+            EmbeddedBill {
+                prices,
+                approaches: approaches(bill, ns)
+                    .filter_map(|entry| retain(entry, &mut approach_errors))
+                    .collect(),
+            },
+        );
+    }
+    let model = ElementalCosting {
+        offset: family.range().start,
+        currency,
+        elements,
+        bills: embedded,
+    };
+    Ok(Projection {
+        model,
+        price_errors,
+        approach_errors,
+    })
+}
+
 impl Document {
     /// Resolve cost entries in document order for X50, X51, X52 or X80.
     ///
@@ -219,20 +297,16 @@ impl Document {
         if !PHASES.contains(&profile.phase) {
             return Err(self.at(0, "gaeb.phase", "expected X50, X51, X52 or X80".into()));
         }
-        let doc = parse(self)?;
-        let ns = profile.namespace;
-        let mut result = Vec::new();
-        for bill in bills(doc.root_element(), profile) {
-            let catalog = units(bill, ns);
-            for item in super::items(bill, ns) {
-                for node in item
-                    .children()
-                    .filter(|n| n.has_tag_name((ns, "CostApproach")))
-                {
-                    result.push(approach(item, node, &catalog)?);
-                }
+        if profile.family == "ElementalCosting" {
+            let projection = self.elemental_costing()?;
+            if let Some(issue) = projection.approach_errors.first() {
+                return Err(issue.clone());
             }
+            return Ok(projection.model.approaches().cloned().collect());
         }
-        Ok(result)
+        let doc = parse(self)?;
+        bills(doc.root_element(), profile)
+            .flat_map(|bill| approaches(bill, profile.namespace))
+            .collect()
     }
 }

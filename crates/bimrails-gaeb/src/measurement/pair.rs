@@ -1,28 +1,10 @@
-use super::Source;
+use super::{Entry, QtyDeterm};
 use crate::award::Issue;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 const SOURCE: &str = "GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD";
 
-pub(crate) struct Entry {
-    pub at: usize,
-    pub detail: Option<usize>,
-    pub quantity: Option<usize>,
-    pub item: Source,
-    pub assignments: Vec<(usize, String)>,
-}
-
-pub(crate) type Fields = BTreeMap<&'static str, (usize, String)>;
-
-pub(crate) struct Record {
-    pub at: usize,
-    pub references: Fields,
-    pub method: Option<(usize, String)>,
-    pub levels: Vec<(usize, Fields)>,
-    pub entries: Vec<Entry>,
-}
-
-fn check_header(source: &Record, reply: &Record, errors: &mut Vec<Issue>) {
+fn check_header(source: &QtyDeterm, reply: &QtyDeterm, errors: &mut Vec<Issue>) {
     for (name, (at, value)) in &reply.references {
         if source
             .references
@@ -37,11 +19,8 @@ fn check_header(source: &Record, reply: &Record, errors: &mut Vec<Issue>) {
             ));
         }
     }
-    if !reply.method.as_ref().is_some_and(|(_, v)| {
-        matches!(v.as_str(), "REB23003-1979" | "REB23003-2009")
-            && source.method.as_ref().is_none_or(|(_, key)| key == v)
-    }) {
-        let at = reply.method.as_ref().map_or(reply.at, |m| m.0);
+    if reply.edition.is_none() || source.method_at.is_some() && source.edition != reply.edition {
+        let at = reply.method_at.unwrap_or(reply.at);
         errors.push(Issue::new(
             at,
             "measurement.method",
@@ -49,11 +28,17 @@ fn check_header(source: &Record, reply: &Record, errors: &mut Vec<Issue>) {
             SOURCE,
         ));
     }
-    compare_levels(source, reply, errors);
 }
 
-fn compare_levels(source: &Record, reply: &Record, errors: &mut Vec<Issue>) {
-    if source.levels.len() != reply.levels.len() {
+pub(crate) const LEVEL_FIELDS: [&str; 4] = ["Type", "Length", "Num", "Alignment"];
+
+fn compare_levels(
+    source: &QtyDeterm,
+    reply: &QtyDeterm,
+    unparsed: Vec<[bool; 4]>,
+    errors: &mut Vec<Issue>,
+) {
+    if source.level_offsets.len() != reply.level_offsets.len() {
         errors.push(Issue::new(
             reply.at,
             "measurement.breakdown",
@@ -61,13 +46,28 @@ fn compare_levels(source: &Record, reply: &Record, errors: &mut Vec<Issue>) {
             SOURCE,
         ));
     }
-    for ((_, original), (at, level)) in source.levels.iter().zip(&reply.levels) {
-        for name in ["Type", "Length", "Num", "Alignment"] {
-            let rule = original.get(name).map(|p| &p.1);
-            let current = level.get(name);
-            if rule != current.map(|p| &p.1) {
+    // GAEB 3.2–3.4 §7.3, tgBoQQD: compare the key layout, independent of
+    // level labels and the spelling of the integer length.
+    let changes = source
+        .levels
+        .as_ref()
+        .zip(reply.levels.as_ref())
+        .into_iter()
+        .flat_map(|(a, b)| a.iter().zip(b))
+        .map(|(a, b)| {
+            [
+                a.part != b.part,
+                a.width != b.width,
+                a.numeric != b.numeric,
+                a.alignment != b.alignment,
+            ]
+        })
+        .chain(unparsed);
+    for (fields, offsets) in changes.zip(&reply.level_offsets) {
+        for ((changed, at), name) in fields.into_iter().zip(offsets).zip(LEVEL_FIELDS) {
+            if changed {
                 errors.push(Issue::new(
-                    current.map_or(*at, |p| p.0),
+                    *at,
                     "measurement.breakdown",
                     &format!("different BoQBkdn/{name}"),
                     SOURCE,
@@ -118,8 +118,8 @@ fn compare_entry(original: &Entry, actual: &Entry, errors: &mut Vec<Issue>) {
         ));
         return;
     };
-    if original.item.stated.as_ref().map(crate::Decimal::value)
-        != actual.item.stated.as_ref().map(crate::Decimal::value)
+    if original.stated.as_ref().map(crate::Decimal::value)
+        != actual.stated.as_ref().map(crate::Decimal::value)
     {
         errors.push(Issue::new(
             actual.quantity.unwrap_or(at),
@@ -128,13 +128,7 @@ fn compare_entry(original: &Entry, actual: &Entry, errors: &mut Vec<Issue>) {
             SOURCE,
         ));
     }
-    compare_list(
-        &original.item.rows,
-        &actual.item.rows,
-        at,
-        "measurement.row",
-        errors,
-    );
+    compare_list(&original.rows, &actual.rows, at, "measurement.row", errors);
     compare_list(
         &original.assignments,
         &actual.assignments,
@@ -146,15 +140,16 @@ fn compare_entry(original: &Entry, actual: &Entry, errors: &mut Vec<Issue>) {
 
 // §7.2.2 uses the complete OZ, including the index. BVBS 57/58 and
 // 76/77 assign different XML IDs to the same positions across files.
-pub(crate) fn check(source: &Record, reply: &Record) -> Vec<Issue> {
+pub(crate) fn check(source: &QtyDeterm, reply: &QtyDeterm, unparsed: Vec<[bool; 4]>) -> Vec<Issue> {
     let mut errors = vec![];
     check_header(source, reply, &mut errors);
+    compare_levels(source, reply, unparsed, &mut errors);
     let mut seen = HashSet::new();
-    let original: HashMap<_, _> = source.entries.iter().map(|e| (&e.item.number, e)).collect();
+    let original: HashMap<_, _> = source.entries.iter().map(|e| (&e.number, e)).collect();
     for entry in &reply.entries {
         if let Some(expected) = original
-            .get(&entry.item.number)
-            .filter(|_| seen.insert(&entry.item.number))
+            .get(&entry.number)
+            .filter(|_| seen.insert(&entry.number))
         {
             compare_entry(expected, entry, &mut errors);
         } else {
@@ -167,11 +162,11 @@ pub(crate) fn check(source: &Record, reply: &Record) -> Vec<Issue> {
         }
     }
     for item in &source.entries {
-        if item.detail.is_some() && !seen.contains(&item.item.number) {
+        if item.detail.is_some() && !seen.contains(&item.number) {
             errors.push(Issue::new(
                 reply.at,
                 "measurement.missing",
-                &format!("missing takeoff for {}", item.item.id),
+                &format!("missing takeoff for {}", item.id),
                 SOURCE,
             ));
         }

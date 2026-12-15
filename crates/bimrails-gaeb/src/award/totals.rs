@@ -1,5 +1,9 @@
-use super::{Basis, Position};
-use crate::{Decimal, ItemAmount, pricing::rounded_amounts};
+use super::{Position, priced_offer};
+use crate::{
+    Decimal, ItemAmount,
+    bill::MarkupReference,
+    pricing::{Adjustment, Basis},
+};
 use bigdecimal::{BigDecimal, RoundingMode, Signed, Zero};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -13,29 +17,6 @@ pub struct BillTotal {
     pub net: Option<BigDecimal>,
     /// Gross if VAT is known and can be allocated.
     pub gross: Option<BigDecimal>,
-}
-
-#[derive(Debug)]
-pub(crate) enum Adjustment {
-    Percent(Decimal),
-    Amount(Decimal),
-    Lump(Decimal),
-}
-
-impl Adjustment {
-    pub fn apply(&self, net: &BigDecimal) -> BigDecimal {
-        match self {
-            Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount,
-            Self::Amount(value) => net - value.value(),
-            Self::Lump(value) => value.value().clone(),
-        }
-    }
-}
-
-#[derive(Debug)]
-pub(crate) struct Reference {
-    pub id: String,
-    pub quantity: Option<Decimal>,
 }
 
 pub(crate) struct Line {
@@ -60,7 +41,7 @@ pub(crate) struct Contract {
 // GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4, 3.4 §12.2.3 MarkupItem 3–4.
 // A reference can point into an earlier category of the same bill.
 pub(super) fn referenced<'a>(
-    lines: &[Reference],
+    lines: &[MarkupReference],
     omitted: &HashSet<String>,
     lookup: impl Fn(&str) -> Option<(&'a Position, &'a super::ItemFacts)>,
 ) -> Option<BigDecimal> {
@@ -226,9 +207,14 @@ impl Contract {
                 let list = referenced(&p.references, &self.omitted, |id| {
                     items.get(id).map(|&item| (item, &item.item.facts))
                 });
-                let value = basis
-                    .price(p, &p.item.facts, p.percentage.as_ref(), list.as_ref())
-                    .contribution;
+                let value = priced_offer(
+                    &mut basis,
+                    p,
+                    &p.item.facts,
+                    p.percentage.as_ref(),
+                    list.as_ref(),
+                )
+                .contribution;
                 // BVBS AVA 3.3 §4.5: the XML retains nominal prices even for unselected alternatives.
                 if !p.unit_only && !p.item.facts.status.cancelled {
                     record(p.item.id.as_deref()?, value.as_ref());

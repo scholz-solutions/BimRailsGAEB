@@ -3,9 +3,8 @@ use super::{
     complements::{Passage, links},
     confirmation::Terms,
     contract::{Amount, Prices, price},
-    totals::Adjustment,
 };
-use crate::Decimal;
+use crate::{Decimal, pricing::Adjustment};
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, HashMap};
 

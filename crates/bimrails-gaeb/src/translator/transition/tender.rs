@@ -1,6 +1,7 @@
-use super::{Derivation, Inputs, Node, Strategy, Writer, member, transition};
+use super::{Derivation, Inputs, Node, Writer, member, transition};
 use crate::{
     Diagnostic, Document, IssueData,
+    transition::Condition,
     translator::award::{alternative, text, unselected},
 };
 
@@ -27,44 +28,35 @@ fn bidder(node: Node<'_, '_>) -> bool {
 }
 
 impl Writer<'_> {
-    fn replay(&self) -> bool {
-        matches!(self.route.strategy, Strategy::Invitation { .. })
-            && self.source.profile().is_some_and(|p| p.phase == "86")
-    }
-
     pub(super) fn blank_bidder(&self, n: Node<'_, '_>) -> bool {
-        self.replay() && bidder(n)
+        self.route.transfer.tender == transition::Tender::ClearAnswers && bidder(n)
     }
 
     // BVBS AVA §5.6 masks the alternative; X84 tgBoQCtgy still requires Totals/Total.
     pub(super) fn omits_section(&self, n: Node<'_, '_>) -> bool {
-        matches!(self.route.strategy, Strategy::ContractBid) && unselected(n)
+        self.route.transfer.tender == transition::Tender::ReturnAnswers && unselected(n)
     }
 
-    pub(super) fn tender_field(&self, parent: Node<'_, '_>, n: Node<'_, '_>) -> bool {
-        let tag = n.tag_name().name();
-        if self.replay() {
-            return !(matches!(tag, "ContrNo" | "ContrDate" | "NotApplBoQ")
-                || bidder(parent) && matches!(tag, "ComplBodyDec" | "ComplBodyInt"));
-        }
-        if !matches!(self.route.strategy, Strategy::ContractBid) {
-            return true;
-        }
-        // GAEB 3.1 §2.7.5.5, 3.2–3.4 §4.5.5. Only bidder-specified quantities travel back.
-        match tag {
-            "Qty" if matches!(parent.tag_name().name(), "Item" | "SubDescr") => {
-                member(parent, "QtyTBD").is_some()
+    pub(super) fn retains(&self, parent: Node<'_, '_>, n: Node<'_, '_>) -> bool {
+        let name = parent.tag_name().name();
+        match self.route.transfer.condition(name, n.tag_name().name()) {
+            Condition::Always => true,
+            Condition::Never => false,
+            Condition::ExceptBidder => !bidder(parent),
+            // GAEB 3.1 §2.7.5.5, 3.2–3.4 §4.5.5.
+            Condition::FixedQuantity => name != "Item" || member(parent, "QtyTBD").is_none(),
+            Condition::RequestedQuantity => {
+                !matches!(name, "Item" | "SubDescr") || member(parent, "QtyTBD").is_some()
             }
             // GAEB 3.2–3.4 §4.5, BVBS AVA §5.6.
-            "IT" | "ITMarkup" => {
+            Condition::Priced => {
                 !alternative(parent, "ALNSerNo")
                     && !unselected(parent)
                     && text(parent, "Provis").as_deref() != Some("WithoutTotal")
                     && text(parent, "NotAppl").as_deref() != Some("Yes")
             }
-            "Remark" | "PerfDescr" | "Description" => n.descendants().any(bidder),
-            "TextComplement" => bidder(n),
-            _ => true,
+            Condition::HasBidder => n.descendants().any(bidder),
+            Condition::Bidder => bidder(n),
         }
     }
 }

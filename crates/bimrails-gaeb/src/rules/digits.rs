@@ -1,4 +1,4 @@
-use super::{ALL, BILLS, Rule};
+use super::{BILLS, Rule, RuleSet};
 use crate::Decimal;
 
 #[derive(Debug)]
@@ -22,7 +22,7 @@ pub(crate) static RULES: &[Rule<Width>] = &[
         code: "item.quantity-digits",
         source: SOURCE,
         message: "an item quantity permits at most 8 integer digits",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: BILLS,
         violated: |v| matches!(v, Width::Quantity(n) if *n > 8),
     },
@@ -30,7 +30,7 @@ pub(crate) static RULES: &[Rule<Width>] = &[
         code: "item.price-digits",
         source: SOURCE,
         message: "a unit price or component permits at most 10 integer digits",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: BILLS,
         violated: |v| matches!(v, Width::UnitPrice(n) if *n > 10),
     },
@@ -38,7 +38,7 @@ pub(crate) static RULES: &[Rule<Width>] = &[
         code: "item.total-digits",
         source: SOURCE,
         message: "an item total permits at most 11 integer digits",
-        versions: ALL,
+        set: RuleSet::Common,
         phases: BILLS,
         violated: |v| matches!(v, Width::Total(n) if *n > 11),
     },

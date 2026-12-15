@@ -1,9 +1,10 @@
+use self::version::Translator;
 use crate::location::Coordinates;
 use crate::{
     Decimal, Diagnostic, Profile,
     profiles::{PROFILES, decimal_name},
     rules::{
-        ObservedItem,
+        ObservedItem, RuleContext,
         digits::{self, Width},
     },
 };
@@ -26,7 +27,8 @@ pub struct Field {
 /// document can still expose item observations when a bill is ambiguous.
 #[derive(Debug, Default)]
 struct Projection {
-    bid: Option<Result<crate::award::Award, Diagnostic>>,
+    edition: Option<shapes::Edition>,
+    family: Option<family::Family>,
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
     widths: Vec<(usize, Width)>,
@@ -41,10 +43,9 @@ struct Projection {
 }
 
 impl Projection {
-    fn read(root: Node<'_, '_>, profile: Profile) -> Self {
-        let bid = (profile.family == "Award" && matches!(profile.phase, "83" | "84" | "85"))
-            .then(|| award::project(root, profile));
-        let other = if matches!(bid, Some(Ok(_))) {
+    fn read(root: Node<'_, '_>, profile: Profile, edition: Option<shapes::Edition>) -> Self {
+        let family = family::Family::project(root, profile);
+        let other = if family.as_ref().and_then(family::Family::bill).is_some() {
             Vec::new()
         } else {
             positions(root, profile.namespace)
@@ -52,7 +53,8 @@ impl Projection {
                 .collect()
         };
         Self {
-            bid,
+            family,
+            edition,
             other,
             coordinates: OnceLock::new(),
             widths: vec![],
@@ -73,9 +75,9 @@ impl Projection {
 
     fn positions(&self) -> impl Iterator<Item = &ObservedItem> {
         self.other.iter().chain(
-            self.bid
+            self.family
                 .as_ref()
-                .and_then(|b| b.as_ref().ok())
+                .and_then(family::Family::bill)
                 .into_iter()
                 .flat_map(|b| b.positions.iter())
                 .map(|p| &p.item),
@@ -137,9 +139,9 @@ impl Document {
                 doc.well_formed = true;
                 let root = xml.root_element();
                 match detect(root) {
-                    Ok(profile) => {
+                    Ok((reader, profile)) => {
                         doc.profile = Some(profile);
-                        (doc.decimals, doc.content) = translate(root, profile);
+                        (doc.decimals, doc.content) = translate(root, reader, profile);
                     }
                     Err(errors) => doc.diagnostics = errors,
                 }
@@ -315,7 +317,12 @@ fn scalar(node: Node<'_, '_>) -> Option<String> {
     )
 }
 
-fn check_release(header: Node<'_, '_>, profile: Profile, errors: &mut Vec<Diagnostic>) {
+fn check_release(
+    reader: &Translator,
+    header: Node<'_, '_>,
+    profile: Profile,
+    errors: &mut Vec<Diagnostic>,
+) {
     let mut dates = header
         .children()
         .filter(|n| n.has_tag_name((profile.namespace, "VersDate")));
@@ -325,7 +332,7 @@ fn check_release(header: Node<'_, '_>, profile: Profile, errors: &mut Vec<Diagno
     }
     if let Some(value) = scalar(date)
         && let Some(month) = shapes::year_month(&value)
-        && !shapes::Edition::supports(profile, month)
+        && !reader.supports(profile, month)
     {
         errors.push(error(
             date,
@@ -348,7 +355,7 @@ fn phase_value(family: Node<'_, '_>, errors: &mut Vec<Diagnostic>) -> Option<Str
 
 // GAEB entry schemas: tgGAEB, tgGAEBQD and tgGAEB_Cost. Restrict lookup
 // to the actual header and family. Embedded markup cannot spoof a DP.
-fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
+fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diagnostic>> {
     let ns = root.tag_name().namespace();
     let candidates: Vec<_> = PROFILES
         .iter()
@@ -361,6 +368,8 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
             "unknown GAEB root or namespace",
         )]);
     }
+    let reader = Translator::find(candidates[0].version)
+        .ok_or_else(|| vec![error(root, "gaeb.unsupported", "unknown version")])?;
     let mut errors = Vec::new();
     let mut headers = root
         .children()
@@ -408,18 +417,25 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
         errors.push(error(root, "gaeb.missing", "missing GAEB document family"));
     }
     if let (Some(header), Some(profile)) = (first, selected) {
-        check_release(header, profile, &mut errors);
+        check_release(reader, header, profile, &mut errors);
     }
-    selected.filter(|_| errors.is_empty()).ok_or(errors)
+    selected
+        .filter(|_| errors.is_empty())
+        .map(|p| (reader, p))
+        .ok_or(errors)
 }
 
-fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projection>) {
+fn translate(
+    root: Node<'_, '_>,
+    reader: &Translator,
+    profile: Profile,
+) -> (Vec<Field>, Arc<Projection>) {
     let decimals = || {
         let mut widths = Vec::new();
         let fields = fields(root, profile, &mut widths);
         (fields, widths)
     };
-    let content = || Projection::read(root, profile);
+    let content = || reader.read(root, profile);
     let ((fields, widths), mut model) = if root.range().len() < 256 * 1024 {
         (decimals(), content())
     } else {
@@ -542,7 +558,7 @@ impl Document {
 
     fn check_numbering(
         &self,
-        profile: Profile,
+        profile: RuleContext,
         mut report: impl FnMut(usize, &'static str, String),
     ) {
         let masks = &self.content.masks;
@@ -578,7 +594,11 @@ impl Document {
         );
     }
 
-    fn check_items(&self, profile: Profile, mut report: impl FnMut(usize, &'static str, String)) {
+    fn check_items(
+        &self,
+        profile: RuleContext,
+        mut report: impl FnMut(usize, &'static str, String),
+    ) {
         crate::rules::check(
             profile,
             crate::rules::ITEM_RULES,
@@ -615,7 +635,7 @@ impl Document {
     /// # Errors
     /// Invalid or conflicting identities prevent selection of a rule set.
     pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
-        let profile = self.identified()?;
+        let profile = self.identified()?.rules();
         let mut errors = vec![];
         let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
         self.check_items(profile, &mut report);
@@ -795,12 +815,14 @@ mod costs;
 mod declaration;
 mod difference;
 mod edits;
+mod family;
 mod invoice;
 mod issue;
 mod structure;
 mod sustainability;
 mod text;
 mod utf16;
+mod version;
 pub use edits::editor::{Editor, Element};
 mod measurements;
 mod numbering;
@@ -808,5 +830,6 @@ mod order;
 mod parallel;
 mod reconcile;
 mod rewrite;
+mod rule_context;
 mod shapes;
 pub(crate) mod transition;

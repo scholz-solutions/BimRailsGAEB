@@ -5,10 +5,11 @@ use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
     award::{
-        self, Award, Layout, Markup, Position, SubItem,
+        self, Award, Layout, Position, SubItem,
         complements::{Anchor, Description, Passage},
         time::Kind,
     },
+    bill::Markup,
 };
 use std::collections::HashSet;
 
@@ -326,8 +327,15 @@ fn declared(node: Node<'_, '_>) -> award::Declared {
     }
 }
 
-fn breakdown(info: Node<'_, '_>, ns: &str) -> Vec<Vec<(String, String)>> {
-    info.children()
+type OriginalLevels = Vec<Vec<(String, String)>>;
+
+fn original_breakdown(doc: &Document) -> Result<OriginalLevels, Diagnostic> {
+    let xml = super::parse(doc)?;
+    let ns = doc.identified()?.namespace;
+    let group = required(xml.root_element(), "Award")?;
+    let info = required(required(group, "BoQ")?, "BoQInfo")?;
+    Ok(info
+        .children()
         .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
         .map(|level| {
             level
@@ -341,7 +349,7 @@ fn breakdown(info: Node<'_, '_>, ns: &str) -> Vec<Vec<(String, String)>> {
                 })
                 .collect()
         })
-        .collect()
+        .collect())
 }
 
 fn request_positions(
@@ -433,10 +441,10 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         key_offset: key.or(details).unwrap_or(award).range().start,
         label: project.and_then(|p| text(p, "LblPrj")),
         bill: scalar(required(info, "Name")?).unwrap_or_default(),
-        breakdown: breakdown(info, ns),
+        breakdown: super::numbering::breakdown(info, profile),
         categories: paths,
         passages,
-        layout: Layout::from_positions(&positions, profile),
+        layout: Layout::from_positions(&positions, profile.rules()),
         positions,
         omitted: HashSet::new(),
         offset: info.range().start,
@@ -465,20 +473,50 @@ fn check_prices(lines: &award::IndependentPrices<'_>) -> award::bid_amounts::Che
     })
 }
 
-fn matching<'a>(request: &Award, bid: &'a Document) -> Result<&'a Award, Diagnostic> {
+fn matching<'a>(
+    doc: &Document,
+    request: &Award,
+    bid: &'a Document,
+) -> Result<&'a Award, Diagnostic> {
     let response = bid.bid_model("84")?;
-    if let Some(issue) = award::check_terms(request, response).into_iter().next() {
+    if let Some(issue) = award::check_terms(
+        request,
+        response,
+        doc.unparsed_change(request, bid, response)?,
+    )
+    .into_iter()
+    .next()
+    {
         return Err(bid.at(issue.offset, issue.code, issue.message));
     }
     Ok(response)
 }
 
 impl Document {
+    // Even two unprojectable masks can differ in their source fields.
+    pub(super) fn unparsed_change(
+        &self,
+        source: &Award,
+        bid: &Self,
+        response: &Award,
+    ) -> Result<Option<bool>, Diagnostic> {
+        if source.breakdown.is_some() && response.breakdown.is_some() {
+            return Ok(None);
+        }
+        Ok(Some(original_breakdown(self)? != original_breakdown(bid)?))
+    }
+
     pub(super) fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
-        if self.profile().is_some_and(|p| p.phase == phase)
-            && let Some(result) = &self.content.bid
+        if matches!(phase, "83" | "84" | "85")
+            && self.profile().is_some_and(|p| p.phase == phase)
+            && let Some(family) = &self.content.family
         {
-            return result.as_ref().map_err(Clone::clone);
+            if let Some(bill) = family.bill() {
+                return Ok(bill);
+            }
+            if let Some(error) = family.issue() {
+                return Err(error.clone());
+            }
         }
         Err(self.at(0, "gaeb.phase", format!("expected X{phase}")))
     }
@@ -491,10 +529,15 @@ impl Document {
     pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let request = self.bid_model("83")?;
         let response = bid.bid_model("84")?;
-        Ok(award::check_bid(request, response, check_prices)
-            .into_iter()
-            .map(|issue| bid.at(issue.offset, issue.code, issue.message))
-            .collect())
+        Ok(award::check_bid(
+            request,
+            response,
+            self.unparsed_change(request, bid, response)?,
+            check_prices,
+        )
+        .into_iter()
+        .map(|issue| bid.at(issue.offset, issue.code, issue.message))
+        .collect())
     }
 
     /// Compare item prices across X84 bids using this X83 as the basis.
@@ -507,7 +550,7 @@ impl Document {
         let request = self.bid_model("83")?;
         let responses = bids
             .iter()
-            .map(|bid| matching(request, bid))
+            .map(|bid| matching(self, request, bid))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(award::comparison(request, &responses))
     }

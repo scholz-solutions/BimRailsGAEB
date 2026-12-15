@@ -67,7 +67,8 @@ impl Document {
         let root = source.root_element();
         let reply = offer.root_element();
         let data = IssueData::default();
-        let mut writer = self.writer(&data, self.target(root, "85")?, self.route("85")?);
+        let route = self.authorize(crate::transition::ALTERNATIVE)?;
+        let mut writer = self.writer(&data, self.target(root, route.target)?, route);
         writer.inherit(root, prior.root_element(), reply)?;
         writer.write(reply)?;
         Ok(writer.finish()?.document)

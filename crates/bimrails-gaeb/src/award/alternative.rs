@@ -1,5 +1,5 @@
 use super::{Award, Issue, Position, check_header, check_position, preparation::Plan};
-use crate::{BidData, Profile};
+use crate::{BidData, rules::RuleContext};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const SOURCE: &str = "GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus";
@@ -78,7 +78,7 @@ impl AlternativeData {
     pub(crate) fn prepare(
         &self,
         mut award: Award,
-        profile: Profile,
+        profile: RuleContext,
         permission: bool,
     ) -> Result<Plan, Issue> {
         if self.reference_name.is_some() && (self.bid.vat.is_some() || self.bid.has_adjustments()) {
@@ -238,8 +238,9 @@ pub(crate) fn check(
     entries: &[Entry],
     reference: &Reference,
     expected: Option<&str>,
+    unparsed_change: Option<bool>,
 ) -> Vec<Issue> {
-    let mut issues = check_header(source, bid, true);
+    let mut issues = check_header(source, bid, true, unparsed_change);
     let mut pending: HashMap<_, _> = source.positions.iter().map(|p| (&p.number, p)).collect();
     let mut seen = HashSet::new();
     for (reply, entry) in bid.positions.iter().zip(entries) {

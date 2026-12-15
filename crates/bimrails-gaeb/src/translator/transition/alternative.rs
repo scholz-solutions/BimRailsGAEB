@@ -59,7 +59,7 @@ impl Document {
         offer: &AlternativeData,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "85",
+            crate::transition::ALTERNATIVE,
             data,
             Inputs {
                 alternative: Some(offer),
@@ -95,7 +95,9 @@ impl Document {
     ) -> Result<Vec<Diagnostic>, Diagnostic> {
         let source = self.bid_model("83")?;
         let target = bid.identified()?;
-        if target.phase != "85" || self.identified()?.version != target.version {
+        if target.phase != crate::transition::ALTERNATIVE.target
+            || self.identified()?.version != target.version
+        {
             return Err(bid.at(
                 0,
                 "gaeb.phase",
@@ -104,7 +106,7 @@ impl Document {
         }
         let xml = parse(bid)?;
         let root = xml.root_element();
-        let reply = bid.bid_model("85")?;
+        let reply = bid.bid_model(crate::transition::ALTERNATIVE.target)?;
         let entries: Vec<_> = items(root).map(entry).collect();
         Ok(alternative::check(
             source,
@@ -112,6 +114,7 @@ impl Document {
             &entries,
             &reference(root, target.version),
             expected,
+            self.unparsed_change(source, bid, reply)?,
         )
         .into_iter()
         .map(|e| bid.at(e.offset, e.code, e.message))
@@ -194,7 +197,7 @@ impl<'a> Writer<'a> {
             == Some("Yes");
         let diagnostic = |e: crate::award::Issue| self.source.at(e.offset, e.code, e.message);
         let mut plan = data
-            .prepare(model, self.target.profile, allowed)
+            .prepare(model, self.target.profile.rules(), allowed)
             .map_err(diagnostic)?;
         self.open.extend(plan.open.drain(..).map(diagnostic));
         self.alternative = Some(data);

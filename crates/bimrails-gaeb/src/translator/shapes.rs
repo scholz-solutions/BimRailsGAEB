@@ -2,7 +2,7 @@ use crate::{Profile, profiles::PROFILES};
 use regex::Regex;
 use std::sync::LazyLock;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Edition {
     pub profile: Profile,
     pub date: &'static str,
@@ -21,25 +21,8 @@ impl Edition {
         }
     }
 
-    // GAEB 3.1 (2007-06) tgGAEBInfo/VersDate uses unrestricted tgVersDate.
-    // The later entry schemas enumerate the allowed gYearMonth values.
-    pub fn supports(profile: Profile, month: &str) -> bool {
-        EDITIONS.iter().any(|e| {
-            e.profile == profile
-                && (e.date == month || (profile.version == "3.1" && e.date == "2007-06"))
-        })
-    }
-
     pub fn find(version: &str, phase: &str, date: Option<&str>) -> Option<Self> {
-        EDITIONS
-            .iter()
-            .copied()
-            .filter(|e| {
-                e.profile.version == version
-                    && e.profile.phase == phase
-                    && date.is_none_or(|d| d == e.date)
-            })
-            .max_by_key(|e| e.date)
+        super::version::Translator::find(version)?.edition(phase, date)
     }
 
     fn from_row(line: &'static str) -> Option<Self> {
@@ -75,16 +58,15 @@ pub(super) fn year_month(value: &str) -> Option<&str> {
     Some(MONTH.as_ref()?.captures(text)?.get(1)?.as_str())
 }
 
-static EDITIONS: LazyLock<Vec<Edition>> = LazyLock::new(|| {
+pub(super) fn editions() -> impl Iterator<Item = Edition> {
     DATA.lines()
         .take_while(|line| !line.is_empty())
         .filter_map(Edition::from_row)
-        .collect()
-});
+}
 
 const DATA: &str = include_str!("shapes.tsv");
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Shape(usize);
 
 struct Member {

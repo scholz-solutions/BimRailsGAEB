@@ -19,6 +19,7 @@ import sustainability_rules
 import takeoff_rules
 from lxml import etree as ET
 from profiles import entries
+from valuation import DECIMAL
 
 # GAEB 3.1 §2.8.2.1 explicitly differs from 3.2 §4.6.4 and 3.3 §4.6.5.
 # NotOffered is defined in 3.2 §4.6.3 and 3.3 §4.6.4.
@@ -197,10 +198,22 @@ def component_sum(item, phase):
         yield "item.price-components"
 
 
-def rule_codes(doc, version, phase, family, kind, financial):
-    if kind == "lexical" and family == "Order":
-        xml = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
+def lexical_issues(doc, version, phase, family):
+    xml = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
+    if family == "Order":
         yield from order_issues(xml, phase)
+    # GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4. A malformed price cannot express
+    # either a zero bid or the required explicit refusal.
+    if phase == "84" and version != "3.1":
+        for item in xml.findall(".//{*}Itemlist/{*}Item"):
+            value = item.findtext("{*}UP", "").strip()
+            if not DECIMAL.fullmatch(value) and item.findtext("{*}NotOffered") != "Yes":
+                yield "item.offer-missing"
+
+
+def rule_codes(doc, version, phase, family, kind, financial):
+    if kind == "lexical":
+        yield from lexical_issues(doc, version, phase, family)
     if kind == "takeoff-bvbs" or kind in descriptions.EXPECTED:
         yield from numbering.imported_numbers(doc, version)
     if kind == "branch":

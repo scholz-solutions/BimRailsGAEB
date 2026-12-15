@@ -87,7 +87,7 @@ impl Document {
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
     pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
-        self.transfer(phase, data, Inputs::default())
+        self.project(self.route(phase)?, data, Inputs::default())
     }
 
     /// Derive an X84 from this X83, retaining the invitation's award key.
@@ -100,7 +100,7 @@ impl Document {
         bid: &BidData,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "84",
+            transition::BID,
             data,
             Inputs {
                 bid: Some(bid),
@@ -119,7 +119,7 @@ impl Document {
         bid: &Self,
         award: &AwardData,
     ) -> Result<Derivation, Diagnostic> {
-        let route = self.route("86")?;
+        let route = self.authorize(transition::CONTRACT)?;
         if let Some(issue) = self.check_selected(bid)?.into_iter().next() {
             return Err(issue);
         }
@@ -149,8 +149,8 @@ impl Document {
                 "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
             )
         })?;
-        self.transfer(
-            target,
+        self.project(
+            self.route(target)?,
             data,
             Inputs {
                 order: Some(reply),
@@ -165,12 +165,17 @@ impl Document {
             self.at(
                 0,
                 "phase.transition",
-                format!(
-                    "no supported transition from X{} to X{phase} (GAEB 3.1 §4.3, 3.2–3.4 §3.3)",
-                    profile.phase
-                ),
+                transition::rejection(profile.phase, phase),
             )
         })
+    }
+
+    fn authorize(&self, route: &'static Transition) -> Result<&'static Transition, Diagnostic> {
+        let source = self.identified()?.phase;
+        if !route.accepts(source) {
+            return Err(self.at(0, "phase.transition", route.rejection(source)));
+        }
+        Ok(route)
     }
 
     /// Order X94 items or request a delivery from an X96 call order.
@@ -184,7 +189,7 @@ impl Document {
         purchase: &Purchase,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "96",
+            transition::PURCHASE,
             data,
             Inputs {
                 purchase: Some(purchase),
@@ -195,11 +200,11 @@ impl Document {
 
     fn transfer(
         &self,
-        phase: &str,
+        route: &'static Transition,
         data: &IssueData<'_>,
         input: Inputs<'_>,
     ) -> Result<Derivation, Diagnostic> {
-        self.project(self.route(phase)?, data, input)
+        self.project(self.authorize(route)?, data, input)
     }
 
     fn target(&self, root: Node<'_, '_>, phase: &str) -> Result<Edition, Diagnostic> {
@@ -282,8 +287,9 @@ impl Document {
                 details.as_ref().map(roxmltree::Document::root_element),
             )?,
             Strategy::Takeoff => writer.takeoffs(root, input.method)?,
-            Strategy::TimeAward => writer.framework(
+            Strategy::TimeAward(selection) => writer.framework(
                 root,
+                selection.missing,
                 input
                     .framework
                     .zip(offer.as_ref())
@@ -321,14 +327,14 @@ impl Document {
                     input.estimate.unwrap_or(&crate::EstimateData::default()),
                 )?;
             }
-            Strategy::Contract => {
+            Strategy::Contract(selection) => {
                 if let Some(((selected, award), xml)) = contract.zip(offer.as_ref()) {
                     writer.award(root, selected, xml.root_element(), award)?;
                 } else {
                     writer.open.push(self.at(
                         root.range().start,
                         "phase.bid",
-                        "missing selected X84 or X85".into(),
+                        selection.missing.into(),
                     ));
                 }
             }
@@ -421,12 +427,7 @@ impl<'a> Writer<'a> {
     }
 
     fn key_override(&self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
-        if self.data.boq_id.is_none()
-            || !matches!(
-                self.route.strategy,
-                Strategy::Estimate | Strategy::Contract | Strategy::Confirmation
-            )
-        {
+        if self.data.boq_id.is_none() || self.route.transfer.key != transition::Key::Preserve {
             return Ok(());
         }
         let source_key = member(root, "Award")
@@ -554,9 +555,6 @@ impl<'a> Writer<'a> {
         }
         let ns = node.tag_name().namespace();
         let name = node.tag_name().name();
-        let free = matches!(self.route.strategy, Strategy::Invitation { .. })
-            && name == "Item"
-            && member(node, "QtyTBD").is_some();
         let mut retained = Vec::new();
         if self.bid.is_some() {
             match name {
@@ -568,7 +566,7 @@ impl<'a> Writer<'a> {
                 _ => {}
             }
         }
-        let surcharge = matches!(self.route.strategy, Strategy::Confirmation)
+        let surcharge = self.route.transfer.complete_surcharge
             && name == "MarkupItem"
             && member(node, "IT").is_none()
             && shape.required().any(|field| field == "IT");
@@ -582,10 +580,7 @@ impl<'a> Writer<'a> {
                 continue;
             }
             let tag = child.tag_name().name();
-            if !self.route.strategy.retains(name, tag)
-                || (free && tag == "Qty")
-                || !self.tender_field(node, child)
-            {
+            if !self.retains(node, child) {
                 continue;
             }
             let Some(kind) = shape.child(tag) else {
@@ -611,14 +606,7 @@ impl<'a> Writer<'a> {
     fn required(&mut self, node: Node<'_, '_>, shape: Shape, retained: &[&str]) {
         let name = node.tag_name().name();
         for key in shape.required() {
-            if matches!(self.route.strategy, Strategy::TimeAward) && key == "MastAgrDate"
-                || matches!(self.route.strategy, Strategy::CallOff) && key == "CnstSite"
-            {
-                continue;
-            }
-            if self.time_bid.is_some()
-                && matches!(key, "BidDate" | "UP" | "Markup" | "BidUpDownPct" | "CTR")
-            {
+            if self.route.transfer.supplied.contains(&key) {
                 continue;
             }
             let present = match key.strip_prefix('@') {
@@ -632,14 +620,6 @@ impl<'a> Writer<'a> {
                     format!("missing {name}/{key}"),
                 ));
             }
-        }
-    }
-
-    fn family_tag(&self, name: &str) -> Option<&'static str> {
-        match (&self.route.strategy, name) {
-            (Strategy::Takeoff, "Award" | "Invoice") => Some("QtyDeterm"),
-            (Strategy::Invoice, "Award") => Some("Invoice"),
-            _ => None,
         }
     }
 
@@ -659,7 +639,7 @@ impl<'a> Writer<'a> {
         {
             return Ok(());
         }
-        if let Some(tag) = self.family_tag(name) {
+        if let Some(tag) = self.route.transfer.family(name) {
             let _ = write!(self.xml, "<{tag}>");
             if tag == "Invoice" {
                 self.field("DP", self.route.target);
@@ -701,10 +681,7 @@ impl<'a> Writer<'a> {
             }
             "Award" => {
                 self.field("DP", self.route.target);
-                if matches!(
-                    self.route.strategy,
-                    Strategy::Invitation { .. } | Strategy::ContractBid
-                ) {
+                if self.route.transfer.key == transition::Key::Require {
                     self.key(node, shape)?;
                 }
                 self.contents(node, shape, stack);
@@ -712,7 +689,7 @@ impl<'a> Writer<'a> {
             "AwardInfo" => {
                 if self.bid.is_none()
                     && let Some(key) = self.data.boq_id
-                    && !matches!(self.route.strategy, Strategy::Contract)
+                    && self.route.transfer.key != transition::Key::Preserve
                     && member(node, "BoQID").is_none()
                 {
                     self.field("BoQID", key);

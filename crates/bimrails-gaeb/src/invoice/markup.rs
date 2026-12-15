@@ -1,7 +1,7 @@
 use super::{Line, Observation, PositionNumber, Pricing, Statement};
 use crate::{
-    award::{Basis, totals::Reference},
-    pricing::surcharge,
+    bill::MarkupReference,
+    pricing::{Basis, surcharge},
 };
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
@@ -26,7 +26,7 @@ fn billed<'a>(line: &Line, replies: &Replies<'a>, zero: &'a BigDecimal) -> Optio
 
 // GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 3.
 // A contract SubQty alone does not allocate that quantity across partial invoices.
-fn listed(references: &[Reference], amounts: &Amounts<'_>) -> Option<BigDecimal> {
+fn listed(references: &[MarkupReference], amounts: &Amounts<'_>) -> Option<BigDecimal> {
     references
         .iter()
         .map(|reference| {

@@ -23,6 +23,7 @@ mod tests {
 }
 
 mod award;
+mod bill;
 mod cost;
 pub use cost::CostApproach;
 mod decimal;
@@ -52,7 +53,8 @@ pub use award::preparation::{BidData, Bidder, SubBid};
 pub use award::sustainability::Indicator;
 pub use award::time::TimeBid;
 pub use award::totals::BillTotal;
-pub use award::{BidRow, BidStatistics, Offer, PositionNumber, bid_subtotal};
+pub use award::{BidRow, BidStatistics, Offer, bid_subtotal};
+pub use bill::PositionNumber;
 pub use decimal::Decimal;
 pub use difference::Difference;
 pub use order::inquiry::Inquiry;

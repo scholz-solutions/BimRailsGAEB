@@ -5,14 +5,17 @@ use crate::{
     order::{
         Mismatch,
         delivery::{Call, DELIVERY},
-        purchase::Line,
         reply::{Exchange, Reply},
     },
 };
 
 pub(super) enum Preparation<'a> {
     Supplier(Reply<'a>),
-    Purchase(&'a Purchase, std::collections::HashSet<usize>, Option<Call>),
+    Purchase(
+        &'a Purchase,
+        std::collections::HashSet<usize>,
+        Option<&'a Call>,
+    ),
 }
 
 impl Preparation<'_> {
@@ -24,7 +27,7 @@ impl Preparation<'_> {
         match self {
             Self::Purchase(purchase, _, Some(base)) => vec![
                 ("CallOrder", Some(DELIVERY)),
-                ("RepOrder", base.number.as_deref()),
+                ("RepOrder", base.provided_number()),
                 (
                     "PartNo",
                     purchase.number.as_deref().filter(|v| !v.trim().is_empty()),
@@ -36,7 +39,13 @@ impl Preparation<'_> {
                 ("PartNo", purchase.number.as_deref()),
                 ("OrderConfNo", None),
             ],
-            Self::Supplier(reply) => vec![(reply.exchange.number, reply.data.number.as_deref())],
+            Self::Supplier(reply) => {
+                let number = match reply.exchange {
+                    Exchange::Quotation => "OfferNo",
+                    Exchange::Confirmation => "OrderConfNo",
+                };
+                vec![(number, reply.data.number.as_deref())]
+            }
         }
     }
 
@@ -64,34 +73,20 @@ impl<'a> Writer<'a> {
         purchase: &'a Purchase,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let ns = profile.namespace;
-        let mut orders = root.children().filter(|o| o.has_tag_name((ns, "Order")));
-        let Some(order) = orders
-            .next()
-            .filter(|_| orders.next().is_none() && self.data.boq_id.is_none())
-        else {
-            return Err(self.source.at(
-                root.range().start,
-                "phase.input",
-                "ambiguous or unrelated order data".into(),
-            ));
+        let orders = &self.source.order_model()?.orders;
+        let order = match orders.as_slice() {
+            [order] if self.data.boq_id.is_none() => order,
+            _ => {
+                return Err(self.source.at(
+                    root.range().start,
+                    "phase.input",
+                    "ambiguous or unrelated order data".into(),
+                ));
+            }
         };
-        let call = (profile.phase == self.route.target)
-            .then(|| super::super::order::delivery::header(order));
-        let lines = order
-            .children()
-            .filter(|n| n.has_tag_name((ns, "OrderItem")))
-            .map(|n| Line {
-                offset: n.range().start,
-                id: n.attribute("ID").map(str::trim),
-                delivery: member(n, "DeliveryChara").and_then(scalar),
-                character: member(n, "ItemChara").and_then(scalar),
-                quantity: member(n, "Qty")
-                    .and_then(scalar)
-                    .and_then(|s| crate::Decimal::parse(&s)),
-            });
+        let call = (profile.phase == self.route.target).then_some(&order.header);
         let diagnostic = |m: Mismatch| self.source.at(m.offset, m.code, m.message.into());
-        let selected = purchase.select(lines, call.as_ref()).map_err(diagnostic)?;
+        let selected = purchase.select(&order.lines, call).map_err(diagnostic)?;
         self.open.extend(selected.open.into_iter().map(diagnostic));
         self.order = Some(Preparation::Purchase(purchase, selected.omit, call));
         Ok(())
@@ -103,9 +98,8 @@ impl<'a> Writer<'a> {
         exchange: Exchange,
         data: &'a OrderReply,
     ) -> Result<(), Diagnostic> {
-        let ns = self.source.identified()?.namespace;
-        let orders = root.children().filter(|o| o.has_tag_name((ns, "Order")));
-        if self.data.boq_id.is_some() || (data.number.is_some() && orders.clone().count() != 1) {
+        let orders = &self.source.order_model()?.orders;
+        if self.data.boq_id.is_some() || (data.number.is_some() && orders.len() != 1) {
             return Err(self.source.at(
                 root.range().start,
                 "phase.input",
@@ -113,9 +107,9 @@ impl<'a> Writer<'a> {
             ));
         }
         let lines = orders
-            .flat_map(|order| order.children())
-            .filter(|n| n.has_tag_name((ns, "OrderItem")))
-            .map(|n| (n.range().start, n.attribute("ID").map(str::trim)));
+            .iter()
+            .flat_map(|order| &order.lines)
+            .map(|line| (line.offset, line.id.as_deref()));
         let reply = Reply { exchange, data };
         let diagnostic = |m: Mismatch| self.source.at(m.offset, m.code, m.message.into());
         let open = reply.validate(lines).map_err(diagnostic)?;
@@ -174,7 +168,7 @@ impl<'a> Writer<'a> {
             }
             for child in node.children().rev().filter(|c| c.has_tag_name((ns, tag))) {
                 if tag == "CallOrder"
-                    && CALL.rejects(self.target.profile, &Observation::CallPermitted)
+                    && CALL.rejects(self.target.profile.rules(), &Observation::CallPermitted)
                     && scalar(child).as_deref() == Some("V")
                 {
                     continue;
@@ -189,7 +183,7 @@ fn item_values<'a>(reply: &'a Reply<'_>, id: &str) -> Vec<(&'static str, Option<
     let price = reply.data.prices.get(id);
     let unavailable = reply.data.unavailable.contains(id);
     let mut values = vec![];
-    let replace = unavailable || reply.exchange.quote;
+    let replace = unavailable || reply.exchange == Exchange::Quotation;
     if replace {
         values.push(("DeliveryChara", unavailable.then_some("no supply")));
     }

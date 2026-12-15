@@ -15,7 +15,7 @@ impl Document {
         estimate: &EstimateData,
     ) -> Result<Derivation, Diagnostic> {
         self.transfer(
-            "82",
+            crate::transition::ESTIMATE,
             data,
             Inputs {
                 estimate: Some(estimate),
