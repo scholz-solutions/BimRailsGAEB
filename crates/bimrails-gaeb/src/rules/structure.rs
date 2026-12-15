@@ -167,7 +167,8 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10",
         message: "a unit price breakdown requires NoUPComps matching the number of labels",
         versions: ALL,
-        phases: super::ORDINARY_BILLS,
+        // X84 carries the prices alone; its labels belong to the X83.
+        phases: &["80", "81", "82", "83", "85", "86"],
         violated: |v| {
             matches!(v, Observation::Components { declared, labels, requested }
             if declared.unwrap_or_default() != *labels || (*requested && declared.is_none()))
