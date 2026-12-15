@@ -65,6 +65,9 @@ fn conformance() {
             "utf8"
                 | "entity"
                 | "truncated"
+                | "duplicate-dp"
+                | "nested-dp"
+                | "duplicate-header"
                 | "missing-header"
                 | "phase"
                 | "namespace"
@@ -199,14 +202,20 @@ fn verify_locations(
     let tags: &[&str] = match kind {
         "invalid-id" => &["ID=\"bad id\""],
         "version" => &["<Version>"],
-        "phase" => &["<DP>"],
+        "phase" | "duplicate-dp" | "nested-dp" => &["<DP>"],
         "date" => &["<Date>"],
+        "mixed-text" | "duplicate-header" => &["<GAEBInfo>"],
         "multiple" => &["<Version>", "<Date>", "<DP>"],
         _ => &[],
     };
     for tag in tags {
         let text = std::str::from_utf8(bytes).map_err(|_| "invalid UTF-8")?;
-        let (prefix, _) = text.split_once(tag).ok_or("missing mutated tag")?;
+        let (prefix, _) = if kind.starts_with("duplicate-") {
+            text.rsplit_once(tag)
+        } else {
+            text.split_once(tag)
+        }
+        .ok_or("missing mutated tag")?;
         let line = prefix.split('\n').count();
         let column = prefix
             .rsplit('\n')

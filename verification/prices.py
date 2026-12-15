@@ -178,7 +178,16 @@ def rule_codes(doc, version, phase, family, kind):
         yield from EXPECTATIONS.get(kind, [])
     if kind == "foreign":
         yield from allocations.foreign(doc, phase)
-    if kind in {"valid", "branch", "hint", "date", "invalid-id", "foreign"}:
+    if kind in {
+        "valid",
+        "branch",
+        "hint",
+        "split-dp",
+        "mixed-text",
+        "date",
+        "invalid-id",
+        "foreign",
+    }:
         yield from numbering.missing(doc, family)
     yield from numbering.additional(doc, kind, version)
     yield from costs.additional(doc, phase, kind)

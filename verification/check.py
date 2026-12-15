@@ -39,7 +39,7 @@ import vat
 from foreign import foreign, other_edition, reference_exports
 from generate import generate
 from lxml import etree as ET
-from robustness import UNPARSABLE
+from robustness import UNPARSABLE, duplicate_headers
 
 
 def verdicts(root, manifest):
@@ -89,6 +89,7 @@ def oracle(root, cases):
                     "vat",
                     "valid",
                     "hint",
+                    "split-dp",
                     "components",
                     "components-legacy",
                     "not-offered",
@@ -104,8 +105,8 @@ def oracle(root, cases):
     return rows
 
 
-def canonical(data):
-    parser = ET.XMLParser(no_network=True, resolve_entities=False)
+def canonical(data, *, deep=False):
+    parser = ET.XMLParser(no_network=True, resolve_entities=False, huge_tree=deep)
     return ET.tostring(
         ET.fromstring(data, parser).getroottree(), method="c14n2", with_comments=True
     )
@@ -133,6 +134,8 @@ def check_identity(doc, path, version, phase, family, kind):
             "wrong-edition",
             "date",
             "hint",
+            "split-dp",
+            "mixed-text",
             "invalid-id",
         )
     ):
@@ -157,6 +160,10 @@ def check_locations(kind, data, errors, path):
         "version": ("Version",),
         "phase": ("DP",),
         "date": ("Date",),
+        "mixed-text": ("GAEBInfo",),
+        "nested-dp": ("DP",),
+        "duplicate-dp": ("DP",),
+        "duplicate-header": ("GAEBInfo",),
         "multiple": ("Version", "Date", "DP"),
     }
     positions = {(e.line, e.column) for e in errors}
@@ -169,11 +176,11 @@ def check_locations(kind, data, errors, path):
         ) in positions
     for name in tags.get(kind, ()):
         token = f"<{name}>".encode()
-        offset = data.index(token)
-        expected = (
-            data[:offset].count(b"\n") + 1,
-            offset - data.rfind(b"\n", 0, offset),
+        offset = (
+            data.rindex(token) if kind.startswith("duplicate-") else data.index(token)
         )
+        prefix = data[:offset].decode("utf-8")
+        expected = (prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1]) + 1)
         assert expected in positions, (path, name, expected, positions)
 
 
@@ -200,7 +207,10 @@ def check_python(rows, root):
             data = path.read_bytes()
             doc = gaeb.Document(data)
             if kind not in UNPARSABLE:
-                assert canonical(doc.to_bytes()) == canonical(data), path
+                deep = kind == "nested-dp"
+                assert canonical(doc.to_bytes(), deep=deep) == canonical(
+                    data, deep=deep
+                ), path
             assert doc.to_bytes() == data, path
             check_identity(doc, path, version, phase, family, kind)
             errors = schema.validate(doc)
@@ -250,6 +260,7 @@ def prepare(root):
     cases = sorted(
         [
             *samples,
+            *duplicate_headers(samples, root),
             *reference_exports(root),
             *generate(root),
             *prices.variants(samples, root),

@@ -1,6 +1,9 @@
 """Reproducible mutations of independently generated GAEB instances."""
 
 import random
+from copy import deepcopy
+
+from lxml import etree as ET
 
 UNPARSABLE = frozenset({"utf8", "truncated", "entity"})
 
@@ -23,6 +26,17 @@ def mutations(data, phase):
         b'xsi:schemaLocation="' + namespace + b' https://example.invalid/blocked.xsd"'
     )
     yield "hint", data.replace(b"<GAEB ", b"<GAEB " + xsi + b" " + hint + b" ", 1)
+    field = f"<DP>{phase}</DP>".encode()
+    split = rng.randrange(1, len(phase))
+    encoded = f"<![CDATA[{phase[:split]}]]><!--DP-->&#{ord(phase[split])};{phase[split + 1 :]}"
+    yield "split-dp", data.replace(field, f"<DP>{encoded}</DP>".encode(), 1)
+    yield "duplicate-dp", data.replace(field, field * 2, 1)
+    text = rng.choice([b"!", b"&amp;", b"&#xA0;", b"<![CDATA[!]]>"])
+    yield "mixed-text", data.replace(b"<GAEBInfo>", b"<GAEBInfo>" + text, 1)
+    if phase == "31":
+        depth = rng.randrange(512, 769)
+        nested = b"<n>" * depth + phase.encode() + b"</n>" * depth
+        yield "nested-dp", data.replace(field, b"<DP>" + nested + b"</DP>", 1)
     if phase == "84":
         # XML Schema Part 2 §3.3.8, ID is an NCName. Put a second
         # attribute before ID to distinguish attribute location from tag.
@@ -33,3 +47,17 @@ def mutations(data, phase):
             "invalid-id",
             data.replace(b' ID="id1"', b' xmlns:a="urn:id" ID="bad id"', 1),
         )
+
+
+def duplicate_headers(samples, root):
+    folder = root / "duplicate-headers"
+    folder.mkdir(exist_ok=True)
+    for i, (xsd, source, version, phase, family, kind) in enumerate(samples):
+        if kind != "foreign" or phase != "83":
+            continue
+        tree = ET.parse(source, ET.XMLParser(no_network=True, resolve_entities=False))
+        header = tree.find("{*}GAEBInfo")
+        header.addnext(deepcopy(header))
+        path = folder / f"{i}.xml"
+        path.write_bytes(ET.tostring(tree, encoding="utf-8"))
+        yield xsd, path, version, phase, family, "duplicate-header"
