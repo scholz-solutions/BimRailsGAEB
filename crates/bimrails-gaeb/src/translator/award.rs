@@ -412,7 +412,10 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         positions,
         omitted: HashSet::new(),
         offset: info.range().start,
-        comments_allowed: project.and_then(|p| text(p, "BidCommPerm")).as_deref() == Some("Yes"),
+        comment_permission: project
+            .and_then(|p| child(p, "BidCommPerm"))
+            .filter(|&n| scalar(n).as_deref() == Some("Yes"))
+            .map(|n| n.range().start),
     })
 }
 

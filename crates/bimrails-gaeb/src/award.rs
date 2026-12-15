@@ -44,7 +44,7 @@ pub(crate) struct Award {
     pub bill: String,
     pub breakdown: Vec<Vec<(String, String)>>,
     pub categories: Vec<Vec<String>>,
-    pub comments_allowed: bool,
+    pub comment_permission: Option<usize>,
     pub positions: Vec<Position>,
     pub amounts: Vec<Declared>,
     pub sections: Vec<bid_amounts::Section>,
@@ -284,7 +284,15 @@ fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
             errors.push(Issue::new(bid.offset, code, detail, STRUCTURE));
         }
     }
-    if !request.comments_allowed {
+    if request.comment_permission.is_none() {
+        if let Some(at) = bid.comment_permission {
+            errors.push(Issue::new(
+                at,
+                "bid.comment-permission",
+                "only X83 can enable bidder comments",
+                COMMENTS,
+            ));
+        }
         for offset in &bid.layout.comments {
             errors.push(Issue::new(
                 *offset,

@@ -10,7 +10,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let dir = root.join("bid_headers");
     let probes = fs::read_to_string(dir.join("probe.tsv"))?;
     let mut schemas = HashMap::new();
-    assert_eq!(probes.lines().count(), 47);
+    assert_eq!(probes.lines().count(), 87);
     for line in probes.lines() {
         let [xsd, path, _, _, _, _]: [&str; 6] = line
             .split('\t')
@@ -25,7 +25,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         assert_eq!(schema.validate(&doc), [], "{path}");
     }
     let cases = fs::read_to_string(dir.join("cases.tsv"))?;
-    assert_eq!(cases.lines().count(), 26);
+    assert_eq!(cases.lines().count(), 46);
     for line in cases.lines() {
         let [source, reply, phase, expected]: [&str; 4] = line
             .split('\t')

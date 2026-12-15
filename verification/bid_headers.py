@@ -57,14 +57,53 @@ def cases(out, key, version):
             yield record(out, key + label, request, bid, issue, field)
 
 
+def commented(path, flag):
+    tree = xml(Path(path).read_bytes())
+    ns = ET.QName(tree).namespace
+    project = ET.Element(f"{{{ns}}}PrjInfo")
+    tree.find("{*}GAEBInfo").addnext(project)
+    ET.SubElement(project, f"{{{ns}}}NamePrj").text = "Project"
+    if flag:
+        ET.SubElement(project, f"{{{ns}}}BidCommPerm").text = flag
+    return tree
+
+
+def permissions(out, source, reply):
+    # GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13.
+    # Only the client can enable bidder comments, in the invitation.
+    for original, returned in (
+        ("Yes", "Yes"),
+        ("No", "No"),
+        ("No", "Yes"),
+        (None, "Yes"),
+    ):
+        name = f"{Path(source).stem}-{original}-{returned}"
+        left = out / (name + ".X83")
+        right = out / (name + ".X85")
+        a = commented(source, original)
+        b = commented(reply, returned)
+        left.write_bytes(ET.tostring(a, encoding="utf-8"))
+        raw = ET.tostring(b, encoding="utf-8")
+        right.write_bytes(raw)
+        field = b.find("{*}PrjInfo/{*}BidCommPerm")
+        expected = "-"
+        if original != "Yes" and returned == "Yes":
+            expected = "bid.comment-permission@" + locations(raw, b)[field]
+        yield left, right, expected
+
+
 def pairs(root, out):
+    invitations = {}
     for key, v, x, y, _ in rows(root / "markup/cases.tsv"):
         if key.endswith("-listed"):
+            invitations[key.split("-")[0]] = x
             for left, right, expected in cases(out, key, v):
                 yield x, left, y, right, v, "84", expected
     for schema, reply, v, source, _, mode, _ in rows(root / "alternatives/cases.tsv"):
         if mode != "full" or "sortsys" in reply:
             continue
+        for left, right, expected in permissions(out, source, reply):
+            yield invitations[Path(source).stem], left, schema, right, v, "85", expected
         tree = xml(Path(reply).read_bytes())
         field = tree.find("{*}Award/{*}AwardInfo/{*}Cur")
         field.text = "USD"
@@ -86,7 +125,7 @@ def run(root, verdicts):
     out = root / "bid_headers"
     out.mkdir(exist_ok=True)
     tests = list(pairs(root, out))
-    assert len(tests) == 26
+    assert len(tests) == 46
     manifest = out / "probe.tsv"
     with (
         (out / "cases.tsv").open("w", encoding="utf-8") as stream,
@@ -98,7 +137,7 @@ def run(root, verdicts):
                 print(x, left, v, "83", "Award", "header", sep="\t", file=probes)
             print(y, right, v, phase, "Award", "header", sep="\t", file=probes)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 47, [a for a in answers if a != "valid"][:3]
+    assert answers == ["valid"] * 87, [a for a in answers if a != "valid"][:3]
 
 
 def check(root):
@@ -109,7 +148,7 @@ def check(root):
             gaeb.Document(Path(path).read_bytes())
         )
     tests = list(rows(out / "cases.tsv"))
-    assert len(tests) == 26
+    assert len(tests) == 46
     for left, right, phase, expected in tests:
         request, reply = (gaeb.Document(Path(p).read_bytes()) for p in (left, right))
         issues = (
