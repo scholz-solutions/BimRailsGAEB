@@ -1,6 +1,32 @@
 use bimrails_gaeb::{Decimal, Document, IssueData, Schema, version};
 use std::{error::Error, fs, path::Path};
 
+// BVBS AVA §1.2, PDF 46 pp. 3–10, archives 48 and 49.
+fn printed_notes(source: &[u8], request: &Document, bid: &Document) -> Result<(), Box<dyn Error>> {
+    let source = roxmltree::Document::parse(str::from_utf8(source)?)?;
+    let request = roxmltree::Document::parse(str::from_utf8(request.as_bytes())?)?;
+    let bid = roxmltree::Document::parse(str::from_utf8(bid.as_bytes())?)?;
+    let extra = |n: &roxmltree::Node<'_, '_>| n.tag_name().name() == "AddText";
+    let expected = source.descendants().filter(extra);
+    let actual = request.descendants().filter(extra);
+    assert_eq!(expected.clone().count(), 9);
+    assert_eq!(actual.clone().count(), 9);
+    for (a, b) in expected.zip(actual) {
+        assert_eq!(a.descendants().count(), b.descendants().count());
+        for (old, new) in a.descendants().zip(b.descendants()) {
+            assert_eq!(old.ancestors().count(), new.ancestors().count());
+            assert_eq!(old.tag_name().name(), new.tag_name().name());
+            assert_eq!(old.text(), new.text());
+            assert!(old.attributes().eq(new.attributes()));
+        }
+    }
+    assert!(
+        bid.descendants()
+            .all(|n| !matches!(n.tag_name().name(), "AddText" | "image"))
+    );
+    Ok(())
+}
+
 fn table(request: &Document, bid: &Document, expected: &str) -> Result<(), Box<dyn Error>> {
     assert_eq!(request.check_bid(bid)?, []);
     let rows = request.compare_bids(&[bid])?;
@@ -92,6 +118,9 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         }
         let (request, bid) = doc.export_tender(&issue)?;
         assert!(doc.as_bytes() == raw);
+        if v == "3.3" {
+            printed_notes(&raw, &request.document, &bid.document)?;
+        }
         for (row, result) in pair.iter().zip([request, bid]) {
             assert_eq!(result.open, []);
             assert_eq!(result.document.diagnostics(), []);

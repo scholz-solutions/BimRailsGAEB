@@ -5,6 +5,7 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 from bvbs_ava import SECTIONS, expected, printed_prices, samples
+from bvbs_import import printed_notes
 from foreign import entry
 from lxml import etree as ET
 from profiles import entries
@@ -245,6 +246,13 @@ def check_table(source, reference, request, bid):
         )
 
 
+def notes(tree):
+    return [
+        ET.tostring(n, method="c14n", exclusive=True).replace(b"/DA81/", b"/DA83/", 1)
+        for n in tree.iter("{*}AddText")
+    ]
+
+
 def check(root):
     check_totals(root)
     lines = (root / "bvbs-tender/probe.tsv").read_text(encoding="utf-8").splitlines()
@@ -261,6 +269,12 @@ def check(root):
             assert doc.to_bytes() == Path(path).read_bytes()
         invitation, offer = (Path(p[1]).read_bytes() for p in paths)
         ref = published(root, version)
+        if version == "3.3":
+            printed_notes(xml(invitation))
+            original = next((root / "files/47").glob("*.[Xx]81"))
+            assert notes(xml(invitation)) == notes(xml(original.read_bytes()))
+            assert not list(ref.iter("{*}AddText", "{*}image"))
+            assert not list(xml(offer).iter("{*}AddText", "{*}image"))
         verify(xml(raw), xml(invitation), xml(offer), ref)
         check_table(xml(raw), ref, gaeb.Document(invitation), gaeb.Document(offer))
     print("4 BVBS X86 tender pairs and 296 reimported bid values checked")

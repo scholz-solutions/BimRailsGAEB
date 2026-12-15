@@ -1,6 +1,7 @@
 """BVBS 3.3 AVA (11.06.2021) §§1, 2.1, 2.3 and Bauausführung (04.04.2024) §1."""
 
 from base64 import b64decode
+from hashlib import sha256
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
@@ -24,14 +25,74 @@ def pictures(node, count):
         assert data.startswith(b"\xff\xd8") and data.rstrip(b"\0").endswith(b"\xff\xd9")
 
 
-def ava_text(doc, items):
+# BVBS AVA §1.2, PDF 46 pp. 3–10, archives 47 and 49.
+def printed_notes(doc):
     extra = list(doc.iter("{*}AddText"))
     assert len(extra) == 9
-    styles = {s.text: s.get("style") for s in extra[4].iter("{*}span")}
+    assert [n.findtext("{*}DetailAddText/{*}p/{*}span") for n in extra[:8]] == [
+        "Vertragliche Regelungen oder Ähnliches",
+        "Struktur des Musterleistungsverzeichnisses",
+        "Hinweise zur Darstellung des LV's",
+        "Textausrichtung",
+        "Formatierungen und Zeichensätze",
+        "Mögliche Schriftgrößen",
+        "Tabulatoren und Tabellen",
+        "Grafiken",
+    ]
+    paras = [
+        p.get("style")
+        for p in extra[3].findall("{*}DetailAddText/{*}p")
+        if "".join(p.itertext())
+    ]
+    assert paras[1:5] == [
+        f"text-align:{a};" for a in ("center", "left", "right", "justify")
+    ]
+    assert "text-indent:-38px" in paras[6] and "text-indent:38px" in paras[7]
+    assert "".join(extra[3].itertext()).count("\u00a0") == 40
+    assert "1,45\u00a010.765\u00a0cm" in "".join(extra[3].itertext())
+    assert len(extra[3].find(".//{*}ul")) == 4 and len(extra[3].find(".//{*}ol")) == 3
+    printed_fonts(extra[4], extra[5])
+    tabs, grid = extra[6].iter("{*}table")
+    assert len(tabs) == len(grid) == 5 and all(len(row) == 4 for row in grid)
+    assert ["".join(c.itertext()) for c in grid[0]] == [
+        "Zeichnungs-Nr.",
+        "Text",
+        "Zeichnungsdatum",
+        "Index",
+    ]
+    pictures(extra[7], 2)
+    assert [
+        sha256(b64decode(n.text)).hexdigest() for n in extra[7].iter("{*}image")
+    ] == [
+        "8ddc3b88fd405f91092f8fbf3691e4a745983d079284980dc4a88aa0d8fa934c",
+        "b78c3cd43b95d3dd186b2c1b5a3458c7cac8ceb32a5c2c69659e3d54bebfadf1",
+    ]
+
+
+def printed_fonts(formatting, sizes):
+    styles = {s.text: s.get("style") for s in formatting.iter("{*}span")}
     assert "font-weight:bold" in styles["Größe 14 und fett"]
     assert "font-style:italic" in styles["fett und kursiv, "]
     assert "vertical-align:sub" in styles["Tiefgestellt"]
-    pictures(extra[7], 2)
+    assert "vertical-align:super" in styles["Hochgestellt"]
+    assert "color:rgb(0,128,128)" in styles["blaugrün, "]
+    combined = styles["fett und kursiv und unterstrichen und durchgestrichen. "]
+    assert {
+        "text-decoration:underline",
+        "text-decoration:line-through",
+        "font-weight:bold",
+        "font-style:italic",
+    } <= set(combined.split(";"))
+    samples = [n for n in sizes.iter("{*}span") if "Schriftgröße " in (n.text or "")]
+    # PDF 46 p. 8, label "28", actual font 26 pt.
+    points = [*range(3, 17), 18, 20, 22, 24, 26, 34, 36, 48]
+    for node, size in zip(samples, points, strict=True):
+        assert f"font-size:{size}pt;" in node.get("style")
+        assert node.text.rstrip(".").endswith(f" {28 if size == 26 else size}")
+
+
+def ava_text(doc, items):
+    printed_notes(doc)
     assert len(doc.findall(".//{*}Remark")) == 14
     code = items["1.10.11.10"].find("{*}Description/{*}StLNo")
     assert (code.get("Type"), code.text) == ("StLB", "8911010341121202")

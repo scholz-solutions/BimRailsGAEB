@@ -19,3 +19,7 @@ CustumerArtNo = "CustumerArtNo"
 [type.bvbs-print]
 extend-glob = ["measurement_print.py"]
 extend-words = { Adresse = "Adresse", Faktor = "Faktor" }
+
+[type.bvbs-import]
+extend-glob = ["bvbs_import.py"]
+extend-words = { oder = "oder" }
