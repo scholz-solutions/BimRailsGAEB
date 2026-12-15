@@ -1,6 +1,6 @@
 use super::{
     Node,
-    award::{child, text},
+    fields::{child, text},
 };
 use crate::{Profile, rules::text::Observation};
 use std::collections::HashSet;

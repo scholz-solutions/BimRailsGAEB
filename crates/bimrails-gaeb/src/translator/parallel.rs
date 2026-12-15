@@ -125,16 +125,20 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     }
     let mut model = reader.read(root, profile);
     // Diagnostics from roxmltree need the original line breaks.
-    if model.family.as_ref()?.issue().is_some() {
-        return None;
-    }
+    model.family.as_ref()?.as_ref().ok()?;
+    model
+        .contract
+        .as_ref()
+        .map(Result::as_ref)
+        .transpose()
+        .ok()?;
     Some(Document {
         view: None,
         encoded: None,
         bytes: input.as_bytes().into(),
         profile: Some(profile),
         diagnostics: vec![],
-        decimals: fields(root, profile, &mut model.widths),
+        decimals: fields(root, profile, &mut model.observations.widths),
         content: Arc::new(model),
         well_formed: true,
     })

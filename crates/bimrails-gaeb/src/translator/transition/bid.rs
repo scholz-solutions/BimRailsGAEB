@@ -3,7 +3,7 @@ use crate::{
     BidData, Bidder, Diagnostic,
     award::{Award, Issue, preparation::Plan},
     pricing::Adjustment,
-    translator::{award::categories, error},
+    translator::{error, fields::categories},
 };
 use quick_xml::escape::escape;
 use std::fmt::Write;
@@ -66,7 +66,7 @@ impl<'a> Writer<'a> {
             ));
         }
         self.validate_discounts(request, data)?;
-        let diagnostic = |issue: Issue| self.source.at(issue.offset, issue.code, issue.message);
+        let diagnostic = |issue: Issue| self.source.diagnostic(issue);
         let mut plan =
             Plan::prepare(request, data, self.target.profile.rules()).map_err(diagnostic)?;
         self.open.extend(plan.open.drain(..).map(diagnostic));
@@ -232,7 +232,7 @@ fn subitems(xml: &mut String, node: Node<'_, '_>, plan: &Plan) {
         let Some(input) = plan.subitems.get(&part.range().start) else {
             continue;
         };
-        let Some(number) = crate::translator::award::text(part, "SubDNo") else {
+        let Some(number) = crate::translator::fields::text(part, "SubDNo") else {
             continue;
         };
         xml.push_str("<SubDescr>");

@@ -1,68 +1,43 @@
 use super::{Document, Node, award, costs, invoice, measurements, order};
 use crate::{
     Diagnostic, Profile,
-    award::{Award, AwardDocument, LotGroup},
+    award::{Award, LotGroup},
     invoice::Statement,
     measurement::QtyDeterm,
     order::OrderDocument,
 };
 use std::collections::HashSet;
 
-// Projection failures belong to the translator. They never replace the source
-// or stop independent checks on the parts that could be read.
 #[derive(Debug)]
 pub(super) enum Family {
-    Award {
-        document: Result<AwardDocument, Diagnostic>,
-        lots: Vec<LotGroup>,
-    },
-    Invoice(Result<Statement, Diagnostic>),
-    Order(Result<OrderDocument, Diagnostic>),
-    QtyDeterm(Result<QtyDeterm, Diagnostic>),
-    ElementalCosting(Result<costs::Projection, Diagnostic>),
+    Award(Box<Award>),
+    Invoice(Statement),
+    Order(OrderDocument),
+    QtyDeterm(QtyDeterm),
+    ElementalCosting(costs::Projection),
 }
 
 impl Family {
-    pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Option<Self> {
-        Some(match profile.family {
-            "Award" => Self::Award {
-                document: if profile.phase == "86" {
-                    invoice::project(root, profile).map(AwardDocument::Contract)
-                } else {
-                    award::project(root, profile).map(|bill| AwardDocument::Bill(Box::new(bill)))
-                },
-                lots: lots(root, profile),
-            },
-            "Invoice" => Self::Invoice(invoice::project(root, profile)),
-            "Order" => Self::Order(order::project(root, profile)),
-            "QtyDeterm" => Self::QtyDeterm(measurements::project(root, profile)),
-            "ElementalCosting" => Self::ElementalCosting(costs::project(root, profile)),
-            _ => return None,
+    pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Self, Diagnostic> {
+        Ok(match profile.family {
+            "Award" => Self::Award(Box::new(award::project(root, profile)?)),
+            "Invoice" => Self::Invoice(invoice::project(root, profile)?),
+            "Order" => Self::Order(order::project(root, profile)?),
+            "QtyDeterm" => Self::QtyDeterm(measurements::project(root, profile)?),
+            "ElementalCosting" => Self::ElementalCosting(costs::project(root, profile)?),
+            _ => return Err(super::error(root, "gaeb.phase", "unknown document family")),
         })
-    }
-
-    pub(super) fn issue(&self) -> Option<&Diagnostic> {
-        match self {
-            Self::Award { document, .. } => document.as_ref().err(),
-            Self::Invoice(v) => v.as_ref().err(),
-            Self::Order(v) => v.as_ref().err(),
-            Self::QtyDeterm(v) => v.as_ref().err(),
-            Self::ElementalCosting(v) => v.as_ref().err(),
-        }
     }
 
     pub(super) fn bill(&self) -> Option<&Award> {
         match self {
-            Self::Award {
-                document: Ok(AwardDocument::Bill(bill)),
-                ..
-            } => Some(bill),
+            Self::Award(bill) => Some(bill),
             _ => None,
         }
     }
 }
 
-fn lots(root: Node<'_, '_>, profile: Profile) -> Vec<LotGroup> {
+pub(super) fn lots(root: Node<'_, '_>, profile: Profile) -> Vec<LotGroup> {
     if profile.phase != "84" {
         return Vec::new();
     }
@@ -85,48 +60,53 @@ fn lots(root: Node<'_, '_>, profile: Profile) -> Vec<LotGroup> {
             Some(LotGroup {
                 offset: node.range().start,
                 referenced: used.contains(key),
-                membership: award::child(node, "RefLotNo").is_some(),
+                membership: super::fields::child(node, "RefLotNo").is_some(),
             })
         })
         .collect()
 }
 
 impl Document {
+    pub(super) fn model(&self) -> Result<&Family, Diagnostic> {
+        self.content
+            .family
+            .as_ref()
+            .ok_or_else(|| self.family_error("an identified document"))?
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
     fn family_error(&self, name: &str) -> Diagnostic {
         self.at(0, "gaeb.phase", format!("expected {name}"))
     }
 
     pub(super) fn invoice_model(&self) -> Result<&Statement, Diagnostic> {
-        match &self.content.family {
-            Some(Family::Invoice(v)) => v.as_ref().map_err(Clone::clone),
-            Some(Family::Award {
-                document: Ok(AwardDocument::Contract(v)),
-                ..
-            }) => Ok(v),
-            Some(Family::Award {
-                document: Err(e), ..
-            }) => Err(e.clone()),
+        if let Some(contract) = &self.content.contract {
+            return contract.as_ref().map_err(Clone::clone);
+        }
+        match self.model()? {
+            Family::Invoice(v) => Ok(v),
             _ => Err(self.family_error("an invoice or contract")),
         }
     }
 
     pub(super) fn order_model(&self) -> Result<&OrderDocument, Diagnostic> {
-        match &self.content.family {
-            Some(Family::Order(v)) => v.as_ref().map_err(Clone::clone),
+        match self.model()? {
+            Family::Order(v) => Ok(v),
             _ => Err(self.family_error("an order")),
         }
     }
 
     pub(super) fn qty_determ(&self) -> Result<&QtyDeterm, Diagnostic> {
-        match &self.content.family {
-            Some(Family::QtyDeterm(v)) => v.as_ref().map_err(Clone::clone),
+        match self.model()? {
+            Family::QtyDeterm(v) => Ok(v),
             _ => Err(self.family_error("a quantity determination")),
         }
     }
 
     pub(super) fn elemental_costing(&self) -> Result<&costs::Projection, Diagnostic> {
-        match &self.content.family {
-            Some(Family::ElementalCosting(v)) => v.as_ref().map_err(Clone::clone),
+        match self.model()? {
+            Family::ElementalCosting(v) => Ok(v),
             _ => Err(self.family_error("an elemental costing")),
         }
     }

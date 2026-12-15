@@ -1,7 +1,9 @@
 use super::{
     Document, Node,
-    award::{framework_item, token},
-    error, parse,
+    award::framework_item,
+    error,
+    fields::token,
+    parse,
     rewrite::{self, Edit},
 };
 use crate::{Diagnostic, Schema, rules::structure::Observation};
@@ -56,6 +58,7 @@ impl Document {
     fn category_taxes(&self) -> Result<Vec<(SourcePoint, TaxField<'_>)>, Diagnostic> {
         let offsets: HashSet<_> = self
             .content
+            .observations
             .structure
             .iter()
             .filter_map(|(at, fact)| matches!(fact, Observation::CategoryTax).then_some(*at))

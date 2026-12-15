@@ -6,10 +6,7 @@ use super::{
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
     rules::invoice::{BILL, Observation},
-    translator::{
-        award::{project, required, unselected},
-        error,
-    },
+    translator::{award::unselected, error, fields::required},
 };
 use std::collections::BTreeMap;
 
@@ -106,14 +103,7 @@ impl Document {
         if !matches!(route.strategy, Strategy::Invoice) {
             return Err(self.at(0, "phase.transition", "expected X86 to X89 or X89B".into()));
         }
-        self.project(
-            route,
-            data,
-            super::Inputs {
-                billing,
-                ..super::Inputs::default()
-            },
-        )
+        self.project(route, data, super::Input::Invoice(billing))
     }
 }
 
@@ -175,14 +165,13 @@ impl<'a> Writer<'a> {
         quantities: &BTreeMap<String, Decimal>,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let mut bill = project(root, profile)?;
+        let mut bill = self.source.bill_model()?.clone();
         for (node, line) in items(root).zip(&mut bill.positions) {
             if unselected(node) {
                 line.unit_only = true;
             }
         }
-        let diagnostic =
-            |issue: crate::award::Issue| self.source.at(issue.offset, issue.code, issue.message);
+        let diagnostic = |issue: crate::rules::Issue| self.source.diagnostic(issue);
         let mut valuation = invoice::prepare(&mut bill, quantities).map_err(diagnostic)?;
         self.open.extend(valuation.open.into_iter().map(diagnostic));
         let mut amounts = valuation.prices.lines.iter();

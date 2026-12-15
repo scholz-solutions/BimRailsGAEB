@@ -8,6 +8,13 @@ pub struct Decimal {
 }
 
 impl Decimal {
+    pub(crate) fn calculated(value: BigDecimal) -> Self {
+        Self {
+            lexical: value.to_plain_string(),
+            value,
+        }
+    }
+
     /// Parse the lexical space of W3C XML Schema Part 2 §3.2.3.
     /// No exponents, binary floating point or locale-specific separators.
     #[must_use]

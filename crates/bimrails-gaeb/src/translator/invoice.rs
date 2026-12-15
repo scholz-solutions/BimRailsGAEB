@@ -1,15 +1,13 @@
 use super::{
     Node,
-    award::{
-        child, position_number, required, text,
-        totals::{adjustment, number},
-    },
+    award::totals::{adjustment, number},
+    fields::{child, position_number, required, text},
     positions,
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
     invoice::{Line, Pricing, Quantity, Statement, Terms},
-    rules::invoice::{Observation, RULES, Subtotal},
+    rules::invoice::{Observation, Subtotal},
 };
 
 use bigdecimal::BigDecimal;
@@ -210,13 +208,11 @@ impl Document {
             return Err(reply.at(0, "gaeb.phase", "expected X86 and X89 or X89B".into()));
         }
         let findings = self.invoice_model()?.compare(reply.invoice_model()?);
-        let mut errors = vec![];
-        crate::rules::check(
-            target.rules(),
-            RULES,
-            super::located(&findings).chain(super::located(&reply.content.invoice)),
-            |offset, code, message| errors.push(reply.at(offset, code, message)),
-        );
-        Ok(errors)
+        Ok(reply.report(
+            reply
+                .content
+                .observations
+                .check_invoice(target.rules(), &findings),
+        ))
     }
 }

@@ -1,7 +1,6 @@
 use super::{
-    Award, BREAKDOWN, COMPLEMENTS, Issue, PositionNumber, QUANTITY, STRUCTURE,
+    Award, BREAKDOWN, COMPLEMENTS, Issue, PositionNumber, QUANTITY, STRUCTURE, Term, Terms,
     complements::{Passage, links},
-    confirmation::Terms,
     contract::{Amount, Prices, price},
 };
 use crate::{Decimal, pricing::Adjustment};
@@ -43,16 +42,30 @@ pub(crate) struct Record {
 }
 
 impl Fields {
+    fn term(&self, key: &str) -> Option<&Term> {
+        self.terms.get(key).map(|(_, v)| v)
+    }
+
     fn get(&self, key: &str) -> Option<&str> {
-        self.terms.get(key).map(|(_, v)| v.as_str())
+        match self.term(key)? {
+            Term::Text(s) => Some(s),
+            Term::Number(n) => Some(n.lexical()),
+        }
+    }
+
+    fn decimal(&self, key: &str) -> Option<&Decimal> {
+        match self.term(key)? {
+            Term::Number(value) => Some(value),
+            Term::Text(_) => None,
+        }
     }
 
     fn location(&self, key: &str) -> usize {
         self.terms.get(key).map_or(self.offset, |(at, _)| *at)
     }
 
-    fn number(&self, key: &str) -> Option<BigDecimal> {
-        Decimal::parse(self.get(key)?).map(|d| d.value().clone())
+    fn number(&self, key: &str) -> Option<&BigDecimal> {
+        self.decimal(key).map(Decimal::value)
     }
 }
 
@@ -78,7 +91,7 @@ impl Findings {
         source: &str,
     ) {
         for key in keys.split_ascii_whitespace() {
-            if actual.get(key) != expected.get(key) {
+            if actual.term(key) != expected.term(key) {
                 self.mismatch(actual, key, code, source);
             }
         }
@@ -93,7 +106,7 @@ impl Findings {
         source: &str,
     ) {
         for key in expected.terms.keys().filter(|k| k.starts_with(prefix)) {
-            if actual.get(key) != expected.get(key) {
+            if actual.term(key) != expected.term(key) {
                 self.mismatch(actual, key, code, source);
             }
         }
@@ -305,7 +318,7 @@ impl Findings {
 
     fn amounts(&mut self, actual: &Fields, amount: &Amount) {
         for (key, value) in [("IT", &amount.total), ("ITMarkup", &amount.basis)] {
-            if &actual.number(key) != value {
+            if actual.number(key) != value.as_ref() {
                 self.mismatch(actual, key, "award.amount", PRICE);
             }
         }
@@ -320,23 +333,23 @@ impl Findings {
             PRICE,
         );
         if (quote.get("Total").is_some() || actual.get("Total").is_some())
-            && actual.number("Total").as_ref() != Some(total)
+            && actual.number("Total") != Some(total)
         {
             self.mismatch(actual, "Total", "award.total", PRICE);
         }
         for key in ["TotAfterDisc", "TotalNet"] {
             if (quote.get(key).is_some() || actual.get(key).is_some())
-                && actual.number(key).as_ref() != Some(net)
+                && actual.number(key) != Some(net)
             {
                 self.mismatch(actual, key, "award.total", PRICE);
             }
         }
-        if let Some(rate) = quote.get("VAT").and_then(Decimal::parse) {
-            let vat = crate::pricing::surcharge(net, &rate, None);
+        if let Some(rate) = quote.decimal("VAT") {
+            let vat = crate::pricing::surcharge(net, rate, None);
             let gross = net + &vat;
             for (key, value) in [("VATAmount", &vat), ("TotalGross", &gross)] {
                 if (quote.get(key).is_some() || actual.get(key).is_some())
-                    && actual.number(key).as_ref() != Some(value)
+                    && actual.number(key) != Some(value)
                 {
                     self.mismatch(actual, key, "award.total", PRICE);
                 }
@@ -499,7 +512,7 @@ fn groups(
 }
 
 pub(crate) fn check(
-    terms: &mut Award,
+    terms: &Award,
     prices: &Award,
     request: &Record,
     bid: &Record,
@@ -516,6 +529,7 @@ pub(crate) fn check(
         STRUCTURE,
         &mut findings,
     );
+    let mut terms = terms.clone();
     let mut choices = Elections::default();
     for (((line, entry), quote), actual) in terms
         .positions
@@ -543,7 +557,7 @@ pub(crate) fn check(
         }
     }
     choices.verify(&mut findings);
-    let expected = price(terms, prices);
+    let expected = price(&terms, prices);
     for (actual, amount) in aligned.into_iter().zip(&expected.lines) {
         if let Some(actual) = actual {
             findings.amounts(actual, amount);

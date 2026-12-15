@@ -1,13 +1,13 @@
 use super::{
-    Node,
-    award::{child, position_number, required, text},
-    error, parse, positions, scalar,
+    Node, error,
+    fields::{child, position_number, required, text},
+    parse, positions, scalar,
     text::label,
 };
 use crate::{
     CostApproach, Decimal, Diagnostic, Document, Profile,
     cost::{BillId, ElementalCosting, EmbeddedBill},
-    rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES, RULES},
+    rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES},
 };
 use std::{borrow::Cow, collections::HashMap};
 
@@ -136,14 +136,12 @@ impl Document {
         let right = parse(calculation)?;
         let findings = calculation_bill(left.root_element(), source)?
             .compare(&calculation_bill(right.root_element(), target)?);
-        let mut errors = vec![];
-        crate::rules::check(
-            target.rules(),
-            RULES,
-            super::located(&findings).chain(super::located(&calculation.content.costs)),
-            |offset, code, message| errors.push(calculation.at(offset, code, message)),
-        );
-        Ok(errors)
+        Ok(calculation.report(
+            calculation
+                .content
+                .observations
+                .check_costs(target.rules(), &findings),
+        ))
     }
 }
 
@@ -254,7 +252,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Projection
             offset: bill.range().start,
             id: bill
                 .attribute("ID")
-                .map(super::award::token)
+                .map(super::fields::token)
                 .map(str::to_owned),
         };
         let prices = additions.as_ref().and_then(|entries| {

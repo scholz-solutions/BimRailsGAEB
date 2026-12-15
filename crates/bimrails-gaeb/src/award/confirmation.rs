@@ -1,8 +1,7 @@
-use super::{Issue, PositionNumber};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use super::{Issue, PositionNumber, Terms};
+use std::collections::{HashMap, VecDeque};
 
 const SOURCE: &str = "GAEB 3.1 §4.3, 3.2–3.4 §3.3 X86/X87";
-pub(crate) type Terms = BTreeMap<String, (usize, String)>;
 
 pub(crate) struct Line {
     pub number: PositionNumber,

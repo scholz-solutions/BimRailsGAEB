@@ -1,4 +1,4 @@
-use super::{Derivation, Inputs, Node, Writer, calendar, member, parse, scalar};
+use super::{Derivation, Input, Node, Writer, calendar, member, parse, scalar};
 use crate::{
     Decimal, Diagnostic, Document, IssueData, TimeBid,
     award::{
@@ -6,8 +6,9 @@ use crate::{
         time::{self, Bill, Kind, Row},
     },
     translator::{
-        award::{categories, framework_item, required, text},
+        award::framework_item,
         error,
+        fields::{categories, required, text},
     },
 };
 
@@ -107,14 +108,7 @@ impl Document {
         data: &IssueData<'_>,
         bid: &TimeBid,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            crate::transition::TIME_BID,
-            data,
-            Inputs {
-                time_bid: Some(bid),
-                ..Inputs::default()
-            },
-        )
+        self.transfer(crate::transition::TIME_BID, data, Input::TimeBid(bid))
     }
 
     /// Check X84Z identifiers, OZ sequence and requested bid values against this X83Z.
@@ -138,13 +132,10 @@ impl Document {
             let xml = parse(doc)?;
             project(required(xml.root_element(), "Award")?, ns)
         };
-        Ok(time::check(
+        Ok(bid.report(time::check(
             &read(self, source.namespace)?,
             &read(bid, target.namespace)?,
-        )
-        .into_iter()
-        .map(|i| bid.at(i.offset, i.code, i.message))
-        .collect())
+        )))
     }
 }
 
@@ -263,7 +254,7 @@ impl<'a> Writer<'a> {
         let award = required(root, "Award")?;
         let bill = required(award, "BoQ")?;
         let source = project(award, ns)?;
-        let diagnostic = |i: Issue| self.source.at(i.offset, i.code, i.message);
+        let diagnostic = |i: Issue| self.source.diagnostic(i);
         self.open.extend(
             bid.prepare(&source)
                 .map_err(diagnostic)?

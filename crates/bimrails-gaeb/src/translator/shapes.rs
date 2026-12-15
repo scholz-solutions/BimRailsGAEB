@@ -1,4 +1,4 @@
-use crate::{Profile, profiles::PROFILES};
+use crate::Profile;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -28,9 +28,12 @@ impl Edition {
     fn from_row(line: &'static str) -> Option<Self> {
         let mut fields = line.split('\t');
         let (version, phase, date) = (fields.next()?, fields.next()?, fields.next()?);
-        let profile = *PROFILES
-            .iter()
-            .find(|p| p.version == version && p.phase == phase)?;
+        let profile = Profile {
+            version,
+            phase,
+            namespace: fields.next()?,
+            family: fields.next()?,
+        };
         let root = Shape(fields.next()?.parse().ok()?);
         let input = match fields.next() {
             Some(index) => Shape(index.parse().ok()?),

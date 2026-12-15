@@ -1,5 +1,5 @@
 use super::{
-    Derivation, Inputs, Node, Writer, calendar, escape, field, member, parse, scalar,
+    Derivation, Input, Node, Writer, calendar, escape, field, member, parse, scalar,
     time::{lines, nonempty, project, project_services},
 };
 use crate::{
@@ -10,8 +10,9 @@ use crate::{
         time::{Bill, Kind},
     },
     translator::{
-        award::{alternative, required, text, unselected},
+        award::{alternative, unselected},
         error,
+        fields::{required, text},
     },
 };
 use std::fmt::Write;
@@ -51,14 +52,7 @@ impl Document {
         data: &IssueData<'_>,
         order: &CallOff,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            crate::transition::CALL_OFF,
-            data,
-            Inputs {
-                call_off: Some(order),
-                ..Inputs::default()
-            },
-        )
+        self.transfer(crate::transition::CALL_OFF, data, Input::CallOff(order))
     }
 
     /// Check X86ZE services, quantities and surcharge references against this framework.
@@ -90,10 +84,7 @@ impl Document {
             &project(award, target.namespace)?,
             &entries,
         );
-        Ok(issues
-            .into_iter()
-            .map(|i| order.at(i.offset, i.code, i.message))
-            .collect())
+        Ok(order.report(issues))
     }
 }
 
@@ -314,7 +305,7 @@ impl<'a> Writer<'a> {
         let bill = required(award, "BoQ")?;
         let info = required(bill, "BoQInfo")?;
         let mut open = vec![];
-        let diagnostic = |i: Issue| self.source.at(i.offset, i.code, i.message);
+        let diagnostic = |i: Issue| self.source.diagnostic(i);
         let selected = data.select(&source, &mut open).map_err(diagnostic)?;
         self.open.extend(open.into_iter().map(diagnostic));
         if selected.iter().any(|s| !name(s.id)) {

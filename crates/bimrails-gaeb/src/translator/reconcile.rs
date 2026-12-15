@@ -1,8 +1,8 @@
 use super::{
     Node,
-    award::{child, position_number, required, text, token},
     costs::{Projection, normalized_key},
     error,
+    fields::{child, position_number, required, text, token},
 };
 use crate::{
     Decimal, Diagnostic, Document, PositionNumber, Profile,

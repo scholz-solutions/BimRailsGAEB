@@ -144,8 +144,8 @@ def generate(files):
     for path, rows in groupby(entries(files), key=lambda r: r[0]):
         schema = xmlschema.XMLSchema10(path, validation="lax", allow="local")
         date, index = add_schema(graph, schema)
-        for _, version, phase, *_ in rows:
-            key = (version, phase, date)
+        for _, version, phase, namespace, family in rows:
+            key = (version, phase, date, namespace, family)
             # GAEB 3.1 §5.1. Write X84 with its specific schema, but accept
             # fields of the general schema that also declares DP 84.
             releases.setdefault(key, {})["_84" not in path.name] = index

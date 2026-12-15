@@ -1,9 +1,8 @@
 mod edits;
 mod pair;
 use super::{
-    Diagnostic, Document, Node,
-    award::{child, position_number, required, text},
-    error,
+    Diagnostic, Document, Node, error,
+    fields::{child, position_number, required, text},
     numbering::level,
     parse,
 };

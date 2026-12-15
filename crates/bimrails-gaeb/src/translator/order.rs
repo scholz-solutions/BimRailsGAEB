@@ -1,7 +1,7 @@
 mod delivery;
 use super::{
     Node,
-    award::{child, text},
+    fields::{child, text},
     scalar,
 };
 use crate::{

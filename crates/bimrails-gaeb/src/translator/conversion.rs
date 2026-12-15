@@ -173,13 +173,13 @@ mod namespaces;
 
 impl Plan<'_> {
     fn omitted_groups(&self, source: Edition) -> HashSet<usize> {
-        let Some(super::family::Family::Award { lots, .. }) = &self.doc.content.family else {
-            return HashSet::new();
-        };
         if source.profile.version == "3.1" || self.target.profile.version != "3.1" {
             return HashSet::new();
         }
-        lots.iter()
+        self.doc
+            .content
+            .lots
+            .iter()
             .filter(|g| g.can_omit())
             .map(|g| g.offset)
             .collect()
@@ -379,7 +379,7 @@ impl Plan<'_> {
             && self.target.profile.version != "3.1"
             && self.target.profile.phase == "83"
             && node.tag_name().name() == "Item"
-            && super::award::text(node, "QtyTBD").as_deref() == Some("Yes")
+            && super::fields::text(node, "QtyTBD").as_deref() == Some("Yes")
         {
             return None;
         }

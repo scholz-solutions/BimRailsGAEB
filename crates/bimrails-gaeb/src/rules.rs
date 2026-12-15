@@ -2,6 +2,8 @@
 pub(super) mod contents;
 pub(super) mod costs;
 pub(super) mod digits;
+mod evaluation;
+pub(crate) use evaluation::Observations;
 pub(super) mod invoice;
 pub(super) mod numbering;
 pub(super) mod order;
@@ -12,9 +14,26 @@ pub(super) mod text;
 use crate::{Decimal, pricing::PriceTerms};
 use bigdecimal::BigDecimal;
 
+#[derive(Clone, Debug)]
+pub(crate) struct Issue {
+    pub code: &'static str,
+    pub offset: usize,
+    pub message: String,
+}
+
+impl Issue {
+    pub(crate) fn new(offset: usize, code: &'static str, detail: &str, source: &str) -> Self {
+        Self {
+            offset,
+            code,
+            message: format!("{detail} ({source})"),
+        }
+    }
+}
+
 /// An item observation, including contradictory combinations for diagnostics.
 /// Invalid combinations must never be treated as an accepted price.
-#[derive(Default, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Default, Debug, Eq, Hash, PartialEq)]
 pub(super) struct ItemFacts {
     pub unit_price: Option<Decimal>,
     pub components: Vec<Option<Decimal>>,
@@ -29,13 +48,13 @@ pub(super) struct ItemFacts {
     pub content: contents::Content,
 }
 
-#[derive(Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(super) enum Allocation {
     Quantity(Decimal),
     Percent(Decimal),
 }
 
-#[derive(Default, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Default, Debug, Eq, Hash, PartialEq)]
 pub(super) struct LumpSum {
     pub declared: bool,
     pub without_total: bool,
@@ -93,14 +112,14 @@ impl ItemFacts {
     }
 }
 
-#[derive(Default, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Default, Debug, Eq, Hash, PartialEq)]
 pub(super) struct OfferStatus {
     pub not_offered: bool,
     pub cancelled: bool,
     pub full_alternative: bool,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct ObservedItem {
     pub is_markup: bool,
     pub id: Option<String>,
@@ -316,21 +335,3 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
     MISSING_OFFER,
     PRICE_COMPONENTS,
 ];
-
-pub(super) fn check<'a, T: 'static>(
-    profile: RuleContext,
-    rules: &'static [Rule<T>],
-    observations: impl Iterator<Item = (usize, &'a T)>,
-    mut report: impl FnMut(usize, &'static str, String),
-) {
-    let applicable: Vec<_> = rules.iter().filter(|r| r.applies(profile)).collect();
-    for (offset, facts) in observations {
-        for rule in applicable.iter().filter(|r| (r.violated)(facts)) {
-            report(
-                offset,
-                rule.code,
-                format!("{} ({})", rule.message, rule.source),
-            );
-        }
-    }
-}

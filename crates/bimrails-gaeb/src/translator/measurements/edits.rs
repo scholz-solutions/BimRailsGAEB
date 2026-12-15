@@ -3,9 +3,9 @@ use crate::{
     measurement::address,
     translator::{
         Node,
-        award::child,
         edits::append::{at_end, wrap},
         error,
+        fields::child,
         issue::header,
         items, parse,
         rewrite::{Changes, apply, replace, whitespace},

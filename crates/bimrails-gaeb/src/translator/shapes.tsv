@@ -1,89 +1,89 @@
-3.1	81	2007-06	2879
-3.1	81	2009-12	2753
-3.1	82	2007-06	2879
-3.1	82	2009-12	2753
-3.1	83	2007-06	2879
-3.1	83	2009-12	2753
-3.1	84	2007-06	3237	2879
-3.1	84	2009-12	2841	2753
-3.1	85	2007-06	2879
-3.1	85	2009-12	2753
-3.1	86	2007-06	2879
-3.1	86	2009-12	2753
-3.1	87	2009-12	2753
-3.1	88	2007-06	2879
-3.1	93	2007-06	3240
-3.1	94	2007-06	3240
-3.1	96	2007-06	3240
-3.1	97	2007-06	3240
-3.2	31	2013-10	2407
-3.2	52	2013-10	2347
-3.2	80	2013-10	1768
-3.2	81	2013-10	1836
-3.2	82	2013-10	1889
-3.2	83	2013-10	1941
-3.2	83Z	2014-03	2485
-3.2	84	2013-10	1992
-3.2	84Z	2014-03	2523
-3.2	85	2013-10	2027
-3.2	86	2013-10	2073
-3.2	86ZE	2014-03	2526
-3.2	86ZR	2014-03	2543
-3.2	87	2013-10	2124
-3.2	89	2013-10	2429
-3.2	93	2013-10	2175
-3.2	94	2013-10	2221
-3.2	96	2013-10	2263
-3.2	97	2013-10	2305
-3.3	31	2021-05	1765
-3.3	31	2023-01	1102
-3.3	50.1	2021-05	768
-3.3	50.2	2021-05	844
-3.3	51.1	2021-05	909
-3.3	51.2	2021-05	975
-3.3	52	2021-05	1040
-3.3	80	2021-05	1
-3.3	81	2021-05	209
-3.3	82	2021-05	266
-3.3	83	2021-05	320
-3.3	83Z	2021-05	1199
-3.3	84	2021-05	373
-3.3	84Z	2021-05	1246
-3.3	85	2021-05	419
-3.3	86	2021-05	467
-3.3	86ZE	2021-05	1262
-3.3	86ZR	2021-05	1285
-3.3	87	2021-05	520
-3.3	89	2021-05	1191
-3.3	89B	2021-05	1136
-3.3	93	2021-05	573
-3.3	94	2021-05	636
-3.3	96	2021-05	680
-3.3	97	2021-05	724
-3.4	31	2026-09	3294
-3.4	50.1	2026-09	2909
-3.4	50.2	2026-09	2975
-3.4	51.1	2026-09	3041
-3.4	51.2	2026-09	3108
-3.4	52	2026-09	3174
-3.4	80	2026-09	1322
-3.4	81	2026-09	1398
-3.4	82	2026-09	1454
-3.4	83	2026-09	1509
-3.4	83Z	2026-09	3375
-3.4	84	2026-09	1563
-3.4	84Z	2026-09	3414
-3.4	85	2026-09	1609
-3.4	86	2026-09	1657
-3.4	86ZE	2026-09	3417
-3.4	86ZR	2026-09	3427
-3.4	87	2026-09	1711
-3.4	89	2026-09	3370
-3.4	89B	2026-09	3318
-3.4	93	2026-09	2578
-3.4	94	2026-09	2624
-3.4	96	2026-09	2667
-3.4	97	2026-09	2710
+3.1	81	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2879
+3.1	81	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2753
+3.1	82	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2879
+3.1	82	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2753
+3.1	83	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2879
+3.1	83	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2753
+3.1	84	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	3237	2879
+3.1	84	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2841	2753
+3.1	85	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2879
+3.1	85	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2753
+3.1	86	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2879
+3.1	86	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2753
+3.1	87	2009-12	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2753
+3.1	88	2007-06	http://www.gaeb.de/GAEB_DA_XML/200407	Award	2879
+3.1	93	2007-06	http://www.gaeb.de/GAEB_DA_XML/200706	Order	3240
+3.1	94	2007-06	http://www.gaeb.de/GAEB_DA_XML/200706	Order	3240
+3.1	96	2007-06	http://www.gaeb.de/GAEB_DA_XML/200706	Order	3240
+3.1	97	2007-06	http://www.gaeb.de/GAEB_DA_XML/200706	Order	3240
+3.2	31	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA31/3.2	QtyDeterm	2407
+3.2	52	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA52/3.2	Award	2347
+3.2	80	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA80/3.2	Award	1768
+3.2	81	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA81/3.2	Award	1836
+3.2	82	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA82/3.2	Award	1889
+3.2	83	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA83/3.2	Award	1941
+3.2	83Z	2014-03	http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.2	Award	2485
+3.2	84	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA84/3.2	Award	1992
+3.2	84Z	2014-03	http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.2	Award	2523
+3.2	85	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA85/3.2	Award	2027
+3.2	86	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA86/3.2	Award	2073
+3.2	86ZE	2014-03	http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.2	Award	2526
+3.2	86ZR	2014-03	http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.2	Award	2543
+3.2	87	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA87/3.2	Award	2124
+3.2	89	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA89/3.2	Invoice	2429
+3.2	93	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA93/3.2	Order	2175
+3.2	94	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA94/3.2	Order	2221
+3.2	96	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA96/3.2	Order	2263
+3.2	97	2013-10	http://www.gaeb.de/GAEB_DA_XML/DA97/3.2	Order	2305
+3.3	31	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA31/3.3	QtyDeterm	1765
+3.3	31	2023-01	http://www.gaeb.de/GAEB_DA_XML/DA31/3.3	QtyDeterm	1102
+3.3	50.1	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA50/3.3	ElementalCosting	768
+3.3	50.2	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA50/3.3	ElementalCosting	844
+3.3	51.1	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA51/3.3	ElementalCosting	909
+3.3	51.2	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA51/3.3	ElementalCosting	975
+3.3	52	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA52/3.3	Award	1040
+3.3	80	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA80/3.3	Award	1
+3.3	81	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA81/3.3	Award	209
+3.3	82	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA82/3.3	Award	266
+3.3	83	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA83/3.3	Award	320
+3.3	83Z	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.3	Award	1199
+3.3	84	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA84/3.3	Award	373
+3.3	84Z	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.3	Award	1246
+3.3	85	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA85/3.3	Award	419
+3.3	86	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA86/3.3	Award	467
+3.3	86ZE	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.3	Award	1262
+3.3	86ZR	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.3	Award	1285
+3.3	87	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA87/3.3	Award	520
+3.3	89	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA89/3.3	Invoice	1191
+3.3	89B	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA89B/3.3	Invoice	1136
+3.3	93	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA93/3.3	Order	573
+3.3	94	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA94/3.3	Order	636
+3.3	96	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA96/3.3	Order	680
+3.3	97	2021-05	http://www.gaeb.de/GAEB_DA_XML/DA97/3.3	Order	724
+3.4	31	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA31/3.4	QtyDeterm	3294
+3.4	50.1	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA50/3.4	ElementalCosting	2909
+3.4	50.2	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA50/3.4	ElementalCosting	2975
+3.4	51.1	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA51/3.4	ElementalCosting	3041
+3.4	51.2	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA51/3.4	ElementalCosting	3108
+3.4	52	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA52/3.4	Award	3174
+3.4	80	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA80/3.4	Award	1322
+3.4	81	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA81/3.4	Award	1398
+3.4	82	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA82/3.4	Award	1454
+3.4	83	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA83/3.4	Award	1509
+3.4	83Z	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.4	Award	3375
+3.4	84	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA84/3.4	Award	1563
+3.4	84Z	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.4	Award	3414
+3.4	85	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA85/3.4	Award	1609
+3.4	86	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA86/3.4	Award	1657
+3.4	86ZE	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.4	Award	3417
+3.4	86ZR	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.4	Award	3427
+3.4	87	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA87/3.4	Award	1711
+3.4	89	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA89/3.4	Invoice	3370
+3.4	89B	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA89B/3.4	Invoice	3318
+3.4	93	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA93/3.4	Order	2578
+3.4	94	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA94/3.4	Order	2624
+3.4	96	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA96/3.4	Order	2667
+3.4	97	2026-09	http://www.gaeb.de/GAEB_DA_XML/DA97/3.4	Order	2710
 
 0
 1	GAEBInfo!=2	PrjInfo=3	Award!=4	AddText=5	^tgGAEB=1

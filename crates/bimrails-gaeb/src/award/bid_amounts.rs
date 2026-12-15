@@ -6,7 +6,7 @@ const SOURCE: &str = "GAEB 3.1 §§2.1.2, 2.8.2.3, 3.2 §4.6.16, 3.3/3.4 §4.6.1
 
 const VAT: &str = "GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTotals and tgVATPart";
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Part {
     pub rate: Decimal,
     pub net: Decimal,
@@ -15,7 +15,7 @@ pub(crate) struct Part {
     pub at: usize,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Section {
     pub id: Option<String>,
     pub offset: usize,

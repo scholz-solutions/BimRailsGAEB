@@ -7,8 +7,8 @@ use crate::{
     AwardData, Diagnostic,
     rules::numbering::Sequence,
     translator::{
-        award::{categories, position_number, required, text},
         error,
+        fields::{categories, position_number, required, text},
     },
 };
 use std::collections::{BTreeMap, HashMap};
@@ -161,6 +161,7 @@ impl<'a> Writer<'a> {
         let mask = self
             .source
             .content
+            .observations
             .masks
             .first()
             .and_then(|m| Sequence::new(&m.levels))

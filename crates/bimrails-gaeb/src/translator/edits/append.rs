@@ -1,7 +1,7 @@
 use super::{
     Diagnostic, Document, Edit, Node, Schema, error, fragment, parse, scoped, target, unique,
 };
-use crate::translator::award::child;
+use crate::translator::fields::child;
 use std::ops::Range;
 
 fn destination<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a>, Diagnostic> {

@@ -7,11 +7,9 @@ use crate::{
     },
     rules::text::label,
     translator::{
-        award::{
-            categories, project, required, text,
-            totals::{adjustment, number},
-        },
+        award::totals::{adjustment, number},
         error,
+        fields::{categories, required, text},
     },
 };
 use bigdecimal::BigDecimal;
@@ -349,7 +347,7 @@ impl<'a> Writer<'a> {
             .ok_or_else(|| error(owner, "phase.id", "missing supplement ID"))?;
         let status = choices
             .supplement(data, id.trim(), node.range().start)
-            .map_err(|issue| self.source.at(issue.offset, issue.code, issue.message))?;
+            .map_err(|issue| self.source.diagnostic(issue))?;
         self.replace(node, "COStatus", status);
         Ok(())
     }
@@ -484,7 +482,7 @@ impl<'a> Writer<'a> {
         selected: &Document,
         data: &AwardData,
     ) -> Result<(), Diagnostic> {
-        let mut request = project(root, self.source.identified()?)?;
+        let mut request = self.source.bill_model()?.clone();
         let bid = selected.bid_model(selected.identified()?.phase)?;
         self.contract_passages(root, reply, &request.passages, &bid.passages);
         let mut choices = Choices::default();
@@ -510,7 +508,7 @@ impl<'a> Writer<'a> {
             let include = self.execution(item, &mut choices, data)?;
             position.unit_only = include != Some(true);
         }
-        let diagnostic = |i: crate::award::Issue| self.source.at(i.offset, i.code, i.message);
+        let diagnostic = |i: crate::rules::Issue| self.source.diagnostic(i);
         choices.check(data, request.offset).map_err(diagnostic)?;
         let complete = choices.prices_known();
         self.open.extend(choices.open.into_iter().map(diagnostic));

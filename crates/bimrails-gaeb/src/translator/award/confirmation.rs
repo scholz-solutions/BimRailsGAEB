@@ -1,8 +1,10 @@
 use super::{child, position_number, required, text};
 use crate::{
     Decimal, Diagnostic, Document,
-    award::confirmation::{self, Contract, Line, Terms},
-    profiles::decimal_name,
+    award::{
+        Term, Terms,
+        confirmation::{self, Contract, Line},
+    },
     translator::{Node, parse, scalar},
 };
 use bigdecimal::BigDecimal;
@@ -24,8 +26,7 @@ pub(in crate::translator) fn surcharge(node: Node<'_, '_>) -> Option<BigDecimal>
 fn add(terms: &mut Terms, node: Node<'_, '_>) {
     let name = node.tag_name().name();
     let Some(text) = scalar(node) else { return };
-    let n = decimal_name(name).and_then(|_| Decimal::parse(&text));
-    let value = n.map_or(text, |v| v.value().normalized().to_plain_string());
+    let value = super::term(name, text);
     terms.insert(name.to_owned(), (node.range().start, value));
 }
 
@@ -33,7 +34,10 @@ fn line(node: Node<'_, '_>, ns: &str, amended: bool) -> Result<Line, Diagnostic>
     let number = position_number(node, ns)?;
     let offset = node.range().start;
     let mut terms = Terms::new();
-    terms.insert("kind".into(), (offset, node.tag_name().name().to_owned()));
+    terms.insert(
+        "kind".into(),
+        (offset, Term::Text(node.tag_name().name().to_owned())),
+    );
     for field in node
         .children()
         .filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns))
@@ -46,7 +50,10 @@ fn line(node: Node<'_, '_>, ns: &str, amended: bool) -> Result<Line, Diagnostic>
         && child(node, "IT").is_none()
         && let Some(total) = surcharge(node)
     {
-        terms.insert("IT".into(), (offset, total.normalized().to_plain_string()));
+        terms.insert(
+            "IT".into(),
+            (offset, Term::Number(Decimal::calculated(total))),
+        );
     }
     let supplement = amended
         && node
@@ -112,9 +119,6 @@ impl Document {
         if source.phase != "86" || target.phase != "87" {
             return Err(reply.at(0, "gaeb.phase", "expected X86 and X87".into()));
         }
-        Ok(confirmation::check(&terms(self)?, &terms(reply)?)
-            .into_iter()
-            .map(|e| reply.at(e.offset, e.code, e.message))
-            .collect())
+        Ok(reply.report(confirmation::check(&terms(self)?, &terms(reply)?)))
     }
 }

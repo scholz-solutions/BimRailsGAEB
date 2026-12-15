@@ -1,14 +1,11 @@
-use super::{Derivation, Inputs, Node, Writer, bid::Response, contract::items, member, parse};
+use super::{Derivation, Input, Node, Writer, bid::Response, contract::items, member, parse};
 use crate::{
     AlternativeData, Diagnostic, Document, IssueData,
     award::{
         alternative::{self, Entry, Reference},
         preparation::Line,
     },
-    translator::{
-        COMPONENTS,
-        award::{project, text},
-    },
+    translator::{COMPONENTS, fields::text},
 };
 use quick_xml::escape::escape;
 use std::collections::HashSet;
@@ -61,10 +58,7 @@ impl Document {
         self.transfer(
             crate::transition::ALTERNATIVE,
             data,
-            Inputs {
-                alternative: Some(offer),
-                ..Inputs::default()
-            },
+            Input::Alternative(offer),
         )
     }
 
@@ -108,17 +102,14 @@ impl Document {
         let root = xml.root_element();
         let reply = bid.bid_model(crate::transition::ALTERNATIVE.target)?;
         let entries: Vec<_> = items(root).map(entry).collect();
-        Ok(alternative::check(
+        Ok(bid.report(alternative::check(
             source,
             reply,
             &entries,
             &reference(root, target.version),
             expected,
             self.unparsed_change(source, bid, reply)?,
-        )
-        .into_iter()
-        .map(|e| bid.at(e.offset, e.code, e.message))
-        .collect())
+        )))
     }
 }
 
@@ -189,13 +180,13 @@ impl<'a> Writer<'a> {
                 "GAEB 3.3/3.4 §4.6.15 requires a complete X85",
             ));
         }
-        let model = project(root, self.source.identified()?)?;
+        let model = self.source.bill_model()?.clone();
         self.validate_discounts(&model, &data.bid)?;
         let allowed = member(root, "PrjInfo")
             .and_then(|n| text(n, "AlterBidPerm"))
             .as_deref()
             == Some("Yes");
-        let diagnostic = |e: crate::award::Issue| self.source.at(e.offset, e.code, e.message);
+        let diagnostic = |e: crate::rules::Issue| self.source.diagnostic(e);
         let mut plan = data
             .prepare(model, self.target.profile.rules(), allowed)
             .map_err(diagnostic)?;

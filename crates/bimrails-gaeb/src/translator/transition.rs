@@ -15,6 +15,7 @@ mod takeoff;
 mod tender;
 mod time;
 use super::{
+    fields::child as member,
     parse, scalar,
     shapes::{Edition, Shape},
 };
@@ -34,11 +35,6 @@ pub struct Derivation {
     pub document: Document,
     /// Missing fields, with locations in the source.
     pub open: Vec<Diagnostic>,
-}
-
-fn member<'a>(node: Node<'a, 'a>, name: &str) -> Option<Node<'a, 'a>> {
-    let namespace = node.tag_name().namespace()?;
-    node.children().find(|n| n.has_tag_name((namespace, name)))
 }
 
 pub(super) fn calendar(value: &str) -> bool {
@@ -64,21 +60,21 @@ pub(super) fn calendar(value: &str) -> bool {
     year > 0 && (1..=last).contains(&day)
 }
 
-#[derive(Default, Clone, Copy)]
-struct Inputs<'a> {
-    billing: billing::Inputs<'a>,
-    bid: Option<&'a BidData>,
-    alternative: Option<&'a crate::AlternativeData>,
-    time_bid: Option<&'a crate::TimeBid>,
-    order: Option<&'a OrderReply>,
-    inquiry: Option<&'a crate::Inquiry>,
-    purchase: Option<&'a Purchase>,
-    supplement: Option<&'a std::collections::BTreeSet<String>>,
-    selected: Option<(&'a Document, &'a AwardData)>,
-    framework: Option<(&'a Document, &'a crate::TimeAward)>,
-    call_off: Option<&'a crate::CallOff>,
-    estimate: Option<&'a crate::EstimateData>,
-    method: Option<&'a str>,
+enum Input<'a> {
+    None,
+    Invoice(billing::Inputs<'a>),
+    Bid(&'a BidData),
+    Alternative(&'a crate::AlternativeData),
+    TimeBid(&'a crate::TimeBid),
+    Order(&'a OrderReply),
+    Inquiry(&'a crate::Inquiry),
+    Purchase(&'a Purchase),
+    Supplement(&'a std::collections::BTreeSet<String>),
+    Contract(&'a Document, &'a AwardData),
+    Framework(&'a Document, &'a crate::TimeAward),
+    CallOff(&'a crate::CallOff),
+    Estimate(&'a crate::EstimateData),
+    Takeoff(Option<&'a str>),
 }
 
 impl Document {
@@ -87,7 +83,29 @@ impl Document {
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
     pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
-        self.project(self.route(phase)?, data, Inputs::default())
+        let route = self.route(phase)?;
+        let input = match route.strategy {
+            Strategy::Bid => Input::Bid(&BidData::default()),
+            Strategy::Alternative => Input::Alternative(&crate::AlternativeData::default()),
+            Strategy::TimeBid => Input::TimeBid(&crate::TimeBid::default()),
+            Strategy::Supplier(_) => Input::Order(&OrderReply::default()),
+            Strategy::Purchase => Input::Purchase(&Purchase::default()),
+            Strategy::Invoice => Input::Invoice(billing::Inputs::default()),
+            Strategy::Inquiry => Input::Inquiry(&crate::Inquiry::default()),
+            Strategy::CallOff => Input::CallOff(&crate::CallOff::default()),
+            Strategy::Estimate => Input::Estimate(&crate::EstimateData::default()),
+            Strategy::Takeoff => Input::Takeoff(None),
+            Strategy::Invitation { supplement: true } => {
+                Input::Supplement(&std::collections::BTreeSet::new())
+            }
+            Strategy::Calculation => return Err(calculation::missing_bill(self)),
+            Strategy::TimeAward(_)
+            | Strategy::Contract(_)
+            | Strategy::Invitation { supplement: false }
+            | Strategy::ContractBid
+            | Strategy::Confirmation => Input::None,
+        };
+        self.project(route, data, input)
     }
 
     /// Derive an X84 from this X83, retaining the invitation's award key.
@@ -99,14 +117,7 @@ impl Document {
         data: &IssueData<'_>,
         bid: &BidData,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            transition::BID,
-            data,
-            Inputs {
-                bid: Some(bid),
-                ..Inputs::default()
-            },
-        )
+        self.transfer(transition::BID, data, Input::Bid(bid))
     }
 
     /// Award this X83 to the selected X84 or full X85 (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
@@ -123,14 +134,8 @@ impl Document {
         if let Some(issue) = self.check_selected(bid)?.into_iter().next() {
             return Err(issue);
         }
-        self.contract_terms(bid)?.project(
-            route,
-            data,
-            Inputs {
-                selected: Some((bid, award)),
-                ..Inputs::default()
-            },
-        )
+        self.contract_terms(bid)?
+            .project(route, data, Input::Contract(bid, award))
     }
 
     /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
@@ -149,14 +154,7 @@ impl Document {
                 "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
             )
         })?;
-        self.project(
-            self.route(target)?,
-            data,
-            Inputs {
-                order: Some(reply),
-                ..Inputs::default()
-            },
-        )
+        self.project(self.route(target)?, data, Input::Order(reply))
     }
 
     fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
@@ -188,21 +186,14 @@ impl Document {
         data: &IssueData<'_>,
         purchase: &Purchase,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            transition::PURCHASE,
-            data,
-            Inputs {
-                purchase: Some(purchase),
-                ..Inputs::default()
-            },
-        )
+        self.transfer(transition::PURCHASE, data, Input::Purchase(purchase))
     }
 
     fn transfer(
         &self,
         route: &'static Transition,
         data: &IssueData<'_>,
-        input: Inputs<'_>,
+        input: Input<'_>,
     ) -> Result<Derivation, Diagnostic> {
         self.project(self.authorize(route)?, data, input)
     }
@@ -260,84 +251,67 @@ impl Document {
         &self,
         route: &'static Transition,
         data: &IssueData<'_>,
-        input: Inputs<'_>,
+        input: Input<'_>,
     ) -> Result<Derivation, Diagnostic> {
         let xml = parse(self)?;
         let root = xml.root_element();
         let target = self.target(root, route.target)?;
-        let contract = input.selected;
-        let offer = contract
-            .map(|(doc, _)| doc)
-            .or_else(|| input.framework.map(|(doc, _)| doc))
-            .map(parse)
-            .transpose()?;
-        let empty_time_bid = crate::TimeBid::default();
-        let details = input.billing.template(target)?;
+        let details;
+        let offer;
         let mut writer = self.writer(data, target, route);
-        let empty_bid = BidData::default();
-        let empty_alternative = crate::AlternativeData::default();
-        let empty_order = OrderReply::default();
-        let empty_purchase = Purchase::default();
         writer.key_override(root)?;
-        match route.strategy {
-            Strategy::Calculation => return Err(calculation::missing_bill(self)),
-            Strategy::Invoice => writer.invoice(
-                root,
-                input.billing,
-                details.as_ref().map(roxmltree::Document::root_element),
-            )?,
-            Strategy::Takeoff => writer.takeoffs(root, input.method)?,
-            Strategy::TimeAward(selection) => writer.framework(
-                root,
-                selection.missing,
-                input
-                    .framework
-                    .zip(offer.as_ref())
-                    .map(|((doc, data), xml)| (doc, data, xml.root_element())),
-            )?,
-            Strategy::CallOff => {
-                writer.call_off(root, input.call_off.unwrap_or(&crate::CallOff::default()))?;
-            }
-            Strategy::Alternative => {
-                writer.alternative(root, input.alternative.unwrap_or(&empty_alternative))?;
-            }
-            Strategy::TimeBid => {
-                writer.time_offer(root, input.time_bid.unwrap_or(&empty_time_bid))?;
-            }
-            transition::Strategy::Bid => writer.prepare(input.bid.unwrap_or(&empty_bid))?,
-            transition::Strategy::Supplier(exchange) => {
-                writer.supply(root, exchange, input.order.unwrap_or(&empty_order))?;
-            }
-            Strategy::Inquiry => {
-                writer.inquiry(root, input.inquiry.unwrap_or(&crate::Inquiry::default()))?;
-            }
-            Strategy::Purchase => writer.buy(root, input.purchase.unwrap_or(&empty_purchase))?,
-            Strategy::Invitation { supplement: true } => writer.supplement(
-                root,
-                input
-                    .supplement
-                    .unwrap_or(&std::collections::BTreeSet::new()),
-            )?,
-            Strategy::Invitation { supplement: false }
-            | Strategy::ContractBid
-            | Strategy::Confirmation => {}
-            Strategy::Estimate => {
-                writer.estimate(
+        match (&route.strategy, input) {
+            (Strategy::Invoice, Input::Invoice(billing)) => {
+                details = billing.template(target)?;
+                writer.invoice(
                     root,
-                    input.estimate.unwrap_or(&crate::EstimateData::default()),
+                    billing,
+                    details.as_ref().map(roxmltree::Document::root_element),
                 )?;
             }
-            Strategy::Contract(selection) => {
-                if let Some(((selected, award), xml)) = contract.zip(offer.as_ref()) {
-                    writer.award(root, selected, xml.root_element(), award)?;
-                } else {
-                    writer.open.push(self.at(
-                        root.range().start,
-                        "phase.bid",
-                        selection.missing.into(),
-                    ));
-                }
+            (Strategy::TimeAward(selection), Input::Framework(doc, agreement)) => {
+                offer = parse(doc)?;
+                writer.framework(
+                    root,
+                    selection.missing,
+                    Some((doc, agreement, offer.root_element())),
+                )?;
             }
+            (Strategy::TimeAward(selection), Input::None) => {
+                writer.framework(root, selection.missing, None)?;
+            }
+            (Strategy::Contract(_), Input::Contract(doc, award)) => {
+                offer = parse(doc)?;
+                writer.award(root, doc, offer.root_element(), award)?;
+            }
+            (Strategy::Contract(selection), Input::None) => {
+                writer.open.push(self.at(
+                    root.range().start,
+                    "phase.bid",
+                    selection.missing.into(),
+                ));
+            }
+            (Strategy::Supplier(exchange), Input::Order(order)) => {
+                writer.supply(root, *exchange, order)?;
+            }
+            (Strategy::CallOff, Input::CallOff(order)) => writer.call_off(root, order)?,
+            (Strategy::Alternative, Input::Alternative(data)) => writer.alternative(root, data)?,
+            (Strategy::TimeBid, Input::TimeBid(data)) => writer.time_offer(root, data)?,
+            (Strategy::Bid, Input::Bid(data)) => writer.prepare(data)?,
+            (Strategy::Inquiry, Input::Inquiry(data)) => writer.inquiry(root, data)?,
+            (Strategy::Purchase, Input::Purchase(data)) => writer.buy(root, data)?,
+            (Strategy::Invitation { supplement: true }, Input::Supplement(items)) => {
+                writer.supplement(root, items)?;
+            }
+            (Strategy::Estimate, Input::Estimate(data)) => writer.estimate(root, data)?,
+            (Strategy::Takeoff, Input::Takeoff(method)) => writer.takeoffs(root, method)?,
+            (
+                Strategy::Invitation { supplement: false }
+                | Strategy::ContractBid
+                | Strategy::Confirmation,
+                Input::None,
+            ) => {}
+            _ => return Err(self.at(0, "phase.input", "inputs do not match transition".into())),
         }
         writer.write(root)?;
         writer.finish()

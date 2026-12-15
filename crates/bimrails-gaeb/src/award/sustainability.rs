@@ -21,7 +21,7 @@ pub struct Indicator {
     pub comment: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Entry {
     pub key: String,
     pub at: usize,

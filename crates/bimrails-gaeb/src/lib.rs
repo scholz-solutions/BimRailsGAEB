@@ -34,7 +34,6 @@ mod measurement;
 pub use measurement::{Measurement, Takeoff};
 mod order;
 mod pricing;
-mod profiles;
 mod reconcile;
 pub use reconcile::Reconciliation;
 mod rules;
@@ -84,7 +83,7 @@ pub struct Profile {
 /// Returns the distinct phase identities supported by the translators.
 #[must_use]
 pub fn profiles() -> &'static [Profile] {
-    profiles::PROFILES
+    translator::profiles()
 }
 
 /// A diagnostic with one-based source coordinates.

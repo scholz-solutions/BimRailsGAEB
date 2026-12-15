@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 pub(super) const SOURCE: &str = "GAEB 3.1 §§2.7.4.2, 4.3, 3.2–3.4 §§3.3, 4.4.2, X83–X86 tgSubDescr";
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct SubItem {
     pub offset: usize,
     pub number: u8,

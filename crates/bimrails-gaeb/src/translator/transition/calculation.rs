@@ -2,10 +2,11 @@ use super::{Derivation, Node, Writer, contract::nodes, framework::content, membe
 use crate::{
     Diagnostic, Document, IssueData,
     translator::{
-        award::{position_number, required},
         costs::cost_key,
         edits::append::{at_end, wrap},
-        error, positions,
+        error,
+        fields::{position_number, required},
+        positions,
         rewrite::{self, Edit},
         text::label,
     },

@@ -1,8 +1,11 @@
-use super::{Derivation, Inputs, Node, Writer, member, transition};
+use super::{Derivation, Input, Node, Writer, member, transition};
 use crate::{
     Diagnostic, Document, IssueData,
     transition::Condition,
-    translator::award::{alternative, text, unselected},
+    translator::{
+        award::{alternative, unselected},
+        fields::text,
+    },
 };
 
 impl Document {
@@ -17,8 +20,8 @@ impl Document {
         let (request, response) = transition::tender(self.identified()?.phase)
             .ok_or_else(|| self.at(0, "gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86".into()))?;
         Ok((
-            self.project(request, data, Inputs::default())?,
-            self.project(response, data, Inputs::default())?,
+            self.project(request, data, Input::None)?,
+            self.project(response, data, Input::None)?,
         ))
     }
 }

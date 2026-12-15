@@ -24,13 +24,25 @@ use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
 pub(crate) use subitems::SubItem;
 
-#[derive(Debug)]
-pub(crate) enum AwardDocument {
-    Bill(Box<Award>),
-    Contract(crate::invoice::Statement),
+pub(crate) type Terms = std::collections::BTreeMap<String, (usize, Term)>;
+
+pub(crate) enum Term {
+    Text(String),
+    Number(Decimal),
 }
 
-#[derive(Debug)]
+// XSD decimal equality is numeric. Decimal itself also preserves its spelling.
+impl PartialEq for Term {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Number(a), Self::Number(b)) => a.value() == b.value(),
+            (Self::Text(a), Self::Text(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct Award {
     pub project: Option<String>,
     pub project_id: Option<String>,
@@ -53,7 +65,7 @@ pub(crate) struct Award {
     pub offset: usize,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Layout {
     keys: Vec<u8>,
     surcharges: bool,
@@ -124,7 +136,7 @@ impl Layout {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Position {
     pub number: PositionNumber,
     pub item: ObservedItem,
@@ -154,28 +166,13 @@ impl Position {
     }
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct Issue {
-    pub code: &'static str,
-    pub offset: usize,
-    pub message: String,
-}
+pub(crate) use crate::rules::Issue;
 
 const STRUCTURE: &str = "GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19";
 const BREAKDOWN: &str = "GAEB 3.1 §2.8.2.1, 3.2 §4.6.4, 3.3/3.4 §4.6.5 and tgItem/UPBkdn";
 const COMMENTS: &str = "GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13";
 const COMPLEMENTS: &str = "GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16";
 const QUANTITY: &str = "GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84";
-
-impl Issue {
-    pub(crate) fn new(offset: usize, code: &'static str, detail: &str, source: &str) -> Self {
-        Self {
-            offset,
-            code,
-            message: format!("{detail} ({source})"),
-        }
-    }
-}
 
 fn check_quantity(
     request: &ItemFacts,
@@ -323,7 +320,7 @@ fn check_header(
     errors
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Declared {
     pub vat: Option<Decimal>,
     pub basis: Option<(usize, Decimal)>,

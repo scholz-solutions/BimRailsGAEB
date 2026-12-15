@@ -2,14 +2,14 @@ use super::{Award, COMPLEMENTS, Issue, preparation::BidData};
 use crate::rules::text::label;
 use std::collections::{HashMap, HashSet, VecDeque};
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Description {
     pub offset: usize,
     pub id: Option<String>,
     pub labels: Vec<(String, usize)>,
 }
 
-#[derive(Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Anchor {
     Performance(u16),
     Remark {
@@ -19,7 +19,7 @@ pub(crate) enum Anchor {
     },
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Passage {
     pub anchor: Anchor,
     pub offset: usize,

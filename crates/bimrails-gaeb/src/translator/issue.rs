@@ -1,8 +1,9 @@
 use super::{
     Node,
-    award::child,
     edits::append::wrap,
-    error, parse,
+    error,
+    fields::child,
+    parse,
     rewrite::{Changes, apply, replace, whitespace},
     transition::calendar,
 };

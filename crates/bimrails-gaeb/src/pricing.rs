@@ -54,7 +54,7 @@ pub(crate) fn surcharge(
     rounded_amounts(&(base * rate), discount).after_discount
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum Adjustment {
     Percent(Decimal),
     Amount(Decimal),

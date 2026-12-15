@@ -1,6 +1,7 @@
 use super::{
     Node,
-    award::{child, markup, text},
+    award::markup,
+    fields::{child, text},
 };
 use crate::{
     Profile,
@@ -81,7 +82,7 @@ fn lot_links(bill: Node<'_, '_>, ns: &str, layout: &mut Structure) {
         .into_iter()
         .flat_map(|b| b.children())
         .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
-        .filter_map(|n| n.attribute("ID").map(super::award::token))
+        .filter_map(|n| n.attribute("ID").map(super::fields::token))
         .collect();
     let groups = bill.children().filter(|n| n.has_tag_name((ns, "LotGrp")));
     for scope in groups.chain(wages) {
@@ -96,7 +97,7 @@ fn lot_links(bill: Node<'_, '_>, ns: &str, layout: &mut Structure) {
         {
             if !link
                 .attribute("IDRef")
-                .is_some_and(|id| ids.contains(super::award::token(id)))
+                .is_some_and(|id| ids.contains(super::fields::token(id)))
             {
                 layout
                     .observations

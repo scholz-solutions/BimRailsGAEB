@@ -1,5 +1,5 @@
 use super::{
-    Node, Projection, award,
+    Node, Projection, fields,
     shapes::{self, Edition},
 };
 use crate::Profile;
@@ -12,20 +12,34 @@ pub(super) struct Translator {
     editions: Vec<Edition>,
 }
 
+struct Catalog {
+    versions: BTreeMap<&'static str, Translator>,
+    profiles: Vec<Profile>,
+}
+
+static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
+    let mut versions = BTreeMap::<_, Translator>::new();
+    let mut profiles = Vec::new();
+    for entry in shapes::editions() {
+        profiles.push(entry.profile);
+        versions
+            .entry(entry.profile.version)
+            .or_default()
+            .editions
+            .push(entry);
+    }
+    // The generator orders releases by version, phase and date.
+    profiles.dedup();
+    Catalog { versions, profiles }
+});
+
+pub(crate) fn profiles() -> &'static [Profile] {
+    &CATALOG.profiles
+}
+
 impl Translator {
     pub(super) fn find(version: &str) -> Option<&'static Self> {
-        static VERSIONS: LazyLock<BTreeMap<&str, Translator>> = LazyLock::new(|| {
-            let mut versions = BTreeMap::<_, Translator>::new();
-            for entry in shapes::editions() {
-                versions
-                    .entry(entry.profile.version)
-                    .or_default()
-                    .editions
-                    .push(entry);
-            }
-            versions
-        });
-        VERSIONS.get(version)
+        CATALOG.versions.get(version)
     }
 
     pub(super) fn edition(&self, phase: &str, date: Option<&str>) -> Option<Edition> {
@@ -45,8 +59,8 @@ impl Translator {
     }
 
     pub(super) fn read(&self, root: Node<'_, '_>, profile: Profile) -> Projection {
-        let header = award::child(root, "GAEBInfo");
-        let text = header.and_then(|n| award::text(n, "VersDate"));
+        let header = fields::child(root, "GAEBInfo");
+        let text = header.and_then(|n| fields::text(n, "VersDate"));
         let edition = text
             .as_deref()
             .and_then(shapes::year_month)

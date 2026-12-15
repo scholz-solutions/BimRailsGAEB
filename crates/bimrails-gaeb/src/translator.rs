@@ -1,15 +1,15 @@
-use self::version::Translator;
+use self::{decimals::decimal_name, version::Translator};
 use crate::location::Coordinates;
 use crate::{
     Decimal, Diagnostic, Profile,
-    profiles::{PROFILES, decimal_name},
     rules::{
-        ObservedItem, RuleContext,
+        Issue, Observations, ObservedItem,
         digits::{self, Width},
     },
 };
 use roxmltree::{Document as Xml, Node};
 use std::sync::{Arc, OnceLock};
+pub(crate) use version::profiles;
 
 /// A decimal occurrence in a translated document, in source order.
 #[derive(Debug, Clone)]
@@ -28,24 +28,19 @@ pub struct Field {
 #[derive(Debug, Default)]
 struct Projection {
     edition: Option<shapes::Edition>,
-    family: Option<family::Family>,
+    family: Option<Result<family::Family, Diagnostic>>,
+    // An X86 can supply invoice terms even if it has no bill (GAEB §8).
+    contract: Option<Result<crate::invoice::Statement, Diagnostic>>,
+    lots: Vec<crate::award::LotGroup>,
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
-    widths: Vec<(usize, Width)>,
-    costs: Vec<(usize, crate::rules::costs::Observation)>,
-    invoice: Vec<(usize, crate::rules::invoice::Observation)>,
-    order: Vec<(usize, crate::rules::order::Observation)>,
-    structure: Vec<(usize, crate::rules::structure::Observation)>,
-    sustainability: Vec<(usize, crate::rules::sustainability::Observation)>,
-    takeoffs: Vec<(usize, crate::rules::takeoff::Observation)>,
-    texts: Vec<(usize, crate::rules::text::Observation)>,
-    masks: Vec<crate::rules::numbering::Mask>,
+    observations: Observations,
 }
 
 impl Projection {
     fn read(root: Node<'_, '_>, profile: Profile, edition: Option<shapes::Edition>) -> Self {
         let family = family::Family::project(root, profile);
-        let other = if family.as_ref().and_then(family::Family::bill).is_some() {
+        let other = if family.as_ref().is_ok_and(|f| f.bill().is_some()) {
             Vec::new()
         } else {
             positions(root, profile.namespace)
@@ -53,19 +48,23 @@ impl Projection {
                 .collect()
         };
         Self {
-            family,
+            family: Some(family),
+            contract: (profile.phase == "86").then(|| invoice::project(root, profile)),
+            lots: family::lots(root, profile),
             edition,
             other,
             coordinates: OnceLock::new(),
-            widths: vec![],
-            costs: costs::observe(root, profile),
-            invoice: invoice::observe(root, profile),
-            order: order::observe(root, profile),
-            structure: structure::observe(root, profile),
-            sustainability: sustainability::observe(root, profile),
-            takeoffs: measurements::observe(root, profile),
-            texts: text::observe(root, profile),
-            masks: numbering::masks(root, profile),
+            observations: Observations {
+                widths: vec![],
+                costs: costs::observe(root, profile),
+                invoice: invoice::observe(root, profile),
+                order: order::observe(root, profile),
+                structure: structure::observe(root, profile),
+                sustainability: sustainability::observe(root, profile),
+                takeoffs: measurements::observe(root, profile),
+                texts: text::observe(root, profile),
+                masks: numbering::masks(root, profile),
+            },
         }
     }
 
@@ -73,10 +72,11 @@ impl Projection {
         self.positions().filter(|item| !item.is_markup)
     }
 
-    fn positions(&self) -> impl Iterator<Item = &ObservedItem> {
+    fn positions(&self) -> impl Iterator<Item = &ObservedItem> + Clone {
         self.other.iter().chain(
             self.family
                 .as_ref()
+                .and_then(|f| f.as_ref().ok())
                 .and_then(family::Family::bill)
                 .into_iter()
                 .flat_map(|b| b.positions.iter())
@@ -357,7 +357,7 @@ fn phase_value(family: Node<'_, '_>, errors: &mut Vec<Diagnostic>) -> Option<Str
 // to the actual header and family. Embedded markup cannot spoof a DP.
 fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diagnostic>> {
     let ns = root.tag_name().namespace();
-    let candidates: Vec<_> = PROFILES
+    let candidates: Vec<_> = profiles()
         .iter()
         .filter(|p| Some(p.namespace) == ns)
         .collect();
@@ -397,7 +397,7 @@ fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diag
     for family in root.children().filter(|n| {
         n.is_element()
             && n.tag_name().namespace() == ns
-            && PROFILES.iter().any(|p| p.family == n.tag_name().name())
+            && profiles().iter().any(|p| p.family == n.tag_name().name())
     }) {
         let dp = phase_value(family, &mut errors);
         let matched = candidates
@@ -449,7 +449,7 @@ fn translate(
             (numbers, model)
         })
     };
-    model.widths = widths;
+    model.observations.widths = widths;
     (fields, Arc::new(model))
 }
 
@@ -556,78 +556,15 @@ impl Document {
             .collect()
     }
 
-    fn check_numbering(
-        &self,
-        profile: RuleContext,
-        mut report: impl FnMut(usize, &'static str, String),
-    ) {
-        let masks = &self.content.masks;
-        crate::rules::check(
-            profile,
-            crate::rules::numbering::MASK_RULES,
-            masks.iter().map(|m| (m.offset, m)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::numbering::DEPTH_RULES,
-            masks.iter().flat_map(|m| located(&m.depths)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::numbering::CATEGORY_RULES,
-            masks
-                .iter()
-                .flat_map(|m| &m.categories)
-                .map(|c| (c.offset, c)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::numbering::POSITION_RULES,
-            masks
-                .iter()
-                .flat_map(|m| &m.positions)
-                .map(|p| (p.offset, p)),
-            report,
-        );
+    fn diagnostic(&self, issue: Issue) -> Diagnostic {
+        self.at(issue.offset, issue.code, issue.message)
     }
 
-    fn check_items(
-        &self,
-        profile: RuleContext,
-        mut report: impl FnMut(usize, &'static str, String),
-    ) {
-        crate::rules::check(
-            profile,
-            crate::rules::ITEM_RULES,
-            self.content.items().map(|i| (i.offset, &i.facts)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            &[crate::rules::PRICE_COMPONENTS],
-            self.content.items().flat_map(|i| located(&i.sub_prices)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::contents::RULES,
-            self.content
-                .items()
-                .filter(|i| i.facts.full_required(profile))
-                .map(|i| (i.offset, &i.facts.content)),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::contents::CHANGE_RULES,
-            self.content
-                .positions()
-                .map(|i| (i.offset, &i.facts.content)),
-            report,
-        );
+    fn report(&self, issues: Vec<Issue>) -> Vec<Diagnostic> {
+        issues
+            .into_iter()
+            .map(|issue| self.diagnostic(issue))
+            .collect()
     }
 
     /// Apply registered business rules to the original document.
@@ -636,64 +573,12 @@ impl Document {
     /// Invalid or conflicting identities prevent selection of a rule set.
     pub fn check_rules(&self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let profile = self.identified()?.rules();
-        let mut errors = vec![];
-        let mut report = |offset, code, message| errors.push(self.at(offset, code, message));
-        self.check_items(profile, &mut report);
-        self.check_numbering(profile, &mut report);
-        crate::rules::check(
-            profile,
-            crate::rules::costs::RULES,
-            located(&self.content.costs),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::invoice::RULES,
-            located(&self.content.invoice),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::order::RULES,
-            located(&self.content.order),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::structure::RULES,
-            located(&self.content.structure),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::text::RULES,
-            located(&self.content.texts),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::takeoff::RULES,
-            located(&self.content.takeoffs),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            crate::rules::sustainability::RULES,
-            located(&self.content.sustainability),
-            &mut report,
-        );
-        crate::rules::check(
-            profile,
-            digits::RULES,
-            located(&self.content.widths),
-            report,
-        );
-        Ok(errors)
+        Ok(self.report(
+            self.content
+                .observations
+                .check(profile, self.content.positions()),
+        ))
     }
-}
-
-fn located<T>(entries: &[(usize, T)]) -> impl Iterator<Item = (usize, &T)> {
-    entries.iter().map(|(offset, value)| (*offset, value))
 }
 
 fn items<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
@@ -806,10 +691,12 @@ fn item_fields<'a>(
 mod award;
 pub(crate) mod conversion;
 mod costs;
+mod decimals;
 mod declaration;
 mod difference;
 mod edits;
 mod family;
+mod fields;
 mod invoice;
 mod issue;
 mod structure;

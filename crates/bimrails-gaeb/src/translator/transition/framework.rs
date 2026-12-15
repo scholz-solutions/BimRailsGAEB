@@ -1,11 +1,11 @@
 use super::{
-    Derivation, Inputs, Node, Writer, calendar, member, parse, scalar,
+    Derivation, Input, Node, Writer, calendar, member, parse, scalar,
     time::{lines, nonempty, project},
 };
 use crate::{
     Decimal, Diagnostic, Document, IssueData, TimeAward,
     award::framework::{self, Record, Terms},
-    translator::{award::required, error},
+    translator::{error, fields::required},
 };
 use std::{collections::HashMap, fmt::Write};
 
@@ -175,10 +175,7 @@ impl Document {
         self.transfer(
             crate::transition::TIME_AWARD,
             data,
-            Inputs {
-                framework: Some((bid, award)),
-                ..Inputs::default()
-            },
+            Input::Framework(bid, award),
         )
     }
 
@@ -201,7 +198,7 @@ impl Document {
         errors.extend(
             framework::check(record(self)?, record(bid)?, &record(contract)?)
                 .into_iter()
-                .map(|i| contract.at(i.offset, i.code, i.message)),
+                .map(|i| contract.diagnostic(i)),
         );
         Ok(errors)
     }

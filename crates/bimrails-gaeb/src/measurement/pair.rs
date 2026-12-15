@@ -1,5 +1,5 @@
 use super::{Entry, QtyDeterm};
-use crate::award::Issue;
+use crate::rules::Issue;
 use std::collections::{HashMap, HashSet};
 
 const SOURCE: &str = "GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD";

@@ -1,10 +1,10 @@
-use super::{Derivation, Inputs, Node, Writer, contract::items, field, member};
+use super::{Derivation, Input, Node, Writer, contract::items, field, member};
 use crate::{
     Decimal, Diagnostic, Document, Inquiry, IssueData,
     order::inquiry::Article,
     translator::{
-        award::{text, token},
         error,
+        fields::{text, token},
     },
 };
 use std::fmt::Write;
@@ -19,14 +19,7 @@ impl Document {
         data: &IssueData<'_>,
         inquiry: &Inquiry,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            crate::transition::INQUIRY,
-            data,
-            Inputs {
-                inquiry: Some(inquiry),
-                ..Inputs::default()
-            },
-        )
+        self.transfer(crate::transition::INQUIRY, data, Input::Inquiry(inquiry))
     }
 }
 

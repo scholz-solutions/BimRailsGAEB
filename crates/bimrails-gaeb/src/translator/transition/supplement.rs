@@ -1,5 +1,5 @@
 use super::{
-    Derivation, Inputs, Node, Writer,
+    Derivation, Input, Node, Writer,
     contract::{items, nodes},
     member,
 };
@@ -7,8 +7,8 @@ use crate::{
     Diagnostic, Document, IssueData,
     award::supplement::{self, FILED, SOURCE, Selection},
     translator::{
-        award::{text, token},
         error,
+        fields::{text, token},
     },
 };
 use std::collections::{BTreeSet, HashSet};
@@ -27,10 +27,7 @@ impl Document {
         self.transfer(
             crate::transition::SUPPLEMENT,
             data,
-            Inputs {
-                supplement: Some(items),
-                ..Inputs::default()
-            },
+            Input::Supplement(items),
         )
     }
 }
@@ -106,7 +103,7 @@ impl<'a> Writer<'a> {
         requested: &BTreeSet<String>,
     ) -> Result<(), Diagnostic> {
         let selected = supplement::select(self.source.content.positions(), requested)
-            .map_err(|issue| self.source.at(issue.offset, issue.code, issue.message))?;
+            .map_err(|issue| self.source.diagnostic(issue))?;
         if requested.is_empty() {
             self.open.push(error(
                 root,

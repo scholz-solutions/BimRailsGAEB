@@ -1,7 +1,7 @@
-use super::{Derivation, Inputs, Node, Writer, contract::items};
+use super::{Derivation, Input, Node, Writer, contract::items};
 use crate::{
     Diagnostic, Document, EstimateData, IssueData,
-    translator::award::{alternative, project, text},
+    translator::{award::alternative, fields::text},
 };
 
 impl Document {
@@ -14,14 +14,7 @@ impl Document {
         data: &IssueData<'_>,
         estimate: &EstimateData,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            crate::transition::ESTIMATE,
-            data,
-            Inputs {
-                estimate: Some(estimate),
-                ..Inputs::default()
-            },
-        )
+        self.transfer(crate::transition::ESTIMATE, data, Input::Estimate(estimate))
     }
 }
 
@@ -32,9 +25,8 @@ impl<'a> Writer<'a> {
         data: &EstimateData,
     ) -> Result<(), Diagnostic> {
         let profile = self.source.identified()?;
-        let mut bill = project(root, profile)?;
-        let diagnostic =
-            |issue: crate::award::Issue| self.source.at(issue.offset, issue.code, issue.message);
+        let mut bill = self.source.bill_model()?.clone();
+        let diagnostic = |issue: crate::rules::Issue| self.source.diagnostic(issue);
         let (mut prices, open) = data.prepare(&mut bill).map_err(diagnostic)?;
         self.open.extend(open.into_iter().map(diagnostic));
         for ((n, row), amount) in items(root).zip(&bill.positions).zip(&prices.lines) {

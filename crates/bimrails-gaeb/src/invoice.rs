@@ -3,11 +3,11 @@ mod markup;
 use crate::{
     Decimal, PositionNumber,
     award::{
-        Award, Issue, Position,
+        Award, Position,
         contract::{Prices, price},
     },
     bill::{Markup, MarkupReference},
-    rules::{LUMP_SUM, exceeds_lump_sum, invoice::Observation},
+    rules::{Issue, LUMP_SUM, exceeds_lump_sum, invoice::Observation},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 

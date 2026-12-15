@@ -1,11 +1,12 @@
 use super::{
-    Derivation, Inputs, Node, Step, Writer, contract::Change, escape, field, member, scalar,
+    Derivation, Input, Node, Step, Writer, contract::Change, escape, field, member, scalar,
 };
 use crate::{
     Diagnostic, Document, IssueData,
     translator::{
-        award::{required, text},
-        error, items,
+        error,
+        fields::{required, text},
+        items,
     },
 };
 use std::collections::HashSet;
@@ -21,14 +22,7 @@ impl Document {
         issue: &IssueData<'_>,
         method: Option<&str>,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            crate::transition::TAKEOFF,
-            issue,
-            Inputs {
-                method,
-                ..Inputs::default()
-            },
-        )
+        self.transfer(crate::transition::TAKEOFF, issue, Input::Takeoff(method))
     }
 }
 

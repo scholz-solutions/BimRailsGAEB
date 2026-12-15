@@ -13,7 +13,7 @@ pub struct PositionNumber {
     pub index: Option<String>,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Part {
     Lot,
     Category,
@@ -28,13 +28,13 @@ impl Part {
     }
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Alignment {
     Left,
     Right,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Level {
     pub part: Part,
     pub width: u8,
@@ -44,7 +44,7 @@ pub(crate) struct Level {
     pub width_spelling: String,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum Markup {
     All,
     Marked,
@@ -52,7 +52,7 @@ pub(crate) enum Markup {
     Other,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct MarkupReference {
     pub id: String,
     pub quantity: Option<Decimal>,

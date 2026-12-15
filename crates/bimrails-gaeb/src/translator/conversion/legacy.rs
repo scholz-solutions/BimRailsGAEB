@@ -1,4 +1,4 @@
-use super::super::award::child;
+use super::super::fields::child;
 use super::{Edit, Node, Plan, Shape, path, scalar};
 
 fn source<'a>(node: Node<'_, 'a>) -> &'a str {

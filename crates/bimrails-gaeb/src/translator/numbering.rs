@@ -1,6 +1,7 @@
 use super::{
     Node,
-    award::{child, framework_item, text, token},
+    award::framework_item,
+    fields::{child, text, token},
 };
 use crate::{
     Profile,

@@ -2,8 +2,8 @@ use super::{Document, IssueData, contract::items, parse};
 use crate::{
     Diagnostic,
     translator::{
-        award::{required, text},
         error,
+        fields::{required, text},
     },
 };
 use std::{borrow::Cow, collections::HashMap};

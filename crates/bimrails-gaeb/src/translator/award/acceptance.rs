@@ -1,31 +1,29 @@
-use super::{categories, child, position_number, project, required, totals::adjustment};
+use super::{categories, child, position_number, required, totals::adjustment};
 use crate::{
-    Decimal, Diagnostic, Document, Profile,
-    award::{
-        Award,
-        acceptance::{self, Addition, Entry, Fields, Record},
-    },
-    profiles::decimal_name,
+    Diagnostic, Document, Profile,
+    award::Term,
+    award::acceptance::{self, Addition, Entry, Fields, Record},
     translator::{Node, parse, scalar},
 };
 
-fn content(node: Node<'_, '_>) -> String {
+fn content(node: Node<'_, '_>) -> Term {
     if let Some(text) = scalar(node) {
         let name = node.tag_name().name();
         if name == "SubDNo"
             && let Ok(n) = text.trim().parse::<u8>()
         {
-            return n.to_string();
+            return Term::Text(n.to_string());
         }
-        let amount = decimal_name(name).and_then(|_| Decimal::parse(&text));
-        return amount.map_or(text, |v| v.value().normalized().to_plain_string());
+        return super::term(name, text);
     }
-    node.descendants()
-        .filter(Node::is_text)
-        .filter(|n| !n.ancestors().any(bidder))
-        .filter_map(|n| n.text())
-        .filter(|s| !s.trim().is_empty())
-        .collect()
+    Term::Text(
+        node.descendants()
+            .filter(Node::is_text)
+            .filter(|n| !n.ancestors().any(bidder))
+            .filter_map(|n| n.text())
+            .filter(|s| !s.trim().is_empty())
+            .collect(),
+    )
 }
 
 fn bidder(node: Node<'_, '_>) -> bool {
@@ -164,7 +162,7 @@ fn item(node: Node<'_, '_>) -> Result<Fields, Diagnostic> {
     }
     result.terms.insert(
         "kind".into(),
-        (result.offset, node.tag_name().name().to_owned()),
+        (result.offset, Term::Text(node.tag_name().name().to_owned())),
     );
     Ok(result)
 }
@@ -275,20 +273,13 @@ impl Document {
             return Ok(errors);
         }
         let basis = self.contract_terms(bid)?;
-        let source = basis.identified()?;
-        let xml = parse(&basis)?;
-        let root = xml.root_element();
-        let mut terms: Award = project(root, source)?;
         let findings = acceptance::check(
-            &mut terms,
+            basis.bill_model()?,
             bid.bid_model(quote.phase)?,
-            &record(root, source)?,
+            &ordered(&basis)?,
             &ordered(bid)?,
             &ordered(contract)?,
         );
-        Ok(findings
-            .into_iter()
-            .map(|e| contract.at(e.offset, e.code, e.message))
-            .collect())
+        Ok(contract.report(findings))
     }
 }

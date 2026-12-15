@@ -1,6 +1,6 @@
 use super::{ITEM_RULES_80_86, ItemFacts, ORDINARY_BILLS, Rule, RuleContext, RuleSet};
 
-#[derive(Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub(crate) struct Content {
     pub quantity_or_exception: bool,
     pub unit: bool,
@@ -10,7 +10,7 @@ pub(crate) struct Content {
     pub change_status: Option<String>,
 }
 
-#[derive(Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub(crate) struct Lead {
     pub declared: bool,
     pub parts: bool,

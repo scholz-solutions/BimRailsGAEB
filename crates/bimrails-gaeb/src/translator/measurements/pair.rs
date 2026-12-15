@@ -168,9 +168,6 @@ impl Document {
         } else {
             unparsed_changes(xml.root_element(), source, reply)?
         };
-        Ok(pair::check(&bill, response, unparsed)
-            .into_iter()
-            .map(|i| reply.at(i.offset, i.code, i.message))
-            .collect())
+        Ok(reply.report(pair::check(&bill, response, unparsed)))
     }
 }

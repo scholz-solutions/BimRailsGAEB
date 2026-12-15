@@ -1,11 +1,15 @@
 //! XML boundary for the X83 and X84 projections.
 mod acceptance;
 pub(super) mod confirmation;
-use super::{Node, error, observe, scalar};
+use super::{
+    Node, error,
+    fields::{categories, child, position_number, required, text, token},
+    observe, scalar,
+};
 use crate::{
-    BidRow, Diagnostic, Document, PositionNumber,
+    BidRow, Diagnostic, Document,
     award::{
-        self, Award, Layout, Position, SubItem,
+        self, Award, Layout, Position, SubItem, Term,
         complements::{Anchor, Description, Passage},
         time::Kind,
     },
@@ -13,17 +17,10 @@ use crate::{
 };
 use std::collections::HashSet;
 
-pub(super) fn child<'a>(parent: Node<'a, 'a>, name: &str) -> Option<Node<'a, 'a>> {
-    let ns = parent.tag_name().namespace()?;
-    parent.children().find(|n| n.has_tag_name((ns, name)))
-}
-
-pub(super) fn text(parent: Node<'_, '_>, name: &str) -> Option<String> {
-    child(parent, name).and_then(scalar)
-}
-
-pub(super) fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 'a>, Diagnostic> {
-    child(parent, name).ok_or_else(|| error(parent, "gaeb.missing", &format!("missing {name}")))
+fn term(name: &str, value: String) -> Term {
+    super::decimal_name(name)
+        .and_then(|_| crate::Decimal::parse(&value))
+        .map_or(Term::Text(value), Term::Number)
 }
 
 pub(super) fn has_lots(bill: Node<'_, '_>) -> bool {
@@ -32,12 +29,6 @@ pub(super) fn has_lots(bill: Node<'_, '_>) -> bool {
         .and_then(|level| text(level, "Type"))
         .as_deref()
         == Some("Lot")
-}
-
-// tgRNoPart, tgRNoIndex and xs:ID derive from xs:token and exclude internal whitespace.
-// XSD 1.0 Part 2 §§3.3.8, 4.3.6. The source stays untouched.
-pub(super) fn token(s: &str) -> &str {
-    s.trim_matches([' ', '\n', '\r', '\t'])
 }
 
 // X83Z–X86ZE tgMastAgrItems, GAEB 3.2–3.4 §§4.2.1, 5.2–5.3.
@@ -50,24 +41,6 @@ pub(super) fn framework_item(name: &str) -> Option<Kind> {
         "MarkupItemOWN" => Some(Kind::OwnerMarkup),
         _ => None,
     }
-}
-
-fn part(node: Node<'_, '_>) -> Result<String, Diagnostic> {
-    node.attribute("RNoPart")
-        .map(token)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .ok_or_else(|| error(node, "gaeb.missing", "missing RNoPart"))
-}
-
-pub(super) fn categories(node: Node<'_, '_>, ns: &str) -> Result<Vec<String>, Diagnostic> {
-    let mut parts = node
-        .ancestors()
-        .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
-        .map(part)
-        .collect::<Result<Vec<_>, _>>()?;
-    parts.reverse();
-    Ok(parts)
 }
 
 pub(super) fn alternative(node: Node<'_, '_>, name: &str) -> bool {
@@ -90,14 +63,6 @@ pub(super) fn unselected(node: Node<'_, '_>) -> bool {
     node.ancestors().any(|a| {
         a.has_tag_name((node.tag_name().namespace().unwrap_or_default(), "BoQCtgy"))
             && (alternative(a, "ALNBSerNo") || text(a, "NotApplBoQ").as_deref() == Some("Yes"))
-    })
-}
-
-pub(super) fn position_number(node: Node<'_, '_>, ns: &str) -> Result<PositionNumber, Diagnostic> {
-    Ok(PositionNumber {
-        categories: categories(node, ns)?,
-        item: part(node)?,
-        index: node.attribute("RNoIndex").map(token).map(str::to_owned),
     })
 }
 
@@ -487,7 +452,7 @@ fn matching<'a>(
     .into_iter()
     .next()
     {
-        return Err(bid.at(issue.offset, issue.code, issue.message));
+        return Err(bid.diagnostic(issue));
     }
     Ok(response)
 }
@@ -506,17 +471,15 @@ impl Document {
         Ok(Some(original_breakdown(self)? != original_breakdown(bid)?))
     }
 
+    pub(super) fn bill_model(&self) -> Result<&Award, Diagnostic> {
+        self.model()?
+            .bill()
+            .ok_or_else(|| self.at(0, "gaeb.phase", "expected a bill".into()))
+    }
+
     pub(super) fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
-        if matches!(phase, "83" | "84" | "85")
-            && self.profile().is_some_and(|p| p.phase == phase)
-            && let Some(family) = &self.content.family
-        {
-            if let Some(bill) = family.bill() {
-                return Ok(bill);
-            }
-            if let Some(error) = family.issue() {
-                return Err(error.clone());
-            }
+        if matches!(phase, "83" | "84" | "85") && self.profile().is_some_and(|p| p.phase == phase) {
+            return self.bill_model();
         }
         Err(self.at(0, "gaeb.phase", format!("expected X{phase}")))
     }
@@ -529,15 +492,12 @@ impl Document {
     pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let request = self.bid_model("83")?;
         let response = bid.bid_model("84")?;
-        Ok(award::check_bid(
+        Ok(bid.report(award::check_bid(
             request,
             response,
             self.unparsed_change(request, bid, response)?,
             check_prices,
-        )
-        .into_iter()
-        .map(|issue| bid.at(issue.offset, issue.code, issue.message))
-        .collect())
+        )))
     }
 
     /// Compare item prices across X84 bids using this X83 as the basis.
