@@ -113,7 +113,7 @@ impl Shape {
             .get(self.0)
             .into_iter()
             .flat_map(|def| def.members.iter())
-            .filter(|m| !m.name.starts_with('@'))
+            .filter(|m| !m.name.starts_with(['@', '^']))
             .map(|m| (m.name, m.kind))
     }
 
@@ -139,4 +139,14 @@ impl Shape {
         }
         value().is_some_and(|s| !new.accepts(&s) && source.accepts(&s))
     }
+}
+
+pub(super) const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
+
+pub(super) fn refinement<'a>(node: super::Node<'a, '_>) -> Option<&'a str> {
+    let name = node.attribute((XSI, "type"))?.trim();
+    let (prefix, local) = name
+        .split_once(':')
+        .map_or((None, name), |(p, l)| (Some(p), l));
+    (node.lookup_namespace_uri(prefix) == node.tag_name().namespace()).then_some(local)
 }

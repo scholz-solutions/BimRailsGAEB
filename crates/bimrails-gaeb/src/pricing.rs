@@ -44,6 +44,16 @@ pub(crate) fn rounded_amounts(raw: &BigDecimal, discount_percent: Option<&Decima
     }
 }
 
+// GAEB tgMarkupItem/IT, 3.2 §4.6.16, 3.3/3.4 §4.6.17.
+pub(crate) fn surcharge(
+    base: &BigDecimal,
+    percent: &Decimal,
+    discount: Option<&Decimal>,
+) -> BigDecimal {
+    let rate = percent.value() * BigDecimal::new(1.into(), 2);
+    rounded_amounts(&(base * rate), discount).after_discount
+}
+
 /// Computed position total for an Item, without aggregating the bill.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]

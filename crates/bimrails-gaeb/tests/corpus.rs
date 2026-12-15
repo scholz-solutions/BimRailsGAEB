@@ -5,6 +5,8 @@ mod bids;
 mod bvbs_offer;
 #[path = "corpus/components.rs"]
 mod components;
+#[path = "corpus/confirmation.rs"]
+mod confirmation;
 #[path = "corpus/conversion.rs"]
 mod conversion;
 #[path = "corpus/differences.rs"]
@@ -133,6 +135,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     type_probes::check(root)?;
     moving::check(root)?;
     order_reply::check(root)?;
+    confirmation::check(root)?;
     order_rules::check(root)?;
     sequences::check(root)?;
     handles::check(root)?;

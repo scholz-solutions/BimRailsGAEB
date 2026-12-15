@@ -162,6 +162,31 @@ impl Plan<'_> {
         });
     }
 
+    fn specialize(&mut self, node: Node<'_, '_>, from: Shape, to: Shape) -> (Shape, Shape) {
+        let Some(name) = super::shapes::refinement(node) else {
+            return (from, to);
+        };
+        let key = format!("^{name}");
+        let Some(old) = from.child(&key) else {
+            return (from, to);
+        };
+        if let Some(new) = to.child(&key) {
+            return (old, new);
+        }
+        if let Some(attr) = node.attribute_node((super::shapes::XSI, "type")) {
+            self.remove_attribute(node, "@xsi:type", attr.range());
+        }
+        (old, to)
+    }
+
+    fn remove_attribute(&mut self, node: Node<'_, '_>, name: &str, mut range: Range<usize>) {
+        let data = self.doc.as_bytes();
+        while range.start > 0 && data[range.start - 1].is_ascii_whitespace() {
+            range.start -= 1;
+        }
+        self.omit(format!("{}/{name}", path(node)), range);
+    }
+
     fn attributes(&mut self, node: Node<'_, '_>, from: Shape, to: Shape) {
         for attr in node.attributes() {
             let name = match attr.namespace() {
@@ -176,12 +201,7 @@ impl Plan<'_> {
                 .child(&name)
                 .is_none_or(|new| new.incompatible(old, || Some(attr.value().to_owned())))
             {
-                let mut range = attr.range();
-                let data = self.doc.as_bytes();
-                while range.start > 0 && data[range.start - 1].is_ascii_whitespace() {
-                    range.start -= 1;
-                }
-                self.omit(format!("{}/{name}", path(node)), range);
+                self.remove_attribute(node, &name, attr.range());
             }
         }
     }
@@ -324,6 +344,7 @@ impl Plan<'_> {
         let namespace = source.profile.namespace;
         let mut pending = vec![(root, source.root, self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
+            let (from, to) = self.specialize(node, from, to);
             self.attributes(node, from, to);
             if node.tag_name().name() == "MastAgrLbl"
                 && (source.profile.version == "3.1") != (self.target.profile.version == "3.1")

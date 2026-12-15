@@ -1,4 +1,5 @@
 //! Version-independent projection of invitations and bids.
+pub(crate) mod confirmation;
 pub(crate) mod preparation;
 pub(crate) mod totals;
 use crate::{
@@ -402,11 +403,11 @@ impl Basis {
                 if bid.invalid_discount || bid.status.not_offered {
                     return None;
                 }
-                let rate = percent.value() * BigDecimal::new(1.into(), 2);
-                Some(
-                    crate::pricing::rounded_amounts(&(base * rate), bid.discount.as_ref())
-                        .after_discount,
-                )
+                Some(crate::pricing::surcharge(
+                    base,
+                    percent,
+                    bid.discount.as_ref(),
+                ))
             });
             return Offer {
                 quantity: None,

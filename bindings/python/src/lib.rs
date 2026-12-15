@@ -350,6 +350,15 @@ impl Document {
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
+    fn check_confirmation(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_confirmation(&reply.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     fn check_order(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
         py.detach(|| {
             self.0

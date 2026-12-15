@@ -167,6 +167,11 @@ fn main() -> Result<()> {
     }
     let out = root.join("ava");
     fs::create_dir_all(&out)?;
+    let one = Decimal::new(1, 0);
+    fs::write(
+        out.join("confirmation.tsv"),
+        format!("{one}\t{one}\t{}", one.percent_of(one).ok_or("markup")?),
+    )?;
     reconcile::run(&root, &out)?;
     for n in [91, 71, 52] {
         bids(&root, &out, n)?;

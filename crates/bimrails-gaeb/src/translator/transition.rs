@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     BidData, Diagnostic, Document, IssueData, OrderReply,
-    transition::{self, Transition},
+    transition::{self, Strategy, Transition},
 };
 use quick_xml::escape::escape;
 use roxmltree::Node;
@@ -137,7 +137,12 @@ impl Document {
         match route.strategy {
             transition::Strategy::Bid => writer.prepare(bid)?,
             transition::Strategy::Supplier(exchange) => writer.supply(root, exchange, order)?,
-            transition::Strategy::Invitation { .. } => {}
+            Strategy::Invitation { .. } => {}
+            Strategy::Confirmation => {
+                if data.boq_id.is_some() {
+                    writer.key_override(root)?;
+                }
+            }
         }
         writer.write(root)?;
         let document = Self::read(writer.xml.as_bytes());
@@ -206,6 +211,19 @@ impl Writer<'_> {
         Ok(())
     }
 
+    fn key_override(&self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
+        let source_key = member(root, "Award")
+            .and_then(|a| member(a, "AwardInfo"))
+            .and_then(|a| member(a, "BoQID"))
+            .and_then(scalar);
+        if source_key.as_deref() != self.data.boq_id {
+            return Err(self
+                .source
+                .at(0, "phase.key", "confirmation cannot replace BoQID".into()));
+        }
+        Ok(())
+    }
+
     fn key(&mut self, award: Node<'_, '_>, shape: Shape) -> Result<(), Diagnostic> {
         let offset = award.range().start;
         let enabled = shape
@@ -247,12 +265,23 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn open_tag(&mut self, node: Node<'_, '_>, shape: Shape) {
+    fn open_tag(&mut self, node: Node<'_, '_>, mut shape: Shape) -> Shape {
         let name = node.tag_name().name();
         self.xml.push('<');
         self.xml.push_str(name);
         if node.parent_element().is_none() {
             let _ = write!(self.xml, r#" xmlns="{}""#, self.target.profile.namespace);
+        }
+        if let Some(local) = super::shapes::refinement(node)
+            && let Some(actual) = shape.child(&format!("^{local}"))
+        {
+            let _ = write!(
+                self.xml,
+                r#" xmlns:xsi="{}" xsi:type="{}""#,
+                super::shapes::XSI,
+                escape(local)
+            );
+            shape = actual;
         }
         for attr in node.attributes() {
             let field = match attr.namespace() {
@@ -265,12 +294,15 @@ impl Writer<'_> {
             }
         }
         self.xml.push('>');
+        shape
     }
 
     fn contents<'a>(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
         let ns = node.tag_name().namespace();
         let name = node.tag_name().name();
-        let free = name == "Item" && member(node, "QtyTBD").is_some();
+        let free = matches!(self.route.strategy, Strategy::Invitation { .. })
+            && name == "Item"
+            && member(node, "QtyTBD").is_some();
         let mut retained = Vec::new();
         if self.bid.is_some() {
             match name {
@@ -282,6 +314,10 @@ impl Writer<'_> {
                 _ => {}
             }
         }
+        let surcharge = matches!(self.route.strategy, Strategy::Confirmation)
+            && name == "MarkupItem"
+            && member(node, "IT").is_none()
+            && shape.required().any(|field| field == "IT");
         for child in node.children().rev() {
             if child.is_text() {
                 stack.push(Step::Start(child, shape));
@@ -294,13 +330,28 @@ impl Writer<'_> {
             if !self.route.strategy.retains(name, tag) || (free && tag == "Qty") {
                 continue;
             }
-            if let Some(kind) = shape.child(tag) {
-                retained.push(tag);
-                if !matches!(name, "Award" | "Order") || tag != "DP" {
-                    stack.push(Step::Start(child, kind));
-                }
+            let Some(kind) = shape.child(tag) else {
+                continue;
+            };
+            retained.push(tag);
+            if matches!(name, "Award" | "Order") && tag == "DP" {
+                continue;
+            }
+            stack.push(Step::Start(child, kind));
+            // X87 tgMarkupItem requires IT immediately before Description.
+            if surcharge
+                && tag == "Description"
+                && let Some(total) = super::award::confirmation::surcharge(node)
+            {
+                stack.push(Step::Field("IT", total.to_plain_string()));
+                retained.push("IT");
             }
         }
+        self.required(node, shape, &retained);
+    }
+
+    fn required(&mut self, node: Node<'_, '_>, shape: Shape, retained: &[&str]) {
+        let name = node.tag_name().name();
         for key in shape.required() {
             let present = match key.strip_prefix('@') {
                 Some(attr) => node.has_attribute(attr),
@@ -330,7 +381,7 @@ impl Writer<'_> {
         if name == "BoQ" && self.bid.is_some() {
             self.contractor(node);
         }
-        self.open_tag(node, shape);
+        let shape = self.open_tag(node, shape);
         stack.push(Step::End(name));
         match name {
             "GAEBInfo" => self.header(node)?,
@@ -345,7 +396,7 @@ impl Writer<'_> {
             "AwardInfo" if self.bid.is_some() => self.contents(node, shape, stack),
             "Award" => {
                 self.field("DP", self.route.target);
-                if self.bid.is_none() {
+                if matches!(self.route.strategy, Strategy::Invitation { .. }) {
                     self.key(node, shape)?;
                 }
                 self.contents(node, shape, stack);

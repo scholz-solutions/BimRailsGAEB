@@ -3,6 +3,7 @@
 import sys
 from itertools import groupby
 from pathlib import Path
+from types import SimpleNamespace
 
 import xmlschema
 from profiles import entries
@@ -67,6 +68,26 @@ def members(element, namespace):
                 yield child.local_name, required, child
 
 
+def specializations(schema):
+    # XSD 1.0 Structures §3.3.4. An xsi:type can refine the declared type.
+    derived = {}
+    for t in sorted(schema.types.values(), key=lambda t: t.name):
+        item = SimpleNamespace(type=t, attributes=getattr(t, "attributes", {}))
+        base = t
+        while base is not None:
+            derived.setdefault(base.name or base, {})[t] = item
+            base = base.base_type
+        derived.setdefault(schema.maps.any_type.name, {})[t] = item
+    return derived
+
+
+def refinements(element, derived):
+    base = element.type
+    for t, instance in derived.get(base.name or base, {}).items():
+        if t.is_derived(base):
+            yield "^" + t.local_name, instance
+
+
 def add_schema(graph, schema):
     root = schema.elements["GAEB"]
     work = [root]
@@ -81,6 +102,7 @@ def add_schema(graph, schema):
             work.append(element)
         return indices[element.type]
 
+    derived = specializations(schema)
     for e in work:
         edges = {}
         for name, required, child in members(e, root.target_namespace):
@@ -88,6 +110,8 @@ def add_schema(graph, schema):
             if name in edges and edges[name][1] != value:
                 raise ValueError(f"{schema.url}: ambiguous child {name}")
             edges[name] = required, value
+        for name, instance in refinements(e, derived):
+            edges[name] = False, index(instance)
         graph.append(edges)
     info = next(
         c for c in root.type.content.iter_elements() if c.local_name == "GAEBInfo"

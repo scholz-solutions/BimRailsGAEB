@@ -5,6 +5,7 @@ from pathlib import Path
 import bimrails_gaeb as gaeb
 from lxml import etree as ET
 from profiles import entries
+from reach import XSI_TYPE
 
 DATE, PROGRAM = "2026-11-17", "AVA Prüfung & Partner 1.2"
 KEY = "a6371bdd-7fdc-4b7e-a88c-109205ede7cb"
@@ -48,7 +49,9 @@ def priced(doc):
     markup.set("RNoPart", "2")
     markup.find("{*}MarkupType").text = "AllInCat"
     doc.find(".//{*}BoQBkdn/{*}Type").text = "Item"
-    item.find("{*}QU").text = "m"
+    unit = item.find("{*}QU")
+    if unit.get(XSI_TYPE) is None:
+        unit.text = "m"
     item.find("{*}Qty").text = "1234.560"
     item.find("{*}UP").text = "734.191"
     item.find("{*}SubDescr/{*}Qty").text = "1.230"

@@ -1,4 +1,5 @@
 //! XML boundary for the X83 and X84 projections.
+pub(super) mod confirmation;
 use super::{Node, error, observe, scalar};
 use crate::{
     BidRow, Diagnostic, Document, PositionNumber,
