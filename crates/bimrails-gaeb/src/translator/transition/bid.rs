@@ -269,7 +269,7 @@ pub(super) fn description(
 ) -> String {
     let mut body = String::from("<Description");
     if let Some(id) = id {
-        let _ = write!(body, r#" ID="{}""#, escape(id));
+        let _ = write!(body, r#" ID="{}""#, super::attribute(id));
     }
     body.push_str("><CompleteText>");
     if marked {
@@ -282,7 +282,7 @@ pub(super) fn description(
         let _ = write!(
             body,
             r#"<TextComplement MarkLbl="{}" Kind="Bidder">{caption}<ComplBody><span>{}</span></ComplBody>{tail}</TextComplement>"#,
-            escape(label),
+            super::attribute(label),
             escape(value).replace('\r', "&#13;")
         );
     }
@@ -298,14 +298,14 @@ pub(super) fn indicators(plan: &Plan, offset: usize) -> String {
     let mut xml = String::from("<Sustainability>");
     for answer in values {
         let data = &answer.data;
-        let _ = write!(xml, r#"<Indicator Key="{}""#, escape(&answer.key));
+        let _ = write!(xml, r#"<Indicator Key="{}""#, super::attribute(&answer.key));
         for (attr, value) in [
             ("Value", data.value.as_ref().map(crate::Decimal::lexical)),
             ("UoM", data.unit.as_deref()),
             ("ConversionFactor", answer.factor.as_deref()),
         ] {
             if let Some(text) = value {
-                let _ = write!(xml, r#" {attr}="{}""#, escape(text));
+                let _ = write!(xml, r#" {attr}="{}""#, super::attribute(text));
             }
         }
         xml.push('>');

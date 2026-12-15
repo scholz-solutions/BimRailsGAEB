@@ -48,6 +48,17 @@ pub struct Derivation {
     pub open: Vec<Diagnostic>,
 }
 
+/// Escape an attribute value so that a parser reads it back unchanged.
+///
+/// XML 1.0 §3.3.3 normalizes literal tabs and line breaks in attribute
+/// values to spaces, so they are written as character references.
+pub(super) fn attribute(value: &str) -> String {
+    escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
 fn calendar(value: &str) -> bool {
     crate::IssueDate::parse(value).is_some()
 }
@@ -593,7 +604,7 @@ impl<'a> Writer<'a> {
                 }
             };
             if shape.child(&format!("@{field}")).is_some() {
-                let _ = write!(self.xml, r#" {field}="{}""#, escape(attr.value()));
+                let _ = write!(self.xml, r#" {field}="{}""#, attribute(attr.value()));
             } else {
                 let reason = self.unrepresentable();
                 self.lose_attribute(node, &attr, &field, reason);
