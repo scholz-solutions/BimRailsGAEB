@@ -308,7 +308,7 @@ impl Document {
         clippy::too_many_arguments,
         reason = "keyword-only Python contract inputs"
     )]
-    #[pyo3(signature=(bid, date, program, *, contract_number=None, contract_date=None, owner=None, alternatives=None, provisional=None))]
+    #[pyo3(signature=(bid, date, program, *, contract_number=None, contract_date=None, owner=None, alternatives=None, provisional=None, reference=None))]
     fn award_bid(
         &self,
         py: Python<'_>,
@@ -320,6 +320,7 @@ impl Document {
         owner: Option<&bids::Bidder>,
         alternatives: Option<std::collections::BTreeMap<String, String>>,
         provisional: Option<std::collections::BTreeMap<String, bool>>,
+        reference: Option<(String, PyRef<'_, Self>)>,
     ) -> PyResult<conversion::Derivation> {
         let issue = gaeb::IssueData {
             date,
@@ -333,8 +334,13 @@ impl Document {
             alternatives: alternatives.unwrap_or_default(),
             provisional: provisional.unwrap_or_default(),
         };
+        let (name, base) = reference.unzip();
+        let reference = name.as_deref().zip(base.as_ref().map(|doc| &doc.0));
         let result = py
-            .detach(|| self.0.award_bid(&issue, &bid.0, &award))
+            .detach(|| match reference {
+                None => self.0.award_bid(&issue, &bid.0, &award),
+                Some(base) => self.0.award_difference(&issue, &bid.0, base, &award),
+            })
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         conversion::derive(py, result)
     }
@@ -607,16 +613,22 @@ impl Document {
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
+    #[pyo3(signature=(bid,contract,*,reference=None))]
     fn check_award(
         &self,
         py: Python<'_>,
         bid: &Document,
         contract: &Document,
+        reference: Option<(String, PyRef<'_, Self>)>,
     ) -> PyResult<Vec<Diagnostic>> {
+        let (name, base) = reference.unzip();
+        let reference = name.as_deref().zip(base.as_ref().map(|doc| &doc.0));
         py.detach(|| {
-            self.0
-                .check_award(&bid.0, &contract.0)
-                .map(|v| v.iter().map(Into::into).collect())
+            match reference {
+                None => self.0.check_award(&bid.0, &contract.0),
+                Some(base) => self.0.check_difference_award(&bid.0, base, &contract.0),
+            }
+            .map(|v| v.iter().map(Into::into).collect())
         })
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }

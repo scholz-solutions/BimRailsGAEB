@@ -29,6 +29,8 @@ mod components;
 mod confirmation;
 #[path = "corpus/conversion.rs"]
 mod conversion;
+#[path = "corpus/difference_awards.rs"]
+mod difference_awards;
 #[path = "corpus/differences.rs"]
 mod differences;
 #[path = "corpus/embedded.rs"]
@@ -190,6 +192,7 @@ operations!(
     components,
     confirmation,
     conversion,
+    difference_awards,
     differences,
     embedded,
     estimates,

@@ -22,7 +22,10 @@ pub(super) enum Change<'a> {
 
 pub(super) type Changes<'a> = HashMap<Element<'a>, HashMap<&'static str, Change<'a>>>;
 
-fn nodes<'a>(root: Element<'a>, name: &'static str) -> impl Iterator<Item = Element<'a>> {
+pub(super) fn nodes<'a>(
+    root: Element<'a>,
+    name: &'static str,
+) -> impl Iterator<Item = Element<'a>> {
     let ns = root.tag_name().namespace().unwrap_or_default();
     root.descendants()
         .filter(move |n| n.has_tag_name((ns, name)))

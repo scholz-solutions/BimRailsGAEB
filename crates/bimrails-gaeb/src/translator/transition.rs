@@ -3,6 +3,7 @@ mod bid;
 mod billing;
 mod call_off;
 mod contract;
+mod difference;
 mod estimate;
 mod framework;
 mod resolution;
@@ -230,6 +231,7 @@ impl Document {
             skipped: std::collections::HashSet::new(),
             changes: contract::Changes::new(),
             resolved: std::collections::HashMap::new(),
+            lists: std::collections::HashMap::new(),
             data,
             open: Vec::new(),
             xml: String::with_capacity(self.as_bytes().len()),
@@ -344,6 +346,7 @@ struct Writer<'a> {
     skipped: std::collections::HashSet<Node<'a, 'a>>,
     changes: contract::Changes<'a>,
     resolved: std::collections::HashMap<Node<'a, 'a>, Node<'a, 'a>>,
+    lists: std::collections::HashMap<Node<'a, 'a>, Vec<Node<'a, 'a>>>,
     open: Vec<Diagnostic>,
     xml: String,
 }
@@ -504,6 +507,14 @@ impl<'a> Writer<'a> {
     }
 
     fn contents(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
+        if let Some(rows) = self.lists.remove(&node) {
+            for child in rows.into_iter().rev() {
+                if let Some(kind) = shape.child(child.tag_name().name()) {
+                    stack.push(Step::Start(child, kind));
+                }
+            }
+            return;
+        }
         if !self.changes.is_empty() && self.merge(node, shape, stack) {
             return;
         }

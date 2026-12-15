@@ -278,6 +278,7 @@ class Document:
         owner: Bidder | None = None,
         alternatives: dict[str, str] | None = None,
         provisional: dict[str, bool] | None = None,
+        reference: tuple[str, Document] | None = None,
     ) -> Derivation: ...
     def prepare_purchase(
         self,
@@ -317,7 +318,13 @@ class Document:
     def move_to(self, schema: Schema, id: str, parent_id: str) -> Document: ...
     def move_before(self, schema: Schema, id: str, anchor_id: str) -> Document: ...
     def differences(self, other: Document) -> list[Difference]: ...
-    def check_award(self, bid: Document, contract: Document) -> list[Diagnostic]: ...
+    def check_award(
+        self,
+        bid: Document,
+        contract: Document,
+        *,
+        reference: tuple[str, Document] | None = None,
+    ) -> list[Diagnostic]: ...
     def prepare_invoice(
         self,
         phase: str,

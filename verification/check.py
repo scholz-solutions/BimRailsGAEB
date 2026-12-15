@@ -28,6 +28,7 @@ import confirmation
 import conversion
 import costs
 import descriptions
+import difference_awards
 import differences
 import embedded
 import estimates
@@ -78,6 +79,7 @@ OPERATIONS = {
         order_rules,
         reb_editions,
         reconcile,
+        difference_awards,
         differences,
         conversion,
         tender,
@@ -418,6 +420,7 @@ def run(root):
     awards.run(root, verdicts)
     award_pairs.run(root, verdicts)
     alternative_awards.run(root, verdicts)
+    difference_awards.run(root, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     relations.references(root)
