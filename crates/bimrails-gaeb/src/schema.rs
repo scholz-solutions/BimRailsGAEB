@@ -38,7 +38,10 @@ impl Schema {
         let path = path.as_ref().to_owned();
         // Report a missing or unreadable file as such; libxml2 only reports
         // a failed parse and prints the cause to standard error.
-        drop(std::fs::File::open(&path)?);
+        if let Err(error) = std::fs::File::open(&path) {
+            let message = format!("{}: {error}", path.display());
+            return Err(std::io::Error::new(error.kind(), message));
+        }
         let process = std::process::id();
         let (ready, result) = mpsc::channel();
         // libxml2's validation context is mutable and !Send. Keep it on its
