@@ -7,6 +7,7 @@ pub(crate) enum Observation {
     Amount(bool),
     ContractAmount,
     ContractUnit,
+    LumpQuantity,
     Bill(bool, bool),
     Unknown,
     Cancelled,
@@ -36,6 +37,15 @@ impl Observation {
 
 const PHASES: &[&str] = &["89", "89B"];
 const CHANGE: &str = "GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8";
+
+pub(crate) const BILL: Rule<Observation> = Rule {
+    code: "invoice.bill",
+    source: "GAEB 3.3/3.4 §8.2.2.2",
+    message: "a bill of quantities in the contract requires one in X89B",
+    versions: &["3.3", "3.4"],
+    phases: &["89B"],
+    violated: |o| matches!(o, Observation::Bill(true, false)),
+};
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
     Rule {
@@ -71,13 +81,14 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         violated: |o| matches!(o, Observation::ContractUnit),
     },
     Rule {
-        code: "invoice.bill",
-        source: "GAEB 3.3/3.4 §8.2.2.2",
-        message: "a bill of quantities in the contract requires one in X89B",
-        versions: &["3.3", "3.4"],
-        phases: &["89B"],
-        violated: |o| matches!(o, Observation::Bill(true, false)),
+        code: "invoice.lump-quantity",
+        source: super::LUMP_SUM,
+        message: "billed quantity exceeds one for a contract lump sum",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::LumpQuantity),
     },
+    BILL,
     Rule {
         code: "invoice.position",
         source: "GAEB 3.2 §§8.4.3, 8.4.7, 3.3/3.4 §§8.1.3.2, 8.1.3.6, 8.2.2.2, 8.2.2.6",

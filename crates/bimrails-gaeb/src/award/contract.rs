@@ -196,16 +196,15 @@ pub(crate) fn price(request: &Award, bid: &Award) -> Prices {
     price_bid(request, bid, |index, offer, base| {
         let line = &request.positions[index];
         let path = &line.number.categories;
-        let total = offer.contribution;
         add(
             prices
                 .groups
                 .entry(path.clone())
                 .or_insert_with(|| Some(zero())),
-            total.as_ref(),
+            offer.summand(),
         );
         prices.lines.push(Amount {
-            total: total.filter(|_| !line.unit_only),
+            total: offer.contribution.filter(|_| !line.unit_only),
             basis: base.cloned(),
         });
     });

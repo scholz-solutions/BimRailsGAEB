@@ -551,6 +551,12 @@ impl Document {
         );
         crate::rules::check(
             profile,
+            &[crate::rules::PRICE_COMPONENTS],
+            self.content.items().flat_map(|i| located(&i.sub_prices)),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
             crate::rules::contents::RULES,
             self.content
                 .items()
@@ -630,12 +636,23 @@ fn positions<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = N
 }
 
 fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
+    let facts = item_facts(node, ns);
+    let mut sub_prices = vec![];
+    if facts.content.lead.parts {
+        for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
+            let price = item_facts(part, ns);
+            if !price.components.is_empty() {
+                sub_prices.push((part.range().start, price));
+            }
+        }
+    }
     ObservedItem {
         is_markup: node.has_tag_name((ns, "MarkupItem")),
         id: node.attribute("ID").map(str::to_owned),
         offset: node.range().start,
         end: node.range().end,
-        facts: item_facts(node, ns),
+        facts,
+        sub_prices,
     }
 }
 

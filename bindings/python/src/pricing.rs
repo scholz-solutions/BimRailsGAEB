@@ -27,18 +27,20 @@ pub(super) fn from_decimal(
     gaeb::Decimal::parse(&text).ok_or_else(|| PyValueError::new_err("expected a finite decimal"))
 }
 
-fn per_item<T>(
-    values: Option<&Bound<'_, PyDict>>,
+pub(super) fn per_item<'py, K: FromPyObjectOwned<'py> + Ord, T>(
+    values: Option<&Bound<'py, PyDict>>,
     convert: impl Fn(&Bound<'_, PyAny>) -> PyResult<T>,
-) -> PyResult<BTreeMap<String, T>> {
-    let Some(values) = values else {
-        return Ok(BTreeMap::new());
-    };
-    values
-        .copy()?
-        .into_iter()
-        .map(|(key, value)| Ok((key.extract()?, convert(&value)?)))
-        .collect()
+) -> PyResult<BTreeMap<K, T>> {
+    let mut result = BTreeMap::new();
+    if let Some(values) = values {
+        for (key, value) in values.copy()? {
+            let key = key.extract().map_err(Into::into)?;
+            if result.insert(key, convert(&value)?).is_some() {
+                return Err(PyValueError::new_err("duplicate key after conversion"));
+            }
+        }
+    }
+    Ok(result)
 }
 
 pub(super) fn comments(
@@ -268,12 +270,7 @@ impl Indicator {
 pub(super) fn indicators(
     values: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<BTreeMap<(String, String), gaeb::Indicator>> {
-    let Some(values) = values else {
-        return Ok(BTreeMap::new());
-    };
-    values
-        .copy()?
-        .into_iter()
-        .map(|(key, value)| Ok((key.extract()?, value.cast::<Indicator>()?.get().0.clone())))
-        .collect()
+    per_item(values, |value| {
+        Ok(value.cast::<Indicator>()?.get().0.clone())
+    })
 }

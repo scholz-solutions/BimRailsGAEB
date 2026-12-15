@@ -79,11 +79,11 @@ pub(super) fn referenced<'a>(
             if line.markup.is_some() {
                 return None;
             }
-            if line.item.facts.status.cancelled || line.unit_only {
+            if line.item.facts.status.cancelled || line.unit_only || facts.status.not_offered {
                 return Some(BigDecimal::from(0));
             }
             if let Some(qty) = &reference.quantity {
-                if facts.invalid_discount || facts.status.not_offered {
+                if facts.invalid_discount {
                     return None;
                 }
                 return Some(

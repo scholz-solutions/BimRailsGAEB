@@ -117,17 +117,16 @@ fn bid_data(
     sustainability: Option<&Bound<'_, PyDict>>,
     comments: Option<&Bound<'_, PyDict>>,
     discounts: Option<&Bound<'_, PyDict>>,
+    not_offered: Option<Vec<String>>,
 ) -> PyResult<gaeb::BidData> {
     let decimal = py.import("decimal")?.getattr("Decimal")?;
     Ok(gaeb::BidData {
+        not_offered: not_offered.into_iter().flatten().collect(),
         bidder: bidder.map(Into::into),
         prices: pricing::amounts(&decimal, prices)?,
         quantities: pricing::amounts(&decimal, quantities)?,
         markups: pricing::amounts(&decimal, markups)?,
-        complements: complements
-            .map(|c| c.extract())
-            .transpose()?
-            .unwrap_or_default(),
+        complements: pricing::per_item(complements, |value| value.extract())?,
         components: pricing::components(&decimal, components)?,
         sustainability: pricing::indicators(sustainability)?,
         comments: pricing::comments(comments)?,
@@ -227,7 +226,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None))]
+    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None, sustainability=None, comments=None, discounts=None, not_offered=None))]
     fn prepare_bid(
         &self,
         py: Python<'_>,
@@ -243,6 +242,7 @@ impl Document {
         sustainability: Option<&Bound<'_, PyDict>>,
         comments: Option<&Bound<'_, PyDict>>,
         discounts: Option<&Bound<'_, PyDict>>,
+        not_offered: Option<Vec<String>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -256,6 +256,7 @@ impl Document {
             sustainability,
             comments,
             discounts,
+            not_offered,
         )?;
         let issue = gaeb::IssueData {
             date,
@@ -301,13 +302,11 @@ impl Document {
             sustainability,
             comments,
             discounts,
+            None,
         )?;
         let offer = gaeb::AlternativeData {
             bid,
-            statuses: statuses
-                .map(|s| s.extract())
-                .transpose()?
-                .unwrap_or_default(),
+            statuses: pricing::per_item(statuses, |value| value.extract())?,
             permitted,
             reference_name,
         };
@@ -528,6 +527,29 @@ impl Document {
             .detach(|| {
                 self.0
                     .prepare_invoice(phase, &issue, &values, details.map(|d| &d.0))
+            })
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    #[pyo3(signature = (phase, date, program, *, details=None))]
+    fn prepare_invoice_without_items(
+        &self,
+        py: Python<'_>,
+        phase: &str,
+        date: &str,
+        program: &str,
+        details: Option<&Document>,
+    ) -> PyResult<conversion::Derivation> {
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| {
+                self.0
+                    .prepare_invoice_without_items(phase, &issue, details.map(|d| &d.0))
             })
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         conversion::derive(py, result)

@@ -13,8 +13,12 @@ mod bid_comments;
 mod bid_discounts;
 #[path = "corpus/bid_headers.rs"]
 mod bid_headers;
+#[path = "corpus/bid_intent.rs"]
+mod bid_intent;
 #[path = "corpus/bids.rs"]
 mod bids;
+#[path = "corpus/bill_summary.rs"]
+mod bill_summary;
 #[path = "corpus/billing.rs"]
 mod billing;
 #[path = "corpus/bvbs_ava.rs"]
@@ -57,6 +61,8 @@ mod fuzz;
 mod handles;
 #[path = "corpus/inquiry.rs"]
 mod inquiry;
+#[path = "corpus/invoice_lump.rs"]
+mod invoice_lump;
 #[path = "corpus/invoices.rs"]
 mod invoices;
 #[path = "corpus/lot_edits.rs"]
@@ -77,6 +83,8 @@ mod order_rules;
 mod orders;
 #[path = "corpus/preparation.rs"]
 mod preparation;
+#[path = "corpus/price_breakdown.rs"]
+mod price_breakdown;
 #[path = "corpus/purchase.rs"]
 mod purchase;
 #[path = "corpus/purchase_calls.rs"]
@@ -211,13 +219,16 @@ operations!(
     alternative_awards,
     alternatives,
     supplement_awards,
+    price_breakdown,
     award_pairs,
     awards,
     bid_comments,
     bid_discounts,
+    bid_intent,
     bid_headers,
     bids,
     billing,
+    bill_summary,
     bvbs_ava,
     bvbs_import,
     bvbs_offer,
@@ -238,6 +249,7 @@ operations!(
     fuzz,
     handles,
     inquiry,
+    invoice_lump,
     invoices,
     lot_edits,
     markup,

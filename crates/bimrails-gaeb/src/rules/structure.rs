@@ -10,7 +10,7 @@ pub(crate) const PHASES: &[&str] = &[
 ];
 
 // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: X52 carries the LV including tgAward/AwardInfo.
-const CONTRACT_PHASES: &[&str] = &[
+pub(super) const CONTRACT_PHASES: &[&str] = &[
     "52", "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
 
@@ -54,6 +54,9 @@ pub(crate) enum Observation {
         labels: usize,
         requested: bool,
     },
+    MissingComponentLabel {
+        declared: bool,
+    },
     Maintenance(Contract),
     Framework(Contract),
     Unpaired,
@@ -84,7 +87,24 @@ impl Observation {
     }
 }
 
+// X84 carries the prices alone. Its component labels belong to the X83.
+const COMPONENT_LABEL: Rule<Observation> = Rule {
+    code: "item.component-label",
+    source: "GAEB 3.1 §§2.8.2.1, 5.4, 3.2 §§4.6.4, 11.2.4 BoQInfo 9–10",
+    message: "each price component must have a matching LblUPComp field",
+    versions: &["3.1", "3.2"],
+    phases: PHASES,
+    violated: |v| matches!(v, Observation::MissingComponentLabel { declared: true }),
+};
+
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    COMPONENT_LABEL,
+    Rule {
+        source: "GAEB 3.3/3.4 §§4.4.2, 4.6.5 and tgLblUpComp/@Type",
+        versions: &["3.3", "3.4"],
+        violated: |v| matches!(v, Observation::MissingComponentLabel { .. }),
+        ..COMPONENT_LABEL
+    },
     Rule {
         code: "total.discount",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1",

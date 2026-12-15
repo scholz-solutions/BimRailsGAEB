@@ -149,6 +149,8 @@ class OrderPrice:
 @final
 class Offer:
     @property
+    def not_offered(self) -> bool: ...
+    @property
     def quantity(self) -> Decimal | None: ...
     @property
     def unit_price(self) -> Decimal | None: ...
@@ -306,6 +308,7 @@ class Document:
         sustainability: dict[tuple[str, str], Indicator] | None = None,
         comments: dict[str, list[str]] | None = None,
         discounts: dict[str, Decimal] | None = None,
+        not_offered: list[str] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -414,6 +417,14 @@ class Document:
         program: str,
         *,
         quantities: dict[str, Decimal] | None = None,
+        details: Document | None = None,
+    ) -> Derivation: ...
+    def prepare_invoice_without_items(
+        self,
+        phase: str,
+        date: str,
+        program: str,
+        *,
         details: Document | None = None,
     ) -> Derivation: ...
     def import_calculation(

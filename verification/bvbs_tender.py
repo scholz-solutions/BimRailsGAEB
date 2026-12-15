@@ -282,6 +282,9 @@ def check_declared(request, bid, path):
         expected["bid.total"] = 26 if path.endswith("-stale.X84") else 20
         if path.endswith("-stale.X84"):
             expected["bid.gross"] = 1
+    # GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4 require an explicit non-offer.
+    if bid.version != "3.1" and path.endswith(("-incomplete.X84", "-mismatch.X84")):
+        expected["bid.offer-missing"] = 1
     if path.endswith("-mismatch.X84"):
         expected["bid.project"] = 1
     assert codes == expected, (path, codes)

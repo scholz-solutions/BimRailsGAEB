@@ -72,17 +72,6 @@ fn levels(bill: Node<'_, '_>, ns: &str) -> Option<usize> {
     Some(count)
 }
 
-fn components(info: Node<'_, '_>, requested: bool) -> Observation {
-    Observation::Components {
-        declared: number(info, "NoUPComps"),
-        labels: super::award::component_labels(info)
-            .into_iter()
-            .filter(|&present| present)
-            .count(),
-        requested,
-    }
-}
-
 fn surcharge(node: Node<'_, '_>) -> (usize, Observation) {
     let previous = node
         .prev_sibling_element()
@@ -135,10 +124,24 @@ fn lot_links(bill: Node<'_, '_>, ns: &str, layout: &mut Structure) {
     }
 }
 
+fn missing_label(component: Node<'_, '_>, ns: &str, labels: [bool; 6]) -> bool {
+    let name = component.tag_name().name();
+    super::COMPONENTS
+        .iter()
+        .position(|&s| s == name)
+        .is_some_and(|i| !labels[i])
+        && component
+            .parent_element()
+            .is_some_and(|p| p.has_tag_name((ns, "Item")) || p.has_tag_name((ns, "SubDescr")))
+}
+
 fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> {
     let limit = levels(bill, ns);
     let mut layout = Structure::default();
     let mut references = vec![];
+    let info = child(bill, "BoQInfo");
+    let declared = info.and_then(|n| number(n, "NoUPComps"));
+    let labels = info.map_or([false; 6], super::award::component_labels);
     let mut requested = false;
     for node in bill
         .descendants()
@@ -179,6 +182,14 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
                     );
                 }
             }
+            tag if tag.starts_with("UPComp") && missing_label(node, ns, labels) => {
+                layout.observations.push((
+                    offset,
+                    Observation::MissingComponentLabel {
+                        declared: declared.is_some(),
+                    },
+                ));
+            }
             "UPBkdn" => requested |= super::scalar(node).as_deref() == Some("Yes"),
             "MarkupItem" => layout.observations.push(surcharge(node)),
             "PerfDescr" => layout.description(offset, number(node, "PerfNo")),
@@ -186,10 +197,15 @@ fn bill_observations(bill: Node<'_, '_>, ns: &str) -> Vec<(usize, Observation)> 
             _ => {}
         }
     }
-    if let Some(info) = child(bill, "BoQInfo") {
-        layout
-            .observations
-            .push((info.range().start, components(info, requested)));
+    if let Some(info) = info {
+        layout.observations.push((
+            info.range().start,
+            Observation::Components {
+                declared,
+                labels: labels.into_iter().filter(|&set| set).count(),
+                requested,
+            },
+        ));
     }
     resolve(bill, ns, references, &mut layout.observations);
     lot_links(bill, ns, &mut layout);

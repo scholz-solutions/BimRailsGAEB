@@ -14,7 +14,7 @@ pub(crate) mod time;
 pub(crate) mod totals;
 use crate::{
     Decimal,
-    rules::{ItemFacts, ObservedItem},
+    rules::{ItemFacts, MISSING_OFFER, NOT_OFFERED, ObservedItem},
 };
 use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -60,15 +60,32 @@ pub(crate) struct Layout {
     surcharges: bool,
     price_ids: Vec<usize>,
     prices: usize,
+    offer_issues: Vec<Issue>,
     details: BTreeSet<usize>,
     comments: Vec<usize>,
 }
 
 impl Layout {
-    pub fn from_positions(positions: &[Position], request: bool) -> Self {
+    pub fn from_positions(positions: &[Position], profile: crate::Profile) -> Self {
+        let request = profile.phase == "83";
         let mut layout = Self::default();
         for (i, p) in positions.iter().enumerate() {
             layout.surcharges |= p.markup.is_some();
+            if profile.phase == "84" && !p.item.is_markup {
+                let (rule, code) = if p.item.facts.status.not_offered {
+                    (NOT_OFFERED, "bid.not-offered")
+                } else {
+                    (MISSING_OFFER, "bid.offer-missing")
+                };
+                if rule.rejects(profile, &p.item.facts) {
+                    layout.offer_issues.push(Issue::new(
+                        p.item.offset,
+                        code,
+                        rule.message,
+                        rule.source,
+                    ));
+                }
+            }
             // 0xfc..=0xff are impossible UTF-8 bytes. Distinct separators
             // keep the OZ sequence unambiguous without relying on a hash.
             for part in &p.number.categories {
@@ -142,6 +159,7 @@ impl Position {
     }
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct Issue {
     pub code: &'static str,
     pub offset: usize,
@@ -392,6 +410,7 @@ pub(crate) fn check_bid(
     ordinary: impl FnOnce(&IndependentPrices<'_>) -> bid_amounts::Check,
 ) -> Vec<Issue> {
     let mut errors = check_terms(request, bid);
+    errors.extend_from_slice(&bid.layout.offer_issues);
     if request.layout.keys != bid.layout.keys || bid.amounts.is_empty() {
         return errors;
     }
@@ -539,6 +558,8 @@ impl BidRow {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct Offer {
+    /// Explicit non-offer, distinct from an unanswered position.
+    pub not_offered: bool,
     /// Quantity from the request or the bidder for a free quantity.
     pub quantity: Option<Decimal>,
     /// Bidder's unit price before discount.
@@ -547,6 +568,20 @@ pub struct Offer {
     pub markup_percent: Option<Decimal>,
     /// Calculated contribution to the base offer before category discounts.
     pub contribution: Option<BigDecimal>,
+}
+
+impl Offer {
+    // GAEB 3.2 §§4.6.3, 4.6.16, 3.3/3.4 §§4.6.4, 4.6.17.
+    // An explicit non-offer adds nothing to totals and has no price for statistics.
+    fn summand(&self) -> Option<&BigDecimal> {
+        static ZERO: std::sync::LazyLock<BigDecimal> =
+            std::sync::LazyLock::new(BigDecimal::default);
+        if self.not_offered {
+            Some(&ZERO)
+        } else {
+            self.contribution.as_ref()
+        }
+    }
 }
 
 fn amount_disagrees(stated: &Decimal, request: &Position, bid: &ItemFacts, offer: &Offer) -> bool {
@@ -601,6 +636,7 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
         quoted_amount(request, bid, quantity.as_ref())
     };
     Offer {
+        not_offered: bid.status.not_offered,
         quantity: quantity.clone(),
         unit_price: price.clone(),
         markup_percent: None,
@@ -668,6 +704,7 @@ impl Basis {
                 ))
             });
             return Offer {
+                not_offered: false,
                 quantity: None,
                 unit_price: None,
                 markup_percent: percentage.cloned(),
@@ -678,9 +715,9 @@ impl Basis {
             *self = Self::default();
         }
         let result = offer(request, bid);
-        add(&mut self.all, result.contribution.as_ref());
+        add(&mut self.all, result.summand());
         if request.marked {
-            add(&mut self.marked, result.contribution.as_ref());
+            add(&mut self.marked, result.summand());
         }
         result
     }
@@ -754,6 +791,6 @@ pub fn bid_subtotal<'a>(
         .peekable();
     matched.peek()?;
     matched
-        .map(|row| row.offers.get(column)?.contribution.clone())
+        .map(|row| row.offers.get(column)?.summand().cloned())
         .sum()
 }

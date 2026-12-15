@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
-    invoice::{Line, Statement, Terms},
+    invoice::{Line, Quantity, Statement, Terms},
     rules::invoice::{Observation, RULES},
 };
 
@@ -55,6 +55,17 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         .collect()
 }
 
+fn quantity(node: Node<'_, '_>, contract: bool) -> Option<Quantity> {
+    if contract {
+        return (text(node, "LumpSumItem").as_deref() == Some("Yes")).then_some(Quantity::LumpSum);
+    }
+    let billed = child(node, "BillQty")?;
+    Some(Quantity::Billed {
+        at: billed.range().start,
+        value: Decimal::parse(&super::scalar(billed)?)?,
+    })
+}
+
 fn terms(node: Node<'_, '_>, contract: bool) -> Option<Terms> {
     let number = |name| Decimal::parse(&text(node, name)?);
     let unit = text(node, "QU")?;
@@ -70,7 +81,6 @@ fn terms(node: Node<'_, '_>, contract: bool) -> Option<Terms> {
         })
     } else if child(node, "UP").is_none() {
         Some(Terms::Unpriced {
-            quantity: number("BillQty")?,
             unit_at: child(node, "QU")?.range().start,
             total: number("IT")?,
             unit,
@@ -85,6 +95,7 @@ fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
     let xml = parse(doc)?;
     let family = required(xml.root_element(), profile.family)?;
     let ns = profile.namespace;
+    let contract = profile.phase == "86";
     let mut lines = vec![];
     for node in positions(family, ns) {
         let cancelled = text(node, "NotAppl").as_deref() == Some("Yes")
@@ -97,7 +108,8 @@ fn project(doc: &Document, profile: Profile) -> Result<Statement, Diagnostic> {
             change: change(node),
             approved: approved(node),
             cancelled,
-            terms: terms(node, profile.phase == "86"),
+            quantity: quantity(node, contract),
+            terms: terms(node, contract),
             markup: node.has_tag_name((ns, "MarkupItem")),
         });
     }

@@ -71,7 +71,12 @@ fn check_declared(request: &Document, bid: &Document, path: &str) -> Result<(), 
         let project = usize::from(path.ends_with("-mismatch.X84"));
         assert_eq!(count("bid.project"), project);
         assert_eq!(count("bid.gross"), usize::from(!missing));
-        assert_eq!(issues.len(), sums + project + if missing { 68 } else { 70 });
+        let unanswered = usize::from(missing && bid.profile().is_some_and(|p| p.version != "3.1"));
+        assert_eq!(count("bid.offer-missing"), unanswered);
+        assert_eq!(
+            issues.len(),
+            sums + project + unanswered + if missing { 68 } else { 70 }
+        );
     } else {
         assert_eq!(issues, []);
     }

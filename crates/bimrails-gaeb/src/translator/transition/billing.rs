@@ -5,6 +5,7 @@ use super::{
 };
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
+    rules::invoice::{BILL, Observation},
     translator::{
         award::{project, required, unselected},
         error,
@@ -13,9 +14,17 @@ use crate::{
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Default)]
+enum Scope<'a> {
+    #[default]
+    Draft,
+    Items(&'a BTreeMap<String, Decimal>),
+    WithoutItems,
+}
+
+#[derive(Clone, Copy, Default)]
 pub(super) struct Inputs<'a> {
     details: Option<&'a Document>,
-    quantities: Option<&'a BTreeMap<String, Decimal>>,
+    scope: Scope<'a>,
 }
 
 impl<'a> Inputs<'a> {
@@ -56,6 +65,43 @@ impl Document {
         quantities: &BTreeMap<String, Decimal>,
         details: Option<&Self>,
     ) -> Result<Derivation, Diagnostic> {
+        self.invoice_with(
+            phase,
+            data,
+            Inputs {
+                details,
+                scope: Scope::Items(quantities),
+            },
+        )
+    }
+
+    /// Issue an invoice without positions (GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2).
+    /// The caller supplies the invoice details and amounts.
+    ///
+    /// # Errors
+    /// Rejects incompatible details and X89B if the contract contains a bill.
+    pub fn prepare_invoice_without_items(
+        &self,
+        phase: &str,
+        data: &IssueData<'_>,
+        details: Option<&Self>,
+    ) -> Result<Derivation, Diagnostic> {
+        self.invoice_with(
+            phase,
+            data,
+            Inputs {
+                details,
+                scope: Scope::WithoutItems,
+            },
+        )
+    }
+
+    fn invoice_with(
+        &self,
+        phase: &str,
+        data: &IssueData<'_>,
+        billing: Inputs<'_>,
+    ) -> Result<Derivation, Diagnostic> {
         let route = self.route(phase)?;
         if !matches!(route.strategy, Strategy::Invoice) {
             return Err(self.at(0, "phase.transition", "expected X86 to X89 or X89B".into()));
@@ -64,10 +110,7 @@ impl Document {
             route,
             data,
             super::Inputs {
-                billing: Inputs {
-                    details,
-                    quantities: Some(quantities),
-                },
+                billing,
                 ..super::Inputs::default()
             },
         )
@@ -96,7 +139,23 @@ impl<'a> Writer<'a> {
             }
         }
         let empty = BTreeMap::new();
-        let quantities = input.quantities.unwrap_or(&empty);
+        let quantities = match input.scope {
+            Scope::Draft => &empty,
+            Scope::Items(values) => values,
+            Scope::WithoutItems => {
+                if let Some(bill) = member(award, "BoQ") {
+                    if BILL.rejects(self.target.profile, &Observation::Bill(true, false)) {
+                        return Err(error(
+                            bill,
+                            "phase.input",
+                            &format!("{} ({})", BILL.message, BILL.source),
+                        ));
+                    }
+                    self.skipped.insert(bill);
+                }
+                return Ok(());
+            }
+        };
         if member(award, "BoQ").is_none() {
             if !quantities.is_empty() {
                 return Err(error(

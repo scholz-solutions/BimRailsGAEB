@@ -17,7 +17,9 @@ import awards
 import bid_comments
 import bid_discounts
 import bid_headers
+import bid_intent
 import bids
+import bill_summary
 import billing
 import bimrails_gaeb as gaeb
 import bvbs_ava
@@ -42,6 +44,7 @@ import extraction
 import fuzz
 import handles
 import inquiry
+import invoice_lump
 import invoices
 import lexical
 import lot_edits
@@ -55,6 +58,7 @@ import order_reply
 import order_rules
 import orders
 import preparation
+import price_breakdown
 import prices
 import purchase
 import purchase_calls
@@ -88,6 +92,7 @@ OPERATIONS = {
     for module in (
         bid_comments,
         bid_discounts,
+        bid_intent,
         bid_headers,
         bids,
         orders,
@@ -114,6 +119,7 @@ OPERATIONS = {
         encoding_edits,
         estimates,
         billing,
+        bill_summary,
         bvbs_ava,
         bvbs_import,
         bvbs_offer,
@@ -128,6 +134,7 @@ OPERATIONS = {
         components,
         awards,
         supplement_awards,
+        price_breakdown,
         award_pairs,
         alternative_awards,
         renumber,
@@ -137,6 +144,7 @@ OPERATIONS = {
         sequences,
         fuzz,
         handles,
+        invoice_lump,
         invoices,
         type_probes,
         relations,
@@ -465,10 +473,12 @@ def run(root):
     purchase_calls.run(root, rows, verdicts)
     purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
+    invoice_lump.run(root, verdicts)
     invoices.run(root, verdicts)
     calculations.run(root, rows, verdicts)
     billing.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
+    bill_summary.run(root, verdicts)
     bvbs_ava.run(root, rows, verdicts)
     bvbs_import.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
@@ -478,6 +488,7 @@ def run(root):
     markup.run(root, rows, verdicts)
     bid_comments.run(root, verdicts)
     bid_discounts.run(root, verdicts)
+    bid_intent.run(root, verdicts)
     bid_headers.run(root, verdicts)
     markup_changes.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
@@ -487,6 +498,7 @@ def run(root):
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)
     supplement_awards.run(root, verdicts)
+    price_breakdown.run(root, verdicts)
     award_pairs.run(root, verdicts)
     alternative_awards.run(root, verdicts)
     difference_awards.run(root, verdicts)

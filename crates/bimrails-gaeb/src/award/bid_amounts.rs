@@ -184,7 +184,7 @@ impl Check {
             self.section += 1;
         }
         let sum = &mut self.sums[self.section];
-        let Some(value) = &offer.contribution else {
+        let Some(value) = offer.summand() else {
             sum.incomplete = true;
             return;
         };

@@ -4,7 +4,7 @@ use crate::{
         Award, Issue, Position,
         contract::{Prices, price},
     },
-    rules::invoice::Observation,
+    rules::{LUMP_SUM, exceeds_lump_sum, invoice::Observation},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -23,7 +23,14 @@ pub(crate) struct Line {
     pub approved: bool,
     pub cancelled: bool,
     pub markup: bool,
+    pub quantity: Option<Quantity>,
     pub terms: Option<Terms>,
+}
+
+#[derive(Debug)]
+pub(crate) enum Quantity {
+    LumpSum,
+    Billed { at: usize, value: Decimal },
 }
 
 #[derive(Debug)]
@@ -34,7 +41,6 @@ pub(crate) enum Terms {
         unit: String,
     },
     Unpriced {
-        quantity: Decimal,
         total: Decimal,
         unit: String,
         unit_at: usize,
@@ -51,8 +57,13 @@ impl Line {
     // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/B tgItem. Omitting
     // the price sequence omits its discount too. Use the same contract unit.
     fn contract_total(&self, original: &Self) -> Option<(usize, Observation)> {
+        let Quantity::Billed {
+            value: quantity, ..
+        } = self.quantity.as_ref()?
+        else {
+            return None;
+        };
         let Terms::Unpriced {
-            quantity,
             total,
             unit,
             unit_at,
@@ -102,6 +113,12 @@ impl Statement {
                 findings.push((at, Observation::Unknown));
             }
             findings.extend(line.contract_total(original));
+            if let (Some(Quantity::LumpSum), Some(Quantity::Billed { at, value })) =
+                (&original.quantity, &line.quantity)
+                && exceeds_lump_sum(value)
+            {
+                findings.push((*at, Observation::LumpQuantity));
+            }
             if original.cancelled {
                 findings.push((at, Observation::Cancelled));
             }
@@ -164,6 +181,14 @@ pub(crate) fn prepare(
         if let Some(q) = qty {
             if !q.fits(11, 3) {
                 return Err(Issue::new(at, "phase.quantity", "invalid BillQty", SOURCE));
+            }
+            if line.item.facts.lump_sum.declared && exceeds_lump_sum(q) {
+                return Err(Issue::new(
+                    at,
+                    "phase.quantity",
+                    "BillQty exceeds one for a contract lump sum",
+                    LUMP_SUM,
+                ));
             }
             supplied += 1;
         } else {

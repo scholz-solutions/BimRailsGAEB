@@ -179,13 +179,22 @@ def branch_issues(doc, version, phase):
         # six unit-valued components cannot sum to the unit price of one.
         if phase == "84" and item.findtext("{*}NotOffered") == "Yes":
             yield "item.not-offered"
-        if (
-            phase in {"80", "81", "82", "83", "84", "85", "86", "87"}
-            and item.find("{*}UPComp1") is not None
-        ):
-            assert item.findtext("{*}UP") == "1"
-            assert all(item.findtext("{*}UPComp" + str(n)) == "1" for n in range(1, 7))
-            yield "item.price-components"
+        yield from component_sum(item, phase)
+    if version != "3.1":
+        # GAEB 3.2–3.4 §4.4.2. Each sub-description can have its own price.
+        for part in tree.findall(".//{*}Itemlist/{*}Item/{*}SubDescr"):
+            yield from component_sum(part, phase)
+
+
+def component_sum(item, phase):
+    # X52 carries the LV (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
+    if (
+        phase in {"52", "80", "81", "82", "83", "84", "85", "86", "87"}
+        and item.find("{*}UPComp1") is not None
+    ):
+        assert item.findtext("{*}UP") == "1"
+        assert all(item.findtext("{*}UPComp" + str(n)) == "1" for n in range(1, 7))
+        yield "item.price-components"
 
 
 def rule_codes(doc, version, phase, family, kind, financial):

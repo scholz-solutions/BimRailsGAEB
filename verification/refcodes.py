@@ -131,6 +131,18 @@ def components(bill, ns, phase):
         yield info, "boq.components"
 
 
+# GAEB 3.1 §2.8.2.1, 3.2 §4.6.4 and 3.3/3.4 §4.6.5 (mandatory category).
+def component_labels(bill, ns, version):
+    info = bill.find(ns + "BoQInfo")
+    if version in {"3.1", "3.2"} and bill.find(f"{ns}BoQInfo/{ns}NoUPComps") is None:
+        return
+    for i in range(1, 7):
+        if info is None or info.find(ns + f"LblUPComp{i}") is None:
+            for node in bill.iter(ns + f"UPComp{i}"):
+                if node.getparent().tag in {ns + "Item", ns + "SubDescr"}:
+                    yield node, "item.component-label"
+
+
 # GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBody 1 and LotGrp 1.
 def lots(bill, ns):
     ids = set()
@@ -175,6 +187,7 @@ def codes(tree, version, phase):
         for node, code in [
             *markups,
             *components(bill, ns, phase),
+            *component_labels(bill, ns, version),
             *hierarchy(bill, ns, version),
             *descriptions(bill, ns),
             *references(bill, ns),

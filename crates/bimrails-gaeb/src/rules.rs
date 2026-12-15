@@ -66,6 +66,7 @@ pub(crate) struct ObservedItem {
     pub offset: usize,
     pub end: usize,
     pub facts: ItemFacts,
+    pub sub_prices: Vec<(usize, ItemFacts)>,
 }
 
 pub(crate) struct Rule<T> {
@@ -78,7 +79,7 @@ pub(crate) struct Rule<T> {
 }
 
 impl<T> Rule<T> {
-    fn applies(&self, profile: Profile) -> bool {
+    pub(super) fn applies(&self, profile: Profile) -> bool {
         self.versions.contains(&profile.version) && self.phases.contains(&profile.phase)
     }
 
@@ -115,6 +116,10 @@ fn inconsistent_split(item: &ItemFacts) -> bool {
     !item.allocations.is_empty() && assigned != qty * 100
 }
 
+pub(super) fn exceeds_lump_sum(quantity: &Decimal) -> bool {
+    quantity.value() > &BigDecimal::from(1)
+}
+
 const AWARD_PHASES: &[&str] = &[
     "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
 ];
@@ -124,7 +129,7 @@ const ITEM_RULES_80_86: &str = "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 
 pub(super) const ORDINARY_BILLS: &[&str] = &["80", "81", "82", "83", "84", "85", "86"];
 const FREE_QUANTITY: &str = "GAEB 3.1 §2.8.2.8, 3.2 §4.6.10, 3.3/3.4 §4.6.11";
 
-const LUMP_SUM: &str = "GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1";
+pub(super) const LUMP_SUM: &str = "GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1";
 const BILLS: &[&str] = &[
     "50.1", "50.2", "51.1", "51.2", "52", "80", "81", "82", "83", "84", "85", "86", "87", "88",
     "89", "89B", "83Z", "84Z", "86ZR", "86ZE",
@@ -133,11 +138,29 @@ const BILLS: &[&str] = &[
 // 3.1 §2.8.2.1 explicitly allows a difference here.
 pub(super) const PRICE_COMPONENTS: Rule<ItemFacts> = Rule {
     code: "item.price-components",
-    source: "GAEB 3.2 §4.6.4, 3.3/3.4 §4.6.5",
+    source: "GAEB 3.2 §§4.4.2, 4.6.4, 10.2, 3.3/3.4 §§4.4.2, 4.6.5, 10.3.2",
     message: "the unit price must equal the sum of its components",
     versions: SINCE_32,
-    phases: AWARD_PHASES,
+    phases: structure::CONTRACT_PHASES,
     violated: inconsistent_components,
+};
+
+pub(super) const NOT_OFFERED: Rule<ItemFacts> = Rule {
+    code: "item.not-offered",
+    source: "GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4",
+    message: "a position marked NotOffered cannot carry a unit price, including zero",
+    versions: SINCE_32,
+    phases: &["84", "84Z"],
+    violated: |i| i.status.not_offered && i.unit_price.is_some(),
+};
+
+pub(super) const MISSING_OFFER: Rule<ItemFacts> = Rule {
+    code: "item.offer-missing",
+    source: NOT_OFFERED.source,
+    message: "an item requires a unit price or NotOffered=Yes",
+    versions: SINCE_32,
+    phases: &["84"],
+    violated: |i| !i.status.not_offered && i.unit_price.is_none(),
 };
 
 pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
@@ -187,12 +210,7 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         message: "an invoiced lump-sum quantity must not exceed one",
         versions: ALL,
         phases: &["89", "89B"],
-        violated: |i| {
-            i.lump_sum.declared
-                && i.quantity
-                    .as_ref()
-                    .is_some_and(|q| q.value() > &BigDecimal::from(1))
-        },
+        violated: |i| i.lump_sum.declared && i.quantity.as_ref().is_some_and(exceeds_lump_sum),
     },
     Rule {
         code: "item.lump-unit",
@@ -213,14 +231,8 @@ pub(super) static ITEM_RULES: &[Rule<ItemFacts>] = &[
         phases: AWARD_PHASES,
         violated: |i| i.lump_sum.declared && i.lump_sum.without_total && i.quantity.is_none(),
     },
-    Rule {
-        code: "item.not-offered",
-        source: "GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4",
-        message: "a position marked NotOffered cannot carry a unit price, including zero",
-        versions: SINCE_32,
-        phases: &["84", "84Z"],
-        violated: |i| i.status.not_offered && i.unit_price.is_some(),
-    },
+    NOT_OFFERED,
+    MISSING_OFFER,
     PRICE_COMPONENTS,
 ];
 

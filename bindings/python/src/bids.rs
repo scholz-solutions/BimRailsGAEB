@@ -37,6 +37,7 @@ impl From<&Bidder> for gaeb::Bidder {
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 pub(super) struct Offer {
+    not_offered: bool,
     quantity: Option<Py<PyAny>>,
     unit_price: Option<Py<PyAny>>,
     markup_percent: Option<Py<PyAny>>,
@@ -119,6 +120,7 @@ fn to_python(
     Py::new(
         py,
         Offer {
+            not_offered: offer.not_offered,
             quantity: offer.quantity.as_ref().map(convert).transpose()?,
             unit_price: offer.unit_price.as_ref().map(convert).transpose()?,
             markup_percent: offer.markup_percent.as_ref().map(convert).transpose()?,

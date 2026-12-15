@@ -420,7 +420,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         bill: scalar(required(info, "Name")?).unwrap_or_default(),
         breakdown: breakdown(info, ns),
         categories: paths,
-        layout: Layout::from_positions(&positions, phase == "83"),
+        layout: Layout::from_positions(&positions, profile),
         positions,
         omitted: HashSet::new(),
         offset: info.range().start,

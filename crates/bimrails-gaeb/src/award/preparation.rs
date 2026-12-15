@@ -1,7 +1,7 @@
 use super::{Award, Basis, Issue, ItemFacts, Offer, Position, add};
 use crate::{Decimal, Profile, rules::PRICE_COMPONENTS};
 use bigdecimal::BigDecimal;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Bidder's address for the X84 contractor block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -23,6 +23,8 @@ pub struct BidData {
     pub bidder: Option<Bidder>,
     /// Uniform VAT percentage for the bill, e.g. 19 for 19 %.
     pub vat: Option<Decimal>,
+    /// Item IDs explicitly declined in X84 (GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4).
+    pub not_offered: BTreeSet<String>,
     /// Unit prices.
     pub prices: BTreeMap<String, Decimal>,
     /// Slots 1–6 in order. A gap is distinct from an explicit zero.
@@ -69,12 +71,41 @@ pub(crate) struct Plan {
 
 const BID: &str = "GAEB 3.1 §4.3 and DA84, 3.2–3.4 §3.3, X84 Item and MarkupItem";
 
+fn declined(
+    position: &Position,
+    id: &str,
+    data: &BidData,
+    profile: Profile,
+) -> Result<ItemFacts, Issue> {
+    let mut input = ItemFacts::default();
+    if !super::MISSING_OFFER.applies(profile)
+        || position.markup.is_some()
+        || data.prices.contains_key(id)
+        || data.components.contains_key(id)
+        || data.discounts.contains_key(id)
+        || data.markups.contains_key(id)
+        || data.quantities.contains_key(id)
+    {
+        return Err(Issue::new(
+            position.item.offset,
+            "phase.input",
+            "NotOffered requires an X84 item without price or quantity inputs",
+            super::NOT_OFFERED.source,
+        ));
+    }
+    input.status.not_offered = true;
+    Ok(input)
+}
+
 fn terms(
     position: &Position,
     id: &str,
     data: &BidData,
     profile: Profile,
 ) -> Result<ItemFacts, Issue> {
+    if data.not_offered.contains(id) {
+        return declined(position, id, data, profile);
+    }
     let unit_price = data.prices.get(id).cloned();
     let quantity = data.quantities.get(id).cloned();
     let discount = data.discounts.get(id).cloned();
@@ -175,7 +206,7 @@ impl Plan {
         let offer = basis.price(position, input, percentage, listed);
         let offset = position.item.offset;
         let free = position.item.facts.free_quantity;
-        if free && input.quantity.is_none() {
+        if free && input.quantity.is_none() && !offer.not_offered {
             self.open.push(Issue::new(
                 offset,
                 "phase.quantity",
@@ -200,7 +231,10 @@ impl Plan {
                     BID,
                 ));
             }
-        } else if input.unit_price.is_none() && !position.item.facts.status.cancelled {
+        } else if !offer.not_offered
+            && input.unit_price.is_none()
+            && !position.item.facts.status.cancelled
+        {
             self.open
                 .push(Issue::new(offset, "phase.price", "missing unit price", BID));
         }
@@ -212,7 +246,7 @@ impl Plan {
                 .totals
                 .entry(path[..level].to_vec())
                 .or_insert_with(|| Some(BigDecimal::from(0).with_scale(2)));
-            add(total, offer.contribution.as_ref());
+            add(total, offer.summand());
         }
         self.lines.insert(
             offset,
@@ -326,6 +360,7 @@ impl Plan {
         for id in data
             .prices
             .keys()
+            .chain(data.not_offered.iter())
             .chain(data.components.keys())
             .chain(data.quantities.keys())
             .chain(data.markups.keys())

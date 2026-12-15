@@ -102,6 +102,9 @@ impl<'a> Writer<'a> {
             .and_then(|b| b.plan.lines.get(&node.range().start))
             .ok_or_else(|| error(node, "phase.item", "missing item projection"))?;
         let offer = &line.offer;
+        if offer.not_offered {
+            super::field(&mut self.xml, "NotOffered", "Yes");
+        }
         if line.free
             && let Some(quantity) = &offer.quantity
         {
