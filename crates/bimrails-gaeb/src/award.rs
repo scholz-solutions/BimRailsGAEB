@@ -275,7 +275,14 @@ pub(crate) struct Declared {
 }
 
 impl Declared {
-    fn check(&self, offer: &Offer, base: Option<&BigDecimal>, issues: &mut Vec<Issue>) {
+    fn check(
+        &self,
+        request: &Position,
+        bid: &ItemFacts,
+        offer: &Offer,
+        base: Option<&BigDecimal>,
+        issues: &mut Vec<Issue>,
+    ) {
         if let Some((at, stated)) = &self.basis
             && base.is_some_and(|v| v != stated.value())
         {
@@ -287,15 +294,12 @@ impl Declared {
             ));
         }
         if let Some((at, stated)) = &self.total
-            && offer
-                .contribution
-                .as_ref()
-                .is_some_and(|v| v != stated.value())
+            && amount_disagrees(stated, request, bid, offer)
         {
             issues.push(Issue::new(
                 *at,
                 "bid.amount",
-                "declared item total differs from the rounded contribution",
+                "declared item total differs from the rounded price",
                 "GAEB 3.1 §2.1.2, 3.2 §4.6.16, 3.3/3.4 §4.6.17",
             ));
         }
@@ -325,12 +329,11 @@ impl IndependentPrices<'_> {
             let end = self.request.layout.price_ends[start]
                 .min(self.bid.layout.price_ends[start])
                 .min(range.end);
-            let priced = offer(
-                &self.request.positions[start],
-                &self.bid.positions[start].item.facts,
-            );
+            let line = &self.request.positions[start];
+            let facts = &self.bid.positions[start].item.facts;
+            let priced = offer(line, facts);
             for stated in &self.bid.amounts[start..end] {
-                stated.check(&priced, None, &mut errors);
+                stated.check(line, facts, &priced, None, &mut errors);
             }
             start = end;
         }
@@ -349,7 +352,13 @@ pub(crate) fn check_bid(
     }
     if request.layout.surcharges {
         price_bid(request, bid, |i, offer, base| {
-            bid.amounts[i].check(&offer, base, &mut errors);
+            bid.amounts[i].check(
+                &request.positions[i],
+                &bid.positions[i].item.facts,
+                &offer,
+                base,
+                &mut errors,
+            );
         });
     } else {
         errors.extend(ordinary(&IndependentPrices { request, bid }));
@@ -400,7 +409,13 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
         if original.markup.is_none()
             && let Some(declared) = bid.amounts.get(i)
         {
-            declared.check(&offer(original, &reply.item.facts), None, errors);
+            declared.check(
+                original,
+                &reply.item.facts,
+                &offer(original, &reply.item.facts),
+                None,
+                errors,
+            );
         }
     }
     for item in &request.positions {
@@ -439,6 +454,39 @@ pub struct Offer {
     pub contribution: Option<BigDecimal>,
 }
 
+fn amount_disagrees(stated: &Decimal, request: &Position, bid: &ItemFacts, offer: &Offer) -> bool {
+    let Some(total) = &offer.contribution else {
+        return false;
+    };
+    if total == stated.value() {
+        return false;
+    }
+    // GAEB 3.1 Muster 2008-001 X83/X84, OZ 1.10.40.10–30, and §§2.7.5.2–3:
+    // alternatives may declare the full line price despite a zero contribution.
+    if request.markup.is_none() && (request.unit_only || request.item.facts.status.cancelled) {
+        return quoted_amount(request, bid, offer.quantity.as_ref())
+            .is_some_and(|v| &v != stated.value());
+    }
+    true
+}
+
+fn quoted_amount(
+    request: &Position,
+    bid: &ItemFacts,
+    quantity: Option<&Decimal>,
+) -> Option<BigDecimal> {
+    let price = &bid.unit_price;
+    if request.item.facts.implicit_one() {
+        price.as_ref().map(|p| {
+            crate::pricing::rounded_amounts(p.value(), bid.discount.as_ref()).after_discount
+        })
+    } else {
+        quantity
+            .zip(price.as_ref())
+            .map(|(qty, up)| crate::line_amounts(qty, up, bid.discount.as_ref()).after_discount)
+    }
+}
+
 fn offer(request: &Position, bid: &ItemFacts) -> Offer {
     let quantity = if request.item.facts.free_quantity {
         &bid.quantity
@@ -454,15 +502,8 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
         // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
         // provisional item without a total contributes zero to the base bid.
         price.as_ref().map(|_| BigDecimal::from(0).with_scale(2))
-    } else if request.item.facts.implicit_one() {
-        price.as_ref().map(|p| {
-            crate::pricing::rounded_amounts(p.value(), bid.discount.as_ref()).after_discount
-        })
     } else {
-        quantity
-            .as_ref()
-            .zip(price.as_ref())
-            .map(|(qty, up)| crate::line_amounts(qty, up, bid.discount.as_ref()).after_discount)
+        quoted_amount(request, bid, quantity.as_ref())
     };
     Offer {
         quantity: quantity.clone(),
