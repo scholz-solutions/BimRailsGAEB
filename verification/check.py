@@ -213,6 +213,7 @@ def check_identity(doc, path, version, phase, family, kind):
             "embedded",
             "rounding",
             "vat",
+            "wrong-discount",
             "lexical",
             "catalogue-flat",
             "catalogue-nested",
