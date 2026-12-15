@@ -18,11 +18,15 @@ fn kind(node: Node<'_, '_>) -> Option<Kind> {
         "MaterialItem" => Some(Kind::Material),
         "HourItem" => Some(Kind::Hour),
         "MarkupItemCTR" => Some(Kind::Markup),
+        "MarkupItemOWN" => Some(Kind::OwnerMarkup),
         _ => None,
     }
 }
 
-fn lines<'a>(bill: Node<'a, 'a>, ns: &'a str) -> impl Iterator<Item = (Node<'a, 'a>, Kind)> {
+pub(super) fn lines<'a>(
+    bill: Node<'a, 'a>,
+    ns: &'a str,
+) -> impl Iterator<Item = (Node<'a, 'a>, Kind)> {
     bill.descendants()
         .filter(move |n| n.tag_name().namespace() == Some(ns))
         .filter_map(|n| Some((n, kind(n)?)))
@@ -33,7 +37,7 @@ fn row(node: Node<'_, '_>, kind: Kind, ns: &str) -> Result<Row, Diagnostic> {
     if kind == Kind::Category {
         groups.pop();
     }
-    let requested = !matches!(kind, Kind::Category | Kind::Item)
+    let requested = !matches!(kind, Kind::Category | Kind::Item | Kind::OwnerMarkup)
         || text(node, "BidUpDownReq").as_deref() == Some("Yes");
     let value = member(node, kind.field()).map(|n| {
         (
@@ -53,7 +57,7 @@ fn row(node: Node<'_, '_>, kind: Kind, ns: &str) -> Result<Row, Diagnostic> {
     })
 }
 
-fn project(award: Node<'_, '_>, ns: &str) -> Result<Bill, Diagnostic> {
+pub(super) fn project(award: Node<'_, '_>, ns: &str) -> Result<Bill, Diagnostic> {
     let owner = required(award, "OWN")?;
     let reference = member(owner, "AwardNo").unwrap_or(owner);
     let bill = required(award, "BoQ")?;
@@ -141,7 +145,9 @@ impl Document {
 pub(super) fn omits(node: Node<'_, '_>) -> bool {
     match node.tag_name().name() {
         "Item" => text(node, "BidUpDownReq").as_deref() == Some("No"),
-        "MastAgrItems" => !node.children().any(|n| kind(n).is_some()),
+        "MastAgrItems" => !node
+            .children()
+            .any(|n| kind(n).is_some_and(|k| k != Kind::OwnerMarkup)),
         _ => false,
     }
 }
@@ -156,27 +162,42 @@ fn clock(value: &str) -> bool {
     TIME.as_ref().is_some_and(|p| p.is_match(value))
 }
 
-fn nonempty(s: Option<&str>) -> Option<&str> {
+pub(super) fn nonempty(s: Option<&str>) -> Option<&str> {
     s.filter(|text| !text.trim().is_empty())
 }
 
+#[derive(Default)]
+pub(super) struct Stamp {
+    pub time: Option<String>,
+    pub program: Option<String>,
+}
+
 impl<'a> Writer<'a> {
-    fn bid_header(&mut self, root: Node<'a, 'a>, bid: &TimeBid) -> Result<(), Diagnostic> {
+    pub(super) fn time_header(
+        &mut self,
+        root: Node<'a, 'a>,
+        time: Option<&str>,
+        name: Option<&str>,
+    ) -> Result<(), Diagnostic> {
+        if self.data.boq_id.is_some() {
+            return Err(error(
+                root,
+                "phase.key",
+                "time contracts require OWN/AwardNo",
+            ));
+        }
         let info = required(root, "GAEBInfo")?;
-        let date = required(required(root, "Award")?, "AwardInfo")?;
-        let offered = nonempty(bid.bid_date.as_deref());
+        self.stamp = Stamp {
+            time: nonempty(time).map(str::to_owned),
+            program: nonempty(name).map(str::to_owned),
+        };
         for (n, key, code, valid) in [
-            (
-                info,
-                "Time",
-                "phase.time",
-                nonempty(bid.time.as_deref()).map(clock),
-            ),
+            (info, "Time", "phase.time", nonempty(time).map(clock)),
             (
                 info,
                 "ProgName",
                 "phase.program-name",
-                nonempty(bid.program_name.as_deref()).map(|s| s.chars().count() <= 60),
+                nonempty(name).map(|s| s.chars().count() <= 60),
             ),
             (
                 info,
@@ -184,15 +205,30 @@ impl<'a> Writer<'a> {
                 "phase.program",
                 (!self.data.program.trim().is_empty()).then_some(true),
             ),
-            (date, "BidDate", "phase.bid-date", offered.map(calendar)),
         ] {
             match valid {
                 Some(true) => {}
-                Some(false) => return Err(error(n, code, &format!("invalid X84Z {key}"))),
+                Some(false) => return Err(error(n, code, &format!("invalid GAEBInfo/{key}"))),
                 None => self
                     .open
-                    .push(error(n, code, &format!("missing X84Z {key}"))),
+                    .push(error(n, code, &format!("missing GAEBInfo/{key}"))),
             }
+        }
+        Ok(())
+    }
+
+    fn bid_header(&mut self, root: Node<'a, 'a>, bid: &TimeBid) -> Result<(), Diagnostic> {
+        self.time_header(root, bid.time.as_deref(), bid.program_name.as_deref())?;
+        let info = required(root, "GAEBInfo")?;
+        let date = required(required(root, "Award")?, "AwardInfo")?;
+        let offered = nonempty(bid.bid_date.as_deref());
+        if let Some(value) = offered {
+            if !calendar(value) {
+                return Err(error(date, "phase.bid-date", "invalid X84Z BidDate"));
+            }
+        } else {
+            self.open
+                .push(error(date, "phase.bid-date", "missing X84Z BidDate"));
         }
         if bid.bidder.as_ref().is_some_and(|b| {
             b.postal_code.chars().count() > 20
@@ -215,9 +251,6 @@ impl<'a> Writer<'a> {
         root: Node<'a, 'a>,
         bid: &'a TimeBid,
     ) -> Result<(), Diagnostic> {
-        if self.data.boq_id.is_some() {
-            return Err(error(root, "phase.key", "X84Z requires OWN/AwardNo"));
-        }
         let ns = self.source.identified()?.namespace;
         let award = required(root, "Award")?;
         let bill = required(award, "BoQ")?;
@@ -244,20 +277,5 @@ impl<'a> Writer<'a> {
         }
         self.time_bid = Some(bid);
         Ok(())
-    }
-
-    pub(super) fn extra_time(&mut self) {
-        if let Some(value) = self.time_bid.and_then(|b| nonempty(b.time.as_deref())) {
-            self.field("Time", value);
-        }
-    }
-
-    pub(super) fn extra_program_name(&mut self) {
-        if let Some(value) = self
-            .time_bid
-            .and_then(|b| nonempty(b.program_name.as_deref()))
-        {
-            self.field("ProgName", value);
-        }
     }
 }

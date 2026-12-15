@@ -31,13 +31,14 @@ pub(crate) enum Kind {
     Material,
     Hour,
     Markup,
+    OwnerMarkup,
 }
 
 impl Kind {
     pub fn field(self) -> &'static str {
         match self {
             Self::Hour => "UP",
-            Self::Markup => "Markup",
+            Self::Markup | Self::OwnerMarkup => "Markup",
             _ => "BidUpDownPct",
         }
     }
@@ -76,7 +77,7 @@ impl Row {
         self.kind == Kind::Category || self.requested
     }
 
-    fn key(&self) -> (Kind, &[String], &str, Option<&str>) {
+    pub(super) fn key(&self) -> (Kind, &[String], &str, Option<&str>) {
         (
             self.kind,
             &self.categories,
@@ -192,7 +193,7 @@ impl TimeBid {
     }
 }
 
-fn references(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
+pub(super) fn identity(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
     if source.award.1 != reply.award.1 {
         errors.push(Issue::new(
             reply.award.0,
@@ -209,6 +210,9 @@ fn references(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
             IDENTITY,
         ));
     }
+}
+pub(super) fn references(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
+    identity(source, reply, errors);
     if source.breakdown.len() != reply.breakdown.len() {
         errors.push(Issue::new(
             reply.at,

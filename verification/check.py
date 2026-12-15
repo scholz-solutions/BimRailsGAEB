@@ -52,6 +52,7 @@ import surcharges
 import tender
 import threads
 import time_bid
+import time_contract
 import tree_edits
 import type_probes
 import vat
@@ -75,6 +76,7 @@ OPERATIONS = {
         conversion,
         tender,
         time_bid,
+        time_contract,
         preparation,
         estimates,
         billing,
@@ -380,6 +382,7 @@ def run(root):
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
     time_bid.run(root, rows, verdicts)
+    time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
     estimates.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)

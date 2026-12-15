@@ -608,6 +608,110 @@ impl Document {
         .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keyword-only Python framework inputs"
+    )]
+    #[pyo3(signature=(bid,date,program,*,time=None,program_name=None,agreement_date=None))]
+    fn award_time_bid(
+        &self,
+        py: Python<'_>,
+        bid: &Document,
+        date: &str,
+        program: &str,
+        time: Option<String>,
+        program_name: Option<String>,
+        agreement_date: Option<String>,
+    ) -> PyResult<conversion::Derivation> {
+        let award = gaeb::TimeAward {
+            time,
+            program_name,
+            agreement_date,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.award_time_bid(&issue, &bid.0, &award))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    fn check_time_award(
+        &self,
+        py: Python<'_>,
+        bid: &Document,
+        contract: &Document,
+    ) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_time_award(&bid.0, &contract.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keyword-only Python individual order inputs"
+    )]
+    #[pyo3(signature=(date,program,*,time=None,program_name=None,contract_number=None,contract_date=None,bill_date=None,start=None,end=None,sites=None,lines=None))]
+    fn prepare_call_off(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        time: Option<String>,
+        program_name: Option<String>,
+        contract_number: Option<String>,
+        contract_date: Option<String>,
+        bill_date: Option<String>,
+        start: Option<String>,
+        end: Option<String>,
+        sites: Option<&Bound<'_, PyList>>,
+        lines: Option<&Bound<'_, PyList>>,
+    ) -> PyResult<conversion::Derivation> {
+        let order = gaeb::CallOff {
+            time,
+            program_name,
+            contract_number,
+            contract_date,
+            bill_date,
+            start,
+            end,
+            sites: sites
+                .into_iter()
+                .flatten()
+                .map(|s| Ok(s.cast::<bids::Bidder>()?.get().into()))
+                .collect::<PyResult<_>>()?,
+            lines: lines
+                .into_iter()
+                .flatten()
+                .map(|s| Ok(s.cast::<pricing::CallOffLine>()?.get().0.clone()))
+                .collect::<PyResult<_>>()?,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_call_off(&issue, &order))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    fn check_call_off(&self, py: Python<'_>, order: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_call_off(&order.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
     fn check_bid(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
         bids::check(py, self, bid)
     }
@@ -754,7 +858,7 @@ mod _core {
     #[pymodule_export]
     use super::measurements::{Measurement, Takeoff};
     #[pymodule_export]
-    use super::pricing::{LineAmounts, OrderPrice, line_amounts};
+    use super::pricing::{CallOffLine, LineAmounts, OrderPrice, line_amounts};
     #[pymodule_export]
     use super::{BillTotal, Diagnostic, Document, Field, Reconciliation, Schema};
     use pyo3::prelude::*;

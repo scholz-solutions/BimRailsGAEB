@@ -8,6 +8,7 @@ __all__ = [
     "BidRow",
     "Bidder",
     "BillTotal",
+    "CallOffLine",
     "Conversion",
     "Derivation",
     "Diagnostic",
@@ -65,6 +66,28 @@ class Bidder:
     def postal_code(self) -> str: ...
     @property
     def city(self) -> str: ...
+
+@final
+class CallOffLine:
+    def __new__(
+        cls,
+        source_id: str,
+        *,
+        id: str | None = None,
+        quantity: Decimal | None = None,
+        material: Decimal | None = None,
+        references: list[str] | None = None,
+    ) -> CallOffLine: ...
+    @property
+    def source_id(self) -> str: ...
+    @property
+    def id(self) -> str | None: ...
+    @property
+    def quantity(self) -> Decimal | None: ...
+    @property
+    def material(self) -> Decimal | None: ...
+    @property
+    def references(self) -> list[str]: ...
 
 @final
 class OrderPrice:
@@ -304,6 +327,35 @@ class Document:
         markups: dict[str, Decimal] | None = None,
     ) -> Derivation: ...
     def check_time_bid(self, bid: Document) -> list[Diagnostic]: ...
+    def award_time_bid(
+        self,
+        bid: Document,
+        date: str,
+        program: str,
+        *,
+        time: str | None = None,
+        program_name: str | None = None,
+        agreement_date: str | None = None,
+    ) -> Derivation: ...
+    def check_time_award(
+        self, bid: Document, contract: Document
+    ) -> list[Diagnostic]: ...
+    def prepare_call_off(
+        self,
+        date: str,
+        program: str,
+        *,
+        time: str | None = None,
+        program_name: str | None = None,
+        contract_number: str | None = None,
+        contract_date: str | None = None,
+        bill_date: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        sites: list[Bidder] | None = None,
+        lines: list[CallOffLine] | None = None,
+    ) -> Derivation: ...
+    def check_call_off(self, order: Document) -> list[Diagnostic]: ...
     def check_bid(self, bid: Document) -> list[Diagnostic]: ...
     def reconcile_items(self, other: Document) -> list[Reconciliation]: ...
     def compare_bids(self, bids: list[Document]) -> list[BidRow]: ...

@@ -1,7 +1,9 @@
 mod bid;
 mod billing;
+mod call_off;
 mod contract;
 mod estimate;
+mod framework;
 mod supplier;
 mod tender;
 mod time;
@@ -63,6 +65,8 @@ struct Inputs<'a> {
     order: Option<&'a OrderReply>,
     purchase: Option<&'a Purchase>,
     selected: Option<(&'a Document, &'a AwardData)>,
+    framework: Option<(&'a Document, &'a crate::TimeAward)>,
+    call_off: Option<&'a crate::CallOff>,
     estimate: Option<&'a crate::EstimateData>,
 }
 
@@ -213,6 +217,7 @@ impl Document {
             route,
             bid: None,
             time_bid: None,
+            stamp: time::Stamp::default(),
             order: None,
             skipped: std::collections::HashSet::new(),
             changes: contract::Changes::new(),
@@ -233,7 +238,9 @@ impl Document {
         let target = self.target(root, route.target)?;
         let contract = input.selected;
         let offer = contract
-            .map(|(selected, _)| parse(selected.as_bytes()))
+            .map(|(doc, _)| doc)
+            .or_else(|| input.framework.map(|(doc, _)| doc))
+            .map(|selected| parse(selected.as_bytes()))
             .transpose()?;
         let empty_time_bid = crate::TimeBid::default();
         let details = input.billing.template(target)?;
@@ -247,6 +254,16 @@ impl Document {
                 input.billing,
                 details.as_ref().map(roxmltree::Document::root_element),
             )?,
+            Strategy::TimeAward => writer.framework(
+                root,
+                input
+                    .framework
+                    .zip(offer.as_ref())
+                    .map(|((doc, data), xml)| (doc, data, xml.root_element())),
+            )?,
+            Strategy::CallOff => {
+                writer.call_off(root, input.call_off.unwrap_or(&crate::CallOff::default()))?;
+            }
             Strategy::TimeBid => {
                 writer.time_offer(root, input.time_bid.unwrap_or(&empty_time_bid))?;
             }
@@ -286,11 +303,17 @@ impl Document {
             }
         }
         writer.write(root)?;
-        let document = Self::read(writer.xml.as_bytes());
+        writer.finish()
+    }
+}
+
+impl Writer<'_> {
+    fn finish(self) -> Result<Derivation, Diagnostic> {
+        let document = Document::read(self.xml.as_bytes());
         document.identified()?;
         Ok(Derivation {
             document,
-            open: writer.open,
+            open: self.open,
         })
     }
 }
@@ -302,6 +325,7 @@ struct Writer<'a> {
     data: &'a IssueData<'a>,
     bid: Option<bid::Response<'a>>,
     time_bid: Option<&'a crate::TimeBid>,
+    stamp: time::Stamp,
     order: Option<supplier::Preparation<'a>>,
     skipped: std::collections::HashSet<Node<'a, 'a>>,
     changes: contract::Changes<'a>,
@@ -343,7 +367,9 @@ impl<'a> Writer<'a> {
                 .source
                 .at(offset, "phase.date", "invalid creation date".into()));
         }
-        self.extra_time();
+        if let Some(value) = self.stamp.time.as_deref() {
+            field(&mut self.xml, "Time", value);
+        }
         if self.data.program.chars().count() > 60 {
             return Err(self.source.at(
                 offset,
@@ -354,7 +380,9 @@ impl<'a> Writer<'a> {
         if !self.data.program.is_empty() {
             self.field("ProgSystem", self.data.program);
         }
-        self.extra_program_name();
+        if let Some(value) = self.stamp.program.as_deref() {
+            field(&mut self.xml, "ProgName", value);
+        }
         Ok(())
     }
 
@@ -516,6 +544,11 @@ impl<'a> Writer<'a> {
     fn required(&mut self, node: Node<'_, '_>, shape: Shape, retained: &[&str]) {
         let name = node.tag_name().name();
         for key in shape.required() {
+            if matches!(self.route.strategy, Strategy::TimeAward) && key == "MastAgrDate"
+                || matches!(self.route.strategy, Strategy::CallOff) && key == "CnstSite"
+            {
+                continue;
+            }
             if self.time_bid.is_some()
                 && matches!(key, "BidDate" | "UP" | "Markup" | "BidUpDownPct" | "CTR")
             {

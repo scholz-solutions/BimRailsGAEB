@@ -21,6 +21,8 @@ pub(crate) enum Strategy {
     Estimate,
     Bid,
     TimeBid,
+    TimeAward,
+    CallOff,
     ContractBid,
     Contract,
     Confirmation,
@@ -36,6 +38,8 @@ impl Strategy {
             | Self::Contract
             | Self::Invoice
             | Self::Confirmation
+            | Self::TimeAward
+            | Self::CallOff
             | Self::TimeBid
             | Self::Purchase => true,
             Self::Invitation { omit } => !omit.contains(&tag),
@@ -133,6 +137,17 @@ pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
 // The 3.1 schemas share one type across phases. Even there an invitation
 // omits estimates, including PredQty (GAEB Musterdatei 2008-001 X81/X83).
 const TRANSITIONS: &[Transition] = &[
+    // GAEB 3.2–3.4 §§5.2–5.3.
+    Transition {
+        sources: &["83Z"],
+        target: "86ZR",
+        strategy: Strategy::TimeAward,
+    },
+    Transition {
+        sources: &["86ZR"],
+        target: "86ZE",
+        strategy: Strategy::CallOff,
+    },
     // GAEB 3.2–3.4 §5.2, Auf- und Abgebotsverfahren.
     Transition {
         sources: &["83Z"],

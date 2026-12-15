@@ -144,3 +144,55 @@ pub(super) fn line_amounts(
             .unbind(),
     })
 }
+
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct CallOffLine(pub(super) gaeb::CallOffLine);
+
+#[pymethods]
+impl CallOffLine {
+    #[new]
+    #[pyo3(signature=(source_id,*,id=None,quantity=None,material=None,references=None))]
+    fn new(
+        py: Python<'_>,
+        source_id: String,
+        id: Option<String>,
+        quantity: Option<&Bound<'_, PyAny>>,
+        material: Option<&Bound<'_, PyAny>>,
+        references: Option<Vec<String>>,
+    ) -> PyResult<Self> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
+        Ok(Self(gaeb::CallOffLine {
+            source_id,
+            id,
+            quantity: parse(quantity)?,
+            material: parse(material)?,
+            references: references.unwrap_or_default(),
+        }))
+    }
+
+    #[getter]
+    fn source_id(&self) -> &str {
+        &self.0.source_id
+    }
+
+    #[getter]
+    fn id(&self) -> Option<&str> {
+        self.0.id.as_deref()
+    }
+
+    #[getter]
+    fn quantity(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.quantity.as_ref())
+    }
+
+    #[getter]
+    fn material(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.material.as_ref())
+    }
+
+    #[getter]
+    fn references(&self) -> Vec<String> {
+        self.0.references.clone()
+    }
+}

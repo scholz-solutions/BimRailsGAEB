@@ -36,7 +36,7 @@ pub(super) fn items(root: Element<'_>) -> impl Iterator<Item = Element<'_>> {
 }
 
 impl<'a> Writer<'a> {
-    fn generated(&mut self, node: Element<'a>, key: &'static str, xml: String) {
+    pub(super) fn generated(&mut self, node: Element<'a>, key: &'static str, xml: String) {
         self.changes
             .entry(node)
             .or_default()

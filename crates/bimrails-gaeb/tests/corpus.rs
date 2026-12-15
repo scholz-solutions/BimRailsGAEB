@@ -61,6 +61,8 @@ mod sequences;
 mod tender;
 #[path = "corpus/time_bid.rs"]
 mod time_bid;
+#[path = "corpus/time_contract.rs"]
+mod time_contract;
 #[path = "corpus/tree_edits.rs"]
 mod tree_edits;
 #[path = "corpus/type_probes.rs"]
@@ -194,6 +196,7 @@ operations!(
     sequences,
     tender,
     time_bid,
+    time_contract,
     tree_edits,
     type_probes,
 );
