@@ -301,6 +301,27 @@ MUTATIONS = [
         "None::<String>",
     ),
     ("cost_approaches", "translator/costs", "catalog.get(key)?.clone()", "None"),
+    ("subnumbers", "rules/structure", "ordinal != actual", "false"),
+    ("subnumbers", "translator/structure", 'child(item, "RefRNo").is_some()', "false"),
+    (
+        "subnumbers",
+        "rules/structure",
+        "*self.provisional_total.get_or_insert(total) != total",
+        "false",
+    ),
+    (
+        "subnumbers",
+        "translator/structure",
+        "layout.provisional(offset, false)",
+        "layout.provisional(offset, true)",
+    ),
+    ("sustainability", "rules/sustainability", "!user.contains(['[', ']'])", "true"),
+    (
+        "sustainability",
+        "rules/sustainability",
+        "ip.parse::<std::net::Ipv6Addr>().is_ok()",
+        "false",
+    ),
 ]
 
 
