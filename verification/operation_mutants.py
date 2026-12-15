@@ -358,6 +358,39 @@ MUTATIONS = [
     ("remark_answers", "award/complements", "!part.optional", "true"),
     ("remark_answers", "translator/transition/bid", 'node.attribute("ID")', "None"),
     ("remark_answers", "award/complements", "x84 && *id != owner", "false"),
+    (
+        "remark_answers",
+        "award/acceptance",
+        "old.surrounding != new.surrounding",
+        "false",
+    ),
+    ("remark_answers", "award/acceptance", "ordered != Some(answer)", "false"),
+    ("remark_answers", "award/complements", "queue.len() > *needed", "false"),
+    (
+        "remark_answers",
+        "translator/transition/contract",
+        'answer.has_attribute("Empty")',
+        "false",
+    ),
+    ("complement_keys", "translator/award/acceptance", 'name == "SubDNo"', "false"),
+    (
+        "complement_keys",
+        "translator/transition/contract",
+        '!parent.has_attribute("Empty")',
+        "false",
+    ),
+    (
+        "complement_keys",
+        "translator/transition/contract",
+        'label(n.attribute("MarkLbl")?)',
+        '(false, n.attribute("MarkLbl")?)',
+    ),
+    (
+        "complement_keys",
+        "translator/transition/contract",
+        "number(part).and_then(|id| sub.get(&id))",
+        "None",
+    ),
 ]
 
 
