@@ -1,6 +1,7 @@
 """Mixed-rate X86 cases based on the BVBS quantity survey bills."""
 
 from copy import deepcopy
+from decimal import Decimal
 from itertools import groupby
 from pathlib import Path
 
@@ -72,3 +73,10 @@ def variants(samples, root):
                 reference, encoding="utf-8"
             )
             yield xsd, target, version, phase, family, "vat"
+
+            net = document.find(".//{*}TotAfterDisc")
+            net.text = str(Decimal(net.text) + Decimal("0.01"))
+            altered = target.with_name("cent-" + target.name)
+            data = ET.tostring(document, encoding="utf-8")
+            altered.write_bytes(data.replace(ns.encode(), namespace.encode(), 1))
+            yield xsd, altered, version, phase, family, "wrong-discount"

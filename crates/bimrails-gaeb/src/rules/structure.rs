@@ -1,5 +1,8 @@
 use super::{ALL, Rule, SINCE_32};
-use crate::award::Markup;
+use crate::{
+    Decimal,
+    award::{Markup, totals::Adjustment},
+};
 use std::collections::{HashMap, HashSet};
 
 pub(crate) const PHASES: &[&str] = &[
@@ -8,6 +11,8 @@ pub(crate) const PHASES: &[&str] = &[
 
 #[derive(Debug)]
 pub(crate) enum Observation {
+    Discount(bool),
+    CategoryTax,
     Level {
         actual: usize,
         limit: usize,
@@ -39,7 +44,29 @@ pub(crate) enum Observation {
     },
 }
 
+impl Observation {
+    pub fn discount(base: &Decimal, adjustment: &Adjustment, net: Option<&Decimal>) -> Self {
+        Self::Discount(net.is_none_or(|v| v.value() != &adjustment.apply(base.value())))
+    }
+}
+
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "total.discount",
+        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1",
+        message: "TotAfterDisc must equal Total less the stated discount",
+        versions: ALL,
+        phases: super::ORDINARY_BILLS,
+        violated: |v| matches!(v, Observation::Discount(true)),
+    },
+    Rule {
+        code: "total.category-tax",
+        source: "GAEB 3.1 §5.4 Totals 2",
+        message: "VAT and TotalGross are only allowed for a whole bill or lot",
+        versions: &["3.1"],
+        phases: super::ORDINARY_BILLS,
+        violated: |v| matches!(v, Observation::CategoryTax),
+    },
     Rule {
         code: "boq.components",
         source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10",

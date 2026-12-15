@@ -118,7 +118,7 @@ const AWARD_PHASES: &[&str] = &[
 const ALL: &[&str] = &["3.1", "3.2", "3.3", "3.4"];
 const SINCE_32: &[&str] = &["3.2", "3.3", "3.4"];
 const ITEM_RULES_80_86: &str = "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3";
-const ORDINARY_BILLS: &[&str] = &["80", "81", "82", "83", "84", "85", "86"];
+pub(super) const ORDINARY_BILLS: &[&str] = &["80", "81", "82", "83", "84", "85", "86"];
 const FREE_QUANTITY: &str = "GAEB 3.1 §2.8.2.8, 3.2 §4.6.10, 3.3/3.4 §4.6.11";
 
 const LUMP_SUM: &str = "GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1";

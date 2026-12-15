@@ -373,7 +373,8 @@ fn check_rule_locations(
     kind: &str,
     issues: &[bimrails_gaeb::Diagnostic],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if (kind.starts_with("oz-")
+    if (kind == "wrong-discount"
+        || kind.starts_with("oz-")
         || kind.starts_with("category-")
         || kind.starts_with("position-")
         || kind.starts_with("req-")
@@ -383,7 +384,9 @@ fn check_rule_locations(
     {
         let xml = std::str::from_utf8(doc.as_bytes())?;
         for issue in issues {
-            let tag = if kind.starts_with("text-") {
+            let tag = if kind == "wrong-discount" {
+                "<TotAfterDisc>"
+            } else if kind.starts_with("text-") {
                 match issue.code {
                     "text.outline" | "text.short" => "<OutlTxt>",
                     "text.short-bidder" => r#"<TextComplement MarkLbl="2""#,

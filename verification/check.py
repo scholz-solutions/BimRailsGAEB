@@ -165,6 +165,7 @@ def oracle(root, cases):
                     "embedded",
                     "rounding",
                     "vat",
+                    "wrong-discount",
                     "valid",
                     "hint",
                     "hint-odd",

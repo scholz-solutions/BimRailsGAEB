@@ -156,16 +156,21 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         .children()
         .filter(|n| n.has_tag_name((ns, "Award")))
         .flat_map(|a| a.children().filter(|n| n.has_tag_name((ns, "BoQ"))));
-    // The general 3.1 Award schema permits markup types even in X84.
-    if profile.phase == "84" && profile.version == "3.1" {
-        return bills
-            .flat_map(|b| b.descendants())
-            .filter(|n| n.has_tag_name((ns, "MarkupItem")))
-            .map(surcharge)
-            .collect();
+    let mut out = vec![];
+    for bill in bills {
+        // The general 3.1 Award schema permits markup types even in X84.
+        if profile.phase == "84" && profile.version == "3.1" {
+            out.extend(
+                bill.descendants()
+                    .filter(|n| n.has_tag_name((ns, "MarkupItem")))
+                    .map(surcharge),
+            );
+        } else if PHASES.contains(&profile.phase) {
+            out.extend(bill_observations(bill, ns));
+        }
+        if crate::rules::ORDINARY_BILLS.contains(&profile.phase) {
+            super::award::totals::observe(bill, ns, &mut out);
+        }
     }
-    if !PHASES.contains(&profile.phase) {
-        return vec![];
-    }
-    bills.flat_map(|bill| bill_observations(bill, ns)).collect()
+    out
 }

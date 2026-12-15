@@ -1,7 +1,6 @@
 """GAEB 3.2 §§8.4.3, 8.4.7–9, 3.3/3.4 §§8.1.3, 8.2.2. Sortsys contract and invoice."""
 
 import re
-import subprocess
 from decimal import Decimal
 from itertools import chain
 from pathlib import Path
@@ -10,29 +9,8 @@ from xml.parsers import expat
 import bimrails_gaeb as gaeb
 from lxml import etree as ET
 from profiles import entries
-
-
-def amounts(rows):
-    cargo = Path(__file__).with_name("ava") / "Cargo.toml"
-    table = "".join("\t".join(row) + "\n" for row in rows)
-    run = subprocess.run(
-        [
-            "cargo",
-            "run",
-            "--quiet",
-            "--locked",
-            "--manifest-path",
-            cargo,
-            "--",
-            ".",
-            "amounts",
-        ],
-        check=True,
-        input=table,
-        encoding="utf-8",
-        stdout=subprocess.PIPE,
-    )
-    return dict(zip(rows, map(Decimal, run.stdout.splitlines()), strict=True))
+from valuation import DECIMAL, amounts
+from valuation import results as valuations
 
 
 def operands(item):
@@ -44,7 +22,7 @@ def operands(item):
         ).strip()
         for field in (first, second, "DiscountPcnt", "IT")
     ]
-    if all(re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)", v) for v in data):
+    if all(DECIMAL.fullmatch(v) for v in data):
         return (tag, *data[:-1]), Decimal(data[-1])
     return None
 
@@ -74,24 +52,7 @@ def references(rows):
         for _, path, _, phase, _, kind, _ in rows
         if phase in {"89", "89B"} and kind not in {"truncated", "entity", "utf8"}
     }
-    inputs = sorted(
-        {
-            pair[0]
-            for checks in facts.values()
-            for pair in checks
-            if isinstance(pair, tuple)
-        }
-    )
-    expected = amounts(inputs)
-    return {path: list(violations(checks, expected)) for path, checks in facts.items()}
-
-
-def violations(checks, expected):
-    for entry in checks:
-        if isinstance(entry, str):
-            yield entry
-        elif expected[entry[0]] != entry[1]:
-            yield "invoice.amount"
+    return valuations(facts, "invoice.amount")
 
 
 def adapt(raw, schema, version):

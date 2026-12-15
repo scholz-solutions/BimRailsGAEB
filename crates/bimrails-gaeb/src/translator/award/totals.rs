@@ -2,6 +2,7 @@ use super::{Document, Node, categories, child, error, position, required, scalar
 use crate::{
     BillTotal, Decimal, Diagnostic, ItemAmount,
     award::totals::{Adjustment, Contract, Line, Reference, Section},
+    rules::structure::Observation,
 };
 use std::collections::HashSet;
 
@@ -36,6 +37,55 @@ pub(in crate::translator) fn adjustment(
             "gaeb.adjustment",
             "tgTotals permits only one adjustment",
         )),
+    }
+}
+
+fn discount(totals: Node<'_, '_>) -> Option<(usize, Observation)> {
+    let change = adjustment(totals).ok()??;
+    if matches!(change, Adjustment::Lump(_)) {
+        return None;
+    }
+    let base = number(totals, "Total").ok()??;
+    let net = number(totals, "TotAfterDisc").ok()?;
+    let at = child(totals, "TotAfterDisc")
+        .unwrap_or(totals)
+        .range()
+        .start;
+    Some((at, Observation::discount(&base, &change, net.as_ref())))
+}
+
+pub(in crate::translator) fn observe(
+    bill: Node<'_, '_>,
+    ns: &str,
+    observations: &mut Vec<(usize, Observation)>,
+) {
+    let lot = child(bill, "BoQInfo")
+        .and_then(|n| child(n, "BoQBkdn"))
+        .and_then(|level| super::text(level, "Type"))
+        .as_deref()
+        == Some("Lot");
+    let mut pending = vec![(bill, false)];
+    while let Some((section, ordinary)) = pending.pop() {
+        let header = child(section, "BoQInfo").unwrap_or(section);
+        for node in header.children().filter(|n| n.has_tag_name((ns, "Totals"))) {
+            observations.extend(discount(node));
+            if ordinary {
+                for tax in node
+                    .children()
+                    .filter(|n| n.has_tag_name((ns, "VAT")) || n.has_tag_name((ns, "TotalGross")))
+                {
+                    observations.push((tax.range().start, Observation::CategoryTax));
+                }
+            }
+        }
+        if let Some(body) = child(section, "BoQBody") {
+            pending.extend(
+                body.children()
+                    .rev()
+                    .filter(|n| n.has_tag_name((ns, "BoQCtgy")))
+                    .map(|category| (category, section != bill || !lot)),
+            );
+        }
     }
 }
 
