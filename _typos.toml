@@ -22,5 +22,5 @@ extend-glob = ["measurement_print.py"]
 extend-words = { Adresse = "Adresse", Faktor = "Faktor" }
 
 [type.bvbs-import]
-extend-glob = ["bvbs_import.py"]
-extend-words = { oder = "oder" }
+extend-glob = ["bvbs_import.py", "bvbs_import.rs"]
+extend-words = { oder = "oder", Termine = "Termine" }

@@ -78,9 +78,7 @@ pub(super) fn printed_notes(xml: &roxmltree::Document<'_>) {
             .map(|n| n.attribute("width"))
             .eq([Some("320"), Some("395")])
     );
-    assert!(
-        text(8).ends_with("Er garantiert mit seiner Unterschrift die Einhaltung der Determine.")
-    );
+    assert!(text(8).ends_with("Er garantiert mit seiner Unterschrift die Einhaltung der Termine."));
 }
 
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
