@@ -140,6 +140,24 @@ def rejected(doc, key):
             raise AssertionError(code)
 
 
+def reentrant(doc, key, expected):
+    class Index:
+        def __index__(self):
+            articles.clear()
+            return 2
+
+    articles = {(key, Index()): Decimal("6.20"), (key, 1): None}
+    result = doc.prepare_inquiry(DATE, PROGRAM, number="P&93", articles=articles)
+    assert not articles and not result.open and result.document.to_bytes() == expected
+    articles = {(key, Index()): Decimal("6.20"), (key, 2): None}
+    try:
+        doc.prepare_inquiry(DATE, PROGRAM, articles=articles)
+    except ValueError as exc:
+        assert "duplicate article" in str(exc)
+    else:
+        raise AssertionError("ambiguous article selection")
+
+
 def check(root):
     cases = (root / "inquiry/cases.tsv").read_text(encoding="utf-8").splitlines()
     schemas = {}
@@ -164,6 +182,8 @@ def check(root):
         assert not target.check_rules()
         if mode == "exact":
             rejected(doc, key)
+        if mode == "both":
+            reentrant(doc, key, Path(path).read_bytes())
     assert len(cases) == 16
     print(
         len(cases), "X83/X93 selections checked against Sortsys articles, BVBS and XSD"

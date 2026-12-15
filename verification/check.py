@@ -366,7 +366,7 @@ def check_python(rows, root):
                 )
     prices.check_rates()
     check_operations(root, OPERATIONS)
-    threads.check(rows)
+    threads.check(rows, root)
     if set(located) != {"lexical", "mixed-text"}:
         raise AssertionError("missing System.Xml locations")
     print(located["lexical"], "datatype violations located independently by System.Xml")

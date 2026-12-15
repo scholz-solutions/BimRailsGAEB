@@ -402,13 +402,18 @@ impl Document {
         };
         if let Some(selected) = articles {
             let decimal = py.import("decimal")?.getattr("Decimal")?;
-            for (key, value) in selected.iter() {
+            // Extracting the article index can call Python's __index__.
+            for (key, value) in selected.copy()? {
                 let quantity = if value.is_none() {
                     None
                 } else {
                     Some(pricing::from_decimal(&decimal, &value)?)
                 };
-                inquiry.articles.insert(key.extract()?, quantity);
+                if inquiry.articles.insert(key.extract()?, quantity).is_some() {
+                    return Err(PyValueError::new_err(
+                        "duplicate article after index conversion",
+                    ));
+                }
             }
         }
         let issue = gaeb::IssueData {

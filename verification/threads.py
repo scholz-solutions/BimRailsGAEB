@@ -35,7 +35,7 @@ def progress(operation):
     assert any(a < times[0] < b for a, b in windows), operation
 
 
-def check(rows):
+def check(rows, root):
     fixtures = {
         (phase, kind): (xsd, path.read_bytes())
         for xsd, path, _, phase, _, kind, valid in rows
@@ -46,6 +46,8 @@ def check(rows):
     doc = gaeb.Document(data)
     bid = gaeb.Document(fixtures["84", "scale"][1])
     changed = gaeb.Document(fixtures["83", "scale-change"][1])
+    contract = gaeb.Document((root / "embedded/3.3-ok.X86").read_bytes())
+    takeoffs = gaeb.Document((root / "files/sortsys/sortsys.x31").read_bytes())
     interval = sys.getswitchinterval()
     try:
         # Keep periodic interpreter switches outside the observation window.
@@ -58,6 +60,10 @@ def check(rows):
         progress(lambda: doc.derive("84", "2026-11-17", "AVA 1.0"))
         progress(lambda: doc.differences(changed))
         progress(lambda: doc.compare_bids([bid]))
+        progress(lambda: doc.prepare_inquiry("2026-11-17", "AVA 1.0"))
+        progress(lambda: contract.prepare_measurements("2026-11-17", "AVA 1.0"))
+        progress(lambda: contract.check_measurements(takeoffs))
+        progress(takeoffs.measurements)
     finally:
         sys.setswitchinterval(interval)
-    print("Python thread progressed within all eight document operations")
+    print("Python thread progressed within all twelve document operations")
