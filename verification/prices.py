@@ -5,6 +5,7 @@ from copy import deepcopy
 from decimal import Decimal
 from string import digits
 
+import bimrails_gaeb as gaeb
 from hypothesis import strategies as st
 from lxml import etree as ET
 
@@ -16,9 +17,8 @@ def identity(tree):
 
 
 def masked(tree, draw):
-    # A nonzero rotation changes every value without changing its sign or scale.
-    shift = draw(st.integers(1, 9))
-    table = str.maketrans(digits, digits[shift:] + digits[:shift])
+    table = str.maketrans(digits, draw(st.text(digits, min_size=10, max_size=10)))
+    rotate = str.maketrans(digits, digits[1:] + digits[:1])
     other = deepcopy(tree)
     for result in other.iter(
         "{*}IT",
@@ -29,7 +29,8 @@ def masked(tree, draw):
         "{*}VATAmount",
     ):
         if result.text:
-            result.text = result.text.translate(table)
+            value = result.text.translate(table)
+            result.text = value if value != result.text else value.translate(rotate)
     return ET.tostring(other, encoding="utf-8")
 
 
@@ -48,6 +49,11 @@ def active(node):
         node.findtext("{*}Provis") != "WithoutTotal"
         and node.findtext("{*}NotAppl") != "Yes"
     )
+
+
+def inconsistent(item, value):
+    # GAEB 3.1 §§2.7.5.2–3, 3.2–3.4 §§4.5.2–3: excluded items may show zero.
+    return Decimal(value) != 0 or active(item)
 
 
 def price_rows(request, bid, source, answer):
@@ -104,12 +110,26 @@ def items(original, doc, tree):
     expected = dict(lines(tree))
     for key, field in expected.items():
         assert isinstance(actual[key], Decimal) and actual[key] == Decimal(field.text)
+        item = field.getparent()
+        if percent := item.findtext("{*}DiscountPcnt"):
+            amounts = gaeb.line_amounts(
+                Decimal(item.findtext("{*}Qty")),
+                Decimal(item.findtext("{*}UP")),
+                Decimal(percent),
+            )
+            # GAEB 3.2 §4.6.16, 3.3–3.4 §4.6.17 (6): subtract the rounded totals.
+            assert amounts.after_discount == Decimal(field.text)
+            assert amounts.discount == amounts.before_discount - Decimal(field.text)
     if doc.phase in ("82", "86"):
         changed = ET.fromstring(doc.to_bytes())
         assert not any(e.code == "item.total" for e in original.check_rules())
         assert Counter(
             e.line for e in doc.check_rules() if e.code == "item.total"
-        ) == Counter(n.sourceline for _, n in lines(changed))
+        ) == Counter(
+            n.sourceline
+            for _, n in lines(changed)
+            if inconsistent(n.getparent(), n.text)
+        )
     return len(expected)
 
 
@@ -135,7 +155,15 @@ def verify(original, doc, tree, requests):
             }
         )
         altered = Counter(e.code for e in request.check_bid(doc))
-        assert altered["bid.amount"] == len(tree.findall(".//{*}IT"))
+        tags = "{*}Item", "{*}MarkupItem"
+        changed = ET.fromstring(doc.to_bytes())
+        assert altered["bid.amount"] == sum(
+            inconsistent(item, value)
+            for item, quoted in zip(
+                source.iter(*tags), changed.iter(*tags), strict=True
+            )
+            if (value := quoted.findtext("{*}IT")) is not None
+        )
         if wanted == received:
             counts["quote"] = price_rows(request, doc, source, tree)
             counts["bid"] = sections(source, tree, dict(request.bid_totals(doc)))

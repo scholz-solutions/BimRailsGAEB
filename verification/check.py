@@ -46,6 +46,15 @@ def located(errors):
     assert all(e.line > 0 and e.column > 0 and e.code for e in errors), errors
 
 
+def fuzz(oracle, path, doc, draw):
+    raw = doc.to_bytes()
+    start = draw(st.integers(0, len(raw)))
+    noise = draw(st.binary(min_size=1))
+    changed = raw[:start] + noise + raw[start + len(noise) :]
+    parsed, _ = check(oracle, path, changed)
+    located(parsed.diagnostics)
+
+
 def check(oracle, path, raw, expected=None):
     fields = oracle.validate(path, raw)
     doc = gaeb.Document(raw)
@@ -158,6 +167,7 @@ def explore(oracle, row, entry, samples, attempts):
 
         tree = render(row, entry, data.draw(st.sampled_from(samples)), pick)
         doc, valid = check(oracle, x, ET.tostring(tree), (v, h, family))
+        fuzz(oracle, x, doc, data.draw)
         if valid:
             round_trip(
                 oracle, x, doc, tree, data.draw(st.sampled_from(sorted(versions)))
@@ -221,6 +231,7 @@ def originals(oracle, files, match, attempts):
     @given(data=st.data())
     def exercise(row, doc, valid, data):
         x, path, _, _, _, tree = row
+        fuzz(oracle, x, doc, data.draw)
         if valid:
             editing(oracle, x, doc, data)
         if tree.find(".//{*}IT") is not None:
