@@ -6,6 +6,10 @@ from xml.parsers import expat
 
 import bimrails_gaeb as gaeb
 from descriptions import complement
+from measurements import key
+from tender import DATE, PROGRAM
+from tender import xml as parse
+from time_contract import snapshot
 
 
 def sites(xml, code, tag, selection):
@@ -73,7 +77,25 @@ def variants(source, reply):
     # §§4.6.15/16. Bidder additions are optional in X52, MarkLbl is xs:integer.
     request = bidder(bill, "1")
     yield request, costs, ()
-    yield request, bidder(partial, "+01"), ()
+    answer = bidder(partial, "+01").replace(
+        "<span>B</span>", "<span>Firma &amp; Sohn</span>"
+    )
+    yield request, answer, ()
+    # Independent XML IDs and edited offer prices must not overwrite the bill.
+    other = source.replace('Key="Lohn"', 'Key="Fahrt"')
+    first = re.search(r"<CostApproach .*?</CostApproach>", partial)[0]
+    changed = partial.replace(first, first + first.replace("22.000", "0004.010"))
+    changed = changed.replace("<UP>72.717", "<UP>90.111").replace(
+        "Untergrund", "Angebot"
+    )
+    yield other, changed, ()
+    yield source, changed, ()
+    yield (
+        source.replace("<Markup>0</Markup>", "<Markup>10</Markup>"),
+        partial,
+        ("!cost.conflict",),
+    )
+
     yield (
         request,
         bidder(partial, "1", "2"),
@@ -126,8 +148,24 @@ def run(root, rows, verdicts):
                     path.write_bytes(xml.encode())
                     tests[xml] = (schema, path, v, phase, "Award", "calculation")
                 paths.append(tests[xml][1])
-            expected = sites(b, *errors) if errors else "-"
-            print(x, paths[0], y, paths[1], expected, sep="\t", file=cases)
+            expected = (
+                errors[0] if len(errors) == 1 else sites(b, *errors) if errors else "-"
+            )
+            target = "-"
+            if not errors:
+                target = out / f"issued-{len(tests)}.X80"
+                bill, costs = (gaeb.Document(p.read_bytes()) for p in paths)
+                issued = bill.import_calculation(costs, DATE, PROGRAM)
+                target.write_bytes(issued.document.to_bytes())
+                tests[issued.document.to_bytes()] = (
+                    x,
+                    target,
+                    v,
+                    "80",
+                    "Award",
+                    "import",
+                )
+            print(x, paths[0], y, paths[1], expected, target, sep="\t", file=cases)
     with manifest.open("w", encoding="utf-8") as probe:
         for row in sorted(tests.values()):
             print(*row, sep="\t", file=probe)
@@ -137,12 +175,63 @@ def run(root, rows, verdicts):
         assert answer == "valid", (row, answer)
 
 
+def transferred(a, b, raw):
+    base, costs, result = parse(a), parse(b), parse(raw)
+    header = result.find("{*}GAEBInfo")
+    assert (
+        header.findtext("{*}Date") == DATE
+        and header.findtext("{*}ProgSystem") == PROGRAM
+    )
+    result.remove(header)
+    base.remove(base.find("{*}GAEBInfo"))
+    info = base.find(".//{*}BoQInfo")
+    existing = {n.get("Key") for n in info.findall("{*}CostType")}
+    info.extend(
+        n for n in costs.findall(".//{*}CostType") if n.get("Key") not in existing
+    )
+    lines = {key(n): n for n in base.iter("{*}Item")}
+    for item in costs.iter("{*}Item"):
+        line = lines[key(item)]
+        terms = item.findall("{*}CostApproach")
+        keys = {n.get("Key") for n in terms}
+        for old in line.findall("{*}CostApproach"):
+            if old.get("Key") in keys:
+                line.remove(old)
+        line.extend(terms)
+        for body in item.findall(".//{*}TextComplement/{*}ComplBody"):
+            gap = line.find(".//{*}TextComplement")
+            gap.replace(gap.find("{*}ComplBody"), body)
+    assert snapshot(base) == snapshot(result)
+
+
+def imported(bill, costs, schema, expected, target):
+    try:
+        costs.derive("80", DATE, PROGRAM)
+    except ValueError as exc:
+        assert "phase.bill" in str(exc)
+    else:
+        raise AssertionError("import without existing X80")
+    try:
+        issued = bill.import_calculation(costs, DATE, PROGRAM)
+    except ValueError as exc:
+        assert expected.lstrip("!").split("@")[0] in str(exc)
+        return
+    assert target != "-" and not issued.open
+    result = issued.document
+    assert result.phase == "80" and result.version == bill.version
+    assert not schema.validate(result) and not result.check_calculation(costs)
+    raw = result.to_bytes()
+    assert raw == Path(target).read_bytes()
+    transferred(bill.to_bytes(), costs.to_bytes(), raw)
+    assert result.import_calculation(costs, DATE, PROGRAM).document.to_bytes() == raw
+
+
 def check(root):
     cases = (root / "calculations/cases.tsv").read_text(encoding="utf-8").splitlines()
     schemas = {}
-    assert len(cases) == 37
+    assert len(cases) == 46
     for row in cases:
-        x, a, y, b, expected = row.split("\t")
+        x, a, y, b, expected, target = row.split("\t")
         bill, costs = (gaeb.Document(Path(p).read_bytes()) for p in (a, b))
         for path, doc in ((x, bill), (y, costs)):
             if path not in schemas:
@@ -151,7 +240,13 @@ def check(root):
         got = sorted(
             f"{e.code}@{e.line}:{e.column}" for e in bill.check_calculation(costs)
         )
-        assert (",".join(got) or "-") == expected, (b, got, expected)
+        want = "-" if expected.startswith("!") else expected
+        assert (",".join(got) or "-") == want, (b, got, expected)
+        imported(bill, costs, schemas[x], expected, target)
+        assert (
+            bill.to_bytes() == Path(a).read_bytes()
+            and costs.to_bytes() == Path(b).read_bytes()
+        )
     try:
         bill.check_calculation(bill)
     except ValueError:

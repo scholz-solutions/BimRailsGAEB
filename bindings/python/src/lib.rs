@@ -713,6 +713,24 @@ impl Document {
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
+    fn import_calculation(
+        &self,
+        py: Python<'_>,
+        calculation: &Document,
+        date: &str,
+        program: &str,
+    ) -> PyResult<conversion::Derivation> {
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.import_calculation(&issue, &calculation.0))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
     fn check_calculation(
         &self,
         py: Python<'_>,

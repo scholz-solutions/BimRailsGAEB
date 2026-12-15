@@ -18,6 +18,7 @@ pub(crate) struct Transition {
 pub(crate) enum Strategy {
     Supplier(crate::order::reply::Exchange),
     Invitation { omit: &'static [&'static str] },
+    Calculation,
     Estimate,
     Bid,
     Alternative,
@@ -37,6 +38,7 @@ impl Strategy {
     pub fn retains(&self, parent: &str, tag: &str) -> bool {
         match self {
             Self::Supplier(_)
+            | Self::Calculation
             | Self::Estimate
             | Self::Contract
             | Self::Takeoff
@@ -150,6 +152,12 @@ pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
 // The 3.1 schemas share one type across phases. Even there an invitation
 // omits estimates, including PredQty (GAEB Musterdatei 2008-001 X81/X83).
 const TRANSITIONS: &[Transition] = &[
+    // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: only into an existing bill.
+    Transition {
+        sources: &["52"],
+        target: "80",
+        strategy: Strategy::Calculation,
+    },
     // GAEB 3.2–3.4 §§5.2–5.3.
     Transition {
         sources: &["83Z"],

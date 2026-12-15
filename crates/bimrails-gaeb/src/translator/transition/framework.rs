@@ -9,7 +9,7 @@ use crate::{
 };
 use std::{collections::HashMap, fmt::Write};
 
-fn content(node: Node<'_, '_>) -> String {
+pub(super) fn content(node: Node<'_, '_>) -> String {
     if matches!(
         node.tag_name().name(),
         "UP" | "PredQty" | "PredIT" | "Markup" | "BidUpDownPct" | "MinContrVal" | "MinContrAwd"

@@ -1,6 +1,7 @@
 mod alternative;
 mod bid;
 mod billing;
+mod calculation;
 mod call_off;
 mod contract;
 mod difference;
@@ -270,7 +271,16 @@ impl Document {
         let empty_alternative = crate::AlternativeData::default();
         let empty_order = OrderReply::default();
         let empty_purchase = Purchase::default();
+        if data.boq_id.is_some()
+            && matches!(
+                route.strategy,
+                Strategy::Estimate | Strategy::Contract | Strategy::Confirmation
+            )
+        {
+            writer.key_override(root)?;
+        }
         match route.strategy {
+            Strategy::Calculation => return Err(calculation::missing_bill(self)),
             Strategy::Invoice => writer.invoice(
                 root,
                 input.billing,
@@ -301,20 +311,14 @@ impl Document {
                 writer.inquiry(root, input.inquiry.unwrap_or(&crate::Inquiry::default()))?;
             }
             Strategy::Purchase => writer.buy(root, input.purchase.unwrap_or(&empty_purchase))?,
-            Strategy::Invitation { .. } | Strategy::ContractBid => {}
+            Strategy::Invitation { .. } | Strategy::ContractBid | Strategy::Confirmation => {}
             Strategy::Estimate => {
-                if data.boq_id.is_some() {
-                    writer.key_override(root)?;
-                }
                 writer.estimate(
                     root,
                     input.estimate.unwrap_or(&crate::EstimateData::default()),
                 )?;
             }
             Strategy::Contract => {
-                if data.boq_id.is_some() {
-                    writer.key_override(root)?;
-                }
                 if let Some(((selected, award), xml)) = contract.zip(offer.as_ref()) {
                     writer.award(root, selected, xml.root_element(), award)?;
                 } else {
@@ -323,11 +327,6 @@ impl Document {
                         "phase.bid",
                         "missing selected X84 or X85".into(),
                     ));
-                }
-            }
-            Strategy::Confirmation => {
-                if data.boq_id.is_some() {
-                    writer.key_override(root)?;
                 }
             }
         }
@@ -703,7 +702,11 @@ impl<'a> Writer<'a> {
     }
 
     fn write(&mut self, root: Node<'a, 'a>) -> Result<(), Diagnostic> {
-        let mut stack = vec![Step::Start(root, self.target.root)];
+        self.write_fragment(root, self.target.root)
+    }
+
+    fn write_fragment(&mut self, root: Node<'a, 'a>, shape: Shape) -> Result<(), Diagnostic> {
+        let mut stack = vec![Step::Start(root, shape)];
         while let Some(step) = stack.pop() {
             match step {
                 Step::Field(name, value) => self.field(name, &value),
