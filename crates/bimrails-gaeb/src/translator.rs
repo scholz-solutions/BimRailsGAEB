@@ -268,8 +268,16 @@ fn parse_bytes(bytes: &[u8], order: Option<utf16::Order>) -> Result<Xml<'_>, Dia
     let source = source(bytes, order)?;
     Xml::parse(source).map_err(|e| {
         let (line, column) = syntax_position(source, e.pos());
-        Diagnostic::new("xml.syntax", e.to_string(), line, column)
+        Diagnostic::new("xml.syntax", syntax_message(&e), line, column)
     })
+}
+
+// The diagnostic carries the corrected position. roxmltree's own position in
+// its message would contradict it for bare CR line ends.
+fn syntax_message(error: &roxmltree::Error) -> String {
+    error
+        .to_string()
+        .replacen(&format!(" at {}", error.pos()), "", 1)
 }
 
 // roxmltree 0.21 counts only LF. Recover the offset before normalizing bare CR.
@@ -723,3 +731,14 @@ mod reconcile;
 mod rewrite;
 mod shapes;
 pub(crate) mod transition;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn syntax_messages_omit_the_uncorrected_position() {
+        let doc = super::Document::read(b"<a>\r\r<b></a>");
+        let error = doc.diagnostics().first().unwrap();
+        assert_eq!(error.code, "xml.syntax");
+        assert!(!error.message.contains(" at "), "{}", error.message);
+    }
+}
