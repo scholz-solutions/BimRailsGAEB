@@ -101,6 +101,29 @@ impl Document {
         self.1.clone_ref(py)
     }
 
+    #[pyo3(signature=(date, program, *, boq_id=None))]
+    fn export_tender(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        boq_id: Option<&str>,
+    ) -> PyResult<(conversion::Derivation, conversion::Derivation)> {
+        let (invitation, bid) = py
+            .detach(|| {
+                self.0.export_tender(&gaeb::IssueData {
+                    date,
+                    program,
+                    boq_id,
+                })
+            })
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        Ok((
+            conversion::derive(py, invitation)?,
+            conversion::derive(py, bid)?,
+        ))
+    }
+
     #[pyo3(signature=(phase, date, program, *, boq_id=None))]
     fn derive(
         &self,

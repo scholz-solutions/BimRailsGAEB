@@ -86,13 +86,13 @@ fn check_return(raw: &[u8], back: &Conversion, mode: &str, upgrade: Option<&Rege
     if let Some(pattern) = upgrade {
         check_labels(pattern, raw, back, line);
     }
-    if matches!(mode, "agreement" | "annotated") {
+    if matches!(mode, "agreement" | "annotated" | "linked") {
         assert!(
             back.losses.is_empty() && back.document.as_bytes() == raw,
             "{line}"
         );
     } else if mode == "quantity" {
-        quantity_loss(
+        single_loss(
             back,
             "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/SubDescr/QtySpec",
             b"<QtySpec>Yes</QtySpec>",
@@ -171,7 +171,7 @@ fn check_modifier(result: &Conversion, context: &str) {
     );
 }
 
-fn quantity_loss(result: &Conversion, path: &str, value: &[u8], line: &str) {
+fn single_loss(result: &Conversion, path: &str, value: &[u8], line: &str) {
     assert!(result.open.is_empty(), "{line}");
     assert_eq!(result.losses.len(), 1, "{line}");
     assert_eq!(result.losses[0].path, path, "{line}");
@@ -195,14 +195,15 @@ fn report(result: &Conversion, mode: &str, context: &str) {
                 assert!(result.open.is_empty(), "{context}");
             }
         }
-        "quantity" => quantity_loss(
+        "quantity" => single_loss(
             result,
             "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty",
             b"<Qty>001.200</Qty>",
             context,
         ),
         "modifier" => check_modifier(result, context),
-        "annotated" => assert!(
+        "lots" => single_loss(result,"/GAEB/Award/BoQ/LotGrp",br#"<LotGrp ID="group"><LotGrNo>A</LotGrNo><Totals><Total>1.00</Total></Totals></LotGrp>"#,context),
+        "annotated" | "linked" => assert!(
             result.losses.is_empty() && !result.open.is_empty(),
             "{context}"
         ),
@@ -266,6 +267,52 @@ fn complete_text(pattern: &regex::Regex, data: &[u8]) -> Vec<u8> {
         .into_bytes()
 }
 
+const ORDER_NAMES: [(&str, &str); 4] = [
+    ("CostumerInfo", "CustomerInfo"),
+    ("CustumerArtNo", "CustomerArtNo"),
+    ("Costumer", "Customer"),
+    ("CostumerSubNo", "CustomerSubNo"),
+];
+
+fn order_data(data: &[u8], version: &str) -> Vec<u8> {
+    let mut text = String::from_utf8_lossy(data).into_owned();
+    if version == "3.1" {
+        text = text.replace("</SupplierInfo>", "<TaxNo/><RegNo/></SupplierInfo>");
+    }
+    for (old, new) in ORDER_NAMES {
+        let (from, to) = if version == "3.1" {
+            (old, new)
+        } else {
+            (new, old)
+        };
+        for start in ["<", "</"] {
+            text = text.replace(&format!("{start}{from}>"), &format!("{start}{to}>"));
+        }
+    }
+    text.into_bytes()
+}
+
+fn order_losses(raw: &[u8], result: &Conversion, version: &str, context: &str) {
+    let Some(profile) = result.document.profile().filter(|p| p.family == "Order") else {
+        return;
+    };
+    let crossed = [version, profile.version].contains(&"3.1");
+    let expected = crossed && String::from_utf8_lossy(raw).contains("<InvoiceInfo>");
+    let mut invoices = 0;
+    for loss in &result.losses {
+        if loss.path == "/GAEB/Order/InvoiceInfo" {
+            assert!(loss.reason.contains("tgInvoiceInfo"), "{context}");
+            invoices += 1;
+        }
+        let name = loss.path.rsplit('/').next().unwrap_or_default();
+        assert!(
+            !ORDER_NAMES.iter().any(|&(a, b)| name == a || name == b),
+            "{context}"
+        );
+    }
+    assert_eq!(invoices, usize::from(expected), "{context}");
+}
+
 fn retained(
     raw: &[u8],
     projected: &[u8],
@@ -274,6 +321,7 @@ fn retained(
     version: &str,
     patterns: &Patterns,
 ) -> Vec<u8> {
+    order_losses(raw, result, version, context);
     let mut source = Vec::with_capacity(raw.len());
     let mut expected = Vec::with_capacity(projected.len());
     let (mut original, mut target) = (0, 0);
@@ -315,6 +363,11 @@ impl Patterns {
     fn structure(&self, data: Vec<u8>, version: &str, output: &Document) -> Vec<u8> {
         let Some(profile) = output.profile() else {
             return data;
+        };
+        let data = if profile.family == "Order" && [profile.version, version].contains(&"3.1") {
+            order_data(&data, version)
+        } else {
+            data
         };
         if version == "3.1" {
             let text = String::from_utf8_lossy(&data);

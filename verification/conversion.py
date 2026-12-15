@@ -13,6 +13,7 @@ SPACE = b' xml:space="default"'
 PROJECT = b"<PrjID>12345678901234567890123456789012</PrjID>"
 LABEL = re.compile(rb"<(LblUPComp[1-6])([/>])")
 UNKNOWN = b' Type="Unknown"'
+LOT = b'<LotGrp ID="group"><LotGrNo>A</LotGrNo><Totals><Total>1.00</Total></Totals></LotGrp>'
 
 
 class Header(NamedTuple):
@@ -90,6 +91,42 @@ def unsupported(targets, stage):
                 target,
                 stage(schema, full, False),
                 loss.decode(),
+            )
+
+
+def lots(targets, stage):
+    # X84 tgLotGrp in 3.1 requires a reference excluded by 3.2–3.4.
+    target, old, _ = targets["3.1", "84"]
+    totals = b"<Totals><Total>1.00</Total></Totals>"
+    wage = b'<WgChange><LblRefWage>W</LblRefWage><RefLotGrNo IDRef="group"/><WgChangeRate>1</WgChangeRate></WgChange>'
+    body = (
+        b'<BoQBody><BoQCtgy ID="lot" RNoPart="1"><BoQBody/>'
+        + totals
+        + b"</BoQCtgy></BoQBody>"
+    )
+    for version in ("3.2", "3.3", "3.4"):
+        current, schema, path = targets[version, "84"]
+        bare = (
+            path.read_bytes()
+            .replace(b"</BoQInfo>", totals + b"</BoQInfo>")
+            .replace(b"<BoQBody/>", body)
+        )
+        raw = bare.replace(b"</BoQ>", LOT + b"</BoQ>")
+        stage(old, rebase(bare, current, target), True)
+        for label, bid in (
+            ("lots", raw),
+            ("linked", raw.replace(b"</Award>", wage + b"</Award>")),
+        ):
+            full = rebase(bid, current, target)
+            fixed = full.replace(b"</LotGrNo>", b'</LotGrNo><RefLotNo IDRef="lot"/>')
+            stage(old, fixed, True)
+            yield (
+                stage(schema, bid, True),
+                current,
+                "84",
+                target,
+                stage(old, full, False),
+                label,
             )
 
 
@@ -325,6 +362,7 @@ def candidates(rows, targets, stage):
                 "required" if required else mode,
             )
     yield from unsupported(targets, stage)
+    yield from lots(targets, stage)
     yield from labels(targets, stage)
     yield from catalogues(targets, stage)
     yield from complements(targets, stage)
@@ -458,6 +496,24 @@ def check_schemas(root):
             assert all(e.line and e.column and e.code for e in errors), path
 
 
+ORDER_NAMES = (
+    (b"CostumerInfo", b"CustomerInfo"),
+    (b"CustumerArtNo", b"CustomerArtNo"),
+    (b"Costumer", b"Customer"),
+    (b"CostumerSubNo", b"CustomerSubNo"),
+)
+
+
+def order_data(data, version):
+    if version == "3.1":
+        data = data.replace(b"</SupplierInfo>", b"<TaxNo/><RegNo/></SupplierInfo>")
+    for old, new in ORDER_NAMES:
+        before, after = (old, new) if version == "3.1" else (new, old)
+        for tag in (b"<%s>", b"</%s>"):
+            data = data.replace(tag % before, tag % after)
+    return data
+
+
 def structural(data, version, output):
     def address(match):
         value = match.group()
@@ -467,6 +523,8 @@ def structural(data, version, output):
             value = value.replace(b"</PCode>", b"</PCode><City/>")
         return value
 
+    if output.phase in {"93", "94", "96", "97"} and "3.1" in (output.version, version):
+        data = order_data(data, version)
     if version == "3.1":
         # The X84 contractor and product addresses survive the 3.2 restrictions.
         party = rb"<(?:CTR|Product)>\s*" if output.phase == "84" else b""
@@ -491,6 +549,18 @@ def retained(raw, projected, result, context, version):
     expected = bytearray(projected)
     source = bytearray(raw)
     end = len(raw)
+    if result.document.phase in {"93", "94", "96", "97"}:
+        # tgInvoiceInfo has no shared field across the 3.1 boundary.
+        crossed = "3.1" in (version, result.document.version)
+        invoices = [
+            loss for loss in result.losses if loss.path == "/GAEB/Order/InvoiceInfo"
+        ]
+        assert len(invoices) == (raw.count(b"<InvoiceInfo>") if crossed else 0), context
+        assert all("tgInvoiceInfo" in loss.reason for loss in invoices), context
+        names = {name.decode() for pair in ORDER_NAMES for name in pair}
+        assert not any(loss.path.split("/")[-1] in names for loss in result.losses), (
+            context
+        )
     for loss in reversed(result.losses):
         i = loss.offset
         j = i + len(loss.original)
@@ -514,6 +584,13 @@ def retained(raw, projected, result, context, version):
     return structural(source, version, result.document)
 
 
+SINGLE_LOSSES = {
+    "lots": ("/GAEB/Award/BoQ/LotGrp", LOT),
+    "quantity": ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty", b"<Qty>001.200</Qty>"),
+    "modifier": ("/GAEB/Order/OrderInfo/PriceModification", EMPTY_MODIFIER),
+}
+
+
 def check_report(result, mode, context):
     if mode in {
         "preserve",
@@ -524,17 +601,12 @@ def check_report(result, mode, context):
         "bank",
     }:
         assert not result.losses and not result.open, context
-    elif mode == "quantity":
+    elif mode in SINGLE_LOSSES:
         assert not result.open, context
         assert [(loss.path, loss.original) for loss in result.losses] == [
-            ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty", b"<Qty>001.200</Qty>")
+            SINGLE_LOSSES[mode]
         ], context
-    elif mode == "modifier":
-        assert not result.open, context
-        assert [(loss.path, loss.original) for loss in result.losses] == [
-            ("/GAEB/Order/OrderInfo/PriceModification", EMPTY_MODIFIER)
-        ], context
-    elif mode == "annotated":
+    elif mode in {"annotated", "linked"}:
         assert result.open and not result.losses, context
     elif mode == "required":
         assert not result.losses and any(
@@ -591,7 +663,7 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
             if "/LblUPComp" in loss.path
         ]
         assert actual == expected, context
-    if mode in {"agreement", "annotated"}:
+    if mode in {"agreement", "annotated", "linked"}:
         assert back.document.to_bytes() == raw and not back.losses, context
     elif mode == "quantity":
         assert not back.open, context
@@ -627,6 +699,8 @@ def check(root):
             "missing",
             "required",
             "labels",
+            "lots",
+            "linked",
             "catalogue",
             "complements",
             "agreement",

@@ -64,9 +64,12 @@ fn large_descriptions_keep_xml_boundaries() {
         <Item RNoPart="1"><Description><p>{0}</p></Description></Item>
         <Item RNoPart="2"><Description><p>{0}</p></Description></Item>
         <Item RNoPart="3"><Description><p>{0}</p></Description></Item>
-        <Item RNoPart="4"><Qty>+2.000</Qty></Item>
+        <Item RNoPart="4"><Description><p>{0}</p></Description></Item>
+        <Item RNoPart="5"><Description><p>{0}</p></Description></Item>
+        <Item RNoPart="6"><Description><p>{0}</p></Description></Item>
+        <Item RNoPart="7"><Qty>+2.000</Qty></Item>
         </Itemlist></BoQBody></BoQ></Award></GAEB>"#,
-        "Größe\n".repeat(24_000)
+        "Größe\n".repeat(12_000)
     );
     for insert in ["", "<!-- <Description> -->", "<![CDATA[</Description>]]>"] {
         let xml = source.replacen("<p>", &format!("<p>{insert}"), 1);
@@ -75,12 +78,17 @@ fn large_descriptions_keep_xml_boundaries() {
         assert_eq!(doc.decimals().len(), 1);
         assert!(xml[doc.decimals()[0].offset..].starts_with("<Qty>+2.000</Qty>"));
     }
-    let xml = source.replacen("<p>", "<p><Qty>1.200</Qty>", 1);
-    let doc = Document::read(xml.as_bytes());
-    assert_eq!(doc.decimals()[0].number.lexical(), "1.200");
-    for invalid in ["&missing;", "</span>", "<!DOCTYPE p>"] {
-        let xml = source.replacen("</p>", invalid, 1);
+    for end in [source.find("</p>"), source.rfind("</p>")] {
+        let end = end.expect("description");
+        let mut xml = source.clone();
+        xml.insert_str(end, "<Qty>1.200</Qty>");
         let doc = Document::read(xml.as_bytes());
-        assert_eq!(doc.diagnostics()[0].code, "xml.syntax");
+        assert_eq!(doc.decimals()[0].number.lexical(), "1.200");
+        for invalid in ["&missing;", "</q>", "</span>", "<!DOCTYPE p>"] {
+            let mut xml = source.clone();
+            xml.replace_range(end..end + 4, invalid);
+            let doc = Document::read(xml.as_bytes());
+            assert_eq!(doc.diagnostics()[0].code, "xml.syntax");
+        }
     }
 }

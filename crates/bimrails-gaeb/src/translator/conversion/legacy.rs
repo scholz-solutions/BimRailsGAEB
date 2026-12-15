@@ -1,5 +1,5 @@
 use super::super::award::child;
-use super::{Edit, Node, Plan, scalar};
+use super::{Edit, Node, Plan, Shape, scalar};
 
 fn source<'a>(node: Node<'_, 'a>) -> &'a str {
     &node.document().input_text()[node.range()]
@@ -35,6 +35,45 @@ fn blank(node: Node<'_, '_>) -> bool {
 }
 
 impl Plan<'_> {
+    // The 3.1 Order XSD spells these fields differently in tgOrder,
+    // tgOrderItem and tgRefItems. Only replace the local names of the tags.
+    pub(super) fn order_alias(
+        &mut self,
+        node: Node<'_, '_>,
+        to: Shape,
+    ) -> Option<(&'static str, Shape)> {
+        if self.target.profile.family != "Order" {
+            return None;
+        }
+        let name = node.tag_name().name();
+        let alias = match name {
+            "CostumerInfo" => "CustomerInfo",
+            "CustomerInfo" => "CostumerInfo",
+            "CustumerArtNo" => "CustomerArtNo",
+            "CustomerArtNo" => "CustumerArtNo",
+            "Costumer" => "Customer",
+            "Customer" => "Costumer",
+            "CostumerSubNo" => "CustomerSubNo",
+            "CustomerSubNo" => "CostumerSubNo",
+            _ => return None,
+        };
+        let target = to.child(alias)?;
+        let offset = node.range().start + prefix(node).len();
+        let mut rename = |start| {
+            self.edits.push(Edit {
+                range: start..start + name.len(),
+                value: alias,
+            });
+        };
+        rename(offset + 1);
+        if !source(node).ends_with("/>")
+            && let Some(i) = source(node).rfind("</")
+        {
+            rename(offset + i + 2);
+        }
+        Some((alias, target))
+    }
+
     // tgAddress in 3.2+ requires Street and City around PCode; tgBank
     // in 3.2/3.3 requires the domestic pair even for an IBAN account.
     // All four are normalized strings with no minimum length.
@@ -55,6 +94,21 @@ impl Plan<'_> {
                             .push((at..at, format!("<{}{name}/>", prefix(node))));
                         kept.push(name);
                     }
+                }
+            }
+            // Order tgSupplierInfo from 3.2 requires both identifiers,
+            // each a normalized string without a minimum length.
+            ("SupplierInfo", "3.1", "3.2" | "3.3" | "3.4")
+                if self.target.profile.family == "Order"
+                    && !kept.contains(&"TaxNo")
+                    && !kept.contains(&"RegNo") =>
+            {
+                if let Some(address) = child(node, "Address") {
+                    let at = address.range().end;
+                    let p = prefix(node);
+                    self.fragments
+                        .push((at..at, format!("<{p}TaxNo/><{p}RegNo/>")));
+                    kept.extend(["TaxNo", "RegNo"]);
                 }
             }
             ("Bank", "3.4", "3.2" | "3.3")

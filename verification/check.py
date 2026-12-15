@@ -16,6 +16,7 @@ import bids
 import bimrails_gaeb as gaeb
 import bvbs_ava
 import bvbs_offer
+import bvbs_tender
 import bvbs_text
 import components
 import confirmation
@@ -286,6 +287,7 @@ def check_python(rows, root):
     estimates.check(root)
     bvbs_ava.check(root)
     bvbs_offer.check(root)
+    bvbs_tender.check(root)
     bvbs_text.check(root)
     markup.check(root)
     measurements.check(root)
@@ -364,6 +366,7 @@ def run(root):
     order_rules.run(root, rows, verdicts)
     bvbs_ava.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
+    bvbs_tender.run(root, rows, verdicts)
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)

@@ -116,7 +116,7 @@ fn verify(lines: &mut std::str::Lines<'_>, measure: &Measurement) -> Result<()> 
 
 fn check_probes(out: &Path) -> Result<()> {
     let cases = fs::read_to_string(out.join("probe.tsv"))?;
-    assert_eq!(cases.lines().count(), 7 + 2 * 53);
+    assert_eq!(cases.lines().count(), 7 + 2 * 59);
     let mut schemas = BTreeMap::new();
     for case in cases.lines().skip(7) {
         let fields = case.split('\t').collect::<Vec<_>>();

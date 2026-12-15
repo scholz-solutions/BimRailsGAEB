@@ -59,6 +59,18 @@ fn plain(fragment: &str) -> Option<()> {
     Some(())
 }
 
+fn check_descriptions(input: &str, ranges: &[Range<usize>]) -> Option<()> {
+    let mut previous = "";
+    for range in ranges {
+        let fragment = &input[range.clone()];
+        if fragment != previous {
+            plain(fragment)?;
+            previous = fragment;
+        }
+    }
+    Some(())
+}
+
 fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     let mut masked = input.as_bytes().to_vec();
     for r in ranges {
@@ -97,7 +109,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
 
 pub(super) fn read(bytes: &[u8]) -> Option<Document> {
     let workers = thread::available_parallelism().ok()?.get().min(4) - 1;
-    if workers < 2 || u32::try_from(bytes.len()).is_err() {
+    if u32::try_from(bytes.len()).is_err() {
         return None;
     }
     let input = std::str::from_utf8(bytes).ok()?;
@@ -105,12 +117,17 @@ pub(super) fn read(bytes: &[u8]) -> Option<Document> {
     if ranges.len() < workers || ranges.iter().map(Range::len).sum::<usize>() < input.len() / 2 {
         return None;
     }
+    if workers == 0 {
+        check_descriptions(input, &ranges)?;
+        return project(input, &ranges);
+    }
     thread::scope(|scope| {
         let mut handles = vec![];
         for group in ranges.chunks(ranges.len().div_ceil(workers)) {
-            handles.push(thread::Builder::new().spawn_scoped(scope, move || {
-                group.iter().try_for_each(|r| plain(&input[r.clone()]))
-            }));
+            handles.push(
+                thread::Builder::new()
+                    .spawn_scoped(scope, move || check_descriptions(input, group)),
+            );
         }
         let mut doc = project(input, &ranges);
         // Join all workers even if a previous chunk needs the full parser.

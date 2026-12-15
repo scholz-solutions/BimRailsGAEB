@@ -5,7 +5,7 @@ use super::{
     shapes::{Edition, Shape},
 };
 use roxmltree::Node;
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
 /// Source bytes omitted by the target translator.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -145,6 +145,41 @@ fn path(node: Node<'_, '_>) -> String {
 
 mod legacy;
 
+// X84 tgLotGrp forbids RefLotNo in 3.2–3.4 and requires it in 3.1.
+// A wage adjustment may reference the group. In that case retain the group
+// and request the missing membership rather than break an IDREF.
+fn unrepresentable_groups(
+    root: Node<'_, '_>,
+    source: Edition,
+    target: Edition,
+) -> HashSet<roxmltree::NodeId> {
+    let profile = source.profile;
+    if profile.phase != "84" || profile.version == "3.1" || target.profile.version != "3.1" {
+        return HashSet::new();
+    }
+    let references: HashSet<_> = root
+        .descendants()
+        .filter_map(|n| n.attribute("IDRef"))
+        .map(str::trim)
+        .collect();
+    root.descendants()
+        .filter(|n| n.has_tag_name((profile.namespace, "LotGrp")))
+        .filter(|n| {
+            n.parent_element()
+                .is_some_and(|parent| parent.has_tag_name((profile.namespace, "BoQ")))
+        })
+        .filter(|n| {
+            n.attribute("ID")
+                .is_some_and(|id| !references.contains(id.trim()))
+        })
+        .filter(|n| {
+            !n.children()
+                .any(|child| child.has_tag_name((profile.namespace, "RefLotNo")))
+        })
+        .map(|n| n.id())
+        .collect()
+}
+
 impl Plan<'_> {
     fn omit(&mut self, path: String, range: Range<usize>) {
         self.edits.push(Edit {
@@ -152,11 +187,16 @@ impl Plan<'_> {
             value: "",
         });
         self.losses.push(Loss {
+            reason: if path == "/GAEB/Order/InvoiceInfo" {
+                "tgInvoiceInfo denotes the recipient address in 3.1 and invoice data in 3.2–3.4"
+                    .into()
+            } else {
+                format!(
+                    "not representable in GAEB {} ({}) X{}",
+                    self.target.profile.version, self.target.date, self.target.profile.phase
+                )
+            },
             path,
-            reason: format!(
-                "not representable in GAEB {} ({}) X{}",
-                self.target.profile.version, self.target.date, self.target.profile.phase
-            ),
             offset: range.start,
             original: self.doc.as_bytes()[range].to_vec(),
         });
@@ -285,18 +325,32 @@ impl Plan<'_> {
         }
     }
 
-    fn keep(
-        &self,
+    fn keep<'a>(
+        &mut self,
         node: Node<'_, '_>,
-        child: Node<'_, '_>,
+        child: Node<'a, '_>,
         old: Shape,
         to: Shape,
         version: &str,
-    ) -> Option<Shape> {
+    ) -> Option<(&'a str, Shape)> {
         let name = child.tag_name().name();
-        let target = to.child(name)?;
+        let Some(target) = to.child(name) else {
+            return self.order_alias(child, to);
+        };
+        // Order tgInvoiceInfo: no shared fields between the two meanings.
+        if name == "InvoiceInfo"
+            && node.tag_name().name() == "Order"
+            && old.child("Address").is_some() != target.child("Address").is_some()
+            && child.children().filter(Node::is_element).all(|n| {
+                n.tag_name().namespace() == child.tag_name().namespace()
+                    && old.child(n.tag_name().name()).is_some()
+                    && target.child(n.tag_name().name()).is_none()
+            })
+        {
+            return None;
+        }
         if node.tag_name().name() == "GAEBInfo" && matches!(name, "Version" | "VersDate") {
-            return Some(target);
+            return Some((name, target));
         }
         // 3.1 §2.8.2.8 forbids a preset quantity in X83 for free
         // quantities. The X83 tgItem choice enforces it from 3.2.
@@ -318,7 +372,7 @@ impl Plan<'_> {
         {
             return None;
         }
-        (!target.incompatible(old, || scalar(child))).then_some(target)
+        (!target.incompatible(old, || scalar(child))).then_some((name, target))
     }
 
     // tgCtlgType: 3.3/3.4 accept user-defined types; 3.1/3.2 only
@@ -342,6 +396,7 @@ impl Plan<'_> {
 
     fn project(&mut self, root: Node<'_, '_>, source: Edition) -> Result<(), Diagnostic> {
         let namespace = source.profile.namespace;
+        let groups = unrepresentable_groups(root, source, self.target);
         let mut pending = vec![(root, source.root, self.target.root)];
         while let Some((node, from, to)) = pending.pop() {
             let (from, to) = self.specialize(node, from, to);
@@ -376,13 +431,16 @@ impl Plan<'_> {
                     retained.push(name);
                     continue;
                 };
-                if name == "PriceModification"
-                    && source.profile.version == "3.1"
-                    && self.target.profile.version != "3.1"
-                    && legacy::empty_modifier(child)
+                if (name == "LotGrp" && groups.contains(&child.id()))
+                    || (name == "PriceModification"
+                        && source.profile.version == "3.1"
+                        && self.target.profile.version != "3.1"
+                        && legacy::empty_modifier(child))
                 {
                     self.omit(path(child), child.range());
-                } else if let Some(new) = self.keep(node, child, old, to, source.profile.version) {
+                } else if let Some((name, new)) =
+                    self.keep(node, child, old, to, source.profile.version)
+                {
                     pending.push((child, old, new));
                     retained.push(name);
                 } else if name == "Multiplicator"

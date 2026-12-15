@@ -2,6 +2,7 @@ mod bid;
 mod contract;
 mod estimate;
 mod supplier;
+mod tender;
 use super::{
     parse, scalar,
     shapes::{Edition, Shape},
@@ -175,7 +176,16 @@ impl Document {
         data: &IssueData<'_>,
         input: Inputs<'_>,
     ) -> Result<Derivation, Diagnostic> {
-        let route = self.route(phase)?;
+        self.project(self.route(phase)?, data, input)
+    }
+
+    fn project(
+        &self,
+        route: &'static Transition,
+        data: &IssueData<'_>,
+        input: Inputs<'_>,
+    ) -> Result<Derivation, Diagnostic> {
+        let phase = route.target;
         let profile = self.identified()?;
         let xml = parse(self.as_bytes())?;
         let root = xml.root_element();
@@ -217,7 +227,7 @@ impl Document {
                 writer.supply(root, exchange, input.order.unwrap_or(&empty_order))?;
             }
             Strategy::Purchase => writer.buy(root, input.purchase.unwrap_or(&empty_purchase))?,
-            Strategy::Invitation { .. } => {}
+            Strategy::Invitation { .. } | Strategy::ContractBid => {}
             Strategy::Estimate => {
                 if data.boq_id.is_some() {
                     writer.key_override(root)?;
@@ -391,6 +401,13 @@ impl<'a> Writer<'a> {
             );
             shape = actual;
         }
+        // GAEB 3.3 tgTextComplement and BVBS X81 mark unanswered bidder fields.
+        if self.blank_bidder(node)
+            && !node.has_attribute("Empty")
+            && shape.child("@Empty").is_some()
+        {
+            self.xml.push_str(r#" Empty="Yes""#);
+        }
         for attr in node.attributes() {
             let field = match attr.namespace() {
                 None => attr.name().to_owned(),
@@ -438,7 +455,10 @@ impl<'a> Writer<'a> {
                 continue;
             }
             let tag = child.tag_name().name();
-            if !self.route.strategy.retains(name, tag) || (free && tag == "Qty") {
+            if !self.route.strategy.retains(name, tag)
+                || (free && tag == "Qty")
+                || !self.tender_field(node, child)
+            {
                 continue;
             }
             let Some(kind) = shape.child(tag) else {
@@ -504,6 +524,8 @@ impl<'a> Writer<'a> {
         stack.push(Step::End(name));
         match name {
             "GAEBInfo" => self.header(node)?,
+            "ComplBody" if node.parent_element().is_some_and(|p| self.blank_bidder(p)) => {}
+            "Totals" if self.omits_section(node) => self.field("Total", "0.00"),
             "Order" if self.order.is_some() => {
                 self.order_header(node, shape);
                 self.contents(node, shape, stack);
@@ -515,7 +537,10 @@ impl<'a> Writer<'a> {
             "AwardInfo" if self.bid.is_some() => self.contents(node, shape, stack),
             "Award" => {
                 self.field("DP", self.route.target);
-                if matches!(self.route.strategy, Strategy::Invitation { .. }) {
+                if matches!(
+                    self.route.strategy,
+                    Strategy::Invitation { .. } | Strategy::ContractBid
+                ) {
                     self.key(node, shape)?;
                 }
                 self.contents(node, shape, stack);

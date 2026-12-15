@@ -1,0 +1,78 @@
+use bimrails_gaeb::{Decimal, Document, IssueData, Schema, version};
+use std::{error::Error, fs, path::Path};
+
+fn table(request: &Document, bid: &Document, expected: &str) -> Result<(), Box<dyn Error>> {
+    assert_eq!(request.check_bid(bid)?, []);
+    let rows = request.compare_bids(&[bid])?;
+    assert_eq!(rows.len(), 74);
+    assert_eq!(rows.len(), expected.lines().count());
+    for (row, line) in rows.into_iter().zip(expected.lines()) {
+        let fields: Vec<_> = line.split('\t').collect();
+        let &[oz, rate, amount] = fields.as_slice() else {
+            return Err("invalid tender prices".into());
+        };
+        let mut parts = row.number.categories;
+        parts.push(row.number.item);
+        parts.extend(row.number.index);
+        assert_eq!(parts.join("."), oz);
+        let [cell] = row.offers.as_slice() else {
+            return Err("missing bid column".into());
+        };
+        let price = cell.unit_price.as_ref().or(cell.markup_percent.as_ref());
+        assert_eq!(
+            price.map(Decimal::value),
+            Some(Decimal::parse(rate).ok_or("invalid rate")?.value())
+        );
+        let total = if amount == "-" { "0" } else { amount };
+        assert_eq!(
+            cell.contribution.as_ref(),
+            Some(Decimal::parse(total).ok_or("invalid amount")?.value())
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
+    let dir = root.join("bvbs-tender");
+    let cases = fs::read_to_string(dir.join("probe.tsv"))?;
+    let rows: Vec<_> = cases
+        .lines()
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+        .collect();
+    assert_eq!(rows.len(), 8);
+    for pair in rows.as_chunks::<2>().0 {
+        let (v, source) = (pair[0][2], pair[0][4]);
+        let raw = fs::read(source)?;
+        let doc = Document::read(&raw);
+        let mut issue = IssueData {
+            date: "2026-11-17",
+            program: &format!("bimrails-gaeb {}", version()),
+            boq_id: None,
+        };
+        if v != "3.1" {
+            let (request, bid) = doc.export_tender(&issue)?;
+            for result in [request, bid] {
+                assert_eq!(result.open.len(), 1);
+                assert_eq!(result.open[0].code, "phase.key");
+            }
+            issue.boq_id = Some("a6371bdd-7fdc-4b7e-a88c-109205ede7cb");
+        }
+        let (request, bid) = doc.export_tender(&issue)?;
+        assert!(doc.as_bytes() == raw);
+        for (row, result) in pair.iter().zip([request, bid]) {
+            assert_eq!(result.open, []);
+            assert_eq!(result.document.diagnostics(), []);
+            assert_eq!(result.document.check_rules()?, []);
+            assert_eq!(Schema::compile(row[0])?.validate(&result.document), []);
+            assert!(result.document.to_bytes().as_ref() == fs::read(row[1])?);
+        }
+        let request = Document::read(&fs::read(pair[0][1])?);
+        let bid = Document::read(&fs::read(pair[1][1])?);
+        table(
+            &request,
+            &bid,
+            &fs::read_to_string(dir.join(format!("{v}.tsv")))?,
+        )?;
+    }
+    Ok(())
+}

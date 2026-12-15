@@ -142,6 +142,7 @@ def powers():
         ("125", "(1/3)", 1),
         ("125", "0.33333", 100000),
         ("32", "0.2", 10000),
+        ("16", "0.75", 1),
         ("27", "(2/3)", 1000),
         ("2", "1.25", 1),
         ("2", "(-2.75)", 1000),
@@ -162,6 +163,17 @@ def powers():
         expression = f"{base}**{exponent}{product}=".replace(".", ",")
         yield str(total), row("0001D0", " " * 17 + "91" + expression)
 
+    # After scaling, the fourth root exceeds a half-thousandth by about 10^-16.
+    with localcontext() as context:
+        context.prec = 200
+        context.rounding = ROUND_HALF_UP
+        near = Decimal(1) + Decimal("2e-99") + Decimal("4e-112")
+        square = round(Decimal(2).sqrt().scaleb(96), 3)
+        fourth = round(near.sqrt().sqrt().scaleb(96), 3)
+    yield str(square), row("0001D0", " " * 17 + "912**0,5*10**96=")
+    expression = "(1+2/10**99+4/10**112)**0,25*10**96="
+    yield str(fourth), row("0001D0", " " * 17 + "91" + expression)
+
 
 # REB-VB 23.003 (2009) §§2.1.3–4, 2.2.5–6, 2.4. Equivalent formulas
 # must preserve the amount printed by BVBS for 0001D0, including cancellation.
@@ -176,6 +188,8 @@ def mutations():
         "(5**1000)**0,2-5**200+0,25=",
         "(5**900)**(1/3)-5**300+0,25=",
         "2**(-2)=",
+        "2**1024/2**1023/8=",
+        "((10**819)**5+1)**0/4=",
         "Sin(100)/4=",
         "(" * 16 + "0.25" + ")" * 16 + "=",
     ):
@@ -185,6 +199,7 @@ def mutations():
         "0**(-2)=",
         "125**1/3=",
         "(-1)**(1/2)=",
+        "(-125)**(1/3)=",
         "1/(1-1)=",
         "tan(100)=",
         "asin(2)=",

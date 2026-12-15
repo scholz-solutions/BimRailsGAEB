@@ -9,6 +9,8 @@ mod bids;
 mod bvbs_ava;
 #[path = "corpus/bvbs_offer.rs"]
 mod bvbs_offer;
+#[path = "corpus/bvbs_tender.rs"]
+mod bvbs_tender;
 #[path = "corpus/bvbs_text.rs"]
 mod bvbs_text;
 #[path = "corpus/components.rs"]
@@ -162,6 +164,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     estimates::check(root)?;
     bvbs_ava::check(root)?;
     bvbs_offer::check(root)?;
+    bvbs_tender::check(root)?;
     bvbs_text::check(root)?;
     markup::check(root)?;
     measurements::check(root)?;

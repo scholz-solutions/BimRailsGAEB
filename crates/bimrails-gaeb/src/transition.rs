@@ -20,6 +20,7 @@ pub(crate) enum Strategy {
     Invitation { omit: &'static [&'static str] },
     Estimate,
     Bid,
+    ContractBid,
     Contract,
     Confirmation,
     Purchase,
@@ -34,6 +35,7 @@ impl Strategy {
             | Self::Confirmation
             | Self::Purchase => true,
             Self::Invitation { omit } => !omit.contains(&tag),
+            Self::ContractBid => contract_bid(parent, tag),
             // GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84. The
             // issuer's contractor, quantities, descriptions and totals never transfer.
             Self::Bid => match parent {
@@ -50,6 +52,61 @@ impl Strategy {
                 _ => false,
             },
         }
+    }
+}
+
+// BVBS AVA 3.3 §§3.3–3.4: export a contract as a pair, outside the award workflow.
+pub(crate) fn tender(source: &str) -> Option<(&'static Transition, &'static Transition)> {
+    const BID: Transition = Transition {
+        sources: &["86"],
+        target: "84",
+        strategy: Strategy::ContractBid,
+    };
+    if !BID.sources.contains(&source) {
+        return None;
+    }
+    let invitation = TRANSITIONS
+        .iter()
+        .find(|t| matches!(t.strategy, Strategy::Invitation { .. }))?;
+    Some((invitation, &BID))
+}
+
+// GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84.
+fn contract_bid(parent: &str, tag: &str) -> bool {
+    match parent {
+        "GAEB" | "PrjInfo" | "BoQ" => Strategy::Bid.retains(parent, tag),
+        "Award" => tag == "CTR" || Strategy::Bid.retains(parent, tag),
+        "AwardInfo" => tag == "CashDiscount" || Strategy::Bid.retains(parent, tag),
+        "BoQInfo" | "BoQCtgy" => tag == "Totals" || Strategy::Bid.retains(parent, tag),
+        "BoQBody" | "Itemlist" => {
+            matches!(tag, "Remark" | "PerfDescr") || Strategy::Bid.retains(parent, tag)
+        }
+        "Remark" | "PerfDescr" => matches!(tag, "Description" | "PerfNo"),
+        "Item" | "SubDescr" => {
+            matches!(
+                tag,
+                "SubDNo"
+                    | "NotOffered"
+                    | "Qty"
+                    | "UP"
+                    | "DiscountPcnt"
+                    | "IT"
+                    | "VAT"
+                    | "TimeQu"
+                    | "Description"
+                    | "SubDescr"
+                    | "Product"
+            ) || tag.starts_with("UPComp")
+        }
+        "MarkupItem" => matches!(
+            tag,
+            "ITMarkup" | "Markup" | "DiscountPcnt" | "IT" | "Description"
+        ),
+        "Description" => tag == "CompleteText",
+        "CompleteText" => tag == "DetailTxt",
+        "DetailTxt" => tag == "TextComplement",
+        "TextComplement" => matches!(tag, "ComplBody" | "ComplBodyDec" | "ComplBodyInt"),
+        _ => true,
     }
 }
 

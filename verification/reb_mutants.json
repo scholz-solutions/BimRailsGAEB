@@ -1,0 +1,64 @@
+{
+  "base": "6158316",
+  "reb_source": "a4bb8af",
+  "path": "crates/bimrails-gaeb/src/measurement/expression.rs",
+  "sha256": "8ede0661cd68605fc488a40baa3c7bc8b2a45f0254b78c18316a0cd985771c66",
+  "command": "uv run --no-sync python verification/reb_mutants.py . ../gaeb-data ../reb-run",
+  "selection": "32 single expression replacements, one active per process",
+  "before": {
+    "rust": {
+      "detected": 26,
+      "survived": [
+        1,
+        13,
+        14,
+        21,
+        23,
+        26
+      ],
+      "unreached": []
+    },
+    "python": {
+      "detected": 26,
+      "survived": [
+        1,
+        13,
+        14,
+        21,
+        23,
+        26
+      ],
+      "unreached": []
+    },
+    "cases": 113,
+    "compiled": 32,
+    "unviable": 0,
+    "build_seconds": 32.555,
+    "test_seconds": 153.22
+  },
+  "after": {
+    "cases": 125,
+    "compiled": 32,
+    "unviable": 0,
+    "build_seconds": 55.585,
+    "test_seconds": 120.647,
+    "rust": {
+      "detected": 32,
+      "survived": [],
+      "unreached": []
+    },
+    "python": {
+      "detected": 32,
+      "survived": [],
+      "unreached": []
+    }
+  },
+  "added_in_bvbs_57_and_76": {
+    "1": "((10**819)**5+1)**0/4=",
+    "13": "16**0,75=",
+    "14": "(1+2/10**99+4/10**112)**0,25*10**96=",
+    "21": "2**0,5*10**96=",
+    "23": "2**1024/2**1023/8=",
+    "26": "(-125)**(1/3)="
+  }
+}
