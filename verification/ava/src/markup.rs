@@ -1,6 +1,27 @@
 use super::{Bid, Bidder, Decimal, Document, Entry, Path, Result, groups};
-use gaebboss_core::decimal::item_total;
+use gaebboss_core::{decimal::item_total, model::MarkupType};
 use std::{collections::HashMap, fmt::Write, fs};
+
+// GAEB 3.1 §2.8.2.11 and GAEB 2008-001 / BVBS AVA X86, 1.30.20.40/50/70.
+// Unlike MarkupItem 2, the text and amount for .70 stop at the previous surcharge.
+fn grouped(offer: &Document, kind: MarkupType, line: &str) -> Result<Decimal> {
+    let parts: &[&str] = match (kind, line) {
+        (MarkupType::AllInCat, "40" | "50") => &["10", "20", "30"],
+        (MarkupType::IdentAsMark, "40" | "50") => &["10", "30"],
+        (_, "70") => &["60"],
+        _ => return Err(format!("unexpected group {kind:?} {line:?}").into()),
+    };
+    let mut basis = Decimal::new(0, 2);
+    for part in parts {
+        let amount = offer
+            .items()
+            .find(|i| i.item.rno_part.map(|r| offer.str(r)) == Some(*part))
+            .and_then(|i| i.total())
+            .ok_or("missing IT")?;
+        basis = basis.checked_add(amount).ok_or("sum")?;
+    }
+    Ok(basis)
+}
 
 fn calculate(tender: &Document, offer: &Document) -> Result<Document> {
     let mut draft = Bid::from_tender(
@@ -24,7 +45,14 @@ fn calculate(tender: &Document, offer: &Document) -> Result<Document> {
     }
     for (item, quote) in tender.markup_items().zip(offer.markup_items()) {
         assert_eq!(item.oz, quote.oz);
-        let mut base = Decimal::new(0, 2);
+        let kind = item.item.markup_type.ok_or("missing MarkupType")?;
+        let mut base = match kind {
+            MarkupType::ListInSubQty => Decimal::new(0, 2),
+            _ => {
+                let part = item.item.rno_part.ok_or("missing group number")?;
+                grouped(offer, kind, tender.str(part))?
+            }
+        };
         // MarkupItem 3 (GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3).
         for part in &item.item.markup_sub_qty {
             let reference = part

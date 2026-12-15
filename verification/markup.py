@@ -1,4 +1,4 @@
-"""GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4, MarkupItem 3–4."""
+"""GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4, MarkupItem 1–4."""
 
 import subprocess
 from copy import deepcopy
@@ -28,12 +28,13 @@ def keep(node, names):
     node[:] = [c for c in node if name(c) in names.split()]
 
 
-def select_items(doc):
+def select_items(doc, grouped):
+    prefix = "1.30.20." if grouped else "1.30.30."
     for items in doc.findall(".//{*}Itemlist"):
         keep(items, "Item MarkupItem")
         for i in list(items):
             path = ".".join([*bids.category(i), i.get("RNoPart")])
-            if path != "1.10.30.20" and not path.startswith("1.30.30."):
+            if not path.startswith(prefix) and (grouped or path != "1.10.30.20"):
                 items.remove(i)
             elif name(i) == "Item":
                 keep(i, "Qty QU UP IT Description")
@@ -70,22 +71,17 @@ def template(header, sample, phase):
         keep(group, "LblTx BoQBody Totals")
     for total in doc.findall(".//{*}Totals"):
         keep(total, "Total")
-    select_items(doc)
     return xml(
         ET.tostring(doc).replace(ns.encode(), ET.QName(target).namespace.encode(), 1)
     )
 
 
-def variant(doc, case, phase):
-    tree = deepcopy(doc)
+def listed(tree, case, phase):
     first, second = tree.findall(".//{*}MarkupItem")
     remote, local, _ = tree.findall(".//{*}Item")
     if case != "cross":
         remote.getparent().remove(remote)
         second.getparent().remove(second)
-    for group in reversed(tree.findall(".//{*}BoQCtgy")):
-        if group.find(".//{*}Item") is None:
-            group.getparent().remove(group)
     if phase != "84" and case in {"partial", "multiple"}:
         ref = first.find("{*}MarkupSubQty")
         if case == "multiple":
@@ -95,6 +91,25 @@ def variant(doc, case, phase):
             ref = extra
         sub = ET.SubElement(ref, f"{{{ET.QName(ref).namespace}}}SubQty")
         sub.text = "5.000" if case == "partial" else "4.005"
+
+
+def variant(doc, case, phase):
+    tree = deepcopy(doc)
+    grouped = case in {"all", "marked"}
+    select_items(tree, grouped)
+    if not grouped:
+        listed(tree, case, phase)
+    elif case == "marked" and phase != "84":
+        for node in tree.findall(".//{*}MarkupType"):
+            node.text = "IdentAsMark"
+        for item in tree.findall(".//{*}Item"):
+            if item.get("RNoPart") != "20":
+                marked = ET.Element(f"{{{ET.QName(item).namespace}}}MarkupIt")
+                marked.text = "Yes"
+                item.insert(0, marked)
+    for group in reversed(tree.findall(".//{*}BoQCtgy")):
+        if group.find(".//{*}Item") is None:
+            group.getparent().remove(group)
     return ET.tostring(tree, encoding="utf-8")
 
 
@@ -121,7 +136,7 @@ def generate(out, rows):
             template(t[1], s, dp)
             for t, s, dp in zip(targets, originals, PHASES, strict=True)
         ]
-        for case in ("listed", "partial", "multiple", "cross"):
+        for case in ("listed", "partial", "multiple", "cross", "all", "marked"):
             key = f"{a}-{case}"
             for dp, doc in zip(PHASES, templates, strict=True):
                 (out / f"{key}.X{dp}").write_bytes(variant(doc, case, dp))
@@ -139,13 +154,16 @@ def assign(base, phase):
     sums, lines = terms(base)
     scopes = [doc.find(".//{*}BoQInfo"), *doc.findall(".//{*}BoQCtgy")]
     for node, value in zip(scopes, sums, strict=True):
-        node.find("{*}Totals/{*}Total").text = value
+        total = node.find("{*}Totals/{*}Total")
+        if base.name.endswith("-all") and node is scopes[-1]:
+            assert total.text == value == "1790.00"
+        total.text = value
     for item, (_, tag, rate, basis, amount) in zip(
         doc.findall(".//{*}Itemlist/*"), lines, strict=True
     ):
         assert Decimal(item.findtext("{*}" + tag)) == Decimal(rate)
         if tag == "Markup":
-            if base.name.endswith(("listed", "cross")):
+            if base.name.endswith(("listed", "cross", "-all")):
                 assert (item.findtext("{*}ITMarkup"), item.findtext("{*}IT")) == (
                     basis,
                     amount,
@@ -176,7 +194,8 @@ def wrong_amounts(base):
     # GAEB 3.1 §2.1.2, 3.2 §4.6.16, 3.3/3.4 §4.6.17. Mutate the
     # gaebboss-core amounts only after they have been assigned to the X84.
     tree = xml(base.with_suffix(".X84").read_bytes())
-    markup = tree.find(".//{*}Itemlist/{*}MarkupItem")
+    markups = tree.findall(".//{*}Itemlist/{*}MarkupItem")
+    markup = markups[-1] if base.name.endswith(("-all", "-marked")) else markups[0]
     fields = [
         ("amount", tree.find(".//{*}Itemlist/{*}Item/{*}IT")),
         ("basis", markup.find("{*}ITMarkup")),
@@ -220,23 +239,46 @@ def tax_cases(base):
         yield path, locations(raw, tree)[markup] if rate == "7" else "-"
 
 
+def group_taxes(base):
+    # BVBS AVA 1.30.20.70 has a separate VAT basis. Position .20 is
+    # excluded from the marked variant, including its VAT rate.
+    for rate in ("19", "7"):
+        tree = xml(base.with_suffix(".X86").read_bytes())
+        rates = ("19", "7" if base.name.endswith("-marked") else "19", rate, "7")
+        for item, value in zip(tree.findall(".//{*}Item"), rates, strict=True):
+            tax = ET.Element(f"{{{ET.QName(item).namespace}}}VAT")
+            tax.text = value
+            item.find("{*}IT").addnext(tax)
+        raw = ET.tostring(tree, encoding="utf-8")
+        path = base.with_suffix(f".vat-{rate}.X86")
+        path.write_bytes(raw)
+        first, second, _ = tree.findall(".//{*}MarkupItem")
+        points = locations(raw, tree)
+        yield path, f"{points[first]},{points[second]}" if rate == "7" else "-"
+
+
 def taxes(out, cases):
     with (out / "tax.tsv").open("w", encoding="utf-8") as stream:
         for key, version, _, _, schema in cases:
             if key.endswith("-multiple"):
-                for path, point in tax_cases(out / key):
-                    print(schema, path, point, sep="\t", file=stream)
-                    yield schema, path, version, "86", "Award", "markup"
+                variants = tax_cases(out / key)
+            elif key.endswith(("-all", "-marked")):
+                variants = group_taxes(out / key)
+            else:
+                continue
+            for path, point in variants:
+                print(schema, path, point, sep="\t", file=stream)
+                yield schema, path, version, "86", "Award", "markup"
 
 
 def check_taxes(out, schema):
     lines = (out / "tax.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 30
+    assert len(lines) == 50
     for line in lines:
         xsd, path, point = line.split("\t")
         doc = gaeb.Document(Path(path).read_bytes())
         assert not doc.diagnostics and not schema(Path(xsd)).validate(doc)
-        expected = [] if point == "-" else [f"markup.vat@{point}"]
+        expected = [f"markup.vat@{p}" for p in point.split(",") if p != "-"]
         assert [
             f"{d.code}@{d.line}:{d.column}" for d in doc.check_rules()
         ] == expected, path
@@ -246,7 +288,7 @@ def run(root, rows, verdicts):
     out = root / "markup"
     out.mkdir(exist_ok=True)
     cases = list(generate(out, rows))
-    assert len(cases) == 20
+    assert len(cases) == 30
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
@@ -277,7 +319,7 @@ def run(root, rows, verdicts):
         for probe in sorted(probes):
             print(*probe, sep="\t", file=stream)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 130, [a for a in answers if a != "valid"][:3]
+    assert answers == ["valid"] * 200, [a for a in answers if a != "valid"][:3]
 
 
 def numbers(doc):
@@ -293,7 +335,7 @@ def check(root):
     out = root / "markup"
     check_taxes(out, schema)
     cases = (out / "cases.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(cases) == 20
+    assert len(cases) == 30
     for row in cases:
         key, version, x, y, z = row.split("\t")
         base = out / key
@@ -319,6 +361,4 @@ def check(root):
             bids.check_table(rows, base.with_suffix(".tsv"), column)
         (bill,) = order.bill_totals()
         assert bill.net == Decimal(terms(base)[0][0])
-    print(
-        len(cases), "listed surcharge cases checked with System.Xml and gaebboss-core"
-    )
+    print(len(cases), "surcharge cases checked with System.Xml and gaebboss-core")

@@ -522,8 +522,9 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
     }
 }
 
-// GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4 and BVBS Bauausführung
-// 3.3, criterion 1.14. Consecutive surcharges share the same base.
+// GAEB 3.1 §2.8.2.11 and BVBS AVA X86, 1.30.20.40/50/70. MarkupItem 2
+// says "beginning of section", but the published .70 text and amounts
+// start a new basis after .50 (100, not 1500). Same interpretation for 3.4.
 struct Basis {
     all: Option<BigDecimal>,
     marked: Option<BigDecimal>,

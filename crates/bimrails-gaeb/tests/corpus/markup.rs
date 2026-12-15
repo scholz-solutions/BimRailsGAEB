@@ -71,7 +71,7 @@ fn wrong_amounts(path: &Path, request: &Document, schema: &Schema) -> Result<(),
 
 fn taxes(out: &Path, schemas: &HashMap<&str, Schema>) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(out.join("tax.tsv"))?;
-    assert_eq!(cases.lines().count(), 30);
+    assert_eq!(cases.lines().count(), 50);
     for line in cases.lines() {
         let row: Vec<_> = line.split('\t').collect();
         let &[xsd, path, point] = row.as_slice() else {
@@ -80,7 +80,10 @@ fn taxes(out: &Path, schemas: &HashMap<&str, Schema>) -> Result<(), Box<dyn Erro
         let doc = Document::read(&fs::read(path)?);
         assert_eq!(doc.diagnostics(), []);
         assert_eq!(schemas[xsd].validate(&doc), [], "{path}");
-        let expected = (point != "-").then(|| format!("markup.vat@{point}"));
+        let expected = point
+            .split(',')
+            .filter(|p| *p != "-")
+            .map(|p| format!("markup.vat@{p}"));
         let issues = doc.check_rules()?;
         let actual = issues
             .iter()
@@ -93,7 +96,7 @@ fn taxes(out: &Path, schemas: &HashMap<&str, Schema>) -> Result<(), Box<dyn Erro
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("markup");
     let cases = fs::read_to_string(out.join("cases.tsv"))?;
-    assert_eq!(cases.lines().count(), 20);
+    assert_eq!(cases.lines().count(), 30);
     let mut schemas = HashMap::new();
     for line in cases.lines() {
         let fields: Vec<_> = line.split('\t').collect();
