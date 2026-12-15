@@ -1,4 +1,4 @@
-name: Wheel verification
+name: Final verification
 
 on:
   workflow_dispatch:
@@ -10,22 +10,20 @@ concurrency:
   group: wheels-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHONUTF8: '1'
+  RUSTDOCFLAGS: '-Dwarnings'
+  CPYTHON: '3.11 3.12 3.13 3.14 3.15'
+
 jobs:
-  verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, macos-26, windows-2025]
-    runs-on: ${{ matrix.os }}
+  linux:
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    env:
-      PYTHONUTF8: '1'
-      RUSTDOCFLAGS: '-Dwarnings'
-      CPYTHON: '3.11 3.12 3.13 3.14 3.15'
-    steps:
+    steps: &verify
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -68,7 +66,7 @@ jobs:
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: bimrails-gaeb-${{ matrix.os }}
+          name: bimrails-gaeb-${{ runner.os }}
           path: dist/*.whl
           if-no-files-found: error
       - name: Measure scaling and Python overhead
@@ -85,7 +83,17 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ !cancelled() }}
         with:
-          name: verification-${{ matrix.os }}
+          name: verification-${{ runner.os }}
           path: |
             target/gaeb-data/coverage.tsv
             target/gaeb-data/timing-*.tsv
+
+  platforms:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps: *verify
