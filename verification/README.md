@@ -32,6 +32,13 @@ uv run --no-sync python verification/check.py ../gaeb-data --only invoices
 
 ## Mutations
 
+[Focused results on 812c0f7](mutations-812c0f7.txt) use both APIs.
+
+```sh
+uv run --no-sync python verification/operation_mutants.py . ../gaeb-data ../operations-run
+uv run --no-sync python verification/reb_mutants.py . ../gaeb-data ../reb-run
+```
+
 ```sh
 export GAEB_CASES="$(realpath ../gaeb-data/cases.tsv)"
 cargo mutants -p bimrails-gaeb --profile release --jobs 3 \

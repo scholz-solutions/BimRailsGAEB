@@ -1,0 +1,132 @@
+"""One isolated expression mutation per process and affected public operation."""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+from corpus import verify_corpus
+from mutation_runner import SELECTOR, build, exercise
+
+MUTATIONS = [
+    ("invoices", "invoice", "original.cancelled", "false"),
+    ("invoices", "invoice", "original.supplement() != line.supplement()", "false"),
+    ("invoices", "rules/invoice", "declared.value() != &expected", "false"),
+    ("invoices", "pricing", "&before_discount * factor", "raw * factor"),
+    ("billing", "invoice", "facts.status.cancelled", "false"),
+    (
+        "billing",
+        "invoice",
+        'status.change_status.as_deref() != Some("Approved")',
+        "false",
+    ),
+    ("billing", "invoice", "!q.fits(11, 3)", "false"),
+    ("billing", "invoice", "supplied != quantities.len()", "false"),
+    ("calculations", "rules/costs", "expected != actual", "false"),
+    ("calculations", "rules/costs", "!labels.remove(&label)", "false"),
+    ("alternatives", "award/alternative", "!permission && !self.permitted", "false"),
+    (
+        "alternatives",
+        "award/alternative",
+        "expected.is_some_and(|v| v != name)",
+        "false",
+    ),
+    (
+        "alternative_awards",
+        "translator/transition/resolution",
+        'Some("Yes")',
+        'Some("No")',
+    ),
+    ("time_contract", "award/framework", "prev > index", "false"),
+    ("time_contract", "award/call_off", "line.kind != row.kind", "false"),
+    ("time_contract", "award/call_off", "self.lines.is_empty()", "false"),
+    (
+        "reb_editions",
+        "measurement",
+        " amount.with_scale_round(3, RoundingMode::HalfUp)",
+        "amount.clone()",
+    ),
+    ("reb_editions", "measurement", "!graph.addresses.contains_key(*key)", "false"),
+    ("handles", "translator/edits/editor", "Arc::weak_count(&link.token) > 0", "false"),
+    ("tree_edits", "translator/edits", 'd.code.starts_with("oz.")', "false"),
+]
+
+
+def instrument(core):
+    src = core / "src"
+    for index, (_, module, original, mutant) in enumerate(MUTATIONS, 1):
+        path = src / (module + ".rs")
+        code = path.read_text(encoding="utf-8")
+        assert code.count(original) == 1, (index, original)
+        replacement = f"mutant!({index}, {original}, {mutant})"
+        path.write_text(code.replace(original, replacement), encoding="utf-8")
+    lib = src / "lib.rs"
+    source = lib.read_text(encoding="utf-8")
+    selector = SELECTOR.replace("if enabled(", "if crate::enabled(")
+    lib.write_text(
+        source.replace("mod award;", selector + "\nmod award;"), encoding="utf-8"
+    )
+
+
+PYTHON = """
+import sys
+from pathlib import Path
+import bimrails_gaeb._core as native
+from check import OPERATIONS
+assert Path(native.__file__).resolve().is_relative_to(Path(sys.argv[1]))
+for operation in sys.argv[3:]:
+    OPERATIONS[operation].check(Path(sys.argv[2]))
+"""
+
+
+def main():
+    if len(sys.argv) != 4 or not __debug__:
+        raise SystemExit(
+            "usage: operation_mutants.py REPOSITORY VALIDATED_CORPUS OUTPUT"
+        )
+    repo, root, work = (Path(v).resolve() for v in sys.argv[1:])
+    verify_corpus(root)
+    work.mkdir(parents=True, exist_ok=True)
+    os.environ.update(
+        CARGO_BUILD_JOBS="1", CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0"
+    )
+    binary, package = build(repo, work, instrument)
+    os.environ.update(
+        GAEB_CASES=str(root / "cases.tsv"),
+        PYTHONDONTWRITEBYTECODE="1",
+        PYTHONPATH=os.pathsep.join(map(str, [package, repo / "verification"])),
+    )
+    rust = [str(binary), "--ignored", "--nocapture", "--test-threads=1", "--exact"]
+    python = [sys.executable, "-c", PYTHON, str(package), str(root)]
+    results = []
+    for index, (operation, module, old, new) in enumerate(
+        [("baseline", "", "", ""), *MUTATIONS]
+    ):
+        names = [operation] if index else sorted({item[0] for item in MUTATIONS})
+        record = {
+            "id": index,
+            "module": module,
+            "operation": operation,
+            "old": old,
+            "new": new,
+        }
+        for api, cmd in (("rust", rust), ("python", python)):
+            record[api] = exercise(work, cmd + names, api, index)
+        print(
+            index,
+            operation,
+            record["rust"]["status"],
+            record["python"]["status"],
+            flush=True,
+        )
+        results.append(record)
+        (work / "results.json").write_text(
+            json.dumps(results, indent=2) + "\n", encoding="utf-8"
+        )
+    for api in ("rust", "python"):
+        remaining = [r["id"] for r in results[1:] if r[api]["status"] == "survived"]
+        print(api, len(MUTATIONS) - len(remaining), "detected, survivors", remaining)
+
+
+if __name__ == "__main__":
+    main()

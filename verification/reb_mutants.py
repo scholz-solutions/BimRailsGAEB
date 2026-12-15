@@ -2,11 +2,12 @@
 
 import json
 import os
-import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
+
+from corpus import verify_corpus
+from mutation_runner import SELECTOR, build, exercise
 
 MUTATIONS = (
     ("checked", "n.digits() <= 4096", "n.digits() < 4096"),
@@ -71,24 +72,6 @@ MUTATIONS = (
     ("combine", "power(&left, right)?", "left * right"),
 )
 
-SELECTOR = """
-macro_rules! mutant {
-    ($id:literal, $original:expr, $replacement:expr) => {
-        if enabled($id) { $replacement } else { $original }
-    }
-}
-
-fn enabled(id: u8) -> bool {
-    static ID: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
-    static SEEN: std::sync::Once = std::sync::Once::new();
-    let selected = ID.get_or_init(|| std::env::var("REB_MUTANT").ok()
-        .and_then(|s| s.parse().ok()).unwrap_or_default());
-    if id != *selected { return false; }
-    SEEN.call_once(|| eprintln!("REB-MUTANT-{id}: active"));
-    true
-}
-"""
-
 HARNESS = """//! Public REB checks against the independent, unchanged corpus.
 #[path = "corpus/measurements.rs"]
 mod measurements;
@@ -100,7 +83,9 @@ fn public_api() -> Result<(), Box<dyn std::error::Error>> {
 """
 
 
-def instrument(path):
+def instrument(core):
+    (core / "tests/reb_mutants.rs").write_text(HARNESS, encoding="utf-8")
+    path = core / "src/measurement/expression.rs"
     source = path.read_text(encoding="utf-8")
     edits = []
     for index, (function, old, new) in enumerate(MUTATIONS, 1):
@@ -117,56 +102,6 @@ def instrument(path):
     path.write_text(SELECTOR + source, encoding="utf-8")
 
 
-def cargo(project, args, target):
-    proc = subprocess.run(
-        ["cargo", *args, "--locked", "--message-format=json-render-diagnostics"],
-        cwd=project,
-        check=True,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    for line in proc.stdout.splitlines():
-        obj = json.loads(line)
-        if (
-            obj.get("target", {}).get("name") == target
-            and obj["reason"] == "compiler-artifact"
-        ):
-            return Path(obj["executable"] or obj["filenames"][0])
-    raise RuntimeError(target)
-
-
-def build(repo, work):
-    project = work / "project"
-    project.mkdir()
-    for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
-        shutil.copyfile(repo / name, project / name)
-    for name in ("crates", "bindings"):
-        shutil.copytree(
-            repo / name,
-            project / name,
-            ignore=shutil.ignore_patterns(
-                "target", "*.so", "*.pyd", "__pycache__", ".venv"
-            ),
-        )
-    core = project / "crates/bimrails-gaeb"
-    instrument(core / "src/measurement/expression.rs")
-    (core / "tests/reb_mutants.rs").write_text(HARNESS, encoding="utf-8")
-    extension = cargo(project, ["build", "--workspace"], "_core")
-    binary = cargo(
-        project,
-        ["test", "-p", "bimrails-gaeb", "--test", "reb_mutants", "--no-run"],
-        "reb_mutants",
-    )
-    package = project / "bindings/python/python"
-    shutil.copyfile(
-        extension,
-        package
-        / "bimrails_gaeb"
-        / ("_core.pyd" if os.name == "nt" else "_core.abi3.so"),
-    )
-    return binary, package
-
-
 PYTHON = """
 import os
 from pathlib import Path
@@ -175,29 +110,6 @@ import measurements
 assert Path(native.__file__).resolve().is_relative_to(Path(os.environ["REB_PACKAGE"]))
 measurements.check(Path(os.environ["REB_CORPUS"]))
 """
-
-
-def exercise(work, command, name, index):
-    start = time.monotonic()
-    proc = subprocess.run(
-        command,
-        cwd=work,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        env=dict(os.environ, REB_MUTANT=str(index)),
-        timeout=240,
-        check=False,
-    )
-    elapsed = round(time.monotonic() - start, 3)
-    (work / f"{index:02}-{name}.log").write_bytes(proc.stdout)
-    reached = f"REB-MUTANT-{index}: active".encode() in proc.stdout
-    if proc.returncode:
-        if not index or not reached or proc.returncode < 0:
-            raise RuntimeError(f"unattributed failure in {index:02}-{name}.log")
-        status = "detected"
-    else:
-        status = "survived" if index else "baseline"
-    return {"status": status, "reached": reached, "seconds": elapsed}
 
 
 def verify(repo, corpus, work, binary, package):
@@ -224,9 +136,10 @@ def verify(repo, corpus, work, binary, package):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 4 or not __debug__:
         raise SystemExit("usage: reb_mutants.py REPOSITORY VALIDATED_CORPUS OUTPUT")
     repo, corpus, work = (Path(value).resolve() for value in sys.argv[1:])
+    verify_corpus(corpus)
     matrix = corpus / "measurements/probe.tsv"
     count = len(matrix.read_text(encoding="utf-8").splitlines())
     work.mkdir(parents=True, exist_ok=True)
@@ -234,7 +147,7 @@ def main():
         CARGO_BUILD_JOBS="1", CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0"
     )
     start = time.monotonic()
-    binary, package = build(repo, work)
+    binary, package = build(repo, work, instrument, "reb_mutants")
     built = time.monotonic()
     records = verify(repo, corpus, work, binary, package)
     report = {

@@ -317,8 +317,21 @@ def mutate(raw, path, operation, value):
     return data, locations(data, tree)[node]
 
 
+def position_control(raw, faults):
+    tree = xml(raw)
+    first, second, *_ = tree.findall(".//{*}Item")
+    if faults == CONTRACT:
+        second.addnext(first)
+    else:
+        # In example 01, 50.0010 is an hourly service, not an ordinary Item.
+        first.find("{*}Description/{*}WICNo").text = "50.0010"
+    data = ET.tostring(tree, encoding="utf-8")
+    return "position", data, "time.position", locations(data, tree)[first], True
+
+
 def controls(raw, faults):
     yield "example", raw, "-", "-", True
+    yield position_control(raw, faults)
     if faults == CONTRACT:
         same, _ = mutate(raw, "Item/{*}UP", "text", "07.80")
         yield "same-price", same, "-", "-", True
