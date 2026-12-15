@@ -15,6 +15,10 @@ libxml = ["dep:libxml"]
 # Read large documents on several threads. Pure Rust, no extra dependencies.
 parallel = []
 
+[[example]]
+name = "scaling"
+required-features = ["libxml"]
+
 [dependencies]
 bigdecimal = "0.4"
 libxml = { version = "0.3.28", optional = true }

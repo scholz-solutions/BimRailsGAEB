@@ -18,6 +18,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=120.0,
         help="seconds to wait for each answer of the reference validator",
     )
+    parser.addoption(
+        "--scaling",
+        action="store_true",
+        help="time operations on official bills and 100-fold copies (K14)",
+    )
+    parser.addoption("--scaling-samples", type=int, default=7)
 
 
 def pytest_configure(config: pytest.Config) -> None:

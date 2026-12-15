@@ -1,0 +1,296 @@
+"""K14. Time the public operations on official bills and on 100-fold copies.
+
+Each official X83 and X86 bill, the largest per version, is copied item by
+item until it has 100 times as many positions. The reference validator must
+accept the copy and the library must find the same rule codes as in the
+original. Rust times come from `crates/bimrails-gaeb/examples/scaling.rs`,
+Python times from the installed bindings with the same procedure.
+Run with `--scaling`; the report goes to `<gaeb-data>/scaling.tsv`.
+"""
+
+import gc
+import itertools
+import json
+import re
+import subprocess
+from collections.abc import Callable, Iterator
+from copy import deepcopy
+from decimal import Decimal
+from pathlib import Path
+from statistics import median
+from tempfile import TemporaryDirectory
+from time import perf_counter_ns
+from typing import NamedTuple
+
+import bimrails_gaeb as gaeb
+import pytest
+from check import Reference, reference, schema
+from foreign import Original, foreign
+from lxml import etree as ET
+
+FACTOR = 100
+# The 100-fold copy of a bill up to 1 MiB stays well within 6 GB of memory.
+# The 2.8 MB bill of 2560 positions would need more (see DECISIONS.md).
+MAX_BYTES = 1 << 20
+OPERATIONS = ("read", "schema", "rules", "differences", "write")
+# Larger than the last-level cache of current CPUs; as in the Rust example.
+EVICT_BYTES = 256 << 20
+CACHE_LINE = 64
+
+
+class Timing(NamedTuple):
+    bill: str
+    items: int
+    size: int
+    operation: str
+    rust_ns: float
+    python_ns: float
+
+
+def bills(files: Path) -> list[Original]:
+    largest: dict[tuple[str, str], Original] = {}
+    for row in foreign(files):
+        if row.family != "Award" or row.phase not in {"83", "86"}:
+            continue
+        if row.path.stat().st_size > MAX_BYTES:
+            continue
+        key = row.version, row.phase
+        best = largest.get(key)
+        if best is None or row.path.stat().st_size > best.path.stat().st_size:
+            largest[key] = row
+    return [largest[k] for k in sorted(largest)]
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    if "bill" in metafunc.fixturenames:
+        files = metafunc.config.getoption("gaeb_data").resolve() / "files"
+        rows = bills(files)
+        ids = [f"{r.path.parent.name}-X{r.phase}-{r.path.name}" for r in rows]
+        metafunc.parametrize("bill", rows, ids=ids, scope="module")
+
+
+def duplicate(entry: ET._Element, copy: int) -> ET._Element:
+    """Copy an entry with fresh IDs as an ordinary position.
+
+    Alternative group numbers go up to 999 (tgALNGroupNo), too few for 100
+    copies of every group, so copies leave the groups out.
+    """
+    node = deepcopy(entry)
+    ids = {e.get("ID") for e in node.iter() if e.get("ID")}
+    for e in node.iter():
+        if ident := e.get("ID"):
+            e.set("ID", f"{ident}S{copy}")
+        if (target := e.get("IDRef")) in ids:
+            e.set("IDRef", f"{target}S{copy}")
+    for e in list(node.iter("{*}ALNGroupNo", "{*}ALNSerNo")):
+        if e.getparent() is node:
+            node.remove(e)
+    return node
+
+
+def renumber(items: ET._Element, factor: int) -> None:
+    """Repeat the numbered entries of one item list `factor` times.
+
+    Entries sharing an OZ (base item and index variants) keep sharing one
+    number.
+    """
+    entries = [e for e in items if e.get("RNoPart") is not None]
+    if not entries:
+        return
+    width = len(entries[0].get("RNoPart", ""))
+    padded = entries[0].get("RNoPart", "").startswith("0")
+    numbers = list(dict.fromkeys(e.get("RNoPart") for e in entries))
+    ranks = [numbers.index(e.get("RNoPart")) for e in entries]
+    position = items.index(entries[-1])
+    for copy in range(factor):
+        for entry, rank in zip(entries, ranks, strict=True):
+            node = entry
+            if copy:
+                node = duplicate(entry, copy)
+                position += 1
+                items.insert(position, node)
+            number = str(copy * len(numbers) + rank + 1)
+            node.set("RNoPart", number.zfill(width) if padded else number)
+
+
+def scaled(tree: ET._ElementTree, factor: int) -> ET._ElementTree:
+    tree = deepcopy(tree)
+    for items in tree.iter("{*}Itemlist"):
+        renumber(items, factor)
+    return tree
+
+
+def changed(raw: bytes) -> bytes:
+    """Change the first and the last quantity, so no single text edit explains it."""
+    spans = [m.span(1) for m in re.finditer(rb"<Qty>([^<]+)</Qty>", raw)]
+    for start, end in (spans[-1], spans[0]):
+        quantity = Decimal(raw[start:end].decode()) + 1
+        raw = raw[:start] + str(quantity).encode() + raw[end:]
+    return raw
+
+
+def positions(doc: gaeb.Document) -> int:
+    model = doc.model()
+    assert isinstance(model, gaeb.Award)
+    return len(model.lines)
+
+
+def measure(samples: int, operation: Callable[[], object]) -> float:
+    """Median of single calls, each started with cold CPU caches.
+
+    Must match `measure` in the Rust example. Repeating a call on the small
+    bill would time data that an earlier call left in the cache.
+    """
+    scratch = bytearray(EVICT_BYTES)
+    operation()
+    times = []
+    for mark in itertools.islice(itertools.cycle(range(1, 256)), samples):
+        scratch[::CACHE_LINE] = bytes([mark]) * (EVICT_BYTES // CACHE_LINE)
+        start = perf_counter_ns()
+        operation()
+        times.append(perf_counter_ns() - start)
+    return median(times)
+
+
+def python(
+    xsd: Path, raw: bytes, other: gaeb.Document, out: Path, samples: int
+) -> dict[str, float]:
+    doc = gaeb.Document(raw)
+    validator = schema(xsd)
+    operations: dict[str, Callable[[], object]] = {
+        "read": lambda: gaeb.Document(raw),
+        "schema": lambda: validator.validate(doc),
+        "rules": doc.check_rules,
+        "differences": lambda: doc.differences(other),
+        "write": lambda: out.write_bytes(doc.to_bytes()),
+    }
+    gc.collect()
+    return {name: measure(samples, op) for name, op in operations.items()}
+
+
+@pytest.fixture(scope="session")
+def native() -> Path:
+    """Build the Rust example once and return its executable."""
+    lines = subprocess.run(
+        [
+            *("cargo", "build", "--release", "--locked", "--quiet"),
+            *("--package", "bimrails-gaeb", "--features", "libxml"),
+            *("--example", "scaling", "--message-format", "json"),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    for message in map(json.loads, lines):
+        if message.get("target", {}).get("name") == "scaling" and message.get(
+            "executable"
+        ):
+            return Path(message["executable"])
+    raise RuntimeError("cargo did not report the scaling example")
+
+
+def rust(
+    program: Path, xsd: Path, files: tuple[Path, Path, Path], samples: int
+) -> dict[str, float]:
+    command = [str(program), str(xsd), *map(str, files), str(samples)]
+    lines = subprocess.run(command, check=True, capture_output=True, text=True)
+    return {
+        name: float(ns)
+        for name, ns in (line.split("\t") for line in lines.stdout.splitlines())
+    }
+
+
+@pytest.fixture(scope="session")
+def root(pytestconfig: pytest.Config) -> Path:
+    if not pytestconfig.getoption("scaling"):
+        pytest.skip("K14 timing runs with --scaling")
+    path: Path = pytestconfig.getoption("gaeb_data")
+    return path.resolve()
+
+
+@pytest.fixture(scope="session")
+def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
+    timeout: float = pytestconfig.getoption("oracle_timeout")
+    with reference(root, timeout) as validator:
+        yield validator
+
+
+@pytest.fixture(scope="session")
+def timings(root: Path, pytestconfig: pytest.Config) -> Iterator[list[Timing]]:
+    rows: list[Timing] = []
+    yield rows
+    path = root / "scaling.tsv"
+    header = (
+        "bill\titems\tsize\toperation\trust_ms\tpython_ms\tpython_over_rust\t"
+        "rust_ratio\tpython_ratio"
+    )
+    lines = [header]
+    base = {(r.bill, r.operation): r for r in rows if r.size == 1}
+    for r in rows:
+        one = base[r.bill, r.operation]
+        lines.append(
+            f"{r.bill}\t{r.items}\t{r.size}\t{r.operation}\t{r.rust_ns / 1e6:.3f}\t"
+            f"{r.python_ns / 1e6:.3f}\t{r.python_ns / r.rust_ns:.2f}\t"
+            f"{r.rust_ns / one.rust_ns:.1f}\t{r.python_ns / one.python_ns:.1f}"
+        )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    terminal = pytestconfig.pluginmanager.get_plugin("terminalreporter")
+    if terminal is not None:
+        terminal.write_line(f"\nK14 timings ({path}):")
+        for line in lines:
+            terminal.write_line(line.expandtabs(12))
+
+
+def test_scaling(
+    oracle: Reference,
+    root: Path,
+    native: Path,
+    timings: list[Timing],
+    bill: Original,
+    pytestconfig: pytest.Config,
+) -> None:
+    samples: int = pytestconfig.getoption("scaling_samples")
+    original = bill.path.read_bytes()
+    findings = {d.code for d in gaeb.Document(original).check_rules()}
+    big = scaled(bill.tree, FACTOR)
+    copy = ET.tostring(big, xml_declaration=True, encoding="UTF-8")
+    del big
+    sizes = {1: (original, changed(original)), FACTOR: (copy, changed(copy))}
+    measured: dict[int, tuple[dict[str, float], dict[str, float]]] = {}
+    with TemporaryDirectory(dir=root) as tmp:
+        folder = Path(tmp)
+        for size, (raw, other_raw) in sizes.items():
+            doc = gaeb.Document(raw)
+            other = gaeb.Document(other_raw)
+            items = positions(doc)
+            if size == FACTOR:
+                # The copy is a real bill: valid for System.Xml and libxml2,
+                # with the same findings and 100 times the positions.
+                assert oracle.validate(bill.xsd, raw) is not None, bill.path
+                assert not schema(bill.xsd).validate(doc)
+                assert {d.code for d in doc.check_rules()} == findings
+                assert items == FACTOR * positions(gaeb.Document(original))
+            assert len(doc.differences(other)) == 2
+            files = folder / "document", folder / "other", folder / "output"
+            files[0].write_bytes(raw)
+            files[1].write_bytes(other_raw)
+            native_ns = rust(native, bill.xsd, files, samples)
+            python_ns = python(bill.xsd, raw, other, files[2], samples)
+            assert files[2].read_bytes() == raw
+            name = f"{bill.path.parent.name}/{bill.path.name}"
+            timings.extend(
+                Timing(name, items, size, op, native_ns[op], python_ns[op])
+                for op in OPERATIONS
+            )
+            measured[size] = native_ns, python_ns
+            del doc, other
+    slower = {
+        (language, op): big[op] / small[op]
+        for language, small, big in (
+            ("rust", measured[1][0], measured[FACTOR][0]),
+            ("python", measured[1][1], measured[FACTOR][1]),
+        )
+        for op in OPERATIONS
+    }
+    over = {k: round(v, 1) for k, v in slower.items() if v > FACTOR}
+    assert not over, f"{bill.path.name}: more than {FACTOR} times slower: {over}"
