@@ -78,7 +78,7 @@ fn amount(value: &str) -> Result<Option<BigDecimal>> {
     Ok((!value.is_empty()).then(|| value.parse()).transpose()?)
 }
 
-fn verify(lines: &mut std::str::Lines<'_>, measure: &Measurement) -> Result<()> {
+pub(super) fn verify(lines: &mut std::str::Lines<'_>, measure: &Measurement) -> Result<()> {
     let fields = lines
         .next()
         .ok_or("missing measurement")?

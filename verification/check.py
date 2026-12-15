@@ -28,6 +28,7 @@ import conversion
 import costs
 import descriptions
 import differences
+import embedded
 import estimates
 import fuzz
 import handles
@@ -90,6 +91,7 @@ OPERATIONS = {
         bvbs_text,
         markup,
         measurements,
+        embedded,
         calculations,
         components,
         awards,
@@ -404,6 +406,7 @@ def run(root):
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
+    embedded.run(root, verdicts)
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)
     award_pairs.run(root, verdicts)

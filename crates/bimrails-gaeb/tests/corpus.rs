@@ -29,6 +29,8 @@ mod confirmation;
 mod conversion;
 #[path = "corpus/differences.rs"]
 mod differences;
+#[path = "corpus/embedded.rs"]
+mod embedded;
 #[path = "corpus/estimates.rs"]
 mod estimates;
 #[path = "corpus/fuzz.rs"]
@@ -184,6 +186,7 @@ operations!(
     confirmation,
     conversion,
     differences,
+    embedded,
     estimates,
     fuzz,
     handles,

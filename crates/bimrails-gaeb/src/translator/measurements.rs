@@ -1,7 +1,7 @@
 mod edits;
 use super::{
     Diagnostic, Document, Node,
-    award::{child, position_number, text},
+    award::{child, position_number, required, text},
     error, parse,
 };
 use crate::{
@@ -49,29 +49,45 @@ fn item(node: Node<'_, '_>, ns: &str) -> Result<Source, Diagnostic> {
 }
 
 impl Document {
-    /// Evaluate REB 23.003 (2009) takeoffs from an X31, without resolving image paths.
+    /// Evaluate REB 23.003 (2009) takeoffs without resolving image paths.
+    /// Returns every X31 item. In an award or invoice, returns only items with embedded takeoffs.
     ///
     /// # Errors
     /// Rejects unsupported methods, invalid rows, undefined calculations and circular references.
     pub fn measurements(&self) -> Result<Vec<Measurement>, Diagnostic> {
         let profile = self.identified()?;
-        if profile.phase != "31" {
-            return Err(self.at(0, "measurement.phase", "expected X31".into()));
-        }
         let xml = parse(self)?;
         let root = xml.root_element();
         let ns = profile.namespace;
-        let group = child(root, "QtyDeterm")
-            .ok_or_else(|| error(root, "measurement.group", "missing QtyDeterm"))?;
-        let method = child(group, "QtyDetermInfo").and_then(|n| text(n, "MethodDescription"));
+        let group = required(root, profile.family)?;
+        // GAEB 3.2–3.4 §§7.1, 7.2.1, 7.5.2. In an LV the shared method
+        // belongs to BoQInfo, whereas each takeoff belongs to its item.
+        let standalone = profile.phase == "31";
+        let (scope, header) = match profile.family {
+            "QtyDeterm" if standalone => (group, group),
+            "Award" | "Invoice" => {
+                let boq = required(group, "BoQ")?;
+                (boq, required(boq, "BoQInfo")?)
+            }
+            _ => {
+                return Err(self.at(
+                    0,
+                    "measurement.phase",
+                    "expected X31 or an LV with takeoffs".into(),
+                ));
+            }
+        };
+        let info = child(header, "QtyDetermInfo").unwrap_or(header);
+        let method = text(info, "MethodDescription");
         if method.as_deref() != Some("REB23003-2009") {
             return Err(error(
-                group,
+                info,
                 "measurement.method",
                 "expected REB23003-2009 (GAEB §7.1)",
             ));
         }
-        let input = super::items(group, ns)
+        let input = super::items(scope, ns)
+            .filter(|node| standalone || child(*node, "QtyDeterm").is_some())
             .map(|node| item(node, ns))
             .collect::<Result<Vec<_>, _>>()?;
         measurement::calculate(input).map_err(|e| {
