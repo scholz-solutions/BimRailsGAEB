@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+from bvbs_visual import render_notes
 from PIL import Image, ImageChops, ImageStat
 from pypdf import PdfReader
 from renumber import oz
@@ -255,6 +256,8 @@ def run(root, rows, verdicts):
             print(xsd, target, "3.3", phase, source, "bvbs", sep="\t", file=probe)
     answers = verdicts(root, manifest)
     assert answers == ["valid"] * 2, answers
+    tree = xml((out / "BVBS.X81").read_bytes())
+    (out / "notes.html").write_text(render_notes(tree), encoding="utf-8")
 
 
 def check(root):
