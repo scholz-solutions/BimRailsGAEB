@@ -102,6 +102,10 @@ impl<'a> Writer<'a> {
         if !line.texts.is_empty() {
             self.xml.push_str(&description(&line.texts, false, false));
         }
+        if let Some(bid) = &self.bid {
+            self.xml
+                .push_str(&indicators(&bid.plan, node.range().start));
+        }
         Ok(())
     }
 
@@ -151,4 +155,43 @@ pub(super) fn description(texts: &[(String, String)], marked: bool, legacy: bool
     }
     body.push_str("</DetailTxt></CompleteText></Description>");
     body
+}
+
+// X84 and X85 tgItem place Sustainability after the description and quantity data.
+pub(super) fn indicators(plan: &Plan, offset: usize) -> String {
+    let Some(values) = plan.indicators.get(&offset).filter(|v| !v.is_empty()) else {
+        return String::new();
+    };
+    let mut xml = String::from("<Sustainability>");
+    for answer in values {
+        let data = &answer.data;
+        let _ = write!(xml, r#"<Indicator Key="{}""#, escape(&answer.key));
+        for (attr, value) in [
+            ("Value", data.value.as_ref().map(crate::Decimal::lexical)),
+            ("UoM", data.unit.as_deref()),
+            ("ConversionFactor", answer.factor.as_deref()),
+        ] {
+            if let Some(text) = value {
+                let _ = write!(xml, r#" {attr}="{}""#, escape(text));
+            }
+        }
+        xml.push('>');
+        if let Some(source) = &data.source {
+            super::field(&mut xml, "Source", source);
+        }
+        if let Some(comment) = &data.comment {
+            super::field(&mut xml, "Comment", comment);
+        }
+        for (key, value) in &data.stages {
+            let _ = write!(
+                xml,
+                r#"<Stage Key="{}" Value="{}"/>"#,
+                escape(key),
+                value.lexical()
+            );
+        }
+        xml.push_str("</Indicator>");
+    }
+    xml.push_str("</Sustainability>");
+    xml
 }

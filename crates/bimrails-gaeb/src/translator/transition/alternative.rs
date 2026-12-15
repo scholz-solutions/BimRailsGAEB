@@ -216,6 +216,13 @@ impl<'a> Writer<'a> {
             self.replace(node, "AlterBidStatus", Some(kind));
             if let Some(line) = plan.lines.get(&node.range().start) {
                 self.offer_values(node, line);
+                if plan.indicators.contains_key(&node.range().start) {
+                    self.generated(
+                        node,
+                        "Sustainability",
+                        super::bid::indicators(&plan, node.range().start),
+                    );
+                }
                 if matches!(kind, "New" | "Modified") || node.tag_name().name() == "MarkupItem" {
                     self.fill_labels(node, line);
                 } else if !line.texts.is_empty() {

@@ -218,6 +218,40 @@ pub(super) fn omitted_item_ids(group: Node<'_, '_>) -> impl Iterator<Item = Stri
         .filter_map(|n| n.attribute("ID").map(str::to_owned))
 }
 
+fn indicators(node: Node<'_, '_>, ns: &str) -> Vec<award::sustainability::Entry> {
+    let Some(group) = child(node, "Sustainability") else {
+        return Vec::new();
+    };
+    group
+        .children()
+        .filter(|n| n.has_tag_name((ns, "Indicator")))
+        .map(|n| award::sustainability::Entry {
+            at: n.range().start,
+            key: n.attribute("Key").unwrap_or_default().into(),
+            unit: n.attribute("UoM").map(str::to_owned),
+            factor: n.attribute("ConversionFactor").map(str::to_owned),
+            stages: n
+                .children()
+                .filter(|s| s.has_tag_name((ns, "Stage")))
+                .map(|s| {
+                    (
+                        s.attribute("Key").unwrap_or_default().into(),
+                        s.range().start,
+                    )
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn projected_position(node: Node<'_, '_>, profile: crate::Profile) -> Result<Position, Diagnostic> {
+    let mut item = position(node, profile.namespace)?;
+    if profile.version == "3.4" {
+        item.indicators = indicators(node, profile.namespace);
+    }
+    Ok(item)
+}
+
 fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     let number = position_number(node, ns)?;
     let mut complements = vec![];
@@ -234,6 +268,7 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
         }
     }
     Ok(Position {
+        indicators: Vec::new(),
         number,
         item: observe(node, ns),
         required_components: [false; 6],
@@ -324,7 +359,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     }
     let mut positions = nodes
         .iter()
-        .map(|&node| position(node, ns))
+        .map(|&node| projected_position(node, profile))
         .collect::<Result<Vec<_>, _>>()?;
     let mut amounts = Vec::new();
     if phase == "83" {

@@ -31,6 +31,8 @@ pub struct BidData {
     pub quantities: BTreeMap<String, Decimal>,
     /// Surcharge percentages for markup items.
     pub markups: BTreeMap<String, Decimal>,
+    /// GAEB 3.4 §11.1.2, keyed by (item ID, indicator key).
+    pub sustainability: BTreeMap<(String, String), crate::Indicator>,
     /// Plain bidder text keyed by (item ID, requested `MarkLbl`).
     pub complements: BTreeMap<(String, String), String>,
 }
@@ -53,6 +55,7 @@ pub(crate) struct Vat {
 #[derive(Default)]
 pub(crate) struct Plan {
     pub vat: Option<Vat>,
+    pub indicators: HashMap<usize, Vec<super::sustainability::Answer>>,
     pub lines: HashMap<usize, Line>,
     pub totals: HashMap<Vec<String>, Option<BigDecimal>>,
     pub open: Vec<Issue>,
@@ -283,6 +286,7 @@ impl Plan {
             .chain(data.components.keys())
             .chain(data.quantities.keys())
             .chain(data.markups.keys())
+            .chain(data.sustainability.keys().map(|(id, _)| id))
         {
             if !ids.contains_key(id.as_str()) {
                 return Err(Issue::new(
@@ -301,6 +305,8 @@ impl Plan {
                 super::COMPLEMENTS,
             ));
         }
+        plan.indicators =
+            super::sustainability::prepare(award, data, profile.phase == "84", &mut plan.open)?;
         plan.vat = plan.bill_vat(data.vat.as_ref(), award.offset)?;
         Ok(plan)
     }

@@ -199,3 +199,75 @@ impl CallOffLine {
         self.0.references.clone()
     }
 }
+
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct Indicator(gaeb::Indicator);
+
+#[pymethods]
+impl Indicator {
+    #[new]
+    #[expect(clippy::too_many_arguments, reason = "keyword-only indicator fields")]
+    #[pyo3(signature=(value=None,*,unit=None,conversion_factor=None,stages=None,source=None,comment=None))]
+    fn new(
+        py: Python<'_>,
+        value: Option<&Bound<'_, PyAny>>,
+        unit: Option<String>,
+        conversion_factor: Option<&Bound<'_, PyAny>>,
+        stages: Option<&Bound<'_, PyDict>>,
+        source: Option<String>,
+        comment: Option<String>,
+    ) -> PyResult<Self> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let parse = |v: Option<&Bound<'_, PyAny>>| v.map(|n| from_decimal(&decimal, n)).transpose();
+        Ok(Self(gaeb::Indicator {
+            value: parse(value)?,
+            unit,
+            conversion_factor: parse(conversion_factor)?,
+            stages: amounts(&decimal, stages)?,
+            source,
+            comment,
+        }))
+    }
+    #[getter]
+    fn value(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.value.as_ref())
+    }
+    #[getter]
+    fn conversion_factor(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        as_decimal(py, self.0.conversion_factor.as_ref())
+    }
+    #[getter]
+    fn unit(&self) -> Option<&str> {
+        self.0.unit.as_deref()
+    }
+    #[getter]
+    fn comment(&self) -> Option<&str> {
+        self.0.comment.as_deref()
+    }
+    #[getter]
+    fn source(&self) -> Option<&str> {
+        self.0.source.as_deref()
+    }
+    #[getter]
+    fn stages(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let stages = PyDict::new(py);
+        for (key, value) in &self.0.stages {
+            stages.set_item(key, decimal.call1((value.lexical(),))?)?;
+        }
+        Ok(stages.unbind())
+    }
+}
+
+pub(super) fn indicators(
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<(String, String), gaeb::Indicator>> {
+    let Some(values) = values else {
+        return Ok(BTreeMap::new());
+    };
+    values
+        .copy()?
+        .into_iter()
+        .map(|(key, value)| Ok((key.extract()?, value.cast::<Indicator>()?.get().0.clone())))
+        .collect()
+}

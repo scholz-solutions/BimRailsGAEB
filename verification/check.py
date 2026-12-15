@@ -58,6 +58,7 @@ import requirements
 import scaling
 import sequences
 import surcharges
+import sustainability
 import takeoff_rules
 import tender
 import threads
@@ -91,6 +92,7 @@ OPERATIONS = {
         time_bid,
         time_contract,
         preparation,
+        sustainability,
         alternatives,
         estimates,
         billing,
@@ -427,6 +429,7 @@ def run(root):
     time_bid.run(root, rows, verdicts)
     time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
+    sustainability.run(root, verdicts)
     estimates.run(root, rows, verdicts)
     inquiry.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)

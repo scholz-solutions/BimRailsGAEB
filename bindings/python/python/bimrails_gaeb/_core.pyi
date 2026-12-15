@@ -17,6 +17,7 @@ __all__ = [
     "Editor",
     "Element",
     "Field",
+    "Indicator",
     "LineAmounts",
     "Loss",
     "Measurement",
@@ -103,6 +104,31 @@ class CallOffLine:
     def material(self) -> Decimal | None: ...
     @property
     def references(self) -> list[str]: ...
+
+@final
+class Indicator:
+    def __new__(
+        cls,
+        value: Decimal | None = None,
+        *,
+        unit: str | None = None,
+        conversion_factor: Decimal | None = None,
+        stages: dict[str, Decimal] | None = None,
+        source: str | None = None,
+        comment: str | None = None,
+    ) -> Indicator: ...
+    @property
+    def value(self) -> Decimal | None: ...
+    @property
+    def unit(self) -> str | None: ...
+    @property
+    def conversion_factor(self) -> Decimal | None: ...
+    @property
+    def stages(self) -> dict[str, Decimal]: ...
+    @property
+    def source(self) -> str | None: ...
+    @property
+    def comment(self) -> str | None: ...
 
 @final
 class OrderPrice:
@@ -256,6 +282,7 @@ class Document:
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
         vat: Decimal | None = None,
+        sustainability: dict[tuple[str, str], Indicator] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -272,6 +299,7 @@ class Document:
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
         vat: Decimal | None = None,
+        sustainability: dict[tuple[str, str], Indicator] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,

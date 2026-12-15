@@ -153,13 +153,18 @@ fn check_entry(
     let at = reply.item.offset;
     let issue = |code, detail| Issue::new(at, code, detail, SOURCE);
     match (entry.status.as_str(), original) {
-        ("New", None) | ("Modified", Some(_)) => {}
+        ("New", None) => {}
+        ("Modified", Some(source)) => super::sustainability::check(source, reply, issues),
         ("New", Some(_)) => issues.push(issue("alternative.new", "new OZ already exists")),
         ("Identical" | "Modified" | "N/A", None) => {
             issues.push(issue("alternative.unexpected", "unknown OZ without New"));
         }
         ("N/A", Some(_)) => {
-            if entry.priced || entry.description || reply.item.facts.quantity.is_some() {
+            if entry.priced
+                || !reply.indicators.is_empty()
+                || entry.description
+                || reply.item.facts.quantity.is_some()
+            {
                 issues.push(issue(
                     "alternative.content",
                     "omitted position carries bid values",

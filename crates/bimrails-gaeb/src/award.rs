@@ -7,6 +7,7 @@ pub(crate) mod contract;
 pub(crate) mod estimate;
 pub(crate) mod framework;
 pub(crate) mod preparation;
+pub(crate) mod sustainability;
 pub(crate) mod time;
 pub(crate) mod totals;
 use crate::{
@@ -76,6 +77,7 @@ impl Layout {
                 .keys
                 .push(if p.markup.is_some() { 0xfd } else { 0xfc });
             if !p.complements.is_empty()
+                || !p.indicators.is_empty()
                 || (request
                     && (p.item.facts.free_quantity || p.required_components.contains(&true)))
                 || (!request && p.item.facts.quantity.is_some())
@@ -116,6 +118,7 @@ pub(crate) struct Position {
     pub percentage: Option<Decimal>,
     pub unit_only: bool,
     pub comments: Vec<usize>,
+    pub indicators: Vec<sustainability::Entry>,
     pub complements: Vec<(String, usize)>,
 }
 
@@ -193,6 +196,7 @@ fn check_position(request: &Position, bid: &Position, errors: &mut Vec<Issue>) {
             QUANTITY,
         ));
     }
+    sustainability::check(request, bid, errors);
     if !request.complements.is_empty() || !bid.complements.is_empty() {
         let mut expected: HashSet<_> = request.complements.iter().map(|(label, _)| label).collect();
         for (label, offset) in &bid.complements {
