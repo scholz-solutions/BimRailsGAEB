@@ -52,7 +52,7 @@ fn export(doc: &Document, path: PathBuf, phase: Phase) -> Result<()> {
     Ok(fs::write(path, bytes)?)
 }
 
-fn price(tender: &Document, offer: &Document, second: bool) -> Result<Document> {
+fn price(tender: &Document, offer: &Document, column: u8) -> Result<Document> {
     let mut draft = Bid::from_tender(
         tender,
         Bidder {
@@ -68,10 +68,17 @@ fn price(tender: &Document, offer: &Document, second: bool) -> Result<Document> 
         let quote = prices.next().ok_or("missing item")?;
         assert_eq!(item.oz, quote.oz);
         assert!(item.total().is_none() && item.unit_price().is_none());
-        let up = if second && n == 0 {
-            Decimal::parse("5000.025")?
-        } else {
-            quote.unit_price().ok_or("missing unit price")?
+        let up = match (column, n) {
+            (1, 0) => Decimal::parse("5000.025")?,
+            // With column 0 these two rounded contributions average ±half a cent.
+            (2, 0) => Decimal::parse("-5000.005")?,
+            (2, 1) => Decimal::parse("500.005")?,
+            (2, 2) => {
+                draft.not_offered(item.id())?;
+                continue;
+            }
+            (2, 3) => Decimal::parse("0.000")?,
+            _ => quote.unit_price().ok_or("missing unit price")?,
         };
         draft.price(item.id(), up)?;
     }
@@ -102,10 +109,10 @@ fn table(doc: &Document) -> Result<String> {
         let (oz, total) = match &entry {
             Entry::Item(i) if !i.counts_towards_total() => {
                 assert!(i.total().is_none());
-                (&i.oz, Decimal::new(0, 0))
+                (&i.oz, if i.not_offered() { "-" } else { "0" }.to_owned())
             }
-            Entry::Item(i) => (&i.oz, i.total().ok_or("missing item total")?),
-            Entry::Markup(i) => (&i.oz, i.total().ok_or("missing markup total")?),
+            Entry::Item(i) => (&i.oz, i.total().ok_or("missing item total")?.to_string()),
+            Entry::Markup(i) => (&i.oz, i.total().ok_or("missing markup total")?.to_string()),
             _ => continue,
         };
         writeln!(
@@ -129,15 +136,17 @@ fn bids(root: &Path, out: &Path, n: u8) -> Result<()> {
     assert_eq!(tender.phase(), Some(Phase::X83));
     assert_eq!(offer.phase(), Some(Phase::X84));
     assert!(tender.declared_total().is_none() && groups(&tender).all(|(_, v)| v.is_none()));
-    let first = price(&tender, &offer, false)?;
+    let first = price(&tender, &offer, 0)?;
     assert_eq!(first.declared_total(), offer.declared_total());
     assert!(groups(&first).eq(groups(&offer)));
     fs::write(out.join(format!("{n}-0.tsv")), table(&first)?)?;
     if n != 91 {
         export(&first, out.join(format!("{n}-0.X84")), Phase::X84)?;
-        let second = price(&tender, &offer, true)?;
-        fs::write(out.join(format!("{n}-1.tsv")), table(&second)?)?;
-        export(&second, out.join(format!("{n}-1.X84")), Phase::X84)?;
+        for column in 1..=2 {
+            let other = price(&tender, &offer, column)?;
+            fs::write(out.join(format!("{n}-{column}.tsv")), table(&other)?)?;
+            export(&other, out.join(format!("{n}-{column}.X84")), Phase::X84)?;
+        }
     }
     Ok(())
 }

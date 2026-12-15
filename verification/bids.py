@@ -1,8 +1,9 @@
 """Public pair checks and projected prices from the BVBS Bauausführung samples."""
 
 import shutil
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from statistics import mean
 
 import bimrails_gaeb as gaeb
 from lxml import etree as ET
@@ -189,15 +190,50 @@ def references(root, rows):
 
 
 def write_pairs(root, pairs, sources):
-    with (root / "pairs.tsv").open("w", encoding="utf-8") as out:
+    with (
+        (root / "pairs.tsv").open("w", encoding="utf-8") as out,
+        (root / "bid-statistics.tsv").open("w", encoding="utf-8") as stats,
+    ):
         for index, (request, response, codes) in enumerate(pairs):
             second = sources["72"] if request == sources["71"] else response
             if response.parent == root / "ava":
                 second = root / "ava" / f"{request.parent.name}-1.X84"
             print(request, response, second, ",".join(codes) or "-", sep="\t", file=out)
             if not codes:
-                for column, source in enumerate((response, second)):
-                    save_table(source, root / f"bid-{index}-{column}.tsv")
+                write_statistics(stats, root, index, request, response, second)
+
+
+def contributions(path):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("item\t"):
+            value = line.rsplit("\t", 1)[1]
+            yield None if value == "-" else Decimal(value)
+
+
+def write_statistics(manifest, root, index, request, response, second):
+    offers = [response, second]
+    choices = [(0, 1)]
+    if response.parent == root / "ava":
+        offers.append(response.with_name(f"{request.parent.name}-2.X84"))
+        choices.extend([(), (2,), (0, 2), (0, 1, 2)])
+    columns = []
+    for column, source in enumerate(offers):
+        path = root / f"bid-{index}-{column}.tsv"
+        save_table(source, path)
+        columns.append(list(contributions(path)))
+    for n, selected in enumerate(choices):
+        path = root / f"bid-{index}-{n}.stats"
+        print(request, path, *(offers[i] for i in selected), sep="\t", file=manifest)
+        with path.open("w", encoding="utf-8") as out:
+            for row in zip(*columns, strict=True):
+                values = [row[i] for i in selected if row[i] is not None]
+                if not values:
+                    print("-", file=out)
+                    continue
+                average = mean(values).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                print(
+                    len(values), min(values), max(values), average, sep="\t", file=out
+                )
 
 
 def save_table(source, output):
@@ -233,6 +269,30 @@ def check_table(table, path, column):
     assert next(items, None) is None
 
 
+def check_statistics(root):
+    cases = (root / "bid-statistics.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(cases) == 20
+    for case in cases:
+        source, path, *offers = case.split("\t")
+        request = gaeb.Document(Path(source).read_bytes())
+        bids = [gaeb.Document(Path(p).read_bytes()) for p in offers]
+        assert all(not request.check_bid(bid) for bid in bids)
+        expected = Path(path).read_text(encoding="utf-8").splitlines()
+        assert expected
+        for row, line in zip(request.compare_bids(bids), expected, strict=True):
+            actual = row.statistics()
+            if line == "-":
+                assert actual is None
+                continue
+            count, *prices = line.split("\t")
+            assert isinstance(actual, gaeb.BidStatistics)
+            assert type(actual.count) is int and actual.count == int(count)
+            amounts = actual.minimum, actual.maximum, actual.mean
+            assert all(isinstance(v, Decimal) for v in amounts)
+            assert amounts == tuple(map(Decimal, prices)), (case, line)
+    print(len(cases), "bid comparisons checked against decimal statistics")
+
+
 def check(root):
     pairs = (root / "pairs.tsv").read_text(encoding="utf-8").splitlines()
     assert pairs
@@ -253,3 +313,4 @@ def check(root):
             for column in range(2):
                 check_table(table, root / f"bid-{index}-{column}.tsv", column)
     print(len(pairs), "X83/X84 pairs checked")
+    check_statistics(root)

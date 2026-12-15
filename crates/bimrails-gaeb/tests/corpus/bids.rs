@@ -1,3 +1,4 @@
+use bigdecimal::BigDecimal;
 use bimrails_gaeb::{BidRow, Document, bid_subtotal};
 use std::{error::Error, fs, path::Path};
 
@@ -35,6 +36,45 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             }
         } else {
             assert!(request.compare_bids(&[&response]).is_err());
+        }
+    }
+    statistics(root)
+}
+
+fn statistics(root: &Path) -> Result<(), Box<dyn Error>> {
+    let cases = fs::read_to_string(root.join("bid-statistics.tsv"))?;
+    assert_eq!(cases.lines().count(), 20);
+    for case in cases.lines() {
+        let fields: Vec<_> = case.split('\t').collect();
+        let &[source, path, ref offers @ ..] = fields.as_slice() else {
+            return Err("invalid bid statistics case".into());
+        };
+        let request = Document::read(&fs::read(source)?);
+        let bids = offers
+            .iter()
+            .map(|path| fs::read(path).map(|data| Document::read(&data)))
+            .collect::<Result<Vec<_>, _>>()?;
+        for bid in &bids {
+            assert!(request.check_bid(bid)?.is_empty(), "{case}");
+        }
+        let rows = request.compare_bids(&bids.iter().collect::<Vec<_>>())?;
+        let table = fs::read_to_string(path)?;
+        assert_ne!(rows.len(), 0);
+        assert_eq!(rows.len(), table.lines().count());
+        for (row, line) in rows.iter().zip(table.lines()) {
+            let actual = row.statistics();
+            if line == "-" {
+                assert!(actual.is_none(), "{case}");
+                continue;
+            }
+            let stats = actual.ok_or("missing bid statistics")?;
+            let [count, min, max, mean] = line.split('\t').collect::<Vec<_>>()[..] else {
+                return Err("invalid bid statistics".into());
+            };
+            assert_eq!(stats.count, count.parse::<usize>()?);
+            assert_eq!(stats.minimum, min.parse::<BigDecimal>()?);
+            assert_eq!(stats.maximum, max.parse::<BigDecimal>()?);
+            assert_eq!(stats.mean, mean.parse::<BigDecimal>()?);
         }
     }
     Ok(())

@@ -75,7 +75,7 @@ def reference_exports(root):
     yield schema, root / "ava/reconcile.X86", "3.3", "86", family, "reconcile"
     for number, version in (("71", "3.2"), ("52", "3.3")):
         schema, family = entry(catalog, None, version, "84")
-        for column in range(2):
+        for column in range(3):
             yield (
                 schema,
                 root / "ava" / f"{number}-{column}.X84",
