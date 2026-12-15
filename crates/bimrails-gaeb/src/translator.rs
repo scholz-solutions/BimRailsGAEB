@@ -608,6 +608,11 @@ fn overlong_decimals(root: Node<'_, '_>, profile: Profile) -> Vec<usize> {
 }
 
 fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>) -> Vec<Field> {
+    // GAEB §2.1.2, tgPrjInfo/UPFracDig: a requested number of price decimals.
+    // Without the request the XSD admits three decimals, as in the BVBS files.
+    let requested = fields::child(root, "PrjInfo")
+        .and_then(|info| fields::text(info, "UPFracDig"))
+        .and_then(|digits| digits.trim().parse::<usize>().ok());
     decimal_elements(root, profile)
         .filter_map(|(name, node, parent)| {
             let number = Decimal::parse(&scalar(node)?)?;
@@ -615,6 +620,10 @@ fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>
             if parent.tag_name().namespace() == Some(profile.namespace)
                 && let Some(width) = width(parent.tag_name().name(), name, &number)
             {
+                if let (Width::UnitPrice(_), Some(allowed)) = (&width, requested) {
+                    let digits = digits::fraction_digits(&number);
+                    widths.push((offset, Width::PriceFraction { digits, allowed }));
+                }
                 widths.push((offset, width));
             }
             Some(Field {
