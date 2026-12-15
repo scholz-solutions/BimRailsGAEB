@@ -1,7 +1,7 @@
 use bimrails_gaeb::{BidData, Bidder, Decimal, Document, IssueData, Schema};
 use std::{error::Error, fs, path::Path};
 
-fn reference(table: &str) -> Result<BidData, Box<dyn Error>> {
+pub(super) fn reference(table: &str) -> Result<BidData, Box<dyn Error>> {
     let mut rows = table.lines();
     let address: Vec<_> = rows.next().ok_or("missing address")?.split('\t').collect();
     let &[name, street, postal_code, city] = address.as_slice() else {

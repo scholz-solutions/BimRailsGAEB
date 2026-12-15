@@ -8,8 +8,8 @@ use quick_xml::escape::escape;
 use std::fmt::Write;
 
 pub(super) struct Response<'a> {
-    plan: Plan,
-    bidder: Option<&'a Bidder>,
+    pub(super) plan: Plan,
+    pub(super) bidder: Option<&'a Bidder>,
 }
 
 impl<'a> Writer<'a> {
@@ -100,17 +100,7 @@ impl<'a> Writer<'a> {
             super::field(&mut self.xml, "IT", &amount.to_plain_string());
         }
         if !line.texts.is_empty() {
-            self.xml.push_str("<Description><CompleteText><DetailTxt>");
-            for (label, text) in &line.texts {
-                let _ = write!(
-                    self.xml,
-                    r#"<TextComplement MarkLbl="{}" Kind="Bidder"><ComplBody><span>{}</span></ComplBody></TextComplement>"#,
-                    escape(label),
-                    escape(text)
-                );
-            }
-            self.xml
-                .push_str("</DetailTxt></CompleteText></Description>");
+            self.xml.push_str(&description(&line.texts, false, false));
         }
         Ok(())
     }
@@ -126,4 +116,24 @@ impl<'a> Writer<'a> {
         }
         Ok(())
     }
+}
+
+pub(super) fn description(texts: &[(String, String)], marked: bool, legacy: bool) -> String {
+    let mut body = String::from("<Description><CompleteText>");
+    if marked {
+        body.push_str("<ComplTSB>Yes</ComplTSB>");
+    }
+    body.push_str("<DetailTxt>");
+    let caption = if legacy { "<ComplCaption/>" } else { "" };
+    let tail = if legacy { "<ComplTail/>" } else { "" };
+    for (label, value) in texts {
+        let _ = write!(
+            body,
+            r#"<TextComplement MarkLbl="{}" Kind="Bidder">{caption}<ComplBody><span>{}</span></ComplBody>{tail}</TextComplement>"#,
+            escape(label),
+            escape(value)
+        );
+    }
+    body.push_str("</DetailTxt></CompleteText></Description>");
+    body
 }

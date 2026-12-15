@@ -1,7 +1,7 @@
 use bimrails_gaeb::{BidData, Bidder, Decimal, Document, IssueData, Schema};
 use std::{error::Error, fs, path::Path};
 
-fn input(table: &str) -> Result<BidData, Box<dyn Error>> {
+pub(super) fn input(table: &str) -> Result<BidData, Box<dyn Error>> {
     let mut data = BidData::default();
     for line in table.lines() {
         match *line.split('\t').collect::<Vec<_>>().as_slice() {
@@ -33,7 +33,7 @@ fn input(table: &str) -> Result<BidData, Box<dyn Error>> {
     Ok(data)
 }
 
-fn amounts(table: &str, bid: &Document) -> Result<(), Box<dyn Error>> {
+pub(super) fn amounts(table: &str, bid: &Document) -> Result<(), Box<dyn Error>> {
     let mut actual = bid
         .decimals()
         .iter()

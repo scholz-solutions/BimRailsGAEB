@@ -1,5 +1,6 @@
 //! Version-independent projection of invitations and bids.
 pub(crate) mod acceptance;
+pub(crate) mod alternative;
 pub(crate) mod call_off;
 pub(crate) mod confirmation;
 pub(crate) mod contract;
@@ -203,9 +204,9 @@ fn check_position(request: &Position, bid: &Position, errors: &mut Vec<Issue>) {
     }
 }
 
-pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
+fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
     let mut errors = Vec::new();
-    if request.key != bid.key {
+    if !alternative && request.key != bid.key {
         errors.push(Issue::new(
             bid.key_offset,
             "bid.key",
@@ -231,7 +232,7 @@ pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
             "bill breakdown changed",
         ),
         (
-            request.categories != bid.categories,
+            !alternative && request.categories != bid.categories,
             "bid.categories",
             "category structure changed",
         ),
@@ -250,6 +251,11 @@ pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
             ));
         }
     }
+    errors
+}
+
+pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
+    let mut errors = check_header(request, bid, false);
     if request.layout.keys == bid.layout.keys {
         for &i in request.layout.details.union(&bid.layout.details) {
             check_position(&request.positions[i], &bid.positions[i], &mut errors);

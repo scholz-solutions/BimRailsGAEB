@@ -83,6 +83,33 @@ fn wrap_amounts(
         .collect()
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shared X84/X85 Python bid fields"
+)]
+fn bid_data(
+    py: Python<'_>,
+    bidder: Option<&bids::Bidder>,
+    prices: Option<&Bound<'_, PyDict>>,
+    quantities: Option<&Bound<'_, PyDict>>,
+    markups: Option<&Bound<'_, PyDict>>,
+    complements: Option<&Bound<'_, PyDict>>,
+    components: Option<&Bound<'_, PyDict>>,
+) -> PyResult<gaeb::BidData> {
+    let decimal = py.import("decimal")?.getattr("Decimal")?;
+    Ok(gaeb::BidData {
+        bidder: bidder.map(Into::into),
+        prices: pricing::amounts(&decimal, prices)?,
+        quantities: pricing::amounts(&decimal, quantities)?,
+        markups: pricing::amounts(&decimal, markups)?,
+        complements: complements
+            .map(|c| c.extract())
+            .transpose()?
+            .unwrap_or_default(),
+        components: pricing::components(&decimal, components)?,
+    })
+}
+
 #[pymethods]
 impl Document {
     #[new]
@@ -162,18 +189,15 @@ impl Document {
         complements: Option<&Bound<'_, PyDict>>,
         components: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<conversion::Derivation> {
-        let decimal = py.import("decimal")?.getattr("Decimal")?;
-        let bid = gaeb::BidData {
-            bidder: bidder.map(Into::into),
-            prices: pricing::amounts(&decimal, prices)?,
-            quantities: pricing::amounts(&decimal, quantities)?,
-            markups: pricing::amounts(&decimal, markups)?,
-            complements: complements
-                .map(|c| c.extract())
-                .transpose()?
-                .unwrap_or_default(),
-            components: pricing::components(&decimal, components)?,
-        };
+        let bid = bid_data(
+            py,
+            bidder,
+            prices,
+            quantities,
+            markups,
+            complements,
+            components,
+        )?;
         let issue = gaeb::IssueData {
             date,
             program,
@@ -181,6 +205,50 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_bid(&issue, &bid))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
+    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None))]
+    fn prepare_alternative(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        statuses: Option<&Bound<'_, PyDict>>,
+        permitted: bool,
+        bidder: Option<&bids::Bidder>,
+        prices: Option<&Bound<'_, PyDict>>,
+        quantities: Option<&Bound<'_, PyDict>>,
+        markups: Option<&Bound<'_, PyDict>>,
+        complements: Option<&Bound<'_, PyDict>>,
+        components: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<conversion::Derivation> {
+        let bid = bid_data(
+            py,
+            bidder,
+            prices,
+            quantities,
+            markups,
+            complements,
+            components,
+        )?;
+        let offer = gaeb::AlternativeData {
+            bid,
+            statuses: statuses
+                .map(|s| s.extract())
+                .transpose()?
+                .unwrap_or_default(),
+            permitted,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_alternative(&issue, &offer))
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         conversion::derive(py, result)
     }
@@ -720,6 +788,15 @@ impl Document {
         py.detach(|| {
             self.0
                 .check_call_off(&order.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    fn check_alternative(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_alternative(&bid.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
         .map_err(|e| PyValueError::new_err(e.to_string()))

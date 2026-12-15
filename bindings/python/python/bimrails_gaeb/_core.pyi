@@ -241,6 +241,20 @@ class Document:
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
     ) -> Derivation: ...
+    def prepare_alternative(
+        self,
+        date: str,
+        program: str,
+        *,
+        statuses: dict[str, str] | None = None,
+        permitted: bool = False,
+        bidder: Bidder | None = None,
+        prices: dict[str, Decimal] | None = None,
+        quantities: dict[str, Decimal] | None = None,
+        markups: dict[str, Decimal] | None = None,
+        complements: dict[tuple[str, str], str] | None = None,
+        components: dict[str, list[Decimal | None]] | None = None,
+    ) -> Derivation: ...
     def prepare_estimate(
         self,
         date: str,
@@ -357,6 +371,7 @@ class Document:
         lines: list[CallOffLine] | None = None,
     ) -> Derivation: ...
     def check_call_off(self, order: Document) -> list[Diagnostic]: ...
+    def check_alternative(self, bid: Document) -> list[Diagnostic]: ...
     def check_bid(self, bid: Document) -> list[Diagnostic]: ...
     def reconcile_items(self, other: Document) -> list[Reconciliation]: ...
     def compare_bids(self, bids: list[Document]) -> list[BidRow]: ...

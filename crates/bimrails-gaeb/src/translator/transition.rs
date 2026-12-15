@@ -1,3 +1,4 @@
+mod alternative;
 mod bid;
 mod billing;
 mod call_off;
@@ -61,6 +62,7 @@ pub(super) fn calendar(value: &str) -> bool {
 struct Inputs<'a> {
     billing: billing::Inputs<'a>,
     bid: Option<&'a BidData>,
+    alternative: Option<&'a crate::AlternativeData>,
     time_bid: Option<&'a crate::TimeBid>,
     order: Option<&'a OrderReply>,
     purchase: Option<&'a Purchase>,
@@ -216,6 +218,7 @@ impl Document {
             target,
             route,
             bid: None,
+            alternative: None,
             time_bid: None,
             stamp: time::Stamp::default(),
             order: None,
@@ -246,6 +249,7 @@ impl Document {
         let details = input.billing.template(target)?;
         let mut writer = self.writer(data, target, route);
         let empty_bid = BidData::default();
+        let empty_alternative = crate::AlternativeData::default();
         let empty_order = OrderReply::default();
         let empty_purchase = Purchase::default();
         match route.strategy {
@@ -263,6 +267,9 @@ impl Document {
             )?,
             Strategy::CallOff => {
                 writer.call_off(root, input.call_off.unwrap_or(&crate::CallOff::default()))?;
+            }
+            Strategy::Alternative => {
+                writer.alternative(root, input.alternative.unwrap_or(&empty_alternative))?;
             }
             Strategy::TimeBid => {
                 writer.time_offer(root, input.time_bid.unwrap_or(&empty_time_bid))?;
@@ -324,6 +331,7 @@ struct Writer<'a> {
     route: &'a Transition,
     data: &'a IssueData<'a>,
     bid: Option<bid::Response<'a>>,
+    alternative: Option<&'a crate::AlternativeData>,
     time_bid: Option<&'a crate::TimeBid>,
     stamp: time::Stamp,
     order: Option<supplier::Preparation<'a>>,
@@ -469,6 +477,12 @@ impl<'a> Writer<'a> {
             self.xml.push_str(r#" Empty="Yes""#);
         }
         for attr in node.attributes() {
+            if self.alternative.is_some()
+                && attr.name() == "Empty"
+                && self.changes.contains_key(&node)
+            {
+                continue;
+            }
             let field = match attr.namespace() {
                 None => attr.name().to_owned(),
                 Some("http://www.w3.org/XML/1998/namespace") => format!("xml:{}", attr.name()),
@@ -618,8 +632,9 @@ impl<'a> Writer<'a> {
             "OrderInfo" | "OrderItem" if self.order.is_some() => {
                 self.order_fields(node, shape, stack);
             }
-            "Item" | "MarkupItem" if self.bid.is_some() => self.bid_line(node)?,
-            "AwardInfo" if self.bid.is_some() => self.contents(node, shape, stack),
+            "Item" | "MarkupItem" if matches!(self.route.strategy, Strategy::Bid) => {
+                self.bid_line(node)?;
+            }
             "Award" => {
                 self.field("DP", self.route.target);
                 if matches!(
@@ -631,7 +646,8 @@ impl<'a> Writer<'a> {
                 self.contents(node, shape, stack);
             }
             "AwardInfo" => {
-                if let Some(key) = self.data.boq_id
+                if self.bid.is_none()
+                    && let Some(key) = self.data.boq_id
                     && !matches!(self.route.strategy, Strategy::Contract)
                     && member(node, "BoQID").is_none()
                 {

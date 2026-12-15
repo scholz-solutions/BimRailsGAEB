@@ -41,6 +41,7 @@ mod translator;
 pub use transition::IssueData;
 pub use translator::transition::Derivation;
 
+pub use award::alternative::AlternativeData;
 pub use award::call_off::{CallOff, CallOffLine};
 pub use award::contract::AwardData;
 pub use award::estimate::EstimateData;

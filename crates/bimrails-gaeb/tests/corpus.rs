@@ -1,4 +1,6 @@
 //! Public API checks driven by the independently validated manifest.
+#[path = "corpus/alternatives.rs"]
+mod alternatives;
 #[path = "corpus/award_pairs.rs"]
 mod award_pairs;
 #[path = "corpus/awards.rs"]
@@ -167,6 +169,7 @@ macro_rules! operations {
 }
 
 operations!(
+    alternatives,
     award_pairs,
     awards,
     bids,

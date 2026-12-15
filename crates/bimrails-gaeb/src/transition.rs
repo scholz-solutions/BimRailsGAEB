@@ -20,6 +20,7 @@ pub(crate) enum Strategy {
     Invitation { omit: &'static [&'static str] },
     Estimate,
     Bid,
+    Alternative,
     TimeBid,
     TimeAward,
     CallOff,
@@ -43,6 +44,11 @@ impl Strategy {
             | Self::TimeBid
             | Self::Purchase => true,
             Self::Invitation { omit } => !omit.contains(&tag),
+            Self::Alternative => match parent {
+                "GAEB" | "PrjInfo" | "Award" => Self::Bid.retains(parent, tag),
+                "AwardInfo" => matches!(tag, "Cur" | "CurLbl"),
+                _ => !matches!(tag, "Totals" | "AlterBidStatus"),
+            },
             Self::ContractBid => contract_bid(parent, tag),
             // GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84. The
             // issuer's contractor, quantities, descriptions and totals never transfer.
@@ -244,6 +250,11 @@ const TRANSITIONS: &[Transition] = &[
                 "NotAppl",
             ],
         },
+    },
+    Transition {
+        sources: &["83"],
+        target: "85",
+        strategy: Strategy::Alternative,
     },
     Transition {
         sources: &["83"],

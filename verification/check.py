@@ -10,6 +10,7 @@ from itertools import groupby
 from pathlib import Path
 
 import allocations
+import alternatives
 import award_pairs
 import awards
 import bids
@@ -79,6 +80,7 @@ OPERATIONS = {
         time_bid,
         time_contract,
         preparation,
+        alternatives,
         estimates,
         billing,
         bvbs_ava,
@@ -397,6 +399,7 @@ def run(root):
     bvbs_ava.run(root, rows, verdicts)
     bvbs_import.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
+    alternatives.run(root, verdicts)
     bvbs_tender.run(root, rows, verdicts)
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)

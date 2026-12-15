@@ -92,6 +92,7 @@ impl<'a> Writer<'a> {
                     }
                     continue;
                 }
+                None if self.compact(node, tag) => continue,
                 None => node
                     .children()
                     .filter(|n| n.has_tag_name((ns, tag)))
