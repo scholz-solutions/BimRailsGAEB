@@ -232,6 +232,34 @@ MUTATIONS = [
         'issue.code == "phase.supplement"',
         "false",
     ),
+    ("bid_intent", "rules", "!i.status.not_offered && i.unit_price.is_none()", "false"),
+    ("bid_intent", "award/preparation", "data.not_offered.contains(id)", "false"),
+    ("bid_intent", "award", "self.not_offered", "false"),
+    ("bid_intent", "award", "rule.rejects(profile, &p.item.facts)", "false"),
+    ("bid_intent", "translator/transition/bid", "offer.not_offered", "false"),
+    ("price_breakdown", "translator", "!price.components.is_empty()", "false"),
+    ("price_breakdown", "translator/structure", "!labels[i]", "false"),
+    ("handles", "translator/edits/editor", "bindings.as_bytes()", 'b"" as &[u8]'),
+    ("invoice_lump", "invoice", "exceeds_lump_sum(value)", "false"),
+    ("invoice_lump", "invoice", "exceeds_lump_sum(q)", "false"),
+    (
+        "invoice_lump",
+        "rules",
+        "quantity.value() > &BigDecimal::from(1)",
+        "quantity.value() >= &BigDecimal::from(1)",
+    ),
+    (
+        "bill_summary",
+        "translator/transition/billing",
+        "BILL.rejects(self.target.profile, &Observation::Bill(true, false))",
+        "false",
+    ),
+    (
+        "bill_summary",
+        "translator/transition/billing",
+        "self.skipped.insert(bill)",
+        "false",
+    ),
 ]
 
 

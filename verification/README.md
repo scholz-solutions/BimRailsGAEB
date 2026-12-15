@@ -34,8 +34,9 @@ uv run --no-sync python verification/check.py ../gaeb-data --only invoices
 
 Results by mutation ID for both APIs are
 [1–20 and REB](mutations-812c0f7.txt), [21–36](mutations-827e167.txt),
-[37–50](mutations-2d7c459.txt), [51–66](mutations-3221dc0.txt)
-[67–75](mutations-bb9308a.txt) and [76–82](mutations-f7329ad.txt).
+[37–50](mutations-2d7c459.txt), [51–66](mutations-3221dc0.txt),
+[67–75](mutations-bb9308a.txt), [76–82](mutations-f7329ad.txt)
+and [83–95](mutations-4114279.txt).
 
 ```sh
 uv run --no-sync python verification/operation_mutants.py . ../gaeb-data ../operations-run
