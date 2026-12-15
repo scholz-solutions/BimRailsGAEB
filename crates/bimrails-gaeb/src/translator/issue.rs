@@ -7,7 +7,7 @@ use super::{
     rewrite::{Changes, apply, replace, whitespace},
     transition::calendar,
 };
-use crate::{Diagnostic, Document, IssueData, Schema};
+use crate::{Diagnostic, Document, IssueData, SchemaValidator};
 use quick_xml::escape::escape;
 
 // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2; tgGAEBInfo(QD).
@@ -52,7 +52,12 @@ impl Document {
     ///
     /// # Errors
     /// Rejects missing or invalid issuer data and schema violations.
-    pub fn reissue(&self, schema: &Schema, date: &str, program: &str) -> Result<Self, Diagnostic> {
+    pub fn reissue(
+        &self,
+        schema: &dyn SchemaValidator,
+        date: &str,
+        program: &str,
+    ) -> Result<Self, Diagnostic> {
         self.identified()?;
         let xml = parse(self)?;
         let root = xml.root_element();

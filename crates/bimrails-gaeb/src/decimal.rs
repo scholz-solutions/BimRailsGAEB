@@ -1,10 +1,17 @@
 use bigdecimal::BigDecimal;
 
 /// An exact XML decimal retaining its lexical form, including trailing zeros.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+/// Equal numerical values are ordered by their original spelling as a tie-breaker.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Decimal {
-    lexical: String,
     value: BigDecimal,
+    lexical: String,
+}
+
+impl std::fmt::Display for Decimal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.lexical())
+    }
 }
 
 impl Decimal {

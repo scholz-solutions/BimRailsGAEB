@@ -204,22 +204,20 @@ impl Document {
             .and_then(|h| member(h, "VersDate"))
             .and_then(scalar)
             .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
-        // GAEB 3.1 Order and 3.2 X86ZE use different releases from their source LVs.
-        let release = match (profile.version, profile.phase, phase, release.as_str()) {
-            ("3.1", "83", "93", "2009-12") => "2007-06",
-            ("3.2", "86", "86ZE", "2013-10") => "2014-03",
-            (_, _, _, date) => date,
-        };
-        Edition::find(profile.version, phase, Some(release)).ok_or_else(|| {
-            self.at(
-                0,
-                "phase.edition",
-                format!(
-                    "X{phase} is unavailable for {} ({release})",
-                    profile.version
-                ),
-            )
-        })
+        let release = profile.version.target_date(profile.phase, phase, &release);
+        profile
+            .version
+            .edition(phase, Some(release))
+            .ok_or_else(|| {
+                self.at(
+                    0,
+                    "phase.edition",
+                    format!(
+                        "X{phase} is unavailable for {} ({release})",
+                        profile.version
+                    ),
+                )
+            })
     }
 
     fn writer<'a>(
@@ -367,7 +365,7 @@ impl<'a> Writer<'a> {
     // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
     fn header(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let offset = node.range().start;
-        self.field("Version", self.target.profile.version);
+        self.field("Version", self.target.profile.version.as_str());
         self.field("VersDate", self.target.date);
         if self.data.date.is_empty() {
             self.open.push(
@@ -418,16 +416,15 @@ impl<'a> Writer<'a> {
 
     fn key(&mut self, award: Node<'_, '_>, shape: Shape) -> Result<(), Diagnostic> {
         let offset = award.range().start;
-        let enabled = shape
-            .child("AwardInfo")
-            .and_then(|a| a.child("BoQID"))
-            .is_some();
+        let key_type = shape.at("AwardInfo/BoQID");
         let info = member(award, "AwardInfo");
         let original = info.and_then(|n| member(n, "BoQID")).and_then(scalar);
         if let Some(key) = self.data.boq_id {
-            if !enabled
+            if key_type.is_none()
                 || key.trim().is_empty()
-                || (self.target.profile.version == "3.2" && key.chars().count() > 36)
+                || key_type
+                    .and_then(Shape::max_length)
+                    .is_some_and(|max| key.chars().count() > max)
             {
                 return Err(self.source.at(
                     offset,
@@ -447,7 +444,7 @@ impl<'a> Writer<'a> {
                 self.field("BoQID", key);
                 self.xml.push_str("</AwardInfo>");
             }
-        } else if enabled && original.as_deref().is_none_or(|id| id.trim().is_empty()) {
+        } else if key_type.is_some() && original.as_deref().is_none_or(|id| id.trim().is_empty()) {
             self.open.push(self.source.at(
                 offset,
                 "phase.key",

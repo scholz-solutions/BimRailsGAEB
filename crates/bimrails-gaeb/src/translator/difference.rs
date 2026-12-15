@@ -169,15 +169,8 @@ impl Document {
         let (left, right) = if self.xml_bytes().len().min(other.xml_bytes().len()) < 256 * 1024 {
             (parse(self)?, parse(other)?)
         } else {
-            std::thread::scope(|scope| {
-                let worker = std::thread::Builder::new().spawn_scoped(scope, || parse(other));
-                let left = parse(self);
-                let right = worker
-                    .ok()
-                    .and_then(|h| h.join().ok())
-                    .unwrap_or_else(|| parse(other));
-                Ok::<_, Diagnostic>((left?, right?))
-            })?
+            let (left, right) = super::parallel::both(|| parse(self), || parse(other));
+            (left?, right?)
         };
         Ok(difference::compare(
             Element {

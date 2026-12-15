@@ -6,9 +6,14 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+default = ["libxml", "parallel"]
+libxml = ["dep:libxml"]
+parallel = []
+
 [dependencies]
 bigdecimal = "0.4"
-libxml = "0.3.28"
+libxml = { version = "0.3.28", optional = true }
 quick-xml = "0.42"
 regex = "1"
 roxmltree = "0.21"

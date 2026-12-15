@@ -1,6 +1,23 @@
 use super::{Document, Xml, detect, fields};
 use std::{ops::Range, sync::Arc, thread};
 
+fn joined<T>(worker: thread::ScopedJoinHandle<'_, T>) -> T {
+    worker
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+pub(super) fn both<T: Send, U>(worker: impl Fn() -> T + Sync, local: impl FnOnce() -> U) -> (T, U) {
+    if !cfg!(feature = "parallel") {
+        return (worker(), local());
+    }
+    thread::scope(|scope| {
+        let handle = thread::Builder::new().spawn_scoped(scope, &worker);
+        let value = local();
+        (handle.map_or_else(|_| worker(), joined), value)
+    })
+}
+
 const OPEN: &str = "<Description>";
 const CLOSE: &str = "</Description>";
 
@@ -111,7 +128,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
     }
     let xml = Xml::parse(std::str::from_utf8(&masked).ok()?).ok()?;
     let root = xml.root_element();
-    let (reader, profile) = detect(root).ok()?;
+    let profile = detect(root).ok()?;
     let mut nodes = root.descendants().filter(|n| n.has_tag_name("Description"));
     for r in ranges {
         let node = nodes.next()?;
@@ -123,7 +140,7 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
             return None;
         }
     }
-    let mut model = reader.read(root, profile);
+    let mut model = profile.read(root);
     // Diagnostics from roxmltree need the original line breaks.
     model.family.as_ref()?.as_ref().ok()?;
     model
@@ -169,7 +186,7 @@ pub(super) fn read(bytes: &[u8], order: Option<super::utf16::Order>) -> Option<D
         let mut doc = project(input, &ranges);
         // Join all workers even if a previous chunk needs the full parser.
         for worker in handles {
-            if worker.ok().and_then(|h| h.join().ok()).flatten().is_none() {
+            if worker.ok().and_then(joined).is_none() {
                 doc = None;
             }
         }

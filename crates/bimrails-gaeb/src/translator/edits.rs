@@ -6,7 +6,7 @@ use super::{
     parse,
     rewrite::{self, Edit},
 };
-use crate::{Diagnostic, Schema, rules::structure::Observation};
+use crate::{Diagnostic, SchemaValidator, rules::structure::Observation};
 use quick_xml::{Reader, escape::escape, events::Event};
 use std::{borrow::Cow, fmt::Write};
 
@@ -66,7 +66,11 @@ impl Document {
             })
     }
 
-    fn accept_edit(&self, schema: &Schema, changes: Vec<Edit<'_>>) -> Result<Self, Diagnostic> {
+    fn accept_edit(
+        &self,
+        schema: &dyn SchemaValidator,
+        changes: Vec<Edit<'_>>,
+    ) -> Result<Self, Diagnostic> {
         let result = rewrite::write(self, changes)?;
         if let Some(issue) = schema.validate(&result).into_iter().next() {
             return Err(issue);
@@ -88,7 +92,7 @@ impl Document {
     /// The ID must resolve uniquely and the result must satisfy the XSD and OZ rules.
     pub fn renumber(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         id: &str,
         number: &str,
         index: Option<&str>,
@@ -307,7 +311,12 @@ impl Document {
         Ok(profile.namespace)
     }
 
-    fn change(&self, schema: &Schema, id: &str, change: Change<'_>) -> Result<Self, Diagnostic> {
+    fn change(
+        &self,
+        schema: &dyn SchemaValidator,
+        id: &str,
+        change: Change<'_>,
+    ) -> Result<Self, Diagnostic> {
         let ns = self.editable_namespace()?;
         let xml = parse(self)?;
         let root = xml.root_element();
@@ -360,7 +369,7 @@ impl Document {
     ///
     /// # Errors
     /// Rejects unknown IDs, broken references, invalid schemas or OZ.
-    pub fn remove(&self, schema: &Schema, id: &str) -> Result<Self, Diagnostic> {
+    pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<Self, Diagnostic> {
         self.change(schema, id, Change::Remove)
     }
 
@@ -370,7 +379,7 @@ impl Document {
     /// Rejects invalid fragments and invalid resulting bills.
     pub fn insert_before(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         id: &str,
         fragment: &[u8],
     ) -> Result<Self, Diagnostic> {
@@ -381,7 +390,12 @@ impl Document {
     ///
     /// # Errors
     /// Rejects invalid fragments and invalid resulting bills.
-    pub fn replace(&self, schema: &Schema, id: &str, fragment: &[u8]) -> Result<Self, Diagnostic> {
+    pub fn replace(
+        &self,
+        schema: &dyn SchemaValidator,
+        id: &str,
+        fragment: &[u8],
+    ) -> Result<Self, Diagnostic> {
         self.change(schema, id, Change::Replace(fragment))
     }
 
@@ -391,7 +405,7 @@ impl Document {
     /// Rejects cyclic moves and invalid resulting bills.
     pub fn move_before(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         id: &str,
         anchor_id: &str,
     ) -> Result<Self, Diagnostic> {

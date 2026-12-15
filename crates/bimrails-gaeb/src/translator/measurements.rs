@@ -91,7 +91,9 @@ fn attachments(
     let Some(date) = child(root, "GAEBInfo").and_then(|n| text(n, "VersDate")) else {
         return;
     };
-    let supported = super::shapes::Edition::find(profile.version, profile.phase, Some(&date))
+    let supported = profile
+        .version
+        .edition(profile.phase, Some(&date))
         .and_then(|e| e.root.child(profile.family))
         .and_then(|s| s.child("BoQ"))
         .and_then(|s| s.child("CtlgAttachment"));

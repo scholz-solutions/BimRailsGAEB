@@ -20,7 +20,7 @@ impl<'a> Writer<'a> {
         award: &Award,
         data: &BidData,
     ) -> Result<(), Diagnostic> {
-        let (digits, scale) = if self.target.profile.version == "3.1" {
+        let (digits, scale) = if self.target.profile.version == crate::Version::V31 {
             (5, 2)
         } else {
             (9, 6)
@@ -89,16 +89,16 @@ impl<'a> Writer<'a> {
             return;
         };
         self.xml.push_str("<CTR><Address>");
-        let legacy = self.target.profile.version == "3.1";
-        for (tag, value, required) in [
-            ("Name1", &input.name, true),
-            ("Street", &input.street, !legacy),
-            ("PCode", &input.postal_code, true),
-            ("City", &input.city, !legacy),
+        let address = self.target.root.at("Award/CTR/Address");
+        for (tag, value) in [
+            ("Name1", &input.name),
+            ("Street", &input.street),
+            ("PCode", &input.postal_code),
+            ("City", &input.city),
         ] {
             if !value.trim().is_empty() {
                 self.field(tag, value);
-            } else if required {
+            } else if address.is_some_and(|a| a.requires(tag)) {
                 self.open.push(error(
                     node,
                     "phase.bidder",
@@ -199,7 +199,12 @@ impl<'a> Writer<'a> {
         {
             super::field(&mut xml, "VAT", vat.rate.lexical());
             // GAEB 3.1 tgTotals has no separate VATAmount.
-            if self.target.profile.version != "3.1" {
+            if self
+                .target
+                .root
+                .at("Award/BoQ/BoQInfo/Totals/VATAmount")
+                .is_some()
+            {
                 super::field(&mut xml, "VATAmount", vat.amount.lexical());
             }
             super::field(&mut xml, "TotalGross", vat.gross.lexical());
@@ -264,7 +269,7 @@ pub(super) fn description(
     texts: &[(String, String)],
     id: Option<&str>,
     marked: bool,
-    legacy: bool,
+    wrappers: bool,
 ) -> String {
     let mut body = String::from("<Description");
     if let Some(id) = id {
@@ -275,8 +280,8 @@ pub(super) fn description(
         body.push_str("<ComplTSB>Yes</ComplTSB>");
     }
     body.push_str("<DetailTxt>");
-    let caption = if legacy { "<ComplCaption/>" } else { "" };
-    let tail = if legacy { "<ComplTail/>" } else { "" };
+    let caption = if wrappers { "<ComplCaption/>" } else { "" };
+    let tail = if wrappers { "<ComplTail/>" } else { "" };
     for (label, value) in texts {
         let _ = write!(
             body,

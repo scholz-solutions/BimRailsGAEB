@@ -43,26 +43,40 @@ impl PartialEq for Term {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Award {
-    pub project: Option<String>,
-    pub project_id: Option<String>,
-    pub project_offset: usize,
-    pub currency: Option<String>,
-    pub currency_offset: usize,
-    pub key: Option<String>,
-    pub key_offset: usize,
-    pub label: Option<String>,
-    pub bill: String,
-    pub breakdown: Option<Vec<crate::bill::Level>>,
-    pub categories: Vec<Vec<String>>,
-    pub comment_permission: Option<usize>,
-    pub positions: Vec<Position>,
-    pub passages: Vec<complements::Passage>,
-    pub amounts: Vec<Declared>,
-    pub sections: Vec<bid_amounts::Section>,
-    pub omitted: HashSet<String>,
-    pub layout: Layout,
-    pub offset: usize,
+/// A tender, offer or award with its bill of quantities.
+pub struct Award {
+    pub(crate) project: Option<String>,
+    pub(crate) project_id: Option<String>,
+    pub(crate) project_offset: usize,
+    pub(crate) currency: Option<String>,
+    pub(crate) currency_offset: usize,
+    pub(crate) key: Option<String>,
+    pub(crate) key_offset: usize,
+    pub(crate) label: Option<String>,
+    pub(crate) bill: String,
+    pub(crate) breakdown: Option<Vec<crate::bill::Level>>,
+    pub(crate) categories: Vec<Vec<String>>,
+    pub(crate) comment_permission: Option<usize>,
+    pub(crate) positions: Vec<Position>,
+    pub(crate) passages: Vec<complements::Passage>,
+    pub(crate) amounts: Vec<Declared>,
+    pub(crate) sections: Vec<bid_amounts::Section>,
+    pub(crate) omitted: HashSet<String>,
+    pub(crate) layout: Layout,
+    pub(crate) offset: usize,
+}
+
+impl Award {
+    /// Name of the bill as supplied by the issuing party.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.bill
+    }
+
+    /// Position numbers, including surcharges, in bill order.
+    pub fn positions(&self) -> impl ExactSizeIterator<Item = &crate::PositionNumber> {
+        self.positions.iter().map(|p| &p.number)
+    }
 }
 
 #[derive(Clone, Debug, Default)]

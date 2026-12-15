@@ -78,17 +78,18 @@ impl<'a> Writer<'a> {
         let selection = data.select(articles(root)).map_err(diagnostic)?;
         self.open.extend(selection.open.into_iter().map(diagnostic));
         // GAEB 3.1 Order tgPrjInfo uses shorter identifiers than Award.
-        if self.target.profile.version == "3.1"
-            && let Some(project) = member(root, "PrjInfo")
+        if let Some(project) = member(root, "PrjInfo")
+            && let Some(shape) = self.target.root.child("PrjInfo")
         {
-            for (name, limit) in [("NamePrj", 8), ("LblPrj", 60)] {
-                if let Some(value) = member(project, name)
+            for (name, field) in shape.elements() {
+                if let Some(limit) = field.max_length()
+                    && let Some(value) = member(project, name)
                     && super::scalar(value).is_some_and(|s| s.chars().count() > limit)
                 {
                     self.open.push(error(
                         value,
                         "phase.project",
-                        "project field exceeds GAEB 3.1 Order tgPrjInfo limit",
+                        "project field exceeds Order tgPrjInfo limit",
                     ));
                     self.skipped.insert(value);
                 }

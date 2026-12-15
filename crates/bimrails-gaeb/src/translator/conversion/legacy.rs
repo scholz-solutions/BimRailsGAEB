@@ -108,18 +108,8 @@ impl Plan<'_> {
             return None;
         }
         let name = node.tag_name().name();
-        let alias = [
-            ("CostumerInfo", "CustomerInfo"),
-            ("CustumerArtNo", "CustomerArtNo"),
-            ("Costumer", "Customer"),
-            ("CostumerSubNo", "CustomerSubNo"),
-        ]
-        .into_iter()
-        .find_map(|(old, new)| match name {
-            n if n == old => Some(new),
-            n if n == new => Some(old),
-            _ => None,
-        })?;
+        let field = super::super::order::CustomerField::read(name)?;
+        let alias = field.tag(self.target.profile.version);
         let target = to.child(alias)?;
         let offset = node.range().start + prefix(node).len();
         let mut rename = |start| {

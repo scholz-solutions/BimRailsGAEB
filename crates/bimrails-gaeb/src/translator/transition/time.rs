@@ -153,12 +153,12 @@ pub(super) fn omits(node: Node<'_, '_>) -> bool {
 
 // X84Z tgGAEBInfo/Time derives from xs:time (XSD 1.0 §3.2.8).
 fn clock(value: &str) -> bool {
-    static TIME: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(
-        r"^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?|24:00:00(?:\.0+)?)(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?$"
-    ).ok()
+    static TIME: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        super::super::shapes::pattern(
+            r"(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?|24:00:00(?:\.0+)?)(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?",
+        )
     });
-    TIME.as_ref().is_some_and(|p| p.is_match(value))
+    TIME.is_match(value)
 }
 
 pub(super) fn nonempty(s: Option<&str>) -> Option<&str> {

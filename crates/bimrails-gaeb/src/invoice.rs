@@ -12,10 +12,11 @@ use crate::{
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Debug)]
-pub(crate) struct Statement {
-    pub offset: usize,
-    pub bill: bool,
-    pub lines: Vec<Line>,
+/// The positions in a contract or invoice.
+pub struct Statement {
+    pub(crate) offset: usize,
+    pub(crate) bill: bool,
+    pub(crate) lines: Vec<Line>,
 }
 
 #[derive(Debug)]
@@ -109,7 +110,12 @@ impl Line {
 }
 
 impl Statement {
-    pub fn compare(&self, invoice: &Self) -> Vec<(usize, Observation)> {
+    /// Invoice position numbers in document order.
+    pub fn positions(&self) -> impl ExactSizeIterator<Item = &PositionNumber> {
+        self.lines.iter().map(|line| &line.number)
+    }
+
+    pub(crate) fn compare(&self, invoice: &Self) -> Vec<(usize, Observation)> {
         let mut findings = vec![(invoice.offset, Observation::Bill(self.bill, invoice.bill))];
         let mut index = HashMap::new();
         for line in &self.lines {

@@ -8,7 +8,7 @@ impl Profile {
         RuleContext::new(
             self.phase,
             match self.version {
-                "3.1" => &[
+                crate::Version::V31 => &[
                     RuleSet::BidderOutlineFlag,
                     RuleSet::DeclaredComponents,
                     RuleSet::LotTax,
@@ -16,7 +16,7 @@ impl Profile {
                     RuleSet::UniformMarkupMethod,
                     RuleSet::UniformProvisionalTotals,
                 ],
-                "3.2" => &[
+                crate::Version::V32 => &[
                     RuleSet::AlphanumericIndex,
                     RuleSet::BaseUseItems,
                     RuleSet::ComponentSum,
@@ -32,7 +32,7 @@ impl Profile {
                     RuleSet::UniqueComplements,
                     RuleSet::UnpaddedLevels,
                 ],
-                "3.3" => &[
+                crate::Version::V33 => &[
                     RuleSet::AlphanumericIndex,
                     RuleSet::BaseUseItems,
                     RuleSet::CommentExplanations,
@@ -49,7 +49,7 @@ impl Profile {
                     RuleSet::TypedComponents,
                     RuleSet::UniqueComplements,
                 ],
-                "3.4" => &[
+                crate::Version::V34 => &[
                     RuleSet::AlphanumericIndex,
                     RuleSet::BaseUseItems,
                     RuleSet::CommentExplanations,
@@ -67,7 +67,6 @@ impl Profile {
                     RuleSet::TypedComponents,
                     RuleSet::UniqueComplements,
                 ],
-                _ => &[],
             },
         )
     }

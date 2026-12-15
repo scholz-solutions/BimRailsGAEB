@@ -1,6 +1,6 @@
 use super::{Diagnostic, Document};
 use bimrails_gaeb as gaeb;
-use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
+use pyo3::{prelude::*, types::PyBytes};
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 pub(super) struct Loss {
@@ -21,7 +21,7 @@ pub(super) fn wrap(
     py: Python<'_>,
     result: Result<gaeb::Conversion, gaeb::Diagnostic>,
 ) -> PyResult<Conversion> {
-    let result = result.map_err(|error| PyValueError::new_err(error.to_string()))?;
+    let result = result.map_err(crate::failure)?;
     let losses = result
         .losses
         .into_iter()

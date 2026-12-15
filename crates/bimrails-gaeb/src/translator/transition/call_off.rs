@@ -122,20 +122,6 @@ fn entry(node: Node<'_, '_>, ns: &str) -> Entry {
     }
 }
 
-// XML 1.0 §2.3 NameStartChar and NameChar, excluding ':' for xs:ID.
-fn name(id: &str) -> bool {
-    static ID: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
-        const FIRST: &str = concat!(
-            r"a-zA-Z_\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{2FF}\x{370}-\x{37D}\x{37F}-\x{1FFF}",
-            r"\x{200C}-\x{200D}\x{2070}-\x{218F}\x{2C00}-\x{2FEF}\x{3001}-\x{D7FF}",
-            r"\x{F900}-\x{FDCF}\x{FDF0}-\x{FFFD}\x{10000}-\x{EFFFF}"
-        );
-        const EXTRA: &str = r"0-9.\-\x{B7}\x{300}-\x{36F}\x{203F}-\x{2040}";
-        regex::Regex::new(&format!("^[{FIRST}][{FIRST}{EXTRA}]*$")).ok()
-    });
-    ID.as_ref().is_some_and(|p| p.is_match(id))
-}
-
 // X86ZE restricts tgItem to Qty and Description/WICNo. The text and price
 // of §5.3 remain in the framework identified by the original OZ.
 fn service(xml: &mut String, item: &Selection<'_>, number: usize, width: usize) {
@@ -308,7 +294,10 @@ impl<'a> Writer<'a> {
         let diagnostic = |i: Issue| self.source.diagnostic(i);
         let selected = data.select(&source, &mut open).map_err(diagnostic)?;
         self.open.extend(open.into_iter().map(diagnostic));
-        if selected.iter().any(|s| !name(s.id)) {
+        if selected
+            .iter()
+            .any(|s| !super::super::shapes::NC_NAME.is_match(s.id))
+        {
             return Err(error(bill, "phase.id", "invalid X86ZE ID"));
         }
         let width = (selected.len().saturating_mul(10)).to_string().len().max(4);

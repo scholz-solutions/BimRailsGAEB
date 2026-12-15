@@ -1,4 +1,4 @@
-use super::{Diagnostic, Document, Node, Schema, namespace_insert, parse, token, unique};
+use super::{Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse, token, unique};
 use std::{
     collections::HashMap,
     ops::Range,
@@ -135,7 +135,7 @@ impl Editor {
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
-    pub fn remove(&self, schema: &Schema, id: &str) -> Result<(), Diagnostic> {
+    pub fn remove(&self, schema: &dyn SchemaValidator, id: &str) -> Result<(), Diagnostic> {
         self.update(|doc| doc.remove(schema, id))
     }
 
@@ -145,7 +145,7 @@ impl Editor {
     /// Invalid edits leave the working copy unchanged.
     pub fn insert_before(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         id: &str,
         fragment: &[u8],
     ) -> Result<(), Diagnostic> {
@@ -158,7 +158,7 @@ impl Editor {
     /// Invalid edits leave the working copy unchanged.
     pub fn append(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         parent_id: &str,
         fragment: &[u8],
     ) -> Result<(), Diagnostic> {
@@ -169,7 +169,12 @@ impl Editor {
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
-    pub fn move_to(&self, schema: &Schema, id: &str, parent_id: &str) -> Result<(), Diagnostic> {
+    pub fn move_to(
+        &self,
+        schema: &dyn SchemaValidator,
+        id: &str,
+        parent_id: &str,
+    ) -> Result<(), Diagnostic> {
         self.update(|doc| doc.move_to(schema, id, parent_id))
     }
 
@@ -177,7 +182,12 @@ impl Editor {
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
-    pub fn replace(&self, schema: &Schema, id: &str, fragment: &[u8]) -> Result<(), Diagnostic> {
+    pub fn replace(
+        &self,
+        schema: &dyn SchemaValidator,
+        id: &str,
+        fragment: &[u8],
+    ) -> Result<(), Diagnostic> {
         self.update(|doc| doc.replace(schema, id, fragment))
     }
 
@@ -187,7 +197,7 @@ impl Editor {
     /// Invalid edits leave the working copy unchanged.
     pub fn move_before(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         id: &str,
         anchor_id: &str,
     ) -> Result<(), Diagnostic> {
@@ -200,7 +210,7 @@ impl Editor {
     /// Invalid edits leave the working copy unchanged.
     pub fn renumber(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         id: &str,
         number: &str,
         index: Option<&str>,

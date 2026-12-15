@@ -18,7 +18,7 @@ impl Document {
             return self.check_bid(bid);
         }
         let mut issues = self.check_alternative(bid)?;
-        if issues.is_empty() && matches!(profile.version, "3.1" | "3.2") {
+        if issues.is_empty() && profile.version.permits_difference() {
             let xml = parse(bid)?;
             let reference = super::alternative::reference(xml.root_element(), profile.version);
             if let Some((at, _)) = reference.names.first() {

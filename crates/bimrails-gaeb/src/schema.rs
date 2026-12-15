@@ -16,6 +16,7 @@ use std::{
 type Request = (Arc<[u8]>, mpsc::Sender<Vec<Diagnostic>>);
 
 /// A compiled, reusable XSD 1.0 schema. Validation never follows instance hints.
+#[derive(Debug)]
 pub struct Schema(mpsc::SyncSender<Request>);
 
 impl Schema {
@@ -23,7 +24,7 @@ impl Schema {
     ///
     /// # Errors
     /// Returns an error if loading the schema or starting the validator fails.
-    pub fn compile(path: impl AsRef<Path>) -> Result<Self, String> {
+    pub fn compile(path: impl AsRef<Path>) -> std::io::Result<Self> {
         let path = path.as_ref().to_owned();
         let (ready, result) = mpsc::channel();
         // libxml2's validation context is mutable and !Send. Keep it on its
@@ -33,7 +34,12 @@ impl Schema {
             .spawn(move || {
                 let mut context = match compile(&path) {
                     Ok(context) => context,
-                    Err(error) => return drop(ready.send(Err(error))),
+                    Err(error) => {
+                        return drop(ready.send(Err(std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            error,
+                        ))));
+                    }
                 };
                 let (send, receive) = mpsc::sync_channel(0);
                 let _ = ready.send(Ok(Self(send)));
@@ -44,14 +50,21 @@ impl Schema {
                     }
                     let _ = reply.send(issues);
                 }
-            })
-            .map_err(|e| e.to_string())?;
-        result.recv().map_err(|e| e.to_string())?
+            })?;
+        result
+            .recv()
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::BrokenPipe, e))?
     }
 
     /// Check XSD constraints separately from GAEB identity and business rules.
     #[must_use]
     pub fn validate(&self, document: &Document) -> Vec<Diagnostic> {
+        crate::SchemaValidator::validate(self, document)
+    }
+}
+
+impl crate::SchemaValidator for Schema {
+    fn validate(&self, document: &Document) -> Vec<Diagnostic> {
         let Some(bytes) = document.validation_source() else {
             return document.diagnostics().to_vec();
         };
@@ -96,12 +109,7 @@ fn messages(errors: Vec<StructuredError>) -> String {
 }
 
 fn failure(message: &str) -> Diagnostic {
-    Diagnostic {
-        code: "xsd.validation",
-        message: message.to_owned(),
-        line: 1,
-        column: 1,
-    }
+    Diagnostic::new("xsd.validation", message, 1, 1)
 }
 
 fn validate(context: &mut SchemaValidationContext, bytes: &[u8]) -> Vec<Diagnostic> {

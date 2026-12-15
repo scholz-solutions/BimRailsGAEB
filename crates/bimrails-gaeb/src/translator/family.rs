@@ -1,6 +1,6 @@
 use super::{Document, Node, award, costs, invoice, measurements, order};
 use crate::{
-    Diagnostic, Profile,
+    Diagnostic, Model, Profile,
     award::{Award, LotGroup},
     invoice::Statement,
     measurement::QtyDeterm,
@@ -67,13 +67,27 @@ pub(super) fn lots(root: Node<'_, '_>, profile: Profile) -> Vec<LotGroup> {
 }
 
 impl Document {
-    pub(super) fn model(&self) -> Result<&Family, Diagnostic> {
+    pub(super) fn projection(&self) -> Result<&Family, Diagnostic> {
         self.content
             .family
             .as_ref()
             .ok_or_else(|| self.family_error("an identified document"))?
             .as_ref()
             .map_err(Clone::clone)
+    }
+
+    /// Borrow the translated family without parsing the original XML again.
+    ///
+    /// # Errors
+    /// Returns the translation error when no unambiguous model is available.
+    pub fn model(&self) -> Result<Model<'_>, Diagnostic> {
+        Ok(match self.projection()? {
+            Family::Award(v) => Model::Award(v),
+            Family::Invoice(v) => Model::Invoice(v),
+            Family::Order(v) => Model::Order(v),
+            Family::QtyDeterm(v) => Model::QtyDeterm(v),
+            Family::ElementalCosting(v) => Model::ElementalCosting(&v.model),
+        })
     }
 
     fn family_error(&self, name: &str) -> Diagnostic {
@@ -85,27 +99,27 @@ impl Document {
             return contract.as_ref().map_err(Clone::clone);
         }
         match self.model()? {
-            Family::Invoice(v) => Ok(v),
+            Model::Invoice(v) => Ok(v),
             _ => Err(self.family_error("an invoice or contract")),
         }
     }
 
     pub(super) fn order_model(&self) -> Result<&OrderDocument, Diagnostic> {
         match self.model()? {
-            Family::Order(v) => Ok(v),
+            Model::Order(v) => Ok(v),
             _ => Err(self.family_error("an order")),
         }
     }
 
     pub(super) fn qty_determ(&self) -> Result<&QtyDeterm, Diagnostic> {
         match self.model()? {
-            Family::QtyDeterm(v) => Ok(v),
+            Model::QtyDeterm(v) => Ok(v),
             _ => Err(self.family_error("a quantity determination")),
         }
     }
 
     pub(super) fn elemental_costing(&self) -> Result<&costs::Projection, Diagnostic> {
-        match self.model()? {
+        match self.projection()? {
             Family::ElementalCosting(v) => Ok(v),
             _ => Err(self.family_error("an elemental costing")),
         }

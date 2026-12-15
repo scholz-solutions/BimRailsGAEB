@@ -177,7 +177,7 @@ fn projected_position(
     if item.item.facts.content.lead.parts && matches!(profile.phase, "83" | "84" | "85") {
         item.subitems = subitems(node, profile, labels)?;
     }
-    if profile.version == "3.4" {
+    if profile.version == crate::Version::V34 {
         item.indicators = indicators(node, profile.namespace);
     }
     Ok(item)
@@ -238,7 +238,7 @@ fn passage(
         anchor,
         descriptions,
         // DA84 (2009-12) drops Remark. X84 schemas and GAEB 2008-001 also allow its answer.
-        optional: remark && profile.version == "3.1",
+        optional: remark && profile.version == crate::Version::V31,
     }))
 }
 
@@ -437,17 +437,12 @@ fn check_prices(lines: &award::IndependentPrices<'_>) -> award::bid_amounts::Che
         return lines.check(0..lines.len());
     }
     let middle = lines.len() / 2;
-    std::thread::scope(|scope| {
-        let second = || lines.check(middle..lines.len());
-        let worker = std::thread::Builder::new().spawn_scoped(scope, second);
-        let mut issues = lines.check(0..middle);
-        let tail = match worker {
-            Ok(thread) => thread.join().unwrap_or_else(|_| second()),
-            Err(_) => second(),
-        };
-        issues.merge(tail);
-        issues
-    })
+    let (tail, mut issues) = super::parallel::both(
+        || lines.check(middle..lines.len()),
+        || lines.check(0..middle),
+    );
+    issues.merge(tail);
+    issues
 }
 
 fn matching<'a>(
@@ -484,9 +479,10 @@ impl Document {
     }
 
     pub(super) fn bill_model(&self) -> Result<&Award, Diagnostic> {
-        self.model()?
-            .bill()
-            .ok_or_else(|| self.at(0, "gaeb.phase", "expected a bill".into()))
+        match self.model()? {
+            crate::Model::Award(v) => Ok(v),
+            _ => Err(self.at(0, "gaeb.phase", "expected a bill".into())),
+        }
     }
 
     pub(super) fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {

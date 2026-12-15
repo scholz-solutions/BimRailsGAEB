@@ -255,10 +255,10 @@ fn labels(info: Node<'_, '_>, out: &mut Vec<(usize, Observation)>) {
 // GAEB 3.2–3.4 X86 restricts tgAwardInfo: it can carry MaintInfo
 // and MastAgrInfo but cannot declare SpecialType.
 fn declares_type(profile: Profile) -> bool {
-    super::shapes::Edition::find(profile.version, profile.phase, None)
-        .and_then(|e| e.root.child("Award"))
-        .and_then(|a| a.child("AwardInfo"))
-        .and_then(|i| i.child("SpecialType"))
+    profile
+        .version
+        .edition(profile.phase, None)
+        .and_then(|e| e.root.at("Award/AwardInfo/SpecialType"))
         .is_some()
 }
 
@@ -315,7 +315,7 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
         }
         let start = out.len();
         // The general 3.1 Award schema permits markup types even in X84.
-        if profile.phase == "84" && profile.version == "3.1" {
+        if profile.phase == "84" && profile.version == crate::Version::V31 {
             out.extend(
                 bill.descendants()
                     .filter(|n| n.has_tag_name((ns, "MarkupItem")))

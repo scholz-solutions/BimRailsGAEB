@@ -2,7 +2,7 @@
 //! those ranges in the original XML, preserving untouched text and decimal spelling.
 //! libxml2 provides XSD validation but its tree API lacks these byte ranges.
 
-use self::{decimals::decimal_name, version::Translator};
+use self::decimals::decimal_name;
 use crate::location::Coordinates;
 use crate::{
     Decimal, Diagnostic, Profile,
@@ -13,6 +13,7 @@ use crate::{
 };
 use roxmltree::{Document as Xml, Node};
 use std::sync::{Arc, OnceLock};
+pub use version::Version;
 pub(crate) use version::profiles;
 
 /// A decimal occurrence in a translated document, in source order.
@@ -121,7 +122,8 @@ impl Document {
 
     fn read_inner(bytes: &[u8], order: Option<utf16::Order>) -> Self {
         let view = declaration::view(bytes, order);
-        if bytes.len() > 512 * 1024
+        if cfg!(feature = "parallel")
+            && bytes.len() > 512 * 1024
             && view.is_none()
             && let Some(doc) = parallel::read(bytes, order)
         {
@@ -143,9 +145,9 @@ impl Document {
                 doc.well_formed = true;
                 let root = xml.root_element();
                 match detect(root) {
-                    Ok((reader, profile)) => {
+                    Ok(profile) => {
                         doc.profile = Some(profile);
-                        (doc.decimals, doc.content) = translate(root, reader, profile);
+                        (doc.decimals, doc.content) = translate(root, profile);
                     }
                     Err(errors) => doc.diagnostics = errors,
                 }
@@ -166,7 +168,10 @@ impl Document {
             .map_or(&self.bytes, |source| &source.raw)
     }
 
-    pub(super) fn validation_source(&self) -> Option<Arc<[u8]>> {
+    /// Well-formed XML for an external validator, normalized to UTF-8.
+    /// On parse failure use [`Self::diagnostics`] instead.
+    #[must_use]
+    pub fn validation_source(&self) -> Option<Arc<[u8]>> {
         self.well_formed
             .then(|| Arc::clone(self.view.as_ref().unwrap_or(&self.bytes)))
     }
@@ -220,7 +225,7 @@ impl Document {
         self.profile
     }
 
-    /// Parsing and identity errors. Use [`crate::Schema::validate`] for XSD errors.
+    /// Parsing and identity errors. Use [`crate::SchemaValidator::validate`] for XSD errors.
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
@@ -326,12 +331,7 @@ fn scalar(node: Node<'_, '_>) -> Option<String> {
     )
 }
 
-fn check_release(
-    reader: &Translator,
-    header: Node<'_, '_>,
-    profile: Profile,
-    errors: &mut Vec<Diagnostic>,
-) {
+fn check_release(header: Node<'_, '_>, profile: Profile, errors: &mut Vec<Diagnostic>) {
     let mut dates = header
         .children()
         .filter(|n| n.has_tag_name((profile.namespace, "VersDate")));
@@ -341,7 +341,7 @@ fn check_release(
     }
     if let Some(value) = scalar(date)
         && let Some(month) = shapes::year_month(&value)
-        && !reader.supports(profile, month)
+        && !profile.supports(month)
     {
         errors.push(error(
             date,
@@ -364,7 +364,7 @@ fn phase_value(family: Node<'_, '_>, errors: &mut Vec<Diagnostic>) -> Option<Str
 
 // GAEB entry schemas: tgGAEB, tgGAEBQD and tgGAEB_Cost. Restrict lookup
 // to the actual header and family. Embedded markup cannot spoof a DP.
-fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diagnostic>> {
+fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     let ns = root.tag_name().namespace();
     let candidates: Vec<_> = profiles()
         .iter()
@@ -377,15 +377,14 @@ fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diag
             "unknown GAEB root or namespace",
         )]);
     }
-    let reader = Translator::find(candidates[0].version)
-        .ok_or_else(|| vec![error(root, "gaeb.unsupported", "unknown version")])?;
     let mut errors = Vec::new();
     let mut headers = root
         .children()
         .filter(|n| n.has_tag_name((ns.unwrap_or_default(), "GAEBInfo")));
     let first = headers.next();
     if let Some(header) = first {
-        if single(header, "Version", &mut errors).as_deref() != Some(candidates[0].version) {
+        if single(header, "Version", &mut errors).as_deref() != Some(candidates[0].version.as_str())
+        {
             errors.push(error(
                 header,
                 "gaeb.version",
@@ -400,7 +399,7 @@ fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diag
     }
     // GAEB_DA_XML_89_3.2_2013-10.xsd, tgGAEB/Invoice has minOccurs="0".
     let mut selected = match candidates.as_slice() {
-        [p] if (p.version, p.phase) == ("3.2", "89") => Some(**p),
+        [p] if (p.version, p.phase) == (Version::V32, "89") => Some(**p),
         _ => None,
     };
     for family in root.children().filter(|n| {
@@ -426,37 +425,22 @@ fn detect(root: Node<'_, '_>) -> Result<(&'static Translator, Profile), Vec<Diag
         errors.push(error(root, "gaeb.missing", "missing GAEB document family"));
     }
     if let (Some(header), Some(profile)) = (first, selected) {
-        check_release(reader, header, profile, &mut errors);
+        check_release(header, profile, &mut errors);
     }
-    selected
-        .filter(|_| errors.is_empty())
-        .map(|p| (reader, p))
-        .ok_or(errors)
+    selected.filter(|_| errors.is_empty()).ok_or(errors)
 }
 
-fn translate(
-    root: Node<'_, '_>,
-    reader: &Translator,
-    profile: Profile,
-) -> (Vec<Field>, Arc<Projection>) {
+fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projection>) {
     let decimals = || {
         let mut widths = Vec::new();
         let fields = fields(root, profile, &mut widths);
         (fields, widths)
     };
-    let content = || reader.read(root, profile);
+    let content = || profile.read(root);
     let ((fields, widths), mut model) = if root.range().len() < 256 * 1024 {
         (decimals(), content())
     } else {
-        std::thread::scope(|scope| {
-            let worker = std::thread::Builder::new().spawn_scoped(scope, decimals);
-            let model = content();
-            let numbers = match worker {
-                Ok(thread) => thread.join().unwrap_or_else(|_| decimals()),
-                Err(_) => decimals(),
-            };
-            (numbers, model)
-        })
+        parallel::both(decimals, content)
     };
     model.observations.widths = widths;
     (fields, Arc::new(model))
@@ -511,7 +495,7 @@ fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>
         .filter_map(move |node| {
             let name = decimal_name(node.tag_name().name())?;
             if name == "Multiplicator"
-                && profile.version == "3.1"
+                && profile.version == crate::Version::V31
                 && !decimal_factor(node, profile.namespace)
             {
                 return None;

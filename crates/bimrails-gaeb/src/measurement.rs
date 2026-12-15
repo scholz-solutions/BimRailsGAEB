@@ -51,15 +51,23 @@ pub(crate) enum Edition {
 pub(crate) type Fields = BTreeMap<&'static str, (usize, String)>;
 
 #[derive(Debug)]
-pub(crate) struct QtyDeterm {
-    pub at: usize,
-    pub references: Fields,
-    pub info_at: usize,
-    pub method_at: Option<usize>,
-    pub edition: Option<Edition>,
-    pub levels: Option<Vec<crate::bill::Level>>,
-    pub level_offsets: Vec<[usize; 4]>,
-    pub entries: Vec<Entry>,
+/// Quantities recorded against bill positions.
+pub struct QtyDeterm {
+    pub(crate) at: usize,
+    pub(crate) references: Fields,
+    pub(crate) info_at: usize,
+    pub(crate) method_at: Option<usize>,
+    pub(crate) edition: Option<Edition>,
+    pub(crate) levels: Option<Vec<crate::bill::Level>>,
+    pub(crate) level_offsets: Vec<[usize; 4]>,
+    pub(crate) entries: Vec<Entry>,
+}
+
+impl QtyDeterm {
+    /// Position numbers and declared quantities, before evaluating the takeoffs.
+    pub fn quantities(&self) -> impl ExactSizeIterator<Item = (&PositionNumber, Option<&Decimal>)> {
+        self.entries.iter().map(|e| (&e.number, e.stated.as_ref()))
+    }
 }
 
 #[derive(Debug)]

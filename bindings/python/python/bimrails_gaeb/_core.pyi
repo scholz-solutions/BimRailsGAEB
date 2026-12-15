@@ -20,6 +20,7 @@ __all__ = [
     "Editor",
     "Element",
     "Field",
+    "GaebError",
     "Indicator",
     "LineAmounts",
     "Loss",
@@ -63,6 +64,12 @@ class Diagnostic:
     def line(self) -> int: ...
     @property
     def column(self) -> int: ...
+
+class GaebError(ValueError):
+    code: str
+    message: str
+    line: int
+    column: int
 
 @final
 class Field:

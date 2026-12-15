@@ -15,11 +15,7 @@ use std::collections::HashSet;
 // caption so the name remains human-readable and BoQInfo/Name stays intact.
 const LABEL: &str = "Bezugsangebot";
 
-fn permits_difference(version: &str) -> bool {
-    matches!(version, "3.1" | "3.2")
-}
-
-pub(super) fn reference(root: Node<'_, '_>, version: &str) -> Reference {
+pub(super) fn reference(root: Node<'_, '_>, version: crate::Version) -> Reference {
     let value = |node: Node<'_, '_>| {
         node.descendants()
             .filter(Node::is_text)
@@ -40,7 +36,7 @@ pub(super) fn reference(root: Node<'_, '_>, version: &str) -> Reference {
         })
         .collect();
     Reference {
-        allowed: permits_difference(version),
+        allowed: version.permits_difference(),
         names,
     }
 }
@@ -173,7 +169,7 @@ impl<'a> Writer<'a> {
         root: Node<'a, 'a>,
         data: &'a AlternativeData,
     ) -> Result<(), Diagnostic> {
-        if data.reference_name.is_some() && !permits_difference(self.target.profile.version) {
+        if data.reference_name.is_some() && !self.target.profile.version.permits_difference() {
             return Err(crate::translator::error(
                 root,
                 "phase.transition",
@@ -229,7 +225,8 @@ impl<'a> Writer<'a> {
                         &line.texts,
                         member(node, "Description").and_then(|d| d.attribute("ID")),
                         true,
-                        self.target.profile.version == "3.1",
+                        self.target.root.at("Award/BoQ/BoQBody/Itemlist/Item/Description/CompleteText/DetailTxt/TextComplement")
+                            .is_some_and(|t| t.requires("ComplCaption")),
                     );
                     self.generated(node, "Description", body);
                 }
@@ -263,7 +260,14 @@ impl<'a> Writer<'a> {
             return false;
         }
         match node.tag_name().name() {
-            "Item" => tag != "QU" || self.target.profile.version == "3.1",
+            "Item" => {
+                tag != "QU"
+                    || !self
+                        .target
+                        .root
+                        .at("Award/BoQ/BoQBody/Itemlist/Item")
+                        .is_some_and(|i| i.requires(tag))
+            }
             _ => !matches!(tag, "MarkupType" | "Description" | "MarkupSubQty"),
         }
     }

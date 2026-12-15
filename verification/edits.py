@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+import bimrails_gaeb as gaeb
 import pytest
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -78,7 +79,8 @@ def sequence(doc, draw, schema, validate):
         before = editor.document().to_bytes()
         try:
             getattr(editor, action)(schema, *args)
-        except ValueError:
+        except gaeb.GaebError as exc:
+            assert exc.code and exc.message and exc.line > 0 and exc.column > 0
             assert editor.document().to_bytes() == before
             yield "rejected"
             continue

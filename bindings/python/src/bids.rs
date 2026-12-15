@@ -1,7 +1,7 @@
 //! Translate the Rust price table without applying Python arithmetic.
 use super::{Diagnostic, Document};
 use bimrails_gaeb as gaeb;
-use pyo3::{exceptions::PyValueError, prelude::*};
+use pyo3::prelude::*;
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 pub(super) struct Bidder {
@@ -144,7 +144,7 @@ pub(super) fn check(
             .check_bid(&bid.0)
             .map(|v| v.iter().map(Into::into).collect())
     })
-    .map_err(|error| PyValueError::new_err(error.to_string()))
+    .map_err(crate::failure)
 }
 
 pub(super) fn compare(
@@ -155,6 +155,6 @@ pub(super) fn compare(
     let documents: Vec<_> = bids.iter().map(|bid| &bid.get().0).collect();
     let rows = py
         .detach(|| request.0.compare_bids(&documents))
-        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        .map_err(crate::failure)?;
     Ok(rows.into_iter().map(BidRow).collect())
 }

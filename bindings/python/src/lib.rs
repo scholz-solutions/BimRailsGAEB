@@ -12,6 +12,25 @@ use pyo3::{
 };
 use std::path::PathBuf;
 
+pyo3::create_exception!(
+    bimrails_gaeb._core,
+    GaebError,
+    PyValueError,
+    "A GAEB diagnostic with one-based source coordinates."
+);
+
+fn failure(issue: gaeb::Diagnostic) -> PyErr {
+    let error = GaebError::new_err(issue.to_string());
+    let result: PyResult<()> = Python::attach(|py| {
+        let value = error.value(py);
+        value.setattr("code", issue.code)?;
+        value.setattr("message", issue.message)?;
+        value.setattr("line", issue.line)?;
+        value.setattr("column", issue.column)
+    });
+    result.err().unwrap_or(error)
+}
+
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 struct Profile {
     version: &'static str,
@@ -101,7 +120,7 @@ fn wrap_amounts(
     py: Python<'_>,
     result: Result<Vec<gaeb::ItemAmount>, gaeb::Diagnostic>,
 ) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
-    let amounts = result.map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let amounts = result.map_err(failure)?;
     let decimal = py.import("decimal")?.getattr("Decimal")?;
     amounts
         .into_iter()
@@ -190,7 +209,7 @@ impl Document {
                     boq_id,
                 })
             })
-            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+            .map_err(failure)?;
         Ok((
             conversion::derive(py, invitation)?,
             conversion::derive(py, bid)?,
@@ -216,7 +235,7 @@ impl Document {
                 let selected = items.into_iter().flatten().collect();
                 self.0.request_supplement(&issue, &selected)
             })
-            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -240,7 +259,7 @@ impl Document {
                     },
                 )
             })
-            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -292,7 +311,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_bid(&issue, &bid))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -352,7 +371,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_alternative(&issue, &offer))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -383,7 +402,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_estimate(&issue, &estimate))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -426,7 +445,7 @@ impl Document {
                 None => self.0.award_bid(&issue, &bid.0, &award),
                 Some(base) => self.0.award_difference(&issue, &bid.0, base, &award),
             })
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -460,7 +479,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_order_reply(&issue, &reply))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -500,7 +519,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_inquiry(&issue, &inquiry))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -533,7 +552,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_purchase(&issue, &purchase))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -563,7 +582,7 @@ impl Document {
                 self.0
                     .prepare_invoice(phase, &issue, &values, details.map(|d| &d.0))
             })
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -586,7 +605,7 @@ impl Document {
                 self.0
                     .prepare_invoice_without_items(phase, &issue, details.map(|d| &d.0))
             })
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -605,7 +624,7 @@ impl Document {
 
     #[getter]
     fn version(&self) -> PyResult<&'static str> {
-        Ok(self.profile()?.version)
+        Ok(self.profile()?.version.as_str())
     }
     #[getter]
     fn phase(&self) -> PyResult<&'static str> {
@@ -642,9 +661,7 @@ impl Document {
     }
 
     fn measurements(&self, py: Python<'_>) -> PyResult<Vec<measurements::Measurement>> {
-        let values = py
-            .detach(|| self.0.measurements())
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let values = py.detach(|| self.0.measurements()).map_err(failure)?;
         measurements::wrap(py, values)
     }
 
@@ -663,7 +680,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_measurements(&issue, method))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -673,7 +690,7 @@ impl Document {
                 .check_measurements(&reply.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(failure)
     }
 
     fn reissue(
@@ -704,9 +721,7 @@ impl Document {
     }
 
     fn bill_totals(&self, py: Python<'_>) -> PyResult<Vec<BillTotal>> {
-        let bills = py
-            .detach(|| self.0.bill_totals())
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let bills = py.detach(|| self.0.bill_totals()).map_err(failure)?;
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         bills
             .into_iter()
@@ -796,7 +811,7 @@ impl Document {
                 .differences(&other.0)
                 .map(|rows| rows.into_iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     #[pyo3(signature=(bid,contract,*,reference=None))]
@@ -816,7 +831,7 @@ impl Document {
             }
             .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     fn import_calculation(
@@ -833,7 +848,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.import_calculation(&issue, &calculation.0))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -847,7 +862,7 @@ impl Document {
                 .check_calculation(&calculation.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     fn check_invoice(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
@@ -856,7 +871,7 @@ impl Document {
                 .check_invoice(&reply.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     fn check_confirmation(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
@@ -865,7 +880,7 @@ impl Document {
                 .check_confirmation(&reply.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     fn check_order(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
@@ -874,7 +889,7 @@ impl Document {
                 .check_order(&reply.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     #[expect(
@@ -912,7 +927,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_time_bid(&issue, &bid))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -922,7 +937,7 @@ impl Document {
                 .check_time_bid(&bid.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(failure)
     }
 
     #[expect(
@@ -952,7 +967,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.award_time_bid(&issue, &bid.0, &award))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -967,7 +982,7 @@ impl Document {
                 .check_time_award(&bid.0, &contract.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(failure)
     }
 
     #[expect(
@@ -1018,7 +1033,7 @@ impl Document {
         };
         let result = py
             .detach(|| self.0.prepare_call_off(&issue, &order))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         conversion::derive(py, result)
     }
 
@@ -1028,7 +1043,7 @@ impl Document {
                 .check_call_off(&order.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(failure)
     }
 
     fn check_alternative(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
@@ -1037,7 +1052,7 @@ impl Document {
                 .check_alternative(&bid.0)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(failure)
     }
 
     fn check_difference_bid(
@@ -1051,7 +1066,7 @@ impl Document {
                 .check_difference_bid(&bid.0, reference_name)
                 .map(|v| v.iter().map(Into::into).collect())
         })
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+        .map_err(failure)
     }
 
     fn check_bid(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
@@ -1060,9 +1075,7 @@ impl Document {
 
     /// Compare item prices across X84 responses in input order.
     fn cost_approaches(&self, py: Python<'_>) -> PyResult<Vec<CostApproach>> {
-        let entries = py
-            .detach(|| self.0.cost_approaches())
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let entries = py.detach(|| self.0.cost_approaches()).map_err(failure)?;
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         let original =
             |value: Option<gaeb::Decimal>| amount(&decimal, value.map(|v| v.lexical().to_owned()));
@@ -1085,7 +1098,7 @@ impl Document {
     fn reconcile_items(&self, py: Python<'_>, other: &Document) -> PyResult<Vec<Reconciliation>> {
         let rows = py
             .detach(|| self.0.reconcile_items(&other.0))
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(failure)?;
         let decimal = py.import("decimal")?.getattr("Decimal")?;
         rows.into_iter()
             .map(|row| {
@@ -1116,7 +1129,7 @@ impl Document {
                 .check_rules()
                 .map(|issues| issues.iter().map(Into::into).collect())
         })
-        .map_err(|error| PyValueError::new_err(error.to_string()))
+        .map_err(failure)
     }
 
     #[getter]
@@ -1142,13 +1155,9 @@ impl Document {
 
     fn profile(&self) -> PyResult<gaeb::Profile> {
         self.0.profile().ok_or_else(|| {
-            PyValueError::new_err(
-                self.0
-                    .diagnostics()
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("\n"),
+            self.0.diagnostics().first().cloned().map_or_else(
+                || PyValueError::new_err("missing document profile"),
+                failure,
             )
         })
     }
@@ -1164,8 +1173,7 @@ impl Schema {
         py: Python<'_>,
         operation: impl FnOnce(&gaeb::Schema) -> Result<T, gaeb::Diagnostic> + Send,
     ) -> PyResult<T> {
-        py.detach(|| operation(&self.0))
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+        py.detach(|| operation(&self.0)).map_err(failure)
     }
 
     fn edit(
@@ -1184,7 +1192,7 @@ impl Schema {
     fn new(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
         py.detach(|| gaeb::Schema::compile(path))
             .map(Self)
-            .map_err(PyValueError::new_err)
+            .map_err(|e| PyValueError::new_err(e.to_string()))
     }
     /// Return the XSD violations, separately from identity diagnostics.
     fn validate(&self, py: Python<'_>, document: &Document) -> Vec<Diagnostic> {
@@ -1212,7 +1220,8 @@ mod _core {
     use super::pricing::{CallOffLine, Indicator, LineAmounts, OrderPrice, SubBid, line_amounts};
     #[pymodule_export]
     use super::{
-        BillTotal, CostApproach, Diagnostic, Document, Field, Profile, Reconciliation, Schema,
+        BillTotal, CostApproach, Diagnostic, Document, Field, GaebError, Profile, Reconciliation,
+        Schema,
     };
     use pyo3::prelude::*;
 
@@ -1221,7 +1230,7 @@ mod _core {
         bimrails_gaeb::profiles()
             .iter()
             .map(|p| Profile {
-                version: p.version,
+                version: p.version.as_str(),
                 phase: p.phase,
                 namespace: p.namespace,
                 family: p.family,

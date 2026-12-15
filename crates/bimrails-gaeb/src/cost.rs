@@ -47,11 +47,12 @@ pub(crate) fn unit_cost(
 }
 
 #[derive(Debug)]
-pub(crate) struct ElementalCosting {
-    pub offset: usize,
-    pub currency: Option<String>,
-    pub elements: Option<Vec<Element>>,
-    pub bills: BTreeMap<BillId, EmbeddedBill>,
+/// Construction elements and the corresponding cost approaches.
+pub struct ElementalCosting {
+    pub(crate) offset: usize,
+    pub(crate) currency: Option<String>,
+    pub(crate) elements: Option<Vec<Element>>,
+    pub(crate) bills: BTreeMap<BillId, EmbeddedBill>,
 }
 
 // Lib5x tgElementalCosting/BoQ. Retain document order even for absent or duplicate IDs.
@@ -108,11 +109,15 @@ impl Element {
 }
 
 impl ElementalCosting {
+    /// Cost approaches in element order.
     pub fn approaches(&self) -> impl Iterator<Item = &CostApproach> {
         self.bills.values().flat_map(|bill| &bill.approaches)
     }
 
-    pub fn for_comparison(&self, other: Option<&Self>) -> Result<Option<&EmbeddedBill>, Fault> {
+    pub(crate) fn for_comparison(
+        &self,
+        other: Option<&Self>,
+    ) -> Result<Option<&EmbeddedBill>, Fault> {
         let mut bills = self.bills.iter();
         let first = bills.next();
         if let Some((extra, _)) = bills.next() {
@@ -130,7 +135,7 @@ impl ElementalCosting {
 
     // GAEB 3.3/3.4 §§10.1–2. Native comparisons use element numbers independently
     // of project references; only comparison with an external bill resolves them.
-    pub fn catalog(&self, project: Option<&Project<'_>>) -> Result<Bill, Fault> {
+    pub(crate) fn catalog(&self, project: Option<&Project<'_>>) -> Result<Bill, Fault> {
         let elements =
             self.elements
                 .as_ref()

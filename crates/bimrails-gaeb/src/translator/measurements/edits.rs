@@ -1,5 +1,5 @@
 use crate::{
-    Diagnostic, Document, IssueData, Schema,
+    Diagnostic, Document, IssueData, SchemaValidator,
     measurement::address,
     translator::{
         Node,
@@ -144,7 +144,7 @@ impl Document {
     /// Rejects unknown IDs, invalid issuer data, REB errors and invalid X31 output.
     pub fn add_takeoffs(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         data: &IssueData<'_>,
         rows: &BTreeMap<String, Vec<String>>,
     ) -> Result<Self, Diagnostic> {

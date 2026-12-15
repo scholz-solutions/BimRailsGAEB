@@ -1,11 +1,10 @@
 use super::{
-    Diagnostic, Document,
+    Diagnostic, Document, Version,
     fields::required,
     parse,
     rewrite::{self, Edit},
     scalar,
     shapes::{Edition, Shape},
-    version::Translator,
 };
 use roxmltree::Node;
 use std::{
@@ -44,16 +43,20 @@ impl Document {
     ///
     /// # Errors
     /// The input must be identifiable and the target must support this phase.
-    pub fn convert(&self, version: &str) -> Result<Conversion, Diagnostic> {
-        self.change_edition(version, None)
+    pub fn convert(&self, version: impl AsRef<str>) -> Result<Conversion, Diagnostic> {
+        self.change_edition(version.as_ref(), None)
     }
 
     /// Select a specific target `VersDate`, e.g. for returning to an older release.
     ///
     /// # Errors
     /// The input must be identifiable and the release must support this phase.
-    pub fn convert_release(&self, version: &str, release: &str) -> Result<Conversion, Diagnostic> {
-        self.change_edition(version, Some(release))
+    pub fn convert_release(
+        &self,
+        version: impl AsRef<str>,
+        release: &str,
+    ) -> Result<Conversion, Diagnostic> {
+        self.change_edition(version.as_ref(), Some(release))
     }
 
     fn change_edition(
@@ -73,14 +76,14 @@ impl Document {
                 ),
             )
         };
-        let writer = Translator::find(version).ok_or_else(unavailable)?;
+        let writer = Version::parse(version).ok_or_else(unavailable)?;
         writer.write(self, release, unavailable)
     }
 }
 
-impl Translator {
+impl Version {
     fn write(
-        &self,
+        self,
         doc: &Document,
         release: Option<&str>,
         unavailable: impl Fn() -> Diagnostic,
@@ -115,8 +118,8 @@ impl Translator {
         plan.project(root)?;
         plan.identity(
             required(info, "Version")?,
-            profile.version,
-            target.profile.version,
+            profile.version.as_str(),
+            target.profile.version.as_str(),
         )?;
         plan.identity(date, source.date, target.date)?;
         plan.losses.sort_by_key(|loss| loss.offset);
@@ -286,13 +289,12 @@ impl Plan<'_> {
     fn required(&mut self, node: Node<'_, '_>, from: Shape, to: Shape, retained: &[&str]) {
         for name in to.missing(node, retained) {
             if name == "CompleteText|OutlineText"
-                && !from.required().any(|n| n == name)
+                && !from.requires(name)
                 && self.empty_description(node)
             {
                 continue;
             }
-            if self.target.legacy()
-                && node.tag_name().name() == "TextComplement"
+            if node.tag_name().name() == "TextComplement"
                 && retained.contains(&"ComplBody")
                 && matches!(name, "ComplCaption" | "ComplTail")
             {
@@ -339,15 +341,15 @@ impl Plan<'_> {
         };
         if name == "Description"
             && self.target.profile.phase == "84"
-            && !to.required().any(|n| n == name)
+            && !to.requires(name)
             && legacy::outline_only(child, old, target)
         {
             return None;
         }
         let item = || self.quantities.get(&node.range().start);
         if name == "QtySplit"
-            && target.required().any(|n| n == "CtlgAssign")
-            && !old.required().any(|n| n == "CtlgAssign")
+            && target.requires("CtlgAssign")
+            && !old.requires("CtlgAssign")
             && item().is_some_and(|item| item.has_whole_split())
             && legacy::plain_split(child)
         {

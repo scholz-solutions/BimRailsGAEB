@@ -110,8 +110,9 @@ def round_trip(oracle, xsd, doc, tree, version):
     target = select(files, version, phase)
     try:
         forward = doc.convert(version)
-    except ValueError as exc:
-        assert target is None and str(exc), exc
+    except gaeb.GaebError as exc:
+        located([exc])
+        assert target is None and exc.message, exc
         assert doc.to_bytes() == original
         return
     assert target

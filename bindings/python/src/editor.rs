@@ -1,9 +1,5 @@
 use super::{Document, Schema, gaeb};
-use pyo3::{
-    exceptions::{PyReferenceError, PyValueError},
-    prelude::*,
-    types::PyBytes,
-};
+use pyo3::{exceptions::PyReferenceError, prelude::*, types::PyBytes};
 
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(crate) struct Editor(pub gaeb::Editor);
@@ -16,12 +12,12 @@ impl Editor {
     fn document(&self, py: Python<'_>) -> PyResult<Document> {
         py.detach(|| self.0.document())
             .map(|doc| Document::from_core(py, doc))
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+            .map_err(crate::failure)
     }
     fn element(&self, py: Python<'_>, id: &str) -> PyResult<Element> {
         py.detach(|| self.0.element(id))
             .map(Element)
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+            .map_err(crate::failure)
     }
     #[pyo3(signature=(schema,id,number,index=None))]
     fn renumber(
@@ -83,7 +79,7 @@ impl Element {
                 if e.code == "edit.deleted" {
                     PyReferenceError::new_err(e.to_string())
                 } else {
-                    PyValueError::new_err(e.to_string())
+                    crate::failure(e)
                 }
             })
     }

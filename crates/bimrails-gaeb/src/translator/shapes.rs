@@ -2,6 +2,26 @@ use crate::Profile;
 use regex::Regex;
 use std::sync::LazyLock;
 
+// XSD 1.0 Part 2, appendix F. A wildcard excludes both CR and LF.
+#[expect(
+    clippy::expect_used,
+    reason = "only constants and the bundled XSD catalog supply patterns"
+)]
+pub(super) fn pattern(expression: &str) -> Regex {
+    Regex::new(&format!(r"\A(?R:{expression})\z")).expect("invalid built-in GAEB pattern")
+}
+
+// XML 1.0 §2.3, Namespaces in XML §3. NCName excludes colons from Name.
+pub(super) static NC_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    const FIRST: &str = concat!(
+        r"a-zA-Z_\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{2FF}\x{370}-\x{37D}\x{37F}-\x{1FFF}",
+        r"\x{200C}-\x{200D}\x{2070}-\x{218F}\x{2C00}-\x{2FEF}\x{3001}-\x{D7FF}",
+        r"\x{F900}-\x{FDCF}\x{FDF0}-\x{FFFD}\x{10000}-\x{EFFFF}"
+    );
+    const EXTRA: &str = r"0-9.\-\x{B7}\x{300}-\x{36F}\x{203F}-\x{2040}";
+    pattern(&format!("[{FIRST}][{FIRST}{EXTRA}]*"))
+});
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Edition {
     pub profile: Profile,
@@ -12,7 +32,7 @@ pub(super) struct Edition {
 
 impl Edition {
     pub fn legacy(self) -> bool {
-        self.profile.version == "3.1"
+        self.profile.version == crate::Version::V31
     }
 
     // GAEB 3.1 §5.1. The general Award schema and the narrower X84
@@ -25,15 +45,11 @@ impl Edition {
         }
     }
 
-    pub fn find(version: &str, phase: &str, date: Option<&str>) -> Option<Self> {
-        super::version::Translator::find(version)?.edition(phase, date)
-    }
-
     fn from_row(line: &'static str) -> Option<Self> {
         let mut fields = line.split('\t');
         let (version, phase, date) = (fields.next()?, fields.next()?, fields.next()?);
         let profile = Profile {
-            version,
+            version: crate::Version::parse(version)?,
             phase,
             namespace: fields.next()?,
             family: fields.next()?,
@@ -55,14 +71,11 @@ impl Edition {
 // XSD 1.0 Part 2 §3.2.10. Only the month identifies a GAEB release.
 // Missing or malformed values remain schema errors.
 pub(super) fn year_month(value: &str) -> Option<&str> {
-    static MONTH: LazyLock<Option<Regex>> = LazyLock::new(|| {
-        Regex::new(
-            r"\A(-?[0-9]{4,}-(?:0[1-9]|1[0-2]))(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?\z",
-        )
-        .ok()
+    static MONTH: LazyLock<Regex> = LazyLock::new(|| {
+        pattern(r"(-?[0-9]{4,}-(?:0[1-9]|1[0-2]))(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?")
     });
     let text = value.trim_matches([' ', '\t', '\n', '\r']);
-    Some(MONTH.as_ref()?.captures(text)?.get(1)?.as_str())
+    Some(MONTH.captures(text)?.get(1)?.as_str())
 }
 
 pub(super) fn editions() -> impl Iterator<Item = Edition> {
@@ -108,8 +121,11 @@ impl Definition {
                 def.max_length = length.parse().ok();
             } else if let Some(values) = name.strip_prefix("#enum:") {
                 def.enumeration = Some(values);
-            } else if let Some(pattern) = name.strip_prefix("#pattern:") {
-                def.pattern = Regex::new(&format!(r"\A(?:{pattern})\z")).ok();
+            } else if let Some(expr) = name.strip_prefix("#pattern:") {
+                def.pattern = Some(match expr {
+                    r"[\i-[:]][\c-[:]]*" => NC_NAME.clone(),
+                    _ => pattern(expr),
+                });
             } else if name == "#decimal" {
                 def.decimal = true;
             } else if let Ok(index) = kind.parse() {
@@ -141,6 +157,14 @@ static SHAPES: LazyLock<Vec<Definition>> = LazyLock::new(|| {
 });
 
 impl Shape {
+    pub fn at(self, path: &str) -> Option<Self> {
+        path.split('/').try_fold(self, Self::child)
+    }
+
+    pub fn requires(self, name: &str) -> bool {
+        self.required().any(|key| key == name)
+    }
+
     pub fn max_length(self) -> Option<usize> {
         SHAPES.get(self.0)?.max_length
     }

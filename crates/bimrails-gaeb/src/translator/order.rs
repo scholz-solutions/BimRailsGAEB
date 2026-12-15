@@ -34,18 +34,39 @@ pub(super) fn observe(root: Node<'_, '_>, profile: crate::Profile) -> Vec<(usize
         .collect()
 }
 
+// Order tgOrder, tgOrderItem and tgRefItems changed spellings in 3.2.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct CustomerField(&'static str, &'static str);
+
+impl CustomerField {
+    const INFO: Self = Self("CostumerInfo", "CustomerInfo");
+    const ARTICLE: Self = Self("CustumerArtNo", "CustomerArtNo");
+    const NUMBER: Self = Self("Costumer", "Customer");
+    const SUB_NUMBER: Self = Self("CostumerSubNo", "CustomerSubNo");
+
+    pub(super) fn read(name: &str) -> Option<Self> {
+        [Self::INFO, Self::ARTICLE, Self::NUMBER, Self::SUB_NUMBER]
+            .into_iter()
+            .find(|field| name == field.0 || name == field.1)
+    }
+
+    pub(super) fn tag(self, version: crate::Version) -> &'static str {
+        if version == crate::Version::V31 {
+            self.0
+        } else {
+            self.1
+        }
+    }
+}
+
 fn item_customers(
     item: Node<'_, '_>,
     profile: crate::Profile,
 ) -> Result<Vec<(Customer, usize)>, Diagnostic> {
     let ns = profile.namespace;
     let mut customers = vec![];
-    // The spelling changed in tgRefItems between 3.1 and 3.2.
-    let (number, sub) = if profile.version == "3.1" {
-        ("Costumer", "CostumerSubNo")
-    } else {
-        ("Customer", "CustomerSubNo")
-    };
+    let number = CustomerField::NUMBER.tag(profile.version);
+    let sub = CustomerField::SUB_NUMBER.tag(profile.version);
     for n in item
         .children()
         .filter(|n| n.has_tag_name((ns, "RefItems")))

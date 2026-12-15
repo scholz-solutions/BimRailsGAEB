@@ -8,8 +8,9 @@ use reply::Exchange;
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug)]
-pub(crate) struct OrderDocument {
-    pub orders: Vec<Order>,
+/// Orders and supplier responses.
+pub struct OrderDocument {
+    pub(crate) orders: Vec<Order>,
 }
 
 #[derive(Debug)]
@@ -118,7 +119,15 @@ impl Order {
 }
 
 impl OrderDocument {
-    pub fn compare(&self, response: &Self, exchange: Exchange) -> Vec<Mismatch> {
+    /// Item identifiers and quantities, in order and line sequence.
+    pub fn items(&self) -> impl Iterator<Item = (Option<&str>, Option<&Decimal>)> {
+        self.orders
+            .iter()
+            .flat_map(|o| &o.lines)
+            .map(|line| (line.id.as_deref(), line.quantity.as_ref().map(|(q, _)| q)))
+    }
+
+    pub(crate) fn compare(&self, response: &Self, exchange: Exchange) -> Vec<Mismatch> {
         let mut keyed: HashMap<&str, VecDeque<usize>> = HashMap::new();
         for (index, order) in self.orders.iter().enumerate() {
             if let Some((key, _)) = order.key(exchange) {

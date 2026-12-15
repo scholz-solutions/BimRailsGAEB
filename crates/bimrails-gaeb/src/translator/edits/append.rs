@@ -1,5 +1,6 @@
 use super::{
-    Diagnostic, Document, Edit, Node, Schema, error, fragment, parse, scoped, target, unique,
+    Diagnostic, Document, Edit, Node, SchemaValidator, error, fragment, parse, scoped, target,
+    unique,
 };
 use crate::translator::fields::child;
 use std::ops::Range;
@@ -111,7 +112,7 @@ impl Document {
     /// Rejects invalid destinations, fragments and resulting bills.
     pub fn append(
         &self,
-        schema: &Schema,
+        schema: &dyn SchemaValidator,
         parent_id: &str,
         fragment_bytes: &[u8],
     ) -> Result<Self, Diagnostic> {
@@ -133,7 +134,12 @@ impl Document {
     ///
     /// # Errors
     /// Rejects cyclic moves, invalid destinations and invalid resulting bills.
-    pub fn move_to(&self, schema: &Schema, id: &str, parent_id: &str) -> Result<Self, Diagnostic> {
+    pub fn move_to(
+        &self,
+        schema: &dyn SchemaValidator,
+        id: &str,
+        parent_id: &str,
+    ) -> Result<Self, Diagnostic> {
         let ns = self.editable_namespace()?;
         let xml = parse(self)?;
         let root = xml.root_element();

@@ -193,7 +193,12 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let Some(owner) = &data.owner else {
-            if self.target.profile.version != "3.1" {
+            if self
+                .target
+                .root
+                .child("Award")
+                .is_some_and(|a| a.requires("OWN"))
+            {
                 self.open.push(error(
                     own.unwrap_or(request),
                     "phase.owner",

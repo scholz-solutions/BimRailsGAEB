@@ -1,4 +1,4 @@
-use super::{Node, field, scalar};
+use super::{CustomerField, Node, field, scalar};
 use crate::{
     Decimal, Diagnostic, Document,
     order::{
@@ -30,7 +30,9 @@ pub(super) fn terms(node: Node<'_, '_>) -> Result<Terms, Diagnostic> {
             "ArtNoID" => Term::ArticleId,
             "SupplierArtNo" => Term::SupplierArticle,
             "SupplierArtNoID" => Term::SupplierArticleId,
-            "CustomerArtNo" | "CustumerArtNo" => Term::CustomerArticle,
+            tag if CustomerField::read(tag) == Some(CustomerField::ARTICLE) => {
+                Term::CustomerArticle
+            }
             "CatalogArtNo" => Term::CatalogArticle,
             "CatalogNo" => Term::Catalog,
             "QU" => Term::Unit,
