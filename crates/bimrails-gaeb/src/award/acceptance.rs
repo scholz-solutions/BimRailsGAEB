@@ -8,7 +8,7 @@ use crate::Decimal;
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, HashMap};
 
-const SOURCE: &str = "GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X86";
+const SOURCE: &str = "GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X85/X86";
 const CHOICE: &str = "GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3, tgAccepted, tgItem/ProvisAccpt";
 const PRICE: &str = "GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17";
 
@@ -159,7 +159,7 @@ impl Findings {
         self.fields(
             actual,
             source,
-            "kind NotAppl MarkupType MarkupIt UPBkdn QtyTBD SubDNo QtySpec UPSpec SumDescr LumpSumItem HourIt",
+            "kind NotAppl AlterBidStatus MarkupType MarkupIt UPBkdn QtyTBD SubDNo QtySpec UPSpec SumDescr LumpSumItem HourIt",
             "award.position",
             STRUCTURE,
         );
@@ -417,7 +417,8 @@ pub(crate) fn check(
             actual,
         );
         let accepted = findings.execution(&entry.fields, actual);
-        line.unit_only = !(selected && accepted);
+        line.unit_only =
+            entry.fields.get("AlterBidStatus") == Some("N/A") || !(selected && accepted);
         if actual.omitted
             && let Some(id) = &line.item.id
         {

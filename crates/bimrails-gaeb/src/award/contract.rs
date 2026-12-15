@@ -3,7 +3,7 @@ use crate::Bidder;
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-/// Contracting authority's decisions for the selected X84.
+/// Contracting authority's decisions for the selected X84 or complete X85.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AwardData {
     /// Contract number assigned by the authority.

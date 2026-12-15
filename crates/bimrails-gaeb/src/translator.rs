@@ -36,7 +36,7 @@ struct Projection {
 
 impl Projection {
     fn read(root: Node<'_, '_>, profile: Profile) -> Self {
-        let bid = (profile.family == "Award" && matches!(profile.phase, "83" | "84"))
+        let bid = (profile.family == "Award" && matches!(profile.phase, "83" | "84" | "85"))
             .then(|| award::project(root, profile));
         let other = if matches!(bid, Some(Ok(_))) {
             Vec::new()

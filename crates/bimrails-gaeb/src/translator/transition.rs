@@ -5,6 +5,7 @@ mod call_off;
 mod contract;
 mod estimate;
 mod framework;
+mod resolution;
 mod supplier;
 mod tender;
 mod time;
@@ -100,7 +101,7 @@ impl Document {
         )
     }
 
-    /// Award this X83 to the selected X84 bidder (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
+    /// Award this X83 to the selected X84 or full X85 (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
     ///
     /// # Errors
     /// Rejects inconsistent bids and decisions unrelated to the invitation.
@@ -110,8 +111,12 @@ impl Document {
         bid: &Self,
         award: &AwardData,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer(
-            "86",
+        let route = self.route("86")?;
+        if let Some(issue) = self.check_selected(bid)?.into_iter().next() {
+            return Err(issue);
+        }
+        self.contract_terms(bid)?.project(
+            route,
             data,
             Inputs {
                 selected: Some((bid, award)),
@@ -224,6 +229,7 @@ impl Document {
             order: None,
             skipped: std::collections::HashSet::new(),
             changes: contract::Changes::new(),
+            resolved: std::collections::HashMap::new(),
             data,
             open: Vec::new(),
             xml: String::with_capacity(self.as_bytes().len()),
@@ -299,7 +305,7 @@ impl Document {
                     writer.open.push(self.at(
                         root.range().start,
                         "phase.bid",
-                        "missing selected X84".into(),
+                        "missing selected X84 or X85".into(),
                     ));
                 }
             }
@@ -337,6 +343,7 @@ struct Writer<'a> {
     order: Option<supplier::Preparation<'a>>,
     skipped: std::collections::HashSet<Node<'a, 'a>>,
     changes: contract::Changes<'a>,
+    resolved: std::collections::HashMap<Node<'a, 'a>, Node<'a, 'a>>,
     open: Vec<Diagnostic>,
     xml: String,
 }
@@ -665,7 +672,11 @@ impl<'a> Writer<'a> {
             match step {
                 Step::Field(name, value) => self.field(name, &value),
                 Step::Xml(xml) => self.xml.push_str(&xml),
-                Step::Start(n, shape) => self.start(n, shape, &mut stack)?,
+                Step::Start(n, shape) => self.start(
+                    self.resolved.get(&n).copied().unwrap_or(n),
+                    shape,
+                    &mut stack,
+                )?,
                 Step::Totals(node) => self.totals(node)?,
                 Step::End(name) => {
                     let _ = write!(self.xml, "</{name}>");

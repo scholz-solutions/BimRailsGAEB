@@ -1,7 +1,7 @@
 use bimrails_gaeb::{AwardData, Bidder, Decimal, Document, IssueData, Schema};
 use std::{error::Error, fs, path::Path};
 
-fn choices(table: &str, owner: bool) -> Result<AwardData, Box<dyn Error>> {
+pub(super) fn choices(table: &str, owner: bool) -> Result<AwardData, Box<dyn Error>> {
     let mut data = AwardData {
         contract_number: Some("BR-2026".into()),
         contract_date: Some("2026-11-17".into()),
@@ -29,7 +29,7 @@ fn choices(table: &str, owner: bool) -> Result<AwardData, Box<dyn Error>> {
     Ok(data)
 }
 
-fn amounts(doc: &Document, table: &str) -> Result<(), Box<dyn Error>> {
+pub(super) fn amounts(doc: &Document, table: &str) -> Result<(), Box<dyn Error>> {
     for name in ["IT", "Total"] {
         let mut actual: Vec<_> = doc
             .decimals()

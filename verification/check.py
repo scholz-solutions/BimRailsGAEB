@@ -10,6 +10,7 @@ from itertools import groupby
 from pathlib import Path
 
 import allocations
+import alternative_awards
 import alternatives
 import award_pairs
 import awards
@@ -98,6 +99,7 @@ OPERATIONS = {
         components,
         awards,
         award_pairs,
+        alternative_awards,
         renumber,
         tree_edits,
         moving,
@@ -414,6 +416,7 @@ def run(root):
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)
     award_pairs.run(root, verdicts)
+    alternative_awards.run(root, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     relations.references(root)

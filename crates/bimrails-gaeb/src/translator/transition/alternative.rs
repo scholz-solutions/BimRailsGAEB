@@ -22,7 +22,7 @@ fn permits_difference(version: &str) -> bool {
     matches!(version, "3.1" | "3.2")
 }
 
-fn reference(root: Node<'_, '_>, version: &str) -> Reference {
+pub(super) fn reference(root: Node<'_, '_>, version: &str) -> Reference {
     let value = |node: Node<'_, '_>| {
         node.descendants()
             .filter(Node::is_text)
@@ -104,11 +104,11 @@ impl Document {
         }
         let xml = parse(bid)?;
         let root = xml.root_element();
-        let reply = project(root, target)?;
+        let reply = bid.bid_model("85")?;
         let entries: Vec<_> = items(root).map(entry).collect();
         Ok(alternative::check(
             source,
-            &reply,
+            reply,
             &entries,
             &reference(root, target.version),
             expected,

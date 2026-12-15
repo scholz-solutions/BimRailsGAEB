@@ -194,8 +194,8 @@ fn ordered(doc: &Document) -> Result<Record, Diagnostic> {
 }
 
 impl Document {
-    /// Compare a main contract X86 with this X83 and the selected X84.
-    /// Bid violations refer to the X84. Award violations refer to the X86.
+    /// Compare an X86 with this X83 and the selected X84 or full X85.
+    /// Bid violations refer to the bid. Award violations refer to the X86.
     ///
     /// # Errors
     /// Requires identifiable phases of the same version and unambiguous OZs.
@@ -203,26 +203,32 @@ impl Document {
         let source = self.identified()?;
         let quote = bid.identified()?;
         let target = contract.identified()?;
-        if source.phase != "83" || quote.phase != "84" || target.phase != "86" {
-            return Err(contract.at(0, "gaeb.phase", "expected X83, X84 and X86".into()));
+        if source.phase != "83" || !matches!(quote.phase, "84" | "85") || target.phase != "86" {
+            return Err(contract.at(
+                0,
+                "gaeb.phase",
+                "expected invitation, offer and contract".into(),
+            ));
         }
         if source.version != quote.version || source.version != target.version {
             return Err(contract.at(
                 0,
                 "award.version",
-                "X83, X84 and X86 must have the same version".into(),
+                "invitation, offer and contract must have the same version".into(),
             ));
         }
-        let errors = self.check_bid(bid)?;
+        let errors = self.check_selected(bid)?;
         if !errors.is_empty() {
             return Ok(errors);
         }
-        let xml = parse(self)?;
+        let basis = self.contract_terms(bid)?;
+        let source = basis.identified()?;
+        let xml = parse(&basis)?;
         let root = xml.root_element();
         let mut terms: Award = project(root, source)?;
         let findings = acceptance::check(
             &mut terms,
-            bid.bid_model("84")?,
+            bid.bid_model(quote.phase)?,
             &record(root, source.namespace)?,
             &ordered(bid)?,
             &ordered(contract)?,

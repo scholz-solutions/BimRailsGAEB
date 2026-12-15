@@ -403,7 +403,7 @@ impl<'a> Writer<'a> {
         data: &AwardData,
     ) -> Result<(), Diagnostic> {
         let mut request = project(root, self.source.identified()?)?;
-        let bid = selected.bid_model("84")?;
+        let bid = selected.bid_model(selected.identified()?.phase)?;
         let mut choices = Choices::default();
         let groups = |source: Element<'a>| nodes(source, "BoQInfo").chain(nodes(source, "BoQCtgy"));
         let mut categories = Vec::new();
@@ -419,6 +419,10 @@ impl<'a> Writer<'a> {
         }
         for ((item, offer), position) in items(root).zip(items(reply)).zip(&mut request.positions) {
             self.detail(item, offer);
+            if text(offer, "AlterBidStatus").as_deref() == Some("N/A") {
+                position.unit_only = true;
+                continue;
+            }
             let include = self.execution(item, &mut choices, data)?;
             position.unit_only = include != Some(true);
         }
@@ -462,11 +466,8 @@ impl<'a> Writer<'a> {
             return Err(error(
                 offer,
                 "phase.edition",
-                "X83 and X84 must have the same version",
+                "invitation and offer must have the same version",
             ));
-        }
-        if let Some(issue) = self.source.check_bid(bid)?.into_iter().next() {
-            return Err(issue);
         }
         self.contract_header(required(root, "Award")?, required(offer, "Award")?, data)?;
         self.valuation(root, offer, bid, data)
