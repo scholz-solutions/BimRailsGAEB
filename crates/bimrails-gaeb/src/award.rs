@@ -1,5 +1,6 @@
 //! Version-independent projection of invitations and bids.
 pub(crate) mod confirmation;
+pub(crate) mod contract;
 pub(crate) mod preparation;
 pub(crate) mod totals;
 use crate::{
@@ -439,27 +440,38 @@ pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
         })
         .collect();
     for bid in bids {
-        let mut categories = HashMap::new();
-        let items: HashMap<_, _> = request
-            .positions
-            .iter()
-            .zip(&bid.positions)
-            .filter_map(|(req, reply)| Some((req.item.id.as_deref()?, (req, &reply.item.facts))))
-            .collect();
-        for ((request, response), row) in
-            request.positions.iter().zip(&bid.positions).zip(&mut rows)
-        {
-            let basis: &mut Basis = categories.entry(&request.number.categories).or_default();
-            let list = totals::referenced(&request.references, |id| items.get(id).copied());
-            row.offers.push(basis.price(
-                request,
-                &response.item.facts,
-                response.percentage.as_ref(),
-                list.as_ref(),
-            ));
-        }
+        price_bid(request, bid, |i, offer, _| rows[i].offers.push(offer));
     }
     rows
+}
+
+fn price_bid(
+    request: &Award,
+    bid: &Award,
+    mut accept: impl FnMut(usize, Offer, Option<&BigDecimal>),
+) {
+    let mut categories = HashMap::new();
+    let items: HashMap<_, _> = request
+        .positions
+        .iter()
+        .zip(&bid.positions)
+        .filter_map(|(req, reply)| Some((req.item.id.as_deref()?, (req, &reply.item.facts))))
+        .collect();
+    for (i, (line, response)) in request.positions.iter().zip(&bid.positions).enumerate() {
+        let basis: &mut Basis = categories.entry(&line.number.categories).or_default();
+        let list = totals::referenced(&line.references, |id| items.get(id).copied());
+        let price = basis.price(
+            line,
+            &response.item.facts,
+            response.percentage.as_ref(),
+            list.as_ref(),
+        );
+        let base = line
+            .markup
+            .as_ref()
+            .and_then(|kind| basis.base(kind, list.as_ref()));
+        accept(i, price, base);
+    }
 }
 
 /// Sum one bid's contributions under a category path (empty for the whole bill).

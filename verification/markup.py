@@ -233,4 +233,6 @@ def check(root):
             bids.check_table(rows, base.with_suffix(".tsv"), column)
         (bill,) = order.bill_totals()
         assert bill.net == Decimal(terms(base)[0][0])
-    print(len(cases), "listed surcharge cases checked with Xerces and gaebboss-core")
+    print(
+        len(cases), "listed surcharge cases checked with System.Xml and gaebboss-core"
+    )

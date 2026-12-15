@@ -268,7 +268,7 @@ def run(root, rows, verdicts):
         len(pairs),
         "GAEB 42-001 X83 to X84 pairs,",
         len(paths),
-        "documents checked by Xerces",
+        "documents checked by System.Xml",
     )
 
 

@@ -66,9 +66,6 @@ def main(root: Path, inputs_only: bool) -> None:
         records = [r for r in records if not r.split("\t")[0].endswith(".pdf")]
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda row: fetch(root, row), records))
-    shutil.copyfile(
-        Path(__file__).with_name("catalog.xml"), root / "downloads/catalog.xml"
-    )
     # The 2007 X84 ZIP references both siblings from the full 2007 package.
     for dependency in ["xml.xsd", "xmldsig-core-schema.xsd"]:
         shutil.copyfile(root / "files/39" / dependency, root / "files/40" / dependency)

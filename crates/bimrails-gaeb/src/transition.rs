@@ -19,13 +19,14 @@ pub(crate) enum Strategy {
     Supplier(crate::order::reply::Exchange),
     Invitation { omit: &'static [&'static str] },
     Bid,
+    Contract,
     Confirmation,
 }
 
 impl Strategy {
     pub fn retains(&self, parent: &str, tag: &str) -> bool {
         match self {
-            Self::Supplier(_) | Self::Confirmation => true,
+            Self::Supplier(_) | Self::Contract | Self::Confirmation => true,
             Self::Invitation { omit } => !omit.contains(&tag),
             // GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84. The
             // issuer's contractor, quantities, descriptions and totals never transfer.
@@ -65,6 +66,11 @@ pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
 // The 3.1 schemas share one type across phases. Even there an invitation
 // omits estimates, including PredQty (GAEB Musterdatei 2008-001 X81/X83).
 const TRANSITIONS: &[Transition] = &[
+    Transition {
+        sources: &["83"],
+        target: "86",
+        strategy: Strategy::Contract,
+    },
     Transition {
         sources: &["86"],
         target: "87",

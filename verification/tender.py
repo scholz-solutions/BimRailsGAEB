@@ -188,7 +188,7 @@ def run(root, rows, verdicts):
                 assert answer == "valid", (p, answer)
             print(x, p, dst, v, h, kind, answer == "valid", key, sep="\t", file=stream)
     assert sum(c[4] == "priced" for c in cases) >= 10
-    print(len(cases), "tender cases checked with Xerces")
+    print(len(cases), "tender cases checked with System.Xml")
 
 
 def check(root):

@@ -4,7 +4,10 @@ use crate::{
     award::totals::{Adjustment, Contract, Line, Reference, Section},
 };
 
-fn number(parent: Node<'_, '_>, name: &str) -> Result<Option<Decimal>, Diagnostic> {
+pub(in crate::translator) fn number(
+    parent: Node<'_, '_>,
+    name: &str,
+) -> Result<Option<Decimal>, Diagnostic> {
     child(parent, name)
         .map(|field| {
             scalar(field)
@@ -15,7 +18,9 @@ fn number(parent: Node<'_, '_>, name: &str) -> Result<Option<Decimal>, Diagnosti
         .transpose()
 }
 
-fn adjustment(totals: Node<'_, '_>) -> Result<Option<Adjustment>, Diagnostic> {
+pub(in crate::translator) fn adjustment(
+    totals: Node<'_, '_>,
+) -> Result<Option<Adjustment>, Diagnostic> {
     match (
         number(totals, "DiscountPcnt")?,
         number(totals, "DiscountAmt")?,

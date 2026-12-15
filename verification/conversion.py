@@ -1,4 +1,4 @@
-"""Cross-version references from Xerces-validated GAEB witnesses."""
+"""Cross-version references from System.Xml-validated GAEB witnesses."""
 
 import re
 from collections import Counter
@@ -335,9 +335,7 @@ def candidates(rows, targets, stage):
 def classify(result, valid_source):
     if result == "valid":
         return "preserve"
-    if valid_source and result.startswith(
-        ("invalid\tcvc-complex-type.3.2.2:", "invalid\tcvc-type.3.1.1:")
-    ):
+    if valid_source and result == "invalid\tforbidden":
         return "forbidden"
     return "project"
 

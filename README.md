@@ -25,7 +25,7 @@ Use the dev container or install [rustup](https://rustup.rs),
 Run `uv sync` and `just hooks` once. `just` lists the available commands.
 
 Run `just check` for routine checks. Only the [independent verification suite](verification/README.md)
-requires Java.
+requires the .NET 10 SDK.
 
 ## License
 

@@ -182,4 +182,4 @@ def check(root):
         verify(schemas[xsd], source, path, version, mode, locations)
         derived += mode == "derive"
     assert derived >= 348
-    print(len(cases), "X86/X87 checks against GAEB, BVBS and Xerces")
+    print(len(cases), "X86/X87 checks against GAEB, BVBS and System.Xml")

@@ -137,7 +137,9 @@ def run(root, rows, verdicts):
             valid = [v == "valid" for v in answers[4 * i : 4 * i + 4]]
             assert all(valid[:2]), (case, answers[4 * i : 4 * i + 2])
             print(*case, *valid[2:], sep="\t", file=stream)
-    print(len(cases), "Sortsys X83 to X84 pairs checked with Xerces and gaebboss-core")
+    print(
+        len(cases), "Sortsys X83 to X84 pairs checked with System.Xml and gaebboss-core"
+    )
 
 
 def check(root):

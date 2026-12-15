@@ -136,6 +136,12 @@ pub(super) fn categories(node: Node<'_, '_>, ns: &str) -> Result<Vec<String>, Di
 }
 
 fn alternative(node: Node<'_, '_>, name: &str) -> bool {
+    // GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgAccepted.
+    match text(node, "Accepted").as_deref() {
+        Some("AltAccept") => return false,
+        Some("BasReject") => return true,
+        _ => {}
+    }
     text(node, name).is_some_and(|s| {
         matches!(
             s.trim(),
@@ -190,8 +196,11 @@ fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
         percentage: text(node, "Markup")
             .as_deref()
             .and_then(crate::Decimal::parse),
-        unit_only: text(node, "Provis").as_deref() == Some("WithoutTotal")
-            || alternative(node, "ALNSerNo")
+        unit_only: match text(node, "ProvisAccpt").as_deref() {
+            Some("Yes") => false,
+            Some("No") => true,
+            _ => text(node, "Provis").as_deref() == Some("WithoutTotal"),
+        } || alternative(node, "ALNSerNo")
             || node
                 .ancestors()
                 .any(|a| a.has_tag_name((ns, "BoQCtgy")) && alternative(a, "ALNBSerNo")),
@@ -334,4 +343,4 @@ impl Document {
     }
 }
 
-mod totals;
+pub(super) mod totals;

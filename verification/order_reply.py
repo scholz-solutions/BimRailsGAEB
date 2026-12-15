@@ -193,4 +193,4 @@ def check(root):
         assert (number or "-", count) == (key, int(missing))
         assert doc.to_bytes() == Path(path).read_bytes()
         assert not gaeb.Schema(Path(xsd)).validate(doc)
-    print(len(cases), "X94 and X97 replies checked against Sortsys and Xerces")
+    print(len(cases), "X94 and X97 replies checked against Sortsys and System.Xml")

@@ -8,7 +8,29 @@ from lxml import etree as ET
 UNPARSABLE = frozenset({"utf8", "truncated", "entity"})
 
 
+def cost_elements(data, phase):
+    # GAEB 3.3/3.4 X50.1 and X51.1 redefine tgCostElement differently (XSD 1.0 §4.2.2).
+    if phase not in {"50.1", "51.1"}:
+        return
+    assert b"<ECBody/>" in data
+    parent = b'<CostElement ID="group" ElePart="01"><Descr><span>Group</span></Descr><QU>St</QU>'
+    child = (
+        b'<CostElement ID="part" ElePart="1"><Descr><span>Paint</span></Descr>'
+        b"<Qty>+0180.676</Qty><QU>m2</QU><UP>72.710</UP></CostElement>"
+    )
+    flat = data.replace(b"<ECBody/>", b"<ECBody>" + parent + b"</CostElement></ECBody>")
+    nested = flat.replace(parent, parent + child)
+    if phase == "51.1":
+        yield "project-nested", nested
+    else:
+        yield "catalogue-flat", flat
+        yield "catalogue-nested", nested
+        yield "catalogue-no-part", flat.replace(b' ElePart="01"', b"")
+        yield "catalogue-dp", flat.replace(b"<DP>50.1", b"<DP>51.1")
+
+
 def mutations(data, phase):
+    yield from cost_elements(data, phase)
     # First line is wholly ASCII. The invalid byte is placed at a different
     # character column in each document, after a multi-byte Unicode scalar.
     rng = random.Random(data)

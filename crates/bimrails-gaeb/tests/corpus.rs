@@ -1,4 +1,6 @@
 //! Public API checks driven by the independently validated manifest.
+#[path = "corpus/awards.rs"]
+mod awards;
 #[path = "corpus/bids.rs"]
 mod bids;
 #[path = "corpus/bvbs_offer.rs"]
@@ -76,6 +78,7 @@ fn conformance() {
                 | "duplicate-header"
                 | "missing-header"
                 | "phase"
+                | "catalogue-dp"
                 | "namespace"
                 | "version"
                 | "multiple"
@@ -107,7 +110,7 @@ fn conformance() {
             verify_decimals(&doc, &expected, file).expect("decimal reference");
         }
         verify_locations(kind, &bytes, &errors).expect("generated source");
-        verify_lexical(kind, path, index, &errors).expect("Xerces locations");
+        verify_lexical(kind, path, index, &errors).expect("System.Xml locations");
         assert_eq!(
             errors.is_empty(),
             verdict == "True",
@@ -146,6 +149,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     markup::check(root)?;
     measurements::check(root)?;
     components::check(root)?;
+    awards::check(root)?;
     Ok(())
 }
 
@@ -211,7 +215,9 @@ fn verify_locations(
     let tags: &[&str] = match kind {
         "invalid-id" => &["ID=\"bad id\""],
         "version" => &["<Version>"],
-        "phase" | "duplicate-dp" | "nested-dp" => &["<DP>"],
+        "catalogue-nested" => &[r#"<CostElement ID="part""#],
+        "catalogue-no-part" => &[r#"<CostElement ID="group""#],
+        "phase" | "catalogue-dp" | "duplicate-dp" | "nested-dp" => &["<DP>"],
         "date" | "hint-date" => &["<Date>"],
         "hint-uri" => &["xsi:schemaLocation="],
         "hint-no-ns" => &["xsi:noNamespaceSchemaLocation="],

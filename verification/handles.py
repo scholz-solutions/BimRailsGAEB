@@ -1,4 +1,4 @@
-"""Check the lifetime of live references against the Xerces-checked X81 edits."""
+"""Check the lifetime of live references against the System.Xml-checked X81 edits."""
 
 from itertools import groupby
 from pathlib import Path

@@ -215,6 +215,18 @@ class Document:
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
     ) -> Derivation: ...
+    def award_bid(
+        self,
+        bid: Document,
+        date: str,
+        program: str,
+        *,
+        contract_number: str | None = None,
+        contract_date: str | None = None,
+        owner: Bidder | None = None,
+        alternatives: dict[str, str] | None = None,
+        provisional: dict[str, bool] | None = None,
+    ) -> Derivation: ...
     def prepare_order_reply(
         self,
         date: str,

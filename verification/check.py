@@ -5,10 +5,12 @@ import subprocess
 import sys
 from collections import Counter
 from decimal import Decimal
+from functools import cache
 from itertools import groupby
 from pathlib import Path
 
 import allocations
+import awards
 import bids
 import bimrails_gaeb as gaeb
 import bvbs_offer
@@ -48,16 +50,21 @@ from lxml import etree as ET
 from robustness import UNPARSABLE, duplicate_headers
 
 
+@cache
+def validator(root):
+    source = Path(__file__).with_name("Oracle.cs")
+    output = root / "oracle"
+    subprocess.run(
+        ["dotnet", "build", source, "-c", "Release", "-o", output, "--nologo"],
+        check=True,
+    )
+    return output / "Oracle.dll"
+
+
 def verdicts(root, manifest):
     result = subprocess.run(
-        [
-            "java",
-            Path(__file__).with_name("Oracle.java"),
-            root / "downloads/catalog.xml",
-            manifest,
-        ],
+        ["dotnet", validator(root), manifest],
         check=True,
-        capture_output=False,
         stdout=subprocess.PIPE,
         encoding="utf-8",
     )
@@ -90,6 +97,8 @@ def oracle(root, cases):
                 or kind in reconcile.CASES
                 or kind
                 in {
+                    "catalogue-flat",
+                    "project-nested",
                     "branch",
                     "scale",
                     "scale-change",
@@ -141,6 +150,10 @@ def check_identity(doc, path, version, phase, family, kind):
             "rounding",
             "vat",
             "lexical",
+            "catalogue-flat",
+            "catalogue-nested",
+            "catalogue-no-part",
+            "project-nested",
             "branch",
             "valid",
             "foreign",
@@ -177,6 +190,7 @@ def check_locations(kind, data, errors, path):
     tags = {
         "version": ("Version",),
         "phase": ("DP",),
+        "catalogue-dp": ("DP",),
         "date": ("Date",),
         "hint-date": ("Date",),
         "mixed-text": ("GAEBInfo",),
@@ -189,6 +203,8 @@ def check_locations(kind, data, errors, path):
     token = {
         "utf8": b"\xff",
         "invalid-id": b'ID="bad id"',
+        "catalogue-nested": b'<CostElement ID="part"',
+        "catalogue-no-part": b'<CostElement ID="group"',
         "hint-uri": b"xsi:schemaLocation=",
         "hint-no-ns": b"xsi:noNamespaceSchemaLocation=",
     }.get(kind)
@@ -264,6 +280,7 @@ def check_python(rows, root):
     markup.check(root)
     measurements.check(root)
     components.check(root)
+    awards.check(root)
     renumber.check(root)
     tree_edits.check(root)
     moving.check(root)
@@ -274,10 +291,10 @@ def check_python(rows, root):
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
-    print(located, "datatype violations located independently by Xerces")
+    print(located, "datatype violations located independently by System.Xml")
     if compared == 0:
         raise AssertionError("no XSD-typed decimal fields compared")
-    print(f"{compared} decimal fields checked against Xerces and java.math.BigDecimal")
+    print(f"{compared} decimal fields checked against XSD declarations and BigInteger")
 
 
 def prepare(root):
@@ -335,6 +352,7 @@ def run(root):
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
+    awards.run(root, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     moving.run(root, rows, verdicts)

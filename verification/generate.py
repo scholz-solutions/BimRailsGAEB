@@ -1,4 +1,4 @@
-"""Generate instances from the schema component graph. Only Oracle.java judges validity."""
+"""Generate instances from the schema component graph. Only Oracle.cs judges validity."""
 
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -169,7 +169,7 @@ def plans(schema, entry):
 def build(job):
     path, rows, out = job
     # Some releases have derivations rejected by xmlschema. It is used only
-    # for traversal. Xerces compiles the original XSD and judges every case.
+    # for traversal. System.Xml compiles the original XSD and judges every case.
     schema = xmlschema.XMLSchema10(path, validation="lax", allow="local")
     result = []
     measurements = []

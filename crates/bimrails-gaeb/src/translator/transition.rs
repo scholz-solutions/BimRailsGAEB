@@ -1,11 +1,12 @@
 mod bid;
+mod contract;
 mod supplier;
 use super::{
     parse, scalar,
     shapes::{Edition, Shape},
 };
 use crate::{
-    BidData, Diagnostic, Document, IssueData, OrderReply,
+    AwardData, BidData, Diagnostic, Document, IssueData, OrderReply,
     transition::{self, Strategy, Transition},
 };
 use quick_xml::escape::escape;
@@ -56,7 +57,13 @@ impl Document {
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
     pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, Diagnostic> {
-        self.transfer(phase, data, &BidData::default(), &OrderReply::default())
+        self.transfer(
+            phase,
+            data,
+            &BidData::default(),
+            &OrderReply::default(),
+            None,
+        )
     }
 
     /// Derive an X84 from this X83, retaining the invitation's award key.
@@ -68,7 +75,26 @@ impl Document {
         data: &IssueData<'_>,
         bid: &BidData,
     ) -> Result<Derivation, Diagnostic> {
-        self.transfer("84", data, bid, &OrderReply::default())
+        self.transfer("84", data, bid, &OrderReply::default(), None)
+    }
+
+    /// Award this X83 to the selected X84 bidder (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
+    ///
+    /// # Errors
+    /// Rejects inconsistent bids and decisions unrelated to the invitation.
+    pub fn award_bid(
+        &self,
+        data: &IssueData<'_>,
+        bid: &Self,
+        award: &AwardData,
+    ) -> Result<Derivation, Diagnostic> {
+        self.transfer(
+            "86",
+            data,
+            &BidData::default(),
+            &OrderReply::default(),
+            Some((bid, award)),
+        )
     }
 
     /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
@@ -87,7 +113,7 @@ impl Document {
                 "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)".into(),
             )
         })?;
-        self.transfer(target, data, &BidData::default(), reply)
+        self.transfer(target, data, &BidData::default(), reply, None)
     }
 
     fn transfer(
@@ -96,6 +122,7 @@ impl Document {
         data: &IssueData<'_>,
         bid: &BidData,
         order: &OrderReply,
+        contract: Option<(&Self, &AwardData)>,
     ) -> Result<Derivation, Diagnostic> {
         let profile = self.identified()?;
         let route = transition::find(profile.phase, phase).ok_or_else(|| {
@@ -124,12 +151,16 @@ impl Document {
                 ),
             )
         })?;
+        let offer = contract
+            .map(|(selected, _)| parse(selected.as_bytes()))
+            .transpose()?;
         let mut writer = Writer {
             source: self,
             target,
             route,
             bid: None,
             order: None,
+            changes: contract::Changes::new(),
             data,
             open: Vec::new(),
             xml: String::with_capacity(self.as_bytes().len()),
@@ -138,6 +169,20 @@ impl Document {
             transition::Strategy::Bid => writer.prepare(bid)?,
             transition::Strategy::Supplier(exchange) => writer.supply(root, exchange, order)?,
             Strategy::Invitation { .. } => {}
+            Strategy::Contract => {
+                if data.boq_id.is_some() {
+                    writer.key_override(root)?;
+                }
+                if let Some(((selected, award), xml)) = contract.zip(offer.as_ref()) {
+                    writer.award(root, selected, xml.root_element(), award)?;
+                } else {
+                    writer.open.push(self.at(
+                        root.range().start,
+                        "phase.bid",
+                        "missing selected X84".into(),
+                    ));
+                }
+            }
             Strategy::Confirmation => {
                 if data.boq_id.is_some() {
                     writer.key_override(root)?;
@@ -161,6 +206,7 @@ struct Writer<'a> {
     data: &'a IssueData<'a>,
     bid: Option<bid::Response<'a>>,
     order: Option<crate::order::reply::Reply<'a>>,
+    changes: contract::Changes<'a>,
     open: Vec<Diagnostic>,
     xml: String,
 }
@@ -170,13 +216,14 @@ enum Step<'a> {
     End(&'a str),
     Field(&'static str, String),
     Totals(Node<'a, 'a>),
+    Xml(String),
 }
 
 fn field(xml: &mut String, name: &str, text: &str) {
     let _ = write!(xml, "<{name}>{}</{name}>", escape(text));
 }
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
     fn field(&mut self, name: &str, text: &str) {
         field(&mut self.xml, name, text);
     }
@@ -297,7 +344,10 @@ impl Writer<'_> {
         shape
     }
 
-    fn contents<'a>(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
+    fn contents(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
+        if !self.changes.is_empty() && self.merge(node, shape, stack) {
+            return;
+        }
         let ns = node.tag_name().namespace();
         let name = node.tag_name().name();
         let free = matches!(self.route.strategy, Strategy::Invitation { .. })
@@ -367,7 +417,7 @@ impl Writer<'_> {
         }
     }
 
-    fn start<'a>(
+    fn start(
         &mut self,
         node: Node<'a, 'a>,
         shape: Shape,
@@ -403,6 +453,7 @@ impl Writer<'_> {
             }
             "AwardInfo" => {
                 if let Some(key) = self.data.boq_id
+                    && !matches!(self.route.strategy, Strategy::Contract)
                     && member(node, "BoQID").is_none()
                 {
                     self.field("BoQID", key);
@@ -414,11 +465,12 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn write(&mut self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
+    fn write(&mut self, root: Node<'a, 'a>) -> Result<(), Diagnostic> {
         let mut stack = vec![Step::Start(root, self.target.root)];
         while let Some(step) = stack.pop() {
             match step {
                 Step::Field(name, value) => self.field(name, &value),
+                Step::Xml(xml) => self.xml.push_str(&xml),
                 Step::Start(n, shape) => self.start(n, shape, &mut stack)?,
                 Step::Totals(node) => self.totals(node)?,
                 Step::End(name) => {

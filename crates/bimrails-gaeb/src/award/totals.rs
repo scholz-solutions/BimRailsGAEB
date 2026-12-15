@@ -21,6 +21,16 @@ pub(crate) enum Adjustment {
     Lump(Decimal),
 }
 
+impl Adjustment {
+    pub fn apply(&self, net: &BigDecimal) -> BigDecimal {
+        match self {
+            Self::Percent(percent) => rounded_amounts(net, Some(percent)).after_discount,
+            Self::Amount(value) => net - value.value(),
+            Self::Lump(value) => value.value().clone(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Reference {
     pub id: String,
@@ -143,13 +153,7 @@ impl Amounts {
 
     // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 points 3–7 and tgTotals.
     fn adjust(&mut self, change: &Adjustment) {
-        let adjusted = match change {
-            Adjustment::Percent(percent) => {
-                rounded_amounts(&self.net, Some(percent)).after_discount
-            }
-            Adjustment::Amount(value) => &self.net - value.value(),
-            Adjustment::Lump(value) => value.value().clone(),
-        };
+        let adjusted = change.apply(&self.net);
         if let Some(parts) = &mut self.bases
             && distribute(parts, &self.net, &adjusted).is_none()
         {

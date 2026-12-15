@@ -148,7 +148,7 @@ def run(root, rows, verdicts):
     with (out / "cases.tsv").open("w", encoding="utf-8") as stream:
         for row in cases:
             print(*row, sep="\t", file=stream)
-    print(len(cases), "X81 renumbering references checked with Xerces")
+    print(len(cases), "X81 renumbering references checked with System.Xml")
 
 
 def check(root):

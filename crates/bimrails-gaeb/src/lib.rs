@@ -40,6 +40,7 @@ mod translator;
 pub use transition::IssueData;
 pub use translator::transition::Derivation;
 
+pub use award::contract::AwardData;
 pub use award::preparation::{BidData, Bidder};
 pub use award::totals::BillTotal;
 pub use award::{BidRow, Offer, PositionNumber, bid_subtotal};

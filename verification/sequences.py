@@ -102,7 +102,7 @@ def run(root, verdicts):
         for row, answer in zip(cases, verdicts(root, probe), strict=True):
             assert (answer == "valid") == (row[-2] != "xsd"), (row, answer)
             print(*row, sep="\t", file=stream)
-    print(len(cases), "X81 sequential edits checked with Xerces")
+    print(len(cases), "X81 sequential edits checked with System.Xml")
 
 
 def check(root):

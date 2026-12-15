@@ -149,6 +149,41 @@ impl Document {
 
     #[expect(
         clippy::too_many_arguments,
+        reason = "keyword-only Python contract inputs"
+    )]
+    #[pyo3(signature=(bid, date, program, *, contract_number=None, contract_date=None, owner=None, alternatives=None, provisional=None))]
+    fn award_bid(
+        &self,
+        py: Python<'_>,
+        bid: &Self,
+        date: &str,
+        program: &str,
+        contract_number: Option<String>,
+        contract_date: Option<String>,
+        owner: Option<&bids::Bidder>,
+        alternatives: Option<std::collections::BTreeMap<String, String>>,
+        provisional: Option<std::collections::BTreeMap<String, bool>>,
+    ) -> PyResult<conversion::Derivation> {
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let award = gaeb::AwardData {
+            contract_number,
+            contract_date,
+            owner: owner.map(Into::into),
+            alternatives: alternatives.unwrap_or_default(),
+            provisional: provisional.unwrap_or_default(),
+        };
+        let result = py
+            .detach(|| self.0.award_bid(&issue, &bid.0, &award))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
         reason = "keyword-only Python order inputs"
     )]
     #[pyo3(signature=(date, program, *, number=None, prices=None, unavailable=None))]

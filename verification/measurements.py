@@ -180,7 +180,7 @@ def run(root, rows, verdicts):
             print(kind, xsd, source, target, sep="\t", file=cases)
     answers = verdicts(root, manifest)
     assert answers == ["valid"] * 7, answers
-    print("BVBS 3.2/3.3 and Sortsys X31, four extensions checked by Xerces")
+    print("BVBS 3.2/3.3 and Sortsys X31, four extensions checked by System.Xml")
 
 
 def number(value):
