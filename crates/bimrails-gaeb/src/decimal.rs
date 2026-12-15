@@ -85,6 +85,71 @@ impl std::fmt::Display for Decimal {
 }
 
 impl Decimal {
+    /// Longest accepted lexical form, after removing surrounding whitespace.
+    pub const MAX_LENGTH: usize = MAX_LEXICAL_LENGTH;
+
+    /// Build the plain notation of `(-1)^negative × digits × 10^exponent`.
+    ///
+    /// This is the sign, coefficient and exponent of an IEEE 754 decimal, as
+    /// Python's `Decimal.as_tuple()` returns them. A zero coefficient with a
+    /// positive exponent is written as a single `0`. The length is checked
+    /// before any text is built, so a huge exponent costs nothing.
+    ///
+    /// Returns `None` without digits, for a digit above 9, and when the plain
+    /// notation would exceed [`Self::MAX_LENGTH`] characters.
+    #[must_use]
+    pub fn from_parts(negative: bool, digits: &[u8], exponent: i64) -> Option<Self> {
+        let coefficient = digits
+            .iter()
+            .map(|&d| char::from_digit(u32::from(d), 10))
+            .collect::<Option<String>>()?;
+        let zero = coefficient.bytes().all(|d| d == b'0');
+        // Python writes 0E+2 as "0"; only a fraction keeps a zero's exponent.
+        let exponent = if zero { exponent.min(0) } else { exponent };
+        let coefficient = if zero {
+            coefficient.get(..1)?
+        } else {
+            &coefficient
+        };
+        let positive = exponent >= 0;
+        let shift = usize::try_from(exponent.unsigned_abs()).ok()?;
+        // Integer digits (at least a leading zero), point and fraction.
+        let width = if positive {
+            coefficient.len().checked_add(shift)?
+        } else {
+            coefficient
+                .len()
+                .saturating_sub(shift)
+                .max(1)
+                .checked_add(shift)?
+                .checked_add(1)?
+        };
+        if width.checked_add(usize::from(negative))? > MAX_LEXICAL_LENGTH {
+            return None;
+        }
+        let mut text = String::with_capacity(MAX_LEXICAL_LENGTH);
+        if negative {
+            text.push('-');
+        }
+        if positive {
+            text.push_str(coefficient);
+            text.extend(std::iter::repeat_n('0', shift));
+        } else if let Some(split) = coefficient.len().checked_sub(shift).filter(|&n| n > 0) {
+            let (integer, fraction) = coefficient.split_at(split);
+            text.push_str(integer);
+            text.push('.');
+            text.push_str(fraction);
+        } else {
+            text.push_str("0.");
+            text.extend(std::iter::repeat_n(
+                '0',
+                shift.saturating_sub(coefficient.len()),
+            ));
+            text.push_str(coefficient);
+        }
+        Self::parse(&text)
+    }
+
     pub(crate) fn calculated(value: BigDecimal) -> Self {
         Self {
             lexical: value.to_plain_string(),
@@ -171,5 +236,32 @@ mod tests {
         assert!(Decimal::parse(&format!("  {longest}  ")).is_some());
         assert!(Decimal::parse(&format!("{longest}0")).is_none());
         assert!(Decimal::parse(&"9".repeat(2_000_000)).is_none());
+    }
+
+    #[test]
+    fn parts_are_written_in_plain_notation() {
+        let plain = |negative, digits: &[u8], exponent| {
+            Decimal::from_parts(negative, digits, exponent).map(|d| d.lexical().to_owned())
+        };
+        assert_eq!(plain(false, &[1, 2, 0], -2).as_deref(), Some("1.20"));
+        assert_eq!(plain(true, &[1], 2).as_deref(), Some("-100"));
+        assert_eq!(plain(false, &[1], -3).as_deref(), Some("0.001"));
+        assert_eq!(plain(false, &[0], -3).as_deref(), Some("0.000"));
+        assert_eq!(plain(false, &[0], 5).as_deref(), Some("0"));
+        assert_eq!(plain(true, &[0], 0).as_deref(), Some("-0"));
+        assert_eq!(plain(false, &[1, 2], -2).as_deref(), Some("0.12"));
+        assert_eq!(plain(false, &[], 0), None);
+        assert_eq!(plain(false, &[10], 0), None);
+    }
+
+    #[test]
+    fn parts_beyond_the_length_limit_are_rejected_before_writing() {
+        let longest = MAX_LEXICAL_LENGTH - 1;
+        let exponent = i64::try_from(longest).unwrap();
+        assert!(Decimal::from_parts(false, &[1], exponent).is_some());
+        assert!(Decimal::from_parts(true, &[1], exponent).is_none());
+        assert!(Decimal::from_parts(false, &[1], -exponent).is_none());
+        assert!(Decimal::from_parts(false, &[1], i64::MAX).is_none());
+        assert!(Decimal::from_parts(false, &[1], i64::MIN).is_none());
     }
 }
