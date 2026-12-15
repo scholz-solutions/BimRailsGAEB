@@ -185,6 +185,8 @@ def oracle(root, cases):
                     "hint-odd",
                     "hint-late",
                     "split-dp",
+                    "dp-token",
+                    "no-invoice",
                     "components",
                     "components-legacy",
                     "not-offered",
@@ -241,6 +243,8 @@ def check_identity(doc, path, version, phase, family, kind):
             "hint-date",
             "hint-no-ns",
             "split-dp",
+            "dp-token",
+            "no-invoice",
             "mixed-text",
             "invalid-id",
         )
@@ -265,6 +269,9 @@ def check_locations(kind, data, errors, path):
     tags = {
         "version": ("Version",),
         "phase": ("DP",),
+        "dp-space": ("DP",),
+        "release": ("VersDate",),
+        "duplicate-release": ("VersDate",),
         "catalogue-dp": ("DP",),
         "date": ("Date",),
         "hint-date": ("Date",),

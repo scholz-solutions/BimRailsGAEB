@@ -21,36 +21,66 @@ impl Edition {
         }
     }
 
+    // GAEB 3.1 (2007-06) tgGAEBInfo/VersDate uses unrestricted tgVersDate.
+    // The later entry schemas enumerate the allowed gYearMonth values.
+    pub fn supports(profile: Profile, month: &str) -> bool {
+        EDITIONS.iter().any(|e| {
+            e.profile == profile
+                && (e.date == month || (profile.version == "3.1" && e.date == "2007-06"))
+        })
+    }
+
     pub fn find(version: &str, phase: &str, date: Option<&str>) -> Option<Self> {
-        let profile = *PROFILES
+        EDITIONS
             .iter()
-            .find(|p| p.version == version && p.phase == phase)?;
-        DATA.lines()
-            .take_while(|line| !line.is_empty())
-            .filter_map(|line| {
-                let mut fields = line.split('\t');
-                if fields.next()? != version || fields.next()? != phase {
-                    return None;
-                }
-                let release = fields.next()?;
-                if date.is_some_and(|d| d != release) {
-                    return None;
-                }
-                let root = Shape(fields.next()?.parse().ok()?);
-                let input = match fields.next() {
-                    Some(index) => Shape(index.parse().ok()?),
-                    None => root,
-                };
-                Some(Self {
-                    profile,
-                    date: release,
-                    root,
-                    input,
-                })
+            .copied()
+            .filter(|e| {
+                e.profile.version == version
+                    && e.profile.phase == phase
+                    && date.is_none_or(|d| d == e.date)
             })
             .max_by_key(|e| e.date)
     }
+
+    fn from_row(line: &'static str) -> Option<Self> {
+        let mut fields = line.split('\t');
+        let (version, phase, date) = (fields.next()?, fields.next()?, fields.next()?);
+        let profile = *PROFILES
+            .iter()
+            .find(|p| p.version == version && p.phase == phase)?;
+        let root = Shape(fields.next()?.parse().ok()?);
+        let input = match fields.next() {
+            Some(index) => Shape(index.parse().ok()?),
+            None => root,
+        };
+        Some(Self {
+            profile,
+            date,
+            root,
+            input,
+        })
+    }
 }
+
+// XSD 1.0 Part 2 §3.2.10. Only the month identifies a GAEB release.
+// Missing or malformed values remain schema errors.
+pub(super) fn year_month(value: &str) -> Option<&str> {
+    static MONTH: LazyLock<Option<Regex>> = LazyLock::new(|| {
+        Regex::new(
+            r"\A(-?[0-9]{4,}-(?:0[1-9]|1[0-2]))(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?\z",
+        )
+        .ok()
+    });
+    let text = value.trim_matches([' ', '\t', '\n', '\r']);
+    Some(MONTH.as_ref()?.captures(text)?.get(1)?.as_str())
+}
+
+static EDITIONS: LazyLock<Vec<Edition>> = LazyLock::new(|| {
+    DATA.lines()
+        .take_while(|line| !line.is_empty())
+        .filter_map(Edition::from_row)
+        .collect()
+});
 
 const DATA: &str = include_str!("shapes.tsv");
 

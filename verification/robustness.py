@@ -29,8 +29,38 @@ def cost_elements(data, phase):
         yield "catalogue-dp", flat.replace(b"<DP>50.1", b"<DP>51.1")
 
 
+def header_cases(data, phase):
+    # tgOrder/DP derives from xs:token, tgAward/DP from xs:normalizedString.
+    root = ET.fromstring(data)
+    version = root.findtext("{*}GAEBInfo/{*}Version")
+    if phase == "93":
+        yield "dp-token", data.replace(b"<DP>93", b"<DP> &#x9;93 ", 1)
+        yield "dp-space", data.replace(b"<DP>93", b"<DP>&#xA0;93", 1)
+    if phase == "83":
+        yield "dp-space", data.replace(b"<DP>83", b"<DP> 83 ", 1)
+    if phase == "31":
+        date = root.findtext("{*}GAEBInfo/{*}VersDate")
+        field = f"<VersDate>{date}</VersDate>".encode()
+        yield "duplicate-release", data.replace(field, field * 2, 1)
+    # tgGAEBInfo/VersDate (3.1, 2009-12) and tgGAEBVersDate (3.2–3.4).
+    other = {
+        ("3.1", "87"): "2007-06",
+        ("3.2", "84Z"): "2013-10",
+        ("3.3", "83"): "2023-01",
+        ("3.4", "83"): "2021-05",
+    }.get((version, phase))
+    if other:
+        root.find("{*}GAEBInfo/{*}VersDate").text = other
+        yield "release", ET.tostring(root)
+    # X89 3.2 tgGAEB/Invoice minOccurs=0.
+    if (version, phase) == ("3.2", "89"):
+        root.remove(root.find("{*}Invoice"))
+        yield "no-invoice", ET.tostring(root)
+
+
 def mutations(data, phase):
     yield from cost_elements(data, phase)
+    yield from header_cases(data, phase)
     # First line is wholly ASCII. The invalid byte is placed at a different
     # character column in each document, after a multi-byte Unicode scalar.
     rng = random.Random(data)

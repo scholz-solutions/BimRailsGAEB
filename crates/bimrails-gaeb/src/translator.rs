@@ -272,6 +272,37 @@ fn scalar(node: Node<'_, '_>) -> Option<String> {
     )
 }
 
+fn check_release(header: Node<'_, '_>, profile: Profile, errors: &mut Vec<Diagnostic>) {
+    let mut dates = header
+        .children()
+        .filter(|n| n.has_tag_name((profile.namespace, "VersDate")));
+    let Some(date) = dates.next() else { return };
+    for extra in dates {
+        errors.push(error(extra, "gaeb.duplicate", "duplicate VersDate"));
+    }
+    if let Some(value) = scalar(date)
+        && let Some(month) = shapes::year_month(&value)
+        && !shapes::Edition::supports(profile, month)
+    {
+        errors.push(error(
+            date,
+            "gaeb.edition",
+            "GAEBInfo/VersDate disagrees with version or phase",
+        ));
+    }
+}
+
+// GAEB tgOrder/DP uses xs:token. Other DP declarations derive from
+// xs:normalizedString (XSD 1.0 Part 2 §§3.3.1–2).
+fn phase_value(family: Node<'_, '_>, errors: &mut Vec<Diagnostic>) -> Option<String> {
+    let dp = single(family, "DP", errors)?;
+    Some(if family.tag_name().name() == "Order" {
+        dp.trim_matches([' ', '\t', '\n', '\r']).to_owned()
+    } else {
+        dp
+    })
+}
+
 // GAEB entry schemas: tgGAEB, tgGAEBQD and tgGAEB_Cost. Restrict lookup
 // to the actual header and family. Embedded markup cannot spoof a DP.
 fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
@@ -291,7 +322,8 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     let mut headers = root
         .children()
         .filter(|n| n.has_tag_name((ns.unwrap_or_default(), "GAEBInfo")));
-    if let Some(header) = headers.next() {
+    let first = headers.next();
+    if let Some(header) = first {
         if single(header, "Version", &mut errors).as_deref() != Some(candidates[0].version) {
             errors.push(error(
                 header,
@@ -305,16 +337,21 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     } else {
         errors.push(error(root, "gaeb.missing", "missing GAEBInfo"));
     }
-    let mut selected = None;
+    // GAEB_DA_XML_89_3.2_2013-10.xsd, tgGAEB/Invoice has minOccurs="0".
+    let mut selected = match candidates.as_slice() {
+        [p] if (p.version, p.phase) == ("3.2", "89") => Some(**p),
+        _ => None,
+    };
     for family in root.children().filter(|n| {
         n.is_element()
             && n.tag_name().namespace() == ns
             && PROFILES.iter().any(|p| p.family == n.tag_name().name())
     }) {
-        let dp = single(family, "DP", &mut errors);
-        let matched = candidates.iter().copied().find(|p| {
-            p.family == family.tag_name().name() && Some(p.phase) == dp.as_deref().map(str::trim)
-        });
+        let dp = phase_value(family, &mut errors);
+        let matched = candidates
+            .iter()
+            .copied()
+            .find(|p| p.family == family.tag_name().name() && Some(p.phase) == dp.as_deref());
         match matched {
             Some(p) if selected.is_none() || selected == Some(*p) => selected = Some(*p),
             _ => errors.push(error(
@@ -326,6 +363,9 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     }
     if selected.is_none() && errors.is_empty() {
         errors.push(error(root, "gaeb.missing", "missing GAEB document family"));
+    }
+    if let (Some(header), Some(profile)) = (first, selected) {
+        check_release(header, profile, &mut errors);
     }
     selected.filter(|_| errors.is_empty()).ok_or(errors)
 }

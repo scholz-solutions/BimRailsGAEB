@@ -115,6 +115,9 @@ fn conformance() {
             "utf8"
                 | "entity"
                 | "truncated"
+                | "dp-space"
+                | "duplicate-release"
+                | "release"
                 | "duplicate-dp"
                 | "nested-dp"
                 | "duplicate-header"
@@ -290,9 +293,10 @@ fn verify_locations(
     let tags: &[&str] = match kind {
         "invalid-id" => &["ID=\"bad id\""],
         "version" => &["<Version>"],
+        "release" | "duplicate-release" => &["<VersDate>"],
         "catalogue-nested" => &[r#"<CostElement ID="part""#],
         "catalogue-no-part" => &[r#"<CostElement ID="group""#],
-        "phase" | "catalogue-dp" | "duplicate-dp" | "nested-dp" => &["<DP>"],
+        "phase" | "catalogue-dp" | "dp-space" | "duplicate-dp" | "nested-dp" => &["<DP>"],
         "date" | "hint-date" => &["<Date>"],
         "hint-uri" => &["xsi:schemaLocation="],
         "hint-no-ns" => &["xsi:noNamespaceSchemaLocation="],
