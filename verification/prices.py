@@ -172,6 +172,9 @@ def branch_issues(doc, version, phase):
 
 
 def rule_codes(doc, version, phase, family, kind):
+    if kind == "lexical" and family == "Order":
+        xml = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))
+        yield from order_issues(xml, phase)
     if kind == "branch":
         yield from branch_issues(doc, version, phase)
     else:
