@@ -28,6 +28,7 @@ pub(crate) enum Strategy {
     Contract,
     Confirmation,
     Invoice,
+    Inquiry,
     Purchase,
 }
 
@@ -43,6 +44,10 @@ impl Strategy {
             | Self::CallOff
             | Self::TimeBid
             | Self::Purchase => true,
+            Self::Inquiry => {
+                parent != "PrjInfo"
+                    || ["NamePrj", "PrjID", "LblPrj", "Cur", "CurLbl"].contains(&tag)
+            }
             Self::Invitation { omit } => !omit.contains(&tag),
             Self::Alternative => match parent {
                 "GAEB" | "PrjInfo" | "Award" => Self::Bid.retains(parent, tag),
@@ -186,6 +191,12 @@ const TRANSITIONS: &[Transition] = &[
         sources: &["86"],
         target: "89B",
         strategy: Strategy::Invoice,
+    },
+    // GAEB 3.1 §§4.3, 7 and 3.2–3.4 §§3.3, 9: selected materials and project identity.
+    Transition {
+        sources: &["83"],
+        target: "93",
+        strategy: Strategy::Inquiry,
     },
     // GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
     Transition {

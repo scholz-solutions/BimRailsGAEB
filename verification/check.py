@@ -34,6 +34,7 @@ import embedded
 import estimates
 import fuzz
 import handles
+import inquiry
 import invoices
 import lexical
 import lot_edits
@@ -75,6 +76,7 @@ OPERATIONS = {
     for module in (
         bids,
         orders,
+        inquiry,
         order_reply,
         purchase,
         confirmation,
@@ -404,6 +406,7 @@ def run(root):
     time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
     estimates.run(root, rows, verdicts)
+    inquiry.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)
     purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)

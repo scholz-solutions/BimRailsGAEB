@@ -41,6 +41,8 @@ mod estimates;
 mod fuzz;
 #[path = "corpus/handles.rs"]
 mod handles;
+#[path = "corpus/inquiry.rs"]
+mod inquiry;
 #[path = "corpus/invoices.rs"]
 mod invoices;
 #[path = "corpus/lot_edits.rs"]
@@ -200,6 +202,7 @@ operations!(
     estimates,
     fuzz,
     handles,
+    inquiry,
     invoices,
     lot_edits,
     markup,

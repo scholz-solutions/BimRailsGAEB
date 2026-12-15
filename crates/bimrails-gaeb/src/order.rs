@@ -1,3 +1,4 @@
+pub(crate) mod inquiry;
 pub(crate) mod purchase;
 pub(crate) mod reply;
 use std::collections::{HashMap, VecDeque};

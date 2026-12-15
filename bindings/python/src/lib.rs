@@ -379,6 +379,41 @@ impl Document {
         conversion::derive(py, result)
     }
 
+    #[pyo3(signature=(date, program, *, number=None, articles=None))]
+    fn prepare_inquiry(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        number: Option<String>,
+        articles: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<conversion::Derivation> {
+        let mut inquiry = gaeb::Inquiry {
+            number,
+            ..gaeb::Inquiry::default()
+        };
+        if let Some(selected) = articles {
+            let decimal = py.import("decimal")?.getattr("Decimal")?;
+            for (key, value) in selected.iter() {
+                let quantity = if value.is_none() {
+                    None
+                } else {
+                    Some(pricing::from_decimal(&decimal, &value)?)
+                };
+                inquiry.articles.insert(key.extract()?, quantity);
+            }
+        }
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_inquiry(&issue, &inquiry))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
     #[expect(
         clippy::too_many_arguments,
         reason = "keyword-only Python purchase inputs"

@@ -280,6 +280,14 @@ class Document:
         provisional: dict[str, bool] | None = None,
         reference: tuple[str, Document] | None = None,
     ) -> Derivation: ...
+    def prepare_inquiry(
+        self,
+        date: str,
+        program: str,
+        *,
+        number: str | None = None,
+        articles: dict[tuple[str, int], Decimal | None] | None = None,
+    ) -> Derivation: ...
     def prepare_purchase(
         self,
         date: str,

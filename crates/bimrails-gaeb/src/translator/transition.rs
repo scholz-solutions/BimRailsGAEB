@@ -6,6 +6,7 @@ mod contract;
 mod difference;
 mod estimate;
 mod framework;
+mod inquiry;
 mod resolution;
 mod supplier;
 mod tender;
@@ -67,6 +68,7 @@ struct Inputs<'a> {
     alternative: Option<&'a crate::AlternativeData>,
     time_bid: Option<&'a crate::TimeBid>,
     order: Option<&'a OrderReply>,
+    inquiry: Option<&'a crate::Inquiry>,
     purchase: Option<&'a Purchase>,
     selected: Option<(&'a Document, &'a AwardData)>,
     framework: Option<(&'a Document, &'a crate::TimeAward)>,
@@ -201,8 +203,9 @@ impl Document {
             .and_then(|h| member(h, "VersDate"))
             .and_then(scalar)
             .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
-        // The 3.2 X86 and X86ZE schemas were issued in different releases.
+        // GAEB 3.1 Order and 3.2 X86ZE use different releases from their source LVs.
         let release = match (profile.version, profile.phase, phase, release.as_str()) {
+            ("3.1", "83", "93", "2009-12") => "2007-06",
             ("3.2", "86", "86ZE", "2013-10") => "2014-03",
             (_, _, _, date) => date,
         };
@@ -290,6 +293,9 @@ impl Document {
             transition::Strategy::Bid => writer.prepare(input.bid.unwrap_or(&empty_bid))?,
             transition::Strategy::Supplier(exchange) => {
                 writer.supply(root, exchange, input.order.unwrap_or(&empty_order))?;
+            }
+            Strategy::Inquiry => {
+                writer.inquiry(root, input.inquiry.unwrap_or(&crate::Inquiry::default()))?;
             }
             Strategy::Purchase => writer.buy(root, input.purchase.unwrap_or(&empty_purchase))?,
             Strategy::Invitation { .. } | Strategy::ContractBid => {}
