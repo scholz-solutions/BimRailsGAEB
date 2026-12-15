@@ -13,6 +13,14 @@ use pyo3::{
 use std::path::PathBuf;
 
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+struct Profile {
+    version: &'static str,
+    phase: &'static str,
+    namespace: &'static str,
+    family: &'static str,
+}
+
+#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 struct Diagnostic {
     code: &'static str,
     message: String,
@@ -497,6 +505,10 @@ impl Document {
     #[getter]
     fn phase(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.phase)
+    }
+    #[getter]
+    fn namespace(&self) -> PyResult<&'static str> {
+        Ok(self.profile()?.namespace)
     }
     #[getter]
     fn family(&self) -> PyResult<&'static str> {
@@ -1030,8 +1042,21 @@ mod _core {
     #[pymodule_export]
     use super::pricing::{CallOffLine, LineAmounts, OrderPrice, line_amounts};
     #[pymodule_export]
-    use super::{BillTotal, Diagnostic, Document, Field, Reconciliation, Schema};
+    use super::{BillTotal, Diagnostic, Document, Field, Profile, Reconciliation, Schema};
     use pyo3::prelude::*;
+
+    #[pyfunction]
+    fn profiles() -> Vec<Profile> {
+        bimrails_gaeb::profiles()
+            .iter()
+            .map(|p| Profile {
+                version: p.version,
+                phase: p.phase,
+                namespace: p.namespace,
+                family: p.family,
+            })
+            .collect()
+    }
 
     #[pyfunction]
     fn version() -> &'static str {

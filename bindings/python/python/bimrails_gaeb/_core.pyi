@@ -22,16 +22,31 @@ __all__ = [
     "Measurement",
     "Offer",
     "OrderPrice",
+    "Profile",
     "Reconciliation",
     "Schema",
     "Takeoff",
     "bid_subtotal",
     "line_amounts",
+    "profiles",
     "version",
 ]
 
 def version() -> str:
     """Return the version of the underlying Rust crate."""
+
+@final
+class Profile:
+    @property
+    def version(self) -> str: ...
+    @property
+    def phase(self) -> str: ...
+    @property
+    def namespace(self) -> str: ...
+    @property
+    def family(self) -> str: ...
+
+def profiles() -> list[Profile]: ...
 
 @final
 class Diagnostic:
@@ -402,6 +417,8 @@ class Document:
     def version(self) -> str: ...
     @property
     def phase(self) -> str: ...
+    @property
+    def namespace(self) -> str: ...
     @property
     def family(self) -> str: ...
     @property

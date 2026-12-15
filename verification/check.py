@@ -314,7 +314,20 @@ def check_operations(root, names):
         OPERATIONS[name].check(root)
 
 
+def check_profiles(rows):
+    expected = set()
+    for xsd, path, version, phase, family, kind, valid in rows:
+        if kind == "valid":
+            namespace = ET.parse(xsd).getroot().attrib["targetNamespace"]
+            assert valid and gaeb.Document(path.read_bytes()).namespace == namespace
+            expected.add((version, phase, namespace, family))
+    actual = gaeb.profiles()
+    assert len(actual) == len(expected)
+    assert {(p.version, p.phase, p.namespace, p.family) for p in actual} == expected
+
+
 def check_python(rows, root):
+    check_profiles(rows)
     indices = iter(range(len(rows)))
     compared = 0
     located = Counter()

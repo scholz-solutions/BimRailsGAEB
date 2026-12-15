@@ -18,11 +18,13 @@ from bimrails_gaeb._core import (
     Measurement,
     Offer,
     OrderPrice,
+    Profile,
     Reconciliation,
     Schema,
     Takeoff,
     bid_subtotal,
     line_amounts,
+    profiles,
     version,
 )
 
@@ -44,10 +46,12 @@ __all__ = [
     "Measurement",
     "Offer",
     "OrderPrice",
+    "Profile",
     "Reconciliation",
     "Schema",
     "Takeoff",
     "bid_subtotal",
     "line_amounts",
+    "profiles",
     "version",
 ]
