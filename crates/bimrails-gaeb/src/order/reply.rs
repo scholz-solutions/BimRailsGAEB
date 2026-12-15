@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 pub struct OrderReply {
     /// Offer or confirmation number.
     pub number: Option<String>,
-    /// New prices. A confirmation retains unchanged prices.
+    /// New prices. A confirmation retains any omitted price fields.
     pub prices: BTreeMap<String, OrderPrice>,
     /// Items the supplier explicitly cannot deliver.
     pub unavailable: BTreeSet<String>,

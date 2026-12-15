@@ -168,30 +168,20 @@ fn item_values<'a>(reply: &'a Reply<'_>, id: &str) -> Vec<(&'static str, Option<
     let price = reply.data.prices.get(id);
     let unavailable = reply.data.unavailable.contains(id);
     let mut values = vec![];
-    if unavailable || reply.exchange.quote {
+    let replace = unavailable || reply.exchange.quote;
+    if replace {
         values.push(("DeliveryChara", unavailable.then_some("no supply")));
     }
-    if reply.exchange.quote || unavailable || price.is_some() {
-        values.extend([
-            (
-                "OfferPrice",
-                price
-                    .and_then(|p| p.offer_price.as_ref())
-                    .map(crate::Decimal::lexical),
-            ),
-            (
-                "NetPrice",
-                price
-                    .and_then(|p| p.net_price.as_ref())
-                    .map(crate::Decimal::lexical),
-            ),
-            (
-                "PriceBasis",
-                price
-                    .and_then(|p| p.price_basis.as_ref())
-                    .map(crate::Decimal::lexical),
-            ),
-        ]);
+    // X96→X97 (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem). A revised
+    // NetPrice alone still refers to the order's original PriceBasis.
+    for (name, value) in [
+        ("OfferPrice", price.and_then(|p| p.offer_price.as_ref())),
+        ("NetPrice", price.and_then(|p| p.net_price.as_ref())),
+        ("PriceBasis", price.and_then(|p| p.price_basis.as_ref())),
+    ] {
+        if replace || value.is_some() {
+            values.push((name, value.map(crate::Decimal::lexical)));
+        }
     }
     values
 }

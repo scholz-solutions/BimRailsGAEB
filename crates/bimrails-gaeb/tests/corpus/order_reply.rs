@@ -122,7 +122,12 @@ fn check_reply(line: &str, table: &str) -> Result<(), Box<dyn Error>> {
     assert_eq!((profile.version, profile.phase), (version, phase));
     assert_eq!(request.check_order(&bid)?, []);
     assert_eq!(Schema::compile(xsd)?.validate(&bid), []);
-    amounts(table, if phase == "97" { "quote" } else { kind }, &bid);
+    let expected = match (phase, kind) {
+        ("97", "revise") => "expected",
+        ("97", _) => "quote",
+        _ => kind,
+    };
+    amounts(table, expected, &bid);
     assert!(bid.as_bytes() == fs::read(path)?);
     assert!(request.as_bytes() == raw);
     Ok(())
@@ -132,7 +137,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("order-reply");
     let cases = fs::read_to_string(out.join("cases.tsv"))?;
     let table = fs::read_to_string(out.join("prices.tsv"))?;
-    assert_eq!(cases.lines().count(), 30);
+    assert_eq!(cases.lines().count(), 35);
     for line in cases.lines() {
         check_reply(line, &table)?;
     }

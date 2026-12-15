@@ -42,11 +42,26 @@ def examples(root):
     mixed[second] = (None, None, "0.00")
     mixed[third] = (*prices[third][:2], prices[third][0])
     mixed[fourth] = (prices[fourth][0], None, None)
+    revise = {
+        first: (prices[second][0], None, None),
+        second: (None, prices[second][1], None),
+        third: (None, None, None),
+        fourth: (None, None, prices[fourth][0]),
+    }
     return {
+        "revise": (revise, []),
         "quote": (prices, []),
         "mixed": (mixed, [first]),
         "partial": ({k: prices[k] for k in rest}, []),
     }
+
+
+def revised(prices):
+    first, second, _, fourth, *_ = prices
+    result = prices.copy()
+    result[first] = (prices[second][0], *prices[first][1:])
+    result[fourth] = (*prices[fourth][:2], prices[fourth][0])
+    return result
 
 
 def price(values):
@@ -81,6 +96,8 @@ def verify(original, issued, response, phase, number, kind, data):
     expected = values(xml(response.read_bytes()))
     if phase == "94" and kind != "quote":
         expected = {k: prices.get(k, (None, None, None)) for k in expected}
+    if kind == "revise":
+        expected = revised(expected)
     assert values(dst) == expected
     assert [
         (e.getparent().attrib["ID"], e.text) for e in dst.findall(".//{*}DeliveryChara")
@@ -142,7 +159,7 @@ def run(root, rows, verdicts):
     out = root / "order-reply"
     out.mkdir(exist_ok=True)
     data = examples(root)
-    write_prices(out, data)
+    write_prices(out, {**data, "expected": (revised(data["quote"][0]), [])})
     files = {
         (v, kind, h): (x, p)
         for x, p, v, h, f, kind, good in rows
@@ -161,7 +178,12 @@ def run(root, rows, verdicts):
                 continue
             phase = PAIRS[h]
             xsd, response = files[v, group, phase]
-            for kind in ("derive", *data) if phase == "94" else ("derive", "confirm"):
+            kinds = (
+                ("quote", "mixed", "partial")
+                if phase == "94"
+                else ("confirm", "revise")
+            )
+            for kind in ("derive", *kinds):
                 doc, number, missing = reply(source, response, v, phase, kind, data)
                 path = out / f"{count}.X{phase}"
                 path.write_bytes(doc.to_bytes())
@@ -180,13 +202,13 @@ def run(root, rows, verdicts):
                 print(*record, sep="\t", file=cases)
                 count += 1
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 30, answers
+    assert answers == ["valid"] * 35, answers
 
 
 def check(root):
     data = examples(root)
     cases = (root / "order-reply/cases.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(cases) == 30
+    assert len(cases) == 35
     for row in cases:
         xsd, source, response, path, v, phase, kind, key, missing = row.split("\t")
         doc, number, count = reply(Path(source), Path(response), v, phase, kind, data)
