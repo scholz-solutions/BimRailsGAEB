@@ -40,6 +40,7 @@ pub(crate) struct Award {
     pub categories: Vec<Vec<String>>,
     pub comments_allowed: bool,
     pub positions: Vec<Position>,
+    pub amounts: Vec<Declared>,
     pub omitted: HashSet<String>,
     pub layout: Layout,
     pub offset: usize,
@@ -48,6 +49,7 @@ pub(crate) struct Award {
 #[derive(Debug, Default)]
 pub(crate) struct Layout {
     keys: Vec<u8>,
+    surcharges: bool,
     details: BTreeSet<usize>,
     comments: Vec<usize>,
 }
@@ -56,6 +58,7 @@ impl Layout {
     pub fn from_positions(positions: &[Position], request: bool) -> Self {
         let mut layout = Self::default();
         for (i, p) in positions.iter().enumerate() {
+            layout.surcharges |= p.markup.is_some();
             // 0xfc..=0xff are impossible UTF-8 bytes. Distinct separators
             // keep the OZ sequence unambiguous without relying on a hash.
             for part in &p.number.categories {
@@ -254,7 +257,51 @@ fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
     errors
 }
 
+#[derive(Debug)]
+pub(crate) struct Declared {
+    pub basis: Option<(usize, Decimal)>,
+    pub total: Option<(usize, Decimal)>,
+}
+
+impl Declared {
+    fn check(&self, offer: &Offer, base: Option<&BigDecimal>, issues: &mut Vec<Issue>) {
+        if let Some((at, stated)) = &self.basis
+            && base.is_some_and(|v| v != stated.value())
+        {
+            issues.push(Issue::new(
+                *at,
+                "bid.basis",
+                "surcharge basis differs from the referenced amounts",
+                "GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4 and tgMarkupItem",
+            ));
+        }
+        if let Some((at, stated)) = &self.total
+            && offer
+                .contribution
+                .as_ref()
+                .is_some_and(|v| v != stated.value())
+        {
+            issues.push(Issue::new(
+                *at,
+                "bid.amount",
+                "declared item total differs from the rounded contribution",
+                "GAEB 3.1 §2.1.2, 3.2 §4.6.16, 3.3/3.4 §4.6.17",
+            ));
+        }
+    }
+}
+
 pub(crate) fn check_bid(request: &Award, bid: &Award) -> Vec<Issue> {
+    let mut errors = check_terms(request, bid);
+    if request.layout.keys == bid.layout.keys && !bid.amounts.is_empty() {
+        price_bid(request, bid, |i, offer, base| {
+            bid.amounts[i].check(&offer, base, &mut errors);
+        });
+    }
+    errors
+}
+
+pub(crate) fn check_terms(request: &Award, bid: &Award) -> Vec<Issue> {
     let mut errors = check_header(request, bid, false);
     if request.layout.keys == bid.layout.keys {
         for &i in request.layout.details.union(&bid.layout.details) {
@@ -274,7 +321,7 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
         .map(|(n, item)| (&item.number, (n, item)))
         .collect();
     let mut last = None;
-    for reply in &bid.positions {
+    for (i, reply) in bid.positions.iter().enumerate() {
         let Some((index, original)) = remaining.remove(&reply.number) else {
             errors.push(Issue::new(
                 reply.item.offset,
@@ -294,6 +341,11 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
         }
         last = Some(index);
         check_position(original, reply, errors);
+        if original.markup.is_none()
+            && let Some(declared) = bid.amounts.get(i)
+        {
+            declared.check(&offer(original, &reply.item.facts), None, errors);
+        }
     }
     for item in &request.positions {
         if remaining.contains_key(&item.number) {
@@ -462,6 +514,12 @@ fn price_bid(
     bid: &Award,
     mut accept: impl FnMut(usize, Offer, Option<&BigDecimal>),
 ) {
+    if !request.layout.surcharges {
+        for (i, (line, reply)) in request.positions.iter().zip(&bid.positions).enumerate() {
+            accept(i, offer(line, &reply.item.facts), None);
+        }
+        return;
+    }
     let mut categories = HashMap::new();
     let items: HashMap<_, _> = request
         .positions

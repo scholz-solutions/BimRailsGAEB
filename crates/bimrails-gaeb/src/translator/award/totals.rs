@@ -193,10 +193,8 @@ impl Document {
     /// # Errors
     /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
     pub fn bid_totals(&self, bid: &Self) -> Result<Vec<ItemAmount>, Diagnostic> {
-        if let Some(issue) = self.check_bid(bid)?.into_iter().next() {
-            return Err(issue);
-        }
-        let mut prices = crate::award::contract::price(self.bid_model("83")?, bid.bid_model("84")?);
+        let request = self.bid_model("83")?;
+        let mut prices = crate::award::contract::price(request, super::matching(request, bid)?);
         let source = super::super::parse(self)?;
         let reply = super::super::parse(bid)?;
         let groups = sections(source.root_element())?.zip(sections(reply.root_element())?);

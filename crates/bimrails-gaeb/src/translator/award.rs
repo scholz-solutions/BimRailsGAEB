@@ -273,6 +273,17 @@ pub(super) fn component_labels(info: Node<'_, '_>) -> [bool; 6] {
     .map(|label| child(info, label).is_some())
 }
 
+fn declared(node: Node<'_, '_>) -> award::Declared {
+    let value = |tag| {
+        let field = child(node, tag)?;
+        Some((field.range().start, crate::Decimal::parse(&scalar(field)?)?))
+    };
+    award::Declared {
+        basis: value("ITMarkup"),
+        total: value("IT"),
+    }
+}
+
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
     let phase = profile.phase;
     let ns = profile.namespace;
@@ -315,6 +326,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         .iter()
         .map(|&node| position(node, ns))
         .collect::<Result<Vec<_>, _>>()?;
+    let mut amounts = Vec::new();
     if phase == "83" {
         let mut seen = HashSet::with_capacity(positions.len());
         let labels = component_labels(info);
@@ -330,8 +342,11 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
                 ));
             }
         }
+    } else if phase == "84" {
+        amounts = nodes.into_iter().map(declared).collect();
     }
     Ok(Award {
+        amounts,
         project: project.and_then(|p| text(p, "NamePrj")),
         key: key.and_then(scalar),
         key_offset: key.or(details).unwrap_or(award).range().start,
@@ -347,11 +362,12 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     })
 }
 
-fn issues(request: &Award, response: &Award, doc: &Document) -> Vec<Diagnostic> {
-    award::check_bid(request, response)
-        .into_iter()
-        .map(|issue| doc.at(issue.offset, issue.code, issue.message))
-        .collect()
+fn matching<'a>(request: &Award, bid: &'a Document) -> Result<&'a Award, Diagnostic> {
+    let response = bid.bid_model("84")?;
+    if let Some(issue) = award::check_terms(request, response).into_iter().next() {
+        return Err(bid.at(issue.offset, issue.code, issue.message));
+    }
+    Ok(response)
 }
 
 impl Document {
@@ -372,25 +388,24 @@ impl Document {
     pub fn check_bid(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
         let request = self.bid_model("83")?;
         let response = bid.bid_model("84")?;
-        Ok(issues(request, response, bid))
+        Ok(award::check_bid(request, response)
+            .into_iter()
+            .map(|issue| bid.at(issue.offset, issue.code, issue.message))
+            .collect())
     }
 
     /// Compare item prices across X84 bids using this X83 as the basis.
     /// Columns follow input order. Category discounts and taxes are excluded.
     ///
     /// # Errors
-    /// Returns the first mismatch or projection error. Use [`Self::check_bid`]
-    /// to inspect all pair diagnostics before constructing the table.
+    /// Returns the first mismatch in the bid terms or a projection error.
+    /// Prices are recalculated. Use [`Self::check_bid`] to check declared amounts.
     pub fn compare_bids(&self, bids: &[&Self]) -> Result<Vec<BidRow>, Diagnostic> {
         let request = self.bid_model("83")?;
-        let mut responses = Vec::with_capacity(bids.len());
-        for bid in bids {
-            let response = bid.bid_model("84")?;
-            if let Some(issue) = issues(request, response, bid).into_iter().next() {
-                return Err(issue);
-            }
-            responses.push(response);
-        }
+        let responses = bids
+            .iter()
+            .map(|bid| matching(request, bid))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(award::comparison(request, &responses))
     }
 }

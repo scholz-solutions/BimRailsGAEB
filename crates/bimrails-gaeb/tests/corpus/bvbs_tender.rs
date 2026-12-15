@@ -58,6 +58,28 @@ fn table(request: &Document, bid: &Document, expected: &str) -> Result<(), Box<d
     Ok(())
 }
 
+fn check_declared(request: &Document, bid: &Document, path: &str) -> Result<(), Box<dyn Error>> {
+    let issues = request.check_bid(bid)?;
+    let count = |code: &str| issues.iter().filter(|d| d.code == code).count();
+    // BVBS 46 pp. 29–31, 43 and archives 48/49.
+    let missing = path.ends_with("-incomplete.X84") || path.ends_with("-mismatch.X84");
+    if missing || path.ends_with("-stale.X84") {
+        assert_eq!(count("bid.amount"), if missing { 62 } else { 63 });
+        assert_eq!(count("bid.basis"), 6);
+        assert_eq!(
+            issues.len(),
+            if path.ends_with("-incomplete.X84") {
+                68
+            } else {
+                69
+            }
+        );
+    } else {
+        assert_eq!(issues, []);
+    }
+    Ok(())
+}
+
 fn net_totals(dir: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(dir.join("totals.tsv"))?;
     assert_eq!(cases.lines().count(), 19);
@@ -69,6 +91,7 @@ fn net_totals(dir: &Path) -> Result<(), Box<dyn Error>> {
         let request = Document::read(&fs::read(source)?);
         let bid = Document::read(&fs::read(path)?);
         assert_eq!(Schema::compile(xsd)?.validate(&bid), []);
+        check_declared(&request, &bid, path)?;
         let totals = request.bid_totals(&bid);
         if path.ends_with("-mismatch.X84") {
             assert_eq!(totals.err().map(|e| e.code), Some("bid.project"));

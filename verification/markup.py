@@ -8,6 +8,7 @@ from pathlib import Path
 
 import bids
 import bimrails_gaeb as gaeb
+from award_pairs import locations
 from lxml import etree as ET
 from tender import DATE, KEY, PROGRAM, name, xml
 
@@ -170,6 +171,27 @@ def prepare(base, doc):
     return bid.document
 
 
+def wrong_amounts(base):
+    # GAEB 3.1 §2.1.2, 3.2 §4.6.16, 3.3/3.4 §4.6.17. Mutate the
+    # gaebboss-core amounts only after they have been assigned to the X84.
+    tree = xml(base.with_suffix(".X84").read_bytes())
+    markup = tree.find(".//{*}Itemlist/{*}MarkupItem")
+    fields = [
+        ("amount", tree.find(".//{*}Itemlist/{*}Item/{*}IT")),
+        ("basis", markup.find("{*}ITMarkup")),
+        ("amount", markup.find("{*}IT")),
+    ]
+    for _, node in fields:
+        node.text = str(Decimal(node.text) + Decimal("0.01"))
+    raw = ET.tostring(tree, encoding="utf-8")
+    base.with_suffix(".wrong.X84").write_bytes(raw)
+    points = locations(raw, tree)
+    base.with_suffix(".issues").write_text(
+        "\n".join(f"bid.{code}@{points[node]}" for code, node in fields),
+        encoding="utf-8",
+    )
+
+
 def run(root, rows, verdicts):
     out = root / "markup"
     out.mkdir(exist_ok=True)
@@ -189,7 +211,14 @@ def run(root, rows, verdicts):
         bids.reference(base.with_suffix(".X84"), base.with_suffix(".tsv"))
         bid = prepare(base, gaeb.Document(base.with_suffix(".X83").read_bytes()))
         base.with_suffix(".bid.X84").write_bytes(bid.to_bytes())
-        for schema, suffix in [(x, ".X83"), (y, ".X84"), (z, ".X86"), (y, ".bid.X84")]:
+        wrong_amounts(base)
+        for schema, suffix in [
+            (x, ".X83"),
+            (y, ".X84"),
+            (z, ".X86"),
+            (y, ".bid.X84"),
+            (y, ".wrong.X84"),
+        ]:
             path = base.with_suffix(suffix)
             probes.append((schema, path, v, suffix[-2:], "Award", "markup"))
     manifest = out / "probe.tsv"
@@ -197,7 +226,7 @@ def run(root, rows, verdicts):
         for probe in sorted(probes):
             print(*probe, sep="\t", file=stream)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 80, [a for a in answers if a != "valid"][:3]
+    assert answers == ["valid"] * 100, [a for a in answers if a != "valid"][:3]
 
 
 def numbers(doc):
@@ -227,6 +256,11 @@ def check(root):
             assert not doc.diagnostics and (doc.version, doc.phase) == (version, phase)
             assert not doc.check_rules() and not schema(Path(path)).validate(doc), key
         assert not request.check_bid(answer) and not request.check_bid(result)
+        wrong = gaeb.Document(base.with_suffix(".wrong.X84").read_bytes())
+        assert not schema(Path(y)).validate(wrong)
+        expected = base.with_suffix(".issues").read_text(encoding="utf-8").splitlines()
+        found = request.check_bid(wrong)
+        assert [f"{d.code}@{d.line}:{d.column}" for d in found] == expected, key
         assert numbers(answer) == numbers(result), key
         rows = request.compare_bids([answer, result])
         for column in range(2):

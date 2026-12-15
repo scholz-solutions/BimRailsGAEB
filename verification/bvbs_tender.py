@@ -1,5 +1,6 @@
 """BVBS AVA 3.3 §§3.3–3.4, 5.1–5.13, contract exports and reimport."""
 
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
@@ -169,6 +170,19 @@ def save(path, source, totals):
             print(key, value, sep="\t", file=out)
 
 
+def check_declared(request, bid, path):
+    codes = Counter(d.code for d in request.check_bid(bid))
+    # BVBS 46 pp. 29–31, 43 and archives 48/49: six surcharge bases
+    # and 63 nonzero contributions. The incomplete case drops the first.
+    expected = Counter()
+    if path.endswith(("-stale.X84", "-incomplete.X84", "-mismatch.X84")):
+        expected["bid.amount"] = 63 if path.endswith("-stale.X84") else 62
+        expected["bid.basis"] = 6
+    if path.endswith("-mismatch.X84"):
+        expected["bid.project"] = 1
+    assert codes == expected, (path, codes)
+
+
 def check_totals(root):
     cases = (root / "bvbs-tender/totals.tsv").read_text(encoding="utf-8").splitlines()
     assert len(cases) == 19
@@ -177,8 +191,8 @@ def check_totals(root):
         bid = gaeb.Document(Path(path).read_bytes())
         assert not gaeb.Schema(Path(xsd)).validate(bid)
         request = gaeb.Document(Path(source).read_bytes())
+        check_declared(request, bid, path)
         if path.endswith("-mismatch.X84"):
-            assert [d.code for d in request.check_bid(bid)] == ["bid.project"]
             try:
                 request.bid_totals(bid)
             except ValueError:

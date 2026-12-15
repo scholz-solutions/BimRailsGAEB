@@ -51,6 +51,24 @@ fn compare_amounts(answer: &Document, result: &Document, key: &str) {
     }
 }
 
+fn wrong_amounts(path: &Path, request: &Document, schema: &Schema) -> Result<(), Box<dyn Error>> {
+    let wrong = Document::read(&fs::read(path.with_extension("wrong.X84"))?);
+    assert_eq!(schema.validate(&wrong), []);
+    let expected = fs::read_to_string(path.with_extension("issues"))?;
+    let found = request.check_bid(&wrong)?;
+    let actual = found
+        .iter()
+        .map(|d| format!("{}@{}:{}", d.code, d.line, d.column))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        actual,
+        expected.lines().collect::<Vec<_>>(),
+        "{}",
+        path.display()
+    );
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("markup");
     let cases = fs::read_to_string(out.join("cases.tsv"))?;
@@ -87,6 +105,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         for offer in [&answer, &result] {
             assert_eq!(request.check_bid(offer)?, []);
         }
+        wrong_amounts(&path, &request, &schemas[y])?;
         compare_amounts(&answer, &result, key);
         let rows = request.compare_bids(&[&answer, &result])?;
         let table = fs::read_to_string(path.with_extension("tsv"))?;
