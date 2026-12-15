@@ -1,8 +1,8 @@
 """Cross-check Rust and Python against independent XSD and canonical XML implementations."""
 
+import argparse
 import os
 import subprocess
-import sys
 from collections import Counter
 from decimal import Decimal
 from functools import cache
@@ -54,10 +54,49 @@ import time_bid
 import tree_edits
 import type_probes
 import vat
+from corpus import fingerprint, verify_corpus
 from foreign import foreign, other_edition, reference_exports
 from generate import generate
 from lxml import etree as ET
 from robustness import UNPARSABLE, duplicate_headers
+
+OPERATIONS = {
+    module.__name__: module
+    for module in (
+        bids,
+        orders,
+        order_reply,
+        purchase,
+        confirmation,
+        order_rules,
+        reconcile,
+        differences,
+        conversion,
+        tender,
+        time_bid,
+        preparation,
+        estimates,
+        bvbs_ava,
+        bvbs_import,
+        bvbs_offer,
+        bvbs_tender,
+        bvbs_text,
+        markup,
+        measurements,
+        components,
+        awards,
+        award_pairs,
+        renumber,
+        tree_edits,
+        moving,
+        sequences,
+        fuzz,
+        handles,
+        invoices,
+        type_probes,
+        relations,
+    )
+}
 
 
 @cache
@@ -247,6 +286,11 @@ def check_decimals(doc, source):
     return len(fields)
 
 
+def check_operations(root, names):
+    for name in names:
+        OPERATIONS[name].check(root)
+
+
 def check_python(rows, root):
     indices = iter(range(len(rows)))
     compared = 0
@@ -276,38 +320,7 @@ def check_python(rows, root):
                     doc, root / "cases.tsv.data/decimals" / f"{index}.tsv"
                 )
     prices.check_rates()
-    bids.check(root)
-    orders.check(root)
-    order_reply.check(root)
-    purchase.check(root)
-    confirmation.check(root)
-    order_rules.check(root)
-    reconcile.check(root)
-    differences.check(root)
-    conversion.check(root)
-    tender.check(root)
-    time_bid.check(root)
-    preparation.check(root)
-    estimates.check(root)
-    bvbs_ava.check(root)
-    bvbs_import.check(root)
-    bvbs_offer.check(root)
-    bvbs_tender.check(root)
-    bvbs_text.check(root)
-    markup.check(root)
-    measurements.check(root)
-    components.check(root)
-    awards.check(root)
-    award_pairs.check(root)
-    renumber.check(root)
-    tree_edits.check(root)
-    moving.check(root)
-    sequences.check(root)
-    fuzz.check(root)
-    handles.check(root)
-    invoices.check(root)
-    type_probes.check(root)
-    relations.check(root)
+    check_operations(root, OPERATIONS)
     threads.check(rows)
     if located == 0:
         raise AssertionError("no individual datatype violations checked")
@@ -387,7 +400,12 @@ def run(root):
     moving.run(root, rows, verdicts)
     sequences.run(root, verdicts)
     fuzz.run(root, rows, verdicts)
+    (root / "corpus.sha256").write_text(fingerprint(root), encoding="ascii")
     check_python(rows, root)
+    check_rust(root)
+
+
+def check_rust(root, selected=()):
     subprocess.run(
         [
             "cargo",
@@ -399,11 +417,35 @@ def run(root):
             "corpus",
             "--",
             "--ignored",
+            *(["--exact", *selected] if selected else []),
         ],
         check=True,
         env={**os.environ, "GAEB_CASES": str(root / "cases.tsv")},
     )
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("corpus", type=Path)
+    parser.add_argument(
+        "--only",
+        nargs="+",
+        choices=sorted(OPERATIONS),
+        help="Replay selected operations using existing validated inputs",
+    )
+    args = parser.parse_args()
+    root = args.corpus.resolve()
+    if not args.only:
+        run(root)
+        return
+    if not __debug__:
+        raise RuntimeError("conformance checks require Python assertions")
+    verify_corpus(root)
+    selected = list(dict.fromkeys(args.only))
+    print("Partial replay:", *selected, flush=True)
+    check_operations(root, selected)
+    check_rust(root, selected)
+
+
 if __name__ == "__main__":
-    run(Path(sys.argv[1]).resolve())
+    main()

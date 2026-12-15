@@ -5,6 +5,7 @@ from pathlib import Path
 
 import bimrails_gaeb
 from check import check_python
+from corpus import verify_corpus
 
 
 def cases(manifest: Path):
@@ -32,6 +33,7 @@ if __name__ == "__main__":
         .is_relative_to(Path(sys.prefix).resolve())
     ):
         raise RuntimeError("expected an installed wheel in the test environment")
+    verify_corpus(Path(sys.argv[1]))
     rows = list(cases(Path(sys.argv[1]) / "cases.tsv"))
     if not rows:
         raise ValueError("empty manifest")

@@ -23,6 +23,13 @@ The original pair must report both. A separate copy omits them for pricing.
 [gaebboss-core](https://crates.io/crates/gaebboss-core/0.4.0) independently
 prices three BVBS tenders and 15 X86 orders. Regenerate the DuckDB reference with `uv run verification/rounding.py > verification/rounding.tsv`.
 
+After generation, replay selected operations on both APIs without the SDK.
+This is a development check. The full run always regenerates the corpus.
+
+```sh
+uv run --no-sync python verification/check.py ../gaeb-data --only invoices
+```
+
 ## Mutations
 
 ```sh

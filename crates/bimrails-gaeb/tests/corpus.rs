@@ -73,7 +73,7 @@ fn conformance() {
     let path = std::path::Path::new(&path);
     let manifest = fs::read_to_string(path).expect("case manifest");
     assert_ne!(manifest, "");
-    verify_operations(path.parent().expect("manifest directory")).expect("operation checks");
+    check_rates().expect("VAT references");
     let mut previous = "";
     let mut compiled = None;
     for (index, line) in manifest.lines().enumerate() {
@@ -146,42 +146,54 @@ fn conformance() {
     }
 }
 
-fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
-    check_rates()?;
-    differences::check(root)?;
-    reconcile::check(root)?;
-    orders::check(root)?;
-    bids::check(root)?;
-    conversion::check(root)?;
-    renumber::check(root)?;
-    tree_edits::check(root)?;
-    type_probes::check(root)?;
-    moving::check(root)?;
-    order_reply::check(root)?;
-    purchase::check(root)?;
-    confirmation::check(root)?;
-    invoices::check(root)?;
-    order_rules::check(root)?;
-    sequences::check(root)?;
-    fuzz::check(root)?;
-    handles::check(root)?;
-    relations::check(root)?;
-    tender::check(root)?;
-    time_bid::check(root)?;
-    preparation::check(root)?;
-    estimates::check(root)?;
-    bvbs_ava::check(root)?;
-    bvbs_import::check(root)?;
-    bvbs_offer::check(root)?;
-    bvbs_tender::check(root)?;
-    bvbs_text::check(root)?;
-    markup::check(root)?;
-    measurements::check(root)?;
-    components::check(root)?;
-    awards::check(root)?;
-    award_pairs::check(root)?;
-    Ok(())
+macro_rules! operations {
+    ($($name:ident),* $(,)?) => {
+        $(
+            #[test]
+            #[ignore = "requires the independently validated corpus"]
+            fn $name() {
+                let path = std::env::var("GAEB_CASES").expect("GAEB_CASES");
+                let root = std::path::Path::new(&path).parent().expect("manifest directory");
+                $name::check(root).expect(stringify!($name));
+            }
+        )*
+    };
 }
+
+operations!(
+    award_pairs,
+    awards,
+    bids,
+    bvbs_ava,
+    bvbs_import,
+    bvbs_offer,
+    bvbs_tender,
+    bvbs_text,
+    components,
+    confirmation,
+    conversion,
+    differences,
+    estimates,
+    fuzz,
+    handles,
+    invoices,
+    markup,
+    measurements,
+    moving,
+    order_reply,
+    order_rules,
+    orders,
+    preparation,
+    purchase,
+    reconcile,
+    relations,
+    renumber,
+    sequences,
+    tender,
+    time_bid,
+    tree_edits,
+    type_probes,
+);
 
 fn verify_round_trip(doc: &Document, bytes: &[u8], file: &str) {
     assert!(bytes == doc.as_bytes(), "round trip {file}");
