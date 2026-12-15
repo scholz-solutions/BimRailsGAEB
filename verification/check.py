@@ -139,6 +139,7 @@ REQUIRED = {
     ],
     "printouts": ["compared totals", "compared category sums", "compared item totals"],
     "comparison": [f"compared {name}" for name in ("statistics", "spread", "rankings")],
+    "differences": [f"{edit} several" for edit in ("changed", "inserted", "removed")],
 }
 
 

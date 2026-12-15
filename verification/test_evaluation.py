@@ -7,11 +7,12 @@ from pathlib import Path
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
+import changes
 import comparison
 import prices
 import printouts
 import pytest
-from check import Reference
+from check import Reference, Source
 from foreign import select
 from generate import Draw
 from hypothesis import given
@@ -20,7 +21,8 @@ from lxml import etree as ET
 from pairs import Pair, by_number, published_pairs, relabel
 
 # The session fixtures of the profile properties.
-from test_profiles import oracle, published, root
+from profiles import entries
+from test_profiles import draw_input, oracle, published, root
 
 __all__ = ["oracle", "root"]
 
@@ -35,6 +37,19 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "bids" in metafunc.fixturenames:
         metafunc.parametrize(
             "bids", [pytest.param(p, id=p.name) for p in bid_pairs(files)]
+        )
+    if "source" in metafunc.fixturenames:
+        metafunc.parametrize(
+            "source",
+            [
+                pytest.param(r, id=f"{r.xsd.parent.name}-{r.xsd.stem}-X{r.phase}")
+                for r in entries(files)
+            ]
+            + [
+                pytest.param(r, id=f"{r.path.parent.name}-{r.phase}-{r.path.name}")
+                for r in published(files)
+            ],
+            scope="module",
         )
     if "printout" in metafunc.fixturenames:
         metafunc.parametrize(
@@ -209,3 +224,26 @@ def test_comparison(oracle: Reference, bids: Pair, data: st.DataObject) -> None:
         counts["rankings"] += 1
     for name, count in counts.items():
         oracle.outcomes["comparison", f"compared {name}"] += count
+
+
+@given(st.data())
+def test_differences(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    """Several changes, insertions and removals, each reported where it is."""
+    doc, _, _ = draw_input(oracle, source, data, "differences")
+    before = doc.to_bytes()
+    changed = ET.fromstring(before)
+    done = Counter[str]()
+    for _ in range(data.draw(st.integers(1, 6))):
+        edit = data.draw(st.sampled_from(changes.EDITS))
+        outcome = edit(changed, data.draw)
+        if outcome:
+            done[outcome] += 1
+    after = ET.tostring(changed)
+    found = [(d.path, d.before, d.after) for d in doc.differences(gaeb.Document(after))]
+    assert sorted(found) == changes.expected(before, after)
+    if found:
+        oracle.record("differences", "located changes")
+    for outcome in done:
+        oracle.record(
+            "differences", f"{outcome} {'several' if done.total() > 1 else 'one'}"
+        )
