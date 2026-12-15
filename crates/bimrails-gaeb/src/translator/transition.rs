@@ -134,8 +134,12 @@ impl Document {
     ///
     /// # Errors
     /// Rejects unsupported routes, ambiguous editions and invalid issuer data.
-    pub fn derive(&self, phase: &str, data: &IssueData<'_>) -> Result<Derivation, crate::Error> {
-        let route = self.route(phase)?;
+    pub fn derive(
+        &self,
+        phase: crate::Phase,
+        data: &IssueData<'_>,
+    ) -> Result<Derivation, crate::Error> {
+        let route = self.route(phase.as_str())?;
         let input = match route.strategy {
             Strategy::Bid => Input::Bid(&BidData::default()),
             Strategy::Alternative => Input::Alternative(&crate::AlternativeData::default()),

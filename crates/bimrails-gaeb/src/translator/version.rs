@@ -17,6 +17,27 @@ impl std::fmt::Display for Version {
     }
 }
 
+impl std::str::FromStr for Version {
+    type Err = crate::Error;
+
+    /// Parse the exact GAEBInfo/Version spelling, such as `3.3`.
+    ///
+    /// # Errors
+    /// Rejects any other text with `gaeb.unsupported`, without a location.
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::parse(name).ok_or_else(|| {
+            crate::Diagnostic::unlocated(
+                "gaeb.unsupported",
+                format!(
+                    "unsupported GAEB version {name:?}, expected one of {}",
+                    Self::ALL.map(Self::as_str).join(", ")
+                ),
+            )
+            .into()
+        })
+    }
+}
+
 struct Catalog {
     editions: Vec<Edition>,
     profiles: Vec<Profile>,

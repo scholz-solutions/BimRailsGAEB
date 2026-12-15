@@ -210,15 +210,17 @@ impl Document {
     ) -> PyResult<conversion::Derivation> {
         let result = py
             .detach(|| {
-                self.0
-                    .derive(phase, &gaeb::IssueData::try_new(date, program, boq_id)?)
+                self.0.derive(
+                    phase.parse()?,
+                    &gaeb::IssueData::try_new(date, program, boq_id)?,
+                )
             })
             .map_err(failure)?;
         conversion::derive(py, result)
     }
 
     fn convert(&self, py: Python<'_>, version: &str) -> PyResult<conversion::Conversion> {
-        conversion::wrap(py, py.detach(|| self.0.convert(version)))
+        conversion::wrap(py, py.detach(|| self.0.convert(version.parse()?)))
     }
 
     fn convert_release(
@@ -227,7 +229,10 @@ impl Document {
         version: &str,
         release: &str,
     ) -> PyResult<conversion::Conversion> {
-        conversion::wrap(py, py.detach(|| self.0.convert_release(version, release)))
+        conversion::wrap(
+            py,
+            py.detach(|| self.0.convert_release(version.parse()?, release)),
+        )
     }
 
     #[getter]

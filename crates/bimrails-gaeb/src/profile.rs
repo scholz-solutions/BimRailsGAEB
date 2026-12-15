@@ -24,6 +24,25 @@ impl std::fmt::Display for Phase {
     }
 }
 
+impl std::str::FromStr for Phase {
+    type Err = crate::Error;
+
+    /// Parse a DP code without the X prefix, such as `83` or `86ZR`.
+    ///
+    /// # Errors
+    /// Rejects a code that no supported schema declares with
+    /// `gaeb.unsupported`, without a location.
+    fn from_str(code: &str) -> Result<Self, Self::Err> {
+        Self::parse(code).ok_or_else(|| {
+            crate::Diagnostic::unlocated(
+                "gaeb.unsupported",
+                format!("unsupported exchange phase {code:?}"),
+            )
+            .into()
+        })
+    }
+}
+
 impl PartialEq<&str> for Phase {
     fn eq(&self, other: &&str) -> bool {
         self.0 == *other

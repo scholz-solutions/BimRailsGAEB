@@ -42,9 +42,8 @@ impl Document {
     ///
     /// # Errors
     /// The input must be identifiable and the target must support this phase.
-    pub fn convert(&self, version: impl AsRef<str>) -> Result<Conversion, crate::Error> {
-        self.change_edition(version.as_ref(), None)
-            .map_err(Into::into)
+    pub fn convert(&self, version: Version) -> Result<Conversion, crate::Error> {
+        self.change_edition(version, None).map_err(Into::into)
     }
 
     /// Select a specific target `VersDate`, e.g. for returning to an older release.
@@ -53,16 +52,16 @@ impl Document {
     /// The input must be identifiable and the release must support this phase.
     pub fn convert_release(
         &self,
-        version: impl AsRef<str>,
+        version: Version,
         release: &str,
     ) -> Result<Conversion, crate::Error> {
-        self.change_edition(version.as_ref(), Some(release))
+        self.change_edition(version, Some(release))
             .map_err(Into::into)
     }
 
     fn change_edition(
         &self,
-        version: &str,
+        version: Version,
         release: Option<&str>,
     ) -> Result<Conversion, Diagnostic> {
         let profile = self.identified()?;
@@ -76,8 +75,8 @@ impl Document {
                 ),
             )
         };
-        let target = Version::parse(version)
-            .and_then(|v| v.edition(profile.phase.as_str(), release))
+        let target = version
+            .edition(profile.phase.as_str(), release)
             .ok_or_else(unavailable)?;
         let xml = parse(self)?;
         let exchange = profile

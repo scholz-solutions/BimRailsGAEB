@@ -267,7 +267,7 @@ impl models::Award {
         let result = py
             .detach(|| {
                 self.view()?
-                    .prepare_invoice(phase, &issue, &values, details.map(|d| &d.0))
+                    .prepare_invoice(phase.parse()?, &issue, &values, details.map(|d| &d.0))
             })
             .map_err(failure)?;
         conversion::derive(py, result)
@@ -540,8 +540,11 @@ impl models::Award {
         let issue = gaeb::IssueData::try_new(date, program, None).map_err(failure)?;
         let result = py
             .detach(|| {
-                self.view()?
-                    .prepare_invoice_without_items(phase, &issue, details.map(|d| &d.0))
+                self.view()?.prepare_invoice_without_items(
+                    phase.parse()?,
+                    &issue,
+                    details.map(|d| &d.0),
+                )
             })
             .map_err(failure)?;
         conversion::derive(py, result)

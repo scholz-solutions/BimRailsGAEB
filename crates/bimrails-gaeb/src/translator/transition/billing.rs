@@ -56,14 +56,14 @@ impl crate::Translated<'_, crate::Award> {
     /// Rejects invalid quantities, ambiguous or excluded IDs and incompatible details.
     pub fn prepare_invoice(
         &self,
-        phase: &str,
+        phase: crate::Phase,
         data: &IssueData<'_>,
         quantities: &BTreeMap<String, Decimal>,
         details: Option<&Document>,
     ) -> Result<Derivation, crate::Error> {
         self.source
             .invoice_with(
-                phase,
+                phase.as_str(),
                 data,
                 Inputs {
                     details,
@@ -82,13 +82,13 @@ impl crate::Translated<'_, crate::Award> {
     /// Rejects incompatible details and X89B if the contract contains a bill.
     pub fn prepare_invoice_without_items(
         &self,
-        phase: &str,
+        phase: crate::Phase,
         data: &IssueData<'_>,
         details: Option<&Document>,
     ) -> Result<Derivation, crate::Error> {
         self.source
             .invoice_with(
-                phase,
+                phase.as_str(),
                 data,
                 Inputs {
                     details,
