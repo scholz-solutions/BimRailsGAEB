@@ -17,7 +17,7 @@ fn descriptions(input: &str) -> Option<Vec<Range<usize>>> {
 
 // A boundary found in character data, comments or CDATA cannot substitute
 // for a whole element. Both parses must agree on every byte range.
-fn plain(fragment: &str) -> Option<()> {
+fn plain<'a>(fragment: &'a str, literals: &mut Vec<&'a str>) -> Option<()> {
     if fragment.contains("xmlns") {
         return None;
     }
@@ -28,11 +28,20 @@ fn plain(fragment: &str) -> Option<()> {
     }
     // GAEB Lib tgCompleteText/tgOutlTxt. Keep extensions and semantic
     // elements (e.g. TextComplement) in the full projection.
-    for node in root
-        .descendants()
-        .skip(1)
-        .filter(roxmltree::Node::is_element)
-    {
+    literals.clear();
+    let mut start = 0;
+    for node in root.descendants().skip(1) {
+        if node.is_text() {
+            let r = node.range();
+            let raw = &fragment[r.clone()];
+            if !raw.trim().is_empty() && !raw.contains(['<', '&']) {
+                literals.push(&fragment[start..r.start]);
+                start = r.end;
+            }
+        }
+        if !node.is_element() {
+            continue;
+        }
         if !matches!(
             node.tag_name().name(),
             "Description"
@@ -56,17 +65,39 @@ fn plain(fragment: &str) -> Option<()> {
             return None;
         }
     }
+    literals.push(&fragment[start..]);
     Some(())
+}
+
+// XML 1.0 §2.2, §2.4. Only complete text tokens may differ. All markup
+// stays byte-identical to the parsed fragment, including namespace bindings.
+fn same_markup(mut fragment: &str, literals: &[&str]) -> Option<()> {
+    let (&tail, parts) = literals.split_last()?;
+    for &prefix in parts {
+        let rest = fragment.strip_prefix(prefix)?;
+        let (text, next) = rest.split_at(rest.find('<')?);
+        if text.contains("]]>")
+            || text.chars().any(|c| {
+                matches!(c, '&' | '\u{fffe}' | '\u{ffff}')
+                    || (c < ' ' && !matches!(c, '\t' | '\n' | '\r'))
+            })
+        {
+            return None;
+        }
+        fragment = next;
+    }
+    (fragment == tail).then_some(())
 }
 
 fn check_descriptions(input: &str, ranges: &[Range<usize>]) -> Option<()> {
     let mut previous = "";
+    let mut literals = Vec::new();
     for range in ranges {
         let fragment = &input[range.clone()];
-        if fragment != previous {
-            plain(fragment)?;
-            previous = fragment;
+        if fragment != previous && same_markup(fragment, &literals).is_none() {
+            plain(fragment, &mut literals)?;
         }
+        previous = fragment;
     }
     Some(())
 }

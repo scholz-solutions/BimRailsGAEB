@@ -27,6 +27,7 @@ struct Projection {
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
     costs: Vec<(usize, crate::rules::costs::Observation)>,
+    invoice: Vec<(usize, crate::rules::invoice::Observation)>,
     order: Vec<(usize, crate::rules::order::Observation)>,
     structure: Vec<(usize, crate::rules::structure::Observation)>,
     texts: Vec<(usize, crate::rules::text::Observation)>,
@@ -49,6 +50,7 @@ impl Projection {
             other,
             coordinates: OnceLock::new(),
             costs: costs::observe(root, profile),
+            invoice: invoice::observe(root, profile),
             order: order::observe(root, profile),
             structure: structure::observe(root, profile),
             texts: text::observe(root, profile),
@@ -464,6 +466,12 @@ impl Document {
         );
         crate::rules::check(
             profile,
+            crate::rules::invoice::RULES,
+            located(&self.content.invoice),
+            &mut report,
+        );
+        crate::rules::check(
+            profile,
             crate::rules::order::RULES,
             located(&self.content.order),
             &mut report,
@@ -586,6 +594,7 @@ pub(crate) mod conversion;
 mod costs;
 mod difference;
 mod edits;
+mod invoice;
 mod structure;
 mod text;
 pub use edits::editor::{Editor, Element};

@@ -353,6 +353,14 @@ impl Document {
         wrap_amounts(py, py.detach(|| self.0.item_amounts()))
     }
 
+    fn bid_totals(
+        &self,
+        py: Python<'_>,
+        bid: &Document,
+    ) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
+        wrap_amounts(py, py.detach(|| self.0.bid_totals(&bid.0)))
+    }
+
     fn contract_amounts(&self, py: Python<'_>) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
         wrap_amounts(py, py.detach(|| self.0.contract_amounts()))
     }
@@ -495,6 +503,15 @@ impl Document {
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
+    fn check_invoice(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_invoice(&reply.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     fn check_confirmation(&self, py: Python<'_>, reply: &Document) -> PyResult<Vec<Diagnostic>> {
         py.detach(|| {
             self.0
@@ -511,6 +528,54 @@ impl Document {
                 .map(|v| v.iter().map(Into::into).collect())
         })
         .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keyword-only Python time-contract bid inputs"
+    )]
+    #[pyo3(signature=(date, program, *, time=None, program_name=None, bid_date=None, bidder=None, percentages=None, prices=None, markups=None))]
+    fn prepare_time_bid(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        time: Option<String>,
+        program_name: Option<String>,
+        bid_date: Option<String>,
+        bidder: Option<&bids::Bidder>,
+        percentages: Option<&Bound<'_, PyDict>>,
+        prices: Option<&Bound<'_, PyDict>>,
+        markups: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<conversion::Derivation> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let bid = gaeb::TimeBid {
+            time,
+            program_name,
+            bid_date,
+            bidder: bidder.map(Into::into),
+            percentages: pricing::amounts(&decimal, percentages)?,
+            prices: pricing::amounts(&decimal, prices)?,
+            markups: pricing::amounts(&decimal, markups)?,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_time_bid(&issue, &bid))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
+    fn check_time_bid(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_time_bid(&bid.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     fn check_bid(&self, py: Python<'_>, bid: &Document) -> PyResult<Vec<Diagnostic>> {

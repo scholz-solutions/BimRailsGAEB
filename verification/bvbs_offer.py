@@ -1,4 +1,4 @@
-"""BVBS Bauausführung 3.3, 04.04.2024, nos. 1.9–1.16, 1.22 and 2.3–2.7."""
+"""BVBS Bauausführung 3.3, 04.04.2024, nos. 1.9–1.16, 1.22, 2.1, 2.3–2.7."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -8,7 +8,9 @@ from bids import category, check_table
 from foreign import entry
 from preparation import ADDRESS
 from profiles import entries
-from tender import DATE, PROGRAM, name, xml
+from tender import DATE, name, xml
+
+PROGRAM = f"bimrails-gaeb {gaeb.version()}"
 
 FIELDS = {"UP", "IT", "ITMarkup", "Markup", "Total"}
 PAIRS = [("3.1", "91", "92"), ("3.2", "71", "72"), ("3.3", "52", "53")]
@@ -78,7 +80,31 @@ def prepare(source, reply):
     return [("open", pending.document), ("full", done.document)], rows
 
 
+def mask(tree):
+    return [[(name(c), c.text) for c in n] for n in tree.iter("{*}BoQBkdn")]
+
+
+def construction(result):
+    info = result.find("{*}GAEBInfo")
+    assert info.findtext("{*}VersDate") == "2021-05"
+    assert Decimal(result.findtext(".//{*}BoQInfo/{*}Totals/{*}Total")) == Decimal(
+        "2000000.00"
+    )
+    entries = positions(result)
+    for end, price in (("0010", 1), ("0020", 2)):
+        assert Decimal(entries["002", "001", end, None].findtext("{*}UP")) == price
+    markup = entries["002", "001", "0030", None]
+    assert Decimal(markup.findtext("{*}Markup")) == 10
+    assert Decimal(markup.findtext("{*}IT")) == 85000
+    assert entries["001", "002", "0050", None].find("{*}IT") is None
+
+
 def verify(source, result, rows, texts):
+    version = source.findtext("{*}GAEBInfo/{*}Version")
+    assert result.findtext("{*}GAEBInfo/{*}Version") == version
+    if version == "3.3":
+        construction(result)
+    assert mask(result) == mask(source)
     assert result.findtext("{*}GAEBInfo/{*}ProgSystem") == PROGRAM
     assert result.findtext("{*}Award/{*}AwardInfo/{*}Cur") == "EUR"
     assert list(amounts(result)) == [

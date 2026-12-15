@@ -1,7 +1,7 @@
 use super::{Derivation, Inputs, Node, Strategy, Writer, member, transition};
 use crate::{
     Diagnostic, Document, IssueData,
-    translator::award::{alternative, text},
+    translator::award::{alternative, text, unselected},
 };
 
 impl Document {
@@ -24,13 +24,6 @@ impl Document {
 
 fn bidder(node: Node<'_, '_>) -> bool {
     node.tag_name().name() == "TextComplement" && node.attribute("Kind") == Some("Bidder")
-}
-
-fn unselected(node: Node<'_, '_>) -> bool {
-    node.ancestors().any(|a| {
-        a.has_tag_name((node.tag_name().namespace().unwrap_or_default(), "BoQCtgy"))
-            && (alternative(a, "ALNBSerNo") || text(a, "NotApplBoQ").as_deref() == Some("Yes"))
-    })
 }
 
 impl Writer<'_> {

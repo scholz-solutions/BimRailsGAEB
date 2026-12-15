@@ -15,6 +15,7 @@ import awards
 import bids
 import bimrails_gaeb as gaeb
 import bvbs_ava
+import bvbs_import
 import bvbs_offer
 import bvbs_tender
 import bvbs_text
@@ -27,6 +28,7 @@ import differences
 import estimates
 import fuzz
 import handles
+import invoices
 import lexical
 import lump
 import markup
@@ -48,6 +50,7 @@ import sequences
 import surcharges
 import tender
 import threads
+import time_bid
 import tree_edits
 import type_probes
 import vat
@@ -283,9 +286,11 @@ def check_python(rows, root):
     differences.check(root)
     conversion.check(root)
     tender.check(root)
+    time_bid.check(root)
     preparation.check(root)
     estimates.check(root)
     bvbs_ava.check(root)
+    bvbs_import.check(root)
     bvbs_offer.check(root)
     bvbs_tender.check(root)
     bvbs_text.check(root)
@@ -300,6 +305,7 @@ def check_python(rows, root):
     sequences.check(root)
     fuzz.check(root)
     handles.check(root)
+    invoices.check(root)
     type_probes.check(root)
     relations.check(root)
     threads.check(rows)
@@ -358,13 +364,16 @@ def run(root):
     type_probes.run(root, verdicts)
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
+    time_bid.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
     estimates.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)
     purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
+    invoices.run(root, verdicts)
     order_rules.run(root, rows, verdicts)
     bvbs_ava.run(root, rows, verdicts)
+    bvbs_import.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
     bvbs_tender.run(root, rows, verdicts)
     bvbs_text.run(root, rows, verdicts)

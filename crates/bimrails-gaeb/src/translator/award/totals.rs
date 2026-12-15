@@ -1,8 +1,9 @@
-use super::{Document, Node, alternative, child, error, position, scalar, text};
+use super::{Document, Node, categories, child, error, position, required, scalar, unselected};
 use crate::{
     BillTotal, Decimal, Diagnostic, ItemAmount,
     award::totals::{Adjustment, Contract, Line, Reference, Section},
 };
+use std::collections::HashSet;
 
 pub(in crate::translator) fn number(
     parent: Node<'_, '_>,
@@ -60,30 +61,31 @@ fn line(node: Node<'_, '_>, ns: &str) -> Result<Line, Diagnostic> {
     })
 }
 
+fn identify<'a>(node: Node<'a, '_>, ids: &mut HashSet<&'a str>) -> Result<&'a str, Diagnostic> {
+    let id = node
+        .attribute("ID")
+        .ok_or_else(|| error(node, "gaeb.missing", "missing ID"))?;
+    if !ids.insert(id) {
+        return Err(error(node, "gaeb.duplicate", "duplicate ID"));
+    }
+    Ok(id)
+}
+
+fn totals<'a>(node: Node<'a, 'a>) -> Option<Node<'a, 'a>> {
+    child(child(node, "BoQInfo").unwrap_or(node), "Totals")
+}
+
 fn contract<'a>(
     bill: Node<'a, '_>,
     ns: &str,
-    ids: &mut std::collections::HashSet<&'a str>,
+    ids: &mut HashSet<&'a str>,
 ) -> Result<Contract, Diagnostic> {
-    let mut identify = |node: Node<'a, '_>| {
-        let id = node
-            .attribute("ID")
-            .ok_or_else(|| error(node, "gaeb.missing", "missing ID"))?;
-        if !ids.insert(id) {
-            return Err(error(node, "gaeb.duplicate", "duplicate ID"));
-        }
-        Ok(id)
-    };
-    let id = identify(bill)?;
+    let id = identify(bill, ids)?;
     let mut pending = vec![(bill, id, None, None)];
     let mut sections = Vec::new();
-    let mut omitted = std::collections::HashSet::new();
+    let mut omitted = HashSet::new();
     while let Some((node, section_id, parent, inherited)) = pending.pop() {
-        let totals = if parent.is_none() {
-            child(node, "BoQInfo").and_then(|n| child(n, "Totals"))
-        } else {
-            child(node, "Totals")
-        };
+        let totals = totals(node);
         let vat = totals
             .map(|t| number(t, "VAT"))
             .transpose()?
@@ -92,13 +94,15 @@ fn contract<'a>(
         let mut lines = vec![];
         if let Some(body) = child(node, "BoQBody") {
             for group in body.children().filter(|n| n.has_tag_name((ns, "BoQCtgy"))) {
-                // GAEB 3.1 §2.7.5.3, 3.2–3.4 §4.5.3 and tgBoQCtgy/NotApplBoQ.
-                if !alternative(group, "ALNBSerNo")
-                    && text(group, "NotApplBoQ").as_deref() != Some("Yes")
-                {
-                    pending.push((group, identify(group)?, Some(sections.len()), vat.clone()));
-                } else {
+                if unselected(group) {
                     omitted.extend(super::omitted_item_ids(group));
+                } else {
+                    pending.push((
+                        group,
+                        identify(group, ids)?,
+                        Some(sections.len()),
+                        vat.clone(),
+                    ));
                 }
             }
             if let Some(list) = child(body, "Itemlist") {
@@ -106,7 +110,7 @@ fn contract<'a>(
                     .children()
                     .filter(|n| n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
                 {
-                    identify(n)?;
+                    identify(n, ids)?;
                     lines.push(line(n, ns)?);
                 }
             }
@@ -126,7 +130,52 @@ fn contract<'a>(
     })
 }
 
+fn sections<'a>(root: Node<'a, 'a>) -> Result<impl Iterator<Item = Node<'a, 'a>>, Diagnostic> {
+    let bill = required(required(root, "Award")?, "BoQ")?;
+    let ns = bill.tag_name().namespace().unwrap_or_default();
+    Ok(bill
+        .descendants()
+        .rev()
+        .filter(move |n| n.has_tag_name((ns, "BoQCtgy")))
+        .chain([bill]))
+}
+
 impl Document {
+    /// Recalculate an X84's net totals after discounts and lump sums.
+    /// Returns the X83 bill ID first, then its active category IDs in document order.
+    ///
+    /// # Errors
+    /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
+    pub fn bid_totals(&self, bid: &Self) -> Result<Vec<ItemAmount>, Diagnostic> {
+        if let Some(issue) = self.check_bid(bid)?.into_iter().next() {
+            return Err(issue);
+        }
+        let mut prices = crate::award::contract::price(self.bid_model("83")?, bid.bid_model("84")?);
+        let source = super::super::parse(self.as_bytes())?;
+        let reply = super::super::parse(bid.as_bytes())?;
+        let groups = sections(source.root_element())?.zip(sections(reply.root_element())?);
+        let ns = self.identified()?.namespace;
+        let mut ids = HashSet::new();
+        let mut rows = vec![];
+        // BVBS AVA 3.3 §§5.3–5.9. Only X84 adjustments enter the X83 hierarchy.
+        for (group, offer) in groups {
+            let id = identify(group, &mut ids)?;
+            if unselected(group) {
+                continue;
+            }
+            let change = totals(offer).map(adjustment).transpose()?.flatten();
+            let net = prices
+                .close(categories(group, ns)?, true, change.as_ref())
+                .map(|(_, net)| net);
+            rows.push(ItemAmount {
+                id: id.into(),
+                total: net,
+            });
+        }
+        rows.reverse();
+        Ok(rows)
+    }
+
     /// Recalculate X86 net and gross values for each bill in document order.
     ///
     /// # Errors
@@ -156,7 +205,7 @@ impl Document {
         }
         let ns = profile.namespace;
         let xml = super::super::parse(self.as_bytes())?;
-        let mut ids = std::collections::HashSet::new();
+        let mut ids = HashSet::new();
         xml.root_element()
             .children()
             .filter(|n| n.has_tag_name((ns, "Award")))

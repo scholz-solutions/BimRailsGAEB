@@ -84,7 +84,15 @@ fn large_descriptions_keep_xml_boundaries() {
         xml.insert_str(end, "<Qty>1.200</Qty>");
         let doc = Document::read(xml.as_bytes());
         assert_eq!(doc.decimals()[0].number.lexical(), "1.200");
-        for invalid in ["&missing;", "</q>", "</span>", "<!DOCTYPE p>"] {
+        for invalid in [
+            "&missing;</p>",
+            "]]></p>",
+            "\u{1}</p>",
+            "\u{fffe}</p>",
+            "</q>",
+            "</span>",
+            "<!DOCTYPE p>",
+        ] {
             let mut xml = source.clone();
             xml.replace_range(end..end + 4, invalid);
             let doc = Document::read(xml.as_bytes());

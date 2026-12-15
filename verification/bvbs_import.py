@@ -1,0 +1,173 @@
+"""BVBS 3.3 AVA (11.06.2021) §§1, 2.1, 2.3 and Bauausführung (04.04.2024) §1."""
+
+from base64 import b64decode
+from pathlib import Path
+
+import bimrails_gaeb as gaeb
+from renumber import oz
+from tender import name, xml
+from tree_edits import fragments
+
+
+def bid_labels(item):
+    return [
+        c.get("MarkLbl") for c in item.findall(".//{*}TextComplement[@Kind='Bidder']")
+    ]
+
+
+def pictures(node, count):
+    images = list(node.iter("{*}image"))
+    assert len(images) == count
+    for image in images:
+        assert image.get("Type") == "image/jpeg"
+        data = b64decode(image.text)
+        assert data.startswith(b"\xff\xd8") and data.rstrip(b"\0").endswith(b"\xff\xd9")
+
+
+def ava_text(doc, items):
+    extra = list(doc.iter("{*}AddText"))
+    assert len(extra) == 9
+    styles = {s.text: s.get("style") for s in extra[4].iter("{*}span")}
+    assert "font-weight:bold" in styles["Größe 14 und fett"]
+    assert "font-style:italic" in styles["fett und kursiv, "]
+    assert "vertical-align:sub" in styles["Tiefgestellt"]
+    pictures(extra[7], 2)
+    assert len(doc.findall(".//{*}Remark")) == 14
+    code = items["1.10.11.10"].find("{*}Description/{*}StLNo")
+    assert (code.get("Type"), code.text) == ("StLB", "8911010341121202")
+    lead = items["1.10.15.10"]
+    assert lead.findtext("{*}SumDescr") == "Yes"
+    assert [n.text for n in lead.iter("{*}SubDNo")] == ["1", "2", "3"]
+    ref = items["1.10.16.10"]
+    before = ref.getprevious()
+    assert name(before) == "PerfDescr" and before.findtext("{*}PerfNo") == "1003"
+    assert ref.find("{*}RefPerfNo").get("IDRef") == before.attrib["ID"]
+    for end in ("11", "12"):
+        repeated = items["1.10.20." + end]
+        assert (
+            repeated.find("{*}RefRNo").get("IDRef") == items["1.10.20.10"].attrib["ID"]
+        )
+    assert "2.1.1.20.A" in items
+    pictures(items["2.1.1.30"].find(".//{*}DetailTxt"), 1)
+    assert bid_labels(items["2.1.1.9999.Z"]) == ["61", "62", "63"]
+
+
+def ava_groups(items, areas):
+    for series, numbers in enumerate((range(10, 14), range(20, 23), range(30, 35))):
+        for number in numbers:
+            entry = items[f"1.10.20.{number}"]
+            assert entry.findtext("{*}ALNGroupNo") == "1"
+            assert entry.findtext("{*}ALNSerNo") == str(series)
+    catalog = [items[f"1.10.25.{i}"] for i in (10, 20, 30)]
+    assert [n.findtext("{*}CtlgAssign/{*}CtlgCode") for n in catalog] == [
+        "331",
+        "332",
+        "334",
+    ]
+    assert all(n.findtext("{*}Provis") == "WithTotal" for n in catalog[:2])
+    assert all(n.findtext("{*}Provis") in (None, "WithTotal") for n in items.values())
+    for series, key in enumerate(("1.10.30", "1.10.40")):
+        assert areas[key].findtext("{*}ALNBGroupNo") == "100"
+        assert areas[key].findtext("{*}ALNBSerNo") == str(series)
+    free = items["1.10.30.10"]
+    assert free.findtext("{*}QtyTBD") == "Yes" and free.find("{*}Qty") is None
+    assert items["1.10.40.30"].findtext("{*}NotAppl") == "Yes"
+    assert [n.text for n in items["1.10.30.20"].findall("{*}QtySplit/{*}Qty")] == [
+        "10.000",
+        "20.000",
+        "30.000",
+        "40.000",
+    ]
+    assert areas["1.20"].find("{*}BoQBody/{*}Itemlist") is not None
+
+
+def ava_markups(items):
+    assert [
+        key
+        for key, n in items.items()
+        if key.startswith("1.30.") and n.findtext("{*}MarkupIt") == "Yes"
+    ] == ["1.30.10.10", "1.30.10.30"]
+    assert items["1.30.10.40"].findtext("{*}MarkupType") == "IdentAsMark"
+    for end in (40, 50, 70):
+        assert items[f"1.30.20.{end}"].findtext("{*}MarkupType") == "AllInCat"
+    for end, target in ((30, "1.30.30.20"), (40, "1.10.30.20")):
+        entry = items[f"1.30.30.{end}"]
+        assert entry.findtext("{*}MarkupType") == "ListInSubQty"
+        ref = entry.find("{*}MarkupSubQty/{*}RefItem")
+        assert ref.get("IDRef") == items[target].attrib["ID"]
+
+
+def construction(doc, items, areas):
+    assert not list(doc.iter("{*}UP", "{*}IT", "{*}Markup", "{*}Totals"))
+    regular = items["001.001.0010"]
+    assert regular.find("{*}Provis") is None and regular.findtext("{*}Qty") == "1.000"
+    for end in ("1", "A"):
+        assert items[f"001.001.0010.{end}"].findtext("{*}Provis") == "WithTotal"
+    pictures(items["001.002.0010"].find(".//{*}DetailTxt"), 1)
+    assert items["001.002.0030"].findtext("{*}Qty") == "12345678.012"
+    for series, key in enumerate(("001.002.0040", "001.002.0050")):
+        assert items[key].findtext("{*}ALNGroupNo") == "1"
+        assert items[key].findtext("{*}ALNSerNo") == str(series)
+    assert "002.000" in areas and "002.000.0000" in items
+    assert items["002.001.0030"].findtext("{*}MarkupType") == "AllInCat"
+    plaster = items["002.001.0040"]
+    for tag, count in (("OutlineText", 9), ("DetailTxt", 3)):
+        block = plaster.find(".//{*}" + tag)
+        assert len(list(block.iter("{*}p", "{*}br"))) == count
+    assert bid_labels(items["002.002.0020"]) == ["60", "61"]
+    lead = items["002.003.0010"]
+    assert lead.findtext("{*}SumDescr") == "Yes"
+    assert [q.text for q in lead.iter("{*}Qty")] == ["1.000", "2.000", "3.000"]
+    assert max(areas) == "999.999"
+    assert "999.999.9999" in items and max(items) == "999.999.9999.z"
+    last = list(doc.iter("{*}Itemlist"))[-1][-1]
+    assert name(last) == "Remark" and "Bauausführung beendet." in "".join(
+        last.itertext()
+    )
+
+
+def run(root, rows, verdicts):
+    out = root / "bvbs-import"
+    out.mkdir(exist_ok=True)
+    manifest = out / "probe.tsv"
+    files = {p.parent.name: (x, p) for x, p, *_, k, _ in rows if k == "foreign"}
+    with manifest.open("w", encoding="utf-8") as probe:
+        for archive, phase in (("47", "81"), ("52", "83")):
+            xsd, source = files[archive]
+            raw = source.read_bytes()
+            target = out / f"BVBS.X{phase}"
+            target.write_bytes(gaeb.Document(raw).to_bytes())
+            with (out / f"{phase}.tsv").open("w", encoding="utf-8") as stream:
+                for key, part in fragments(raw).items():
+                    start = raw.index(part)
+                    print(key, start, start + len(part), sep="\t", file=stream)
+            print(xsd, target, "3.3", phase, source, "bvbs", sep="\t", file=probe)
+    answers = verdicts(root, manifest)
+    assert answers == ["valid"] * 2, answers
+
+
+def check(root):
+    rows = (root / "bvbs-import/probe.tsv").read_text(encoding="utf-8").splitlines()
+    for row, count in zip(rows, (96, 40), strict=True):
+        xsd, target, version, phase, source, _ = row.split("\t")
+        raw = Path(source).read_bytes()
+        doc = gaeb.Document(Path(target).read_bytes())
+        assert (doc.version, doc.phase) == (version, phase)
+        assert not doc.diagnostics and not doc.check_rules()
+        assert not gaeb.Schema(Path(xsd)).validate(doc)
+        assert doc.to_bytes() == raw
+        editor = doc.editor()
+        parts = fragments(raw)
+        assert len(parts) == count
+        for key, part in parts.items():
+            assert editor.element(key).to_bytes() == part
+        tree = xml(doc.to_bytes())
+        items = {oz(n): n for n in tree.iter("{*}Item", "{*}MarkupItem")}
+        areas = {oz(n): n for n in tree.iter("{*}BoQCtgy")}
+        assert len(items) + len(areas) == count
+        if phase == "81":
+            ava_text(tree, items)
+            ava_groups(items, areas)
+            ava_markups(items)
+        else:
+            construction(tree, items, areas)

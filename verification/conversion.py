@@ -291,6 +291,9 @@ def legacy(targets, stage):
             yield source, old, "93", new, stage(schema, sample, False), mode
 
 
+IBAN = b"<IBAN>DE89370400440532013000</IBAN>"
+
+
 def fields(targets, stage):
     # 3.1 §2.8.2.8, X83 tgItem and tgSubDescr. Only the item-level
     # quantity is forbidden. The partial description keeps its quantity.
@@ -323,18 +326,32 @@ def fields(targets, stage):
         stage(schema, complete.replace(fixed, b""), True)
         yield source, base, "83", new, stage(schema, data, False), "quantity"
 
-    base, schema, path = targets["3.4", "83"]
-    bank = b"<Bank><LblBank>B</LblBank><IBAN>DE89370400440532013000</IBAN></Bank>"
+    # 3.4 tgBank allows the label alone. Only 3.2+ can carry the IBAN.
+    old, _, path = targets["3.1", "83"]
+    base, schema, _ = targets["3.4", "83"]
+    bank = (
+        b"<Bank><LblBank>B</LblBank>" + IBAN + b"</Bank>"
+        b"<Bank><LblBank>Label only</LblBank></Bank>"
+    )
     contact = contact.replace(b"<PCode>", b"<Street>A</Street><PCode>").replace(
         b"</Address>", bank + b"</Address>"
     )
-    raw = path.read_bytes().replace(b"</DP>", b"</DP>" + contact)
+    raw = rebase(path.read_bytes(), old, base).replace(b"</DP>", b"</DP>" + contact)
     source = stage(schema, raw, True)
-    for version in ("3.2", "3.3"):
+    for version in ("3.1", "3.2", "3.3"):
         new, schema, _ = targets[version, "83"]
         data = rebase(raw, base, new)
-        stage(schema, data.replace(b"<IBAN>", b"<BRNo/><AcctNo/><IBAN>"), True)
-        yield source, base, "83", new, stage(schema, data, False), "bank"
+        complete = data.replace(b"</LblBank>", b"</LblBank><BRNo/><AcctNo/>")
+        legacy = version == "3.1"
+        stage(schema, complete.replace(IBAN, b"") if legacy else complete, True)
+        yield (
+            source,
+            base,
+            "83",
+            new,
+            stage(schema, data, False),
+            "iban" if legacy else "bank",
+        )
 
 
 def candidates(rows, targets, stage):
@@ -536,9 +553,9 @@ def structural(data, version, output):
                 b"</Description><QtyTBD>",
                 b"</Description><QtySpec>Yes</QtySpec><QtyTBD>",
             )
-    if version == "3.4" and output.version in {"3.2", "3.3"}:
+    if version == "3.4" and output.version in {"3.1", "3.2", "3.3"}:
         data = re.sub(
-            rb"</LblBank>(?=<(?:BIC|IBAN)>)", b"</LblBank><BRNo/><AcctNo/>", data
+            rb"</LblBank>(?=<(?:BIC|IBAN|/Bank)>)", b"</LblBank><BRNo/><AcctNo/>", data
         )
     if output.version == "3.1" and output.phase != "84":
         data = complete_text(data)
@@ -585,6 +602,7 @@ def retained(raw, projected, result, context, version):
 
 
 SINGLE_LOSSES = {
+    "iban": ("/GAEB/Award/OWN/Address/Bank/IBAN", IBAN),
     "lots": ("/GAEB/Award/BoQ/LotGrp", LOT),
     "quantity": ("/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty", b"<Qty>001.200</Qty>"),
     "modifier": ("/GAEB/Order/OrderInfo/PriceModification", EMPTY_MODIFIER),
@@ -708,6 +726,7 @@ def check(root):
             "modifier",
             "annotated",
             "bank",
+            "iban",
             "quantity",
         )
     )

@@ -3,6 +3,7 @@ mod contract;
 mod estimate;
 mod supplier;
 mod tender;
+mod time;
 use super::{
     parse, scalar,
     shapes::{Edition, Shape},
@@ -56,6 +57,7 @@ pub(super) fn calendar(value: &str) -> bool {
 #[derive(Default, Clone, Copy)]
 struct Inputs<'a> {
     bid: Option<&'a BidData>,
+    time_bid: Option<&'a crate::TimeBid>,
     order: Option<&'a OrderReply>,
     purchase: Option<&'a Purchase>,
     selected: Option<(&'a Document, &'a AwardData)>,
@@ -179,21 +181,13 @@ impl Document {
         self.project(self.route(phase)?, data, input)
     }
 
-    fn project(
-        &self,
-        route: &'static Transition,
-        data: &IssueData<'_>,
-        input: Inputs<'_>,
-    ) -> Result<Derivation, Diagnostic> {
-        let phase = route.target;
+    fn target(&self, root: Node<'_, '_>, phase: &str) -> Result<Edition, Diagnostic> {
         let profile = self.identified()?;
-        let xml = parse(self.as_bytes())?;
-        let root = xml.root_element();
         let release = member(root, "GAEBInfo")
             .and_then(|h| member(h, "VersDate"))
             .and_then(scalar)
             .ok_or_else(|| self.at(0, "gaeb.missing", "missing GAEBInfo/VersDate".into()))?;
-        let target = Edition::find(profile.version, phase, Some(&release)).ok_or_else(|| {
+        Edition::find(profile.version, phase, Some(&release)).ok_or_else(|| {
             self.at(
                 0,
                 "phase.edition",
@@ -202,16 +196,29 @@ impl Document {
                     profile.version
                 ),
             )
-        })?;
+        })
+    }
+
+    fn project(
+        &self,
+        route: &'static Transition,
+        data: &IssueData<'_>,
+        input: Inputs<'_>,
+    ) -> Result<Derivation, Diagnostic> {
+        let xml = parse(self.as_bytes())?;
+        let root = xml.root_element();
+        let target = self.target(root, route.target)?;
         let contract = input.selected;
         let offer = contract
             .map(|(selected, _)| parse(selected.as_bytes()))
             .transpose()?;
+        let empty_time_bid = crate::TimeBid::default();
         let mut writer = Writer {
             source: self,
             target,
             route,
             bid: None,
+            time_bid: None,
             order: None,
             changes: contract::Changes::new(),
             data,
@@ -222,6 +229,9 @@ impl Document {
         let empty_order = OrderReply::default();
         let empty_purchase = Purchase::default();
         match route.strategy {
+            Strategy::TimeBid => {
+                writer.time_offer(root, input.time_bid.unwrap_or(&empty_time_bid))?;
+            }
             transition::Strategy::Bid => writer.prepare(input.bid.unwrap_or(&empty_bid))?,
             transition::Strategy::Supplier(exchange) => {
                 writer.supply(root, exchange, input.order.unwrap_or(&empty_order))?;
@@ -273,6 +283,7 @@ struct Writer<'a> {
     route: &'a Transition,
     data: &'a IssueData<'a>,
     bid: Option<bid::Response<'a>>,
+    time_bid: Option<&'a crate::TimeBid>,
     order: Option<supplier::Preparation<'a>>,
     changes: contract::Changes<'a>,
     open: Vec<Diagnostic>,
@@ -313,6 +324,7 @@ impl<'a> Writer<'a> {
                 .source
                 .at(offset, "phase.date", "invalid creation date".into()));
         }
+        self.extra_time();
         if self.data.program.chars().count() > 60 {
             return Err(self.source.at(
                 offset,
@@ -323,6 +335,7 @@ impl<'a> Writer<'a> {
         if !self.data.program.is_empty() {
             self.field("ProgSystem", self.data.program);
         }
+        self.extra_program_name();
         Ok(())
     }
 
@@ -484,6 +497,11 @@ impl<'a> Writer<'a> {
     fn required(&mut self, node: Node<'_, '_>, shape: Shape, retained: &[&str]) {
         let name = node.tag_name().name();
         for key in shape.required() {
+            if self.time_bid.is_some()
+                && matches!(key, "BidDate" | "UP" | "Markup" | "BidUpDownPct" | "CTR")
+            {
+                continue;
+            }
             let present = match key.strip_prefix('@') {
                 Some(attr) => node.has_attribute(attr),
                 None => key.split('|').any(|tag| retained.contains(&tag)),
@@ -517,7 +535,10 @@ impl<'a> Writer<'a> {
         {
             return Ok(());
         }
-        if name == "BoQ" && self.bid.is_some() {
+        if self.time_bid.is_some() && time::omits(node) {
+            return Ok(());
+        }
+        if name == "BoQ" && (self.bid.is_some() || self.time_bid.is_some()) {
             self.contractor(node);
         }
         let shape = self.open_tag(node, shape);

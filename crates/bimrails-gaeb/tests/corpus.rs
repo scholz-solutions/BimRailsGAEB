@@ -7,6 +7,8 @@ mod awards;
 mod bids;
 #[path = "corpus/bvbs_ava.rs"]
 mod bvbs_ava;
+#[path = "corpus/bvbs_import.rs"]
+mod bvbs_import;
 #[path = "corpus/bvbs_offer.rs"]
 mod bvbs_offer;
 #[path = "corpus/bvbs_tender.rs"]
@@ -27,6 +29,8 @@ mod estimates;
 mod fuzz;
 #[path = "corpus/handles.rs"]
 mod handles;
+#[path = "corpus/invoices.rs"]
+mod invoices;
 #[path = "corpus/markup.rs"]
 mod markup;
 #[path = "corpus/measurements.rs"]
@@ -53,6 +57,8 @@ mod renumber;
 mod sequences;
 #[path = "corpus/tender.rs"]
 mod tender;
+#[path = "corpus/time_bid.rs"]
+mod time_bid;
 #[path = "corpus/tree_edits.rs"]
 mod tree_edits;
 #[path = "corpus/type_probes.rs"]
@@ -154,15 +160,18 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     order_reply::check(root)?;
     purchase::check(root)?;
     confirmation::check(root)?;
+    invoices::check(root)?;
     order_rules::check(root)?;
     sequences::check(root)?;
     fuzz::check(root)?;
     handles::check(root)?;
     relations::check(root)?;
     tender::check(root)?;
+    time_bid::check(root)?;
     preparation::check(root)?;
     estimates::check(root)?;
     bvbs_ava::check(root)?;
+    bvbs_import::check(root)?;
     bvbs_offer::check(root)?;
     bvbs_tender::check(root)?;
     bvbs_text::check(root)?;

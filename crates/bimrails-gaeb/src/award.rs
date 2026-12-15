@@ -4,6 +4,7 @@ pub(crate) mod confirmation;
 pub(crate) mod contract;
 pub(crate) mod estimate;
 pub(crate) mod preparation;
+pub(crate) mod time;
 pub(crate) mod totals;
 use crate::{
     Decimal,

@@ -57,7 +57,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     assert_eq!(cases.lines().count(), 3);
     let issue = IssueData {
         date: "2026-11-17",
-        program: "AVA Prüfung & Partner 1.2",
+        program: &format!("bimrails-gaeb {}", bimrails_gaeb::version()),
         ..IssueData::default()
     };
     for line in cases.lines() {

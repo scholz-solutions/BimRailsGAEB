@@ -75,7 +75,7 @@ impl Plan<'_> {
     }
 
     // tgAddress in 3.2+ requires Street and City around PCode; tgBank
-    // in 3.2/3.3 requires the domestic pair even for an IBAN account.
+    // in 3.1–3.3 requires both domestic fields even for an IBAN-only account.
     // All four are normalized strings with no minimum length.
     pub(super) fn complete_fields(
         &mut self,
@@ -111,10 +111,8 @@ impl Plan<'_> {
                     kept.extend(["TaxNo", "RegNo"]);
                 }
             }
-            ("Bank", "3.4", "3.2" | "3.3")
-                if kept.contains(&"IBAN")
-                    && !kept.contains(&"BRNo")
-                    && !kept.contains(&"AcctNo") =>
+            ("Bank", "3.4", "3.1" | "3.2" | "3.3")
+                if !kept.contains(&"BRNo") && !kept.contains(&"AcctNo") =>
             {
                 if let Some(label) = child(node, "LblBank") {
                     let at = label.range().end;

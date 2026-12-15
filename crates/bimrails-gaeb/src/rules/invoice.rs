@@ -1,0 +1,62 @@
+use super::{Rule, SINCE_32};
+
+#[derive(Debug)]
+pub(crate) enum Observation {
+    Status(bool),
+    Bill(bool, bool),
+    Unknown,
+    Cancelled,
+    Change,
+}
+
+impl Observation {
+    pub fn status(change: Option<u16>, approved: bool) -> Self {
+        Self::Status(crate::invoice::supplement(change).is_some() && !approved)
+    }
+}
+
+const PHASES: &[&str] = &["89", "89B"];
+const CHANGE: &str = "GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8";
+
+pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "invoice.approval",
+        source: CHANGE,
+        message: "billed supplements require COStatus Approved",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Status(true)),
+    },
+    Rule {
+        code: "invoice.bill",
+        source: "GAEB 3.3/3.4 §8.2.2.2",
+        message: "a bill of quantities in the contract requires one in X89B",
+        versions: &["3.3", "3.4"],
+        phases: &["89B"],
+        violated: |o| matches!(o, Observation::Bill(true, false)),
+    },
+    Rule {
+        code: "invoice.position",
+        source: "GAEB 3.2 §§8.4.3, 8.4.7, 3.3/3.4 §§8.1.3.2, 8.1.3.6, 8.2.2.2, 8.2.2.6",
+        message: "position number and kind must identify a unique contract line",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Unknown),
+    },
+    Rule {
+        code: "invoice.cancelled",
+        source: "GAEB 3.2 §8.4.8, 3.3/3.4 §§8.1.3.7, 8.2.2.7",
+        message: "cancelled contract line cannot be invoiced",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Cancelled),
+    },
+    Rule {
+        code: "invoice.change",
+        source: CHANGE,
+        message: "supplement must match an approved change in the contract",
+        versions: SINCE_32,
+        phases: PHASES,
+        violated: |o| matches!(o, Observation::Change),
+    },
+];

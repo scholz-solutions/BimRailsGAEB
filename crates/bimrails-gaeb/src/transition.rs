@@ -20,6 +20,7 @@ pub(crate) enum Strategy {
     Invitation { omit: &'static [&'static str] },
     Estimate,
     Bid,
+    TimeBid,
     ContractBid,
     Contract,
     Confirmation,
@@ -33,6 +34,7 @@ impl Strategy {
             | Self::Estimate
             | Self::Contract
             | Self::Confirmation
+            | Self::TimeBid
             | Self::Purchase => true,
             Self::Invitation { omit } => !omit.contains(&tag),
             Self::ContractBid => contract_bid(parent, tag),
@@ -129,6 +131,12 @@ pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
 // The 3.1 schemas share one type across phases. Even there an invitation
 // omits estimates, including PredQty (GAEB Musterdatei 2008-001 X81/X83).
 const TRANSITIONS: &[Transition] = &[
+    // GAEB 3.2–3.4 §5.2, Auf- und Abgebotsverfahren.
+    Transition {
+        sources: &["83Z"],
+        target: "84Z",
+        strategy: Strategy::TimeBid,
+    },
     Transition {
         sources: &["81"],
         target: "82",

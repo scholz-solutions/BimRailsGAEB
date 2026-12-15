@@ -195,6 +195,12 @@ fn report(result: &Conversion, mode: &str, context: &str) {
                 assert!(result.open.is_empty(), "{context}");
             }
         }
+        "iban" => single_loss(
+            result,
+            "/GAEB/Award/OWN/Address/Bank/IBAN",
+            b"<IBAN>DE89370400440532013000</IBAN>",
+            context,
+        ),
         "quantity" => single_loss(
             result,
             "/GAEB/Award/BoQ/BoQBody/Itemlist/Item/Qty",
@@ -401,12 +407,15 @@ impl Patterns {
                 .replace_all(wrapped.as_bytes(), &br#"<$1 Type="Unknown"$2"#[..])
                 .into_owned();
         }
-        if version == "3.4" && matches!(profile.version, "3.2" | "3.3") {
-            return String::from_utf8_lossy(&data)
+        let data = if version == "3.4" && matches!(profile.version, "3.1" | "3.2" | "3.3") {
+            String::from_utf8_lossy(&data)
                 .replace("</LblBank><BIC>", "</LblBank><BRNo/><AcctNo/><BIC>")
                 .replace("</LblBank><IBAN>", "</LblBank><BRNo/><AcctNo/><IBAN>")
-                .into_bytes();
-        }
+                .replace("</LblBank></Bank>", "</LblBank><BRNo/><AcctNo/></Bank>")
+                .into_bytes()
+        } else {
+            data
+        };
         if profile.version == "3.1" && profile.phase != "84" {
             return complete_text(&self.complements, &data);
         }

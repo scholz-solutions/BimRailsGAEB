@@ -6,6 +6,7 @@ from pathlib import Path
 import bimrails_gaeb as gaeb
 from bvbs_ava import SECTIONS, expected, printed_prices, samples
 from foreign import entry
+from lxml import etree as ET
 from profiles import entries
 from renumber import oz
 from tender import DATE, KEY, PRICES, name, xml
@@ -93,6 +94,108 @@ def pair(raw, version):
     return tuple(out.document for out in outputs)
 
 
+def sections(source, totals):
+    bill = source.find(".//{*}BoQ")
+    yield bill.attrib["ID"], totals[""]
+    for group in bill.iter("{*}BoQCtgy"):
+        if oz(group) in totals:
+            yield group.attrib["ID"], totals[oz(group)]
+
+
+def controls(reply):
+    bid = xml(reply)
+    bid.find(".//{*}BoQ").set("ID", "CBADAAAA")
+    for n in bid.iter(
+        "{*}IT", "{*}Total", "{*}TotAfterDisc", "{*}ITMarkup", "{*}TotalGross"
+    ):
+        n.text = "0.00"
+    yield "stale", ET.tostring(bid, encoding="utf-8")
+    first = bid.find(".//{*}Item")
+    first.remove(first.find("{*}UP"))
+    first.remove(first.find("{*}IT"))
+    yield "incomplete", ET.tostring(bid, encoding="utf-8")
+    bid.find(".//{*}NamePrj").text = "Other"
+    yield "mismatch", ET.tostring(bid, encoding="utf-8")
+
+
+def totals_cases(root, verdicts):
+    out = root / "bvbs-tender"
+    probe = out / "totals.tsv"
+    offers = root / "bvbs-offer"
+    with probe.open("w", encoding="utf-8") as stream:
+        for line in (offers / "cases.tsv").read_text(encoding="utf-8").splitlines():
+            key, source, _, version, xsd = line.split("\t")
+            table = (root / "ava" / f"{key}-0.tsv").read_text(encoding="utf-8")
+            totals = dict(
+                row.split("\t")[1:]
+                for row in table.splitlines()
+                if row.startswith("sum\t")
+            )
+            reference = out / f"{key}-net.tsv"
+            save(reference, Path(source), totals)
+            print(
+                xsd,
+                offers / f"{key}-full.X84",
+                version,
+                "84",
+                source,
+                reference,
+                sep="\t",
+                file=stream,
+            )
+        rows = (out / "probe.tsv").read_text(encoding="utf-8").splitlines()
+        for row in rows[1::2]:
+            xsd, path, version, *_ = row.split("\t")
+            source = Path(path).with_suffix(".X83")
+            reference = out / f"{version}-net.tsv"
+            save(reference, source, {"": "1421003968.15", **SECTIONS})
+            print(xsd, path, version, "84", source, reference, sep="\t", file=stream)
+            for mode, data in controls(Path(path).read_bytes()):
+                target = out / f"{version}-{mode}.X84"
+                target.write_bytes(data)
+                print(
+                    xsd, target, version, "84", source, reference, sep="\t", file=stream
+                )
+    answers_ = verdicts(root, probe)
+    assert answers_ == ["valid"] * 19, answers_
+
+
+def save(path, source, totals):
+    rows = list(sections(xml(source.read_bytes()), totals))
+    assert len(rows) == len(totals)
+    with path.open("w", encoding="utf-8") as out:
+        for key, value in rows:
+            print(key, value, sep="\t", file=out)
+
+
+def check_totals(root):
+    cases = (root / "bvbs-tender/totals.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(cases) == 19
+    for line in cases:
+        xsd, path, _, _, source, reference = line.split("\t")
+        bid = gaeb.Document(Path(path).read_bytes())
+        assert not gaeb.Schema(Path(xsd)).validate(bid)
+        request = gaeb.Document(Path(source).read_bytes())
+        if path.endswith("-mismatch.X84"):
+            assert [d.code for d in request.check_bid(bid)] == ["bid.project"]
+            try:
+                request.bid_totals(bid)
+            except ValueError:
+                continue
+            raise AssertionError("unrelated bid")
+        actual = request.bid_totals(bid)
+        expected_ = Path(reference).read_text(encoding="utf-8").splitlines()
+        missing = 4 if path.endswith("-incomplete.X84") else 0
+        for i, (result, record) in enumerate(zip(actual, expected_, strict=True)):
+            key, value = record.split("\t")
+            assert result == (key, None if i < missing else Decimal(value)), (
+                path,
+                key,
+                result,
+            )
+            assert result[1] is None or isinstance(result[1], Decimal)
+
+
 def run(root, cases, verdicts):
     out = root / "bvbs-tender"
     out.mkdir(exist_ok=True)
@@ -120,6 +223,7 @@ def run(root, cases, verdicts):
                     )
     answers_ = verdicts(root, manifest)
     assert answers_ == ["valid"] * 8, answers_
+    totals_cases(root, verdicts)
 
 
 def check_table(source, reference, request, bid):
@@ -142,6 +246,7 @@ def check_table(source, reference, request, bid):
 
 
 def check(root):
+    check_totals(root)
     lines = (root / "bvbs-tender/probe.tsv").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 8
     for i in range(0, len(lines), 2):

@@ -37,9 +37,14 @@ impl<'a> Writer<'a> {
     }
 
     pub(super) fn contractor(&mut self, node: Node<'_, '_>) {
-        let Some(input) = self.bid.as_ref().and_then(|b| b.bidder) else {
+        let Some(input) = self
+            .bid
+            .as_ref()
+            .and_then(|b| b.bidder)
+            .or_else(|| self.time_bid.and_then(|b| b.bidder.as_ref()))
+        else {
             self.open
-                .push(error(node, "phase.bidder", "missing X84 CTR/Address"));
+                .push(error(node, "phase.bidder", "missing CTR/Address"));
             return;
         };
         self.xml.push_str("<CTR><Address>");
@@ -56,7 +61,7 @@ impl<'a> Writer<'a> {
                 self.open.push(error(
                     node,
                     "phase.bidder",
-                    &format!("missing X84 CTR/Address/{tag}"),
+                    &format!("missing CTR/Address/{tag}"),
                 ));
             }
         }

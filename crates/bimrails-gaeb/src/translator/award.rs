@@ -151,6 +151,14 @@ pub(super) fn alternative(node: Node<'_, '_>, name: &str) -> bool {
     })
 }
 
+// GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgBoQCtgy/NotApplBoQ.
+pub(super) fn unselected(node: Node<'_, '_>) -> bool {
+    node.ancestors().any(|a| {
+        a.has_tag_name((node.tag_name().namespace().unwrap_or_default(), "BoQCtgy"))
+            && (alternative(a, "ALNBSerNo") || text(a, "NotApplBoQ").as_deref() == Some("Yes"))
+    })
+}
+
 pub(super) fn position_number(node: Node<'_, '_>, ns: &str) -> Result<PositionNumber, Diagnostic> {
     Ok(PositionNumber {
         categories: categories(node, ns)?,

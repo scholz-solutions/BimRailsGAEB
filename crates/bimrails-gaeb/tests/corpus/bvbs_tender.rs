@@ -32,8 +32,41 @@ fn table(request: &Document, bid: &Document, expected: &str) -> Result<(), Box<d
     Ok(())
 }
 
+fn net_totals(dir: &Path) -> Result<(), Box<dyn Error>> {
+    let cases = fs::read_to_string(dir.join("totals.tsv"))?;
+    assert_eq!(cases.lines().count(), 19);
+    for line in cases.lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        let &[xsd, path, _, "84", source, reference] = fields.as_slice() else {
+            return Err("invalid tender totals".into());
+        };
+        let request = Document::read(&fs::read(source)?);
+        let bid = Document::read(&fs::read(path)?);
+        assert_eq!(Schema::compile(xsd)?.validate(&bid), []);
+        let totals = request.bid_totals(&bid);
+        if path.ends_with("-mismatch.X84") {
+            assert_eq!(totals.err().map(|e| e.code), Some("bid.project"));
+            continue;
+        }
+        let actual = totals?;
+        let expected = fs::read_to_string(reference)?;
+        assert_eq!(actual.len(), expected.lines().count());
+        for (i, (result, line)) in actual.iter().zip(expected.lines()).enumerate() {
+            let (id, value) = line.split_once('\t').ok_or("invalid net amount")?;
+            assert_eq!(result.id, id);
+            if path.ends_with("-incomplete.X84") && i < 4 {
+                assert!(result.total.is_none());
+            } else {
+                assert_eq!(result.total, Some(value.parse()?));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let dir = root.join("bvbs-tender");
+    net_totals(&dir)?;
     let cases = fs::read_to_string(dir.join("probe.tsv"))?;
     let rows: Vec<_> = cases
         .lines()
