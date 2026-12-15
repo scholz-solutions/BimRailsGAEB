@@ -60,6 +60,7 @@ pub(super) struct OfferStatus {
 pub(crate) struct ObservedItem {
     pub id: Option<String>,
     pub offset: usize,
+    pub end: usize,
     pub facts: ItemFacts,
 }
 

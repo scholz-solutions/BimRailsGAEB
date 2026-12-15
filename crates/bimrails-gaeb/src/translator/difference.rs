@@ -90,10 +90,12 @@ fn plain(bytes: &[u8]) -> Option<String> {
 
 // Both documents are already well-formed. A shared opening tag, one plain text
 // event and byte-identical closing tag through EOF prove there is no other edit.
-fn text_change(left: &[u8], right: &[u8]) -> Option<Difference> {
+fn text_change(source: &Document, right: &[u8]) -> Option<Difference> {
     use quick_xml::{Reader, events::Event};
+    let left = source.as_bytes();
     let mismatch = left.iter().zip(right).position(|(a, b)| a != b)?;
     let mut reader = Reader::from_reader(left);
+    let mut items = source.content.items().peekable();
     let mut names = Vec::new();
     let mut levels = Vec::new();
     let mut opened = false;
@@ -129,8 +131,15 @@ fn text_change(left: &[u8], right: &[u8]) -> Option<Difference> {
                 }
                 let name = tag.name().into_inner().as_bytes();
                 names.push(&left[left.subslice_range(name)?]);
+                let item = items.next_if(|item| item.offset == start && item.end <= mismatch);
                 if opened {
                     levels.push(names.len());
+                    // Both item boundaries came from the XML parser. Keep its closing
+                    // tag so the reader still balances nesting and sibling indices.
+                    if let Some(item) = item {
+                        let close = left.get(..item.end)?.iter().rposition(|&b| b == b'<')?;
+                        *reader.get_mut() = left.get(close..)?;
+                    }
                 }
             }
             Event::End(_) => names.truncate(levels.pop()?),
@@ -153,7 +162,7 @@ impl Document {
             return Ok(vec![]);
         }
         if a.namespace == b.namespace
-            && let Some(change) = text_change(self.as_bytes(), other.as_bytes())
+            && let Some(change) = text_change(self, other.as_bytes())
         {
             return Ok(vec![change]);
         }

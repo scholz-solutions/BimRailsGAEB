@@ -13,6 +13,7 @@ def witnesses(rows):
     for field in ("swap", "comment", "oz", "label", "project", "structure"):
         yield bid, files[f"3.2-pair-{field}.xml"]
     yield files["pair-Qty.xml"], files["3.2-pair-quantity.xml"]
+    yield files["scale-83-28.xml"], files["scale-change-83-28.xml"]
     for source in ("52", "71"):
         yield files[f"{source}-0.X84"], files[f"{source}-1.X84"]
     yield files["sortsys.x80"], files["sortsys.x82"]

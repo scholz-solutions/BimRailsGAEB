@@ -500,6 +500,7 @@ fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
     ObservedItem {
         id: node.attribute("ID").map(str::to_owned),
         offset: node.range().start,
+        end: node.range().end,
         facts: item_facts(node, ns),
     }
 }
