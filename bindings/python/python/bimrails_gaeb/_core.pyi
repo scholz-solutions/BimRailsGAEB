@@ -1,9 +1,37 @@
-"""Type stubs for the native extension module."""
+"""Python bindings for bimrails-gaeb: lossless GAEB DA XML 3.1–3.4 documents.
 
-from collections.abc import Sequence
+Read a document with ``Document(data)``, inspect ``document.model()``, and
+derive, convert or edit it. Amounts cross the boundary exactly as
+``decimal.Decimal``, never as float. Document operations release the GIL.
+
+Exceptions:
+
+- GaebError (a ValueError subclass) for everything the GAEB core rejects:
+  unsupported versions or phases, invalid dates, documents that cannot be
+  read, failed checks. ``code``, ``message``, ``rule_source``, ``line`` and
+  ``column`` describe the cause.
+- OSError subclasses for files: ``Schema(path)`` raises FileNotFoundError,
+  PermissionError or OSError.
+- TypeError for an argument of the wrong type and ValueError for an unusable
+  argument value (a non-finite decimal, a decimal longer than 1024 characters
+  in plain notation, two keys that convert to the same key). The message
+  names the argument, and for a container the entry.
+- ReferenceError from an ``Element`` whose element was deleted.
+
+Value classes (Profile, Diagnostic, Field, Bidder, Line, Loss, Difference and
+the amount records) are immutable, compare and hash by content, and pickle;
+their ``repr`` evaluates to an equal object given ``from decimal import
+Decimal``. Decimals inside them compare by spelling: ``Decimal('1.0')`` and
+``Decimal('1.00')`` differ, as GAEB documents keep trailing zeroes.
+"""
+
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from os import PathLike
-from typing import final
+from typing import Any, TypeAlias, final
+
+# collections.abc.Buffer needs Python 3.12; the floor is 3.11.
+_Bytes: TypeAlias = bytes | bytearray | memoryview
 
 __all__ = [
     "Award",
@@ -51,6 +79,15 @@ def version() -> str:
 
 @final
 class Profile:
+    """A supported DA XML identity: version, phase, namespace and family.
+
+    ``Profile(version=..., phase=...)`` raises GaebError for an unknown pair.
+    """
+
+    def __new__(cls, *, version: str, phase: str) -> Profile: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def version(self) -> str: ...
     @property
@@ -64,6 +101,20 @@ def profiles() -> list[Profile]: ...
 
 @final
 class Diagnostic:
+    """A finding or failure; line and column are None without a location."""
+
+    def __new__(
+        cls,
+        *,
+        code: str,
+        message: str,
+        rule_source: str | None = None,
+        line: int | None = None,
+        column: int | None = None,
+    ) -> Diagnostic: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def code(self) -> str: ...
     @property
@@ -76,6 +127,8 @@ class Diagnostic:
     def column(self) -> int | None: ...
 
 class GaebError(ValueError):
+    """A GAEB diagnostic that stopped an operation."""
+
     code: str
     message: str
     rule_source: str | None
@@ -84,6 +137,12 @@ class GaebError(ValueError):
 
 @final
 class Field:
+    """A decimal occurrence paired with its unmodified character data."""
+
+    def __new__(cls, *, name: str, offset: int, lexical: str) -> Field: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def name(self) -> str: ...
     @property
@@ -95,6 +154,11 @@ class Field:
 
 @final
 class Bidder:
+    """A bidder, owner or site address."""
+
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     def __new__(cls, name: str, street: str, postal_code: str, city: str) -> Bidder: ...
     @property
     def name(self) -> str: ...
@@ -107,6 +171,11 @@ class Bidder:
 
 @final
 class CallOffLine:
+    """One ordered service of a call-off (X86ZE)."""
+
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     def __new__(
         cls,
         source_id: str,
@@ -114,7 +183,7 @@ class CallOffLine:
         id: str | None = None,
         quantity: Decimal | None = None,
         material: Decimal | None = None,
-        references: list[str] | None = None,
+        references: Sequence[str] | None = None,
     ) -> CallOffLine: ...
     @property
     def source_id(self) -> str: ...
@@ -129,13 +198,18 @@ class CallOffLine:
 
 @final
 class Indicator:
+    """Values for one sustainability indicator (GAEB 3.4 §11.1.2)."""
+
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     def __new__(
         cls,
         value: Decimal | None = None,
         *,
         unit: str | None = None,
         conversion_factor: Decimal | None = None,
-        stages: dict[str, Decimal] | None = None,
+        stages: Mapping[str, Decimal] | None = None,
         source: str | None = None,
         comment: str | None = None,
     ) -> Indicator: ...
@@ -154,6 +228,11 @@ class Indicator:
 
 @final
 class SubBid:
+    """Bidder entries for one numbered subdescription."""
+
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     def __new__(
         cls,
         price: Decimal | None = None,
@@ -169,6 +248,11 @@ class SubBid:
 
 @final
 class OrderPrice:
+    """Supplier prices of one order item."""
+
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     def __new__(
         cls,
         net_price: Decimal | None = None,
@@ -184,6 +268,20 @@ class OrderPrice:
 
 @final
 class Offer:
+    """One bid's entry in a row of the price table."""
+
+    def __new__(
+        cls,
+        *,
+        not_offered: bool = False,
+        quantity: Decimal | None = None,
+        unit_price: Decimal | None = None,
+        markup_percent: Decimal | None = None,
+        contribution: Decimal | None = None,
+    ) -> Offer: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def not_offered(self) -> bool: ...
     @property
@@ -197,6 +295,14 @@ class Offer:
 
 @final
 class BidStatistics:
+    """Count, minimum, maximum and mean of a row's offered unit prices."""
+
+    def __new__(
+        cls, *, count: int, minimum: Decimal, maximum: Decimal, mean: Decimal
+    ) -> BidStatistics: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def count(self) -> int: ...
     @property
@@ -208,6 +314,8 @@ class BidStatistics:
 
 @final
 class BidRow:
+    """One row of the price table that ``Award.compare_bids`` returns."""
+
     def statistics(self) -> BidStatistics | None: ...
     @property
     def categories(self) -> list[str]: ...
@@ -216,10 +324,26 @@ class BidRow:
     @property
     def index(self) -> str | None: ...
     @property
-    def offers(self) -> list[Offer]: ...
+    def offers(self) -> tuple[Offer, ...]: ...
 
 @final
 class CostApproach:
+    """One cost approach of an item."""
+
+    def __new__(
+        cls,
+        *,
+        item_id: str,
+        key: str,
+        unit: str,
+        quantity: Decimal | None = None,
+        performance: Decimal | None = None,
+        value: Decimal | None = None,
+        unit_cost: Decimal | None = None,
+    ) -> CostApproach: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def item_id(self) -> str: ...
     @property
@@ -237,6 +361,21 @@ class CostApproach:
 
 @final
 class Reconciliation:
+    """Item totals of two documents side by side."""
+
+    def __new__(
+        cls,
+        *,
+        categories: Sequence[str],
+        item: str,
+        index: str | None = None,
+        left: Decimal | None = None,
+        right: Decimal | None = None,
+        difference: Decimal | None = None,
+    ) -> Reconciliation: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def categories(self) -> list[str]: ...
     @property
@@ -252,6 +391,20 @@ class Reconciliation:
 
 @final
 class Takeoff:
+    """One quantity takeoff row."""
+
+    def __new__(
+        cls,
+        *,
+        row: str,
+        address: str,
+        explanation: str,
+        image: str | None = None,
+        value: Decimal | None = None,
+    ) -> Takeoff: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def row(self) -> str: ...
     @property
@@ -265,6 +418,23 @@ class Takeoff:
 
 @final
 class Measurement:
+    """The measured quantity of one position with its takeoff rows."""
+
+    def __new__(
+        cls,
+        *,
+        id: str,
+        categories: Sequence[str],
+        item: str,
+        index: str | None = None,
+        rows: Sequence[Takeoff] = (),
+        total: Decimal | None = None,
+        stated: Decimal | None = None,
+        estimated: bool = False,
+    ) -> Measurement: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def id(self) -> str: ...
     @property
@@ -274,7 +444,7 @@ class Measurement:
     @property
     def index(self) -> str | None: ...
     @property
-    def rows(self) -> list[Takeoff]: ...
+    def rows(self) -> tuple[Takeoff, ...]: ...
     @property
     def total(self) -> Decimal | None: ...
     @property
@@ -284,6 +454,14 @@ class Measurement:
 
 @final
 class BillTotal:
+    """Net and gross amount of one bill."""
+
+    def __new__(
+        cls, *, id: str, net: Decimal | None = None, gross: Decimal | None = None
+    ) -> BillTotal: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def id(self) -> str: ...
     @property
@@ -293,6 +471,14 @@ class BillTotal:
 
 @final
 class Loss:
+    """Content that a conversion or derivation could not carry over."""
+
+    def __new__(
+        cls, *, path: str, reason: str, original: _Bytes, offset: int
+    ) -> Loss: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def path(self) -> str: ...
     @property
@@ -304,24 +490,36 @@ class Loss:
 
 @final
 class Conversion:
+    """A converted document, the content it lost, and open findings."""
+
     @property
     def document(self) -> Document: ...
     @property
-    def losses(self) -> list[Loss]: ...
+    def losses(self) -> tuple[Loss, ...]: ...
     @property
-    def open(self) -> list[Diagnostic]: ...
+    def open(self) -> tuple[Diagnostic, ...]: ...
 
 @final
 class Derivation:
+    """A follow-up document, the content it lost, and open findings."""
+
     @property
     def document(self) -> Document: ...
     @property
-    def losses(self) -> list[Loss]: ...
+    def losses(self) -> tuple[Loss, ...]: ...
     @property
-    def open(self) -> list[Diagnostic]: ...
+    def open(self) -> tuple[Diagnostic, ...]: ...
 
 @final
 class Difference:
+    """One content difference between two documents."""
+
+    def __new__(
+        cls, *, path: str, before: str | None = None, after: str | None = None
+    ) -> Difference: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def path(self) -> str: ...
     @property
@@ -331,6 +529,23 @@ class Difference:
 
 @final
 class Line:
+    """One position line; amounts keep the document's spelling."""
+
+    def __new__(
+        cls,
+        *,
+        id: str | None = None,
+        categories: Sequence[str] = (),
+        item: str | None = None,
+        index: str | None = None,
+        source: tuple[int, int] | None = None,
+        quantity: Decimal | None = None,
+        unit_price: Decimal | None = None,
+        total: Decimal | None = None,
+    ) -> Line: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def id(self) -> str | None: ...
     @property
@@ -350,6 +565,8 @@ class Line:
 
 @final
 class Award:
+    """The model of an Award document: a bill of quantities and its phase."""
+
     @property
     def name(self) -> str | None: ...
     @property
@@ -359,7 +576,7 @@ class Award:
     @property
     def currency(self) -> str | None: ...
     @property
-    def lines(self) -> list[Line]: ...
+    def lines(self) -> tuple[Line, ...]: ...
     def export_tender(
         self, date: str, program: str, *, boq_id: str | None = None
     ) -> tuple[Derivation, Derivation]: ...
@@ -368,7 +585,7 @@ class Award:
         date: str,
         program: str,
         *,
-        items: list[str] | None = None,
+        items: Sequence[str] | None = None,
         boq_id: str | None = None,
     ) -> Derivation: ...
     def prepare_bid(
@@ -377,52 +594,52 @@ class Award:
         program: str,
         *,
         bidder: Bidder | None = None,
-        prices: dict[str, Decimal] | None = None,
-        quantities: dict[str, Decimal] | None = None,
-        markups: dict[str, Decimal] | None = None,
-        complements: dict[tuple[str, str], str] | None = None,
-        components: dict[str, list[Decimal | None]] | None = None,
+        prices: Mapping[str, Decimal] | None = None,
+        quantities: Mapping[str, Decimal] | None = None,
+        markups: Mapping[str, Decimal] | None = None,
+        complements: Mapping[tuple[str, str], str] | None = None,
+        components: Mapping[str, Sequence[Decimal | None]] | None = None,
         vat: Decimal | None = None,
-        sustainability: dict[tuple[str, str], Indicator] | None = None,
-        comments: dict[str, list[str]] | None = None,
-        discounts: dict[str, Decimal] | None = None,
-        section_discounts: dict[str, Decimal] | None = None,
-        section_amounts: dict[str, Decimal] | None = None,
-        not_offered: list[str] | None = None,
-        subitems: dict[tuple[str, int], SubBid] | None = None,
-        sub_complements: dict[tuple[str, int, str], str] | None = None,
+        sustainability: Mapping[tuple[str, str], Indicator] | None = None,
+        comments: Mapping[str, Sequence[str]] | None = None,
+        discounts: Mapping[str, Decimal] | None = None,
+        section_discounts: Mapping[str, Decimal] | None = None,
+        section_amounts: Mapping[str, Decimal] | None = None,
+        not_offered: Sequence[str] | None = None,
+        subitems: Mapping[tuple[str, int], SubBid] | None = None,
+        sub_complements: Mapping[tuple[str, int, str], str] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
         date: str,
         program: str,
         *,
-        statuses: dict[str, str] | None = None,
+        statuses: Mapping[str, str] | None = None,
         permitted: bool = False,
         reference_name: str | None = None,
         bidder: Bidder | None = None,
-        prices: dict[str, Decimal] | None = None,
-        quantities: dict[str, Decimal] | None = None,
-        markups: dict[str, Decimal] | None = None,
-        complements: dict[tuple[str, str], str] | None = None,
-        components: dict[str, list[Decimal | None]] | None = None,
+        prices: Mapping[str, Decimal] | None = None,
+        quantities: Mapping[str, Decimal] | None = None,
+        markups: Mapping[str, Decimal] | None = None,
+        complements: Mapping[tuple[str, str], str] | None = None,
+        components: Mapping[str, Sequence[Decimal | None]] | None = None,
         vat: Decimal | None = None,
-        sustainability: dict[tuple[str, str], Indicator] | None = None,
-        comments: dict[str, list[str]] | None = None,
-        discounts: dict[str, Decimal] | None = None,
-        section_discounts: dict[str, Decimal] | None = None,
-        section_amounts: dict[str, Decimal] | None = None,
-        subitems: dict[tuple[str, int], SubBid] | None = None,
-        sub_complements: dict[tuple[str, int, str], str] | None = None,
+        sustainability: Mapping[tuple[str, str], Indicator] | None = None,
+        comments: Mapping[str, Sequence[str]] | None = None,
+        discounts: Mapping[str, Decimal] | None = None,
+        section_discounts: Mapping[str, Decimal] | None = None,
+        section_amounts: Mapping[str, Decimal] | None = None,
+        subitems: Mapping[tuple[str, int], SubBid] | None = None,
+        sub_complements: Mapping[tuple[str, int, str], str] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,
         date: str,
         program: str,
         *,
-        prices: dict[str, Decimal] | None = None,
-        markups: dict[str, Decimal] | None = None,
-        quantities: dict[str, Decimal] | None = None,
+        prices: Mapping[str, Decimal] | None = None,
+        markups: Mapping[str, Decimal] | None = None,
+        quantities: Mapping[str, Decimal] | None = None,
     ) -> Derivation: ...
     def award_bid(
         self,
@@ -433,9 +650,9 @@ class Award:
         contract_number: str | None = None,
         contract_date: str | None = None,
         owner: Bidder | None = None,
-        alternatives: dict[str, str] | None = None,
-        provisional: dict[str, bool] | None = None,
-        supplements: dict[str, str] | None = None,
+        alternatives: Mapping[str, str] | None = None,
+        provisional: Mapping[str, bool] | None = None,
+        supplements: Mapping[str, str] | None = None,
         reference: tuple[str, Document] | None = None,
     ) -> Derivation: ...
     def prepare_inquiry(
@@ -444,7 +661,7 @@ class Award:
         program: str,
         *,
         number: str | None = None,
-        articles: dict[tuple[str, int], Decimal | None] | None = None,
+        articles: Mapping[tuple[str, int], Decimal | None] | None = None,
     ) -> Derivation: ...
     def bid_totals(self, bid: Document) -> list[tuple[str, Decimal | None]]: ...
     def contract_amounts(self) -> list[tuple[str, Decimal | None]]: ...
@@ -462,7 +679,7 @@ class Award:
         date: str,
         program: str,
         *,
-        quantities: dict[str, Decimal] | None = None,
+        quantities: Mapping[str, Decimal] | None = None,
         details: Document | None = None,
     ) -> Derivation: ...
     def import_calculation(
@@ -479,9 +696,9 @@ class Award:
         program_name: str | None = None,
         bid_date: str | None = None,
         bidder: Bidder | None = None,
-        percentages: dict[str, Decimal] | None = None,
-        prices: dict[str, Decimal] | None = None,
-        markups: dict[str, Decimal] | None = None,
+        percentages: Mapping[str, Decimal] | None = None,
+        prices: Mapping[str, Decimal] | None = None,
+        markups: Mapping[str, Decimal] | None = None,
     ) -> Derivation: ...
     def check_time_bid(self, bid: Document) -> list[Diagnostic]: ...
     def award_time_bid(
@@ -509,8 +726,8 @@ class Award:
         bill_date: str | None = None,
         start: str | None = None,
         end: str | None = None,
-        sites: list[Bidder] | None = None,
-        lines: list[CallOffLine] | None = None,
+        sites: Sequence[Bidder] | None = None,
+        lines: Sequence[CallOffLine] | None = None,
         award_number: str | None = None,
     ) -> Derivation: ...
     def check_call_off(self, order: Document) -> list[Diagnostic]: ...
@@ -519,7 +736,7 @@ class Award:
         self, bid: Document, reference_name: str
     ) -> list[Diagnostic]: ...
     def check_bid(self, bid: Document) -> list[Diagnostic]: ...
-    def compare_bids(self, bids: list[Document]) -> list[BidRow]: ...
+    def compare_bids(self, bids: Sequence[Document]) -> list[BidRow]: ...
     def prepare_invoice_without_items(
         self,
         phase: str,
@@ -551,8 +768,10 @@ class Award:
 
 @final
 class Invoice:
+    """The model of an Invoice document."""
+
     @property
-    def lines(self) -> list[Line]: ...
+    def lines(self) -> tuple[Line, ...]: ...
     def check_measurements(self, reply: Document) -> list[Diagnostic]: ...
     def prepare_measurements(
         self, date: str, program: str, *, method: str | None = None
@@ -561,8 +780,10 @@ class Invoice:
 
 @final
 class Order:
+    """The model of an Order document."""
+
     @property
-    def lines(self) -> list[Line]: ...
+    def lines(self) -> tuple[Line, ...]: ...
     def prepare_purchase(
         self,
         date: str,
@@ -570,7 +791,7 @@ class Order:
         *,
         number: str | None = None,
         call_order: str | None = None,
-        quantities: dict[str, Decimal] | None = None,
+        quantities: Mapping[str, Decimal] | None = None,
     ) -> Derivation: ...
     def prepare_order_reply(
         self,
@@ -578,26 +799,30 @@ class Order:
         program: str,
         *,
         number: str | None = None,
-        prices: dict[str, OrderPrice] | None = None,
-        unavailable: list[str] | None = None,
+        prices: Mapping[str, OrderPrice] | None = None,
+        unavailable: Sequence[str] | None = None,
     ) -> Derivation: ...
     def check_order(self, reply: Document) -> list[Diagnostic]: ...
 
 @final
 class QtyDeterm:
+    """The model of a QtyDeterm (quantity determination) document."""
+
     @property
-    def lines(self) -> list[Line]: ...
+    def lines(self) -> tuple[Line, ...]: ...
     def add_takeoffs(
-        self, schema: Schema, date: str, program: str, rows: dict[str, list[str]]
+        self, schema: Schema, date: str, program: str, rows: Mapping[str, Sequence[str]]
     ) -> Document: ...
     def measurements(self) -> list[Measurement]: ...
 
 @final
 class ElementalCosting:
+    """The model of an ElementalCosting document."""
+
     @property
     def currency(self) -> str | None: ...
     @property
-    def approaches(self) -> list[CostApproach]: ...
+    def approaches(self) -> tuple[CostApproach, ...]: ...
     def item_amounts(self) -> list[tuple[str, Decimal | None]]: ...
     def reconcile_items(self, other: Document) -> list[Reconciliation]: ...
     def cost_approaches(self) -> list[CostApproach]: ...
@@ -605,8 +830,16 @@ class ElementalCosting:
 
 @final
 class Document:
+    """An immutable GAEB DA XML document.
+
+    ``Document(data)`` never raises for malformed content: parsing and identity
+    problems appear in ``diagnostics``. ``model()``, ``diagnostics`` and
+    ``decimals`` are built on first use. Documents pickle as their bytes.
+    """
+
     def model(self) -> Award | Invoice | Order | QtyDeterm | ElementalCosting: ...
-    def __new__(cls, data: bytes) -> Document: ...
+    def __new__(cls, data: _Bytes) -> Document: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     def to_bytes(self) -> bytes: ...
     def derive(
         self, phase: str, date: str, program: str, *, boq_id: str | None = None
@@ -625,19 +858,21 @@ class Document:
     @property
     def family(self) -> str: ...
     @property
-    def diagnostics(self) -> list[Diagnostic]: ...
+    def diagnostics(self) -> tuple[Diagnostic, ...]: ...
     @property
-    def decimals(self) -> list[Field]: ...
+    def decimals(self) -> tuple[Field, ...]: ...
 
 @final
 class Element:
+    """A handle to one element; raises ReferenceError once it is deleted."""
+
     def entry(self, id: str, number: str, index: str | None = None) -> BillEntry: ...
     def to_bytes(self) -> bytes: ...
 
 @final
 class BillEntry:
     @staticmethod
-    def read(data: bytes) -> BillEntry: ...
+    def read(data: _Bytes) -> BillEntry: ...
 
 @final
 class BillEdit:
@@ -658,6 +893,8 @@ class BillEdit:
 
 @final
 class Editor:
+    """A validating working copy of an Award document's bill of quantities."""
+
     def apply_edits(self, edits: Sequence[BillEdit]) -> None: ...
     def document(self) -> Document: ...
     def element(self, id: str) -> Element: ...
@@ -671,11 +908,26 @@ class Editor:
 
 @final
 class Schema:
+    """A reusable XSD validator compiled from a trusted local schema file.
+
+    Raises OSError (FileNotFoundError, PermissionError) if the file cannot be
+    read or compiled. In a process forked after compilation, use raises
+    GaebError with code ``xsd.forked``; compile a new Schema there.
+    """
+
     def __new__(cls, path: str | PathLike[str]) -> Schema: ...
     def validate(self, document: Document) -> list[Diagnostic]: ...
 
 @final
 class LineAmounts:
+    """Rounded amounts before and after the signed discount."""
+
+    def __new__(
+        cls, *, before_discount: Decimal, discount: Decimal, after_discount: Decimal
+    ) -> LineAmounts: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def before_discount(self) -> Decimal: ...
     @property
@@ -684,7 +936,7 @@ class LineAmounts:
     def after_discount(self) -> Decimal: ...
 
 def bid_subtotal(
-    rows: list[BidRow], column: int, categories: list[str]
+    rows: Sequence[BidRow], column: int, categories: Sequence[str]
 ) -> Decimal | None: ...
 def line_amounts(
     quantity: Decimal, unit_price: Decimal, discount_percent: Decimal | None = None

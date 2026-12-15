@@ -1,13 +1,26 @@
 //! Translate the Rust price table without applying Python arithmetic.
-use super::{Diagnostic, Document};
+use super::{Diagnostic, Document, diagnostics};
+use crate::value::{self, Amount, Value};
 use bimrails_gaeb as gaeb;
-use pyo3::prelude::*;
+use pyo3::{
+    prelude::*,
+    sync::PyOnceLock,
+    types::{PyDict, PyTuple},
+};
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+/// A bidder, owner or site address.
+///
+/// An immutable value: compares equal by content, hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core", get_all)]
+#[derive(PartialEq, Eq, Hash)]
 pub(super) struct Bidder {
+    /// Name.
     name: String,
+    /// Street and house number.
     street: String,
+    /// Postal code.
     postal_code: String,
+    /// City.
     city: String,
 }
 
@@ -22,6 +35,25 @@ impl Bidder {
             city,
         }
     }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for Bidder {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("name", &self.name)?;
+        fields.set_item("street", &self.street)?;
+        fields.set_item("postal_code", &self.postal_code)?;
+        fields.set_item("city", &self.city)?;
+        Ok(fields)
+    }
 }
 
 impl From<&Bidder> for gaeb::Bidder {
@@ -35,102 +67,235 @@ impl From<&Bidder> for gaeb::Bidder {
     }
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+/// One bid's entry in a row of the price table.
+///
+/// ``contribution`` is computed; the other amounts keep the bid's spelling.
+/// An immutable value: compares equal by content (decimals by spelling),
+/// hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
+#[derive(PartialEq, Eq, Hash)]
 pub(super) struct Offer {
     not_offered: bool,
-    quantity: Option<Py<PyAny>>,
-    unit_price: Option<Py<PyAny>>,
-    markup_percent: Option<Py<PyAny>>,
-    contribution: Option<Py<PyAny>>,
+    quantity: Option<Amount>,
+    unit_price: Option<Amount>,
+    markup_percent: Option<Amount>,
+    contribution: Option<Amount>,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core")]
-pub(super) struct BidRow(gaeb::BidRow);
+#[pymethods]
+impl Offer {
+    #[new]
+    #[pyo3(signature = (*, not_offered=false, quantity=None, unit_price=None, markup_percent=None, contribution=None))]
+    fn new(
+        not_offered: bool,
+        quantity: Option<&Bound<'_, PyAny>>,
+        unit_price: Option<&Bound<'_, PyAny>>,
+        markup_percent: Option<&Bound<'_, PyAny>>,
+        contribution: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let amount = |v: Option<&Bound<'_, PyAny>>, name| v.map(|v| Amount::extract(v, name));
+        Ok(Self {
+            not_offered,
+            quantity: amount(quantity, "quantity").transpose()?,
+            unit_price: amount(unit_price, "unit_price").transpose()?,
+            markup_percent: amount(markup_percent, "markup_percent").transpose()?,
+            contribution: amount(contribution, "contribution").transpose()?,
+        })
+    }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+    /// Whether the bidder marked the item as not offered.
+    #[getter]
+    fn not_offered(&self) -> bool {
+        self.not_offered
+    }
+    /// Quantity, as written in the bid.
+    #[getter]
+    fn quantity<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.quantity.as_ref())
+    }
+    /// Unit price, as written in the bid.
+    #[getter]
+    fn unit_price<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.unit_price.as_ref())
+    }
+    /// Markup percentage, as written in the bid.
+    #[getter]
+    fn markup_percent<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.markup_percent.as_ref())
+    }
+    /// Computed contribution to the bid total.
+    #[getter]
+    fn contribution<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.contribution.as_ref())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for Offer {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("not_offered", self.not_offered)?;
+        fields.set_item("quantity", self.quantity(py)?)?;
+        fields.set_item("unit_price", self.unit_price(py)?)?;
+        fields.set_item("markup_percent", self.markup_percent(py)?)?;
+        fields.set_item("contribution", self.contribution(py)?)?;
+        Ok(fields)
+    }
+}
+
+impl From<&gaeb::Offer> for Offer {
+    fn from(offer: &gaeb::Offer) -> Self {
+        Self {
+            not_offered: offer.not_offered,
+            quantity: offer.quantity.as_ref().map(Amount::lexical),
+            unit_price: offer.unit_price.as_ref().map(Amount::lexical),
+            markup_percent: offer.markup_percent.as_ref().map(Amount::lexical),
+            contribution: offer.contribution.as_ref().map(Amount::plain),
+        }
+    }
+}
+
+/// One row of the price table that ``Award.compare_bids`` returns.
+///
+/// ``offers`` holds one Offer per compared bid, in the order given, as a
+/// tuple built on first access.
+#[pyclass(frozen, module = "bimrails_gaeb._core")]
+pub(super) struct BidRow(gaeb::BidRow, PyOnceLock<Py<PyTuple>>);
+
+/// Count, minimum, maximum and mean of the offered unit prices of a row.
+///
+/// An immutable value: compares equal by content (decimals by spelling),
+/// hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
+#[derive(PartialEq, Eq, Hash)]
 pub(super) struct BidStatistics {
     count: usize,
-    minimum: Py<PyAny>,
-    maximum: Py<PyAny>,
-    mean: Py<PyAny>,
+    minimum: Amount,
+    maximum: Amount,
+    mean: Amount,
+}
+
+#[pymethods]
+impl BidStatistics {
+    #[new]
+    #[pyo3(signature = (*, count, minimum, maximum, mean))]
+    fn new(
+        count: usize,
+        minimum: &Bound<'_, PyAny>,
+        maximum: &Bound<'_, PyAny>,
+        mean: &Bound<'_, PyAny>,
+    ) -> PyResult<Self> {
+        Ok(Self {
+            count,
+            minimum: Amount::extract(minimum, "minimum")?,
+            maximum: Amount::extract(maximum, "maximum")?,
+            mean: Amount::extract(mean, "mean")?,
+        })
+    }
+
+    /// Number of offered unit prices.
+    #[getter]
+    fn count(&self) -> usize {
+        self.count
+    }
+    /// Lowest unit price.
+    #[getter]
+    fn minimum<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        self.minimum.to_object(py)
+    }
+    /// Highest unit price.
+    #[getter]
+    fn maximum<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        self.maximum.to_object(py)
+    }
+    /// Mean unit price.
+    #[getter]
+    fn mean<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        self.mean.to_object(py)
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for BidStatistics {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("count", self.count)?;
+        fields.set_item("minimum", self.minimum(py)?)?;
+        fields.set_item("maximum", self.maximum(py)?)?;
+        fields.set_item("mean", self.mean(py)?)?;
+        Ok(fields)
+    }
 }
 
 #[pymethods]
 impl BidRow {
-    fn statistics(&self, py: Python<'_>) -> PyResult<Option<BidStatistics>> {
-        let Some(stats) = py.detach(|| self.0.statistics()) else {
-            return Ok(None);
-        };
-        let decimal = py.import("decimal")?.getattr("Decimal")?;
-        Ok(Some(BidStatistics {
-            count: stats.count,
-            minimum: decimal.call1((stats.minimum.to_plain_string(),))?.unbind(),
-            maximum: decimal.call1((stats.maximum.to_plain_string(),))?.unbind(),
-            mean: decimal.call1((stats.mean.to_plain_string(),))?.unbind(),
-        }))
+    /// Statistics of the offered unit prices, or None without any.
+    fn statistics(&self, py: Python<'_>) -> Option<BidStatistics> {
+        py.detach(|| self.0.statistics())
+            .map(|stats| BidStatistics {
+                count: stats.count,
+                minimum: Amount::plain(&stats.minimum),
+                maximum: Amount::plain(&stats.maximum),
+                mean: Amount::plain(&stats.mean),
+            })
     }
 
+    /// Category numbers of the position, outermost first.
     #[getter]
     fn categories(&self) -> Vec<String> {
         self.0.number.categories.clone()
     }
+    /// Item number within its category.
     #[getter]
     fn item(&self) -> &str {
         &self.0.number.item
     }
+    /// Item index, if any.
     #[getter]
     fn index(&self) -> Option<&str> {
         self.0.number.index.as_deref()
     }
+    /// One Offer per compared bid, in the order given.
     #[getter]
-    fn offers(&self, py: Python<'_>) -> PyResult<Vec<Py<Offer>>> {
-        let decimal = py.import("decimal")?.getattr("Decimal")?;
-        self.0
-            .offers
-            .iter()
-            .map(|offer| to_python(py, &decimal, offer))
-            .collect()
+    fn offers<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.1
+            .get_or_try_init(py, || {
+                PyTuple::new(py, self.0.offers.iter().map(Offer::from)).map(Bound::unbind)
+            })
+            .map(|tuple| tuple.bind(py).clone())
     }
 }
 
 /// Sum contributions before category discounts, bill discounts and taxes.
+///
+/// ``rows`` comes from ``Award.compare_bids``; ``column`` selects the bid and
+/// ``categories`` restricts the sum to positions below those category
+/// numbers. Returns None if nothing contributes.
 #[pyfunction]
 pub(super) fn bid_subtotal(
     py: Python<'_>,
-    rows: &Bound<'_, pyo3::types::PyList>,
+    rows: Vec<Py<BidRow>>,
     column: usize,
-    categories: &Bound<'_, pyo3::types::PyList>,
+    categories: Vec<String>,
 ) -> PyResult<Option<Py<PyAny>>> {
-    let rows = rows.extract::<Vec<Py<BidRow>>>()?;
-    let categories = categories.extract::<Vec<String>>()?;
-    let amount =
-        py.detach(|| gaeb::bid_subtotal(rows.iter().map(|row| &row.get().0), column, &categories));
-    let decimal = py.import("decimal")?.getattr("Decimal")?;
-    amount
-        .map(|n| decimal.call1((n.to_plain_string(),)).map(Bound::unbind))
-        .transpose()
-}
-
-fn to_python(
-    py: Python<'_>,
-    decimal: &Bound<'_, PyAny>,
-    offer: &gaeb::Offer,
-) -> PyResult<Py<Offer>> {
-    let convert = |number: &gaeb::Decimal| decimal.call1((number.lexical(),)).map(Bound::unbind);
-    Py::new(
-        py,
-        Offer {
-            not_offered: offer.not_offered,
-            quantity: offer.quantity.as_ref().map(convert).transpose()?,
-            unit_price: offer.unit_price.as_ref().map(convert).transpose()?,
-            markup_percent: offer.markup_percent.as_ref().map(convert).transpose()?,
-            contribution: offer
-                .contribution
-                .as_ref()
-                .map(|n| decimal.call1((n.to_plain_string(),)).map(Bound::unbind))
-                .transpose()?,
-        },
-    )
+    let amount = py.detach(move || {
+        gaeb::bid_subtotal(rows.iter().map(|row| &row.get().0), column, &categories)
+    });
+    Ok(value::optional(py, amount.as_ref().map(Amount::plain).as_ref())?.map(Bound::unbind))
 }
 
 pub(super) fn check(
@@ -138,23 +303,23 @@ pub(super) fn check(
     request: &super::models::Award,
     bid: &Document,
 ) -> PyResult<Vec<Diagnostic>> {
-    py.detach(|| {
-        request
-            .view()?
-            .check_bid(&bid.0)
-            .map(|v| v.iter().map(Into::into).collect())
-    })
-    .map_err(crate::failure)
+    py.detach(|| request.view()?.check_bid(&bid.0).map(|v| diagnostics(&v)))
+        .map_err(crate::failure)
 }
 
 pub(super) fn compare(
     py: Python<'_>,
     request: &super::models::Award,
-    bids: &[Py<Document>],
+    bids: Vec<Py<Document>>,
 ) -> PyResult<Vec<BidRow>> {
-    let documents: Vec<_> = bids.iter().map(|bid| &bid.get().0).collect();
     let rows = py
-        .detach(|| request.view()?.compare_bids(&documents))
+        .detach(move || {
+            let documents: Vec<_> = bids.iter().map(|bid| &bid.get().0).collect();
+            request.view()?.compare_bids(&documents)
+        })
         .map_err(crate::failure)?;
-    Ok(rows.into_iter().map(BidRow).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| BidRow(row, PyOnceLock::new()))
+        .collect())
 }

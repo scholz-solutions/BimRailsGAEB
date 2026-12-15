@@ -1,83 +1,179 @@
-use super::{CostApproach, amount, failure, gaeb, pricing::as_decimal};
-use pyo3::{exceptions::PyValueError, prelude::*};
+use super::{CostApproach, failure, gaeb};
+use crate::value::{self, Amount, Value};
+use pyo3::{
+    prelude::*,
+    types::{PyDict, PyTuple},
+};
 
-#[derive(Clone)]
-#[pyclass(frozen, module = "bimrails_gaeb._core")]
+/// One position line of a bill, order, invoice or quantity determination.
+///
+/// Amounts keep the document's spelling. ``source`` is the one-based
+/// ``(line, column)`` of the position in the document. An immutable value:
+/// compares equal by content (decimals by spelling), hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
+#[derive(PartialEq, Eq, Hash)]
 pub(super) struct Line {
+    /// Position ID, if any.
     #[pyo3(get)]
     id: Option<String>,
+    /// Category numbers of the position, outermost first.
     #[pyo3(get)]
     categories: Vec<String>,
+    /// Item number within its category.
     #[pyo3(get)]
     item: Option<String>,
+    /// Item index, if any.
     #[pyo3(get)]
     index: Option<String>,
+    /// One-based ``(line, column)`` of the position in the document.
     #[pyo3(get)]
     source: Option<(usize, usize)>,
-    quantity: Option<gaeb::Decimal>,
-    unit_price: Option<gaeb::Decimal>,
-    total: Option<gaeb::Decimal>,
+    quantity: Option<Amount>,
+    unit_price: Option<Amount>,
+    total: Option<Amount>,
 }
 
 #[pymethods]
 impl Line {
-    #[getter]
-    fn quantity(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        as_decimal(py, self.quantity.as_ref())
+    #[new]
+    #[pyo3(
+        signature = (*, id=None, categories=Vec::new(), item=None, index=None, source=None, quantity=None, unit_price=None, total=None),
+        text_signature = "(*, id=None, categories=(), item=None, index=None, source=None, quantity=None, unit_price=None, total=None)"
+    )]
+    #[expect(clippy::too_many_arguments, reason = "one keyword per field")]
+    fn new(
+        id: Option<String>,
+        categories: Vec<String>,
+        item: Option<String>,
+        index: Option<String>,
+        source: Option<(usize, usize)>,
+        quantity: Option<&Bound<'_, PyAny>>,
+        unit_price: Option<&Bound<'_, PyAny>>,
+        total: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let amount = |v: Option<&Bound<'_, PyAny>>, name| v.map(|v| Amount::extract(v, name));
+        Ok(Self {
+            id,
+            categories,
+            item,
+            index,
+            source,
+            quantity: amount(quantity, "quantity").transpose()?,
+            unit_price: amount(unit_price, "unit_price").transpose()?,
+            total: amount(total, "total").transpose()?,
+        })
     }
+
+    /// Quantity, as written.
     #[getter]
-    fn unit_price(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        as_decimal(py, self.unit_price.as_ref())
+    fn quantity<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.quantity.as_ref())
     }
+    /// Unit price, as written.
     #[getter]
-    fn total(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        as_decimal(py, self.total.as_ref())
+    fn unit_price<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.unit_price.as_ref())
+    }
+    /// Total, as written.
+    #[getter]
+    fn total<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.total.as_ref())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
     }
 }
 
+impl Value for Line {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("id", &self.id)?;
+        fields.set_item("categories", &self.categories)?;
+        fields.set_item("item", &self.item)?;
+        fields.set_item("index", &self.index)?;
+        fields.set_item("source", self.source)?;
+        fields.set_item("quantity", self.quantity(py)?)?;
+        fields.set_item("unit_price", self.unit_price(py)?)?;
+        fields.set_item("total", self.total(py)?)?;
+        Ok(fields)
+    }
+}
+
+/// The model of an Award document: a bill of quantities and its phase.
+///
+/// ``lines`` is a tuple built once with the model. Methods that derive a
+/// follow-up document return a Derivation and raise GaebError if the input
+/// or the document does not allow it.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct Award {
     source: gaeb::Document,
+    /// Name of the bill of quantities.
     #[pyo3(get)]
     name: Option<String>,
+    /// Project name.
     #[pyo3(get)]
     project: Option<String>,
+    /// Project ID.
     #[pyo3(get)]
     project_id: Option<String>,
+    /// Currency code, such as ``'EUR'``.
     #[pyo3(get)]
     currency: Option<String>,
+    /// Position lines in document order.
     #[pyo3(get)]
-    lines: Vec<Line>,
+    lines: Py<PyTuple>,
 }
 
+/// The model of an Order document.
+///
+/// ``lines`` is a tuple built once with the model.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct Order {
     source: gaeb::Document,
+    /// Position lines in document order.
     #[pyo3(get)]
-    lines: Vec<Line>,
+    lines: Py<PyTuple>,
 }
 
+/// The model of an Invoice document.
+///
+/// ``lines`` is a tuple built once with the model.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct Invoice {
     source: gaeb::Document,
+    /// Position lines in document order.
     #[pyo3(get)]
-    lines: Vec<Line>,
+    lines: Py<PyTuple>,
 }
 
+/// The model of a QtyDeterm (quantity determination) document.
+///
+/// ``lines`` is a tuple built once with the model.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct QtyDeterm {
     source: gaeb::Document,
+    /// Position lines in document order.
     #[pyo3(get)]
-    lines: Vec<Line>,
+    lines: Py<PyTuple>,
 }
 
+/// The model of an ElementalCosting document.
+///
+/// ``approaches`` is a tuple built once with the model.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct ElementalCosting {
     source: gaeb::Document,
+    /// Currency code, such as ``'EUR'``.
     #[pyo3(get)]
     currency: Option<String>,
+    /// Cost approaches in document order.
     #[pyo3(get)]
-    approaches: Vec<Py<CostApproach>>,
+    approaches: Py<PyTuple>,
 }
 
 pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> {
@@ -86,11 +182,12 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
         categories: v.number.map_or_default(|n| n.categories.clone()),
         item: v.number.map(|n| n.item.clone()),
         index: v.number.and_then(|n| n.index.clone()),
-        quantity: v.quantity.cloned(),
-        unit_price: v.unit_price.cloned(),
-        total: v.total.cloned(),
+        quantity: v.quantity.map(Amount::lexical),
+        unit_price: v.unit_price.map(Amount::lexical),
+        total: v.total.map(Amount::lexical),
         source: doc.locate(v.source),
     };
+    let tuple = |lines: Vec<Line>| PyTuple::new(py, lines).map(Bound::unbind);
     Ok(match doc.model().map_err(failure)? {
         gaeb::Model::Award(v) => Py::new(
             py,
@@ -100,7 +197,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
                 project: v.model().project().map(str::to_owned),
                 project_id: v.model().project_id().map(str::to_owned),
                 currency: v.model().currency().map(str::to_owned),
-                lines: py.detach(|| v.model().lines().map(line).collect()),
+                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
             },
         )?
         .into_any(),
@@ -108,7 +205,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Order {
                 source: doc.clone(),
-                lines: py.detach(|| v.model().lines().map(line).collect()),
+                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
             },
         )?
         .into_any(),
@@ -116,7 +213,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Invoice {
                 source: doc.clone(),
-                lines: py.detach(|| v.model().lines().map(line).collect()),
+                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
             },
         )?
         .into_any(),
@@ -124,7 +221,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             QtyDeterm {
                 source: doc.clone(),
-                lines: py.detach(|| v.model().lines().map(line).collect()),
+                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
             },
         )?
         .into_any(),
@@ -135,37 +232,34 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
                 ElementalCosting {
                     source: doc.clone(),
                     currency: v.model().currency().map(str::to_owned),
-                    approaches: costs(py, entries)?
-                        .into_iter()
-                        .map(|value| Py::new(py, value))
-                        .collect::<PyResult<_>>()?,
+                    approaches: PyTuple::new(py, costs(entries))?.unbind(),
                 },
             )?
             .into_any()
         }
-        _ => return Err(PyValueError::new_err("unknown GAEB family")),
+        _ => {
+            return Err(failure(
+                gaeb::Diagnostic::unlocated(
+                    "gaeb.unsupported",
+                    "the bindings do not know this document family",
+                )
+                .into(),
+            ));
+        }
     })
 }
 
-pub(super) fn costs(
-    py: Python<'_>,
-    entries: Vec<gaeb::CostApproach>,
-) -> PyResult<Vec<CostApproach>> {
-    let decimal = py.import("decimal")?.getattr("Decimal")?;
-    let original =
-        |value: Option<gaeb::Decimal>| amount(&decimal, value.map(|v| v.lexical().to_owned()));
+pub(super) fn costs(entries: Vec<gaeb::CostApproach>) -> Vec<CostApproach> {
     entries
         .into_iter()
-        .map(|entry| {
-            Ok(CostApproach {
-                item_id: entry.item_id,
-                key: entry.key,
-                unit: entry.unit,
-                quantity: original(entry.quantity)?,
-                performance: original(entry.performance)?,
-                value: original(entry.value)?,
-                unit_cost: amount(&decimal, entry.unit_cost.map(|v| v.to_plain_string()))?,
-            })
+        .map(|entry| CostApproach {
+            item_id: entry.item_id,
+            key: entry.key,
+            unit: entry.unit,
+            quantity: entry.quantity.as_ref().map(Amount::lexical),
+            performance: entry.performance.as_ref().map(Amount::lexical),
+            value: entry.value.as_ref().map(Amount::lexical),
+            unit_cost: entry.unit_cost.as_ref().map(Amount::plain),
         })
         .collect()
 }

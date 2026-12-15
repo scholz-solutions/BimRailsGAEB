@@ -1,4 +1,8 @@
 //! `CPython` bindings. Domain operations run without the GIL.
+#![expect(
+    clippy::doc_markdown,
+    reason = "PyO3 turns doc comments into Python docstrings, written as reST"
+)]
 mod award;
 mod bids;
 mod conversion;
@@ -10,19 +14,25 @@ mod models;
 mod order;
 mod pricing;
 mod takeoffs;
+mod value;
 use bimrails_gaeb as gaeb;
 use pyo3::{
     exceptions::PyValueError,
     prelude::*,
-    types::{PyBytes, PyDict, PyList},
+    sync::PyOnceLock,
+    types::{PyBytes, PyDict, PyMapping, PyTuple},
 };
 use std::path::PathBuf;
+use value::{Amount, Value};
 
 pyo3::create_exception!(
     bimrails_gaeb._core,
     GaebError,
     PyValueError,
-    "A GAEB diagnostic; line and column are None without a source location."
+    "A GAEB diagnostic that stopped an operation.\n\n\
+     Attributes mirror Diagnostic: code, message, rule_source, line and column;\n\
+     line and column are None without a source location. GaebError subclasses\n\
+     ValueError, so `except ValueError` also catches it."
 );
 
 fn failure(error: gaeb::Error) -> PyErr {
@@ -39,104 +49,513 @@ fn failure(error: gaeb::Error) -> PyErr {
     result.err().unwrap_or(error)
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+/// A supported GAEB DA XML identity: version, exchange phase, namespace and
+/// document family.
+///
+/// ``Profile(version='3.3', phase='83')`` looks up the registered profile and
+/// raises GaebError (code ``gaeb.unsupported``) for an unknown combination.
+/// Profiles are immutable values: they compare equal by content, hash, and
+/// pickle.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core", get_all)]
+#[derive(PartialEq, Eq, Hash)]
 struct Profile {
+    /// DA XML version, such as ``'3.3'``.
     version: &'static str,
+    /// Exchange phase without the X prefix, such as ``'86ZR'``.
     phase: &'static str,
+    /// Exact namespace URI of the entry schema.
     namespace: &'static str,
+    /// Direct child of the GAEB root: Award, Invoice, Order, QtyDeterm or
+    /// ElementalCosting.
     family: &'static str,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+impl From<&gaeb::Profile> for Profile {
+    fn from(p: &gaeb::Profile) -> Self {
+        Self {
+            version: p.version.as_str(),
+            phase: p.phase.as_str(),
+            namespace: p.namespace,
+            family: p.family.as_str(),
+        }
+    }
+}
+
+#[pymethods]
+impl Profile {
+    #[new]
+    #[pyo3(signature = (*, version, phase))]
+    fn new(version: &str, phase: &str) -> PyResult<Self> {
+        let version = version.parse().map_err(failure)?;
+        let phase = phase.parse().map_err(failure)?;
+        gaeb::Profile::find(version, phase)
+            .map(|p| Self::from(&p))
+            .ok_or_else(|| {
+                failure(
+                    gaeb::Diagnostic::unlocated(
+                        "gaeb.unsupported",
+                        format!("no profile for DA XML {version} phase {phase}"),
+                    )
+                    .into(),
+                )
+            })
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for Profile {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("version", self.version)?;
+        fields.set_item("phase", self.phase)?;
+        Ok(fields)
+    }
+}
+
+/// A finding or failure, located in the source where a location exists.
+///
+/// ``line`` and ``column`` are one-based, and None without a source location;
+/// a column is never set without a line. Diagnostics are immutable values:
+/// they compare equal by content, hash, and pickle.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core", get_all)]
+#[derive(PartialEq, Eq, Hash)]
 struct Diagnostic {
-    code: &'static str,
+    /// Stable check identifier or XSD constraint.
+    code: String,
+    /// Human-readable description.
     message: String,
-    rule_source: Option<&'static str>,
+    /// GAEB or BVBS reference for a registered business rule.
+    rule_source: Option<String>,
+    /// One-based source line, if the diagnostic has a location.
     line: Option<usize>,
+    /// One-based source column, if known.
     column: Option<usize>,
 }
 
 impl From<&gaeb::Diagnostic> for Diagnostic {
     fn from(d: &gaeb::Diagnostic) -> Self {
         Self {
-            code: d.code,
+            code: d.code.to_owned(),
             message: d.message.clone(),
-            rule_source: d.rule_source,
+            rule_source: d.rule_source.map(str::to_owned),
             line: d.line,
             column: d.column,
         }
     }
 }
 
+#[pymethods]
+impl Diagnostic {
+    #[new]
+    #[pyo3(signature = (*, code, message, rule_source=None, line=None, column=None))]
+    fn new(
+        code: String,
+        message: String,
+        rule_source: Option<String>,
+        line: Option<usize>,
+        column: Option<usize>,
+    ) -> Self {
+        Self {
+            code,
+            message,
+            rule_source,
+            line,
+            column,
+        }
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for Diagnostic {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("code", &self.code)?;
+        fields.set_item("message", &self.message)?;
+        fields.set_item("rule_source", &self.rule_source)?;
+        fields.set_item("line", self.line)?;
+        fields.set_item("column", self.column)?;
+        Ok(fields)
+    }
+}
+
+/// Convert core diagnostics to a list for a method result.
+fn diagnostics(issues: &[gaeb::Diagnostic]) -> Vec<Diagnostic> {
+    issues.iter().map(Into::into).collect()
+}
+
 /// A decimal occurrence paired with its unmodified character data.
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+///
+/// ``value`` converts ``lexical`` to ``decimal.Decimal`` on each access.
+/// Fields are immutable values: they compare equal by content, hash, and
+/// pickle. The constructor raises ValueError if ``lexical`` is not an
+/// ``xs:decimal``.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core", get_all)]
+#[derive(PartialEq, Eq, Hash)]
 struct Field {
-    name: &'static str,
+    /// Local name of the GAEB element.
+    name: String,
+    /// Byte offset of the element in the document.
     offset: usize,
+    /// The character data as written, including whitespace.
     lexical: String,
 }
 
 #[pymethods]
 impl Field {
+    #[new]
+    #[pyo3(signature = (*, name, offset, lexical))]
+    fn new(name: String, offset: usize, lexical: String) -> PyResult<Self> {
+        if gaeb::Decimal::parse(&lexical).is_none() {
+            return Err(PyValueError::new_err(format!(
+                "lexical must be an xs:decimal of at most {} characters, not {lexical:?}",
+                gaeb::Decimal::MAX_LENGTH
+            )));
+        }
+        Ok(Self {
+            name,
+            offset,
+            lexical,
+        })
+    }
+
+    /// The value as ``decimal.Decimal``.
     // Decimal construction requires the GIL. Do it only for the requested field.
     #[getter]
-    fn value(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        py.import("decimal")?
-            .call_method1("Decimal", (self.lexical.as_str(),))
-            .map(Bound::unbind)
+    fn value<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        value::decimal(py)?.call1((self.lexical.as_str(),))
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
     }
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
-struct BillTotal {
-    id: String,
-    net: Option<Py<PyAny>>,
-    gross: Option<Py<PyAny>>,
+impl Value for Field {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("name", &self.name)?;
+        fields.set_item("offset", self.offset)?;
+        fields.set_item("lexical", &self.lexical)?;
+        Ok(fields)
+    }
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+/// Net and gross amount of one bill. Amounts are ``decimal.Decimal`` or None.
+///
+/// An immutable value: compares equal by content (decimals by spelling),
+/// hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
+#[derive(PartialEq, Eq, Hash)]
+struct BillTotal {
+    id: String,
+    net: Option<Amount>,
+    gross: Option<Amount>,
+}
+
+#[pymethods]
+impl BillTotal {
+    #[new]
+    #[pyo3(signature = (*, id, net=None, gross=None))]
+    fn new(
+        id: String,
+        net: Option<&Bound<'_, PyAny>>,
+        gross: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        Ok(Self {
+            id,
+            net: net.map(|v| Amount::extract(v, "net")).transpose()?,
+            gross: gross.map(|v| Amount::extract(v, "gross")).transpose()?,
+        })
+    }
+
+    /// Bill ID.
+    #[getter]
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Net amount.
+    #[getter]
+    fn net<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.net.as_ref())
+    }
+
+    /// Gross amount.
+    #[getter]
+    fn gross<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.gross.as_ref())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for BillTotal {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("id", &self.id)?;
+        fields.set_item("net", self.net(py)?)?;
+        fields.set_item("gross", self.gross(py)?)?;
+        Ok(fields)
+    }
+}
+
+/// One cost approach of an item (GAEB tgCostApproach).
+///
+/// Quantities and values keep the document's spelling; ``unit_cost`` is
+/// computed. An immutable value: compares equal by content (decimals by
+/// spelling), hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
+#[derive(PartialEq, Eq, Hash)]
 struct CostApproach {
     item_id: String,
     key: String,
     unit: String,
-    quantity: Option<Py<PyAny>>,
-    performance: Option<Py<PyAny>>,
-    value: Option<Py<PyAny>>,
-    unit_cost: Option<Py<PyAny>>,
+    quantity: Option<Amount>,
+    performance: Option<Amount>,
+    value: Option<Amount>,
+    unit_cost: Option<Amount>,
 }
 
-#[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
+#[pymethods]
+impl CostApproach {
+    #[new]
+    #[pyo3(signature = (*, item_id, key, unit, quantity=None, performance=None, value=None, unit_cost=None))]
+    #[expect(clippy::too_many_arguments, reason = "one keyword per field")]
+    fn new(
+        item_id: String,
+        key: String,
+        unit: String,
+        quantity: Option<&Bound<'_, PyAny>>,
+        performance: Option<&Bound<'_, PyAny>>,
+        value: Option<&Bound<'_, PyAny>>,
+        unit_cost: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let amount = |v: Option<&Bound<'_, PyAny>>, name| v.map(|v| Amount::extract(v, name));
+        Ok(Self {
+            item_id,
+            key,
+            unit,
+            quantity: amount(quantity, "quantity").transpose()?,
+            performance: amount(performance, "performance").transpose()?,
+            value: amount(value, "value").transpose()?,
+            unit_cost: amount(unit_cost, "unit_cost").transpose()?,
+        })
+    }
+
+    /// Item ID.
+    #[getter]
+    fn item_id(&self) -> &str {
+        &self.item_id
+    }
+    /// Cost element key.
+    #[getter]
+    fn key(&self) -> &str {
+        &self.key
+    }
+    /// Unit of the quantity.
+    #[getter]
+    fn unit(&self) -> &str {
+        &self.unit
+    }
+    /// Quantity, as written.
+    #[getter]
+    fn quantity<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.quantity.as_ref())
+    }
+    /// Performance factor, as written.
+    #[getter]
+    fn performance<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.performance.as_ref())
+    }
+    /// Value, as written.
+    #[getter]
+    fn value<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.value.as_ref())
+    }
+    /// Computed cost per unit.
+    #[getter]
+    fn unit_cost<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.unit_cost.as_ref())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
+}
+
+impl Value for CostApproach {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("item_id", &self.item_id)?;
+        fields.set_item("key", &self.key)?;
+        fields.set_item("unit", &self.unit)?;
+        fields.set_item("quantity", self.quantity(py)?)?;
+        fields.set_item("performance", self.performance(py)?)?;
+        fields.set_item("value", self.value(py)?)?;
+        fields.set_item("unit_cost", self.unit_cost(py)?)?;
+        Ok(fields)
+    }
+}
+
+/// Item totals of two documents side by side, matched by position number.
+///
+/// An immutable value: compares equal by content (decimals by spelling),
+/// hashes, and pickles.
+#[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
+#[derive(PartialEq, Eq, Hash)]
 struct Reconciliation {
     categories: Vec<String>,
     item: String,
     index: Option<String>,
-    left: Option<Py<PyAny>>,
-    right: Option<Py<PyAny>>,
-    difference: Option<Py<PyAny>>,
+    left: Option<Amount>,
+    right: Option<Amount>,
+    difference: Option<Amount>,
 }
 
-fn amount(decimal: &Bound<'_, PyAny>, value: Option<String>) -> PyResult<Option<Py<PyAny>>> {
-    value
-        .map(|text| decimal.call1((text,)).map(Bound::unbind))
-        .transpose()
+#[pymethods]
+impl Reconciliation {
+    #[new]
+    #[pyo3(signature = (*, categories, item, index=None, left=None, right=None, difference=None))]
+    fn new(
+        categories: Vec<String>,
+        item: String,
+        index: Option<String>,
+        left: Option<&Bound<'_, PyAny>>,
+        right: Option<&Bound<'_, PyAny>>,
+        difference: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let amount = |v: Option<&Bound<'_, PyAny>>, name| v.map(|v| Amount::extract(v, name));
+        Ok(Self {
+            categories,
+            item,
+            index,
+            left: amount(left, "left").transpose()?,
+            right: amount(right, "right").transpose()?,
+            difference: amount(difference, "difference").transpose()?,
+        })
+    }
+
+    /// Category numbers of the position, outermost first.
+    #[getter]
+    fn categories(&self) -> Vec<String> {
+        self.categories.clone()
+    }
+    /// Item number within its category.
+    #[getter]
+    fn item(&self) -> &str {
+        &self.item
+    }
+    /// Item index, if any.
+    #[getter]
+    fn index(&self) -> Option<&str> {
+        self.index.as_deref()
+    }
+    /// Total in this document.
+    #[getter]
+    fn left<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.left.as_ref())
+    }
+    /// Total in the other document.
+    #[getter]
+    fn right<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.right.as_ref())
+    }
+    /// ``right - left`` where both exist.
+    #[getter]
+    fn difference<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        value::optional(py, self.difference.as_ref())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        value::repr(slf)
+    }
+
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        value::reduce(slf)
+    }
 }
 
+impl Value for Reconciliation {
+    fn fields<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let fields = PyDict::new(py);
+        fields.set_item("categories", &self.categories)?;
+        fields.set_item("item", &self.item)?;
+        fields.set_item("index", &self.index)?;
+        fields.set_item("left", self.left(py)?)?;
+        fields.set_item("right", self.right(py)?)?;
+        fields.set_item("difference", self.difference(py)?)?;
+        Ok(fields)
+    }
+}
+
+/// Results derived from a document, built once on first access.
+struct Derived {
+    model: PyOnceLock<Py<PyAny>>,
+    diagnostics: PyOnceLock<Py<PyTuple>>,
+    decimals: PyOnceLock<Py<PyTuple>>,
+}
+
+impl Default for Derived {
+    fn default() -> Self {
+        Self {
+            model: PyOnceLock::new(),
+            diagnostics: PyOnceLock::new(),
+            decimals: PyOnceLock::new(),
+        }
+    }
+}
+
+/// An immutable GAEB DA XML document.
+///
+/// ``Document(data)`` accepts ``bytes`` or any other bytes-like object
+/// (``bytearray``, ``memoryview``) and never raises for malformed content:
+/// parsing and identity problems appear in ``diagnostics``. Operations that
+/// need a valid document raise GaebError.
+///
+/// ``model()``, ``diagnostics`` and ``decimals`` are computed on first use and
+/// then return the same objects. Documents pickle as their bytes. They have
+/// no value equality; compare ``to_bytes()`` or use ``differences()``.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-// CPython bytes are immutable. Retain the Python owner so to_bytes can
-// return an owned reference without allocating another copy under the GIL.
-struct Document(gaeb::Document, Py<PyBytes>);
+struct Document(gaeb::Document, Derived);
 
 fn wrap_amounts(
     py: Python<'_>,
     result: Result<Vec<gaeb::ItemAmount>, gaeb::Error>,
 ) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
     let amounts = result.map_err(failure)?;
-    let decimal = py.import("decimal")?.getattr("Decimal")?;
     amounts
         .into_iter()
         .map(|item| {
-            let total = amount(&decimal, item.total.map(|v| v.to_plain_string()))?;
-            Ok((item.id, total))
+            let total = value::optional(py, item.total.as_ref().map(Amount::plain).as_ref())?;
+            Ok((item.id, total.map(Bound::unbind)))
         })
         .collect()
 }
@@ -146,41 +565,39 @@ fn wrap_amounts(
     reason = "shared X84/X85 Python bid fields"
 )]
 fn bid_data(
-    py: Python<'_>,
     bidder: Option<&bids::Bidder>,
-    prices: Option<&Bound<'_, PyDict>>,
-    quantities: Option<&Bound<'_, PyDict>>,
-    markups: Option<&Bound<'_, PyDict>>,
-    complements: Option<&Bound<'_, PyDict>>,
-    components: Option<&Bound<'_, PyDict>>,
+    prices: Option<&Bound<'_, PyMapping>>,
+    quantities: Option<&Bound<'_, PyMapping>>,
+    markups: Option<&Bound<'_, PyMapping>>,
+    complements: Option<&Bound<'_, PyMapping>>,
+    components: Option<&Bound<'_, PyMapping>>,
     vat: Option<&Bound<'_, PyAny>>,
-    sustainability: Option<&Bound<'_, PyDict>>,
-    comments: Option<&Bound<'_, PyDict>>,
-    discounts: Option<&Bound<'_, PyDict>>,
-    section_discounts: Option<&Bound<'_, PyDict>>,
-    section_amounts: Option<&Bound<'_, PyDict>>,
+    sustainability: Option<&Bound<'_, PyMapping>>,
+    comments: Option<&Bound<'_, PyMapping>>,
+    discounts: Option<&Bound<'_, PyMapping>>,
+    section_discounts: Option<&Bound<'_, PyMapping>>,
+    section_amounts: Option<&Bound<'_, PyMapping>>,
     not_offered: Option<Vec<String>>,
-    subitems: Option<&Bound<'_, PyDict>>,
-    sub_complements: Option<&Bound<'_, PyDict>>,
+    subitems: Option<&Bound<'_, PyMapping>>,
+    sub_complements: Option<&Bound<'_, PyMapping>>,
 ) -> PyResult<gaeb::BidData> {
-    let decimal = py.import("decimal")?.getattr("Decimal")?;
     let mut input = gaeb::BidData::default();
     input.not_offered = not_offered.into_iter().flatten().collect();
     input.bidder = bidder.map(Into::into);
-    input.prices = pricing::amounts(&decimal, prices)?;
-    input.quantities = pricing::amounts(&decimal, quantities)?;
-    input.markups = pricing::amounts(&decimal, markups)?;
-    input.complements = pricing::per_item(complements, |value| value.extract())?;
-    input.components = pricing::components(&decimal, components)?;
+    input.prices = pricing::amounts(prices, "prices")?;
+    input.quantities = pricing::amounts(quantities, "quantities")?;
+    input.markups = pricing::amounts(markups, "markups")?;
+    input.complements = value::per_item(complements, "complements", value::element)?;
+    input.components = pricing::components(components)?;
     input.subitems = pricing::subitems(subitems)?;
     input.sub_complements = pricing::sub_complements(sub_complements)?;
     input.sustainability = pricing::indicators(sustainability)?;
     input.comments = pricing::comments(comments)?;
-    input.discounts = pricing::amounts(&decimal, discounts)?;
-    input.section_discounts = pricing::amounts(&decimal, section_discounts)?;
-    input.section_amounts = pricing::amounts(&decimal, section_amounts)?;
+    input.discounts = pricing::amounts(discounts, "discounts")?;
+    input.section_discounts = pricing::amounts(section_discounts, "section_discounts")?;
+    input.section_amounts = pricing::amounts(section_amounts, "section_amounts")?;
     input.vat = vat
-        .map(|rate| pricing::from_decimal(&decimal, rate))
+        .map(|rate| value::from_decimal(rate, "vat"))
         .transpose()?;
     Ok(input)
 }
@@ -188,17 +605,29 @@ fn bid_data(
 #[pymethods]
 impl Document {
     #[new]
-    fn new(py: Python<'_>, data: &Bound<'_, PyBytes>) -> Self {
-        let bytes = data.as_bytes();
-        let core = py.detach(|| gaeb::Document::read(bytes));
-        Self(core, data.clone().unbind())
+    fn new(data: &Bound<'_, PyAny>) -> PyResult<Self> {
+        value::with_bytes(data, "data", gaeb::Document::read)
+            .map(|core| Self(core, Derived::default()))
     }
 
-    /// Return the immutable serialized document.
-    fn to_bytes(&self, py: Python<'_>) -> Py<PyBytes> {
-        self.1.clone_ref(py)
+    /// Return the serialized document, byte for byte as read or written.
+    fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new(py, self.0.as_bytes())
     }
 
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
+        let py = slf.py();
+        (slf.get_type(), (slf.get().to_bytes(py),)).into_pyobject(py)
+    }
+
+    /// Derive the follow-up document of exchange ``phase`` (such as ``'84'``).
+    ///
+    /// ``date`` is the issue date (``YYYY-MM-DD``) and ``program`` the name
+    /// written as the creating program. Content the target phase cannot carry
+    /// is listed in ``Derivation.losses``.
+    ///
+    /// Raises GaebError if the phase, date or document is unsupported or
+    /// invalid.
     #[pyo3(signature=(phase, date, program, *, boq_id=None))]
     fn derive(
         &self,
@@ -219,10 +648,17 @@ impl Document {
         conversion::derive(py, result)
     }
 
+    /// Convert to DA XML ``version`` (such as ``'3.2'``) with its current release.
+    ///
+    /// Raises GaebError for an unsupported version or an invalid document.
     fn convert(&self, py: Python<'_>, version: &str) -> PyResult<conversion::Conversion> {
         conversion::wrap(py, py.detach(|| self.0.convert(version.parse()?)))
     }
 
+    /// Convert to DA XML ``version`` and a specific schema ``release`` date.
+    ///
+    /// Raises GaebError for an unsupported version or release, or an invalid
+    /// document.
     fn convert_release(
         &self,
         py: Python<'_>,
@@ -235,31 +671,66 @@ impl Document {
         )
     }
 
+    /// DA XML version, such as ``'3.3'``.
+    ///
+    /// Raises GaebError if the document has no unambiguous identity.
     #[getter]
     fn version(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.version.as_str())
     }
+    /// Exchange phase without the X prefix, such as ``'83'``.
+    ///
+    /// Raises GaebError if the document has no unambiguous identity.
     #[getter]
     fn phase(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.phase.as_str())
     }
+    /// Namespace URI of the document's entry schema.
+    ///
+    /// Raises GaebError if the document has no unambiguous identity.
     #[getter]
     fn namespace(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.namespace)
     }
+
+    /// The typed business model of the document's family.
+    ///
+    /// Built on the first call; later calls return the same object.
+    ///
+    /// Raises GaebError if the document cannot be read as its family.
     fn model(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        models::wrap(py, &self.0)
+        self.1
+            .model
+            .get_or_try_init(py, || models::wrap(py, &self.0))
+            .map(|model| model.clone_ref(py))
     }
 
+    /// Document family: Award, Invoice, Order, QtyDeterm or ElementalCosting.
+    ///
+    /// Raises GaebError if the document has no unambiguous identity.
     #[getter]
     fn family(&self) -> PyResult<&'static str> {
         Ok(self.profile()?.family.as_str())
     }
+
+    /// Parsing and identity errors, as a tuple built on first access.
+    ///
+    /// Empty for a well-formed document with an unambiguous identity. Use
+    /// ``Schema.validate`` for XSD errors.
     #[getter]
-    fn diagnostics(&self) -> Vec<Diagnostic> {
-        self.0.diagnostics().iter().map(Into::into).collect()
+    fn diagnostics<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.1
+            .diagnostics
+            .get_or_try_init(py, || {
+                PyTuple::new(py, diagnostics(self.0.diagnostics())).map(Bound::unbind)
+            })
+            .map(|tuple| tuple.bind(py).clone())
     }
 
+    /// Re-issue the document with a new ``date`` and ``program``, validated
+    /// against ``schema``.
+    ///
+    /// Raises GaebError if the date is invalid or the result fails validation.
     fn reissue(
         &self,
         py: Python<'_>,
@@ -270,6 +741,9 @@ impl Document {
         schema.edit(py, |s| self.0.reissue(s, date, program))
     }
 
+    /// List the content differences to ``other``, by element path.
+    ///
+    /// Raises GaebError if either document cannot be read.
     fn differences(
         &self,
         py: Python<'_>,
@@ -284,47 +758,58 @@ impl Document {
     }
 
     /// Apply registered rules for the document's version and phase.
+    ///
+    /// Returns the findings; raises GaebError if the document cannot be read.
     fn check_rules(&self, py: Python<'_>) -> PyResult<Vec<Diagnostic>> {
-        py.detach(|| {
-            self.0
-                .check_rules()
-                .map(|issues| issues.iter().map(Into::into).collect())
-        })
-        .map_err(failure)
+        py.detach(|| self.0.check_rules().map(|issues| diagnostics(&issues)))
+            .map_err(failure)
     }
 
+    /// Every decimal of the document in source order, as a tuple built on
+    /// first access.
     #[getter]
-    fn decimals(&self, py: Python<'_>) -> Vec<Field> {
-        py.detach(|| {
-            self.0
-                .decimals()
-                .iter()
-                .map(|field| Field {
-                    name: field.name,
-                    offset: field.offset,
-                    lexical: field.number.lexical().to_owned(),
-                })
-                .collect()
-        })
+    fn decimals<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.1
+            .decimals
+            .get_or_try_init(py, || {
+                let fields: Vec<Field> = py.detach(|| {
+                    self.0
+                        .decimals()
+                        .iter()
+                        .map(|field| Field {
+                            name: field.name.to_owned(),
+                            offset: field.offset,
+                            lexical: field.number.lexical().to_owned(),
+                        })
+                        .collect()
+                });
+                PyTuple::new(py, fields).map(Bound::unbind)
+            })
+            .map(|tuple| tuple.bind(py).clone())
     }
 }
 impl Document {
-    fn from_core(py: Python<'_>, core: gaeb::Document) -> Self {
-        let data = PyBytes::new(py, core.as_bytes()).unbind();
-        Self(core, data)
+    fn from_core(core: gaeb::Document) -> Self {
+        Self(core, Derived::default())
     }
 
     fn profile(&self) -> PyResult<gaeb::Profile> {
-        self.0.profile().ok_or_else(|| {
-            self.0.diagnostics().first().cloned().map_or_else(
-                || PyValueError::new_err("missing document profile"),
-                |d| failure(d.into()),
-            )
-        })
+        self.0.identity().map_err(failure)
     }
 }
 
-/// A reusable validator compiled from a trusted local schema.
+/// A reusable validator compiled from a trusted local XSD 1.0 schema.
+///
+/// ``Schema(path)`` raises OSError if the file cannot be read or compiled:
+/// FileNotFoundError for a missing file, PermissionError for an unreadable
+/// one, and OSError for a schema libxml2 rejects.
+///
+/// Validation runs on a thread of the process that compiled the schema. A
+/// child process created by ``os.fork()`` (the default start method of
+/// ``multiprocessing`` on Linux before Python 3.14) inherits the schema but
+/// not that thread: using it there raises GaebError with code
+/// ``xsd.forked`` instead of waiting forever. Compile a new Schema in the
+/// child, or use the ``spawn`` or ``forkserver`` start method.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 struct Schema(gaeb::Schema);
 
@@ -334,6 +819,7 @@ impl Schema {
         py: Python<'_>,
         operation: impl FnOnce(&gaeb::Schema) -> Result<T, gaeb::Error> + Send,
     ) -> PyResult<T> {
+        self.0.available().map_err(failure)?;
         py.detach(|| operation(&self.0)).map_err(failure)
     }
 
@@ -342,8 +828,7 @@ impl Schema {
         py: Python<'_>,
         operation: impl FnOnce(&gaeb::Schema) -> Result<gaeb::Document, gaeb::Error> + Send,
     ) -> PyResult<Document> {
-        self.apply(py, operation)
-            .map(|doc| Document::from_core(py, doc))
+        self.apply(py, operation).map(Document::from_core)
     }
 }
 
@@ -351,23 +836,44 @@ impl Schema {
 impl Schema {
     #[new]
     fn new(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
-        py.detach(|| gaeb::Schema::compile(path))
-            .map(Self)
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+        Ok(Self(py.detach(|| gaeb::Schema::compile(path))?))
     }
+
     /// Return the XSD violations, separately from identity diagnostics.
-    fn validate(&self, py: Python<'_>, document: &Document) -> Vec<Diagnostic> {
-        py.detach(|| {
-            self.0
-                .validate(&document.0)
-                .iter()
-                .map(Into::into)
-                .collect()
-        })
+    ///
+    /// An empty list means the document is valid. Raises GaebError (code
+    /// ``xsd.forked``) in a process forked after the schema was compiled.
+    fn validate(&self, py: Python<'_>, document: &Document) -> PyResult<Vec<Diagnostic>> {
+        self.apply(py, |schema| Ok(diagnostics(&schema.validate(&document.0))))
     }
 }
 
-#[pymodule]
+/// Python bindings for bimrails-gaeb: lossless GAEB DA XML 3.1–3.4 documents.
+///
+/// Read a document with ``Document(data)``, inspect ``document.model()``, and
+/// derive, convert or edit it. Amounts cross the boundary exactly as
+/// ``decimal.Decimal``, never as float. Document operations release the GIL.
+///
+/// Exceptions:
+///
+/// - GaebError (a ValueError subclass) for everything the GAEB core rejects:
+///   unsupported versions or phases, invalid dates, documents that cannot be
+///   read, failed checks. ``code``, ``message``, ``rule_source``, ``line``
+///   and ``column`` describe the cause.
+/// - OSError subclasses for files: ``Schema(path)`` raises
+///   FileNotFoundError, PermissionError or OSError.
+/// - TypeError for an argument of the wrong type and ValueError for an
+///   unusable argument value (a non-finite decimal, a decimal longer than
+///   1024 characters in plain notation, two keys that convert to the same
+///   key). The message names the argument, and for a container the entry.
+/// - ReferenceError from an ``Element`` whose element was deleted.
+///
+/// Mappings, sequences and bytes-like objects are accepted wherever the
+/// stubs say ``Mapping``, ``Sequence`` or ``Buffer``. Value classes (Profile,
+/// Diagnostic, Field, Bidder, Line, Loss, Difference and the amount records)
+/// are immutable, compare and hash by content, and pickle; their ``repr``
+/// evaluates to an equal object given ``from decimal import Decimal``.
+#[pymodule(gil_used = true)]
 mod _core {
     #[pymodule_export]
     use super::bids::{BidRow, BidStatistics, Bidder, Offer, bid_subtotal};
@@ -388,40 +894,28 @@ mod _core {
     };
     use pyo3::prelude::*;
 
+    /// Return every supported profile.
     #[pyfunction]
     fn profiles() -> Vec<Profile> {
-        bimrails_gaeb::profiles()
-            .iter()
-            .map(|p| Profile {
-                version: p.version.as_str(),
-                phase: p.phase.as_str(),
-                namespace: p.namespace,
-                family: p.family.as_str(),
-            })
-            .collect()
+        bimrails_gaeb::profiles().iter().map(Into::into).collect()
     }
 
+    /// Return the version of the underlying Rust crate.
     #[pyfunction]
     fn version() -> &'static str {
         bimrails_gaeb::version()
     }
 }
 
-fn wrap_reconciliation(
-    py: Python<'_>,
-    rows: Vec<gaeb::Reconciliation>,
-) -> PyResult<Vec<Reconciliation>> {
-    let decimal = py.import("decimal")?.getattr("Decimal")?;
+fn wrap_reconciliation(rows: Vec<gaeb::Reconciliation>) -> Vec<Reconciliation> {
     rows.into_iter()
-        .map(|row| {
-            Ok(Reconciliation {
-                categories: row.number.categories,
-                item: row.number.item,
-                index: row.number.index,
-                left: amount(&decimal, row.left.map(|v| v.to_plain_string()))?,
-                right: amount(&decimal, row.right.map(|v| v.to_plain_string()))?,
-                difference: amount(&decimal, row.difference.map(|v| v.to_plain_string()))?,
-            })
+        .map(|row| Reconciliation {
+            categories: row.number.categories,
+            item: row.number.item,
+            index: row.number.index,
+            left: row.left.as_ref().map(Amount::plain),
+            right: row.right.as_ref().map(Amount::plain),
+            difference: row.difference.as_ref().map(Amount::plain),
         })
         .collect()
 }
