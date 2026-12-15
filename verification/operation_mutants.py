@@ -509,6 +509,15 @@ MUTATIONS = [
         "plan.descriptions.get(&desc.range().start)",
         "None",
     ),
+    ("moving", "translator/edits", "anchor.prev_sibling_element().is_none()", "true"),
+    ("moving", "translator/edits", "parent.range().start", "start"),
+    (
+        "moving",
+        "translator/edits",
+        "append::wrap(parent, required, &item)",
+        "item.into_owned()",
+    ),
+    ("moving", "translator/edits", "&raw[closing..]", '"</MastAgrItems>"'),
 ]
 
 
