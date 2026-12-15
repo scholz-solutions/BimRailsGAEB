@@ -39,6 +39,7 @@ fn prepare(template: &str, mode: &str, table: &str, expected: &[u8]) -> Result<(
     let mut data = AlternativeData {
         bid,
         statuses,
+        reference_name: None,
         permitted: mode == "full",
     };
     let result = source.prepare_alternative(&issue, &data)?;
@@ -59,6 +60,18 @@ fn prepare(template: &str, mode: &str, table: &str, expected: &[u8]) -> Result<(
                 .as_bytes()
     );
     if mode == "full" {
+        if source
+            .profile()
+            .is_some_and(|p| matches!(p.version, "3.3" | "3.4"))
+        {
+            data.reference_name = Some(REFERENCE.into());
+            let err = source
+                .prepare_alternative(&issue, &data)
+                .err()
+                .ok_or("accepted difference bid")?;
+            assert_eq!(err.code, "phase.transition");
+            data.reference_name = None;
+        }
         for (key, value, code) in [
             ("invalid", "New", "phase.id"),
             ("position_1_0", "Other", "phase.status"),
@@ -91,6 +104,7 @@ fn construction(
     let data = AlternativeData {
         bid,
         statuses,
+        reference_name: None,
         permitted: true,
     };
     let issue = IssueData {
@@ -107,10 +121,48 @@ fn construction(
     super::bvbs_offer::amounts(&table, reply)
 }
 
+const REFERENCE: &str = "Hauptangebot Bären & Söhne <02>";
+
+fn difference(
+    template: &str,
+    mode: &str,
+    table: &str,
+    expected: &[u8],
+) -> Result<(), Box<dyn Error>> {
+    let raw = fs::read(template)?;
+    let source = Document::read(&raw);
+    let issue = IssueData {
+        date: "2026-11-17",
+        program: "AVA Prüfung & Partner 1.2",
+        ..IssueData::default()
+    };
+    let mut bid = super::preparation::reference(table)?;
+    let last = bid.prices.remove("position_1_10").ok_or("missing price")?;
+    bid.prices.retain(|id, _| id == "position_1_0");
+    bid.prices.insert("replacement".into(), last);
+    let name = if mode == "difference" { REFERENCE } else { "" };
+    let data = AlternativeData {
+        bid,
+        statuses: [
+            ("position_1_10".into(), "N/A".into()),
+            ("replacement".into(), "New".into()),
+        ]
+        .into(),
+        reference_name: Some(name.into()),
+        permitted: false,
+    };
+    let result = source.prepare_alternative(&issue, &data)?;
+    let open = (mode == "reference").then_some("phase.reference");
+    assert!(result.open.iter().map(|d| d.code).eq(open));
+    assert!(result.document.as_bytes() == expected);
+    assert!(source.as_bytes() == raw);
+    Ok(())
+}
+
 fn findings(issues: &[Diagnostic], mode: &str, point: &str) {
     if matches!(
         mode,
-        "full" | "mixed" | "implicit" | "Identical" | "Modified"
+        "full" | "mixed" | "implicit" | "Identical" | "Modified" | "difference"
     ) {
         assert!(issues.is_empty(), "{issues:?}");
         return;
@@ -128,11 +180,27 @@ fn findings(issues: &[Diagnostic], mode: &str, point: &str) {
     );
 }
 
+fn check_pair(base: &str, mode: &str, point: &str, reply: &Document) -> Result<(), Box<dyn Error>> {
+    let original = fs::read(base)?;
+    let request = Document::read(&original);
+    findings(&request.check_alternative(reply)?, mode, point);
+    if mode == "difference" {
+        assert_eq!(request.check_difference_bid(reply, REFERENCE)?, []);
+        findings(
+            &request.check_difference_bid(reply, "anderes Angebot")?,
+            "reference",
+            point,
+        );
+    }
+    assert!(request.as_bytes() == original);
+    Ok(())
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(root.join("alternatives/cases.tsv"))?;
     let table = fs::read_to_string(root.join("preparation/data.tsv"))?;
     let mut schemas = HashMap::new();
-    assert_eq!(cases.lines().count(), 66);
+    assert_eq!(cases.lines().count(), 72);
     for line in cases.lines() {
         let fields: Vec<_> = line.split('\t').collect();
         let &[xsd, path, version, base, template, mode, point] = fields.as_slice() else {
@@ -158,6 +226,9 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             mode != "status",
             "{path}"
         );
+        if matches!(mode, "difference" | "reference") {
+            difference(template, mode, &table, &raw)?;
+        }
         if matches!(mode, "Identical" | "Modified") {
             construction(root, base, mode, &reply)?;
         }
@@ -165,10 +236,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             prepare(template, mode, &table, &raw)?;
         }
         if !matches!(mode, "input" | "draft") {
-            let original = fs::read(base)?;
-            let request = Document::read(&original);
-            findings(&request.check_alternative(&reply)?, mode, point);
-            assert!(request.as_bytes() == original);
+            check_pair(base, mode, point, &reply)?;
             assert!(reply.as_bytes() == raw);
         }
     }

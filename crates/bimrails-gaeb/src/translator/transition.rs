@@ -593,17 +593,15 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let name = node.tag_name().name();
-        if matches!(self.route.strategy, Strategy::Invoice) {
-            if self.skipped.contains(&node) {
-                return Ok(());
-            }
-            if name == "Award" {
-                self.xml.push_str("<Invoice>");
-                self.field("DP", self.route.target);
-                stack.push(Step::End("Invoice"));
-                self.contents(node, shape, stack);
-                return Ok(());
-            }
+        if self.skipped.contains(&node) {
+            return Ok(());
+        }
+        if matches!(self.route.strategy, Strategy::Invoice) && name == "Award" {
+            self.xml.push_str("<Invoice>");
+            self.field("DP", self.route.target);
+            stack.push(Step::End("Invoice"));
+            self.contents(node, shape, stack);
+            return Ok(());
         }
         if name == "OrderItem"
             && self
@@ -618,6 +616,7 @@ impl<'a> Writer<'a> {
         }
         if name == "BoQ" && (self.bid.is_some() || self.time_bid.is_some()) {
             self.contractor(node);
+            self.base_offer();
         }
         let shape = self.open_tag(node, shape);
         stack.push(Step::End(name));

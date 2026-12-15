@@ -2,7 +2,7 @@ use super::{Derivation, Inputs, Node, Writer, bid::Response, contract::items, me
 use crate::{
     AlternativeData, Diagnostic, Document, IssueData,
     award::{
-        alternative::{self, Entry},
+        alternative::{self, Entry, Reference},
         preparation::Line,
     },
     translator::{
@@ -11,9 +11,45 @@ use crate::{
     },
 };
 use quick_xml::escape::escape;
+use std::collections::HashSet;
+
+// GAEB 3.1 §§2.7.4.5, 2.8.2.12 and 3.2 §§4.4.5, 4.6.14 require the
+// name but define no reference field. BIMRails uses an Award/AddText
+// caption so the name remains human-readable and BoQInfo/Name stays intact.
+const LABEL: &str = "Bezugsangebot";
+
+fn permits_difference(version: &str) -> bool {
+    matches!(version, "3.1" | "3.2")
+}
+
+fn reference(root: Node<'_, '_>, version: &str) -> Reference {
+    let value = |node: Node<'_, '_>| {
+        node.descendants()
+            .filter(Node::is_text)
+            .filter_map(|n| n.text())
+            .collect::<String>()
+    };
+    let names = member(root, "Award")
+        .into_iter()
+        .flat_map(|award| award.children())
+        .filter(|n| n.has_tag_name((root.tag_name().namespace().unwrap_or_default(), "AddText")))
+        .filter(|n| member(*n, "OutlineAddText").is_some_and(|t| value(t).trim() == LABEL))
+        .map(|n| {
+            let detail = member(n, "DetailAddText");
+            (
+                detail.unwrap_or(n).range().start,
+                detail.map_or_default(value),
+            )
+        })
+        .collect();
+    Reference {
+        allowed: permits_difference(version),
+        names,
+    }
+}
 
 impl Document {
-    /// Prepare a complete X85 from an X83 with proposed new and modified items.
+    /// Prepare an X85 from an X83 with proposed new and modified items.
     ///
     /// # Errors
     /// Rejects inconsistent bid data, unknown item IDs and invalid statuses.
@@ -32,11 +68,31 @@ impl Document {
         )
     }
 
-    /// Check a complete X85 against the original X83 by OZ.
+    /// Check a full or named difference X85 against the original X83 by OZ.
     ///
     /// # Errors
     /// Requires identifiable X83 and X85 documents of the same version.
     pub fn check_alternative(&self, bid: &Self) -> Result<Vec<Diagnostic>, Diagnostic> {
+        self.alternative_issues(bid, None)
+    }
+
+    /// Check an X85 difference bid and the expected base offer name.
+    ///
+    /// # Errors
+    /// Requires identifiable X83 and X85 documents of the same version.
+    pub fn check_difference_bid(
+        &self,
+        bid: &Self,
+        reference_name: &str,
+    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+        self.alternative_issues(bid, Some(reference_name))
+    }
+
+    fn alternative_issues(
+        &self,
+        bid: &Self,
+        expected: Option<&str>,
+    ) -> Result<Vec<Diagnostic>, Diagnostic> {
         let source = self.bid_model("83")?;
         let target = bid.identified()?;
         if target.phase != "85" || self.identified()?.version != target.version {
@@ -50,10 +106,16 @@ impl Document {
         let root = xml.root_element();
         let reply = project(root, target)?;
         let entries: Vec<_> = items(root).map(entry).collect();
-        Ok(alternative::check(source, &reply, &entries)
-            .into_iter()
-            .map(|e| bid.at(e.offset, e.code, e.message))
-            .collect())
+        Ok(alternative::check(
+            source,
+            &reply,
+            &entries,
+            &reference(root, target.version),
+            expected,
+        )
+        .into_iter()
+        .map(|e| bid.at(e.offset, e.code, e.message))
+        .collect())
     }
 }
 
@@ -78,11 +140,52 @@ fn status<'a>(offer: &'a AlternativeData, node: Node<'_, '_>) -> &'a str {
 }
 
 impl<'a> Writer<'a> {
+    pub(super) fn base_offer(&mut self) {
+        if let Some(name) = self.alternative.and_then(|a| a.reference_name.as_deref()) {
+            self.xml.push_str("<AddText><OutlineAddText>");
+            self.field("span", LABEL);
+            self.xml.push_str("</OutlineAddText><DetailAddText>");
+            if !name.trim().is_empty() {
+                self.field("span", name);
+            }
+            self.xml.push_str("</DetailAddText></AddText>");
+        }
+    }
+
+    fn select_changes(
+        &mut self,
+        root: Node<'a, 'a>,
+        plan: &crate::award::preparation::Plan,
+        data: &AlternativeData,
+    ) {
+        let mut groups = HashSet::new();
+        let group = |n: &Node<'a, 'a>| n.tag_name().name() == "BoQCtgy";
+        for node in items(root) {
+            if plan.lines.contains_key(&node.range().start) || status(data, node) == "N/A" {
+                groups.extend(node.ancestors().filter(group));
+            } else {
+                self.skipped.insert(node);
+            }
+        }
+        self.skipped.extend(
+            root.descendants()
+                .filter(group)
+                .filter(|n| !groups.contains(n)),
+        );
+    }
+
     pub(super) fn alternative(
         &mut self,
         root: Node<'a, 'a>,
         data: &'a AlternativeData,
     ) -> Result<(), Diagnostic> {
+        if data.reference_name.is_some() && !permits_difference(self.target.profile.version) {
+            return Err(crate::translator::error(
+                root,
+                "phase.transition",
+                "GAEB 3.3/3.4 §4.6.15 requires a complete X85",
+            ));
+        }
         let model = project(root, self.source.identified()?)?;
         let allowed = member(root, "PrjInfo")
             .and_then(|n| text(n, "AlterBidPerm"))
@@ -94,6 +197,9 @@ impl<'a> Writer<'a> {
             .map_err(diagnostic)?;
         self.open.extend(plan.open.drain(..).map(diagnostic));
         self.alternative = Some(data);
+        if data.reference_name.is_some() {
+            self.select_changes(root, &plan, data);
+        }
         // In X85 tgBoQInfo, Totals precedes the catalogue and quantity metadata.
         if let Some(info) = member(root, "Award")
             .and_then(|award| member(award, "BoQ"))
@@ -110,6 +216,9 @@ impl<'a> Writer<'a> {
             );
         }
         for node in items(root) {
+            if self.skipped.contains(&node) {
+                continue;
+            }
             let kind = status(data, node);
             self.replace(node, "AlterBidStatus", Some(kind));
             if let Some(line) = plan.lines.get(&node.range().start) {

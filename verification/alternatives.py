@@ -182,6 +182,57 @@ def cases(root, out):
     yield from sortsys(root, out, catalog, args)
 
 
+REFERENCE = "Hauptangebot Bären & Söhne <02>"
+
+
+def difference(template, mode, address, lines):
+    raw = Path(template).read_bytes()
+    doc = gaeb.Document(raw)
+    first, *_, last = lines
+    result = doc.prepare_alternative(
+        DATE,
+        PROGRAM,
+        bidder=gaeb.Bidder(*address),
+        reference_name=REFERENCE if mode == "difference" else "",
+        statuses={last: "N/A", "replacement": "New"},
+        prices={
+            first: Decimal(lines[first][0]),
+            "replacement": Decimal(lines[last][0]),
+        },
+    )
+    expected = ["phase.reference"] if mode == "reference" else []
+    assert [i.code for i in result.open] == expected
+    assert doc.to_bytes() == raw
+    data = result.document.to_bytes()
+    tree = xml(data)
+    note = tree.find("{*}Award/{*}AddText")
+    detail = note.find("{*}DetailAddText")
+    assert "".join(note.find("{*}OutlineAddText").itertext()) == "Bezugsangebot"
+    assert "".join(detail.itertext()) == ("" if expected else REFERENCE)
+    assert tree.find(".//{*}Totals") is None
+    source = xml(raw).findall(".//{*}Item")
+    items = tree.findall(".//{*}Item")
+    for item, line, status in zip(
+        items,
+        [source[0], source[-2], source[-1]],
+        ["Identical", "N/A", "New"],
+        strict=True,
+    ):
+        item_fields(line, item, status, doc.version == "3.1")
+    for item, key in [(items[0], first), (items[-1], last)]:
+        assert Decimal(item.findtext("{*}IT")) == Decimal(lines[key][1])
+    return data, locations(data, tree)[detail]
+
+
+def differences(version, y, original, amended, args):
+    if version in {"3.1", "3.2"}:
+        for mode in ("difference", "reference"):
+            path = amended.with_name(f"{amended.stem}-{mode}.X85")
+            data, point = difference(amended, mode, *args)
+            path.write_bytes(data)
+            yield y, path, version, original, amended, mode, point
+
+
 def sortsys(root, out, catalog, args):
     for x, _, p, version, *_ in rows(root / "preparation/cases.tsv"):
         y = entry(
@@ -200,6 +251,7 @@ def sortsys(root, out, catalog, args):
             raw = offer(gaeb.Document(template.read_bytes()), mode, *args)
             path.write_bytes(raw)
             yield y, path, version, base, template, mode, "-"
+        yield from differences(version, y, original, amended, args)
         if source.stem == "sortsys":
             path = source.with_suffix(".x85")
             tree = xml(path.read_bytes())
@@ -231,6 +283,14 @@ def run(root, verdicts):
 
 
 def reject(doc):
+    if doc.version in {"3.3", "3.4"}:
+        try:
+            doc.prepare_alternative(DATE, PROGRAM, reference_name=REFERENCE)
+        except ValueError as exc:
+            assert "phase.transition" in str(exc)
+        else:
+            raise AssertionError("only full X85 permitted")
+
     for key, status, code in (
         ("invalid", "New", "phase.id"),
         ("position_1_0", "Other", "phase.status"),
@@ -248,7 +308,13 @@ def reject(doc):
 def pair(reply, base, data, mode, point):
     request = gaeb.Document(Path(base).read_bytes())
     issues = request.check_alternative(reply)
-    if mode in {"full", "mixed", "implicit", "Identical", "Modified"}:
+    if mode == "difference":
+        assert not request.check_difference_bid(reply, REFERENCE)
+        wrong = request.check_difference_bid(reply, "anderes Angebot")
+        assert [(d.code, f"{d.line}:{d.column}") for d in wrong] == [
+            ("alternative.reference", point)
+        ]
+    if mode in {"full", "mixed", "implicit", "Identical", "Modified", "difference"}:
         assert not issues, (base, issues)
     else:
         found = {
@@ -258,12 +324,22 @@ def pair(reply, base, data, mode, point):
     assert reply.to_bytes() == data
 
 
+def prepared(template, mode, args, data, ref):
+    raw = Path(template).read_bytes()
+    doc = gaeb.Document(raw)
+    assert offer(doc, mode, *args) == data
+    content(data, xml(raw), mode, ref)
+    if mode == "full":
+        reject(doc)
+    assert doc.to_bytes() == raw
+
+
 def check(root):
     args = reference(root)
     ref = xml((root / "files/sortsys/sortsys.x85").read_bytes())
     schemas = {}
     records = list(rows(root / "alternatives/cases.tsv"))
-    assert len(records) == 66
+    assert len(records) == 72
     for xsd, path, version, base, template, mode, point in records:
         if xsd not in schemas:
             schemas[xsd] = gaeb.Schema(Path(xsd))
@@ -273,15 +349,11 @@ def check(root):
         assert bool(schemas[xsd].validate(reply)) == (mode == "status"), path
         if mode == "input":
             continue
+        if mode in {"difference", "reference"}:
+            assert difference(template, mode, *args) == (data, point)
         if mode in {"Identical", "Modified"}:
             assert construction(base, template, mode) == data
         if mode in {"mixed", "full", "draft"}:
-            raw = Path(template).read_bytes()
-            doc = gaeb.Document(raw)
-            assert offer(doc, mode, *args) == data
-            content(data, xml(raw), mode, ref)
-            if mode == "full":
-                reject(doc)
-            assert doc.to_bytes() == raw
+            prepared(template, mode, args, data, ref)
         if mode != "draft":
             pair(reply, base, data, mode, point)

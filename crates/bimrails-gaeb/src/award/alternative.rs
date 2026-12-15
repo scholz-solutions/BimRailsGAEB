@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 const SOURCE: &str = "GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus";
 
-/// A complete X85 based on an X83 containing the bidder's proposed edits.
+/// An X85 based on an X83 containing the bidder's proposed edits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AlternativeData {
     /// Prices, quantities, text and contractor for the proposed bill.
@@ -13,9 +13,53 @@ pub struct AlternativeData {
     pub statuses: BTreeMap<String, String>,
     /// Permission granted outside the X83.
     pub permitted: bool,
+    /// Name of the base offer for a difference bid in 3.1/3.2. An empty
+    /// string opens the reference for completion. None selects a full X85.
+    /// Only items with explicit status or bidder input are transmitted.
+    pub reference_name: Option<String>,
 }
 
 impl AlternativeData {
+    // GAEB 3.1 §2.8.2.12 and 3.2 §4.6.14. Inherited items stay in
+    // the surcharge basis as unknown amounts, never as zero-price lines.
+    fn difference(&self, name: &str, award: &Award, plan: &mut Plan) {
+        let ids: HashSet<_> = self
+            .statuses
+            .keys()
+            .chain(self.bid.prices.keys())
+            .chain(self.bid.markups.keys())
+            .chain(self.bid.components.keys())
+            .chain(self.bid.quantities.keys())
+            .chain(self.bid.complements.keys().map(|(id, _)| id))
+            .collect();
+        let mut selected = HashSet::new();
+        for row in &award.positions {
+            if row.item.id.as_ref().is_some_and(|id| ids.contains(id)) {
+                selected.insert(row.item.offset);
+                selected.extend(row.complements.iter().map(|(_, at)| *at));
+            }
+        }
+        plan.open.retain(|i| selected.contains(&i.offset));
+        plan.lines.retain(|at, _| selected.contains(at));
+        plan.totals.clear();
+        if name.trim().is_empty() {
+            plan.open.push(Issue::new(
+                award.offset,
+                "phase.reference",
+                "missing name of base offer",
+                SOURCE,
+            ));
+        }
+        if ids.is_empty() {
+            plan.open.push(Issue::new(
+                award.offset,
+                "phase.selection",
+                "no differences specified",
+                SOURCE,
+            ));
+        }
+    }
+
     pub(crate) fn status(&self, id: &str) -> &str {
         self.statuses.get(id).map_or("Identical", String::as_str)
     }
@@ -67,6 +111,9 @@ impl AlternativeData {
                 .is_some_and(|id| !award.omitted.contains(id))
         });
         let mut plan = Plan::prepare(&award, &self.bid, profile)?;
+        if let Some(name) = &self.reference_name {
+            self.difference(name, &award, &mut plan);
+        }
         if !permission && !self.permitted {
             plan.open.insert(
                 0,
@@ -131,7 +178,39 @@ fn check_entry(
     }
 }
 
-pub(crate) fn check(source: &Award, bid: &Award, entries: &[Entry]) -> Vec<Issue> {
+pub(crate) struct Reference {
+    pub allowed: bool,
+    pub names: Vec<(usize, String)>,
+}
+
+impl Reference {
+    fn check(&self, at: usize, expected: Option<&str>, issues: &mut Vec<Issue>) {
+        let issue = |offset, detail| Issue::new(offset, "alternative.reference", detail, SOURCE);
+        match self.names.as_slice() {
+            [] => issues.push(issue(at, "missing name of base offer")),
+            [(offset, _)] if !self.allowed => {
+                issues.push(issue(*offset, "only complete X85 offers are permitted"));
+            }
+            [(offset, name)] if name.trim().is_empty() || expected.is_some_and(|v| v != name) => {
+                issues.push(issue(*offset, "empty or different name of base offer"));
+            }
+            [_] => {}
+            names => issues.extend(
+                names
+                    .iter()
+                    .map(|(offset, _)| issue(*offset, "ambiguous base offer")),
+            ),
+        }
+    }
+}
+
+pub(crate) fn check(
+    source: &Award,
+    bid: &Award,
+    entries: &[Entry],
+    reference: &Reference,
+    expected: Option<&str>,
+) -> Vec<Issue> {
     let mut issues = check_header(source, bid, true);
     let mut pending: HashMap<_, _> = source.positions.iter().map(|p| (&p.number, p)).collect();
     let mut seen = HashSet::new();
@@ -146,6 +225,18 @@ pub(crate) fn check(source: &Award, bid: &Award, entries: &[Entry]) -> Vec<Issue
                 SOURCE,
             ));
         }
+    }
+    if !reference.names.is_empty() || expected.is_some() {
+        reference.check(bid.offset, expected, &mut issues);
+        if bid.positions.is_empty() {
+            issues.push(Issue::new(
+                bid.offset,
+                "alternative.missing",
+                "empty difference bid",
+                SOURCE,
+            ));
+        }
+        return issues;
     }
     for p in &source.positions {
         if pending.contains_key(&p.number) {

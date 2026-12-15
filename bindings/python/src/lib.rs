@@ -210,7 +210,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None))]
+    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None))]
     fn prepare_alternative(
         &self,
         py: Python<'_>,
@@ -218,6 +218,7 @@ impl Document {
         program: &str,
         statuses: Option<&Bound<'_, PyDict>>,
         permitted: bool,
+        reference_name: Option<String>,
         bidder: Option<&bids::Bidder>,
         prices: Option<&Bound<'_, PyDict>>,
         quantities: Option<&Bound<'_, PyDict>>,
@@ -241,6 +242,7 @@ impl Document {
                 .transpose()?
                 .unwrap_or_default(),
             permitted,
+            reference_name,
         };
         let issue = gaeb::IssueData {
             date,
@@ -797,6 +799,20 @@ impl Document {
         py.detach(|| {
             self.0
                 .check_alternative(&bid.0)
+                .map(|v| v.iter().map(Into::into).collect())
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    fn check_difference_bid(
+        &self,
+        py: Python<'_>,
+        bid: &Document,
+        reference_name: &str,
+    ) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_difference_bid(&bid.0, reference_name)
                 .map(|v| v.iter().map(Into::into).collect())
         })
         .map_err(|e| PyValueError::new_err(e.to_string()))
