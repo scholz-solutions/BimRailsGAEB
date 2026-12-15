@@ -70,7 +70,8 @@ fn check_declared(request: &Document, bid: &Document, path: &str) -> Result<(), 
         assert_eq!(count("bid.total"), sums);
         let project = usize::from(path.ends_with("-mismatch.X84"));
         assert_eq!(count("bid.project"), project);
-        assert_eq!(issues.len(), sums + project + if missing { 68 } else { 69 });
+        assert_eq!(count("bid.gross"), usize::from(!missing));
+        assert_eq!(issues.len(), sums + project + if missing { 68 } else { 70 });
     } else {
         assert_eq!(issues, []);
     }
@@ -79,21 +80,29 @@ fn check_declared(request: &Document, bid: &Document, path: &str) -> Result<(), 
 
 fn declared_sums(dir: &Path) -> Result<(), Box<dyn Error>> {
     let cases = fs::read_to_string(dir.join("sums.tsv"))?;
-    assert_eq!(cases.lines().count(), 9);
+    assert_eq!(cases.lines().count(), 78);
+    let mut schemas = std::collections::HashMap::new();
     for line in cases.lines() {
         let fields: Vec<_> = line.split('\t').collect();
-        let &[xsd, path, _, "84", source, expected] = fields.as_slice() else {
+        let &[xsd, path, _, phase, source, expected] = fields.as_slice() else {
             return Err("invalid sum probe".into());
         };
-        let request = Document::read(&fs::read(source)?);
         let bid = Document::read(&fs::read(path)?);
-        assert_eq!(Schema::compile(xsd)?.validate(&bid), []);
+        if let std::collections::hash_map::Entry::Vacant(slot) = schemas.entry(xsd) {
+            slot.insert(Schema::compile(xsd)?);
+        }
+        assert_eq!(schemas[xsd].validate(&bid), []);
+        if phase == "83" {
+            assert_eq!(expected, "request");
+            assert_eq!(bid.check_rules()?, []);
+            continue;
+        }
+        let request = Document::read(&fs::read(source)?);
         let issues = request.check_bid(&bid)?;
         let mut sites = Vec::new();
         for d in issues {
-            assert_eq!(d.code, "bid.total");
             assert!(d.message.contains('§'));
-            sites.push(format!("{}:{}", d.line, d.column));
+            sites.push(format!("{}@{}:{}", d.code, d.line, d.column));
         }
         let mut reference: Vec<_> = expected.split(',').filter(|s| *s != "-").collect();
         sites.sort_unstable();

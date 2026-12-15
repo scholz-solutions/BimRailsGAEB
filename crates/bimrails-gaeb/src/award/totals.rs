@@ -127,9 +127,9 @@ fn distribute(parts: &mut VatBases, before: &BigDecimal, after: &BigDecimal) -> 
     Some(())
 }
 
-struct Amounts {
-    incomplete: bool,
-    net: BigDecimal,
+pub(super) struct Amounts {
+    pub(super) incomplete: bool,
+    pub(super) net: BigDecimal,
     bases: Option<VatBases>,
 }
 
@@ -144,14 +144,21 @@ impl Default for Amounts {
 }
 
 impl Amounts {
-    fn add(&mut self, vat: Option<&Decimal>, amount: &BigDecimal) {
+    pub(super) fn net_only() -> Self {
+        Self {
+            bases: None,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn add(&mut self, vat: Option<&Decimal>, amount: &BigDecimal) {
         self.net += amount;
         if let Some(parts) = &mut self.bases {
             *parts.entry(vat.map(|v| v.value().clone())).or_default() += amount;
         }
     }
 
-    fn merge(&mut self, other: Self) {
+    pub(super) fn merge(&mut self, other: Self) {
         self.incomplete |= other.incomplete;
         self.net += other.net;
         if let (Some(parts), Some(extra)) = (&mut self.bases, other.bases) {
@@ -164,7 +171,7 @@ impl Amounts {
     }
 
     // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 points 3–7 and tgTotals.
-    fn adjust(&mut self, change: &Adjustment) {
+    pub(super) fn adjust(&mut self, change: &Adjustment) {
         let adjusted = change.apply(&self.net);
         if let Some(parts) = &mut self.bases
             && distribute(parts, &self.net, &adjusted).is_none()
@@ -174,8 +181,21 @@ impl Amounts {
         self.net = adjusted;
     }
 
+    pub(super) fn vat_basis(&self, rate: &Decimal) -> Option<BigDecimal> {
+        let bases = self.bases.as_ref()?;
+        if bases.is_empty() || bases.contains_key(&None) {
+            return None;
+        }
+        Some(
+            bases
+                .get(&Some(rate.value().clone()))
+                .cloned()
+                .unwrap_or_default(),
+        )
+    }
+
     // GAEB 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2. Round VAT once per rate.
-    fn gross(&self) -> Option<BigDecimal> {
+    pub(super) fn gross(&self) -> Option<BigDecimal> {
         let bases = self.bases.as_ref()?;
         if bases.is_empty() {
             return None;

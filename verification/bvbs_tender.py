@@ -2,8 +2,10 @@
 
 from collections import Counter
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 
+import bid_tax
 import bimrails_gaeb as gaeb
 from award_pairs import locations
 from bvbs_ava import SECTIONS, expected, printed_prices, samples
@@ -176,23 +178,45 @@ def sum_probes(root, catalog, verdicts):
             raw = ET.tostring(bid, encoding="utf-8")
             target.write_bytes(raw)
             points = locations(raw, bid)
-            sites = ",".join(points[f] for f in fields) or "-"
+            sites = ",".join(f"bid.total@{points[f]}" for f in fields) or "-"
             print(xsd, target, version, "84", source, sites, sep="\t", file=stream)
-    assert verdicts(root, probe) == ["valid"] * 9
+        taxes = bid_tax.probes(out, root / "files", catalog)
+        for i, (xsd, version, source, raw, sites) in enumerate(taxes):
+            target = source if sites == "request" else out / f"tax-{i}.X84"
+            target.write_bytes(raw)
+            print(
+                xsd,
+                target,
+                version,
+                target.suffix[-2:],
+                source,
+                sites,
+                sep="\t",
+                file=stream,
+            )
+    answers_ = verdicts(root, probe)
+    assert answers_ == ["valid"] * 78, answers_
 
 
 def check_sums(root):
+    schema = cache(gaeb.Schema)
     rows = (root / "bvbs-tender/sums.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(rows) == 9
+    assert len(rows) == 78
     for line in rows:
-        xsd, path, _, _, source, expected_ = line.split("\t")
+        xsd, path, version, phase, source, expected_ = line.split("\t")
         bid = gaeb.Document(Path(path).read_bytes())
-        assert not gaeb.Schema(Path(xsd)).validate(bid)
+        assert (bid.version, bid.phase) == (version, phase)
+        assert not schema(Path(xsd)).validate(bid)
+        if phase == "83":
+            assert expected_ == "request" and not bid.check_rules()
+            continue
         request = gaeb.Document(Path(source).read_bytes())
         issues = request.check_bid(bid)
-        assert all(d.code == "bid.total" and "§" in d.message for d in issues)
+        assert all("§" in d.message for d in issues)
         sites = [] if expected_ == "-" else expected_.split(",")
-        assert sorted(f"{d.line}:{d.column}" for d in issues) == sorted(sites), path
+        assert sorted(f"{d.code}@{d.line}:{d.column}" for d in issues) == sorted(
+            sites
+        ), path
 
 
 def totals_cases(root, verdicts):
@@ -256,6 +280,8 @@ def check_declared(request, bid, path):
         # 22 sums and four after discounts. Four ancestors and two discounts
         # are indeterminate without the first position.
         expected["bid.total"] = 26 if path.endswith("-stale.X84") else 20
+        if path.endswith("-stale.X84"):
+            expected["bid.gross"] = 1
     if path.endswith("-mismatch.X84"):
         expected["bid.project"] = 1
     assert codes == expected, (path, codes)

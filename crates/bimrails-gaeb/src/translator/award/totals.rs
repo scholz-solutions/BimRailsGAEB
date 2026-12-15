@@ -121,12 +121,24 @@ fn totals<'a>(node: Node<'a, 'a>) -> Option<Node<'a, 'a>> {
     child(child(node, "BoQInfo").unwrap_or(node), "Totals")
 }
 
+fn vat_part(node: Node<'_, '_>) -> Option<crate::award::bid_amounts::Part> {
+    Some(crate::award::bid_amounts::Part {
+        rate: Decimal::parse(node.attribute("VATPcnt")?)?,
+        net: number(node, "TotalNetPart").ok()??,
+        net_at: child(node, "TotalNetPart")?.range().start,
+        amount: number(node, "VATAmount").ok()??,
+        at: child(node, "VATAmount")?.range().start,
+    })
+}
+
 pub(super) fn bid_section(
     node: Node<'_, '_>,
     first: usize,
     parent: Option<usize>,
+    inherited: Option<&Decimal>,
 ) -> crate::award::bid_amounts::Section {
     let header = totals(node);
+    let ns = node.tag_name().namespace().unwrap_or_default();
     let value = |tag| {
         let field = child(header?, tag)?;
         Some((field.range().start, Decimal::parse(&scalar(field)?)?))
@@ -138,6 +150,17 @@ pub(super) fn bid_section(
         total: value("Total"),
         after: value("TotAfterDisc"),
         net: value("TotalNet"),
+        vat: header
+            .and_then(|t| number(t, "VAT").ok().flatten())
+            .or_else(|| inherited.cloned()),
+        tax: value("VATAmount"),
+        gross: value("TotalGross"),
+        parts: header
+            .into_iter()
+            .flat_map(|t| t.children())
+            .filter(|n| n.has_tag_name((ns, "VATPart")))
+            .map(vat_part)
+            .collect(),
         adjustment: header.and_then(|t| adjustment(t).ok().flatten()),
     }
 }

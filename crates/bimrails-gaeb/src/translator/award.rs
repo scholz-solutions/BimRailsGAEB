@@ -314,6 +314,7 @@ fn declared(node: Node<'_, '_>) -> award::Declared {
         Some((field.range().start, crate::Decimal::parse(&scalar(field)?)?))
     };
     award::Declared {
+        vat: totals::number(node, "VAT").ok().flatten(),
         basis: value("ITMarkup"),
         total: value("IT"),
     }
@@ -337,6 +338,28 @@ fn breakdown(info: Node<'_, '_>, ns: &str) -> Vec<Vec<(String, String)>> {
         .collect()
 }
 
+fn request_positions(
+    info: Node<'_, '_>,
+    nodes: Vec<Node<'_, '_>>,
+    positions: &mut [Position],
+) -> Result<(), Diagnostic> {
+    let mut seen = HashSet::with_capacity(positions.len());
+    let labels = component_labels(info);
+    for (node, item) in nodes.into_iter().zip(positions) {
+        if text(node, "UPBkdn").as_deref() == Some("Yes") {
+            item.required_components = labels;
+        }
+        if !seen.insert(&item.number) {
+            return Err(error(
+                node,
+                "gaeb.duplicate",
+                "ambiguous OZ in request (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
     let phase = profile.phase;
     let ns = profile.namespace;
@@ -350,16 +373,18 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
     let info = required(bill, "BoQInfo")?;
     let mut paths = Vec::new();
     let mut nodes = Vec::new();
-    let mut sections = vec![totals::bid_section(bill, 0, None)];
-    let mut levels = vec![0];
+    let mut sections = vec![totals::bid_section(bill, 0, None, None)];
+    let mut levels = vec![0usize];
     for node in bill.descendants() {
         if node.has_tag_name((ns, "BoQCtgy")) {
             let path = categories(node, ns)?;
             levels.truncate(path.len());
+            let parent = levels.last().copied();
             sections.push(totals::bid_section(
                 node,
                 nodes.len(),
-                levels.last().copied(),
+                parent,
+                parent.and_then(|i| sections[i].vat.as_ref()),
             ));
             levels.push(sections.len() - 1);
             paths.push(path);
@@ -377,20 +402,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         .collect::<Result<Vec<_>, _>>()?;
     let mut amounts = Vec::new();
     if phase == "83" {
-        let mut seen = HashSet::with_capacity(positions.len());
-        let labels = component_labels(info);
-        for (node, item) in nodes.into_iter().zip(&mut positions) {
-            if text(node, "UPBkdn").as_deref() == Some("Yes") {
-                item.required_components = labels;
-            }
-            if !seen.insert(&item.number) {
-                return Err(error(
-                    node,
-                    "gaeb.duplicate",
-                    "ambiguous OZ in request (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
-                ));
-            }
-        }
+        request_positions(info, nodes, &mut positions)?;
     } else if phase == "84" {
         amounts = nodes.into_iter().map(declared).collect();
     }

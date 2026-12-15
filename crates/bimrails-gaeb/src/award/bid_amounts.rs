@@ -1,8 +1,22 @@
-use super::{Award, Issue, Offer, add, totals::Adjustment};
+use super::{
+    Award, Issue, Offer,
+    totals::{Adjustment, Amounts},
+};
 use crate::Decimal;
 use bigdecimal::BigDecimal;
 
 const SOURCE: &str = "GAEB 3.1 §§2.1.2, 2.8.2.3, 3.2 §4.6.16, 3.3/3.4 §4.6.17 (3–7), tgTotals";
+
+const VAT: &str = "GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTotals and tgVATPart";
+
+#[derive(Debug)]
+pub(crate) struct Part {
+    pub rate: Decimal,
+    pub net: Decimal,
+    pub net_at: usize,
+    pub amount: Decimal,
+    pub at: usize,
+}
 
 #[derive(Debug)]
 pub(crate) struct Section {
@@ -13,19 +27,23 @@ pub(crate) struct Section {
     pub after: Option<(usize, Decimal)>,
     pub net: Option<(usize, Decimal)>,
     pub adjustment: Option<Adjustment>,
+    pub vat: Option<Decimal>,
+    pub tax: Option<(usize, Decimal)>,
+    pub gross: Option<(usize, Decimal)>,
+    pub parts: Vec<Option<Part>>,
 }
 
 impl Section {
-    fn check(&self, amount: &BigDecimal, errors: &mut Vec<Issue>) -> BigDecimal {
-        let net = self
-            .adjustment
-            .as_ref()
-            .map_or_else(|| amount.clone(), |change| change.apply(amount));
-        for (declared, actual) in [
-            (&self.total, amount),
-            (&self.after, &net),
-            (&self.net, &net),
-        ] {
+    fn check(&self, sums: &mut Amounts, errors: &mut Vec<Issue>) {
+        if sums.incomplete {
+            return;
+        }
+        let amount = sums.net.clone();
+        if let Some(adjustment) = &self.adjustment {
+            sums.adjust(adjustment);
+        }
+        let net = &sums.net;
+        for (declared, actual) in [(&self.total, &amount), (&self.after, net), (&self.net, net)] {
             if let Some((at, value)) = declared
                 && value.value() != actual
             {
@@ -37,21 +55,120 @@ impl Section {
                 ));
             }
         }
-        net
+        if self.tax.is_some() || self.gross.is_some() || !self.parts.is_empty() {
+            self.check_tax(sums, errors);
+        }
+    }
+
+    fn check_tax(&self, sums: &Amounts, errors: &mut Vec<Issue>) {
+        let gross = if self.parts.is_empty() {
+            sums.gross()
+        } else {
+            let split = self.split_gross(sums, errors);
+            sums.gross().or(split)
+        };
+        // §2.1.2: even without a rate, a stated VAT amount fixes the gross.
+        let Some(gross) = gross.or_else(|| Some(&sums.net + self.tax.as_ref()?.1.value())) else {
+            return;
+        };
+        if let Some((at, value)) = &self.tax
+            && value.value() != &(&gross - &sums.net)
+        {
+            errors.push(Issue::new(
+                *at,
+                "bid.vat",
+                "VAT amount differs from tax on adjusted net",
+                VAT,
+            ));
+        }
+        if let Some((at, value)) = &self.gross
+            && value.value() != &gross
+        {
+            errors.push(Issue::new(
+                *at,
+                "bid.gross",
+                "gross differs from adjusted net plus VAT",
+                VAT,
+            ));
+        }
+    }
+
+    // tgVATPart gives explicit net shares for multiple rates even if no bill rate is stated.
+    fn split_gross(&self, sums: &Amounts, errors: &mut Vec<Issue>) -> Option<BigDecimal> {
+        let net = &sums.net;
+        let mut covered = BigDecimal::from(0);
+        let mut gross = net.clone();
+        for part in self.parts.iter().flatten() {
+            // tgVATPart/TotalNetPart includes every adjusted item at VATPcnt.
+            if let Some(base) = sums.vat_basis(&part.rate)
+                && &base != part.net.value()
+            {
+                errors.push(Issue::new(
+                    part.net_at,
+                    "bid.vat-base",
+                    "declared tax base differs from the adjusted sum for this VAT rate",
+                    VAT,
+                ));
+            }
+            let tax = crate::pricing::surcharge(part.net.value(), &part.rate, None);
+            if part.amount.value() != &tax {
+                errors.push(Issue::new(
+                    part.at,
+                    "bid.vat",
+                    "VAT amount differs from tax on TotalNetPart",
+                    VAT,
+                ));
+            }
+            covered += part.net.value();
+            gross += tax;
+        }
+        (&covered == net && self.parts.iter().all(Option::is_some)).then_some(gross)
     }
 }
 
 pub(crate) struct Check {
     pub issues: Vec<Issue>,
-    sums: Vec<Option<BigDecimal>>,
+    sums: Vec<Amounts>,
+    mixed_markup: bool,
     section: usize,
 }
 
 impl Check {
     pub(super) fn new(bid: &Award) -> Self {
+        let taxes = bid
+            .sections
+            .iter()
+            .any(|s| s.tax.is_some() || s.gross.is_some() || !s.parts.is_empty());
+        let default = bid
+            .sections
+            .first()
+            .and_then(|s| s.vat.as_ref())
+            .map(Decimal::value);
+        let mixed_markup = taxes
+            && bid.layout.surcharges
+            && (bid
+                .sections
+                .iter()
+                .any(|s| s.vat.as_ref().map(Decimal::value) != default)
+                || bid
+                    .amounts
+                    .iter()
+                    .filter_map(|line| line.vat.as_ref())
+                    .any(|v| Some(v.value()) != default));
         Self {
             issues: Vec::new(),
-            sums: vec![Some(BigDecimal::from(0)); bid.sections.len()],
+            mixed_markup,
+            sums: bid
+                .sections
+                .iter()
+                .map(|_| {
+                    if taxes {
+                        Amounts::default()
+                    } else {
+                        Amounts::net_only()
+                    }
+                })
+                .collect(),
             section: 0,
         }
     }
@@ -66,13 +183,28 @@ impl Check {
         {
             self.section += 1;
         }
-        add(&mut self.sums[self.section], offer.contribution.as_ref());
+        let sum = &mut self.sums[self.section];
+        let Some(value) = &offer.contribution else {
+            sum.incomplete = true;
+            return;
+        };
+        // tgItem/VAT inherits the enclosing rate. tgMarkupItem has no VAT
+        // field, so the rate of a cross-category surcharge may be ambiguous.
+        let rate = if self.mixed_markup && bid.positions[index].markup.is_some() {
+            None
+        } else {
+            bid.amounts[index]
+                .vat
+                .as_ref()
+                .or(bid.sections[self.section].vat.as_ref())
+        };
+        sum.add(rate, value);
     }
 
     pub(crate) fn merge(&mut self, other: Self) {
         self.issues.extend(other.issues);
         for (sum, part) in self.sums.iter_mut().zip(other.sums) {
-            add(sum, part.as_ref());
+            sum.merge(part);
         }
     }
 
@@ -83,11 +215,10 @@ impl Check {
                 if !source.active {
                     continue;
                 }
-                let net = self.sums[i]
-                    .as_ref()
-                    .map(|total| reply.check(total, &mut self.issues));
+                let mut sums = std::mem::take(&mut self.sums[i]);
+                reply.check(&mut sums, &mut self.issues);
                 if let Some(parent) = source.parent {
-                    add(&mut self.sums[parent], net.as_ref());
+                    self.sums[parent].merge(sums);
                 }
             }
         }

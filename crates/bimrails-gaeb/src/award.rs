@@ -307,6 +307,7 @@ fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
 
 #[derive(Debug)]
 pub(crate) struct Declared {
+    pub vat: Option<Decimal>,
     pub basis: Option<(usize, Decimal)>,
     pub total: Option<(usize, Decimal)>,
 }
