@@ -46,10 +46,18 @@ struct Projection {
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
     observations: Observations,
+    overlong: Vec<usize>,
 }
 
 impl Projection {
     fn read(root: Node<'_, '_>, profile: Profile, edition: Option<shapes::Edition>) -> Self {
+        // A tree that bypassed `parse_bytes` must not reach the projection.
+        if let Some(node) = limits::too_deep(root) {
+            return Self {
+                family: Some(Err(limits::depth_error(node))),
+                ..Self::default()
+            };
+        }
         let family = family::Family::project(root, profile);
         let other = if family.as_ref().is_ok_and(|f| f.bill().is_some()) {
             Vec::new()
@@ -65,6 +73,7 @@ impl Projection {
             edition,
             other,
             coordinates: OnceLock::new(),
+            overlong: overlong_decimals(root, profile),
             observations: Observations {
                 widths: vec![],
                 costs: costs::observe(root, profile),
@@ -133,7 +142,7 @@ impl Document {
             && view.is_none()
             && let Some(doc) = parallel::read(bytes, order)
         {
-            return doc;
+            return doc.with_limits();
         }
         let mut doc = Self {
             bytes: bytes.into(),
@@ -159,7 +168,21 @@ impl Document {
                 }
             }
         }
-        doc
+        doc.with_limits()
+    }
+
+    // Report decimals that `Decimal::parse` refuses for their length. They are
+    // absent from `decimals` and the models, so the omission must be visible.
+    fn with_limits(mut self) -> Self {
+        for &offset in &self.content.overlong {
+            let message = format!(
+                "decimal exceeds {} characters",
+                crate::decimal::MAX_LEXICAL_LENGTH
+            );
+            let diagnostic = self.at(offset, "xml.limit", message);
+            self.diagnostics.push(diagnostic);
+        }
+        self
     }
 
     /// Return the original bytes including BOM, comments and unknown markup.
@@ -266,10 +289,14 @@ pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
 
 fn parse_bytes(bytes: &[u8], order: Option<utf16::Order>) -> Result<Xml<'_>, Diagnostic> {
     let source = source(bytes, order)?;
-    Xml::parse(source).map_err(|e| {
+    let xml = Xml::parse(source).map_err(|e| {
         let (line, column) = syntax_position(source, e.pos());
         Diagnostic::new("xml.syntax", syntax_message(&e), line, column)
-    })
+    })?;
+    if let Some(node) = limits::too_deep(xml.root_element()) {
+        return Err(limits::depth_error(node));
+    }
+    Ok(xml)
 }
 
 // The diagnostic carries the corrected position. roxmltree's own position in
@@ -496,7 +523,11 @@ fn width(parent: &str, name: &str, value: &Decimal) -> Option<Width> {
     }
 }
 
-fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>) -> Vec<Field> {
+// The GAEB elements whose XSD declaration is a decimal, with their parents.
+fn decimal_elements<'a>(
+    root: Node<'a, 'a>,
+    profile: Profile,
+) -> impl Iterator<Item = (&'static str, Node<'a, 'a>, Node<'a, 'a>)> {
     root.descendants()
         .filter(move |n| n.is_element() && n.tag_name().namespace() == Some(profile.namespace))
         .filter_map(move |node| {
@@ -518,6 +549,33 @@ fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>
             if !context.is_empty() && !parent.has_tag_name((profile.namespace, context)) {
                 return None;
             }
+            Some((name, node, parent))
+        })
+}
+
+// Offsets of decimal elements whose text exceeds the lexical bound of `Decimal::parse`.
+fn overlong_decimals(root: Node<'_, '_>, profile: Profile) -> Vec<usize> {
+    decimal_elements(root, profile)
+        .filter(|(_, node, _)| {
+            let length: usize = node
+                .children()
+                .filter(Node::is_text)
+                .filter_map(|n| n.text())
+                .map(str::len)
+                .sum();
+            length > crate::decimal::MAX_LEXICAL_LENGTH
+                && scalar(*node).is_some_and(|text| {
+                    text.trim_matches([' ', '\t', '\r', '\n']).len()
+                        > crate::decimal::MAX_LEXICAL_LENGTH
+                })
+        })
+        .map(|(_, node, _)| node.range().start)
+        .collect()
+}
+
+fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>) -> Vec<Field> {
+    decimal_elements(root, profile)
+        .filter_map(|(name, node, parent)| {
             let number = Decimal::parse(&scalar(node)?)?;
             let offset = node.range().start;
             if parent.tag_name().namespace() == Some(profile.namespace)
@@ -714,6 +772,7 @@ mod family;
 mod fields;
 mod invoice;
 mod issue;
+mod limits;
 mod structure;
 mod sustainability;
 mod text;

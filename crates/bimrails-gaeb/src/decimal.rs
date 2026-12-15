@@ -34,6 +34,15 @@ pub struct Decimal {
 // XML 1.0 §2.3 S; the only characters removed by whiteSpace collapse at the edges.
 const XML_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
+/// Longest accepted lexical form, after removing surrounding whitespace.
+///
+/// GAEB restricts its decimals to at most 16 total digits (`totalDigits` in the
+/// GAEB DA XML 3.1–3.4 Lib schemas) and a minimally conforming XSD processor
+/// must support 18 (W3C XML Schema Part 2 §3.2.3). Unrestricted `tgDecimal`
+/// values and insignificant zeroes may be longer, so the bound is generous.
+/// It exists because arbitrary-precision parsing is quadratic in the digit count.
+pub(crate) const MAX_LEXICAL_LENGTH: usize = 1024;
+
 impl Decimal {
     fn token(&self) -> &str {
         self.lexical.trim_matches(XML_SPACE)
@@ -85,9 +94,16 @@ impl Decimal {
 
     /// Parse the lexical space of W3C XML Schema Part 2 §3.2.3.
     /// No exponents, binary floating point or locale-specific separators.
+    ///
+    /// Returns `None` for text that is not a decimal, and for decimals longer than
+    /// 1024 characters without surrounding whitespace. GAEB permits at most 16
+    /// digits; the bound keeps parsing time linear for hostile input.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         let token = text.trim_matches(XML_SPACE);
+        if token.len() > MAX_LEXICAL_LENGTH {
+            return None;
+        }
         let digits = token.strip_prefix(['+', '-']).unwrap_or(token);
         let mut point = false;
         let mut has_digit = false;
@@ -134,7 +150,7 @@ impl Decimal {
 
 #[cfg(test)]
 mod tests {
-    use super::Decimal;
+    use super::{Decimal, MAX_LEXICAL_LENGTH};
     use std::hash::{BuildHasher, RandomState};
 
     #[test]
@@ -147,5 +163,13 @@ mod tests {
         assert_eq!(state.hash_one(&indented), state.hash_one(&plain));
         assert_eq!(indented.lexical(), "\n\t 1.0 \r\n");
         assert_ne!(plain, Decimal::parse("1.00").unwrap());
+    }
+
+    #[test]
+    fn overlong_decimals_are_rejected_before_parsing() {
+        let longest = "1".repeat(MAX_LEXICAL_LENGTH);
+        assert!(Decimal::parse(&format!("  {longest}  ")).is_some());
+        assert!(Decimal::parse(&format!("{longest}0")).is_none());
+        assert!(Decimal::parse(&"9".repeat(2_000_000)).is_none());
     }
 }
