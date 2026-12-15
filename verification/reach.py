@@ -1,7 +1,13 @@
 """Measure declaration coverage by decoding serialized instances with xmlschema."""
 
+import os
 from collections import deque
 from copy import copy
+from pathlib import Path
+
+from lxml import etree as ET
+
+XS = "http://www.w3.org/2001/XMLSchema"
 
 
 def declarations(root):
@@ -117,82 +123,22 @@ def components(schema):
     return elements, attrs, static, dynamic
 
 
-def measure(schema, minimal, expanded):
-    elements, attrs, static, dynamic = components(schema)
-    direct = {d.type for d in elements | attrs}
-    before, _ = observe(schema, [minimal])
-    after, used = observe(schema, expanded)
-    missing = (elements | attrs) - after
-    if missing:
-        raise ValueError(
-            f"{minimal.name}: unvisited declarations {sorted(str(d) for d in missing)}"
-        )
-    observed = {d.type for d in after}
-    if not direct <= observed:
-        raise ValueError(f"{minimal.name}: unvisited types {direct - observed}")
-    named = set(schema.types.values())
-    reachable = named & {b for t in direct | dynamic for b in types(t)}
-    if missing := reachable - used:
-        raise ValueError(f"{minimal.name}: unvisited named types {missing}")
-    unused = sorted(t.local_name for t in named - reachable)
-    return (
-        len(expanded),
-        len(elements & before),
-        len(elements & after),
-        len(elements),
-        len(attrs & after),
-        len(attrs),
-        len({d.type for d in before} & direct),
-        len(observed & direct),
-        len(direct),
-        len(unused),
-        ",".join(unused),
-        len(used & named),
-        len(reachable),
-        len(named),
-        len(reachable - static),
+def wrapper(source, target, namespace, names):
+    schema = ET.Element(
+        f"{{{XS}}}schema",
+        nsmap={"xs": XS, None: namespace},
+        targetNamespace=namespace,
+        elementFormDefault="qualified",
     )
-
-
-def report(root, records):
-    with (root / "coverage.tsv").open("w", encoding="utf-8") as file:
-        print(
-            "archive",
-            "version",
-            "phase",
-            "branch_files",
-            "minimal_elements",
-            "hit_elements",
-            "elements",
-            "hit_attributes",
-            "attributes",
-            "minimal_types",
-            "hit_types",
-            "types",
-            "unused_count",
-            "unused_named_types",
-            "hit_named",
-            "reachable_named",
-            "named",
-            "via_xsi_type",
-            sep="\t",
-            file=file,
-        )
-        for row in records:
-            print(*row, sep="\t", file=file)
-    print(
-        "Schema coverage across", len(records), "release/phase combinations", flush=True
+    ref = Path(os.path.relpath(source, target.parent)).as_posix()
+    ET.SubElement(schema, f"{{{XS}}}include", schemaLocation=ref)
+    entry = ET.SubElement(schema, f"{{{XS}}}element", name="TypeTests")
+    body = ET.SubElement(entry, f"{{{XS}}}complexType")
+    group = ET.SubElement(body, f"{{{XS}}}choice", maxOccurs="unbounded")
+    for name in names:
+        ET.SubElement(group, f"{{{XS}}}element", name=name, type=name)
+    # Isolated IDREFs need a target, including cases with no GAEB ID.
+    ET.SubElement(
+        body, f"{{{XS}}}attribute", name="anchor", type="xs:ID", use="required"
     )
-    for name, i in [
-        ("elements", 5),
-        ("attributes", 7),
-        ("direct types", 10),
-        ("named types", 14),
-    ]:
-        print(
-            name,
-            sum(row[i] for row in records),
-            "/",
-            sum(row[i + 1] for row in records),
-            flush=True,
-        )
+    target.write_bytes(ET.tostring(schema))

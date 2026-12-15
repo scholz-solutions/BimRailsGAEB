@@ -18,12 +18,6 @@ build-backend = "maturin"
 module-name = "bimrails_gaeb._core"
 python-source = "python"
 
-[tool.pytest]
-addopts = ["-ra"]
-minversion = "9.0"
-strict = true
-testpaths = ["tests"]
-
 [tool.ruff.lint]
 extend-select = [
   "ANN",
@@ -35,9 +29,6 @@ extend-select = [
   "PTH",
   "TRY",
 ]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D", "ANN"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

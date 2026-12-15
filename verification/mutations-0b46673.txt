@@ -1,3 +1,0 @@
-Ubuntu 26.04.1 x86_64, CPython 3.14.11, core 0b46673
-operation_mutants.py --only 134–141. Both controls passed.
-Both APIs detected all eight award and identifier mutations. No survivors.

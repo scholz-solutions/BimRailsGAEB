@@ -1,7 +1,0 @@
-Linux x86_64, CPython 3.14.11, core bb9308a
-operation_mutants.py --only 67–75. Both controls passed.
-All nine replacements executed on both APIs.
-
-IDs     Checks               Rust   Python   Surviving IDs
-67–72   X96 deliveries       6/6    6/6     none
-73–75   Markup supplements   3/3    3/3     none

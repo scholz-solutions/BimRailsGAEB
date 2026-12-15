@@ -1,3 +1,0 @@
-Ubuntu 26.04.1 x86_64, CPython 3.14.11, core c925905.
-operation_mutants.py --only 133 (updated description lookup) and 161–169. Both controls passed.
-Both APIs detected all 10 mutations. No survivors.

@@ -1,67 +1,71 @@
-"""Generate instances from the schema component graph. Only Oracle.cs judges validity."""
+"""Walk the official schema graph. Sample lexical values from its facets and public files."""
 
-import sys
-from concurrent.futures import ProcessPoolExecutor
-from itertools import count, groupby
-from pathlib import Path
+from collections import Counter, defaultdict
+from functools import lru_cache
+from itertools import count
+from string import printable
 
 import branches
-import lexical
 import reach
 import xmlschema
+from hypothesis import find, settings
+from hypothesis import strategies as st
 from lxml import etree as ET
-from profiles import entries
-from robustness import mutations
+
+vocabulary = defaultdict(Counter)
+
+
+def collect(trees):
+    for tree in trees:
+        for node in tree.iter():
+            if (
+                isinstance(node.tag, str)
+                and not len(node)
+                and node.text
+                and len(node.text) < 100
+            ):
+                vocabulary[ET.QName(node).localname][node.text] += 1
+                vocabulary[None][node.text] += 1
+
+
+@lru_cache(maxsize=1024)
+def values(t, name):
+    if t.enumeration:
+        return tuple(map(str, t.enumeration))
+    samples = vocabulary[None].most_common(50) + vocabulary[name].most_common(10)
+    candidates = tuple(dict.fromkeys(s for s, _ in samples if t.is_valid(s)))
+    if not candidates:
+        more = vocabulary[t.primitive_type.local_name.capitalize()]
+        candidates = tuple(s for s in ["", *more] if t.is_valid(s))
+    if not candidates:
+        generator = st.from_regex(
+            t.patterns.patterns[0], fullmatch=True, alphabet=printable
+        )
+        config = settings(database=None, derandomize=True)
+        return (find(generator, t.is_valid, settings=config),)
+    return candidates
 
 
 class Builder:
-    def __init__(self, version, phase, namespace):
-        self.version = version
-        self.phase = phase
-        self.ns = namespace
+    def __init__(self, row, pick):
+        self.version, self.phase, self.ns, self.family = row[1:]
+        self.pick = pick
         self.ids = count(1)
         self.overrides = {}
 
     def literal(self, decl):
-        name = decl.local_name
-        if name == "DP":
-            return self.phase
-        if name == "Version":
-            return self.version
         if decl.fixed is not None:
             return decl.fixed
-        t = decl.type
-        if t.is_complex():
-            t = t.content
+        if decl.local_name == "Version":
+            return self.version
+        if decl.local_name == "DP" and decl.type.is_valid(self.phase):
+            return self.phase
+        t = decl.type if decl.type.is_simple() else decl.type.content
         if t.local_name == "ID":
             return f"id{next(self.ids)}"
         if t.local_name == "IDREF":
             return "id1"
-        if t.enumeration:
-            return str(t.enumeration[0])
-        for token in (
-            "1",
-            "EUR",
-            "2007-06",
-            "2021-01-01",
-            "12:00:00",
-            "01",
-            "001",
-            "0",
-            "A",
-            "DE",
-            "X1",
-            "AA",
-            "12345",
-            "aGk=",
-            "2",
-            "",
-            "DE00A",
-            " " * 11 + "1" * 69,
-        ):
-            if t.is_valid(token):
-                return token
-        raise ValueError((name, t))
+        return self.pick(values(t, decl.local_name))
 
     def children(self, group, ancestors):
         if not group.min_occurs:
@@ -73,7 +77,6 @@ class Builder:
                 key=lambda c: (
                     getattr(c, "type", None) in ancestors,
                     c.min_occurs,
-                    getattr(c, "local_name", None) == "BoQCtgy",
                 )
             )
             for part in parts:
@@ -92,11 +95,7 @@ class Builder:
     def expand(self, part, ancestors):
         if isinstance(part, xmlschema.validators.XsdGroup):
             return self.children(part, ancestors)
-        required = (
-            part.local_name
-            in {"Award", "Invoice", "QtyDeterm", "Order", "ElementalCosting"}
-            and len(ancestors) == 1
-        )
+        required = part.local_name == self.family and len(ancestors) == 1
         return [
             self.node(part, ancestors)
             for _ in range(max(int(required), part.min_occurs))
@@ -130,22 +129,6 @@ class Builder:
         return node
 
 
-def instance(root, family, ns, kind):
-    doc = ET.fromstring(ET.tostring(root))
-    if kind == "missing-header":
-        doc.remove(doc.find("{*}GAEBInfo"))
-    if kind in ("date", "multiple"):
-        doc.find("{*}GAEBInfo/{*}Date").text = "2023-02-29"
-    if kind in ("version", "multiple"):
-        doc.find("{*}GAEBInfo/{*}Version").text = "0.0"
-    if kind in ("phase", "multiple"):
-        doc.find("{*}" + family + "/{*}DP").text = "00"
-    data = ET.tostring(doc, pretty_print=True)
-    if kind == "namespace":
-        data = data.replace(ns.encode(), b"urn:invalid")
-    return data
-
-
 def plans(schema, entry):
     paths = list(branches.paths(entry))
     complete = branches.plans(paths)
@@ -164,77 +147,3 @@ def plans(schema, entry):
             next(plan for plan in complete if by_decl[decl] in plan),
             {decl: (t, True)},
         )
-
-
-def build(job):
-    path, rows, out = job
-    # Some releases have derivations rejected by xmlschema. It is used only
-    # for traversal. System.Xml compiles the original XSD and judges every case.
-    schema = xmlschema.XMLSchema10(path, validation="lax", allow="local")
-    result = []
-    measurements = []
-    entry = schema.elements["GAEB"]
-    rejected = {}
-    samples = list(plans(schema, entry))
-    for _, version, phase, ns, family in rows:
-        try:
-            root = Builder(version, phase, ns).node(schema.elements["GAEB"])
-        except Exception as error:
-            print("GENERATION ERROR", path, phase, repr(error), flush=True)
-            raise
-        stem = f"{path.parent.name}-{version}-{phase}"
-        for kind in (
-            "valid",
-            "missing-header",
-            "version",
-            "phase",
-            "namespace",
-            "date",
-            "multiple",
-        ):
-            data = instance(root, family, ns, kind)
-            dest = out / f"{stem}-{kind}.xml"
-            dest.write_bytes(data)
-            result.append((path, dest, version, phase, family, kind))
-        for kind, data in mutations(instance(root, family, ns, "valid"), phase):
-            dest = out / f"{stem}-{kind}.xml"
-            dest.write_bytes(data)
-            result.append((path, dest, version, phase, family, kind))
-        expanded = []
-        for number, (plan, overrides) in enumerate(samples):
-            builder = Builder(version, phase, ns)
-            builder.overrides = overrides
-            doc = branches.node(builder, plan, (entry,))
-            dest = out / f"{stem}-branch-{number}.xml"
-            dest.write_bytes(ET.tostring(doc))
-            expanded.append(dest)
-            result.append((path, dest, version, phase, family, "branch"))
-            if any(explicit for _, explicit in overrides.values()):
-                continue
-            invalid = out / f"{stem}-lexical-{number}.xml"
-            invalid.write_bytes(lexical.corrupt(schema, dest, rejected))
-            result.append((path, invalid, version, phase, family, "lexical"))
-        counts = reach.measure(schema, out / f"{stem}-valid.xml", expanded)
-        measurements.append((path.parent.name, version, phase, *counts))
-    return result, measurements
-
-
-def generate(root):
-    out = root / "generated"
-    out.mkdir(exist_ok=True)
-    jobs = [
-        (p, list(items), out)
-        for p, items in groupby(entries(root / "files"), lambda e: e[0])
-    ]
-    with ProcessPoolExecutor(max_workers=4) as pool:
-        cases, counts = zip(*pool.map(build, jobs), strict=True)
-    reach.report(root, [row for group in counts for row in group])
-    return [case for group in cases for case in group]
-
-
-if __name__ == "__main__":
-    root = Path(sys.argv[1]).resolve()
-    cases = generate(root)
-    with (root / "generated.tsv").open("w") as stream:
-        for case in cases:
-            print(*case, sep="\t", file=stream)

@@ -140,7 +140,6 @@ fn project(input: &str, ranges: &[Range<usize>]) -> Option<Document> {
         diagnostics: vec![],
         decimals: fields(root, profile, &mut model.observations.widths),
         content: Arc::new(model),
-        well_formed: true,
     })
 }
 

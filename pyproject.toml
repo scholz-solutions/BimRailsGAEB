@@ -11,16 +11,13 @@ dev = [
   "lxml>=6.2.1",
   "maturin>=1.16,<2",
   "mypy>=2.4.1",
-  "pypdf==7.4.0",
   "pytest>=9.2",
-  "reportlab==5.1.3",
   "ty>=1.4.0",
-  "xmldiff==2.7.0",
   "xmlschema>=4.3.2",
 ]
 
 [tool.complexipy]
-paths = ["bindings/python/python", "bindings/python/tests"]
+paths = ["bindings/python/python", "verification"]
 max-complexity-allowed = 15
 
 [tool.importlinter]
@@ -34,6 +31,12 @@ type = "private_modules"
 name = "Sibling subpackages do not import each other in cycles"
 type = "acyclic_siblings"
 ancestors = ["bimrails_gaeb"]
+
+[tool.pytest]
+addopts = ["-ra"]
+minversion = "9.0"
+strict = true
+testpaths = ["verification"]
 
 [tool.uv]
 package = false

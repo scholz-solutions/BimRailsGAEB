@@ -23,10 +23,15 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  - repo: https://github.com/rohaquinlop/complexipy-pre-commit
-    rev: v9.0.0
+  - repo: local
     hooks:
       - id: complexipy
+        name: complexipy
+        entry: complexipy
+        language: python
+        additional_dependencies: [complexipy==9.0.0]
+        types_or: [python, pyi]
+        require_serial: true
 
   - repo: https://github.com/rvben/rumdl-pre-commit
     rev: v0.4.2

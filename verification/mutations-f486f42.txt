@@ -1,3 +1,0 @@
-Ubuntu 26.04.1 x86_64, CPython 3.14.11, core f486f42
-operation_mutants.py --only 107–112. Both controls passed.
-All six structure and URL mutations executed and were detected in both APIs. No survivors.

@@ -5,17 +5,16 @@ Full conformance is in progress.
 
 ```python
 from pathlib import Path
-from bimrails_gaeb import Document, Schema
+from bimrails_gaeb import Document
 
 doc = Document(Path("example.X83").read_bytes())
-schema = Schema(Path("GAEB_DA_XML_83_3.3_2021-05.xsd"))
 if not doc.diagnostics:
-    print(doc.version, doc.phase, schema.validate(doc), doc.check_rules())
+    print(doc.version, doc.phase, doc.check_rules())
 ```
 
-`to_bytes()` preserves the input even on errors. Supply a trusted local schema
-with its companion files. `convert("3.3")` selects the latest release for
-that phase. Review `losses` and `open`, then validate the target document.
+`to_bytes()` preserves the input even on errors. XSD validation and edits
+requiring a compiled schema are temporarily unavailable.
+`convert("3.3")` selects the latest release for that phase. Review `losses` and `open`, then validate the target document.
 X83/X84 subtotals exclude category and bill discounts and VAT.
 
 ## Development
@@ -24,8 +23,8 @@ Use the dev container or install [rustup](https://rustup.rs),
 [uv](https://docs.astral.sh/uv/) and the [pinned tools](.devcontainer/requirements-tools.txt).
 Run `uv sync` and `just hooks` once. `just` lists the available commands.
 
-Run `just check` for routine checks. Only the [independent verification suite](verification/README.md)
-requires the .NET 10 SDK.
+Run `just check` for routine checks. `just verify` runs the [schema suite](verification/README.md)
+and requires the .NET 10 SDK.
 
 ## License
 

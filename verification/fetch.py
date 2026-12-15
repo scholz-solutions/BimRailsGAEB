@@ -1,16 +1,14 @@
 """Reproduce the external test corpus from pinned publisher files."""
 
-import argparse
 import hashlib
 import http.client
 import shutil
+import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import ZipFile
-
-REFERENCE_PRINTS = {"46.pdf", "51.pdf", "55.pdf", "56.pdf"}
 
 
 def download(url: str) -> bytes:
@@ -32,19 +30,12 @@ def download(url: str) -> bytes:
 def fetch(root: Path, record: str) -> None:
     name, digest, url = record.split("\t")
     archive = root / "downloads" / name
+    data = archive.read_bytes() if archive.exists() else download(url)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"Unexpected data for {url}")
     if not archive.exists():
-        data = download(url)
-        if hashlib.sha256(data).hexdigest() != digest:
-            raise ValueError(f"Unexpected download for {url}")
         archive.write_bytes(data)
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"Unexpected local file {archive}")
-    folder = root / "files" / archive.stem
-    if archive.match("*.[Xx][0-9][0-9]*"):
-        folder.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(archive, folder / archive.name)
-    elif archive.suffix == ".zip":
-        extract(archive, folder)
+    extract(archive, root / "files" / archive.stem)
 
 
 def extract(archive: Path, folder: Path) -> None:
@@ -61,16 +52,10 @@ def extract(archive: Path, folder: Path) -> None:
             (folder / leaf).write_bytes(source.read(item))
 
 
-def main(root: Path, inputs_only: bool) -> None:
+def main(root: Path) -> None:
     (root / "downloads").mkdir(exist_ok=True, parents=True)
     records = Path(__file__).with_name("sources.tsv").read_text().splitlines()
-    if inputs_only:
-        records = [
-            row
-            for row in records
-            if (name := row.split("\t", 1)[0]) in REFERENCE_PRINTS
-            or not name.endswith(".pdf")
-        ]
+    records = [row for row in records if row.split("\t", 1)[0].endswith(".zip")]
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda row: fetch(root, row), records))
     # The 2007 X84 ZIP references both siblings from the full 2007 package.
@@ -79,12 +64,4 @@ def main(root: Path, inputs_only: bool) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("directory", type=Path)
-    parser.add_argument(
-        "--inputs-only",
-        action="store_true",
-        help="skip documents not used by the verification suite",
-    )
-    args = parser.parse_args()
-    main(args.directory, args.inputs_only)
+    main(Path(sys.argv[1]))

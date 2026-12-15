@@ -1,4 +1,0 @@
-Ubuntu 26.04.1 x86_64, CPython 3.14.11, development snapshots for 7962cf5 and 0eedb92.
-operation_mutants.py --only 142–148 and 149–160. Each control passed.
-Rust and Python detected all 19 mutations. No survivors.
-Clippy cleanup after the runs split a test helper and flattened the declined-item branch.

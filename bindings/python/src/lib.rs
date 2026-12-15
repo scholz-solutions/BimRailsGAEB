@@ -1191,7 +1191,7 @@ impl Schema {
     fn new(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
         py.detach(|| gaeb::Schema::compile(path))
             .map(|schema| Self(std::sync::Mutex::new(schema)))
-            .map_err(PyValueError::new_err)
+            .map_err(pyo3::exceptions::PyNotImplementedError::new_err)
     }
     /// Return the XSD violations, separately from identity diagnostics.
     fn validate(&self, py: Python<'_>, document: &Document) -> PyResult<Vec<Diagnostic>> {

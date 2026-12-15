@@ -34,7 +34,6 @@ jobs:
       prek: ${{ steps.pins.outputs.prek }}
       just: ${{ steps.pins.outputs.just }}
       uv: ${{ steps.pins.outputs.uv }}
-      cargo-nextest: ${{ steps.pins.outputs.cargo-nextest }}
       cargo-deny: ${{ steps.pins.outputs.cargo-deny }}
       cargo-shear: ${{ steps.pins.outputs.cargo-shear }}
     steps:
@@ -49,7 +48,7 @@ jobs:
             echo "prek=$(sed -n 's/^prek==//p' .devcontainer/requirements-tools.txt)"
             echo "just=$(sed -n 's/^rust-just==//p' .devcontainer/requirements-tools.txt)"
             echo "uv=$(sed -n 's|^FROM ghcr.io/astral-sh/uv:\([^ ]*\) .*|\1|p' .devcontainer/Dockerfile)"
-            for tool in cargo-nextest cargo-deny cargo-shear; do
+            for tool in cargo-deny cargo-shear; do
               echo "${tool}=$(sed -n 's/^.* = "=\(.*\)"$/\1/p' ".devcontainer/tools/${tool}/Cargo.toml")"
             done
           } | tee -a "$GITHUB_OUTPUT"
@@ -70,10 +69,10 @@ jobs:
               - clippy.toml
               - justfile
               - .devcontainer/requirements-tools.txt
-              - .devcontainer/tools/cargo-nextest/**
             python:
               - .github/workflows/ci.yml
               - bindings/python/**
+              - verification/**
               - crates/**
               - Cargo.toml
               - Cargo.lock
@@ -158,7 +157,7 @@ jobs:
 
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: just@${{ needs.changes.outputs.just }},cargo-nextest@${{ needs.changes.outputs.cargo-nextest }}
+          tool: just@${{ needs.changes.outputs.just }}
 
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
@@ -207,7 +206,7 @@ jobs:
       - name: Sync environment (builds the extension)
         run: uv sync --locked
       - run: prek run --color=always --all-files ty lint-imports
-      - run: uv run --no-sync pytest bindings/python
+      - run: uv run --no-sync pytest verification
 
   # No scheduled run: Dependabot alerts report new vulnerabilities in existing
   # dependencies (the GitHub Advisory Database imports RustSec).

@@ -19,11 +19,14 @@ lint:
 test: test-rust test-python
 
 test-rust:
-    cargo nextest run --workspace --no-tests=warn
-    cargo test --doc --workspace --exclude bimrails-gaeb-python
+    cargo test --workspace
 
 test-python:
-    uv run pytest bindings/python
+    uv run pytest verification
+
+verify *args:
+    uv run python verification/fetch.py target/gaeb-data
+    uv run python verification/check.py target/gaeb-data {{ args }}
 
 deny:
     cargo deny check

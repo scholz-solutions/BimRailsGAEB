@@ -5,8 +5,15 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 
+def published(files: Path, pattern: str):
+    for record in Path(__file__).with_name("sources.tsv").read_text().splitlines():
+        archive = Path(record.split("\t", 1)[0])
+        if archive.suffix == ".zip":
+            yield from (files / archive.stem).glob(pattern)
+
+
 def entries(files: Path):
-    for path in sorted(files.glob("*/GAEB*xsd")):
+    for path in sorted(published(files, "GAEB*xsd")):
         root = ET.parse(path).getroot()
         entry = root.find('./{*}element[@name="GAEB"]')
         if entry is None:
@@ -36,7 +43,7 @@ def entries(files: Path):
 
 
 def decimal_names(files: Path) -> list[str]:
-    roots = [ET.parse(p) for p in files.glob("*/GAEB*xsd")]
+    roots = [ET.parse(p) for p in published(files, "GAEB*xsd")]
     # XSD 1.0 §3.4.2. A complex type with simple content can extend
     # a decimal with attributes (e.g. tgCtlgAssignQuantity/Type).
     derivations = [

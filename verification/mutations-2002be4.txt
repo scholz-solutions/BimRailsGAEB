@@ -1,5 +1,0 @@
-Ubuntu 26.04.1 x86_64, CPython 3.14.11, core 2002be4
-operation_mutants.py --only 113–122. Both controls passed.
-Both APIs detected 113–120 and 122. Mutation 121 survived in both.
-An open price now isolates DiscountAmt precision from subtotal validation.
-Targeted rerun of 121 with both controls passed and both APIs detected it.

@@ -96,7 +96,6 @@ pub struct Document {
     diagnostics: Vec<Diagnostic>,
     decimals: Vec<Field>,
     content: Arc<Projection>,
-    pub(crate) well_formed: bool,
 }
 
 impl Document {
@@ -131,12 +130,10 @@ impl Document {
             diagnostics: vec![],
             decimals: vec![],
             content: Arc::default(),
-            well_formed: false,
         };
         match parse_bytes(doc.view.as_deref().unwrap_or(bytes), order) {
             Err(error) => doc.diagnostics.push(error),
             Ok(xml) => {
-                doc.well_formed = true;
                 let root = xml.root_element();
                 match detect(root) {
                     Ok((reader, profile)) => {
