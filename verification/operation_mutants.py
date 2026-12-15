@@ -111,8 +111,8 @@ MUTATIONS = [
         "{overrides.insert(id, extra); false}",
     ),
     ("bvbs_tender", "award/bid_amounts", "value.value() != actual", "false"),
-    ("bvbs_tender", "award/bid_amounts", "change.apply(amount)", "amount.clone()"),
-    ("bvbs_tender", "award/bid_amounts", "net.as_ref()", "None"),
+    ("bvbs_tender", "award/bid_amounts", "sums.adjust(adjustment)", "()"),
+    ("bvbs_tender", "award/bid_amounts", "(&self.net, net)", "(&None, net)"),
     ("moving", "translator/edits", "current.unwrap_or_default() == uri", "true"),
     (
         "moving",
@@ -120,6 +120,62 @@ MUTATIONS = [
         "scoped(value, scope, origin, needs_container)",
         "std::borrow::Cow::Borrowed(value)",
     ),
+    ("bid_headers", "award", "request.comment_permission.is_none()", "false"),
+    (
+        "bid_comments",
+        "award/preparation",
+        "award.comment_permission.is_none()",
+        "false",
+    ),
+    ("bid_comments", "award/preparation", "entries.clone()", "Vec::new()"),
+    (
+        "bvbs_tender",
+        "award/bid_amounts",
+        "value.value() != &(&gross - &sums.net)",
+        "false",
+    ),
+    ("bvbs_tender", "award/bid_amounts", "value.value() != &gross", "false"),
+    ("bvbs_tender", "award/bid_amounts", "&base != part.net.value()", "false"),
+    ("bvbs_tender", "award/bid_amounts", "part.amount.value() != &tax", "false"),
+    (
+        "bid_discounts",
+        "award/preparation",
+        "discount.is_some() && position.markup.is_none() && unit_price.is_none()",
+        "false",
+    ),
+    ("bid_discounts", "award/preparation", "input.discount.clone()", "None"),
+    ("bid_discounts", "translator/transition/bid", "!d.fits(digits, scale)", "false"),
+    (
+        "bid_discounts",
+        "translator/transition/alternative",
+        "line.discount.as_ref().map(crate::Decimal::lexical)",
+        "None",
+    ),
+    (
+        "bvbs_text",
+        "translator/issue",
+        '["Time", "ProgName", "Certific"]',
+        '["Time","ProgName","TimeX"]',
+    ),
+    (
+        "conversion_headers",
+        "translator/conversion/namespaces",
+        "self.active.entry(name.to_owned()).or_default().push(range)",
+        "{ self.active.entry(name.to_owned()).or_default().push(range); self.reference(name) }",
+    ),
+    (
+        "conversion_headers",
+        "translator/conversion/identity",
+        "reference(raw, digit).ok_or_else(error)?",
+        "char::from(digit).to_string()",
+    ),
+    (
+        "conversion_headers",
+        "translator/conversion/identity",
+        "span.range.start + raw.len() - raw.trim_ascii_start().len()",
+        "span.range.start",
+    ),
+    ("conversion_headers", "translator/conversion/identity", "value != new", "false"),
 ]
 
 

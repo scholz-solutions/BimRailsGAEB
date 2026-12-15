@@ -1,0 +1,14 @@
+Linux x86_64, CPython 3.14.11, operation_mutants.py
+Fresh controls passed on both APIs for each group. All replacements executed.
+
+IDs      Checks              Rust   Python   Surviving IDs
+47–48    Bid totals recheck   2/2    2/2     none
+51–53    Bidder comments      3/3    3/3     none
+54–57    VAT and gross        4/4    4/4     none
+58–61    Item discounts       4/4    4/4     none
+62       Issuer metadata      1/1    1/1     none
+63–66    Edition headers      4/4    4/4     none
+
+47–62 used the 0587128 bid and issuer code. The first run stopped before
+63 completed when the X83 manifest grew from 12 to 15 cases. Results for
+63–66 use the updated manifest and the 692b8d2 conversion code on 3221dc0.
