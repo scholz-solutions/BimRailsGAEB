@@ -5,6 +5,6 @@
 generates documents from the XSD with Hypothesis and compares validation with
 System.Xml on the original schemas.
 
-The suite removes stated item totals before comparing recalculated amounts with
-the originals. This only covers positions with a quantity and a unit price.
+Hypothesis changes the published result fields while retaining the inputs.
+Recalculated item, bid and contract amounts must match the original XML.
 `target/gaeb-data/coverage.tsv` separates reachable types from isolated probes.

@@ -619,6 +619,7 @@ fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
         offset: node.range().start,
         end: node.range().end,
         facts,
+        total: None,
         sub_prices,
     }
 }

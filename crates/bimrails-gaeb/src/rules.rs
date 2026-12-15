@@ -143,7 +143,15 @@ pub(crate) struct ObservedItem {
     pub offset: usize,
     pub end: usize,
     pub facts: ItemFacts,
+    pub total: Option<Box<ReportedTotal>>,
     pub sub_prices: Vec<(usize, ItemFacts)>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ReportedTotal {
+    pub offset: usize,
+    pub amount: Decimal,
+    pub unit_only: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -260,6 +268,24 @@ pub(super) const PRICE_COMPONENTS: Rule<ItemFacts> = Rule {
     set: RuleSet::ComponentSum,
     phases: structure::CONTRACT_PHASES,
     violated: inconsistent_components,
+};
+
+pub(super) const ITEM_TOTAL: Rule<ObservedItem> = Rule {
+    code: "item.total",
+    source: "GAEB 3.1 §§2.1.2, 2.7.5.2–3, 3.2 §§4.5.2–3, 4.6.16, 3.3/3.4 §§4.5.2–3, 4.6.17",
+    message: "IT differs from the rounded position amount after discount",
+    set: RuleSet::Common,
+    phases: &["80", "81", "82", "85", "86", "87", "88"],
+    violated: |item| {
+        let Some(total) = &item.total else {
+            return false;
+        };
+        if (total.unit_only || item.facts.status.cancelled) && total.amount.value() == 0 {
+            return false;
+        }
+        crate::pricing::nominal_total(&item.facts)
+            .is_some_and(|expected| &expected != total.amount.value())
+    },
 };
 
 pub(super) const NOT_OFFERED: Rule<ItemFacts> = Rule {

@@ -162,6 +162,18 @@ fn projected_position(
     labels: [bool; 6],
 ) -> Result<Position, Diagnostic> {
     let mut item = position(node, profile.namespace)?;
+    // X84 can omit quantities. Its amounts are checked against X83 by check_bid.
+    if profile.phase != "84"
+        && !item.item.is_markup
+        && let Some(field) = child(node, "IT")
+        && let Some(amount) = scalar(field).as_deref().and_then(crate::Decimal::parse)
+    {
+        item.item.total = Some(Box::new(crate::rules::ReportedTotal {
+            offset: field.range().start,
+            amount,
+            unit_only: item.unit_only,
+        }));
+    }
     if item.item.facts.content.lead.parts && matches!(profile.phase, "83" | "84" | "85") {
         item.subitems = subitems(node, profile, labels)?;
     }

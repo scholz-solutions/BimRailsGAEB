@@ -14,6 +14,7 @@ from pathlib import Path
 import bimrails_gaeb as gaeb
 import branches
 import edits
+import prices
 import reach
 import xmlschema
 from foreign import edition, foreign, select
@@ -215,32 +216,29 @@ def profile(oracle, folder, model, row, attempts):
     return source.parent.name, v, h, *counts
 
 
-def amounts(oracle, xsd, tree):
-    expected = {}
-    for item in tree.iter("{*}Item"):
-        total = item.find("{*}IT")
-        if total is not None and item.findtext("{*}Qty") and item.findtext("{*}UP"):
-            expected[item.attrib["ID"]] = Decimal(total.text)
-            item.remove(total)
-    if expected:
-        doc, _ = check(oracle, xsd, ET.tostring(tree, encoding="utf-8"))
-        actual = dict(doc.item_amounts())
-        for key, value in expected.items():
-            assert isinstance(actual[key], Decimal) and actual[key] == value, key
-    return len(expected)
-
-
 def originals(oracle, files, match, attempts):
     @settings(max_examples=attempts, deadline=None, print_blob=True)
     @given(data=st.data())
-    def edit_original(path, document, data):
-        editing(oracle, path, document, data)
+    def exercise(row, doc, valid, data):
+        x, path, _, _, _, tree = row
+        if valid:
+            editing(oracle, x, doc, data)
+        if tree.find(".//{*}IT") is not None:
+            masked, ok = check(oracle, x, prices.masked(tree, data.draw))
+            assert ok == valid, path
+            counts[path] = prices.verify(doc, masked, tree, requests)
 
     inputs = list(foreign(files))
     assert inputs
     collect(r[-1] for r in inputs)
-    prices = 0
-    for x, p, v, h, family, tree in inputs:
+    counts = {}
+    requests = {
+        prices.identity(t): (gaeb.Document(p.read_bytes()), t)
+        for _, p, _, phase, _, t in inputs
+        if phase == "83"
+    }
+    for row in inputs:
+        x, p, v, h, family, tree = row
         if match not in x.name:
             continue
         doc, valid = check(oracle, x, p.read_bytes(), (v, h, family))
@@ -250,10 +248,8 @@ def originals(oracle, files, match, attempts):
         assert ET.canonicalize(tree) == ET.canonicalize(saved.getroottree())
         for version in sorted({r[1] for r in entries(files)} - {v}):
             round_trip(oracle, x, doc, tree, version)
-        if valid:
-            edit_original(x, doc)
-        prices += amounts(oracle, x, tree)
-    print(f"{prices} item totals from source files")
+        exercise(row, doc, valid)
+    print("Published amounts by source file", dict(sum(counts.values(), Counter())))
 
 
 def run(oracle, root, attempts, match):

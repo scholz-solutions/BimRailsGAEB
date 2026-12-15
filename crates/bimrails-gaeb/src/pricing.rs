@@ -168,6 +168,10 @@ pub(super) fn item_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
     if item.status.cancelled {
         return Some(BigDecimal::from(0).with_scale(2));
     }
+    nominal_total(item)
+}
+
+pub(super) fn nominal_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
     if !item.can_carry_total() {
         return None;
     }

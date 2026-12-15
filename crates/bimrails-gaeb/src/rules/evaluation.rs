@@ -55,6 +55,12 @@ impl Evaluation {
         let items = positions.clone().filter(|i| !i.is_markup);
         self.apply(ITEM_RULES, items.clone().map(|i| (i.offset, &i.facts)));
         self.apply(
+            &[super::ITEM_TOTAL],
+            items
+                .clone()
+                .filter_map(|i| Some((i.total.as_ref()?.offset, i))),
+        );
+        self.apply(
             &[PRICE_COMPONENTS],
             items.clone().flat_map(|i| located(&i.sub_prices)),
         );
