@@ -548,6 +548,22 @@ MUTATIONS = [
         'updated.or_else(|| child(node, "IT"))',
         'child(node, "IT")',
     ),
+    (
+        "bill_numbering",
+        "translator/numbering",
+        'profile.family == "QtyDeterm"',
+        "false",
+    ),
+    ("bill_numbering", "rules/numbering", "d.actual > d.limit", "d.actual >= d.limit"),
+    ("bill_numbering", "rules/numbering", "!self.seen.insert(key)", "false"),
+    (
+        "bill_numbering",
+        "rules/numbering",
+        "m.levels.iter().map(|l| usize::from(l.width)).sum::<usize>() > 14",
+        "m.levels.iter().map(|l| usize::from(l.width)).sum::<usize>() >= 14",
+    ),
+    ("bill_numbering", "rules/numbering", "c.number.starts_with('0')", "false"),
+    ("bill_numbering", "rules/numbering", "l.width != 1", "false"),
 ]
 
 
