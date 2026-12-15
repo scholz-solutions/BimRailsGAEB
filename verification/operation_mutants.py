@@ -260,6 +260,26 @@ MUTATIONS = [
         "self.skipped.insert(bill)",
         "false",
     ),
+    ("invoice_markup", "invoice/markup", "stated.value() != base", "false"),
+    (
+        "invoice_markup",
+        "invoice/markup",
+        "surcharge(base, rate.as_ref()?, discount.as_ref()) != 0",
+        "false",
+    ),
+    ("invoice_markup", "invoice/markup", "reference.quantity.is_some()", "false"),
+    (
+        "invoice_markup",
+        "translator/invoice",
+        'text(node, "MarkupIt").as_deref() == Some("Yes")',
+        "false",
+    ),
+    (
+        "invoice_markup",
+        "invoice/markup",
+        "amounts.get(reference.id.as_str()).copied()",
+        "None",
+    ),
 ]
 
 
