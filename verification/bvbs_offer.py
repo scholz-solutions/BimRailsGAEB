@@ -32,9 +32,16 @@ def labels(item):
 
 
 def amounts(doc):
-    for n in doc.iter():
-        if isinstance(n.tag, str) and name(n) in FIELDS:
+    totals = doc.find(".//{*}BoQInfo/{*}Totals")
+    for n in doc.iter("*"):
+        if name(n) in FIELDS or (
+            n.getparent() is totals and name(n) in {"VAT", "VATAmount", "TotalGross"}
+        ):
             yield name(n), Decimal(n.text)
+
+
+def vat(rows):
+    return next((Decimal(r[2]) for r in rows if r[:2] == ("amount", "VAT")), None)
 
 
 def inputs(source, reply):
@@ -64,6 +71,7 @@ def prepare(source, reply):
     doc = gaeb.Document(raw)
     options = {
         "bidder": gaeb.Bidder(*rows[0][1:]),
+        "vat": vat(rows),
         "prices": {r[1]: Decimal(r[2]) for r in rows if r[0] == "UP"},
         "markups": {r[1]: Decimal(r[2]) for r in rows if r[0] == "Markup"},
     }
@@ -87,9 +95,12 @@ def mask(tree):
 def construction(result):
     info = result.find("{*}GAEBInfo")
     assert info.findtext("{*}VersDate") == "2021-05"
-    assert Decimal(result.findtext(".//{*}BoQInfo/{*}Totals/{*}Total")) == Decimal(
-        "2000000.00"
-    )
+    # BVBS 51, p. 1, and X84 archive 53.
+    totals = result.find(".//{*}BoQInfo/{*}Totals")
+    assert [
+        totals.findtext("{*}" + field)
+        for field in ("Total", "VAT", "VATAmount", "TotalGross")
+    ] == ["2000000.00", "19", "380000.00", "2380000.00"]
     entries = positions(result)
     for end, price in (("0010", 1), ("0020", 2)):
         assert Decimal(entries["002", "001", end, None].findtext("{*}UP")) == price
@@ -146,8 +157,35 @@ def run(root, rows, verdicts):
                 path.write_bytes(doc.to_bytes())
                 print(y, path, version, "84", "Award", "bvbs", sep="\t", file=probe)
             print(a, source, reply, version, y, sep="\t", file=cases)
+            if version == "3.3":
+                bad = out / "52-rate.X84"
+                bad.write_bytes(
+                    reply.read_bytes().replace(b"<VAT>19</VAT>", b"<VAT>19.001</VAT>")
+                )
+                print(y, bad, version, "84", "Award", "bvbs", sep="\t", file=probe)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 12, answers
+    assert answers[:-1] == ["valid"] * 12 and answers[-1].startswith("invalid"), answers
+
+
+def check_rate(req, schema, out):
+    if req.version == "3.3":
+        bad = gaeb.Document((out / "52-rate.X84").read_bytes())
+        assert schema.validate(bad)
+    try:
+        req.prepare_bid(DATE, PROGRAM, vat=Decimal("19.001"))
+    except ValueError as exc:
+        assert "phase.vat" in str(exc)
+    else:
+        raise AssertionError("accepted VAT outside tgDecimal_5_2")
+    if req.version == "3.2":
+        try:
+            req.prepare_alternative(
+                DATE, PROGRAM, vat=Decimal(19), reference_name="Base"
+            )
+        except ValueError as exc:
+            assert "phase.input" in str(exc)
+        else:
+            raise AssertionError("accepted VAT without a bill total")
 
 
 def check(root):
@@ -165,6 +203,7 @@ def check(root):
             assert not schema.validate(doc)
         other = reply if a == "91" else root / "ava" / f"{a}-0.X84"
         req = gaeb.Document(source.read_bytes())
+        check_rate(req, schema, out)
         offers = req.compare_bids(
             [dict(results)["full"], gaeb.Document(other.read_bytes())]
         )

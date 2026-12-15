@@ -1,4 +1,4 @@
-use bimrails_gaeb::{BidData, Bidder, Decimal, Document, IssueData, Schema};
+use bimrails_gaeb::{AlternativeData, BidData, Bidder, Decimal, Document, IssueData, Schema};
 use std::{error::Error, fs, path::Path};
 
 pub(super) fn input(table: &str) -> Result<BidData, Box<dyn Error>> {
@@ -25,6 +25,9 @@ pub(super) fn input(table: &str) -> Result<BidData, Box<dyn Error>> {
                 data.complements
                     .insert((id.into(), label.into()), value.into());
             }
+            ["amount", "VAT", rate] => {
+                data.vat = Some(Decimal::parse(rate).ok_or("invalid VAT")?);
+            }
             ["amount", _, _] => {}
             _ => return Err("invalid BVBS input".into()),
         }
@@ -34,10 +37,12 @@ pub(super) fn input(table: &str) -> Result<BidData, Box<dyn Error>> {
 }
 
 pub(super) fn amounts(table: &str, bid: &Document) -> Result<(), Box<dyn Error>> {
-    let mut actual = bid
-        .decimals()
-        .iter()
-        .filter(|field| matches!(field.name, "UP" | "IT" | "ITMarkup" | "Markup" | "Total"));
+    let mut actual = bid.decimals().iter().filter(|field| {
+        matches!(
+            field.name,
+            "UP" | "IT" | "ITMarkup" | "Markup" | "Total" | "VAT" | "VATAmount" | "TotalGross"
+        )
+    });
     for line in table.lines().filter_map(|row| row.strip_prefix("amount\t")) {
         let (tag, value) = line.split_once('\t').ok_or("invalid reference")?;
         let field = actual.next().ok_or("missing amount")?;
@@ -48,6 +53,38 @@ pub(super) fn amounts(table: &str, bid: &Document) -> Result<(), Box<dyn Error>>
         );
     }
     assert!(actual.next().is_none());
+    Ok(())
+}
+
+fn check_rate(
+    out: &Path,
+    doc: &Document,
+    issue: &IssueData<'_>,
+    schema: &Schema,
+) -> Result<(), Box<dyn Error>> {
+    if doc.profile().is_some_and(|p| p.version == "3.3") {
+        let bad = Document::read(&fs::read(out.join("52-rate.X84"))?);
+        assert_ne!(schema.validate(&bad), []);
+    }
+    if doc.profile().is_some_and(|p| p.version == "3.2") {
+        let mut input = AlternativeData {
+            reference_name: Some("Base".into()),
+            ..AlternativeData::default()
+        };
+        input.bid.vat = Decimal::parse("19");
+        assert!(
+            doc.prepare_alternative(issue, &input)
+                .is_err_and(|e| e.code == "phase.input")
+        );
+    }
+    let data = BidData {
+        vat: Decimal::parse("19.001"),
+        ..BidData::default()
+    };
+    assert!(
+        doc.prepare_bid(issue, &data)
+            .is_err_and(|e| e.code == "phase.vat")
+    );
     Ok(())
 }
 
@@ -83,6 +120,7 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         assert_eq!(missing.len(), count);
         assert!(missing.iter().all(|d| d.code == "bid.complement-missing"));
         let schema = Schema::compile(xsd)?;
+        check_rate(&out, &doc, &issue, &schema)?;
         for (suffix, result) in [("open", pending), ("full", done)] {
             let bid = result.document;
             let profile = bid.profile().ok_or("missing X84 profile")?;

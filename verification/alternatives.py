@@ -156,6 +156,7 @@ def construction(source, reply, status):
         prices={r[1]: Decimal(r[2]) for r in values if r[0] == "UP"},
         markups={r[1]: Decimal(r[2]) for r in values if r[0] == "Markup"},
         complements=texts,
+        vat=bvbs.vat(values),
     )
     assert not result.open and doc.to_bytes() == raw
     data = result.document.to_bytes()

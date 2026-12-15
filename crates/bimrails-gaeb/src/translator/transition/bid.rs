@@ -107,14 +107,29 @@ impl<'a> Writer<'a> {
 
     pub(super) fn totals(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let path = categories(node, self.source.identified()?.namespace)?;
-        if let Some(Some(amount)) = self.bid.as_ref().and_then(|b| b.plan.totals.get(&path)) {
-            let _ = write!(
-                self.xml,
-                "<Totals><Total>{}</Total></Totals>",
-                amount.to_plain_string()
-            );
+        if let Some(bid) = &self.bid
+            && let Some(totals) = self.bid_totals(&bid.plan, &path)
+        {
+            self.xml.push_str(&totals);
         }
         Ok(())
+    }
+
+    pub(super) fn bid_totals(&self, plan: &Plan, path: &[String]) -> Option<String> {
+        let total = plan.totals.get(path)?.as_ref()?;
+        let mut xml = format!("<Totals><Total>{}</Total>", total.to_plain_string());
+        if path.is_empty()
+            && let Some(vat) = &plan.vat
+        {
+            super::field(&mut xml, "VAT", vat.rate.lexical());
+            // GAEB 3.1 tgTotals has no separate VATAmount.
+            if self.target.profile.version != "3.1" {
+                super::field(&mut xml, "VATAmount", vat.amount.lexical());
+            }
+            super::field(&mut xml, "TotalGross", vat.gross.lexical());
+        }
+        xml.push_str("</Totals>");
+        Some(xml)
     }
 }
 

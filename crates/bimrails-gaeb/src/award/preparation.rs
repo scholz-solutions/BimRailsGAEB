@@ -21,6 +21,8 @@ pub struct Bidder {
 pub struct BidData {
     /// Contractor supplied by the bidder.
     pub bidder: Option<Bidder>,
+    /// Uniform VAT percentage for the bill, e.g. 19 for 19 %.
+    pub vat: Option<Decimal>,
     /// Unit prices.
     pub prices: BTreeMap<String, Decimal>,
     /// Slots 1–6 in order. A gap is distinct from an explicit zero.
@@ -42,8 +44,15 @@ pub(crate) struct Line {
     pub texts: Vec<(String, String)>,
 }
 
+pub(crate) struct Vat {
+    pub rate: Decimal,
+    pub amount: Decimal,
+    pub gross: Decimal,
+}
+
 #[derive(Default)]
 pub(crate) struct Plan {
+    pub vat: Option<Vat>,
     pub lines: HashMap<usize, Line>,
     pub totals: HashMap<Vec<String>, Option<BigDecimal>>,
     pub open: Vec<Issue>,
@@ -198,6 +207,31 @@ impl Plan {
         texts
     }
 
+    // Uniform bill rate: GAEB 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2.
+    fn bill_vat(&self, rate: Option<&Decimal>, at: usize) -> Result<Option<Vat>, Issue> {
+        let Some(rate) = rate else {
+            return Ok(None);
+        };
+        let invalid = |field| Issue::new(at, "phase.vat", field, "GAEB tgTotals");
+        if !rate.fits(5, 2) {
+            return Err(invalid("VAT outside tgDecimal_5_2"));
+        }
+        let Some(Some(net)) = self.totals.get(&Vec::new()) else {
+            return Ok(None);
+        };
+        let amount = crate::pricing::surcharge(net, rate, None);
+        let money = |value: &BigDecimal| {
+            Decimal::parse(&value.to_plain_string())
+                .filter(|v| v.fits(13, 2))
+                .ok_or_else(|| invalid("VAT amount or gross outside tgDecimal_13_2"))
+        };
+        Ok(Some(Vat {
+            rate: rate.clone(),
+            amount: money(&amount)?,
+            gross: money(&(net + &amount))?,
+        }))
+    }
+
     pub fn prepare(award: &Award, data: &BidData, profile: Profile) -> Result<Self, Issue> {
         let mut plan = Self::default();
         let mut pending = data.complements.clone();
@@ -267,6 +301,7 @@ impl Plan {
                 super::COMPLEMENTS,
             ));
         }
+        plan.vat = plan.bill_vat(data.vat.as_ref(), award.offset)?;
         Ok(plan)
     }
 }

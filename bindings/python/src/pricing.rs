@@ -15,7 +15,10 @@ pub(super) struct LineAmounts {
     after_discount: Py<PyAny>,
 }
 
-fn from_decimal(class: &Bound<'_, PyAny>, obj: &Bound<'_, PyAny>) -> PyResult<gaeb::Decimal> {
+pub(super) fn from_decimal(
+    class: &Bound<'_, PyAny>,
+    obj: &Bound<'_, PyAny>,
+) -> PyResult<gaeb::Decimal> {
     if !obj.is_instance(class)? {
         return Err(PyTypeError::new_err("expected decimal.Decimal"));
     }

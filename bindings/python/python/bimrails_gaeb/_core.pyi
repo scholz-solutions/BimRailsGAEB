@@ -240,6 +240,7 @@ class Document:
         markups: dict[str, Decimal] | None = None,
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
+        vat: Decimal | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -255,6 +256,7 @@ class Document:
         markups: dict[str, Decimal] | None = None,
         complements: dict[tuple[str, str], str] | None = None,
         components: dict[str, list[Decimal | None]] | None = None,
+        vat: Decimal | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,

@@ -204,16 +204,9 @@ impl<'a> Writer<'a> {
         if let Some(info) = member(root, "Award")
             .and_then(|award| member(award, "BoQ"))
             .and_then(|bill| member(bill, "BoQInfo"))
-            && let Some(Some(total)) = plan.totals.get(&Vec::new())
+            && let Some(totals) = self.bid_totals(&plan, &[])
         {
-            self.generated(
-                info,
-                "Totals",
-                format!(
-                    "<Totals><Total>{}</Total></Totals>",
-                    total.to_plain_string()
-                ),
-            );
+            self.generated(info, "Totals", totals);
         }
         for node in items(root) {
             if self.skipped.contains(&node) {

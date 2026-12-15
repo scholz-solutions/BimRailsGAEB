@@ -95,6 +95,7 @@ fn bid_data(
     markups: Option<&Bound<'_, PyDict>>,
     complements: Option<&Bound<'_, PyDict>>,
     components: Option<&Bound<'_, PyDict>>,
+    vat: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<gaeb::BidData> {
     let decimal = py.import("decimal")?.getattr("Decimal")?;
     Ok(gaeb::BidData {
@@ -107,6 +108,9 @@ fn bid_data(
             .transpose()?
             .unwrap_or_default(),
         components: pricing::components(&decimal, components)?,
+        vat: vat
+            .map(|rate| pricing::from_decimal(&decimal, rate))
+            .transpose()?,
     })
 }
 
@@ -176,7 +180,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None))]
+    #[pyo3(signature=(date, program, *, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None))]
     fn prepare_bid(
         &self,
         py: Python<'_>,
@@ -188,6 +192,7 @@ impl Document {
         markups: Option<&Bound<'_, PyDict>>,
         complements: Option<&Bound<'_, PyDict>>,
         components: Option<&Bound<'_, PyDict>>,
+        vat: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -197,6 +202,7 @@ impl Document {
             markups,
             complements,
             components,
+            vat,
         )?;
         let issue = gaeb::IssueData {
             date,
@@ -210,7 +216,7 @@ impl Document {
     }
 
     #[expect(clippy::too_many_arguments, reason = "keyword-only Python bid inputs")]
-    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None))]
+    #[pyo3(signature=(date, program, *, statuses=None, permitted=false, reference_name=None, bidder=None, prices=None, quantities=None, markups=None, complements=None, components=None, vat=None))]
     fn prepare_alternative(
         &self,
         py: Python<'_>,
@@ -225,6 +231,7 @@ impl Document {
         markups: Option<&Bound<'_, PyDict>>,
         complements: Option<&Bound<'_, PyDict>>,
         components: Option<&Bound<'_, PyDict>>,
+        vat: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<conversion::Derivation> {
         let bid = bid_data(
             py,
@@ -234,6 +241,7 @@ impl Document {
             markups,
             complements,
             components,
+            vat,
         )?;
         let offer = gaeb::AlternativeData {
             bid,

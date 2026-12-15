@@ -70,6 +70,14 @@ impl AlternativeData {
         profile: Profile,
         permission: bool,
     ) -> Result<Plan, Issue> {
+        if self.reference_name.is_some() && self.bid.vat.is_some() {
+            return Err(Issue::new(
+                award.offset,
+                "phase.input",
+                "a difference bid has no bill total for VAT",
+                SOURCE,
+            ));
+        }
         let mut ids = HashSet::new();
         for row in &award.positions {
             let at = row.item.offset;
