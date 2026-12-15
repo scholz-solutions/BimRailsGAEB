@@ -1,7 +1,11 @@
 use super::{Node, Shape, Step, Writer, calendar, field, member};
 use crate::{
     AwardData, Diagnostic, Document,
-    award::contract::{Choices, Prices, price},
+    award::{
+        complements::{Passage, links},
+        contract::{Choices, Prices, price},
+    },
+    rules::text::label,
     translator::{
         award::{
             categories, project, required, text,
@@ -228,17 +232,73 @@ impl<'a> Writer<'a> {
         let labels = |row: Element<'a>| {
             nodes(row, "TextComplement")
                 .filter(|n| n.attribute("Kind") == Some("Bidder"))
-                .filter_map(|n| Some((n.attribute("MarkLbl")?, n)))
+                .filter_map(|n| Some((label(n.attribute("MarkLbl")?), n)))
         };
         let replies: HashMap<_, _> = labels(response).collect();
         for (label, gap) in labels(item) {
-            if let Some(&reply) = replies.get(label) {
-                for tag in ["ComplBody", "ComplBodyDec", "ComplBodyInt"] {
-                    self.copy(gap, reply, tag);
-                }
+            if let Some(&reply) = replies.get(&label) {
+                self.answer(gap, reply);
             }
         }
     }
+
+    // tgTextComplement: Empty=Yes marks a placeholder even when its ComplBody contains text.
+    pub(super) fn filled_bidder(&self, gap: Element<'a>) -> bool {
+        let Some(changes) = self.changes.get(&gap) else {
+            return false;
+        };
+        self.alternative.is_some()
+            || matches!(self.route.strategy, super::Strategy::Contract)
+                && changes.values().any(|change| match change {
+                    Change::Copy(nodes) => nodes
+                        .first()
+                        .and_then(Node::parent_element)
+                        .is_some_and(|parent| !parent.has_attribute("Empty")),
+                    Change::Generated(_) => false,
+                })
+    }
+
+    // GAEB 3.1 §4.3 D84/D86, 3.2–3.4 §3.3 X84/X86 and tgTextComplement.
+    fn answer(&mut self, gap: Element<'a>, reply: Element<'a>) {
+        for tag in ["ComplBody", "ComplBodyDec", "ComplBodyInt"] {
+            if member(reply, tag).is_some() {
+                self.copy(gap, reply, tag);
+            } else if member(gap, tag).is_some() {
+                self.replace(gap, tag, None);
+            }
+        }
+    }
+
+    fn contract_passages(
+        &mut self,
+        root: Element<'a>,
+        reply: Element<'a>,
+        source: &[Passage],
+        target: &[Passage],
+    ) {
+        if target.is_empty() {
+            return;
+        }
+        let labels = |root| {
+            nodes(root, "TextComplement")
+                .map(|n| (n.range().start, n))
+                .collect::<HashMap<_, _>>()
+        };
+        let prompts = labels(root);
+        let answers = labels(reply);
+        for link in links(source, target) {
+            let Some(&answer) = link.target.and_then(|at| answers.get(&at)) else {
+                continue;
+            };
+            if answer.has_attribute("Empty") {
+                continue;
+            }
+            if let Some(&gap) = prompts.get(&link.source) {
+                self.answer(gap, answer);
+            }
+        }
+    }
+
     fn offered(&mut self, request: Element<'a>, response: Element<'a>) {
         for tag in [
             "UP",
@@ -267,11 +327,13 @@ impl<'a> Writer<'a> {
     fn detail(&mut self, item: Element<'a>, reply: Element<'a>) {
         self.offered(item, reply);
         self.complements(item, reply);
+        // tgSubDNo is a positive integer up to 99. Preserve the request's spelling.
+        let number = |n| text(n, "SubDNo")?.trim().parse::<u8>().ok();
         let sub: HashMap<_, _> = nodes(reply, "SubDescr")
-            .filter_map(|n| Some((text(n, "SubDNo")?, n)))
+            .filter_map(|n| Some((number(n)?, n)))
             .collect();
         for part in nodes(item, "SubDescr") {
-            if let Some(other) = text(part, "SubDNo").and_then(|id| sub.get(&id)) {
+            if let Some(other) = number(part).and_then(|id| sub.get(&id)) {
                 self.offered(part, *other);
             }
         }
@@ -433,6 +495,7 @@ impl<'a> Writer<'a> {
     ) -> Result<(), Diagnostic> {
         let mut request = project(root, self.source.identified()?)?;
         let bid = selected.bid_model(selected.identified()?.phase)?;
+        self.contract_passages(root, reply, &request.passages, &bid.passages);
         let mut choices = Choices::default();
         let groups = |source: Element<'a>| nodes(source, "BoQInfo").chain(nodes(source, "BoQCtgy"));
         let mut categories = Vec::new();

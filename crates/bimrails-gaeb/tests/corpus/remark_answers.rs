@@ -58,7 +58,7 @@ pub(super) fn check(root: &Path) -> Result<()> {
     let table = fs::read_to_string(root.join("preparation/data.tsv"))?;
     let mut data = super::preparation::reference(&table)?;
     let cases = fs::read_to_string(out.join("cases.tsv"))?;
-    assert_eq!(cases.lines().count(), 54);
+    assert_eq!(cases.lines().count(), 60);
     for line in cases.lines() {
         let fields: Vec<_> = line.split('\t').collect();
         let &[source, path, kind, pending, expected] = fields.as_slice() else {
@@ -84,6 +84,31 @@ pub(super) fn check(root: &Path) -> Result<()> {
         let errors = request.check_bid(&Document::read(&raw))?;
         diagnostics(&errors, expected, path);
         assert!(request.as_bytes() == original);
+    }
+    check_orders(&out)
+}
+
+fn check_orders(out: &Path) -> Result<()> {
+    let choices = super::awards::choices("", false)?;
+    let table = fs::read_to_string(out.join("orders.tsv"))?;
+    assert_eq!(table.lines().count(), 69);
+    for line in table.lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        let &[source, bid, path, variant, expected] = fields.as_slice() else {
+            return Err("invalid remark order case".into());
+        };
+        let inputs = [fs::read(source)?, fs::read(bid)?, fs::read(path)?];
+        let [request, offer, order] = inputs.each_ref().map(|bytes| Document::read(bytes));
+        if variant == "derived" {
+            let result = request.award_bid(&ISSUE, &offer, &choices)?;
+            assert_eq!(result.open, [], "{path}");
+            assert!(result.document.as_bytes() == inputs[2], "{path}");
+        }
+        let issues = request.check_award(&offer, &order)?;
+        diagnostics(&issues, expected, path);
+        for (doc, input) in [&request, &offer, &order].into_iter().zip(inputs) {
+            assert!(doc.as_bytes() == input);
+        }
     }
     Ok(())
 }

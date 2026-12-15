@@ -6,6 +6,7 @@ fn printed_notes(source: &[u8], request: &Document, bid: &Document) -> Result<()
     let source = roxmltree::Document::parse(str::from_utf8(source)?)?;
     let request = roxmltree::Document::parse(str::from_utf8(request.as_bytes())?)?;
     let bid = roxmltree::Document::parse(str::from_utf8(bid.as_bytes())?)?;
+    super::bvbs_import::printed_notes(&request);
     let extra = |n: &roxmltree::Node<'_, '_>| n.tag_name().name() == "AddText";
     let expected = source.descendants().filter(extra);
     let actual = request.descendants().filter(extra);

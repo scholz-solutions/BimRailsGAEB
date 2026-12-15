@@ -1,5 +1,6 @@
 use super::{
     Award, BREAKDOWN, COMPLEMENTS, Issue, PositionNumber, QUANTITY, STRUCTURE,
+    complements::{Passage, links},
     confirmation::Terms,
     contract::{Amount, Prices, price},
     totals::Adjustment,
@@ -25,7 +26,14 @@ pub(crate) struct Entry<K> {
     pub fields: Fields,
 }
 
+pub(crate) struct Addition {
+    pub surrounding: [String; 2],
+    pub answer: Option<[String; 3]>,
+}
+
 pub(crate) struct Record {
+    pub passages: Vec<Passage>,
+    pub additions: HashMap<usize, Addition>,
     pub header: Fields,
     pub contractor: Fields,
     pub owner: Fields,
@@ -101,6 +109,53 @@ impl Findings {
             "award.contractor",
             SOURCE,
         );
+    }
+
+    fn passages(
+        &mut self,
+        source: &Award,
+        prices: &Award,
+        request: &Record,
+        bid: &Record,
+        order: &Record,
+    ) {
+        for link in links(&source.passages, &order.passages) {
+            if let Some(at) = link.target
+                && let (Some(old), Some(new)) = (
+                    request.additions.get(&link.source),
+                    order.additions.get(&at),
+                )
+                && old.surrounding != new.surrounding
+            {
+                self.0.push(Issue::new(
+                    at,
+                    "award.description",
+                    "bidder caption or tail changed",
+                    SOURCE,
+                ));
+            }
+        }
+        for link in links(&prices.passages, &order.passages) {
+            let Some(answer) = bid
+                .additions
+                .get(&link.source)
+                .and_then(|v| v.answer.as_ref())
+            else {
+                continue;
+            };
+            let ordered = link
+                .target
+                .and_then(|at| order.additions.get(&at))
+                .and_then(|v| v.answer.as_ref());
+            if ordered != Some(answer) {
+                self.0.push(Issue::new(
+                    link.target.or(link.carrier).unwrap_or(order.header.offset),
+                    "award.complement",
+                    "missing or changed bidder addition",
+                    COMPLEMENTS,
+                ));
+            }
+        }
     }
 
     fn indexed(
@@ -407,6 +462,7 @@ pub(crate) fn check(
 ) -> Vec<Issue> {
     let mut findings = Findings::default();
     findings.header(request, bid, order);
+    findings.passages(terms, prices, request, bid, order);
     let aligned = align(
         &request.items,
         &order.items,

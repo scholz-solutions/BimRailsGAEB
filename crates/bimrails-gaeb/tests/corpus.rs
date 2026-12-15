@@ -33,6 +33,8 @@ mod bvbs_tender;
 mod bvbs_text;
 #[path = "corpus/calculations.rs"]
 mod calculations;
+#[path = "corpus/complement_keys.rs"]
+mod complement_keys;
 #[path = "corpus/components.rs"]
 mod components;
 #[path = "corpus/confirmation.rs"]
@@ -234,6 +236,7 @@ operations!(
     alternatives,
     supplement_awards,
     price_breakdown,
+    complement_keys,
     award_pairs,
     item_digits,
     section_bids,

@@ -511,10 +511,7 @@ impl<'a> Writer<'a> {
             self.xml.push_str(r#" Empty="Yes""#);
         }
         for attr in node.attributes() {
-            if self.alternative.is_some()
-                && attr.name() == "Empty"
-                && self.changes.contains_key(&node)
-            {
+            if attr.name() == "Empty" && self.filled_bidder(node) {
                 continue;
             }
             let field = match attr.namespace() {

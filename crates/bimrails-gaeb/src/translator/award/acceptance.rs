@@ -1,9 +1,9 @@
 use super::{categories, child, position_number, project, required, totals::adjustment};
 use crate::{
-    Decimal, Diagnostic, Document,
+    Decimal, Diagnostic, Document, Profile,
     award::{
         Award,
-        acceptance::{self, Entry, Fields, Record},
+        acceptance::{self, Addition, Entry, Fields, Record},
     },
     profiles::decimal_name,
     translator::{Node, parse, scalar},
@@ -11,7 +11,13 @@ use crate::{
 
 fn content(node: Node<'_, '_>) -> String {
     if let Some(text) = scalar(node) {
-        let amount = decimal_name(node.tag_name().name()).and_then(|_| Decimal::parse(&text));
+        let name = node.tag_name().name();
+        if name == "SubDNo"
+            && let Ok(n) = text.trim().parse::<u8>()
+        {
+            return n.to_string();
+        }
+        let amount = decimal_name(name).and_then(|_| Decimal::parse(&text));
         return amount.map_or(text, |v| v.value().normalized().to_plain_string());
     }
     node.descendants()
@@ -89,6 +95,29 @@ fn header(root: Node<'_, '_>, award: Node<'_, '_>, info: Node<'_, '_>) -> Fields
     result
 }
 
+fn body(node: Node<'_, '_>) -> String {
+    node.descendants()
+        .filter(Node::is_text)
+        .filter_map(|s| s.text())
+        .filter(|s| !s.trim().is_empty())
+        .collect()
+}
+
+fn addition(gap: Node<'_, '_>) -> Addition {
+    let value = |tag| child(gap, tag).map_or_default(body);
+    Addition {
+        surrounding: [value("ComplCaption"), value("ComplTail")],
+        // GAEB 2008-001, PerfNo 1003: Empty in X84 and X86 has different placeholder text.
+        answer: (!gap.has_attribute("Empty")).then(|| {
+            [
+                value("ComplBody"),
+                value("ComplBodyDec"),
+                value("ComplBodyInt"),
+            ]
+        }),
+    }
+}
+
 fn item(node: Node<'_, '_>) -> Fields {
     let mut result = fields(node);
     let ns = node.tag_name().namespace().unwrap_or_default();
@@ -120,27 +149,25 @@ fn item(node: Node<'_, '_>) -> Fields {
     for gap in node.descendants().filter(|n| {
         n.tag_name().name() == "TextComplement" && n.attribute("Kind") == Some("Bidder")
     }) {
-        let Some(label) = gap.attribute("MarkLbl") else {
+        let Some(raw) = gap.attribute("MarkLbl") else {
             continue;
         };
+        let (negative, digits) = crate::rules::text::label(raw);
+        let sign = if negative { "-" } else { "" };
         let body = gap
             .children()
             .find(|&n| bidder_body(n))
-            .map_or_default(|n| {
-                n.descendants()
-                    .filter(Node::is_text)
-                    .filter_map(|s| s.text())
-                    .filter(|s| !s.trim().is_empty())
-                    .collect()
-            });
-        result
-            .terms
-            .insert(format!("Complement/{label}"), (gap.range().start, body));
+            .map_or_default(body);
+        result.terms.insert(
+            format!("Complement/{sign}{digits}"),
+            (gap.range().start, body),
+        );
     }
     result
 }
 
-fn record(root: Node<'_, '_>, ns: &str) -> Result<Record, Diagnostic> {
+fn record(root: Node<'_, '_>, profile: Profile) -> Result<Record, Diagnostic> {
+    let ns = profile.namespace;
     let award = required(root, "Award")?;
     let bill = required(award, "BoQ")?;
     let info = required(bill, "BoQInfo")?;
@@ -149,6 +176,8 @@ fn record(root: Node<'_, '_>, ns: &str) -> Result<Record, Diagnostic> {
         contractor: party(award, "CTR"),
         owner: party(award, "OWN"),
         items: vec![],
+        passages: vec![],
+        additions: std::collections::HashMap::new(),
         groups: vec![],
         adjustments: vec![],
     };
@@ -157,6 +186,27 @@ fn record(root: Node<'_, '_>, ns: &str) -> Result<Record, Diagnostic> {
         .filter(|n| n.tag_name().namespace() == Some(ns))
     {
         match node.tag_name().name() {
+            "Remark" | "PerfDescr"
+                if node
+                    .parent_element()
+                    .is_some_and(|p| matches!(p.tag_name().name(), "BoQBody" | "Itemlist")) =>
+            {
+                if profile.phase == "86"
+                    && let Some(part) = super::passage(
+                        node,
+                        profile,
+                        record.items.len(),
+                        record.groups.len().saturating_sub(1),
+                    )?
+                {
+                    record.passages.push(part);
+                }
+                for gap in node.descendants().filter(|n| {
+                    n.has_tag_name((ns, "TextComplement")) && n.attribute("Kind") == Some("Bidder")
+                }) {
+                    record.additions.insert(gap.range().start, addition(gap));
+                }
+            }
             "BoQInfo" | "BoQCtgy" => {
                 let mut values = fields(node);
                 let totals = child(node, "Totals");
@@ -190,7 +240,7 @@ fn record(root: Node<'_, '_>, ns: &str) -> Result<Record, Diagnostic> {
 fn ordered(doc: &Document) -> Result<Record, Diagnostic> {
     let profile = doc.identified()?;
     let xml = parse(doc)?;
-    record(xml.root_element(), profile.namespace)
+    record(xml.root_element(), profile)
 }
 
 impl Document {
@@ -229,7 +279,7 @@ impl Document {
         let findings = acceptance::check(
             &mut terms,
             bid.bid_model(quote.phase)?,
-            &record(root, source.namespace)?,
+            &record(root, source)?,
             &ordered(bid)?,
             &ordered(contract)?,
         );

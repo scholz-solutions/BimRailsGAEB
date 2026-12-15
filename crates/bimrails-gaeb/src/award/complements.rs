@@ -72,16 +72,37 @@ fn compare(required: &[Description], offered: &[Description], at: usize, issues:
     }
 }
 
-pub(super) fn check(request: &Award, bid: &Award, issues: &mut Vec<Issue>) {
-    let mut replies = HashMap::<_, VecDeque<_>>::new();
-    for (i, part) in bid.passages.iter().enumerate() {
-        replies.entry(&part.anchor).or_default().push_back(i);
+fn matching<'a>(
+    source: &'a [Passage],
+    target: &'a [Passage],
+) -> impl Iterator<Item = (&'a Passage, Option<&'a Passage>)> {
+    let mut replies = HashMap::<_, (usize, VecDeque<_>)>::new();
+    for part in source {
+        replies.entry(&part.anchor).or_default().0 += 1;
     }
-    let mut matched = vec![false; bid.passages.len()];
-    for part in &request.passages {
-        if let Some(i) = replies.get_mut(&part.anchor).and_then(VecDeque::pop_front) {
-            matched[i] = true;
-            let response = &bid.passages[i];
+    for part in target {
+        replies.entry(&part.anchor).or_default().1.push_back(part);
+    }
+    source.iter().map(move |part| {
+        let reply = replies.get_mut(&part.anchor).and_then(|(needed, queue)| {
+            // GAEB 2008-001, Remark DBDGGGLA: several remarks can precede
+            // the same scope. X86 retains even those without a bidder field.
+            while queue.len() > *needed && queue.front().is_some_and(|p| p.descriptions.is_empty())
+            {
+                queue.pop_front();
+            }
+            *needed -= 1;
+            queue.pop_front()
+        });
+        (part, reply)
+    })
+}
+
+pub(super) fn check(request: &Award, bid: &Award, issues: &mut Vec<Issue>) {
+    let mut matched = HashSet::new();
+    for (part, reply) in matching(&request.passages, &bid.passages) {
+        if let Some(response) = reply {
+            matched.insert(response.offset);
             compare(
                 &part.descriptions,
                 &response.descriptions,
@@ -92,11 +113,41 @@ pub(super) fn check(request: &Award, bid: &Award, issues: &mut Vec<Issue>) {
             compare(&part.descriptions, &[], bid.offset, issues);
         }
     }
-    for (part, found) in bid.passages.iter().zip(matched) {
-        if !found {
+    for part in &bid.passages {
+        if !matched.contains(&part.offset) {
             compare(&[], &part.descriptions, part.offset, issues);
         }
     }
+}
+
+pub(crate) struct Link {
+    pub source: usize,
+    pub target: Option<usize>,
+    pub carrier: Option<usize>,
+}
+
+// GAEB 3.1 §4.3, 3.2–3.4 §3.3: X84 abbreviates each description to
+// its requested additions. A repeated label in the next description is independent.
+pub(crate) fn links(source: &[Passage], target: &[Passage]) -> Vec<Link> {
+    let mut result = Vec::new();
+    for (part, reply) in matching(source, target) {
+        for (i, description) in part.descriptions.iter().enumerate() {
+            let answers: HashMap<_, _> = reply
+                .and_then(|r| r.descriptions.get(i))
+                .into_iter()
+                .flat_map(|d| &d.labels)
+                .map(|(key, at)| (label(key), *at))
+                .collect();
+            for (key, at) in &description.labels {
+                result.push(Link {
+                    source: *at,
+                    target: answers.get(&label(key)).copied(),
+                    carrier: reply.map(|r| r.offset),
+                });
+            }
+        }
+    }
+    result
 }
 
 // MarkLbl is local to one Description. PerfDescr can have several (X83 tgPerfDescr).

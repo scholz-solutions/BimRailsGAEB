@@ -28,6 +28,7 @@ import bvbs_offer
 import bvbs_tender
 import bvbs_text
 import calculations
+import complement_keys
 import components
 import confirmation
 import conversion
@@ -150,6 +151,7 @@ OPERATIONS = {
         awards,
         supplement_awards,
         price_breakdown,
+        complement_keys,
         award_pairs,
         alternative_awards,
         renumber,
@@ -480,7 +482,6 @@ def run(root):
     time_bid.run(root, rows, verdicts)
     time_contract.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)
-    remark_answers.run(root, verdicts)
     subnumbers.run(root, verdicts)
     sustainability.run(root, verdicts)
     encoding.run(root, rows, verdicts)
@@ -520,8 +521,10 @@ def run(root):
     item_digits.run(root, verdicts)
     section_bids.run(root, verdicts)
     awards.run(root, verdicts)
+    remark_answers.run(root, verdicts)
     supplement_awards.run(root, verdicts)
     price_breakdown.run(root, verdicts)
+    complement_keys.run(root, verdicts)
     award_pairs.run(root, verdicts)
     alternative_awards.run(root, verdicts)
     difference_awards.run(root, verdicts)

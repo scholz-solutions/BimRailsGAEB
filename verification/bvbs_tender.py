@@ -395,7 +395,7 @@ def check(root):
         invitation, offer = (Path(p[1]).read_bytes() for p in paths)
         ref = published(root, version)
         if version == "3.3":
-            printed_notes(xml(invitation))
+            printed_notes(xml(invitation), root)
             original = next((root / "files/47").glob("*.[Xx]81"))
             assert notes(xml(invitation)) == notes(xml(original.read_bytes()))
             assert not list(ref.iter("{*}AddText", "{*}image"))

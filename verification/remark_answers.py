@@ -1,4 +1,4 @@
-"""GAEB 3.1 §4.3, 3.2 §4.6.15, 3.3/3.4 §4.6.16 and X83/X84 PerfDescr/Description/@ID."""
+"""GAEB 3.1 §4.3, 3.2 §4.6.15, 3.3/3.4 §4.6.16 and X83/X84 Description/@ID."""
 
 from copy import deepcopy
 from decimal import Decimal
@@ -7,17 +7,24 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 from award_pairs import locations
-from awards import rows
+from awards import NUMBER, rows
 from lxml import etree as ET
 from preparation import reference
 from tender import DATE, PROGRAM, xml
 
 REMARK, PERF = "DBDGJNLA", "DBDGFLOA"
-FIRST, SECOND = (c * 8 + ("-" + c * 4) * 3 + "-" + c * 12 for c in "ab")
+FIRST, SECOND, ITEM = (c * 8 + ("-" + c * 4) * 3 + "-" + c * 12 for c in "abc")
 
 
 def complement(node):
     return node.find(".//{*}TextComplement[@Kind='Bidder']")
+
+
+def prepend(tree, scope, element):
+    namespace = ET.QName(tree).namespace
+    for node in element.iter():
+        node.tag = f"{{{namespace}}}{ET.QName(node).localname}"
+    tree.find(".//{*}" + scope).insert(0, element)
 
 
 def sample(root, phase, base, version, double):
@@ -26,12 +33,18 @@ def sample(root, phase, base, version, double):
     doc = xml(original.read_bytes())
     for tag, scope in (("Remark", "BoQBody"), ("PerfDescr", "Itemlist")):
         carrier = next(n for n in doc.iter("{*}" + tag) if complement(n) is not None)
-        for node in carrier.iter():
-            node.tag = f"{{{ET.QName(tree).namespace}}}{ET.QName(node).localname}"
-        tree.find(".//{*}" + scope).insert(0, carrier)
+        prepend(tree, scope, carrier)
+    if double and phase != 84:
+        prepend(tree, "BoQBody", doc.find(".//{*}Remark[@ID='DBDGGGLA']"))
     if version != "3.1":
         desc = next(complement(carrier).iterancestors("{*}Description"))
         desc.set("ID", FIRST)
+        item = tree.find(".//{*}Item")
+        if phase == 84:
+            empty = deepcopy(desc)
+            empty.find(".//{*}DetailTxt").clear()
+            item.append(empty)
+        item.find("{*}Description").set("ID", ITEM)
         if double:
             other = deepcopy(desc)
             other.set("ID", SECOND)
@@ -84,12 +97,13 @@ def controls(raw, version):
         ("bid.complement", complement(node)),
     )
     if version != "3.1":
-        tree = xml(raw)
-        desc = tree.find(".//{*}PerfDescr/{*}Description")
-        desc.set("ID", SECOND)
-        yield control("changed", tree, ("bid.description-id", desc))
-        del desc.attrib["ID"]
-        yield control("deleted", tree, ("bid.description-id", desc))
+        for tag in ("Item", "PerfDescr"):
+            tree = xml(raw)
+            desc = tree.find(f".//{{*}}{tag}/{{*}}Description")
+            desc.set("ID", SECOND)
+            yield control(tag + "-changed", tree, ("bid.description-id", desc))
+            del desc.attrib["ID"]
+            yield control(tag + "-deleted", tree, ("bid.description-id", desc))
 
 
 def inputs(kind):
@@ -114,6 +128,8 @@ def prepare(request, args, kind):
 def inspect(raw, kind, v):
     tree = xml(raw)
     assert tree.findtext(".//{*}PerfDescr/{*}PerfNo") == "1003"
+    if v != "3.1":
+        assert tree.find(".//{*}Item/{*}Description").get("ID") == ITEM
     found = []
     for tag in ("Remark", "PerfDescr"):
         (node,) = tree.iter("{*}" + tag)
@@ -181,8 +197,127 @@ def run(root, verdicts):
                     right.write_bytes(raw)
                     print(y, right, v, "84", "Award", "bid", file=probes, sep="\t")
                     print(source, right, kind, pending, expected, file=cases, sep="\t")
+        order_cases(root, out, probes)
     for row, status in zip(rows(manifest), verdicts(root, manifest), strict=True):
         assert status == "valid", (row, status)
+
+
+# GAEB 3.1 §4.3, 3.2–3.4 §3.3. In 42-001, Empty="Yes" in X84
+# leaves the original placeholders in X86, including captions and tails.
+def reference_order(root, key, version, offer, double):
+    base = root / "awards" / f"{key}-1.X86"
+    tree = xml(sample(root, 86, base, version, double))
+    path = ".//{*}TextComplement[@Kind='Bidder']"
+    gaps = tree.findall(path)
+    for gap, reply in zip(gaps, offer.findall(path), strict=True):
+        if reply.get("Empty") == "Yes":
+            continue
+        del gap.attrib["Empty"]
+        body = deepcopy(reply.find("{*}ComplBody"))
+        for node in body.iter():
+            node.tag = f"{{{ET.QName(tree).namespace}}}{ET.QName(node).localname}"
+        ET.cleanup_namespaces(body)
+        gap.replace(gap.find("{*}ComplBody"), body)
+    return tree
+
+
+def passages(tree):
+    return [
+        ET.canonicalize(
+            ET.tostring(n, encoding="unicode"), strip_text=True, rewrite_prefixes=True
+        )
+        for n in tree.iter("{*}Remark", "{*}PerfDescr")
+    ]
+
+
+def changes(tree):
+    for tag in ("Remark", "PerfDescr"):
+        order = deepcopy(tree)
+        parent = order.find(".//{*}" + tag)
+        field = complement(parent)
+        caption = field.find("{*}ComplCaption/{*}span")
+        original = caption.text
+        caption.text = "Anderer Hinweis"
+        yield control(tag + "-caption", order, ("award.description", field))
+        caption.text = original
+        field.find("{*}ComplBody/{*}span").text = "Anderes Angebot"
+        yield control(tag + "-text", order, ("award.complement", field))
+        field.getparent().remove(field)
+        yield control(tag + "-missing", order, ("award.complement", parent))
+        parent.getparent().remove(parent)
+        yield control(
+            tag + "-absent", order, ("award.complement", order.find(".//{*}BoQInfo"))
+        )
+
+
+def award(request, bid):
+    result = request.award_bid(
+        bid, DATE, PROGRAM, contract_number=NUMBER, contract_date=DATE
+    )
+    assert not result.open, result.open
+    return result.document.to_bytes()
+
+
+def orders(root, key, version, source, bid, kind):
+    double = kind == "double"
+    data = bid.read_bytes()
+    reference = reference_order(root, key, version, xml(data), double)
+    yield control("control", reference)
+    if kind == "complete":
+        yield from changes(reference)
+    if double:
+        order = deepcopy(reference)
+        first, second = order.iter("{*}Remark")
+        assert complement(first) is None
+        field = complement(second)
+        field.find("{*}ComplBody/{*}span").text = "Anderes Angebot"
+        yield control("next-remark", order, ("award.complement", field))
+    raw = award(gaeb.Document(source.read_bytes()), gaeb.Document(data))
+    assert passages(xml(raw)) == passages(reference), bid
+    yield "derived", raw, "-"
+
+
+def order_cases(root, out, probes):
+    schemas = {k: x for k, _, _, x, *_ in rows(root / "awards/cases.tsv")}
+    with (out / "orders.tsv").open("w", encoding="utf-8") as cases:
+        for _, _, path, v, *_ in rows(root / "preparation/cases.tsv"):
+            key = Path(path).stem
+            if key == "sortsys":
+                continue
+            for kind in (
+                ["reference", "complete"]
+                if v == "3.1"
+                else ["reference", "complete", "double"]
+            ):
+                source = out / (key + ("-double" if kind == "double" else "") + ".X83")
+                bid = out / f"{source.stem}-{kind}.X84"
+                for variant, data, expected in orders(root, key, v, source, bid, kind):
+                    path = out / f"{bid.stem}-{variant}.X86"
+                    path.write_bytes(data)
+                    print(
+                        schemas[key],
+                        path,
+                        v,
+                        "86",
+                        "Award",
+                        "contract",
+                        file=probes,
+                        sep="\t",
+                    )
+                    print(source, bid, path, variant, expected, file=cases, sep="\t")
+
+
+def check_orders(out):
+    cases = list(rows(out / "orders.tsv"))
+    assert len(cases) == 69
+    for source, bid, path, kind, expected in cases:
+        request = gaeb.Document(Path(source).read_bytes())
+        offer = gaeb.Document(Path(bid).read_bytes())
+        raw = Path(path).read_bytes()
+        if kind == "derived":
+            assert award(request, offer) == raw
+        issues = request.check_award(offer, gaeb.Document(raw))
+        assert diagnostics(issues) == expected, (path, issues, expected)
 
 
 def diagnostics(errors):
@@ -197,7 +332,7 @@ def check(root):
         document = gaeb.Document(Path(path).read_bytes())
         assert not schemas(Path(x)).validate(document), path
     cases = list(rows(out / "cases.tsv"))
-    assert len(cases) == 54
+    assert len(cases) == 60
     for source, right, kind, pending, expected in cases:
         original = Path(source).read_bytes()
         request = gaeb.Document(original)
@@ -216,3 +351,4 @@ def check(root):
         errors = request.check_bid(gaeb.Document(raw))
         assert diagnostics(errors) == expected, (right, errors, expected)
         assert request.to_bytes() == original
+    check_orders(out)

@@ -30,6 +30,59 @@ fn lead(editor: &Editor) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+// BVBS AVA §1.2, PDF 46 pp. 5, 7, 9, 10 and 46.
+pub(super) fn printed_notes(xml: &roxmltree::Document<'_>) {
+    let extra: Vec<_> = xml
+        .descendants()
+        .filter(|n| n.has_tag_name("AddText"))
+        .collect();
+    assert_eq!(extra.len(), 9);
+    let text = |i: usize| {
+        extra[i]
+            .descendants()
+            .filter(roxmltree::Node::is_text)
+            .filter_map(|n| n.text())
+            .collect::<String>()
+    };
+    let numbers = text(3);
+    for (value, count) in [("10.765", 15), ("10.75", 1), ("10.7", 3)] {
+        assert_eq!(
+            numbers
+                .matches(&format!("1,45\u{a0}{value}\u{a0}cm"))
+                .count(),
+            count
+        );
+    }
+    let colors = extra[4].descendants().filter_map(|n| {
+        let (_, value) = n.attribute("style")?.split_once("color:rgb(")?;
+        let (rgb, _) = value.split_once(')')?;
+        (rgb != "0,0,0").then_some(rgb)
+    });
+    let palette = "128,0,0 0,128,0 128,128,0 0,0,128 128,0,128 0,128,128 128,128,128 \
+                   192,192,192 255,0,0 0,255,0 255,255,0 0,0,255 255,0,255 0,255,255";
+    assert!(colors.eq(palette.split_whitespace()));
+    let grid = text(6);
+    for entry in [
+        "K9816/05",
+        "K9816/06",
+        "K9816/07",
+        "9.9.98I876",
+        "9.9.98I45678",
+        "9.9.98I2345",
+    ] {
+        assert!(grid.contains(entry));
+    }
+    let images = extra[7].descendants().filter(|n| n.has_tag_name("image"));
+    assert!(
+        images
+            .map(|n| n.attribute("width"))
+            .eq([Some("320"), Some("395")])
+    );
+    assert!(
+        text(8).ends_with("Er garantiert mit seiner Unterschrift die Einhaltung der Determine.")
+    );
+}
+
 pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
     let out = root.join("bvbs-import");
     let cases = fs::read_to_string(out.join("probe.tsv"))?;
@@ -52,6 +105,9 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
         let editor = doc.editor();
         if phase == "83" {
             lead(&editor)?;
+        } else {
+            let tree = roxmltree::Document::parse(str::from_utf8(doc.as_bytes())?)?;
+            printed_notes(&tree);
         }
         for line in spans.lines() {
             let parts: Vec<_> = line.split('\t').collect();

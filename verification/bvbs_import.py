@@ -1,10 +1,14 @@
 """BVBS 3.3 AVA (11.06.2021) §§1, 2.1, 2.3 and Bauausführung (04.04.2024) §1."""
 
+import re
 from base64 import b64decode
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+from PIL import Image, ImageChops, ImageStat
+from pypdf import PdfReader
 from renumber import oz
 from tender import name, xml
 from tree_edits import fragments
@@ -25,10 +29,49 @@ def pictures(node, count):
         assert data.startswith(b"\xff\xd8") and data.rstrip(b"\0").endswith(b"\xff\xd9")
 
 
-# BVBS AVA §1.2, PDF 46 pp. 3–10, archives 47 and 49.
-def printed_notes(doc):
+# BVBS AVA §1.2, PDF 46 p. 10. The PDF recompresses both JPEGs.
+def printed_pictures(node, page):
+    images = list(node.iter("{*}image"))
+    cells = node.findall(".//{*}table[@org='TAB']/{*}tr/{*}td")
+    assert len(cells) == 3 and images[1] in cells[2].iter("{*}image")
+    for image, key in zip(images, ("/Image2", "/Image3"), strict=True):
+        expected = page.images[key].image.convert("RGB")
+        with Image.open(BytesIO(b64decode(image.text))) as actual:
+            assert actual.size == expected.size
+            difference = ImageChops.difference(
+                actual.convert("RGB").resize((16, 16)), expected.resize((16, 16))
+            )
+            assert max(ImageStat.Stat(difference).mean) <= 2
+
+
+def printed_content(extra, pdf):
+    # PDF 46 pp. 7, 9 and 46. Ignore printer wrapping inside table cells.
+    for index, page in ((4, 7), (6, 9), (8, 46)):
+        text = "".join(pdf.pages[page - 1].extract_text().split())
+        body = text.split("WährungsangabeninEUR", 1)[1].split("Druckdatum:", 1)[0]
+        detail = extra[index].find("{*}DetailAddText")
+        assert "".join("".join(detail.itertext()).split()) == body, page
+    # Colour labels repeat. Compare RGB operators in print order.
+    expected = [
+        ",".join(str(round(v * 255)) for v in rgb)
+        for rgb, op in pdf.pages[6].get_contents().operations
+        if op == b"rg" and any(rgb)
+    ]
+    actual = [
+        match[1]
+        for span in extra[4].iter("{*}span")
+        if (match := re.search(r"color:rgb\((.*?)\)", span.get("style", "")))
+        and match[1] != "0,0,0"
+    ]
+    assert len(expected) == 14 and actual == expected
+
+
+# BVBS AVA §1.2, PDF 46 pp. 3–10, 46, archives 47 and 49.
+def printed_notes(doc, root):
     extra = list(doc.iter("{*}AddText"))
     assert len(extra) == 9
+    pdf = PdfReader(root / "downloads/46.pdf")
+    printed_content(extra, pdf)
     assert [n.findtext("{*}DetailAddText/{*}p/{*}span") for n in extra[:8]] == [
         "Vertragliche Regelungen oder Ähnliches",
         "Struktur des Musterleistungsverzeichnisses",
@@ -48,8 +91,10 @@ def printed_notes(doc):
         f"text-align:{a};" for a in ("center", "left", "right", "justify")
     ]
     assert "text-indent:-38px" in paras[6] and "text-indent:38px" in paras[7]
-    assert "".join(extra[3].itertext()).count("\u00a0") == 40
-    assert "1,45\u00a010.765\u00a0cm" in "".join(extra[3].itertext())
+    text = "".join(extra[3].itertext())
+    expected = re.findall(r"1,45\s+(10\.\d+)\s+cm", pdf.pages[4].extract_text())
+    assert text.count("\u00a0") == 40 and len(expected) == 19
+    assert re.findall(r"1,45\xa0(10\.\d+)\xa0cm", text) == expected
     assert len(extra[3].find(".//{*}ul")) == 4 and len(extra[3].find(".//{*}ol")) == 3
     printed_fonts(extra[4], extra[5])
     tabs, grid = extra[6].iter("{*}table")
@@ -61,6 +106,7 @@ def printed_notes(doc):
         "Index",
     ]
     pictures(extra[7], 2)
+    printed_pictures(extra[7], pdf.pages[9])
     assert [
         sha256(b64decode(n.text)).hexdigest() for n in extra[7].iter("{*}image")
     ] == [
@@ -75,7 +121,6 @@ def printed_fonts(formatting, sizes):
     assert "font-style:italic" in styles["fett und kursiv, "]
     assert "vertical-align:sub" in styles["Tiefgestellt"]
     assert "vertical-align:super" in styles["Hochgestellt"]
-    assert "color:rgb(0,128,128)" in styles["blaugrün, "]
     combined = styles["fett und kursiv und unterstrichen und durchgestrichen. "]
     assert {
         "text-decoration:underline",
@@ -91,8 +136,8 @@ def printed_fonts(formatting, sizes):
         assert node.text.rstrip(".").endswith(f" {28 if size == 26 else size}")
 
 
-def ava_text(doc, items):
-    printed_notes(doc)
+def ava_text(doc, items, root):
+    printed_notes(doc, root)
     assert len(doc.findall(".//{*}Remark")) == 14
     code = items["1.10.11.10"].find("{*}Description/{*}StLNo")
     assert (code.get("Type"), code.text) == ("StLB", "8911010341121202")
@@ -232,7 +277,7 @@ def check(root):
         areas = {oz(n): n for n in tree.iter("{*}BoQCtgy")}
         assert len(items) + len(areas) == count
         if phase == "81":
-            ava_text(tree, items)
+            ava_text(tree, items, root)
             ava_groups(items, areas)
             ava_markups(items)
         else:

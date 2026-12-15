@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import ZipFile
 
+REFERENCE_PRINTS = {"46.pdf", "55.pdf", "56.pdf"}
+
 
 def download(url: str) -> bytes:
     request = urllib.request.Request(
@@ -63,7 +65,12 @@ def main(root: Path, inputs_only: bool) -> None:
     (root / "downloads").mkdir(exist_ok=True, parents=True)
     records = Path(__file__).with_name("sources.tsv").read_text().splitlines()
     if inputs_only:
-        records = [r for r in records if not r.split("\t")[0].endswith(".pdf")]
+        records = [
+            row
+            for row in records
+            if (name := row.split("\t", 1)[0]) in REFERENCE_PRINTS
+            or not name.endswith(".pdf")
+        ]
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda row: fetch(root, row), records))
     # The 2007 X84 ZIP references both siblings from the full 2007 package.
@@ -75,7 +82,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
     parser.add_argument(
-        "--inputs-only", action="store_true", help="skip reference PDFs"
+        "--inputs-only",
+        action="store_true",
+        help="skip documents not used by the verification suite",
     )
     args = parser.parse_args()
     main(args.directory, args.inputs_only)
