@@ -1,5 +1,6 @@
 """GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1–2."""
 
+import invoices
 from lxml import etree as ET
 
 EXPECTED = {
@@ -8,6 +9,9 @@ EXPECTED = {
     "text-bidder": ["text.bidder"],
     "text-legacy-label": [],
     "text-label": ["text.label"],
+    "text-shared-label": ["text.label"],
+    "text-scope": [],
+    "text-bidder-only": ["text.short-bidder"],
     "text-outline": [],
     "text-wrong-flag": ["text.outline"],
     "text-short": [],
@@ -38,6 +42,14 @@ def samples(version):
     else:
         yield "text-label", a + b, owner + f"<Text><p>{duplicate}</p></Text>", ""
         yield "text-short-bidder", a, "", bidder
+        yield (
+            "text-shared-label",
+            a + b,
+            complement("1", "Bidder"),
+            complement("+01", "Owner"),
+        )
+        yield "text-scope", a + b, bidder, owner
+        yield "text-bidder-only", None, "", bidder
     # Description 2 names ComplTSB in 3.1, ComplTSA from 3.2 onward.
     good, bad = (b, a) if version == "3.1" else (a, b)
     yield "text-outline", good, "", owner
@@ -46,28 +58,45 @@ def samples(version):
     yield "text-short-flag", None, "", owner
 
 
-def variants(cases, root):
+def bills(cases, root):
     for xsd, path, version, phase, family, kind in cases:
-        if kind != "category-zero":
-            continue
-        tree = ET.parse(path, ET.XMLParser(resolve_entities=False, no_network=True))
-        desc = tree.find(".//{*}Item/{*}Description")
-        ns = ET.QName(desc).namespace
+        if kind in {"category-zero", "embedded"}:
+            yield xsd, version, phase, family, path.read_bytes()
+    for _, xsd, version, phase, _, raw in invoices.originals(root):
+        yield xsd, version, phase, "Invoice", raw
+
+
+def replace(desc, test, flags, detail, short):
+    outline = ""
+    if short:
+        mark = "" if test == "text-short-flag" else "<OutlTSA>Yes</OutlTSA>"
+        outline = f"<OutlineText>{mark}<OutlTxt>{short}</OutlTxt></OutlineText>"
+    content = (
+        outline
+        if flags is None
+        else f"<CompleteText>{flags}<DetailTxt>{detail}</DetailTxt>{outline}</CompleteText>"
+    )
+    ns = ET.QName(desc).namespace
+    desc[:] = ET.fromstring(f'<Description xmlns="{ns}">{content}</Description>')
+
+
+def variants(cases, root):
+    for xsd, version, phase, family, raw in bills(cases, root):
+        tree = ET.fromstring(raw, ET.XMLParser(no_network=True, resolve_entities=False))
+        first, *rest = tree.findall(".//{*}BoQ//{*}Item/{*}Description")
+        if family != "Award":
+            # BVBS AVA X81 repeats MarkLbl across different positions.
+            replace(rest[0], "text-short", None, "", complement("1", "Owner"))
         for test, flags, detail, short in samples(version):
-            outline = ""
-            if short:
-                mark = "" if test == "text-short-flag" else "<OutlTSA>Yes</OutlTSA>"
-                outline = f"<OutlineText>{mark}<OutlTxt>{short}</OutlTxt></OutlineText>"
-            content = (
-                outline
-                if flags is None
-                else f"<CompleteText>{flags}<DetailTxt>{detail}</DetailTxt>{outline}</CompleteText>"
-            )
-            desc[:] = ET.fromstring(
-                f'<Description xmlns="{ns}">{content}</Description>'
-            )
-            target = root / "generated" / f"{version}-{test}.xml"
-            tree.write(target, encoding="utf-8")
+            if family != "Award" and test not in {
+                "text-shared-label",
+                "text-scope",
+                "text-bidder-only",
+            }:
+                continue
+            replace(first, test, flags, detail, short)
+            target = root / "generated" / f"{version}-{phase}-{test}.xml"
+            target.write_bytes(ET.tostring(tree, encoding="utf-8"))
             yield xsd, target, version, phase, family, test
 
 
@@ -113,11 +142,17 @@ def markers(desc, short, kinds, v, ns):
 
 
 def additional(path, version, phase, family, kind):
-    if family != "Award" or kind in EXPECTED or kind in {"truncated", "entity", "utf8"}:
+    if (
+        family not in {"Award", "Invoice", "ElementalCosting"}
+        or kind in EXPECTED
+        or kind in {"truncated", "entity", "utf8"}
+    ):
         return
     tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
     ns = {"g": ET.QName(tree.getroot()).namespace}
-    for desc in tree.xpath("//g:Description[.//g:TextComplement]", namespaces=ns):
+    for desc in tree.xpath(
+        f"/g:GAEB/g:{family}/g:BoQ//g:Description[.//g:TextComplement]", namespaces=ns
+    ):
         yield from codes(desc, version, phase, ns)
 
 

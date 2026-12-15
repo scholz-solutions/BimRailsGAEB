@@ -75,14 +75,16 @@ fn section<'a>(
 
 pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Observations {
     let mut entries = vec![];
-    if profile.family != "Award" {
-        return entries;
-    }
     let ns = profile.namespace;
     for desc in root
-        .descendants()
+        .children()
+        .filter(|n| n.has_tag_name((ns, profile.family)))
+        .flat_map(|family| family.children())
+        .filter(|n| n.has_tag_name((ns, "BoQ")))
+        .flat_map(|bill| bill.descendants())
         .filter(|n| n.has_tag_name((ns, "Description")))
     {
+        // BVBS AVA X81 repeats MarkLbl across items. Both texts share one Description.
         let mut labels = HashSet::new();
         let full = child(desc, "CompleteText");
         if let Some(detail) = full.and_then(|n| child(n, "DetailTxt")) {
