@@ -30,6 +30,23 @@ pub(super) fn empty_modifier(node: Node<'_, '_>) -> bool {
         && factor.children().all(blank)
 }
 
+// GAEB 3.1 §5.1, general tgDescription. X84 from 3.2 allows only
+// CompleteText. Removing just OutlineText leaves an invalid empty Description.
+pub(super) fn outline_only(node: Node<'_, '_>, from: Shape, to: Shape) -> bool {
+    let ns = node.tag_name().namespace();
+    node.attributes().len() == 0
+        && child(node, "OutlineText").is_some()
+        && to.required().any(|name| name == "CompleteText")
+        && node.children().all(|n| {
+            let tag = n.tag_name();
+            blank(n)
+                || (n.is_element()
+                    && tag.namespace() == ns
+                    && from.child(tag.name()).is_some()
+                    && to.child(tag.name()).is_none())
+        })
+}
+
 // Item rule 6 (3.3 §11.2.3, 3.4 §12.2.3): a single split covers the
 // position. In 3.1/3.2 tgQtySplit cannot express an unassigned share.
 pub(super) fn whole_quantity(item: Node<'_, '_>, split: Node<'_, '_>) -> bool {

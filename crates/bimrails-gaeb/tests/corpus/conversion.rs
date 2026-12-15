@@ -232,6 +232,40 @@ fn check_open_order(result: &Conversion, mode: &str, context: &str) {
     }
 }
 
+fn check_outline(result: &Conversion, mode: &str, context: &str) {
+    if mode == "outlineopen" {
+        assert_eq!(result.open.len(), 1, "{context}");
+        assert_eq!(
+            result.open[0].message, "missing /GAEB/Award/CTR",
+            "{context}"
+        );
+    } else {
+        assert!(result.open.is_empty(), "{context}");
+    }
+    let losses = [
+        ("/GAEB/Award/BoQ/BoQInfo/LblBoQ", "<LblBoQ>Kanal</LblBoQ>"),
+        (
+            "/GAEB/Award/BoQ/BoQInfo/OutlCompl",
+            "<OutlCompl>OutTxt</OutlCompl>",
+        ),
+        (
+            "/GAEB/Award/BoQ/BoQBody/Remark/Description",
+            concat!(
+                "<Description><OutlineText><OutlTxt><TextOutlTxt><span>Hinweis &amp; Anlage</span>",
+                "</TextOutlTxt></OutlTxt></OutlineText></Description>"
+            ),
+        ),
+    ];
+    assert!(
+        result
+            .losses
+            .iter()
+            .map(|l| (l.path.as_str(), l.original.as_slice()))
+            .eq(losses.map(|(path, xml)| (path, xml.as_bytes()))),
+        "{context}"
+    );
+}
+
 fn report(result: &Conversion, mode: &str, context: &str) {
     match mode {
         "preserve" | "required" | "labels" | "complements" | "agreement" | "description"
@@ -276,6 +310,7 @@ fn report(result: &Conversion, mode: &str, context: &str) {
             "{context}"
         ),
         "catalogue" => check_catalogue(result, context),
+        "outline" | "outlineopen" => check_outline(result, mode, context),
         "forbidden" => assert!(!result.losses.is_empty(), "{context}"),
         "project" => {}
         original => {

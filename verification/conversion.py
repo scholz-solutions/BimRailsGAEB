@@ -440,6 +440,55 @@ def fields(targets, stage):
         )
 
 
+OUTLINE = (
+    b"<Description><OutlineText><OutlTxt><TextOutlTxt><span>Hinweis &amp; Anlage</span>"
+    b"</TextOutlTxt></OutlTxt></OutlineText></Description>"
+)
+BILL_LABEL = b"<LblBoQ>Kanal</LblBoQ>"
+SHORT = b"<OutlCompl>OutTxt</OutlCompl>"
+
+
+def outlines(targets, stage):
+    # 3.1 §5.1. The general Award schema accepts an outline in DP 84.
+    # X84 tgRemark/Description is optional, but tgDescription requires CompleteText.
+    old, narrow, seed = targets["3.1", "84"]
+    _, general, _ = targets["3.1", "83"]
+    bidder = (
+        b"<CTR><Address><Name1>Fa. A</Name1><Street>Markt 2</Street>"
+        b"<PCode>10115</PCode><City>Berlin</City></Address></CTR>"
+    )
+    for party, mode in ((bidder, "outline"), (b"", "outlineopen")):
+        empty = (
+            seed.read_bytes()
+            .replace(b"</DP>", b"</DP>" + party)
+            .replace(b"<BoQBody/>", b'<BoQBody><Remark ID="r"></Remark></BoQBody>')
+        )
+        stage(narrow, empty, True)
+        raw = empty.replace(b"<BoQBkdn>", BILL_LABEL + SHORT + b"<BoQBkdn>").replace(
+            b"</Remark>", OUTLINE + b"</Remark>"
+        )
+        source = stage(general, raw, True)
+        for version in ("3.2", "3.3", "3.4"):
+            new, schema, _ = targets[version, "84"]
+            reference = stage(schema, rebase(raw, old, new), False)
+            fixed = rebase(empty, old, new)
+            stage(schema, fixed, bool(party))
+            stage(
+                schema, fixed.replace(b"</Remark>", b"<Description/></Remark>"), False
+            )
+            yield source, old, "84", new, reference, mode
+
+
+def check_outline(result, mode, context):
+    expected = ["missing /GAEB/Award/CTR"] if mode == "outlineopen" else []
+    assert [issue.message for issue in result.open] == expected, context
+    assert [(loss.path, loss.original) for loss in result.losses] == [
+        ("/GAEB/Award/BoQ/BoQInfo/LblBoQ", BILL_LABEL),
+        ("/GAEB/Award/BoQ/BoQInfo/OutlCompl", SHORT),
+        ("/GAEB/Award/BoQ/BoQBody/Remark/Description", OUTLINE),
+    ], context
+
+
 def candidates(rows, targets, stage):
     versions = {v for v, _ in targets}
     for _, path, version, phase, _, kind, valid in rows:
@@ -474,6 +523,7 @@ def candidates(rows, targets, stage):
     yield from currencies(targets, stage)
     yield from order_requirements(targets, stage)
     yield from fields(targets, stage)
+    yield from outlines(targets, stage)
 
 
 def classify(result, valid_source):
@@ -720,6 +770,15 @@ def check_open_order(result, mode, context):
         assert issue.code == code and field in issue.message, context
 
 
+def check_catalogue(result, context):
+    assert not result.open, context
+    assert tuple(loss.original for loss in result.losses) == CUSTOM_TYPES, context
+    assert all(
+        loss.path.endswith("/Ctlg/CtlgType") and "miscellaneous" in loss.reason
+        for loss in result.losses
+    ), context
+
+
 def check_report(result, mode, context):
     if mode in {
         "preserve",
@@ -744,12 +803,9 @@ def check_report(result, mode, context):
             "BoQ" in d.message and d.line and d.column for d in result.open
         ), context
     elif mode == "catalogue":
-        assert not result.open, context
-        assert tuple(loss.original for loss in result.losses) == CUSTOM_TYPES, context
-        assert all(
-            loss.path.endswith("/Ctlg/CtlgType") and "miscellaneous" in loss.reason
-            for loss in result.losses
-        ), context
+        check_catalogue(result, context)
+    elif mode in {"outline", "outlineopen"}:
+        check_outline(result, mode, context)
     elif mode == "forbidden":
         assert result.losses, context
     elif mode != "project":
@@ -844,6 +900,8 @@ def check(root):
             "loss",
             "missing",
             "required",
+            "outline",
+            "outlineopen",
             "labels",
             "lots",
             "split",

@@ -337,6 +337,15 @@ impl Plan<'_> {
         let Some(target) = to.child(name) else {
             return self.order_alias(child, to);
         };
+        if name == "Description"
+            && version == "3.1"
+            && self.target.profile.phase == "84"
+            && self.target.profile.version != "3.1"
+            && !to.required().any(|n| n == name)
+            && legacy::outline_only(child, old, target)
+        {
+            return None;
+        }
         if name == "QtySplit"
             && target.required().any(|n| n == "CtlgAssign")
             && !old.required().any(|n| n == "CtlgAssign")
