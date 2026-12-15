@@ -1,0 +1,436 @@
+use super::{
+    Award, BREAKDOWN, COMPLEMENTS, Issue, PositionNumber, QUANTITY, STRUCTURE,
+    confirmation::Terms,
+    contract::{Amount, Prices, price},
+    totals::Adjustment,
+};
+use crate::Decimal;
+use bigdecimal::BigDecimal;
+use std::collections::{BTreeMap, HashMap};
+
+const SOURCE: &str = "GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X86";
+const CHOICE: &str = "GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3, tgAccepted, tgItem/ProvisAccpt";
+const PRICE: &str = "GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17";
+
+#[derive(Default)]
+pub(crate) struct Fields {
+    pub offset: usize,
+    pub terms: Terms,
+    pub parts: Vec<Self>,
+    pub omitted: bool,
+}
+
+pub(crate) struct Entry<K> {
+    pub key: K,
+    pub fields: Fields,
+}
+
+pub(crate) struct Record {
+    pub header: Fields,
+    pub contractor: Fields,
+    pub owner: Fields,
+    pub items: Vec<Entry<PositionNumber>>,
+    pub groups: Vec<Entry<Vec<String>>>,
+    pub adjustments: Vec<Option<Adjustment>>,
+}
+
+impl Fields {
+    fn get(&self, key: &str) -> Option<&str> {
+        self.terms.get(key).map(|(_, v)| v.as_str())
+    }
+
+    fn location(&self, key: &str) -> usize {
+        self.terms.get(key).map_or(self.offset, |(at, _)| *at)
+    }
+
+    fn number(&self, key: &str) -> Option<BigDecimal> {
+        Decimal::parse(self.get(key)?).map(|d| d.value().clone())
+    }
+}
+
+#[derive(Default)]
+struct Findings(Vec<Issue>);
+
+impl Findings {
+    fn mismatch(&mut self, actual: &Fields, key: &str, code: &'static str, source: &str) {
+        self.0.push(Issue::new(
+            actual.location(key),
+            code,
+            &format!("inconsistent {key}"),
+            source,
+        ));
+    }
+
+    fn fields(
+        &mut self,
+        actual: &Fields,
+        expected: &Fields,
+        keys: &str,
+        code: &'static str,
+        source: &str,
+    ) {
+        for key in keys.split_ascii_whitespace() {
+            if actual.get(key) != expected.get(key) {
+                self.mismatch(actual, key, code, source);
+            }
+        }
+    }
+
+    fn subset(
+        &mut self,
+        actual: &Fields,
+        expected: &Fields,
+        prefix: &str,
+        code: &'static str,
+        source: &str,
+    ) {
+        for key in expected.terms.keys().filter(|k| k.starts_with(prefix)) {
+            if actual.get(key) != expected.get(key) {
+                self.mismatch(actual, key, code, source);
+            }
+        }
+    }
+
+    fn header(&mut self, request: &Record, bid: &Record, order: &Record) {
+        self.subset(&order.header, &request.header, "", "award.project", SOURCE);
+        self.subset(&order.owner, &request.owner, "", "award.owner", SOURCE);
+        self.subset(
+            &order.contractor,
+            &bid.contractor,
+            "",
+            "award.contractor",
+            SOURCE,
+        );
+    }
+
+    fn indexed(
+        &mut self,
+        actual: &Fields,
+        expected: &Fields,
+        prefix: &str,
+        code: &'static str,
+        source: &str,
+    ) {
+        self.subset(actual, expected, prefix, code, source);
+        for key in actual
+            .terms
+            .keys()
+            .filter(|k| k.starts_with(prefix) && !expected.terms.contains_key(*k))
+        {
+            self.mismatch(actual, key, code, source);
+        }
+    }
+
+    fn line(&mut self, source: &Fields, quote: &Fields, actual: &Fields) {
+        self.detail(source, quote, actual);
+        self.indexed(
+            actual,
+            source,
+            "QtySplit/",
+            "award.quantity",
+            "GAEB X83/X86 tgItem/QtySplit",
+        );
+        self.indexed(
+            actual,
+            quote,
+            "Complement/",
+            "award.complement",
+            COMPLEMENTS,
+        );
+        // X83/X84/X86 tgSubDescr: subitems are identified by SubDNo within one OZ.
+        if source.parts.len() != actual.parts.len() {
+            self.mismatch(actual, "SubDescr", "award.position", STRUCTURE);
+        }
+        if source.parts.is_empty() {
+            return;
+        }
+        let parts: HashMap<_, _> = quote.parts.iter().map(|p| (p.get("SubDNo"), p)).collect();
+        let empty = Fields::default();
+        for (requested, ordered) in source.parts.iter().zip(&actual.parts) {
+            let quoted = parts
+                .get(&requested.get("SubDNo"))
+                .copied()
+                .unwrap_or(&empty);
+            self.detail(requested, quoted, ordered);
+        }
+    }
+
+    fn detail(&mut self, source: &Fields, quote: &Fields, actual: &Fields) {
+        self.fields(
+            actual,
+            source,
+            "kind NotAppl MarkupType MarkupIt UPBkdn QtyTBD SubDNo QtySpec UPSpec SumDescr LumpSumItem HourIt",
+            "award.position",
+            STRUCTURE,
+        );
+        self.fields(actual, source, "QU", "award.unit", QUANTITY);
+        let quantity = if source.get("QtyTBD") == Some("Yes") {
+            quote
+        } else {
+            source
+        };
+        self.fields(actual, quantity, "Qty", "award.quantity", QUANTITY);
+        self.fields(actual, source, "Description", "award.description", SOURCE);
+        self.fields(
+            actual,
+            quote,
+            "UP UP110 Markup DiscountPcnt",
+            "award.price",
+            PRICE,
+        );
+        self.fields(
+            actual,
+            quote,
+            "UPComp1 UPComp2 UPComp3 UPComp4 UPComp5 UPComp6",
+            "award.components",
+            BREAKDOWN,
+        );
+    }
+
+    fn execution(&mut self, source: &Fields, actual: &Fields) -> bool {
+        self.fields(actual, source, "Provis", "award.provisional", CHOICE);
+        let provisional = source.get("Provis");
+        let accepted = actual.get("ProvisAccpt");
+        if accepted.is_some()
+            && (provisional.is_none() || (accepted == Some("No") && actual.get("IT").is_some()))
+        {
+            self.mismatch(actual, "ProvisAccpt", "award.provisional", CHOICE);
+        }
+        accepted.map_or(provisional != Some("WithoutTotal"), |s| s == "Yes")
+    }
+
+    fn amounts(&mut self, actual: &Fields, amount: &Amount) {
+        for (key, value) in [("IT", &amount.total), ("ITMarkup", &amount.basis)] {
+            if &actual.number(key) != value {
+                self.mismatch(actual, key, "award.amount", PRICE);
+            }
+        }
+    }
+
+    fn totals(&mut self, actual: &Fields, quote: &Fields, total: &BigDecimal, net: &BigDecimal) {
+        self.fields(
+            actual,
+            quote,
+            "DiscountPcnt DiscountAmt TotalLSUM VAT",
+            "award.total",
+            PRICE,
+        );
+        if (quote.get("Total").is_some() || actual.get("Total").is_some())
+            && actual.number("Total").as_ref() != Some(total)
+        {
+            self.mismatch(actual, "Total", "award.total", PRICE);
+        }
+        for key in ["TotAfterDisc", "TotalNet"] {
+            if (quote.get(key).is_some() || actual.get(key).is_some())
+                && actual.number(key).as_ref() != Some(net)
+            {
+                self.mismatch(actual, key, "award.total", PRICE);
+            }
+        }
+        if let Some(rate) = quote.get("VAT").and_then(Decimal::parse) {
+            let vat = crate::pricing::surcharge(net, &rate, None);
+            let gross = net + &vat;
+            for (key, value) in [("VATAmount", &vat), ("TotalGross", &gross)] {
+                if (quote.get(key).is_some() || actual.get(key).is_some())
+                    && actual.number(key).as_ref() != Some(value)
+                {
+                    self.mismatch(actual, key, "award.total", PRICE);
+                }
+            }
+        }
+    }
+}
+
+// The same group number may occur in distinct sections. Each selected
+// execution can contain several positions or several complete categories.
+type ExecutionGroup = (bool, Vec<String>, String);
+
+#[derive(Default)]
+struct Elections<'a> {
+    members: BTreeMap<ExecutionGroup, Vec<(u8, &'a Fields)>>,
+}
+
+impl<'a> Elections<'a> {
+    fn include(
+        &mut self,
+        findings: &mut Findings,
+        path: &[String],
+        group: bool,
+        source: &Fields,
+        actual: &'a Fields,
+    ) -> bool {
+        let (key, serial) = if group {
+            ("ALNBGroupNo", "ALNBSerNo")
+        } else {
+            ("ALNGroupNo", "ALNSerNo")
+        };
+        findings.fields(actual, source, key, "award.alternative", CHOICE);
+        findings.fields(actual, source, serial, "award.alternative", CHOICE);
+        let Some(id) = source.get(key) else {
+            if actual.get("Accepted").is_some() {
+                findings.mismatch(actual, "Accepted", "award.alternative", CHOICE);
+            }
+            return true;
+        };
+        let number = source
+            .get(serial)
+            .and_then(|s| s.parse::<u8>().ok())
+            .unwrap_or_default();
+        self.members
+            .entry((group, path.to_vec(), id.to_owned()))
+            .or_default()
+            .push((number, actual));
+        match actual.get("Accepted") {
+            Some("AltAccept") => true,
+            Some("BasReject") => false,
+            _ => number == 0,
+        }
+    }
+
+    fn verify(self, findings: &mut Findings) {
+        for members in self.members.into_values() {
+            let selected = members
+                .iter()
+                .find(|(n, f)| *n > 0 && f.get("Accepted") == Some("AltAccept"))
+                .map(|(n, _)| *n);
+            for (serial, actual) in members {
+                let expected = match selected {
+                    Some(_) if serial == 0 => Some("BasReject"),
+                    Some(n) if serial == n => Some("AltAccept"),
+                    _ => None,
+                };
+                if actual.get("Accepted") != expected {
+                    findings.mismatch(actual, "Accepted", "award.alternative", CHOICE);
+                }
+            }
+        }
+    }
+}
+
+fn align<'a, K: std::fmt::Debug + Eq + std::hash::Hash>(
+    requested: &[Entry<K>],
+    ordered: &'a [Entry<K>],
+    offset: usize,
+    findings: &mut Findings,
+) -> Vec<Option<&'a Fields>> {
+    let mut keys: HashMap<_, _> = requested
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (&e.key, i))
+        .collect();
+    let mut result = vec![None; requested.len()];
+    let mut previous = None;
+    for entry in ordered {
+        let Some(i) = keys.remove(&entry.key) else {
+            findings.mismatch(&entry.fields, "OZ", "award.position", STRUCTURE);
+            continue;
+        };
+        if previous.is_some_and(|last| last > i) {
+            findings.mismatch(&entry.fields, "OZ sequence", "award.position", STRUCTURE);
+        }
+        result[i] = Some(&entry.fields);
+        previous = Some(i);
+    }
+    for entry in requested {
+        if keys.contains_key(&entry.key) {
+            findings.0.push(Issue::new(
+                offset,
+                "award.position",
+                &format!("missing OZ {:?}", entry.key),
+                STRUCTURE,
+            ));
+        }
+    }
+    result
+}
+
+fn groups(
+    request: &Record,
+    bid: &Record,
+    order: &Record,
+    mut prices: Prices,
+    findings: &mut Findings,
+) {
+    let mut choices = Elections::default();
+    let aligned = align(
+        &request.groups,
+        &order.groups,
+        order.header.offset,
+        findings,
+    );
+    for (((entry, quote), actual), adjustment) in request
+        .groups
+        .iter()
+        .zip(&bid.groups)
+        .zip(aligned)
+        .zip(&bid.adjustments)
+        .rev()
+    {
+        let Some(actual) = actual else { continue };
+        findings.fields(
+            actual,
+            &entry.fields,
+            "LblTx NotApplBoQ",
+            "award.description",
+            SOURCE,
+        );
+        let path = &entry.key[..entry.key.len().saturating_sub(1)];
+        let chosen = choices.include(findings, path, true, &entry.fields, actual)
+            && entry.fields.get("NotApplBoQ") != Some("Yes");
+        if let Some((total, net)) = prices.close(entry.key.clone(), chosen, adjustment.as_ref()) {
+            findings.totals(actual, &quote.fields, &total, &net);
+        }
+    }
+    choices.verify(findings);
+}
+
+pub(crate) fn check(
+    terms: &mut Award,
+    prices: &Award,
+    request: &Record,
+    bid: &Record,
+    order: &Record,
+) -> Vec<Issue> {
+    let mut findings = Findings::default();
+    findings.header(request, bid, order);
+    let aligned = align(
+        &request.items,
+        &order.items,
+        order.header.offset,
+        &mut findings,
+    );
+    let mut choices = Elections::default();
+    for (((line, entry), quote), actual) in terms
+        .positions
+        .iter_mut()
+        .zip(&request.items)
+        .zip(&bid.items)
+        .zip(&aligned)
+    {
+        let Some(actual) = actual else { continue };
+        findings.line(&entry.fields, &quote.fields, actual);
+        let selected = choices.include(
+            &mut findings,
+            &entry.key.categories,
+            false,
+            &entry.fields,
+            actual,
+        );
+        let accepted = findings.execution(&entry.fields, actual);
+        line.unit_only = !(selected && accepted);
+        if actual.omitted
+            && let Some(id) = &line.item.id
+        {
+            terms.omitted.insert(id.clone());
+        }
+    }
+    choices.verify(&mut findings);
+    let expected = price(terms, prices);
+    for (actual, amount) in aligned.into_iter().zip(&expected.lines) {
+        if let Some(actual) = actual {
+            findings.amounts(actual, amount);
+        }
+    }
+    groups(request, bid, order, expected, &mut findings);
+    findings.0
+}

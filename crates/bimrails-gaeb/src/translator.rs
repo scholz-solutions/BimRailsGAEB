@@ -177,33 +177,54 @@ impl Document {
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Xml<'_>, Diagnostic> {
     let source = std::str::from_utf8(bytes).map_err(|e| {
-        let valid = &bytes[..e.valid_up_to()];
+        let (line, column) = crate::location::prefix(&bytes[..e.valid_up_to()]);
         Diagnostic {
             code: "xml.encoding",
             message: e.to_string(),
-            line: valid.split(|&b| b == b'\n').count(),
-            column: valid
-                .rsplit(|&b| b == b'\n')
-                .next()
-                .and_then(|line| std::str::from_utf8(line).ok())
-                .map_or(1, |s| s.chars().count() + 1),
+            line,
+            column,
         }
     })?;
-    Xml::parse(source).map_err(|e| Diagnostic {
-        code: "xml.syntax",
-        message: e.to_string(),
-        line: e.pos().row as usize,
-        column: e.pos().col as usize,
+    Xml::parse(source).map_err(|e| {
+        let (line, column) = syntax_position(source, e.pos());
+        Diagnostic {
+            code: "xml.syntax",
+            message: e.to_string(),
+            line,
+            column,
+        }
     })
 }
 
+// roxmltree 0.21 counts only LF. Recover the offset before normalizing bare CR.
+fn syntax_position(source: &str, pos: roxmltree::TextPos) -> (usize, usize) {
+    let (row, col) = (pos.row as usize, pos.col as usize);
+    if !source.contains('\r') || row == 0 || col == 0 {
+        return (row, col);
+    }
+    let start = if row == 1 {
+        0
+    } else {
+        source
+            .match_indices('\n')
+            .nth(row - 2)
+            .map_or(source.len(), |(i, _)| i + 1)
+    };
+    let offset = source[start..]
+        .char_indices()
+        .nth(col - 1)
+        .map_or(source.len(), |(i, _)| start + i);
+    crate::location::prefix(&source.as_bytes()[..offset])
+}
+
 fn error(node: Node<'_, '_>, code: &'static str, message: &str) -> Diagnostic {
-    let pos = node.document().text_pos_at(node.range().start);
+    let (line, column) =
+        crate::location::prefix(&node.document().input_text().as_bytes()[..node.range().start]);
     Diagnostic {
         code,
         message: message.into(),
-        line: pos.row as usize,
-        column: pos.col as usize,
+        line,
+        column,
     }
 }
 

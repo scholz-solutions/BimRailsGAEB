@@ -1,4 +1,5 @@
 //! XML boundary for the X83 and X84 projections.
+mod acceptance;
 pub(super) mod confirmation;
 use super::{Node, error, observe, scalar};
 use crate::{
@@ -167,6 +168,14 @@ pub(super) fn markup(node: Node<'_, '_>) -> Markup {
     }
 }
 
+pub(super) fn omitted_item_ids(group: Node<'_, '_>) -> impl Iterator<Item = String> {
+    let ns = group.tag_name().namespace().unwrap_or_default();
+    group
+        .descendants()
+        .filter(move |n| n.has_tag_name((ns, "Item")))
+        .filter_map(|n| n.attribute("ID").map(str::to_owned))
+}
+
 fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     let number = position_number(node, ns)?;
     let mut complements = vec![];
@@ -290,6 +299,7 @@ pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Awa
         categories: paths,
         layout: Layout::from_positions(&positions, phase == "83"),
         positions,
+        omitted: HashSet::new(),
         offset: info.range().start,
         comments_allowed: project.and_then(|p| text(p, "BidCommPerm")).as_deref() == Some("Yes"),
     })

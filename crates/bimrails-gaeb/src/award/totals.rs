@@ -1,7 +1,7 @@
 use super::{Basis, Position};
-use crate::{Decimal, pricing::rounded_amounts};
+use crate::{Decimal, ItemAmount, pricing::rounded_amounts};
 use bigdecimal::{BigDecimal, RoundingMode, Signed, Zero};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Contract values computed from positions, in the bill currency.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -43,6 +43,7 @@ pub(crate) struct Line {
 }
 
 pub(crate) struct Section {
+    pub id: String,
     pub parent: Option<usize>,
     pub adjustment: Option<Adjustment>,
     pub vat: Option<Decimal>,
@@ -52,12 +53,14 @@ pub(crate) struct Section {
 pub(crate) struct Contract {
     pub id: String,
     pub sections: Vec<Section>,
+    pub omitted: HashSet<String>,
 }
 
 // GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4, 3.4 §12.2.3 MarkupItem 3–4.
 // A reference can point into an earlier category of the same bill.
 pub(super) fn referenced<'a>(
     lines: &[Reference],
+    omitted: &HashSet<String>,
     lookup: impl Fn(&str) -> Option<(&'a Position, &'a super::ItemFacts)>,
 ) -> Option<BigDecimal> {
     if lines.is_empty() {
@@ -66,6 +69,11 @@ pub(super) fn referenced<'a>(
     lines
         .iter()
         .map(|reference| {
+            // GAEB 3.2–3.4 §§4.5.2, 4.5.4 and 3.4 §12.2.3 MarkupItem 3.
+            // A rejected section is not a missing ID. Its items contribute zero.
+            if omitted.contains(&reference.id) {
+                return Some(BigDecimal::from(0));
+            }
             let (line, facts) = lookup(&reference.id)?;
             if line.markup.is_some() {
                 return None;
@@ -119,6 +127,7 @@ fn distribute(parts: &mut VatBases, before: &BigDecimal, after: &BigDecimal) -> 
 }
 
 struct Amounts {
+    incomplete: bool,
     net: BigDecimal,
     bases: Option<VatBases>,
 }
@@ -126,6 +135,7 @@ struct Amounts {
 impl Default for Amounts {
     fn default() -> Self {
         Self {
+            incomplete: false,
             net: BigDecimal::from(0).with_scale(2),
             bases: Some(BTreeMap::new()),
         }
@@ -141,6 +151,7 @@ impl Amounts {
     }
 
     fn merge(&mut self, other: Self) {
+        self.incomplete |= other.incomplete;
         self.net += other.net;
         if let (Some(parts), Some(extra)) = (&mut self.bases, other.bases) {
             for (key, value) in extra {
@@ -178,7 +189,7 @@ impl Amounts {
 }
 
 impl Contract {
-    fn calculate(&self) -> Option<Amounts> {
+    fn calculate(&self, mut record: impl FnMut(&str, Option<&BigDecimal>)) -> Option<Amounts> {
         let items: HashMap<_, _> = self
             .sections
             .iter()
@@ -191,28 +202,48 @@ impl Contract {
             let mut basis = Basis::default();
             for line in &section.lines {
                 let p = &line.position;
-                let list = referenced(&p.references, |id| {
+                let list = referenced(&p.references, &self.omitted, |id| {
                     items.get(id).map(|&item| (item, &item.item.facts))
                 });
                 let value = basis
                     .price(p, &p.item.facts, p.percentage.as_ref(), list.as_ref())
-                    .contribution?;
-                subtotal.add(line.vat.as_ref().or(section.vat.as_ref()), &value);
+                    .contribution;
+                // BVBS AVA 3.3 §4.5: the XML retains nominal prices even for unselected alternatives.
+                if !p.unit_only && !p.item.facts.status.cancelled {
+                    record(p.item.id.as_deref()?, value.as_ref());
+                }
+                if let Some(value) = value {
+                    subtotal.add(line.vat.as_ref().or(section.vat.as_ref()), &value);
+                } else {
+                    subtotal.incomplete = true;
+                }
             }
             if let Some(change) = &section.adjustment {
                 subtotal.adjust(change);
             }
             if let Some(parent) = section.parent {
+                record(&section.id, (!subtotal.incomplete).then_some(&subtotal.net));
                 totals.get_mut(parent)?.merge(subtotal);
             } else if index == 0 {
-                return Some(subtotal);
+                return (!subtotal.incomplete).then_some(subtotal);
             }
         }
         None
     }
 
+    pub fn amounts(self) -> Vec<ItemAmount> {
+        let mut rows = vec![];
+        let _ = self.calculate(|id, value| {
+            rows.push(ItemAmount {
+                id: id.into(),
+                total: value.cloned(),
+            });
+        });
+        rows
+    }
+
     pub fn total(self) -> BillTotal {
-        let amounts = self.calculate();
+        let amounts = self.calculate(|_, _| {});
         BillTotal {
             id: self.id,
             gross: amounts.as_ref().and_then(Amounts::gross),

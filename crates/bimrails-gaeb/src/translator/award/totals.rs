@@ -1,6 +1,6 @@
 use super::{Document, Node, alternative, child, error, position, scalar, text};
 use crate::{
-    BillTotal, Decimal, Diagnostic,
+    BillTotal, Decimal, Diagnostic, ItemAmount,
     award::totals::{Adjustment, Contract, Line, Reference, Section},
 };
 
@@ -60,13 +60,25 @@ fn line(node: Node<'_, '_>, ns: &str) -> Result<Line, Diagnostic> {
     })
 }
 
-fn contract(bill: Node<'_, '_>, ns: &str) -> Result<Contract, Diagnostic> {
-    let id = bill
-        .attribute("ID")
-        .ok_or_else(|| error(bill, "gaeb.missing", "missing BoQ ID"))?;
-    let mut pending = vec![(bill, None, None)];
+fn contract<'a>(
+    bill: Node<'a, '_>,
+    ns: &str,
+    ids: &mut std::collections::HashSet<&'a str>,
+) -> Result<Contract, Diagnostic> {
+    let mut identify = |node: Node<'a, '_>| {
+        let id = node
+            .attribute("ID")
+            .ok_or_else(|| error(node, "gaeb.missing", "missing ID"))?;
+        if !ids.insert(id) {
+            return Err(error(node, "gaeb.duplicate", "duplicate ID"));
+        }
+        Ok(id)
+    };
+    let id = identify(bill)?;
+    let mut pending = vec![(bill, id, None, None)];
     let mut sections = Vec::new();
-    while let Some((node, parent, inherited)) = pending.pop() {
+    let mut omitted = std::collections::HashSet::new();
+    while let Some((node, section_id, parent, inherited)) = pending.pop() {
         let totals = if parent.is_none() {
             child(node, "BoQInfo").and_then(|n| child(n, "Totals"))
         } else {
@@ -84,7 +96,9 @@ fn contract(bill: Node<'_, '_>, ns: &str) -> Result<Contract, Diagnostic> {
                 if !alternative(group, "ALNBSerNo")
                     && text(group, "NotApplBoQ").as_deref() != Some("Yes")
                 {
-                    pending.push((group, Some(sections.len()), vat.clone()));
+                    pending.push((group, identify(group)?, Some(sections.len()), vat.clone()));
+                } else {
+                    omitted.extend(super::omitted_item_ids(group));
                 }
             }
             if let Some(list) = child(body, "Itemlist") {
@@ -92,11 +106,13 @@ fn contract(bill: Node<'_, '_>, ns: &str) -> Result<Contract, Diagnostic> {
                     .children()
                     .filter(|n| n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
                 {
+                    identify(n)?;
                     lines.push(line(n, ns)?);
                 }
             }
         }
         sections.push(Section {
+            id: section_id.to_owned(),
             parent,
             vat,
             adjustment: totals.map(adjustment).transpose()?.flatten(),
@@ -106,6 +122,7 @@ fn contract(bill: Node<'_, '_>, ns: &str) -> Result<Contract, Diagnostic> {
     Ok(Contract {
         id: id.to_owned(),
         sections,
+        omitted,
     })
 }
 
@@ -115,17 +132,36 @@ impl Document {
     /// # Errors
     /// Requires an identifiable X86 with unambiguous amounts and identifiers.
     pub fn bill_totals(&self) -> Result<Vec<BillTotal>, Diagnostic> {
+        self.contracts(Contract::total)
+    }
+
+    /// Recalculate X86 net amounts for selected items, surcharges and sections.
+    /// Each section follows its contents and includes its own adjustments.
+    /// Unselected alternatives and cancelled entries have no row.
+    ///
+    /// # Errors
+    /// Requires an identifiable X86 with unambiguous amounts and identifiers.
+    pub fn contract_amounts(&self) -> Result<Vec<ItemAmount>, Diagnostic> {
+        Ok(self
+            .contracts(Contract::amounts)?
+            .into_iter()
+            .flatten()
+            .collect())
+    }
+
+    fn contracts<T>(&self, evaluate: impl Fn(Contract) -> T) -> Result<Vec<T>, Diagnostic> {
         let profile = self.identified()?;
         if profile.phase != "86" {
             return Err(self.at(0, "gaeb.phase", "contract totals require X86".into()));
         }
         let ns = profile.namespace;
         let xml = super::super::parse(self.as_bytes())?;
+        let mut ids = std::collections::HashSet::new();
         xml.root_element()
             .children()
             .filter(|n| n.has_tag_name((ns, "Award")))
             .flat_map(|award| award.children().filter(|n| n.has_tag_name((ns, "BoQ"))))
-            .map(|bill| contract(bill, ns).map(Contract::total))
+            .map(|bill| contract(bill, ns, &mut ids).map(&evaluate))
             .collect()
     }
 }

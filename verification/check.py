@@ -10,9 +10,11 @@ from itertools import groupby
 from pathlib import Path
 
 import allocations
+import award_pairs
 import awards
 import bids
 import bimrails_gaeb as gaeb
+import bvbs_ava
 import bvbs_offer
 import bvbs_text
 import components
@@ -22,6 +24,7 @@ import costs
 import descriptions
 import differences
 import estimates
+import fuzz
 import handles
 import lexical
 import lump
@@ -34,6 +37,7 @@ import order_rules
 import orders
 import preparation
 import prices
+import purchase
 import reconcile
 import relations
 import renumber
@@ -70,7 +74,7 @@ def verdicts(root, manifest):
         stdout=subprocess.PIPE,
         encoding="utf-8",
     )
-    return result.stdout.splitlines()
+    return result.stdout.removesuffix("\n").split("\n")
 
 
 def oracle(root, cases):
@@ -271,6 +275,7 @@ def check_python(rows, root):
     bids.check(root)
     orders.check(root)
     order_reply.check(root)
+    purchase.check(root)
     confirmation.check(root)
     order_rules.check(root)
     reconcile.check(root)
@@ -279,16 +284,19 @@ def check_python(rows, root):
     tender.check(root)
     preparation.check(root)
     estimates.check(root)
+    bvbs_ava.check(root)
     bvbs_offer.check(root)
     bvbs_text.check(root)
     markup.check(root)
     measurements.check(root)
     components.check(root)
     awards.check(root)
+    award_pairs.check(root)
     renumber.check(root)
     tree_edits.check(root)
     moving.check(root)
     sequences.check(root)
+    fuzz.check(root)
     handles.check(root)
     type_probes.check(root)
     relations.check(root)
@@ -351,18 +359,22 @@ def run(root):
     preparation.run(root, rows, verdicts)
     estimates.run(root, rows, verdicts)
     order_reply.run(root, rows, verdicts)
+    purchase.run(root, rows, verdicts)
     confirmation.run(root, rows, verdicts)
     order_rules.run(root, rows, verdicts)
+    bvbs_ava.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
     bvbs_text.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
     measurements.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
     awards.run(root, verdicts)
+    award_pairs.run(root, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)
     moving.run(root, rows, verdicts)
     sequences.run(root, verdicts)
+    fuzz.run(root, rows, verdicts)
     check_python(rows, root)
     subprocess.run(
         [

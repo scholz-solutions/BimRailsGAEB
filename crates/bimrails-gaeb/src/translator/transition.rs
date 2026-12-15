@@ -7,7 +7,7 @@ use super::{
     shapes::{Edition, Shape},
 };
 use crate::{
-    AwardData, BidData, Diagnostic, Document, IssueData, OrderReply,
+    AwardData, BidData, Diagnostic, Document, IssueData, OrderReply, Purchase,
     transition::{self, Strategy, Transition},
 };
 use quick_xml::escape::escape;
@@ -56,6 +56,7 @@ pub(super) fn calendar(value: &str) -> bool {
 struct Inputs<'a> {
     bid: Option<&'a BidData>,
     order: Option<&'a OrderReply>,
+    purchase: Option<&'a Purchase>,
     selected: Option<(&'a Document, &'a AwardData)>,
     estimate: Option<&'a crate::EstimateData>,
 }
@@ -148,6 +149,26 @@ impl Document {
         })
     }
 
+    /// Order X94 items at the quoted terms. A partial selection uses the
+    /// quantities specified by the customer, without repricing.
+    ///
+    /// # Errors
+    /// Rejects unavailable items, unknown IDs, invalid quantities and invalid headers.
+    pub fn prepare_purchase(
+        &self,
+        data: &IssueData<'_>,
+        purchase: &Purchase,
+    ) -> Result<Derivation, Diagnostic> {
+        self.transfer(
+            "96",
+            data,
+            Inputs {
+                purchase: Some(purchase),
+                ..Inputs::default()
+            },
+        )
+    }
+
     fn transfer(
         &self,
         phase: &str,
@@ -189,11 +210,13 @@ impl Document {
         };
         let empty_bid = BidData::default();
         let empty_order = OrderReply::default();
+        let empty_purchase = Purchase::default();
         match route.strategy {
             transition::Strategy::Bid => writer.prepare(input.bid.unwrap_or(&empty_bid))?,
             transition::Strategy::Supplier(exchange) => {
                 writer.supply(root, exchange, input.order.unwrap_or(&empty_order))?;
             }
+            Strategy::Purchase => writer.buy(root, input.purchase.unwrap_or(&empty_purchase))?,
             Strategy::Invitation { .. } => {}
             Strategy::Estimate => {
                 if data.boq_id.is_some() {
@@ -240,7 +263,7 @@ struct Writer<'a> {
     route: &'a Transition,
     data: &'a IssueData<'a>,
     bid: Option<bid::Response<'a>>,
-    order: Option<crate::order::reply::Reply<'a>>,
+    order: Option<supplier::Preparation<'a>>,
     changes: contract::Changes<'a>,
     open: Vec<Diagnostic>,
     xml: String,
@@ -354,8 +377,11 @@ impl<'a> Writer<'a> {
         if node.parent_element().is_none() {
             let _ = write!(self.xml, r#" xmlns="{}""#, self.target.profile.namespace);
         }
+        // X94 and X96 restrict tgDP differently. A text field refined to
+        // tgDP can retain its value only through its declared base type.
         if let Some(local) = super::shapes::refinement(node)
             && let Some(actual) = shape.child(&format!("^{local}"))
+            && !actual.incompatible(shape, || scalar(node))
         {
             let _ = write!(
                 self.xml,
@@ -463,6 +489,14 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let name = node.tag_name().name();
+        if name == "OrderItem"
+            && self
+                .order
+                .as_ref()
+                .is_some_and(|order| order.omits(node.range().start))
+        {
+            return Ok(());
+        }
         if name == "BoQ" && self.bid.is_some() {
             self.contractor(node);
         }

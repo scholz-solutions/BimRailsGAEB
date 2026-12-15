@@ -228,7 +228,7 @@ impl Plan {
         for quote in &quotes {
             let position = quote.position;
             let basis = groups.entry(&position.number.categories).or_default();
-            let list = super::totals::referenced(&position.references, |key| {
+            let list = super::totals::referenced(&position.references, &award.omitted, |key| {
                 let item = quotes.get(*ids.get(key)?)?;
                 Some((item.position, &item.input))
             });

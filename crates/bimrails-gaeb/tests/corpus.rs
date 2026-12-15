@@ -1,8 +1,12 @@
 //! Public API checks driven by the independently validated manifest.
+#[path = "corpus/award_pairs.rs"]
+mod award_pairs;
 #[path = "corpus/awards.rs"]
 mod awards;
 #[path = "corpus/bids.rs"]
 mod bids;
+#[path = "corpus/bvbs_ava.rs"]
+mod bvbs_ava;
 #[path = "corpus/bvbs_offer.rs"]
 mod bvbs_offer;
 #[path = "corpus/bvbs_text.rs"]
@@ -17,6 +21,8 @@ mod conversion;
 mod differences;
 #[path = "corpus/estimates.rs"]
 mod estimates;
+#[path = "corpus/fuzz.rs"]
+mod fuzz;
 #[path = "corpus/handles.rs"]
 mod handles;
 #[path = "corpus/markup.rs"]
@@ -33,6 +39,8 @@ mod order_rules;
 mod orders;
 #[path = "corpus/preparation.rs"]
 mod preparation;
+#[path = "corpus/purchase.rs"]
+mod purchase;
 #[path = "corpus/reconcile.rs"]
 mod reconcile;
 #[path = "corpus/relations.rs"]
@@ -142,20 +150,24 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     type_probes::check(root)?;
     moving::check(root)?;
     order_reply::check(root)?;
+    purchase::check(root)?;
     confirmation::check(root)?;
     order_rules::check(root)?;
     sequences::check(root)?;
+    fuzz::check(root)?;
     handles::check(root)?;
     relations::check(root)?;
     tender::check(root)?;
     preparation::check(root)?;
     estimates::check(root)?;
+    bvbs_ava::check(root)?;
     bvbs_offer::check(root)?;
     bvbs_text::check(root)?;
     markup::check(root)?;
     measurements::check(root)?;
     components::check(root)?;
     awards::check(root)?;
+    award_pairs::check(root)?;
     Ok(())
 }
 

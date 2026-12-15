@@ -54,7 +54,7 @@ pub(crate) fn surcharge(
     rounded_amounts(&(base * rate), discount).after_discount
 }
 
-/// Computed position total for an Item, without aggregating the bill.
+/// Net amount of a position, surcharge or section.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct ItemAmount {

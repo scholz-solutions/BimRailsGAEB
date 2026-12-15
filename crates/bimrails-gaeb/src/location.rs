@@ -57,18 +57,25 @@ const BLOCK: usize = 512;
 #[derive(Debug)]
 pub(super) struct Coordinates(Vec<(usize, usize)>);
 
-fn advance((mut line, mut column): (usize, usize), bytes: &[u8]) -> (usize, usize) {
+// XML 1.0 §2.11. CRLF counts once even across two coordinate blocks.
+fn advance((mut line, mut column): (usize, usize), bytes: &[u8], mut cr: bool) -> (usize, usize) {
     for &byte in bytes {
         match byte {
-            b'\n' => {
+            b'\n' if cr => {}
+            b'\r' | b'\n' => {
                 line += 1;
                 column = 1;
             }
             0x80..=0xbf => {}
             _ => column += 1,
         }
+        cr = byte == b'\r';
     }
     (line, column)
+}
+
+pub(super) fn prefix(bytes: &[u8]) -> (usize, usize) {
+    advance((1, 1), bytes, false)
 }
 
 impl Coordinates {
@@ -76,8 +83,10 @@ impl Coordinates {
         let mut points = Vec::with_capacity(bytes.len() / BLOCK + 1);
         let mut pos = (1, 1);
         points.push(pos);
+        let mut cr = false;
         for block in bytes.as_chunks::<BLOCK>().0 {
-            pos = advance(pos, block);
+            pos = advance(pos, block, cr);
+            cr = block[BLOCK - 1] == b'\r';
             points.push(pos);
         }
         Self(points)
@@ -85,6 +94,11 @@ impl Coordinates {
 
     pub fn position(&self, bytes: &[u8], offset: usize) -> (usize, usize) {
         let index = offset / BLOCK;
-        advance(self.0[index], &bytes[index * BLOCK..offset])
+        let start = index * BLOCK;
+        advance(
+            self.0[index],
+            &bytes[start..offset],
+            start > 0 && bytes[start - 1] == b'\r',
+        )
     }
 }

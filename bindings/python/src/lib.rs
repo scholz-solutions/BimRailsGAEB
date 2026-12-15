@@ -68,6 +68,21 @@ fn amount(decimal: &Bound<'_, PyAny>, value: Option<String>) -> PyResult<Option<
 // return an owned reference without allocating another copy under the GIL.
 struct Document(gaeb::Document, Py<PyBytes>);
 
+fn wrap_amounts(
+    py: Python<'_>,
+    result: Result<Vec<gaeb::ItemAmount>, gaeb::Diagnostic>,
+) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
+    let amounts = result.map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let decimal = py.import("decimal")?.getattr("Decimal")?;
+    amounts
+        .into_iter()
+        .map(|item| {
+            let total = amount(&decimal, item.total.map(|v| v.to_plain_string()))?;
+            Ok((item.id, total))
+        })
+        .collect()
+}
+
 #[pymethods]
 impl Document {
     #[new]
@@ -247,6 +262,39 @@ impl Document {
         conversion::derive(py, result)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "keyword-only Python purchase inputs"
+    )]
+    #[pyo3(signature=(date, program, *, number=None, call_order=None, quantities=None))]
+    fn prepare_purchase(
+        &self,
+        py: Python<'_>,
+        date: &str,
+        program: &str,
+        number: Option<String>,
+        call_order: Option<String>,
+        quantities: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<conversion::Derivation> {
+        let decimal = py.import("decimal")?.getattr("Decimal")?;
+        let purchase = gaeb::Purchase {
+            number,
+            call_order,
+            quantities: quantities
+                .map(|q| pricing::amounts(&decimal, Some(q)))
+                .transpose()?,
+        };
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        let result = py
+            .detach(|| self.0.prepare_purchase(&issue, &purchase))
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        conversion::derive(py, result)
+    }
+
     fn convert(&self, py: Python<'_>, version: &str) -> PyResult<conversion::Conversion> {
         conversion::wrap(py, py.detach(|| self.0.convert(version)))
     }
@@ -279,17 +327,11 @@ impl Document {
 
     /// Compute the unit-price total per Item ID, in original order.
     fn item_amounts(&self, py: Python<'_>) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
-        let amounts = py
-            .detach(|| self.0.item_amounts())
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let decimal = py.import("decimal")?.getattr("Decimal")?;
-        amounts
-            .into_iter()
-            .map(|item| {
-                let total = amount(&decimal, item.total.map(|v| v.to_plain_string()))?;
-                Ok((item.id, total))
-            })
-            .collect()
+        wrap_amounts(py, py.detach(|| self.0.item_amounts()))
+    }
+
+    fn contract_amounts(&self, py: Python<'_>) -> PyResult<Vec<(String, Option<Py<PyAny>>)>> {
+        wrap_amounts(py, py.detach(|| self.0.contract_amounts()))
     }
 
     fn measurements(&self, py: Python<'_>) -> PyResult<Vec<measurements::Measurement>> {
@@ -412,6 +454,20 @@ impl Document {
             self.0
                 .differences(&other.0)
                 .map(|rows| rows.into_iter().map(Into::into).collect())
+        })
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
+    fn check_award(
+        &self,
+        py: Python<'_>,
+        bid: &Document,
+        contract: &Document,
+    ) -> PyResult<Vec<Diagnostic>> {
+        py.detach(|| {
+            self.0
+                .check_award(&bid.0, &contract.0)
+                .map(|v| v.iter().map(Into::into).collect())
         })
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }

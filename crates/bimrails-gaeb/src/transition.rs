@@ -22,12 +22,17 @@ pub(crate) enum Strategy {
     Bid,
     Contract,
     Confirmation,
+    Purchase,
 }
 
 impl Strategy {
     pub fn retains(&self, parent: &str, tag: &str) -> bool {
         match self {
-            Self::Supplier(_) | Self::Estimate | Self::Contract | Self::Confirmation => true,
+            Self::Supplier(_)
+            | Self::Estimate
+            | Self::Contract
+            | Self::Confirmation
+            | Self::Purchase => true,
             Self::Invitation { omit } => !omit.contains(&tag),
             // GAEB 3.1 Regeln für DA84 pp. 1–4 and 3.2–3.4 X84. The
             // issuer's contractor, quantities, descriptions and totals never transfer.
@@ -81,6 +86,12 @@ const TRANSITIONS: &[Transition] = &[
         sources: &["86"],
         target: "87",
         strategy: Strategy::Confirmation,
+    },
+    // GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
+    Transition {
+        sources: &["94"],
+        target: "96",
+        strategy: Strategy::Purchase,
     },
     // GAEB 3.1 §7.1, 3.2–3.4 §9.1 and tgOrderInfo.
     Transition {

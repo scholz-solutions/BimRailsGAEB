@@ -38,11 +38,11 @@ pub(crate) struct Reply<'a> {
 
 // XSD 1.0 §4.3.11–12. Leading integer zeros and trailing fractional zeros
 // do not consume the GAEB tgDecimal_10_2 digit budget.
-fn valid_price(amount: &Decimal) -> bool {
+pub(super) fn valid_decimal(amount: &Decimal, digits: usize) -> bool {
     let s = amount.lexical().trim().trim_start_matches(['-', '+']);
     let (integer, fraction) = s.split_once('.').unwrap_or((s, ""));
     let places = fraction.trim_end_matches('0').len();
-    places <= 2 && integer.trim_start_matches('0').len() + places <= 10
+    places <= 2 && integer.trim_start_matches('0').len() + places <= digits
 }
 
 impl Reply<'_> {
@@ -102,7 +102,7 @@ impl Reply<'_> {
             if [&p.offer_price, &p.net_price, &p.price_basis]
                 .into_iter()
                 .flatten()
-                .any(|v| !valid_price(v))
+                .any(|v| !valid_decimal(v, 10))
             {
                 return Err(Mismatch {
                     offset,

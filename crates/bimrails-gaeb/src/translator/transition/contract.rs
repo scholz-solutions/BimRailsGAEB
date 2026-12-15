@@ -409,6 +409,11 @@ impl<'a> Writer<'a> {
         for (category, response) in groups(root).zip(groups(reply)) {
             let include = self.execution(category, &mut choices, data)? == Some(true)
                 && text(category, "NotApplBoQ").as_deref() != Some("Yes");
+            if !include {
+                request
+                    .omitted
+                    .extend(crate::translator::award::omitted_item_ids(category));
+            }
             categories.push((category, response, include));
         }
         for ((item, offer), position) in items(root).zip(items(reply)).zip(&mut request.positions) {

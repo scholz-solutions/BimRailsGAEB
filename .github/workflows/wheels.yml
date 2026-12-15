@@ -23,6 +23,8 @@ jobs:
         shell: bash
     env:
       PYTHONUTF8: '1'
+      RUSTDOCFLAGS: '-Dwarnings'
+      CPYTHON: '3.11 3.12 3.13 3.14 3.15'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +50,7 @@ jobs:
       - name: Verify the installed wheel on maintained CPython releases
         run: |
           uv export --locked --no-emit-workspace --no-hashes -o ../dependencies.txt
-          for version in 3.11 3.12 3.13 3.14 3.15; do
+          for version in $CPYTHON; do
             uv venv --python "$version" ".test-$version"
             python=".test-$version/bin/python"
             if [[ "$RUNNER_OS" == Windows ]]; then
@@ -69,3 +71,21 @@ jobs:
           name: bimrails-gaeb-${{ matrix.os }}
           path: dist/*.whl
           if-no-files-found: error
+      - name: Measure scaling and Python overhead
+        run: |
+          result=0
+          for version in $CPYTHON; do
+            python=".test-$version/bin/python"
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              python=".test-$version/Scripts/python.exe"
+            fi
+            "$python" verification/scaling.py ../gaeb-data || result=1
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: verification-${{ matrix.os }}
+          path: |
+            ../gaeb-data/coverage.tsv
+            ../gaeb-data/timing-*.tsv

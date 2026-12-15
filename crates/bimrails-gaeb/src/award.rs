@@ -1,4 +1,5 @@
 //! Version-independent projection of invitations and bids.
+pub(crate) mod acceptance;
 pub(crate) mod confirmation;
 pub(crate) mod contract;
 pub(crate) mod estimate;
@@ -35,6 +36,7 @@ pub(crate) struct Award {
     pub categories: Vec<Vec<String>>,
     pub comments_allowed: bool,
     pub positions: Vec<Position>,
+    pub omitted: HashSet<String>,
     pub layout: Layout,
     pub offset: usize,
 }
@@ -460,7 +462,9 @@ fn price_bid(
         .collect();
     for (i, (line, response)) in request.positions.iter().zip(&bid.positions).enumerate() {
         let basis: &mut Basis = categories.entry(&line.number.categories).or_default();
-        let list = totals::referenced(&line.references, |id| items.get(id).copied());
+        let list = totals::referenced(&line.references, &request.omitted, |id| {
+            items.get(id).copied()
+        });
         let price = basis.price(
             line,
             &response.item.facts,
