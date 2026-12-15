@@ -29,7 +29,7 @@ pub struct Conversion {
     pub document: Document,
     /// Omitted fragments in source order.
     pub losses: Vec<Loss>,
-    /// Required input and unmapped extensions, located in the source.
+    /// Missing target fields or preserved incompatible content, located in the source.
     pub open: Vec<Diagnostic>,
 }
 

@@ -76,7 +76,8 @@ pub(super) fn check(root: &Path) -> Result<(), Box<dyn Error>> {
             &patterns,
         );
         let back = output.convert_release(version, release)?;
-        check_return(&raw, &back, mode, upgrade, line);
+        let expected = if mode == "orderopen" { &kept } else { &raw };
+        check_return(expected, &back, mode, upgrade, line);
         retained(output.as_bytes(), &kept, &back, line, target, &patterns);
     }
     check_schemas(root)
@@ -88,12 +89,16 @@ fn check_return(raw: &[u8], back: &Conversion, mode: &str, upgrade: Option<&Rege
     }
     if matches!(
         mode,
-        "agreement" | "annotated" | "linked" | "currencyopen" | "splitopen"
+        "agreement"
+            | "annotated"
+            | "linked"
+            | "currencyopen"
+            | "splitopen"
+            | "longname"
+            | "orderopen"
     ) {
-        assert!(
-            back.losses.is_empty() && back.document.as_bytes() == raw,
-            "{line}"
-        );
+        assert!(back.open.is_empty() && back.losses.is_empty(), "{line}");
+        assert!(back.document.as_bytes() == raw, "{line}");
     } else if mode == "quantity" {
         single_loss(
             back,
@@ -181,6 +186,46 @@ fn single_loss(result: &Conversion, path: &str, value: &[u8], line: &str) {
     assert_eq!(result.losses[0].original, value, "{line}");
 }
 
+const ORDER_NUMBER: &str = "<OrderPosNo>007</OrderPosNo>";
+
+fn check_open_order(result: &Conversion, mode: &str, context: &str) {
+    if mode == "orderopen" {
+        assert_eq!(
+            result
+                .open
+                .iter()
+                .map(|d| (d.code, d.message.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("gaeb.required", "missing /GAEB/Order/OrderInfo/Inquiry"),
+                ("gaeb.required", "missing /GAEB/Order/OrderItem/Qty"),
+                ("gaeb.required", "missing /GAEB/Order/OrderItem/QU"),
+            ],
+            "{context}"
+        );
+        assert_eq!(result.losses.len(), 1, "{context}");
+        assert_eq!(
+            result.losses[0].path, "/GAEB/Order/OrderItem/OrderPosNo",
+            "{context}"
+        );
+        assert_eq!(
+            result.losses[0].original,
+            ORDER_NUMBER.as_bytes(),
+            "{context}"
+        );
+    } else {
+        let (code, field) = if mode == "longname" {
+            ("gaeb.length", "/PrjInfo/NamePrj")
+        } else {
+            ("gaeb.currency", "/OrderInfo/Cur")
+        };
+        assert!(result.losses.is_empty(), "{context}");
+        assert_eq!(result.open.len(), 1, "{context}");
+        assert_eq!(result.open[0].code, code, "{context}");
+        assert!(result.open[0].message.contains(field), "{context}");
+    }
+}
+
 fn report(result: &Conversion, mode: &str, context: &str) {
     match mode {
         "preserve" | "required" | "labels" | "complements" | "agreement" | "description"
@@ -219,7 +264,8 @@ fn report(result: &Conversion, mode: &str, context: &str) {
         "modifier" => check_modifier(result, context),
         "currency" => single_loss(result, "/GAEB/Order/OrderInfo/Cur", b"<![CDATA[EUR]]>", context),
         "lots" => single_loss(result,"/GAEB/Award/BoQ/LotGrp",br#"<LotGrp ID="group"><LotGrNo>A</LotGrNo><Totals><Total>1.00</Total></Totals></LotGrp>"#,context),
-        "annotated" | "linked" | "currencyopen" | "splitopen" => assert!(
+        "orderopen" | "longname" | "currencyopen" => check_open_order(result, mode, context),
+        "annotated" | "linked" | "splitopen" => assert!(
             result.losses.is_empty() && !result.open.is_empty(),
             "{context}"
         ),

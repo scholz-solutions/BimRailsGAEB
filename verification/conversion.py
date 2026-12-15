@@ -272,6 +272,40 @@ def splits(targets, stage):
             yield source, current, "83", new, reference, mode
 
 
+ORDER_NUMBER = b"<OrderPosNo>007</OrderPosNo>"
+
+
+def order_requirements(targets, stage):
+    # 3.1 Order tgPrjInfo, tgOrderInfo and tgOrderItem. Keep a genuine
+    # loss separate from required data for which 3.2+ supplies no default.
+    old, schema, path = targets["3.1", "93"]
+    project = "<PrjInfo><NamePrj>Mühl&amp;hof</NamePrj></PrjInfo>".encode()
+    short = path.read_bytes().replace(b"<Order>", project + b"<Order>")
+    long = short.replace(b"hof", b"hof2")
+    empty = short.replace(
+        b"</Order>",
+        b'<OrderInfo/><OrderItem ID="p"><ArtNo>B</ArtNo></OrderItem></Order>',
+    )
+    fields = (b"<Inquiry>project-inquires</Inquiry>", b"<Qty>1.00</Qty>", b"<QU>m</QU>")
+    complete = empty.replace(
+        b"<OrderInfo/>", b"<OrderInfo>" + fields[0] + b"</OrderInfo>"
+    ).replace(b"</OrderItem>", b"".join(fields[1:]) + b"</OrderItem>")
+    stage(schema, complete, True)
+    stage(
+        schema, complete.replace(b"</OrderItem>", ORDER_NUMBER + b"</OrderItem>"), False
+    )
+    for field in fields:
+        stage(schema, complete.replace(field, b""), False)
+    stage(schema, empty, False)
+    numbered = empty.replace(b"</OrderItem>", ORDER_NUMBER + b"</OrderItem>")
+    for raw, mode in ((short, "preserve"), (long, "longname"), (numbered, "orderopen")):
+        ref = stage(schema, raw, mode == "preserve")
+        for version in ("3.2", "3.3", "3.4"):
+            new, xsd, _ = targets[version, "93"]
+            source = stage(xsd, rebase(raw, old, new), True)
+            yield source, new, "93", old, ref, mode
+
+
 def currencies(targets, stage):
     # 3.1 tgISOCur only permits @ISO. Project Cur, by contrast, is tgCur.
     old, schema, path = targets["3.1", "93"]
@@ -438,6 +472,7 @@ def candidates(rows, targets, stage):
     yield from legacy(targets, stage)
     yield from splits(targets, stage)
     yield from currencies(targets, stage)
+    yield from order_requirements(targets, stage)
     yield from fields(targets, stage)
 
 
@@ -665,6 +700,26 @@ SINGLE_LOSSES = {
 }
 
 
+def check_open_order(result, mode, context):
+    if mode == "orderopen":
+        assert [(d.code, d.message) for d in result.open] == [
+            ("gaeb.required", f"missing /GAEB/Order/{field}")
+            for field in ("OrderInfo/Inquiry", "OrderItem/Qty", "OrderItem/QU")
+        ], context
+        assert [(loss.path, loss.original) for loss in result.losses] == [
+            ("/GAEB/Order/OrderItem/OrderPosNo", ORDER_NUMBER)
+        ], context
+    else:
+        code, field = (
+            ("gaeb.length", "/PrjInfo/NamePrj")
+            if mode == "longname"
+            else ("gaeb.currency", "/OrderInfo/Cur")
+        )
+        assert not result.losses and len(result.open) == 1, context
+        issue = result.open[0]
+        assert issue.code == code and field in issue.message, context
+
+
 def check_report(result, mode, context):
     if mode in {
         "preserve",
@@ -680,7 +735,9 @@ def check_report(result, mode, context):
         assert [(loss.path, loss.original) for loss in result.losses] == [
             SINGLE_LOSSES[mode]
         ], context
-    elif mode in {"annotated", "linked", "currencyopen", "splitopen"}:
+    elif mode in {"orderopen", "currencyopen", "longname"}:
+        check_open_order(result, mode, context)
+    elif mode in {"annotated", "linked", "splitopen"}:
         assert result.open and not result.losses, context
     elif mode == "required":
         assert not result.losses and any(
@@ -737,8 +794,18 @@ def check_case(verdict, source, version, phase, release, target, reference, mode
             if "/LblUPComp" in loss.path
         ]
         assert actual == expected, context
-    if mode in {"agreement", "annotated", "linked", "currencyopen", "splitopen"}:
-        assert back.document.to_bytes() == raw and not back.losses, context
+    if mode in {
+        "agreement",
+        "annotated",
+        "linked",
+        "currencyopen",
+        "splitopen",
+        "longname",
+        "orderopen",
+    }:
+        assert not back.open and not back.losses, context
+        expected = raw.replace(ORDER_NUMBER, b"") if mode == "orderopen" else raw
+        assert back.document.to_bytes() == expected, context
     elif mode == "quantity":
         assert not back.open, context
         assert [(loss.path, loss.original) for loss in back.losses] == [
@@ -779,6 +846,8 @@ def check(root):
             "linked",
             "currency",
             "currencyopen",
+            "longname",
+            "orderopen",
             "catalogue",
             "complements",
             "agreement",

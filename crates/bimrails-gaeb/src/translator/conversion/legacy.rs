@@ -73,7 +73,7 @@ impl Plan<'_> {
         if !value.is_empty() && node.attribute("ISO") != Some(value.as_str()) {
             self.open.push(self.doc.at(
                 node.range().start,
-                "gaeb.required",
+                "gaeb.currency",
                 format!(
                     "{} text has no matching ISO attribute in GAEB 3.1",
                     path(node)
@@ -143,6 +143,17 @@ impl Plan<'_> {
         kept: &mut Vec<&str>,
     ) {
         match (node.tag_name().name(), version, self.target.profile.version) {
+            // Order tgPrjInfo/NamePrj is tgNormalizedString8 in 3.1, 60 from 3.2.
+            ("NamePrj", _, "3.1")
+                if self.target.profile.family == "Order"
+                    && scalar(node).is_some_and(|s| s.chars().count() > 8) =>
+            {
+                self.open.push(self.doc.at(
+                    node.range().start,
+                    "gaeb.length",
+                    format!("{} exceeds the GAEB 3.1 limit of 8 characters", path(node)),
+                ));
+            }
             ("Address", "3.1", "3.2" | "3.3" | "3.4") => {
                 let Some(code) = child(node, "PCode") else {
                     return;
