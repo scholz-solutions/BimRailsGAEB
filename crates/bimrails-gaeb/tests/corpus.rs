@@ -117,6 +117,8 @@ mod sequences;
 mod sub_alternatives;
 #[path = "corpus/sub_offers.rs"]
 mod sub_offers;
+#[path = "corpus/sub_texts.rs"]
+mod sub_texts;
 #[path = "corpus/subnumbers.rs"]
 mod subnumbers;
 #[path = "corpus/supplement_awards.rs"]
@@ -254,6 +256,7 @@ operations!(
     cost_approaches,
     sub_offers,
     sub_alternatives,
+    sub_texts,
     billing,
     invoice_totals,
     bill_summary,

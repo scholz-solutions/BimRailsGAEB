@@ -34,6 +34,15 @@ def name(node):
     return ET.QName(node).localname
 
 
+def snapshot(node):
+    return (
+        name(node),
+        dict(node.attrib),
+        (node.text or "").strip(),
+        [(snapshot(c), (c.tail or "").strip()) for c in node if isinstance(c.tag, str)],
+    )
+
+
 def priced(doc):
     ns = ET.QName(doc).namespace
     item = doc.find(".//{*}Item")

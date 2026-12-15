@@ -281,6 +281,7 @@ fn subitems(
             offset: part.range().start,
             number,
             unit: facts.lump_sum.unit.take(),
+            description: child(part, "Description").map_or_default(|d| description(d, ns)),
             facts,
             price_required,
             required_components: if price_required && breakdown {
@@ -370,15 +371,12 @@ fn passage(
 
 fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
     let number = position_number(node, ns)?;
-    let mut details = child(node, "Description").map_or_default(|d| description(d, ns));
-    let mut comments = vec![];
-    for element in node.children() {
-        if element.has_tag_name((ns, "BidComm")) {
-            comments.push(element.range().start);
-        } else if element.has_tag_name((ns, "SubDescr")) {
-            details.labels.extend(description(element, ns).labels);
-        }
-    }
+    let details = child(node, "Description").map_or_default(|d| description(d, ns));
+    let comments = node
+        .children()
+        .filter(|n| n.has_tag_name((ns, "BidComm")))
+        .map(|n| n.range().start)
+        .collect();
     Ok(Position {
         indicators: Vec::new(),
         subitems: Vec::new(),

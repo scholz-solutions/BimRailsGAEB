@@ -150,51 +150,95 @@ pub(crate) fn links(source: &[Passage], target: &[Passage]) -> Vec<Link> {
     result
 }
 
-// MarkLbl is local to one Description. PerfDescr can have several (X83 tgPerfDescr).
-pub(super) fn answers<'a>(
-    award: &Award,
-    data: &'a BidData,
-    x84: bool,
-) -> Result<HashMap<usize, &'a str>, Issue> {
-    if data.complements.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let mut keys = HashMap::new();
-    let mut register = |owner: &str, description: &Description| {
-        for (key, offset) in &description.labels {
-            for id in std::iter::once(owner)
-                .chain(description.id.as_deref().filter(|id| x84 && *id != owner))
-            {
-                keys.entry((id.to_owned(), key.clone()))
-                    .and_modify(|at| *at = None)
-                    .or_insert(Some(*offset));
-            }
+// X84 tgSubDescr carries a Description of its own. Prefer a direct Item
+// match for an unscoped label because 3.1 has no Description ID.
+type Key<'a> = (&'a str, Option<u8>, (bool, &'a str));
+
+fn register<'a>(
+    keys: &mut HashMap<Key<'a>, Option<usize>>,
+    owner: &'a str,
+    part: Option<u8>,
+    description: &'a Description,
+    main: &HashSet<(bool, &str)>,
+) {
+    for (key, at) in &description.labels {
+        let number = label(key);
+        let mut add = |id: &'a str, sub| {
+            keys.entry((id, sub, number))
+                .and_modify(|previous| {
+                    if *previous != Some(*at) {
+                        *previous = None;
+                    }
+                })
+                .or_insert(Some(*at));
+        };
+        add(owner, part);
+        if part.is_some() && !main.contains(&number) {
+            add(owner, None);
         }
-    };
+        if let Some(id) = &description.id {
+            add(id, None);
+        }
+    }
+}
+
+fn targets(award: &Award, x84: bool) -> HashMap<Key<'_>, Option<usize>> {
+    let mut keys = HashMap::new();
+    let empty = HashSet::new();
     for p in &award.positions {
         if let Some(id) = &p.item.id {
-            register(id, &p.description);
+            register(&mut keys, id, None, &p.description, &empty);
+            if !p.subitems.is_empty() {
+                let main = p.description.labels.iter().map(|(k, _)| label(k)).collect();
+                for part in &p.subitems {
+                    register(&mut keys, id, Some(part.number), &part.description, &main);
+                }
+            }
         }
     }
     if x84 {
         for part in &award.passages {
             for description in &part.descriptions {
-                register(&part.id, description);
+                register(&mut keys, &part.id, None, description, &empty);
             }
         }
     }
+    keys
+}
+
+pub(super) fn answers<'a>(
+    award: &Award,
+    data: &'a BidData,
+    x84: bool,
+) -> Result<HashMap<usize, &'a str>, Issue> {
+    if data.complements.is_empty() && data.sub_complements.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let keys = targets(award, x84);
+    let inputs = data
+        .complements
+        .iter()
+        .map(|((id, k), value)| ((id.as_str(), None, k.as_str()), value))
+        .chain(
+            data.sub_complements
+                .iter()
+                .map(|((id, n, k), value)| ((id.as_str(), Some(*n), k.as_str()), value)),
+        );
     let mut answers = HashMap::new();
-    for (key, text) in &data.complements {
+    for (key, text) in inputs {
         let issue = |reason| {
             Issue::new(
                 award.offset,
                 "phase.complement",
-                &format!("{reason} bidder text {}/{}", key.0, key.1),
+                &format!("{reason} bidder text {}/{}", key.0, key.2),
                 COMPLEMENTS,
             )
         };
+        if !key.2.trim().ends_with(|c: char| c.is_ascii_digit()) {
+            return Err(issue("invalid"));
+        }
         let at = keys
-            .get(key)
+            .get(&(key.0, key.1, label(key.2)))
             .ok_or_else(|| issue("unexpected"))?
             .ok_or_else(|| issue("ambiguous"))?;
         if answers.insert(at, text.as_str()).is_some() {

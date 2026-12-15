@@ -79,6 +79,7 @@ import section_bids
 import sequences
 import sub_alternatives
 import sub_offers
+import sub_texts
 import subnumbers
 import supplement_awards
 import supplements
@@ -135,6 +136,7 @@ OPERATIONS = {
         cost_approaches,
         sub_offers,
         sub_alternatives,
+        sub_texts,
         billing,
         invoice_totals,
         bill_summary,
@@ -531,6 +533,7 @@ def run(root):
     complement_keys.run(root, verdicts)
     sub_offers.run(root, verdicts)
     sub_alternatives.run(root, verdicts)
+    sub_texts.run(root, verdicts)
     award_pairs.run(root, verdicts)
     alternative_awards.run(root, verdicts)
     difference_awards.run(root, verdicts)

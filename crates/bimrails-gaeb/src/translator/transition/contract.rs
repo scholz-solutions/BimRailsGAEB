@@ -230,13 +230,17 @@ impl<'a> Writer<'a> {
     // and tail and fill only the bidder's requested gap.
     fn complements(&mut self, item: Element<'a>, response: Element<'a>) {
         let labels = |row: Element<'a>| {
-            nodes(row, "TextComplement")
+            member(row, "Description")
+                .into_iter()
+                .flat_map(|d| nodes(d, "TextComplement"))
                 .filter(|n| n.attribute("Kind") == Some("Bidder"))
                 .filter_map(|n| Some((label(n.attribute("MarkLbl")?), n)))
         };
         let replies: HashMap<_, _> = labels(response).collect();
         for (label, gap) in labels(item) {
-            if let Some(&reply) = replies.get(&label) {
+            if let Some(&reply) = replies.get(&label)
+                && !reply.has_attribute("Empty")
+            {
                 self.answer(gap, reply);
             }
         }
@@ -335,6 +339,7 @@ impl<'a> Writer<'a> {
         for part in nodes(item, "SubDescr") {
             if let Some(other) = number(part).and_then(|id| sub.get(&id)) {
                 self.offered(part, *other);
+                self.complements(part, *other);
             }
         }
     }

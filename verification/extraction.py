@@ -11,8 +11,7 @@ from awards import rows
 from invoices import adapt
 from lxml import etree as ET
 from profiles import entries
-from tender import DATE, PROGRAM, xml
-from time_contract import snapshot
+from tender import DATE, PROGRAM, snapshot, xml
 
 METHOD = "REB23003-2009"
 OPEN = {"empty": ["phase.measurements", "phase.method"], "method": ["phase.method"]}

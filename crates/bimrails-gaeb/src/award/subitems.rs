@@ -14,6 +14,7 @@ pub(crate) struct SubItem {
     pub required_components: [bool; 6],
     pub allowed_components: [bool; 6],
     pub unit: Option<String>,
+    pub description: super::complements::Description,
 }
 
 impl SubItem {
@@ -33,11 +34,18 @@ impl SubItem {
                     .any(|(value, allowed)| value.is_some() && !allowed)
     }
 
-    fn check(&self, reply: Option<&Self>, bid: &Position, issues: &mut Vec<Issue>) {
+    fn check(&self, reply: Option<&Self>, bid: &Position, x84: bool, issues: &mut Vec<Issue>) {
         let empty = ItemFacts::default();
         let data = reply.map_or(&empty, |part| &part.facts);
         let at = reply.map_or(bid.item.offset, |part| part.offset);
         let declined = bid.item.facts.status.not_offered;
+        let absent = super::complements::Description::default();
+        self.description.check(
+            reply.map_or(&absent, |part| &part.description),
+            at,
+            x84,
+            issues,
+        );
         check_quantity(&self.facts, data, declined, at, issues);
         if reply.is_some_and(|part| part.unit.is_some() && part.unit != self.unit) {
             issues.push(Issue::new(at, "bid.unit", "subitem unit changed", SOURCE));
@@ -73,11 +81,11 @@ impl SubItem {
     }
 }
 
-pub(super) fn check(request: &Position, bid: &Position, issues: &mut Vec<Issue>) {
+pub(super) fn check(request: &Position, bid: &Position, x84: bool, issues: &mut Vec<Issue>) {
     let mut remaining: HashMap<_, _> = request.subitems.iter().map(|p| (p.number, p)).collect();
     for reply in &bid.subitems {
         if let Some(part) = remaining.remove(&reply.number) {
-            part.check(Some(reply), bid, issues);
+            part.check(Some(reply), bid, x84, issues);
         } else {
             issues.push(Issue::new(
                 reply.offset,
@@ -90,7 +98,7 @@ pub(super) fn check(request: &Position, bid: &Position, issues: &mut Vec<Issue>)
     // X84 may omit subdescriptions that carry no bidder fields.
     for part in &request.subitems {
         if remaining.contains_key(&part.number) {
-            part.check(None, bid, issues);
+            part.check(None, bid, x84, issues);
         }
     }
 }

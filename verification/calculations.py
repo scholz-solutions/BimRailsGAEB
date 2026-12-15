@@ -7,9 +7,8 @@ from xml.parsers import expat
 import bimrails_gaeb as gaeb
 from descriptions import complement
 from measurements import key
-from tender import DATE, PROGRAM
+from tender import DATE, PROGRAM, snapshot
 from tender import xml as parse
-from time_contract import snapshot
 
 
 def sites(xml, code, tag, selection):

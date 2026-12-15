@@ -235,6 +235,11 @@ fn subitems(xml: &mut String, node: Node<'_, '_>, plan: &Plan) {
         };
         xml.push_str("<SubDescr>");
         super::field(xml, "SubDNo", &number);
+        if let Some(desc) = super::member(part, "Description")
+            && let Some(texts) = plan.descriptions.get(&desc.range().start)
+        {
+            xml.push_str(&description(texts, desc.attribute("ID"), false, false));
+        }
         if let Some(qty) = &input.quantity {
             super::field(xml, "Qty", qty.lexical());
         }

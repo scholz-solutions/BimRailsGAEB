@@ -9,7 +9,7 @@ from awards import decisions, rows
 from foreign import entry
 from lxml import etree as ET
 from profiles import entries
-from tender import DATE, PROGRAM, xml
+from tender import DATE, PROGRAM, snapshot, xml
 
 BASIC = (
     ("owner", "OWN/Address/Name1", "Baubüro"),
@@ -170,6 +170,14 @@ def section(request, offer):
     return result.document.to_bytes()
 
 
+def placeholders(raw):
+    return {
+        (item.get("ID"), field.get("MarkLbl")): snapshot(field)
+        for item in xml(raw).iter("{*}Item")
+        for field in item.findall(".//{*}TextComplement[@Kind='Bidder'][@Empty='Yes']")
+    }
+
+
 def section_cases(files, out):
     source = files / "42/Musterdatei_3.1_2008-001.X83"
     bid = source.with_suffix(".X84")
@@ -241,6 +249,12 @@ def check(root):
         assert not schemas[xsd].validate(order), contract
         if Path(contract).name == "section.X86":
             assert section(request, offer) == data[2]
+            # GAEB 2008-001 retains the issuer's placeholders in the published X86.
+            original = placeholders(data[0])
+            confirmed = placeholders(Path(source).with_suffix(".X86").read_bytes())
+            assert (len(original), len(confirmed)) == (7, 4)
+            assert all(original[k] == v for k, v in confirmed.items())
+            assert placeholders(data[2]) == original
         issues = request.check_award(offer, order)
         if code == "-":
             assert not issues, (contract, issues)

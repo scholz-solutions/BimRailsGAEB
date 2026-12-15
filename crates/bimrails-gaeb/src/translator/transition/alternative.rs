@@ -229,11 +229,11 @@ impl<'a> Writer<'a> {
                     );
                 }
                 if matches!(kind, "New" | "Modified") || node.tag_name().name() == "MarkupItem" {
-                    self.fill_labels(node, line);
+                    self.fill_labels(node, &line.texts);
                 } else if !line.texts.is_empty() {
                     let body = super::bid::description(
                         &line.texts,
-                        None,
+                        member(node, "Description").and_then(|d| d.attribute("ID")),
                         true,
                         self.target.profile.version == "3.1",
                     );
@@ -282,6 +282,11 @@ impl<'a> Writer<'a> {
             let Some(input) = plan.subitems.get(&part.range().start) else {
                 continue;
             };
+            if let Some(desc) = member(part, "Description")
+                && let Some(texts) = plan.descriptions.get(&desc.range().start)
+            {
+                self.fill_labels(part, texts);
+            }
             if let Some(quantity) = &input.quantity {
                 self.replace(part, "Qty", Some(quantity.lexical()));
             }
@@ -329,19 +334,24 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn fill_labels(&mut self, node: Node<'a, 'a>, line: &Line) {
-        for n in node.descendants().filter(|n| {
+    fn fill_labels(&mut self, node: Node<'a, 'a>, texts: &[(String, String)]) {
+        let Some(desc) = member(node, "Description") else {
+            return;
+        };
+        for n in desc.descendants().filter(|n| {
             n.tag_name().name() == "TextComplement" && n.attribute("Kind") == Some("Bidder")
         }) {
-            if let Some((_, value)) = line
-                .texts
+            if let Some((_, value)) = texts
                 .iter()
                 .find(|(k, _)| Some(k.as_str()) == n.attribute("MarkLbl"))
             {
                 self.generated(
                     n,
                     "ComplBody",
-                    format!("<ComplBody><span>{}</span></ComplBody>", escape(value)),
+                    format!(
+                        "<ComplBody><span>{}</span></ComplBody>",
+                        escape(value).replace('\r', "&#13;")
+                    ),
                 );
                 self.replace(n, "ComplBodyDec", None);
                 self.replace(n, "ComplBodyInt", None);

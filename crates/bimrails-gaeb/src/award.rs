@@ -246,7 +246,7 @@ fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Ve
         errors,
     );
     if !request.subitems.is_empty() || !bid.subitems.is_empty() {
-        subitems::check(request, bid, errors);
+        subitems::check(request, bid, x84, errors);
     }
     sustainability::check(request, bid, errors);
     request

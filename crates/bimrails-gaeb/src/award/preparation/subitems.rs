@@ -103,6 +103,7 @@ impl Plan {
         award: &Award,
         data: &BidData,
         profile: Profile,
+        answers: &HashMap<usize, &str>,
     ) -> Result<(), Issue> {
         let mut values: HashMap<_, _> = data
             .subitems
@@ -126,6 +127,14 @@ impl Plan {
                         "subdescription of a declined position",
                         super::super::NOT_OFFERED.source,
                     ));
+                }
+                let description = &part.description;
+                if !description.labels.is_empty()
+                    || profile.phase == "84" && description.id.is_some()
+                {
+                    let texts = self.complements(description, answers);
+                    self.descriptions.insert(description.offset, texts);
+                    self.subitems.entry(part.offset).or_default();
                 }
             }
         }

@@ -18,6 +18,7 @@ pub(crate) struct Fields {
     pub offset: usize,
     pub terms: Terms,
     pub parts: Vec<Entry<u8>>,
+    pub gaps: BTreeMap<String, (usize, Addition)>,
     pub omitted: bool,
 }
 
@@ -198,13 +199,6 @@ impl Findings {
             "award.quantity",
             "GAEB X83/X86 tgItem/QtySplit",
         );
-        self.indexed(
-            actual,
-            quote,
-            "Complement/",
-            "award.complement",
-            COMPLEMENTS,
-        );
         if source.parts.is_empty() && actual.parts.is_empty() {
             return;
         }
@@ -225,6 +219,46 @@ impl Findings {
         }
     }
 
+    // GAEB 2008-001, OZ 1.10.10.50: Empty in X84 retains the issuer's placeholder.
+    fn additions(&mut self, source: &Fields, quote: &Fields, actual: &Fields) {
+        for (key, (at, ordered)) in &actual.gaps {
+            let Some((_, original)) = source.gaps.get(key) else {
+                self.0.push(Issue::new(
+                    *at,
+                    "award.complement",
+                    "unexpected bidder addition",
+                    COMPLEMENTS,
+                ));
+                continue;
+            };
+            if original.surrounding != ordered.surrounding {
+                self.mismatch(actual, "Description", "award.description", SOURCE);
+            }
+            let answer = quote
+                .gaps
+                .get(key)
+                .and_then(|(_, addition)| addition.answer.as_ref());
+            if ordered.answer.as_ref() != answer.or(original.answer.as_ref()) {
+                self.0.push(Issue::new(
+                    *at,
+                    "award.complement",
+                    "bidder addition changed",
+                    COMPLEMENTS,
+                ));
+            }
+        }
+        for key in source.gaps.keys() {
+            if !actual.gaps.contains_key(key) {
+                self.0.push(Issue::new(
+                    actual.offset,
+                    "award.complement",
+                    "missing bidder addition",
+                    COMPLEMENTS,
+                ));
+            }
+        }
+    }
+
     fn detail(&mut self, source: &Fields, quote: &Fields, actual: &Fields) {
         self.fields(
             actual,
@@ -241,6 +275,7 @@ impl Findings {
         };
         self.fields(actual, quantity, "Qty", "award.quantity", QUANTITY);
         self.fields(actual, source, "Description", "award.description", SOURCE);
+        self.additions(source, quote, actual);
         self.fields(
             actual,
             quote,

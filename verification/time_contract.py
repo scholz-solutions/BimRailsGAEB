@@ -11,7 +11,7 @@ from award_pairs import locations
 from awards import rows
 from bids import category
 from lxml import etree as ET
-from tender import DATE, PROGRAM, name, xml
+from tender import DATE, PROGRAM, name, snapshot, xml
 from time_bid import ADDRESS, published
 
 FRAME = {"time": "14:16:40", "program_name": "nextbau", "agreement_date": "2013-09-01"}
@@ -43,15 +43,6 @@ def result(issued, missing):
     ), issued.open
     assert all(d.line and d.column for d in issued.open)
     return issued.document.to_bytes()
-
-
-def snapshot(node):
-    return (
-        name(node),
-        dict(node.attrib),
-        (node.text or "").strip(),
-        [(snapshot(c), (c.tail or "").strip()) for c in node if isinstance(c.tag, str)],
-    )
 
 
 def supplied(raw):

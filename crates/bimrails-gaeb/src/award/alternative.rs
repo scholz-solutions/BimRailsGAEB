@@ -31,16 +31,23 @@ impl AlternativeData {
             .chain(self.bid.discounts.keys())
             .chain(self.bid.components.keys())
             .chain(self.bid.subitems.keys().map(|(id, _)| id))
+            .chain(self.bid.sub_complements.keys().map(|(id, _, _)| id))
             .chain(self.bid.comments.keys())
             .chain(self.bid.quantities.keys())
             .chain(self.bid.complements.keys().map(|(id, _)| id))
             .collect();
         let mut selected = HashSet::new();
         for row in &award.positions {
-            if row.item.id.as_ref().is_some_and(|id| ids.contains(id)) {
+            let descriptions = std::iter::once(&row.description)
+                .chain(row.subitems.iter().map(|s| &s.description));
+            if row.item.id.as_ref().is_some_and(|id| ids.contains(id))
+                || descriptions
+                    .clone()
+                    .any(|d| d.id.as_ref().is_some_and(|id| ids.contains(id)))
+            {
                 selected.insert(row.item.offset);
                 selected.extend(row.subitems.iter().map(|s| s.offset));
-                selected.extend(row.description.labels.iter().map(|(_, at)| *at));
+                selected.extend(descriptions.flat_map(|d| d.labels.iter().map(|(_, at)| *at)));
             }
         }
         plan.open.retain(|i| selected.contains(&i.offset));
@@ -166,6 +173,10 @@ fn check_entry(
         ("N/A", Some(_)) => {
             if entry.priced
                 || !reply.indicators.is_empty()
+                || reply
+                    .subitems
+                    .iter()
+                    .any(|s| !s.description.labels.is_empty())
                 || entry.description
                 || reply.item.facts.quantity.is_some()
             {

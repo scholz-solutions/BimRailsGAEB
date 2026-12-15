@@ -49,8 +49,11 @@ pub struct BidData {
     /// Ordered plain-text comments per item ID, permitted by X83 `BidCommPerm`.
     pub comments: BTreeMap<String, Vec<String>>,
     /// Bidder text by (item, `Remark` or `PerfDescr` ID, requested `MarkLbl`).
-    /// In X84, use the `Description` ID when its label recurs within a `PerfDescr`.
+    /// A `Description` ID also identifies a field. An item ID addresses its own
+    /// label first, then a unique label in its subdescriptions.
     pub complements: BTreeMap<(String, String), String>,
+    /// Bidder text by (item ID, `SubDNo`, requested `MarkLbl`).
+    pub sub_complements: BTreeMap<(String, u8, String), String>,
 }
 
 pub(crate) struct Line {
@@ -384,7 +387,7 @@ impl Plan {
                 }
             }
         }
-        plan.subitems(award, data, profile)?;
+        plan.subitems(award, data, profile, &answers)?;
         plan.comments(award, data, &ids)?;
         plan.indicators =
             super::sustainability::prepare(award, data, profile.phase == "84", &mut plan.open)?;

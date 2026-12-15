@@ -134,6 +134,26 @@ impl SubBid {
     }
 }
 
+fn sub_number(number: &Bound<'_, PyInt>) -> PyResult<u8> {
+    if number.is_instance_of::<PyBool>() {
+        return Err(PyTypeError::new_err("expected an integer subitem number"));
+    }
+    number.extract()
+}
+
+pub(super) fn sub_complements(
+    values: Option<&Bound<'_, PyDict>>,
+) -> PyResult<BTreeMap<(String, u8, String), String>> {
+    keyed(
+        values,
+        |key| {
+            let (id, number, label): (String, Bound<'_, PyInt>, String) = key.extract()?;
+            Ok((id, sub_number(&number)?, label))
+        },
+        |value| value.extract(),
+    )
+}
+
 pub(super) fn subitems(
     values: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<BTreeMap<(String, u8), gaeb::SubBid>> {
@@ -141,10 +161,7 @@ pub(super) fn subitems(
         values,
         |key| {
             let (id, number): (String, Bound<'_, PyInt>) = key.extract()?;
-            if number.is_instance_of::<PyBool>() {
-                return Err(PyTypeError::new_err("expected an integer subitem number"));
-            }
-            Ok((id, number.extract()?))
+            Ok((id, sub_number(&number)?))
         },
         |value| Ok(value.cast::<SubBid>()?.get().0.clone()),
     )

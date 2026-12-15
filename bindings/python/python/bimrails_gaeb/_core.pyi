@@ -347,6 +347,7 @@ class Document:
         section_amounts: dict[str, Decimal] | None = None,
         not_offered: list[str] | None = None,
         subitems: dict[tuple[str, int], SubBid] | None = None,
+        sub_complements: dict[tuple[str, int, str], str] | None = None,
     ) -> Derivation: ...
     def prepare_alternative(
         self,
@@ -369,6 +370,7 @@ class Document:
         section_discounts: dict[str, Decimal] | None = None,
         section_amounts: dict[str, Decimal] | None = None,
         subitems: dict[tuple[str, int], SubBid] | None = None,
+        sub_complements: dict[tuple[str, int, str], str] | None = None,
     ) -> Derivation: ...
     def prepare_estimate(
         self,

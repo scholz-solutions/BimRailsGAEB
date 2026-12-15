@@ -22,17 +22,14 @@ fn content(node: Node<'_, '_>) -> String {
     }
     node.descendants()
         .filter(Node::is_text)
-        .filter(|n| !n.ancestors().any(bidder_body))
+        .filter(|n| !n.ancestors().any(bidder))
         .filter_map(|n| n.text())
         .filter(|s| !s.trim().is_empty())
         .collect()
 }
 
-fn bidder_body(node: Node<'_, '_>) -> bool {
-    matches!(
-        node.tag_name().name(),
-        "ComplBody" | "ComplBodyDec" | "ComplBodyInt"
-    ) && node.parent_element().and_then(|p| p.attribute("Kind")) == Some("Bidder")
+fn bidder(node: Node<'_, '_>) -> bool {
+    node.tag_name().name() == "TextComplement" && node.attribute("Kind") == Some("Bidder")
 }
 
 fn fields(node: Node<'_, '_>) -> Fields {
@@ -118,8 +115,30 @@ fn addition(gap: Node<'_, '_>) -> Addition {
     }
 }
 
-fn item(node: Node<'_, '_>) -> Result<Fields, Diagnostic> {
+fn detail(node: Node<'_, '_>) -> Fields {
     let mut result = fields(node);
+    let Some(desc) = child(node, "Description") else {
+        return result;
+    };
+    for gap in desc
+        .descendants()
+        .filter(|n| bidder(*n) && n.tag_name().namespace() == node.tag_name().namespace())
+    {
+        let Some(raw) = gap.attribute("MarkLbl") else {
+            continue;
+        };
+        let (negative, digits) = crate::rules::text::label(raw);
+        let sign = if negative { "-" } else { "" };
+        result.gaps.insert(
+            format!("{sign}{digits}"),
+            (gap.range().start, addition(gap)),
+        );
+    }
+    result
+}
+
+fn item(node: Node<'_, '_>) -> Result<Fields, Diagnostic> {
+    let mut result = detail(node);
     let ns = node.tag_name().namespace().unwrap_or_default();
     result.omitted = node.ancestors().any(|a| {
         a.has_tag_name((ns, "BoQCtgy"))
@@ -129,7 +148,7 @@ fn item(node: Node<'_, '_>) -> Result<Fields, Diagnostic> {
     for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
         result.parts.push(Entry {
             key: super::sub_number(part)?,
-            fields: fields(part),
+            fields: detail(part),
         });
     }
     for (i, part) in node
@@ -147,23 +166,6 @@ fn item(node: Node<'_, '_>) -> Result<Fields, Diagnostic> {
         "kind".into(),
         (result.offset, node.tag_name().name().to_owned()),
     );
-    for gap in node.descendants().filter(|n| {
-        n.tag_name().name() == "TextComplement" && n.attribute("Kind") == Some("Bidder")
-    }) {
-        let Some(raw) = gap.attribute("MarkLbl") else {
-            continue;
-        };
-        let (negative, digits) = crate::rules::text::label(raw);
-        let sign = if negative { "-" } else { "" };
-        let body = gap
-            .children()
-            .find(|&n| bidder_body(n))
-            .map_or_default(body);
-        result.terms.insert(
-            format!("Complement/{sign}{digits}"),
-            (gap.range().start, body),
-        );
-    }
     Ok(result)
 }
 
