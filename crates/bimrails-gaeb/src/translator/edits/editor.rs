@@ -9,6 +9,22 @@ use std::{
 };
 
 /// A working copy. Clones and element references share the same edits.
+///
+/// An edit fails on OZ, element reference and category tax findings only if
+/// it introduces them. Findings the document already had, matched by rule and
+/// element ID, do not block edits, so single edits can repair them one by one.
+///
+/// # Cost
+///
+/// Every operation is linear in the size of the whole document, however
+/// small the change: it parses the current XML, writes a new buffer, reads
+/// the result completely again, parses it once more for element references
+/// and OZ rules, and runs the schema validator. The convenience methods
+/// ([`Self::renumber`], [`Self::remove`], [`Self::insert_before`],
+/// [`Self::append`], [`Self::move_to`], [`Self::move_before`],
+/// [`Self::replace`]) each pay this once. For many changes, pass them to
+/// [`Self::apply_edits`], which pays it once for the whole batch and also
+/// accepts intermediate states that would be invalid on their own.
 #[derive(Clone, Debug)]
 pub struct Editor<V> {
     state: WorkingCopy,
@@ -111,6 +127,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Delete the subtree and invalidate all its element handles.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -119,6 +136,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Insert a position or category before the given ID.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -127,6 +145,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Add a position or category to a bill or category.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -135,6 +154,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Move a subtree to the end of the given bill or category.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -143,6 +163,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Replace a subtree while retaining its ID and kind.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -151,6 +172,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Move a subtree before another ID, including across categories.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
@@ -159,6 +181,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Commit one batch and refresh live elements only on success.
+    /// The whole batch costs one document pass and one schema validation.
     ///
     /// # Errors
     /// Rejected batches leave the document and all handles untouched.
@@ -197,6 +220,7 @@ impl<V: SchemaValidator> Editor<V> {
     }
 
     /// Set a local OZ part and optional final index, keeping its ID.
+    /// Costs a full document pass; batch changes with [`Self::apply_edits`].
     ///
     /// # Errors
     /// Invalid edits leave the working copy unchanged.
