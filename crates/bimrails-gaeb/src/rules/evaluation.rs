@@ -133,6 +133,15 @@ impl Observations {
         run.issues
     }
 
+    pub(crate) fn check_totals(
+        context: RuleContext,
+        totals: &[(usize, takeoff::Observation)],
+    ) -> Vec<Issue> {
+        let mut run = Evaluation::new(context);
+        run.apply(takeoff::RULES, located(totals));
+        run.issues
+    }
+
     pub(crate) fn check_costs(
         &self,
         context: RuleContext,

@@ -79,6 +79,34 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
     facts
 }
 
+// GAEB 3.2–3.4 §7.3: the total of a position (QtyDeterm/Qty) is formed by
+// the sum of its takeoff rows. Rows that REB-VB 23.003 cannot evaluate are
+// reported by Translated::measurements, so no total is compared then.
+pub(super) fn totals(document: &Document, profile: Profile) -> Vec<(usize, Observation)> {
+    let Ok(xml) = parse(document) else {
+        return vec![];
+    };
+    let Ok(model) = pair::read(xml.root_element(), profile, true) else {
+        return vec![];
+    };
+    let Some(edition) = model.edition else {
+        return vec![];
+    };
+    let Ok(results) = measurement::calculate(&model.entries, edition) else {
+        return vec![];
+    };
+    model
+        .entries
+        .iter()
+        .zip(results)
+        .filter(|(entry, _)| !entry.rows.is_empty())
+        .filter_map(|(entry, result)| {
+            let differs = &result.total?.0 != entry.stated.as_ref()?.value();
+            Some((entry.quantity?, Observation::Total { differs }))
+        })
+        .collect()
+}
+
 fn attachments(
     root: Node<'_, '_>,
     boq: Node<'_, '_>,

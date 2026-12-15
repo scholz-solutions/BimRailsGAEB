@@ -671,12 +671,20 @@ impl Document {
     /// # Errors
     /// Invalid or conflicting identities prevent selection of a rule set.
     pub fn check_rules(&self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let profile = self.identified()?.rules();
-        Ok(self.report(
-            self.content
-                .observations
-                .check(profile, self.content.positions()),
-        ))
+        let identity = self.identified()?;
+        let profile = identity.rules();
+        let mut issues = self
+            .content
+            .observations
+            .check(profile, self.content.positions());
+        if matches!(
+            identity.family,
+            crate::Family::Award | crate::Family::Invoice
+        ) {
+            let totals = measurements::totals(self, identity);
+            issues.extend(Observations::check_totals(profile, &totals));
+        }
+        Ok(self.report(issues))
     }
 }
 

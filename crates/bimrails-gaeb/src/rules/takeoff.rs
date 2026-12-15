@@ -15,6 +15,9 @@ pub(crate) enum Observation {
         long: bool,
         comment: bool,
     },
+    Total {
+        differs: bool,
+    },
 }
 
 const PHASES: &[&str] = &[
@@ -23,10 +26,22 @@ const PHASES: &[&str] = &[
 const WITH_EXTENSION: &[&str] = &[
     "31", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89",
 ];
+// GAEB 3.2 §7.3 names X80 to X89, 3.3/3.4 §7.3 X80 to X89B.
+const BILLED: &[&str] = &[
+    "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "89B",
+];
 const REB: &str = "GAEB 3.2–3.4 §7.2.2, REB-VB 23.003 (2009) §§2.2.5, 4.2 p. 32";
 const EXTENSION: &str = "BVBS X31 (25.10.2018) §1, GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6";
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
+    Rule {
+        code: "measurement.total",
+        source: "GAEB 3.2–3.4 §7.3",
+        message: "the stated Qty of a position must be the sum of its takeoff rows",
+        versions: &[V32, V33, V34],
+        phases: BILLED,
+        violated: |v| matches!(v, Observation::Total { differs: true }),
+    },
     Rule {
         code: "measurement.method",
         source: "GAEB 3.2–3.4 §§7.2.1–2",
