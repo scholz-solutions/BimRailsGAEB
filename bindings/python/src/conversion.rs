@@ -22,21 +22,7 @@ pub(super) fn wrap(
     result: Result<gaeb::Conversion, gaeb::Error>,
 ) -> PyResult<Conversion> {
     let result = result.map_err(crate::failure)?;
-    let losses = result
-        .losses
-        .into_iter()
-        .map(|loss| {
-            Py::new(
-                py,
-                Loss {
-                    path: loss.path,
-                    reason: loss.reason,
-                    original: PyBytes::new(py, &loss.original).unbind(),
-                    offset: loss.offset,
-                },
-            )
-        })
-        .collect::<PyResult<_>>()?;
+    let losses = losses(py, result.losses)?;
     let open = result
         .open
         .iter()
@@ -49,15 +35,34 @@ pub(super) fn wrap(
     })
 }
 
+fn losses(py: Python<'_>, losses: Vec<gaeb::Loss>) -> PyResult<Vec<Py<Loss>>> {
+    losses
+        .into_iter()
+        .map(|loss| {
+            Py::new(
+                py,
+                Loss {
+                    path: loss.path,
+                    reason: loss.reason,
+                    original: PyBytes::new(py, &loss.original).unbind(),
+                    offset: loss.offset,
+                },
+            )
+        })
+        .collect()
+}
+
 #[pyclass(frozen, module = "bimrails_gaeb._core", get_all)]
 pub(super) struct Derivation {
     document: Py<Document>,
+    losses: Vec<Py<Loss>>,
     open: Vec<Py<Diagnostic>>,
 }
 
 pub(super) fn derive(py: Python<'_>, result: gaeb::Derivation) -> PyResult<Derivation> {
     Ok(Derivation {
         document: Py::new(py, Document::from_core(py, result.document))?,
+        losses: losses(py, result.losses)?,
         open: result
             .open
             .iter()

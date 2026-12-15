@@ -149,13 +149,18 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    pub(super) fn takeoff_extension(&mut self, node: Node<'a, 'a>, stack: &mut Vec<Step<'a>>) {
+    /// Whether the node outside the GAEB element tree is carried into an X31.
+    pub(super) fn takeoff_extension(
+        &mut self,
+        node: Node<'a, 'a>,
+        stack: &mut Vec<Step<'a>>,
+    ) -> bool {
         if !matches!(self.route.strategy, super::Strategy::Takeoff) {
-            return;
+            return false;
         }
         if node.is_comment() {
             stack.push(Step::Xml(crate::translator::raw(node).to_owned()));
-            return;
+            return true;
         }
         // GAEB 3.4 §7.6 describes this BVBS extension, which is not an
         // element of tgQDetermItem in the official standalone XSD.
@@ -174,6 +179,8 @@ impl<'a> Writer<'a> {
                 "phase.extension",
                 "BVBS:Explanation outside X31 schema (GAEB §7.6)",
             ));
+            return true;
         }
+        false
     }
 }

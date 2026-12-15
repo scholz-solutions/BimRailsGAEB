@@ -87,6 +87,8 @@ impl crate::Translated<'_, crate::Award> {
             .collect();
         Ok(Derivation {
             document: rewrite::write(self.source, edits)?,
+            // The import splices the existing X80 and keeps every other byte.
+            losses: Vec::new(),
             open: writer.open,
         })
     }

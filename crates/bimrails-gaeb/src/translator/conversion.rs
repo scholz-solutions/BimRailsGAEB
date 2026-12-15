@@ -87,6 +87,24 @@ impl Document {
     }
 }
 
+impl Document {
+    /// A loss of the bytes in `range` of the UTF-8 text, located in the original input.
+    pub(super) fn loss(&self, path: String, reason: String, range: Range<usize>) -> Loss {
+        let offset = self.original_offset(range.start);
+        let end = self.original_offset(range.end);
+        Loss {
+            path,
+            reason,
+            offset,
+            original: self
+                .as_bytes()
+                .get(offset..end)
+                .unwrap_or_default()
+                .to_vec(),
+        }
+    }
+}
+
 impl Translator {
     fn write(&self, exchange: &Exchange<'_>, target: Edition) -> Result<Conversion, Diagnostic> {
         let doc = exchange.document;
@@ -149,7 +167,7 @@ struct Plan<'a> {
     open: Vec<Diagnostic>,
 }
 
-fn path(node: Node<'_, '_>) -> String {
+pub(super) fn path(node: Node<'_, '_>) -> String {
     let parts: Vec<_> = node
         .ancestors()
         .filter(Node::is_element)
