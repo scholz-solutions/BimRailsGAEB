@@ -1,6 +1,7 @@
 """Measure declaration coverage by decoding serialized instances with xmlschema."""
 
 from collections import deque
+from copy import copy
 
 
 def declarations(root):
@@ -95,8 +96,29 @@ def observe(schema, documents):
     return hits, used
 
 
-def measure(schema, minimal, expanded):
+def as_type(decl, t):
+    sample = copy(decl)
+    sample.type = t
+    sample.attributes = getattr(t, "attributes", {})
+    return sample
+
+
+def components(schema):
     elements, attrs = declarations(schema.elements["GAEB"])
+    static = {t for d in elements | attrs for t in types(d.type)}
+    dynamic = set()
+    for decl, t in list(alternatives(schema, elements, attrs)):
+        dynamic.add(t)
+        if t.is_complex():
+            sample = as_type(decl, t)
+            children, extra = declarations(sample)
+            elements.update(children - {sample})
+            attrs.update(extra)
+    return elements, attrs, static, dynamic
+
+
+def measure(schema, minimal, expanded):
+    elements, attrs, static, dynamic = components(schema)
     direct = {d.type for d in elements | attrs}
     before, _ = observe(schema, [minimal])
     after, used = observe(schema, expanded)
@@ -109,18 +131,10 @@ def measure(schema, minimal, expanded):
     if not direct <= observed:
         raise ValueError(f"{minimal.name}: unvisited types {direct - observed}")
     named = set(schema.types.values())
-    reachable = named & {t for d in direct for t in types(d)}
-    dynamic = {t for _, t in alternatives(schema, elements, attrs)}
-    via_attrs = {
-        a.type
-        for t in dynamic
-        for a in getattr(t, "attributes", {}).values()
-        if a.use != "prohibited"
-    }
-    indirect = named & {b for t in dynamic | via_attrs for b in types(t)}
-    if missing := (reachable | indirect) - used:
+    reachable = named & {b for t in direct | dynamic for b in types(t)}
+    if missing := reachable - used:
         raise ValueError(f"{minimal.name}: unvisited named types {missing}")
-    unused = sorted(t.local_name for t in named - reachable - indirect)
+    unused = sorted(t.local_name for t in named - reachable)
     return (
         len(expanded),
         len(elements & before),
@@ -134,9 +148,9 @@ def measure(schema, minimal, expanded):
         len(unused),
         ",".join(unused),
         len(used & named),
-        len(reachable | indirect),
+        len(reachable),
         len(named),
-        len(indirect - reachable),
+        len(reachable - static),
     )
 
 

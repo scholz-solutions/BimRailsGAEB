@@ -4,7 +4,6 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from itertools import count, groupby
 from pathlib import Path
-from types import SimpleNamespace
 
 import branches
 import lexical
@@ -116,14 +115,9 @@ class Builder:
 
     def alternate(self, decl, ancestors):
         t, dynamic = self.overrides[decl]
-        sample = SimpleNamespace(
-            name=decl.name,
-            local_name=decl.local_name,
-            type=t,
-            attributes=getattr(t, "attributes", {}),
-            fixed=None,
-        )
-        result = self.node(sample, ancestors)
+        sample = reach.as_type(decl, t)
+        plan = branches.plans(branches.paths(sample))[0]
+        result = branches.node(self, plan, (sample,), ancestors)
         if dynamic:
             result.set(reach.XSI_TYPE, t.local_name)
         return result

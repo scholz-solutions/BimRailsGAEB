@@ -37,6 +37,8 @@ mod sequences;
 mod tender;
 #[path = "corpus/tree_edits.rs"]
 mod tree_edits;
+#[path = "corpus/type_probes.rs"]
+mod type_probes;
 use bimrails_gaeb::{Document, Schema};
 use std::fs;
 
@@ -128,6 +130,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     conversion::check(root)?;
     renumber::check(root)?;
     tree_edits::check(root)?;
+    type_probes::check(root)?;
     moving::check(root)?;
     order_reply::check(root)?;
     order_rules::check(root)?;

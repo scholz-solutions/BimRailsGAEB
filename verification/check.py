@@ -39,6 +39,7 @@ import surcharges
 import tender
 import threads
 import tree_edits
+import type_probes
 import vat
 from foreign import foreign, other_edition, reference_exports
 from generate import generate
@@ -266,6 +267,7 @@ def check_python(rows, root):
     moving.check(root)
     sequences.check(root)
     handles.check(root)
+    type_probes.check(root)
     relations.check(root)
     threads.check(rows)
     if located == 0:
@@ -320,6 +322,7 @@ def prepare(root):
 
 def run(root):
     rows = prepare(root)
+    type_probes.run(root, verdicts)
     conversion.audit(root, verdicts)
     tender.run(root, rows, verdicts)
     preparation.run(root, rows, verdicts)

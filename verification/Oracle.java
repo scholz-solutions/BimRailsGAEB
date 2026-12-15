@@ -108,6 +108,19 @@ class Oracle {
             validator.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
             validator.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
             String filename = (index++) + ".tsv";
+            if ("type-invalid".equals(row[5])) {
+                int count = Integer.parseInt(row[4]);
+                Set<Integer> lines = new HashSet<>();
+                validator.setErrorHandler(new DefaultHandler() {
+                    @Override public void error(SAXParseException e) { lines.add(e.getLineNumber()); }
+                });
+                validator.validate(new StreamSource(new File(row[1])));
+                if (lines.size() != count || lines.stream().anyMatch(n -> n < 2 || n > count + 1)) {
+                    throw new IllegalStateException("Expected a violation for every type: " + row[1]);
+                }
+                System.out.println("invalid");
+                continue;
+            }
             if ("lexical".equals(row[5])) {
                 int count = lexical(validator, Path.of(row[1]), positions.resolve(filename));
                 verdict.println("invalid\t" + count + " invalid values");
