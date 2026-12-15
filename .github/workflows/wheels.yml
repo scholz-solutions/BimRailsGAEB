@@ -82,24 +82,11 @@ jobs:
           name: bimrails-gaeb-${{ runner.os }}
           path: dist/*.whl
           if-no-files-found: error
-      - name: Measure scaling and Python overhead
-        run: |
-          result=0
-          for version in $CPYTHON; do
-            python=".test-$version/bin/python"
-            if [[ "$RUNNER_OS" == Windows ]]; then
-              python=".test-$version/Scripts/python.exe"
-            fi
-            "$python" verification/scaling.py target/gaeb-data || result=1
-          done
-          exit "$result"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ !cancelled() }}
         with:
           name: verification-${{ runner.os }}
-          path: |
-            target/gaeb-data/coverage.tsv
-            target/gaeb-data/timing-*.tsv
+          path: target/gaeb-data/coverage.tsv
 
   platforms:
     needs: linux

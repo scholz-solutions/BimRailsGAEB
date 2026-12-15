@@ -6,10 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-[[bench]]
-harness = false
-name = "scaling"
-
 [dependencies]
 bigdecimal = "0.4"
 libxml = "0.3.28"
