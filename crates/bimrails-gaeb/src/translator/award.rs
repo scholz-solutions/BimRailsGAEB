@@ -146,6 +146,7 @@ pub(super) fn masks(root: Node<'_, '_>, ns: &str) -> Vec<Mask> {
 
 fn part(node: Node<'_, '_>) -> Result<String, Diagnostic> {
     node.attribute("RNoPart")
+        .map(token)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
         .ok_or_else(|| error(node, "gaeb.missing", "missing RNoPart"))
@@ -188,7 +189,7 @@ pub(super) fn position_number(node: Node<'_, '_>, ns: &str) -> Result<PositionNu
     Ok(PositionNumber {
         categories: categories(node, ns)?,
         item: part(node)?,
-        index: node.attribute("RNoIndex").map(str::to_owned),
+        index: node.attribute("RNoIndex").map(token).map(str::to_owned),
     })
 }
 

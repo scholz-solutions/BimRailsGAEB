@@ -82,8 +82,23 @@ def change(data, status, number=1, count=1):
     return data.replace(quantity, prefix + quantity, count)
 
 
+def indexed(data, part, index):
+    # Both tgRNoPart and tgRNoIndex inherit whiteSpace=collapse from xs:token.
+    level = b"<BoQBkdn><Type>Index</Type><Length>1</Length><Num>No</Num></BoQBkdn>"
+    return (
+        data.replace(b"<Totals>", level + b"<Totals>", 1)
+        .replace(
+            b'RNoPart="1"', b'RNoPart="' + part + b'" RNoIndex="' + index + b'"', 1
+        )
+        .replace(b'RNoPart="01"', b'RNoPart="' + part + b'"', 1)
+    )
+
+
 def variants(source, reply, phase):
     yield source, reply, "", 0
+    contract = indexed(source, b"1", b"A")
+    yield contract, indexed(reply, b" 1&#x9;", b" A&#x9;"), "", 0
+    yield contract, indexed(reply, b"1", b"B"), "position", 1
     no_bill = re.sub(b"<BoQ .*?</BoQ>", b"", reply)
     yield source, no_bill, "bill" if phase == "89B" else "", 1
     yield re.sub(b"<BoQ .*?</BoQ>", b"", source), no_bill, "", 0
@@ -247,7 +262,7 @@ def run(root, verdicts):
         for test in sorted(tests):
             print(*test, "invoice", sep="\t", file=probe)
     answers = verdicts(root, manifest)
-    assert answers == ["valid"] * 270, [
+    assert answers == ["valid"] * 290, [
         (i, v) for i, v in enumerate(answers) if v != "valid"
     ][:6]
 
