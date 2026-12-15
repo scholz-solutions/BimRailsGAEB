@@ -106,7 +106,7 @@ impl Document {
     }
 }
 
-mod append;
+pub(super) mod append;
 pub(crate) mod editor;
 
 #[derive(Clone, Copy)]

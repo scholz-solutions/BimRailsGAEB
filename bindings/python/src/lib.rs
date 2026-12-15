@@ -2,6 +2,7 @@
 mod bids;
 mod conversion;
 mod editor;
+mod measurements;
 mod pricing;
 use bimrails_gaeb as gaeb;
 use pyo3::{
@@ -223,6 +224,34 @@ impl Document {
                 Ok((item.id, total))
             })
             .collect()
+    }
+
+    fn measurements(&self, py: Python<'_>) -> PyResult<Vec<measurements::Measurement>> {
+        let values = py
+            .detach(|| self.0.measurements())
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        measurements::wrap(py, values)
+    }
+
+    fn add_takeoffs(
+        &self,
+        py: Python<'_>,
+        schema: &Schema,
+        date: &str,
+        program: &str,
+        rows: &Bound<'_, PyDict>,
+    ) -> PyResult<Self> {
+        let rows = rows
+            .copy()?
+            .into_iter()
+            .map(|(id, lines)| Ok((id.extract()?, lines.cast::<PyList>()?.extract()?)))
+            .collect::<PyResult<_>>()?;
+        let issue = gaeb::IssueData {
+            date,
+            program,
+            boq_id: None,
+        };
+        schema.edit(py, |s| self.0.add_takeoffs(s, &issue, &rows))
     }
 
     fn bill_totals(&self, py: Python<'_>) -> PyResult<Vec<BillTotal>> {
@@ -473,6 +502,8 @@ mod _core {
     use super::conversion::{Conversion, Derivation, Difference, Loss};
     #[pymodule_export]
     use super::editor::{Editor, Element};
+    #[pymodule_export]
+    use super::measurements::{Measurement, Takeoff};
     #[pymodule_export]
     use super::pricing::{LineAmounts, OrderPrice, line_amounts};
     #[pymodule_export]

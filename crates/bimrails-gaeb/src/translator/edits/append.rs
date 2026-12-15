@@ -11,7 +11,10 @@ fn destination<'a>(root: Node<'a, 'a>, id: &str, ns: &str) -> Result<Node<'a, 'a
     }
 }
 
-fn at_end(node: Node<'_, '_>, value: String) -> Result<(Range<usize>, String), Diagnostic> {
+pub(in crate::translator) fn at_end(
+    node: Node<'_, '_>,
+    value: String,
+) -> Result<(Range<usize>, String), Diagnostic> {
     let range = node.range();
     let raw = &node.document().input_text()[range.clone()];
     if raw.ends_with("/>") {
@@ -28,7 +31,7 @@ fn at_end(node: Node<'_, '_>, value: String) -> Result<(Range<usize>, String), D
     Ok((end..end, value))
 }
 
-fn wrap(node: Node<'_, '_>, name: &str, content: &str) -> String {
+pub(in crate::translator) fn wrap(node: Node<'_, '_>, name: &str, content: &str) -> String {
     let ns = node.tag_name().namespace().unwrap_or_default();
     if node.default_namespace() == Some(ns) {
         format!("<{name}>{content}</{name}>")

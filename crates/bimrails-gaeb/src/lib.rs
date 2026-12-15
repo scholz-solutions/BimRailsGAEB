@@ -26,6 +26,8 @@ mod award;
 mod decimal;
 mod difference;
 mod location;
+mod measurement;
+pub use measurement::{Measurement, Takeoff};
 mod order;
 mod pricing;
 mod profiles;

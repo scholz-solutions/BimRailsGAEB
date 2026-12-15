@@ -13,6 +13,8 @@ mod differences;
 mod handles;
 #[path = "corpus/markup.rs"]
 mod markup;
+#[path = "corpus/measurements.rs"]
+mod measurements;
 #[path = "corpus/moving.rs"]
 mod moving;
 #[path = "corpus/order_reply.rs"]
@@ -136,6 +138,7 @@ fn verify_operations(root: &std::path::Path) -> Result<(), Box<dyn std::error::E
     preparation::check(root)?;
     bvbs_offer::check(root)?;
     markup::check(root)?;
+    measurements::check(root)?;
     components::check(root)?;
     Ok(())
 }

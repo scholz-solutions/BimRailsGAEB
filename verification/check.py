@@ -21,6 +21,7 @@ import handles
 import lexical
 import lump
 import markup
+import measurements
 import moving
 import numbering
 import order_reply
@@ -254,6 +255,7 @@ def check_python(rows, root):
     preparation.check(root)
     bvbs_offer.check(root)
     markup.check(root)
+    measurements.check(root)
     components.check(root)
     renumber.check(root)
     tree_edits.check(root)
@@ -320,6 +322,7 @@ def run(root):
     order_rules.run(root, rows, verdicts)
     bvbs_offer.run(root, rows, verdicts)
     markup.run(root, rows, verdicts)
+    measurements.run(root, rows, verdicts)
     components.run(root, rows, verdicts)
     renumber.run(root, rows, verdicts)
     tree_edits.run(root, rows, verdicts)

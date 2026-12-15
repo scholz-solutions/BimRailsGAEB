@@ -1,0 +1,292 @@
+use super::{
+    Takeoff, address,
+    expression::{Expression, Value},
+    formula,
+};
+use bigdecimal::{BigDecimal, One};
+
+// REB-VB 23.003 (2009) §§2.1.2, 2.2.2.2, REB-Allgemein §4.4.1–2.
+// Outside the explanation, trailing blanks in fixed numeric fields stand for zeros.
+fn fixed(text: &str) -> Option<BigDecimal> {
+    let n = text.trim_start();
+    if n.is_empty() || n.trim_end().contains(' ') {
+        return None;
+    }
+    let integer = n.trim_end().parse::<i64>().ok()?;
+    let scale = 3 - i64::try_from(n.len() - n.trim_end().len()).ok()?;
+    Some(BigDecimal::new(integer.into(), scale))
+}
+
+pub(super) struct Line {
+    pub offset: usize,
+    pub takeoff: Takeoff,
+    pub marker: char,
+    pub index: char,
+    pub number: Option<u8>,
+    factor: Option<BigDecimal>,
+    data: String,
+}
+
+impl Line {
+    pub fn read(offset: usize, row: String) -> Option<Self> {
+        // GAEB DA XML 3.2–3.4 §7.2.2 specifies characters, not UTF-8 bytes.
+        let chars: Vec<_> = row.chars().collect();
+        if chars.len() != 80 || chars[..11].iter().any(|&c| c != ' ') {
+            return None;
+        }
+        let address = address(&chars[69..75].iter().collect::<String>())?;
+        let marker = chars[12].to_ascii_uppercase();
+        let comment = marker == '*';
+        if !matches!(marker, ' ' | 'H' | 'S' | 'P' | 'Z' | '*') {
+            return None;
+        }
+        let explanation = chars[13..if comment { 69 } else { 22 }]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_owned();
+        let image = comment
+            .then(|| explanation.strip_prefix("#Bild "))
+            .flatten()
+            .map(|s| s.trim().to_owned());
+        let mut line = Self {
+            offset,
+            takeoff: Takeoff {
+                row,
+                address,
+                explanation,
+                image,
+                value: None,
+            },
+            marker,
+            index: chars[11],
+            number: None,
+            factor: None,
+            data: String::new(),
+        };
+        if !comment {
+            line.fields(&chars)?;
+        }
+        Some(line)
+    }
+
+    fn fields(&mut self, chars: &[char]) -> Option<()> {
+        let digits = chars[29..31].iter().collect::<String>();
+        if !digits.trim().is_empty() {
+            self.number = Some(digits.trim().parse().ok()?);
+        }
+        self.data = chars[31..69].iter().collect();
+        if !self.data.is_ascii() {
+            return None;
+        }
+        let count = chars[23..29].iter().collect::<String>();
+        if !count.trim().is_empty() {
+            self.factor = Some(fixed(&count)?);
+        }
+        match chars[22] {
+            '-' => self.factor = Some(-self.factor.take().unwrap_or_else(BigDecimal::one)),
+            ' ' | '+' => {}
+            _ => return None,
+        }
+        Some(())
+    }
+
+    pub fn last(&self) -> bool {
+        match self.number {
+            Some(91 | 21 | 22 | 23 | 25 | 31 | 32) => self.data.contains('='),
+            Some(0 | 30) => self.data.contains('=') || self.data[9..].trim().is_empty(),
+            _ => true,
+        }
+    }
+}
+
+type Slots = Vec<Option<Value>>;
+
+fn slots(line: &Line, n: u8) -> Option<(Slots, [char; 5])> {
+    let mut signs = [' '; 5];
+    let mut entries = vec![];
+    let mut start = 0;
+    for (i, end) in [9, 16, 23, 30, 37].into_iter().enumerate() {
+        let token = &line.data[start..end];
+        let value = if token.trim().is_empty() {
+            None
+        } else if let Some(key) = address(token.trim()) {
+            Some(Value::Reference(key))
+        } else if i == 0 && matches!(n, 23 | 25) && token.contains(['.', ',']) {
+            Some(Value::free(token.trim())?)
+        } else {
+            Some(Value::Number(fixed(token)?))
+        };
+        entries.push(value);
+        signs[i] = char::from(line.data.as_bytes()[end]);
+        start = end + 1;
+    }
+    Some((entries, signs))
+}
+
+fn fixed_expression(cells: Vec<Slots>, signs: Vec<[char; 5]>) -> Option<Expression> {
+    let mut pairs = vec![];
+    let mut done = false;
+    for (row, ops) in cells.into_iter().zip(signs) {
+        for (cell, op) in row.into_iter().zip(ops) {
+            match cell {
+                Some(value) if !done => pairs.push((value, op)),
+                None if op == ' ' => done = true,
+                _ => return None,
+            }
+        }
+    }
+    Expression::fixed(pairs)
+}
+
+enum Calculation {
+    Expression(Expression),
+    Table(Vec<Slots>, Vec<[char; 5]>),
+    Marker,
+}
+
+pub(super) struct Block {
+    pub factor: BigDecimal,
+    number: u8,
+    operation: Calculation,
+}
+
+impl Block {
+    pub fn read(lines: &[Line]) -> Option<Self> {
+        let first = lines.first()?;
+        if !consistent(lines) {
+            return None;
+        }
+        let number = first.number.unwrap_or_default();
+        let operation = match first.number {
+            None if matches!(first.marker, 'Z' | 'P') && first.data.trim().is_empty() => {
+                Calculation::Marker
+            }
+            None => return None,
+            Some(91) => {
+                if lines.len() > 20 {
+                    return None;
+                }
+                let expression = lines
+                    .iter()
+                    .map(|line| line.data.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                Calculation::Expression(Expression::free(&expression)?)
+            }
+            Some(n) => table(lines, n)?,
+        };
+        Some(Self {
+            factor: first.factor.clone().unwrap_or_else(BigDecimal::one),
+            number,
+            operation,
+        })
+    }
+
+    pub fn targets(&self) -> Vec<&str> {
+        match &self.operation {
+            Calculation::Expression(e) => e.targets().collect(),
+            Calculation::Table(rows, _) => rows
+                .iter()
+                .flatten()
+                .flatten()
+                .filter_map(Value::target)
+                .collect(),
+            Calculation::Marker => vec![],
+        }
+    }
+
+    pub fn result(&self, lookup: impl Fn(&str) -> Option<BigDecimal>) -> Option<BigDecimal> {
+        let value = match &self.operation {
+            Calculation::Marker => BigDecimal::from(0),
+            Calculation::Expression(e) => {
+                let result = e.result(&lookup)?;
+                if self.number == 30 {
+                    result.sqrt()?
+                } else {
+                    result
+                }
+            }
+            Calculation::Table(rows, signs) => {
+                let mut values = Vec::with_capacity(rows.len());
+                for row in rows {
+                    let mut output = Vec::with_capacity(5);
+                    for cell in row {
+                        output.push(match cell {
+                            Some(value) => Some(value.resolve(&lookup)?),
+                            None => None,
+                        });
+                    }
+                    values.push(output);
+                }
+                evaluate(self.number, &values, signs)?
+            }
+        };
+        Some(&self.factor * value)
+    }
+}
+
+// REB-VB 23.003 (2009) §§2.2.4, 2.2.8. Only the first row supplies a
+// factor, and only the final row can request a subtotal or helper result.
+fn consistent(lines: &[Line]) -> bool {
+    let Some((first, rest)) = lines.split_first() else {
+        return false;
+    };
+    rest.iter()
+        .all(|r| r.number == first.number && r.index == first.index && r.factor.is_none())
+        && lines.iter().rev().skip(1).all(|r| r.marker == ' ')
+}
+
+fn table(lines: &[Line], number: u8) -> Option<Calculation> {
+    if matches!(number, 0 | 30 | 31 | 32) && lines.len() > 20 {
+        return None;
+    }
+    let mut values = vec![];
+    let mut signs = vec![];
+    for line in lines {
+        let (row, ops) = slots(line, number)?;
+        values.push(row);
+        signs.push(ops);
+    }
+    if matches!(number, 0 | 30) {
+        return Some(Calculation::Expression(fixed_expression(values, signs)?));
+    }
+    if !valid_signs(number, &values, &signs) {
+        return None;
+    }
+    Some(Calculation::Table(values, signs))
+}
+
+fn valid_signs(number: u8, rows: &[Slots], signs: &[[char; 5]]) -> bool {
+    let mut end = false;
+    for (row, ops) in rows.iter().zip(signs) {
+        for (i, &op) in ops.iter().enumerate() {
+            if end && row[i].is_some() {
+                return false;
+            }
+            match (number, i, op) {
+                (_, _, ' ') | (20, 0, '+' | '-') | (21, 2 | 4, '-') => {}
+                (21..=23 | 25 | 31 | 32, _, '=') if !end && row[i].is_some() => end = true,
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+fn evaluate(n: u8, rows: &[Vec<Option<BigDecimal>>], ops: &[[char; 5]]) -> Option<BigDecimal> {
+    match n {
+        20 => {
+            let [Some(a), Some(b), None, None, None] = rows.first()?.as_slice() else {
+                return None;
+            };
+            match ops.first()?[0] {
+                '+' => (a.square() + b.square()).sqrt(),
+                '-' => (a.square() - b.square()).sqrt(),
+                _ => None,
+            }
+        }
+        21 | 22 => formula::points(n, rows, ops),
+        _ => formula::calculate(n, rows),
+    }
+}

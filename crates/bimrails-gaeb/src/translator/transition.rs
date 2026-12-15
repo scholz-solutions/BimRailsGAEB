@@ -27,7 +27,7 @@ fn member<'a>(node: Node<'a, 'a>, name: &str) -> Option<Node<'a, 'a>> {
     node.children().find(|n| n.has_tag_name((namespace, name)))
 }
 
-fn calendar(value: &str) -> bool {
+pub(super) fn calendar(value: &str) -> bool {
     let [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2] = *value.as_bytes() else {
         return false;
     };

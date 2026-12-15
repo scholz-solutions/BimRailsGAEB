@@ -143,7 +143,7 @@ fn alternative(node: Node<'_, '_>, name: &str) -> bool {
     })
 }
 
-fn position_number(node: Node<'_, '_>, ns: &str) -> Result<PositionNumber, Diagnostic> {
+pub(super) fn position_number(node: Node<'_, '_>, ns: &str) -> Result<PositionNumber, Diagnostic> {
     Ok(PositionNumber {
         categories: categories(node, ns)?,
         item: part(node)?,

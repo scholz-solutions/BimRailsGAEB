@@ -567,6 +567,7 @@ mod edits;
 mod structure;
 mod text;
 pub use edits::editor::{Editor, Element};
+mod measurements;
 mod order;
 mod parallel;
 mod rewrite;
