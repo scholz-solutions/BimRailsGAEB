@@ -6,7 +6,7 @@ use crate::{
         Award, Position,
         contract::{Prices, price},
     },
-    bill::{Markup, MarkupReference},
+    bill::{Markup, MarkupReference, SupplementNumber},
     rules::{Issue, LUMP_SUM, exceeds_lump_sum, invoice::Observation},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -22,8 +22,8 @@ pub(crate) struct Statement {
 pub(crate) struct Line {
     pub offset: usize,
     pub number: PositionNumber,
-    pub change: Option<u16>,
-    pub approved: bool,
+    pub supplement: Option<SupplementNumber>,
+    pub unapproved: bool,
     pub cancelled: bool,
     pub pricing: Pricing,
     pub quantity: Option<Quantity>,
@@ -73,11 +73,6 @@ pub(crate) enum Terms {
     },
 }
 
-// GAEB tgCONo reserves 0 and 999 for the main and entire contract.
-pub(crate) fn supplement(change: Option<u16>) -> Option<u16> {
-    change.filter(|n| (1..999).contains(n))
-}
-
 impl Line {
     // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/B tgItem. Omitting
     // the price sequence omits its discount too. Use the same contract unit.
@@ -110,10 +105,6 @@ impl Line {
         }
         let expected = crate::pricing::line_amounts(quantity, price, discount.as_ref());
         (&expected.after_discount != total.value()).then_some((*at, Observation::ContractAmount))
-    }
-
-    fn supplement(&self) -> Option<u16> {
-        supplement(self.change)
     }
 }
 
@@ -151,9 +142,7 @@ impl Statement {
             if original.cancelled {
                 findings.push((at, Observation::Cancelled));
             }
-            if original.supplement() != line.supplement()
-                || original.supplement().is_some() && !original.approved
-            {
+            if original.supplement != line.supplement || original.unapproved {
                 findings.push((at, Observation::Change));
             }
         }
@@ -164,13 +153,17 @@ impl Statement {
 
 const SOURCE: &str = "GAEB 3.2 §§8.4.8–10, 3.3/3.4 §§8.1.3.7–9, 8.2.2.7–9 and X89/B tgItem/BillQty";
 
+// GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8.
+pub(crate) fn unapproved(number: Option<SupplementNumber>, status: Option<&str>) -> bool {
+    number.is_some() && status != Some("Approved")
+}
+
 fn excluded(line: &Position) -> bool {
     let facts = &line.item.facts;
     let status = &facts.content;
     line.unit_only
         || facts.status.cancelled
-        || supplement(status.change_number).is_some()
-            && status.change_status.as_deref() != Some("Approved")
+        || unapproved(status.supplement, status.change_status.as_deref())
 }
 
 pub(crate) struct Billing {

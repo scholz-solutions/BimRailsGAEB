@@ -10,6 +10,14 @@ pub(super) fn text(parent: Node<'_, '_>, name: &str) -> Option<String> {
     child(parent, name).and_then(scalar)
 }
 
+pub(super) fn change_number(node: Node<'_, '_>) -> Option<u16> {
+    text(node, "CONo")?.trim().parse().ok()
+}
+
+pub(super) fn supplement_number(node: Node<'_, '_>) -> Option<crate::bill::SupplementNumber> {
+    change_number(node).and_then(crate::bill::SupplementNumber::new)
+}
+
 pub(super) fn required<'a>(parent: Node<'a, 'a>, name: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     child(parent, name).ok_or_else(|| error(parent, "gaeb.missing", &format!("missing {name}")))
 }

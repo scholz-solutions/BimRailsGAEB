@@ -5,7 +5,7 @@ use crate::{
         Term, Terms,
         confirmation::{self, Contract, Line},
     },
-    translator::{Node, parse, scalar},
+    translator::{Node, fields::change_number, parse, scalar},
 };
 use bigdecimal::BigDecimal;
 
@@ -59,8 +59,9 @@ fn line(node: Node<'_, '_>, ns: &str, amended: bool) -> Result<Line, Diagnostic>
         && node
             .ancestors()
             .filter(|n| matches!(n.tag_name().name(), "Item" | "MarkupItem" | "BoQCtgy"))
-            .find_map(|n| text(n, "CONo").and_then(|s| s.trim().parse::<u16>().ok()))
-            .is_some_and(|v| (1..999).contains(&v));
+            .find_map(change_number)
+            .and_then(crate::bill::SupplementNumber::new)
+            .is_some();
     Ok(Line {
         number,
         offset,

@@ -11,14 +11,14 @@ from mutation_runner import SELECTOR, build, exercise
 
 MUTATIONS = [
     ("invoices", "invoice", "original.cancelled", "false"),
-    ("invoices", "invoice", "original.supplement() != line.supplement()", "false"),
+    ("invoices", "invoice", "original.supplement != line.supplement", "false"),
     ("invoices", "rules/invoice", "declared.value() != &expected", "false"),
     ("invoices", "pricing", "&before_discount * factor", "raw * factor"),
     ("billing", "invoice", "facts.status.cancelled", "false"),
     (
         "billing",
         "invoice",
-        'status.change_status.as_deref() != Some("Approved")',
+        'status != Some("Approved")',
         "false",
     ),
     ("billing", "invoice", "!q.fits(11, 3)", "false"),
@@ -205,7 +205,7 @@ MUTATIONS = [
         "!award_status(s)",
         "false",
     ),
-    ("supplements", "award/supplement", "(1..999).contains(v)", "true"),
+    ("supplements", "bill", "(1..999).contains(&number)", "true"),
     (
         "supplements",
         "translator/transition/supplement",

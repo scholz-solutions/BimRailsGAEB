@@ -1,25 +1,17 @@
 use super::{
     Node,
     award::totals::{adjustment, number},
-    fields::{child, position_number, required, text},
+    fields::{child, position_number, required, supplement_number, text},
     positions,
 };
 use crate::{
     Decimal, Diagnostic, Document, Profile,
-    invoice::{Line, Pricing, Quantity, Statement, Terms},
+    invoice::{Line, Pricing, Quantity, Statement, Terms, unapproved},
     rules::invoice::{Observation, Subtotal},
 };
 
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
-
-fn change(n: Node<'_, '_>) -> Option<u16> {
-    text(n, "CONo")?.trim().parse().ok()
-}
-
-fn approved(n: Node<'_, '_>) -> bool {
-    text(n, "COStatus").as_deref() == Some("Approved")
-}
 
 fn amount(node: Node<'_, '_>) -> Option<(usize, Observation)> {
     let markup = node.tag_name().name() == "MarkupItem";
@@ -88,7 +80,10 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
     let mut findings: Vec<_> = positions(root, ns)
         .flat_map(|node| {
             let at = child(node, "COStatus").unwrap_or(node).range().start;
-            let status = Observation::status(change(node), approved(node));
+            let status = Observation::Status(unapproved(
+                supplement_number(node),
+                text(node, "COStatus").as_deref(),
+            ));
             std::iter::once((at, status)).chain(amount(node))
         })
         .collect();
@@ -177,11 +172,12 @@ pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Statement,
             || node.ancestors().any(|a| {
                 a.has_tag_name((ns, "BoQCtgy")) && text(a, "NotApplBoQ").as_deref() == Some("Yes")
             });
+        let supplement = supplement_number(node);
         lines.push(Line {
             offset: node.range().start,
             number: position_number(node, ns)?,
-            change: change(node),
-            approved: approved(node),
+            supplement,
+            unapproved: unapproved(supplement, text(node, "COStatus").as_deref()),
             cancelled,
             quantity: quantity(node, contract),
             terms: terms(node, contract),

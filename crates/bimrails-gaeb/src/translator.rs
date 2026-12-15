@@ -656,7 +656,11 @@ fn item_fields<'a>(
             "SumDescr" => content.lead.declared = true,
             "SubDescr" => content.lead.parts = true,
             "RefRNo" => content.lead.repetition = true,
-            "CONo" => content.change_number = scalar(child).and_then(|s| s.trim().parse().ok()),
+            "CONo" => {
+                content.supplement = scalar(child)
+                    .and_then(|s| s.trim().parse().ok())
+                    .and_then(crate::bill::SupplementNumber::new);
+            }
             "COStatus" => content.change_status = scalar(child),
             "AlterBidStatus" => {
                 facts.status.full_alternative =

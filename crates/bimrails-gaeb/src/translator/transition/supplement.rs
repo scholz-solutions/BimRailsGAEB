@@ -8,7 +8,7 @@ use crate::{
     award::supplement::{self, FILED, SOURCE, Selection},
     translator::{
         error,
-        fields::{text, token},
+        fields::{supplement_number, token},
     },
 };
 use std::collections::{BTreeSet, HashSet};
@@ -35,9 +35,7 @@ impl Document {
 type Element<'a> = Node<'a, 'a>;
 
 fn related(node: Element<'_>, selected: &Selection) -> bool {
-    text(node, "CONo")
-        .and_then(|n| n.trim().parse::<u16>().ok())
-        .is_some_and(|number| selected.numbers.contains(&number))
+    supplement_number(node).is_some_and(|number| selected.numbers.contains(&number))
 }
 
 fn reference(node: Element<'_>) -> Result<&str, Diagnostic> {

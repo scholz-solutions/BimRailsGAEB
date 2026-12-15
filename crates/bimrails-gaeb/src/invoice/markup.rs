@@ -10,7 +10,7 @@ type Replies<'a> = HashMap<&'a PositionNumber, Option<&'a Pricing>>;
 type Amounts<'a> = HashMap<&'a str, &'a BigDecimal>;
 
 fn active(line: &Line) -> bool {
-    !line.cancelled && (line.supplement().is_none() || line.approved)
+    !line.cancelled && !line.unapproved
 }
 
 fn billed<'a>(line: &Line, replies: &Replies<'a>, zero: &'a BigDecimal) -> Option<&'a BigDecimal> {

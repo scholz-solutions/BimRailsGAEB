@@ -67,10 +67,6 @@ impl Observation {
         };
         Self::Amount(declared.value() != &expected)
     }
-
-    pub fn status(change: Option<u16>, approved: bool) -> Self {
-        Self::Status(crate::invoice::supplement(change).is_some() && !approved)
-    }
 }
 
 const PHASES: &[&str] = &["89", "89B"];

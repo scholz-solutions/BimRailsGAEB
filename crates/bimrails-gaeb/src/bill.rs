@@ -1,5 +1,15 @@
 use crate::Decimal;
 
+// GAEB tgCONo reserves 0 for the main contract and 999 for the entire order.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct SupplementNumber(u16);
+
+impl SupplementNumber {
+    pub fn new(number: u16) -> Option<Self> {
+        (1..999).contains(&number).then_some(Self(number))
+    }
+}
+
 /// A bill position, distinguished by all category parts and its optional index.
 /// The parts retain their original spelling, including leading zeroes.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

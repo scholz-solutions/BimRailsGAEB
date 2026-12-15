@@ -6,7 +6,7 @@ pub(crate) struct Content {
     pub unit: bool,
     pub description: bool,
     pub lead: Lead,
-    pub change_number: Option<u16>,
+    pub supplement: Option<crate::bill::SupplementNumber>,
     pub change_status: Option<String>,
 }
 
@@ -26,10 +26,7 @@ impl ItemFacts {
 
 impl Content {
     fn status(&self) -> Option<&str> {
-        // tgCONo reserves 0 for the main contract and 999 for the complete contract.
-        self.change_number
-            .filter(|v| (1..999).contains(v))
-            .and(self.change_status.as_deref())
+        self.supplement.and(self.change_status.as_deref())
     }
 }
 

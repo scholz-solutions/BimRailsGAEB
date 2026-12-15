@@ -9,7 +9,7 @@ use crate::{
     translator::{
         award::totals::{adjustment, number},
         error,
-        fields::{categories, required, text},
+        fields::{categories, required, supplement_number, text},
     },
 };
 use bigdecimal::BigDecimal;
@@ -333,8 +333,7 @@ impl<'a> Writer<'a> {
         choices: &mut Choices,
         data: &AwardData,
     ) -> Result<(), Diagnostic> {
-        let number = text(node, "CONo").and_then(|v| v.trim().parse::<u16>().ok());
-        if !matches!(number, Some(1..=998)) {
+        if supplement_number(node).is_none() {
             return Ok(());
         }
         let owner = if node.tag_name().name() == "BoQInfo" {

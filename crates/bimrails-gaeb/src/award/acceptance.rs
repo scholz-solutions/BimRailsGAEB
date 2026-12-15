@@ -196,7 +196,11 @@ impl Findings {
         if original != number(actual) {
             self.mismatch(actual, "CONo", "award.supplement", CHANGE);
         }
-        if matches!(original, Some(1..=998)) && !actual.get("COStatus").is_some_and(award_status) {
+        if original
+            .and_then(crate::bill::SupplementNumber::new)
+            .is_some()
+            && !actual.get("COStatus").is_some_and(award_status)
+        {
             self.mismatch(actual, "COStatus", "award.supplement", CHANGE);
         }
     }

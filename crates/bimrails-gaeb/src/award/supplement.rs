@@ -7,11 +7,10 @@ pub(crate) const FILED: &str = "Filed";
 #[derive(Default)]
 pub(crate) struct Selection {
     pub positions: HashSet<usize>,
-    pub numbers: HashSet<u16>,
+    pub numbers: HashSet<crate::bill::SupplementNumber>,
 }
 
 // CONo identifies the origin, not the owner's decision to request a fresh bid.
-// tgCONo reserves 0 for the main contract and 999 for the entire contract.
 pub(crate) fn select<'a>(
     items: impl Iterator<Item = &'a ObservedItem>,
     requested: &BTreeSet<String>,
@@ -35,12 +34,7 @@ pub(crate) fn select<'a>(
                 SOURCE,
             ));
         }
-        let Some(number) = item
-            .facts
-            .content
-            .change_number
-            .filter(|v| (1..999).contains(v))
-        else {
+        let Some(number) = item.facts.content.supplement else {
             return Err(Issue::new(
                 item.offset,
                 "phase.supplement",
