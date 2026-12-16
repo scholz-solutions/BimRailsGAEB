@@ -99,8 +99,8 @@ Mengenermittlung	2.1	Import einer x31-Datei	test_bvbs.py::test_takeoff_sums
 Mengenermittlung	2.2	Ergebnisse der importierten Mengenermittlung	test_bvbs.py::test_takeoff_sums
 Mengenermittlung	2.3	Import eines Bildes	n/a: inspection of the imported content in the user interface of the application
 Mengenermittlung	2.4	Erfassen einer Zeile mit Formel 04	test_bvbs.py::test_takeoff_entry
-Mengenermittlung	2.5	Erfassen eines Hilfswerts	n/a: unproven; composing H rows was not built
-Mengenermittlung	2.6	Aufruf des Hilfswerts mit Formel 91	n/a: unproven; composing FN 91 rows was not built
+Mengenermittlung	2.5	Erfassen eines Hilfswerts	test_bvbs.py::test_takeoff_auxiliary
+Mengenermittlung	2.6	Aufruf des Hilfswerts mit Formel 91	test_bvbs.py::test_takeoff_auxiliary
 Mengenermittlung	2.7	Druck der Mengenermittlung	n/a: printout of the application; test_takeoff_sums and test_takeoff_entry compare its sums
 Mengenermittlung	2.8	Erstellen einer x31-Datei	test_bvbs.py::test_takeoff_entry
 Mengenermittlung	2.9	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle

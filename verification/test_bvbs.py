@@ -306,9 +306,15 @@ def test_contract_sample(root: Path) -> None:  # noqa: F811
 
 
 def reb_row(
-    template: str, explanation: str, formula: str, fields: list[str], address: str
+    template: str,
+    explanation: str,
+    formula: str,
+    fields: list[str],
+    address: str,
+    marker: str = " ",
 ) -> str:
-    """An 80-column REB-VB 23.003 row: explanation from column 13, formula
+    """An 80-column REB-VB 23.003 row: the marker (H auxiliary value, Z
+    subtotal, * comment) in column 12, explanation from column 13, formula
     number in columns 29 and 30, fixed fields with three implied decimals, the
     address in columns 69 to 74 (0-based), laid out as the template row."""
     data = [" "] * 38
@@ -317,14 +323,15 @@ def reb_row(
     ):
         digits = value.replace(".", "").replace(",", "")
         data[start:end] = list(digits.rjust(end - start))
-    row = (
-        template[:13]
-        + explanation.ljust(16)[:16]
-        + formula
-        + "".join(data)
-        + address
-        + template[75:]
+    return free_row(
+        template, marker, explanation.ljust(16)[:16] + formula + "".join(data), address
     )
+
+
+def free_row(template: str, marker: str, body: str, address: str) -> str:
+    """A row whose columns 13 to 68 carry free text: a comment or a formula
+    91 call of another row's address."""
+    row = template[:12] + marker + body.ljust(56)[:56] + address + template[75:]
     assert len(row) == 80
     return row
 
@@ -364,6 +371,55 @@ def test_takeoff_entry(root: Path) -> None:  # noqa: F811
     assert [r.value for r in after.rows if r.address.strip() == entry.group(1)] == [
         amount(result)
     ]
+    assert after.total == position
+
+
+def printed(lines: list[str], pattern: str) -> re.Match[str]:
+    (found,) = [m for line in lines if (m := re.fullmatch(pattern, line))]
+    return found
+
+
+def test_takeoff_auxiliary(root: Path) -> None:  # noqa: F811
+    """Mengenermittlung 2.5 and 2.6: in 001.002.0030 a comment, a formula 91
+    call and the auxiliary row it calls (printed in 56.pdf) give the printed
+    values; the auxiliary value counts only through its call (REB-VB 23.003
+    marker H) and the position keeps its printed sum."""
+    edited = pdf(root / "files", 56)
+    comment = printed(edited, r"(0004O0) \* (.+)")
+    call = printed(edited, rf"(0004O5) 91 (\w{{6}})= ({NUMBER})")
+    auxiliary = printed(
+        edited, rf"(0004P0) H (\S+) (\d\d) ((?:{NUMBER} ?)+) \(({NUMBER})\)"
+    )
+    position = labelled(edited, r"Summe Position 001\.002\.0030 m2")
+    model = sample(root / "files", 57).model()
+    assert isinstance(model, gaeb.QtyDeterm)
+    (target,) = [
+        m
+        for m in model.measurements()
+        if m.categories == ["001", "002"] and m.item == "0030"
+    ]
+    template = target.rows[0].row
+    rows = [
+        free_row(template, "*", comment.group(2), comment.group(1)),
+        free_row(template, " ", " " * 16 + "91" + f"{call.group(2)}=", call.group(1)),
+        reb_row(
+            template,
+            auxiliary.group(2),
+            auxiliary.group(3),
+            auxiliary.group(4).split(),
+            auxiliary.group(1),
+            marker="H",
+        ),
+    ]
+    schema = gaeb.Schema(root / "files" / "20" / "GAEB_DA_XML_31_3.3_2021-05.xsd")
+    changed = model.add_takeoffs(
+        schema, "2021-07-13", "verification", {target.id: rows}
+    ).model()
+    assert isinstance(changed, gaeb.QtyDeterm)
+    (after,) = [m for m in changed.measurements() if m.id == target.id]
+    values = {r.address.strip(): r.value for r in after.rows}
+    assert values[call.group(1)] == amount(call.group(3))
+    assert values[auxiliary.group(1)] == amount(auxiliary.group(5))
     assert after.total == position
 
 
