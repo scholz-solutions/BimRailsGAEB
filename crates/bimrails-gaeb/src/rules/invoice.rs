@@ -39,8 +39,8 @@ impl Subtotal {
         adjustment: Option<&Adjustment>,
         discounted: Option<&Decimal>,
     ) -> Option<Self> {
-        let first = parts.next()??;
-        let sum = parts.try_fold(first, |sum, value| Some(sum + value?))?;
+        // A section without billed amounts sums to zero (§2.1.2).
+        let sum = parts.try_fold(BigDecimal::from(0), |sum, value| Some(sum + value?))?;
         let total_error = declared.is_some_and(|v| v.value() != &sum);
         // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 Nr. 5: only rounded amounts carry upwards.
         let net = adjustment.map_or_else(|| sum.clone(), |change| change.apply(&sum));
