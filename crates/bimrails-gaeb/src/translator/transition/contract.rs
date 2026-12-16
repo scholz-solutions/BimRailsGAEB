@@ -535,25 +535,27 @@ impl<'a> Writer<'a> {
             return Ok(());
         };
         self.copy(node, reply, "Totals");
-        if number(group, "Total")?
-            .as_ref()
-            .is_some_and(|v| v.value() == total)
-        {
-            return Ok(());
-        }
-        self.replace(group, "Total", Some(&total.to_plain_string()));
+        // Each stated amount follows the computed one; an equal value keeps
+        // its spelling. An unchanged Total does not make a stale net right.
+        let set = |writer: &mut Self, tag: &'static str, value: &BigDecimal| {
+            if number(group, tag)?.is_none_or(|v| v.value() != value) {
+                writer.replace(group, tag, Some(&value.to_plain_string()));
+            }
+            Ok::<_, Diagnostic>(())
+        };
+        set(self, "Total", total)?;
         for tag in ["TotAfterDisc", "TotalNet"] {
             if member(group, tag).is_some() {
-                self.replace(group, tag, Some(&net.to_plain_string()));
+                set(self, tag, net)?;
             }
         }
         if let Some(rate) = number(group, "VAT")? {
             let vat = crate::pricing::surcharge(net, &rate, None);
             representable(node, "TotalGross", &(net + &vat))?;
             if member(group, "VATAmount").is_some() {
-                self.replace(group, "VATAmount", Some(&vat.to_plain_string()));
+                set(self, "VATAmount", &vat)?;
             }
-            self.replace(group, "TotalGross", Some(&(net + vat).to_plain_string()));
+            set(self, "TotalGross", &(net + vat))?;
         }
         Ok(())
     }
