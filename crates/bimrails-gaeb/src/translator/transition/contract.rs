@@ -110,7 +110,7 @@ impl<'a> Writer<'a> {
             let tag = child.tag_name().name();
             if shape.child(tag).is_none()
                 && !changes.contains_key(tag)
-                && !moved.contains(&child)
+                && !moved.iter().any(|n| n.ancestors().any(|a| a == child))
                 && self.retains(node, child)
             {
                 let reason = self.unrepresentable();
