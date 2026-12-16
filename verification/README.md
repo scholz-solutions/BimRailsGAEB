@@ -11,7 +11,7 @@ Recalculated item, bid and contract amounts must match the original XML.
 `target/gaeb-data/coverage.tsv` separates reachable types from isolated probes.
 
 Each run draws a fixed selection of `--examples` per case, so pull requests
-are reproducible; `--randomize` draws new examples, as the nightly workflow
+are reproducible; `--randomize` draws new examples, as the merge queue
 does. At the end of a session every property must have reached its
 outcomes: schema-valid inputs, every editor operation accepted at least once,
 a detected duplicate OZ and a localized difference. The reference validator
@@ -21,7 +21,13 @@ must answer each request within `--oracle-timeout` seconds.
 comparing and writing official bills and their 100-fold copies in Rust and
 Python and writes `target/gaeb-data/scaling.tsv`.
 `verification/mutants.py` judges cargo-mutants mutants of the Rust core with
-this suite; see its docstring and [MUTANTS.md](MUTANTS.md).
+this suite; see its docstring.
+
+Every push to a pull request runs `ci.yml`. A pull request is merged through
+the merge queue ("Merge when ready"), which in addition runs the wheel on
+Linux, macOS and Windows, the random examples, the scaling run and the
+mutants of the changed lines; a failure there keeps it out of `main`. All
+mutants, in 120 shards, run by hand: `gh workflow run mutants.yml`.
 
 `requirements.tsv` lists the requirements of the Fachdokumentation 3.1–3.4 and
 how each is checked. `passages.tsv` maps every normative passage, found by a

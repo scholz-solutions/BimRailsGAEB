@@ -2,31 +2,29 @@ name: Mutation testing
 
 # cargo-mutants generates the mutants of the Rust core; the Python property
 # suite judges them (verification/mutants.py). All of them take several
-# hundred CPU hours, so the full run is weekly and split into shards. Pull
-# requests test only the mutants in the lines they change.
+# hundred CPU hours, so a run by hand splits them into shards. The merge
+# queue (ci.yml) tests only the mutants in the lines a pull request changes.
 on:
-  schedule:
-    - cron: '23 1 * * 6'
+  workflow_call:
+    inputs:
+      base:
+        description: Commit to diff against; empty selects all mutants.
+        type: string
+        default: ''
   workflow_dispatch:
-  pull_request:
-    paths:
-      - crates/bimrails-gaeb/src/**
-      - .github/workflows/mutants.yml
-      - verification/mutants.py
 
 permissions: {}
 
 concurrency:
-  group: mutants-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: mutants-${{ github.ref }}
 
 env:
   CARGO_MUTANTS_VERSION: '27.1.0'
   SHARDS: '120'
   # Examples per property and mutant; the pull request suite uses 10. Every
-  # mutant faces the whole suite (mutants.py refuses a selection). With 3
-  # examples the unmutated tree already fails: text.outline finds no
-  # schema-valid mutant and the editor never accepts move_before.
+  # mutant faces the whole suite (mutants.py refuses a selection). Five is the
+  # fewest examples at which the unmutated tree meets every session-end
+  # requirement (check.py).
   PYTEST_ARGS: --examples 5
 
 jobs:
@@ -69,8 +67,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A pull request runs its diff in shard 0 only.
-        shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON(needs.inputs.outputs.shards) }}
+        # A diff runs in shard 0 only.
+        shard: ${{ inputs.base && fromJSON('[0]') || fromJSON(needs.inputs.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,17 +97,20 @@ jobs:
       - name: Select the mutants
         id: select
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ inputs.base }}
           SHARD: ${{ matrix.shard }}
         run: |
-          if [ "$EVENT_NAME" = pull_request ]; then
+          if [ -n "$BASE_SHA" ]; then
             git diff "$BASE_SHA" HEAD -- crates/bimrails-gaeb/src > target/changes.diff
-            echo "args=--in-diff target/changes.diff" >> "$GITHUB_OUTPUT"
+            # A change outside the core leaves no mutant to test.
+            if [ -s target/changes.diff ]; then
+              echo "args=--in-diff target/changes.diff" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "args=--shard $SHARD/$SHARDS" >> "$GITHUB_OUTPUT"
           fi
       - name: Judge each mutant with the property suite
+        if: steps.select.outputs.args
         env:
           SELECT: ${{ steps.select.outputs.args }}
         run: |
@@ -138,7 +139,10 @@ jobs:
           path: shards
       - name: Merge the outcomes of all shards
         run: |
-          cat shards/*/outcomes.tsv | sort > outcomes.tsv
+          # A diff without core changes leaves no shard outcomes.
+          shopt -s nullglob
+          shards=(shards/*/outcomes.tsv)
+          cat /dev/null "${shards[@]}" | sort > outcomes.tsv
           awk -F '\t' '$2 == "missed" { print $1 }' outcomes.tsv > missed.txt
           {
             echo "## Mutation testing"

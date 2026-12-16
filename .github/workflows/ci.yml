@@ -289,10 +289,30 @@ jobs:
       - run: just deny
       - run: just shear
 
-  # The only required check. Jobs skipped by path filtering count as success.
+  # The expensive checks run once, in the merge queue, on the commit that
+  # lands on main. actionlint does not accept the `$/` form zizmor suggests.
+  final:
+    name: Final verification
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/wheels.yml # zizmor: ignore[self-repository]
+
+  mutants:
+    name: Mutation testing
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutants.yml # zizmor: ignore[self-repository]
+    with:
+      base: ${{ github.event.merge_group.base_sha }}
+
+  # The only required check. Skipped jobs count as success: path filtering
+  # skips jobs on pull requests, and the expensive checks run only in the
+  # merge queue.
   ci-ok:
     name: CI OK
-    needs: [changes, prek, rust, wheel, python, deps]
+    needs: [changes, prek, rust, wheel, python, deps, final, mutants]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
