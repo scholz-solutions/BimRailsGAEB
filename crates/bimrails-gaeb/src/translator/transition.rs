@@ -258,6 +258,8 @@ impl Document {
             stamp: time::Stamp::default(),
             order: None,
             skipped: std::collections::HashSet::new(),
+            markup: std::collections::HashSet::new(),
+            lost: Vec::new(),
             changes: contract::Changes::new(),
             resolved: std::collections::HashMap::new(),
             lists: std::collections::HashMap::new(),
@@ -340,6 +342,7 @@ impl Document {
             }
         }
         writer.write(root)?;
+        writer.unvisited(root);
         writer.outside(root);
         writer.finish()
     }
@@ -358,6 +361,7 @@ impl Writer<'_> {
     }
 
     fn lose(&mut self, node: Node<'_, '_>, path: String, reason: impl Into<String>) {
+        self.lost.push(node.range());
         self.losses
             .push(self.source.loss(path, reason.into(), node.range()));
     }
@@ -373,6 +377,9 @@ impl Writer<'_> {
     // A dropped node outside the GAEB element tree: markup the writer has no
     // target for. Its whole subtree is one loss.
     fn foreign(&mut self, node: Node<'_, '_>) {
+        if !self.markup.insert(node.range().start) {
+            return;
+        }
         // The path of a comment or instruction is that of its parent element.
         let mut path = super::conversion::path(node);
         if path.is_empty() {
@@ -385,6 +392,32 @@ impl Writer<'_> {
             NodeType::Root | NodeType::Text => return,
         };
         self.lose(node, path, reason);
+    }
+
+    // Comments, processing instructions and elements outside the GAEB
+    // namespace are not subject to the exchange rules, so wherever a route
+    // replaces or omits their surroundings they are reported here.
+    fn unvisited(&mut self, root: Node<'_, '_>) {
+        let ns = root.tag_name().namespace();
+        for node in root.descendants() {
+            let foreign = match node.node_type() {
+                NodeType::Comment | NodeType::PI => true,
+                NodeType::Element => node.tag_name().namespace() != ns,
+                NodeType::Root | NodeType::Text => false,
+            };
+            let inside = node
+                .ancestors()
+                .skip(1)
+                .any(|n| n.is_element() && n.tag_name().namespace() != ns);
+            let range = node.range();
+            let reported = self
+                .lost
+                .iter()
+                .any(|lost| lost.start <= range.start && range.end <= lost.end);
+            if foreign && !inside && !reported {
+                self.foreign(node);
+            }
+        }
     }
 
     // The writer starts at the root element and emits UTF-8 without a BOM or
@@ -440,6 +473,11 @@ struct Writer<'a> {
     stamp: time::Stamp,
     order: Option<supplier::Preparation<'a>>,
     skipped: std::collections::HashSet<Node<'a, 'a>>,
+    // Source offsets of comments, instructions and foreign elements that
+    // were written or reported.
+    markup: std::collections::HashSet<usize>,
+    // Source ranges reported as a whole.
+    lost: Vec<std::ops::Range<usize>>,
     changes: contract::Changes<'a>,
     resolved: std::collections::HashMap<Node<'a, 'a>, Node<'a, 'a>>,
     lists: std::collections::HashMap<Node<'a, 'a>, Vec<Node<'a, 'a>>>,
@@ -468,14 +506,6 @@ impl<'a> Writer<'a> {
     // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
     fn header(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let offset = node.range().start;
-        // The header is written anew, so markup between its fields has no
-        // place in the result.
-        let ns = node.tag_name().namespace();
-        for child in node.children() {
-            if !child.is_text() && (!child.is_element() || child.tag_name().namespace() != ns) {
-                self.foreign(child);
-            }
-        }
         self.field("Version", self.target.profile.version.as_str());
         self.field("VersDate", self.target.date);
         if let Some(date) = self.data.date {

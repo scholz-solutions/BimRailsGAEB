@@ -61,21 +61,6 @@ impl<'a> Writer<'a> {
             .or_default()
             .insert("QtyDeterm", Change::Copy(vec![group]));
         self.generated(group, "PrjInfo", project(root));
-        // Only two references survive, so markup inside the source PrjInfo
-        // has no place in the result.
-        if let Some(info) = member(root, "PrjInfo") {
-            let ns = info.tag_name().namespace();
-            for child in info.descendants().skip(1) {
-                if !child.is_text()
-                    && (!child.is_element() || child.tag_name().namespace() != ns)
-                    && child
-                        .parent()
-                        .is_some_and(|p| p.tag_name().namespace() == ns)
-                {
-                    self.foreign(child);
-                }
-            }
-        }
         self.takeoff_method(group, header, method)?;
         self.replace(group, "DP", Some(self.route.target));
 
@@ -174,6 +159,7 @@ impl<'a> Writer<'a> {
             return false;
         }
         if node.is_comment() {
+            self.markup.insert(node.range().start);
             stack.push(Step::Xml(crate::translator::raw(node).to_owned()));
             return true;
         }
@@ -184,6 +170,7 @@ impl<'a> Writer<'a> {
                 .parent_element()
                 .is_some_and(|p| p.tag_name().name() == "QDetermItem")
         {
+            self.markup.insert(node.range().start);
             let value = scalar(node).unwrap_or_default();
             stack.push(Step::Xml(format!(
                 r#"<BVBS:Explanation xmlns:BVBS="BVBS">{}</BVBS:Explanation>"#,

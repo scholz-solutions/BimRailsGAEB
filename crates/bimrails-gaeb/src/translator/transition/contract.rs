@@ -88,14 +88,33 @@ impl<'a> Writer<'a> {
             return false;
         };
         let ns = node.tag_name().namespace().unwrap_or_default();
-        // Children are rebuilt by name, so markup outside the GAEB element
-        // tree is reported here; a takeoff keeps comments at the end.
+        // Children are rebuilt by the target's names, so content the target
+        // cannot hold is reported here, as `contents` does; a takeoff keeps
+        // comments at the end.
+        let moved: Vec<Element<'a>> = changes
+            .values()
+            .filter_map(|change| match change {
+                Change::Copy(nodes) => Some(nodes.iter().copied()),
+                Change::Generated(_) => None,
+            })
+            .flatten()
+            .collect();
         for child in node.children() {
-            if !child.is_text()
-                && (!child.is_element() || child.tag_name().namespace() != Some(ns))
-                && !self.takeoff_extension(child, stack)
+            if child.is_text() {
+                continue;
+            }
+            if !child.is_element() || child.tag_name().namespace() != Some(ns) {
+                self.takeoff_extension(child, stack);
+                continue;
+            }
+            let tag = child.tag_name().name();
+            if shape.child(tag).is_none()
+                && !changes.contains_key(tag)
+                && !moved.contains(&child)
+                && self.retains(node, child)
             {
-                self.foreign(child);
+                let reason = self.unrepresentable();
+                self.lose(child, crate::translator::conversion::path(child), reason);
             }
         }
         let mut kept = vec![];
