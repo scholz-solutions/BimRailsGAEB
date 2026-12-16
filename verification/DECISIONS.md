@@ -328,22 +328,23 @@ routes.
 
   | Bill | read | schema | rules | differences | write |
   | --- | --- | --- | --- | --- | --- |
-  | 3.1 X83 `2008-001` (74 positions) | 35 / 34 | 31 / 29 | 49 / 34 | 21 / 25 | 9 / 8 |
-  | 3.1 X86 `2008-003` (2560) | 75 / 77 | 84 / 82 | 95 / 93 | 48 / 47 | 59 / 72 |
-  | 3.2 X83 (28) | 58 / 51 | 48 / 39 | 20 / 9 | 30 / 29 | 8 / 10 |
-  | 3.2 X86 (74) | 39 / 44 | 52 / 61 | 53 / 52 | 20 / 24 | 8 / 9 |
-  | 3.3 X83 (28) | 44 / 51 | 48 / 40 | 18 / 18 | 24 / 29 | 7 / 7 |
-  | 3.3 X86 (74) | 43 / 44 | 55 / 58 | 58 / 43 | 23 / 24 | 6 / 7 |
+  | 3.1 X83 `2008-001` (74 positions) | 31 / 33 | 31 / 28 | 47 / 34 | 21 / 22 | 7 / 8 |
+  | 3.1 X86 `2008-003` (2560) | 77 / 78 | 82 / 82 | 93 / 88 | 48 / 46 | 56 / 71 |
+  | 3.2 X83 (28) | 52 / 49 | 57 / 36 | 16 / 10 | 30 / 26 | 8 / 8 |
+  | 3.2 X86 (74) | 40 / 44 | 63 / 59 | 55 / 46 | 22 / 23 | 7 / 9 |
+  | 3.3 X83 (28) | 54 / 49 | 64 / 42 | 22 / 16 | 29 / 28 | 8 / 8 |
+  | 3.3 X86 (74) | 45 / 43 | 57 / 61 | 52 / 42 | 24 / 24 | 6 / 7 |
 
   At 100× `2008-003.X86` takes 2.1 s to read, 1.1 s to validate, 61 ms
-  for the rules, 0.66 s to compare and 48 ms to write. Python over Rust is
-  0.84–1.15 for reading, validating and comparing, up to 1.44 for writing
-  (`to_bytes` copies into a `bytes` object) and up to 2.4 for the rules of
-  a small bill, where the call itself (about 10 µs) dominates.
+  for the rules, 0.66 s to compare and 47 ms to write. Python over Rust is
+  0.87–1.16 for reading, validating and comparing, except 1.38–1.41 for
+  validating the smallest bills at 1× (about 1 ms per call), up to 1.48
+  for writing (`to_bytes` copies into a `bytes` object) and up to 1.74 for
+  the rules of a small bill, where the call itself (about 10 µs) dominates.
 
 - **Margin.** All operations are linear; the ratio approaches 100 where the
   1× call has no fixed cost left. Rules on `2008-003.X86` cost about 250 ns
-  per position at either size (94–95×), dominated by `item.total` (exact
+  per position at either size (93–95×), dominated by `item.total` (exact
   decimal products). Under parallel load on the shared machine the same
   ratio was measured at 102× once, before the item rules ran in one pass.
   This is the operation closest to the bound.
