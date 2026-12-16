@@ -18,6 +18,7 @@ import bimrails_gaeb as gaeb
 import pytest
 import transitions as T
 from check import Reference, Source, located, reference
+from generate import present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -236,7 +237,7 @@ def services(raw: bytes) -> list[ET._Element]:
         for n in framework_rows(raw)
         if n.get("ID")
         and ET.QName(n).localname in VALUES
-        and ET.QName(n.getparent()).localname in {"Itemlist", "MastAgrItems"}  # type: ignore[arg-type]
+        and ET.QName(present(n.getparent())).localname in {"Itemlist", "MastAgrItems"}
     ]
 
 

@@ -101,7 +101,7 @@ jobs:
             uv pip install --python "$python" -r ../dependencies.txt dist/*.whl
             "$python" -m pytest verification
             "$python" -m mypy.stubtest bimrails_gaeb
-            "$python" -m mypy --strict bindings/python/python
+            "$python" -m ty check --python "$python" --project bindings/python
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

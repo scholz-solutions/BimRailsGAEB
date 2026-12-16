@@ -30,7 +30,7 @@ from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
 import transitions as T
-from generate import Draw
+from generate import Draw, present
 from hypothesis import strategies as st
 from lxml import etree as ET
 from profiles import Entry
@@ -631,12 +631,12 @@ def surcharge(ctx: Context, calculation: Node, bill: Node) -> Node | None:
     if not markups or not names:
         return None
     markup = ctx.draw(st.sampled_from(markups))
-    item = ctx.build(markup.getparent(), "Item")  # type: ignore[arg-type]
+    item = ctx.build(present(markup.getparent()), "Item")
     for name in ("RNoPart", "RNoIndex"):
         if markup.get(name) is not None:
             item.set(name, str(markup.get(name)))
     markup.addprevious(item)
-    markup.getparent().remove(markup)  # type: ignore[union-attr]
+    present(markup.getparent()).remove(markup)
     return approach(ctx, item, names[0])
 
 

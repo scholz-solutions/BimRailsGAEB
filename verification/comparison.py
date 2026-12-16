@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import NamedTuple
 
 import prices
-from generate import Draw
+from generate import Draw, present
 from hypothesis import strategies as st
 from lxml import etree as ET
 
@@ -139,7 +139,7 @@ def repriced(source: ET._ElementTree, base: Bid, draw: Draw) -> Bid:
         new = draw(unit)
         price.text = f"{new:.3f}"
         contributions[index] = amount(count, new)
-        change = contributions[index] - old  # type: ignore[operator]
+        change = present(contributions[index]) - old
         total = total + change if total is not None and additive(quoted) else None
     return Bid(tree, contributions, total)
 

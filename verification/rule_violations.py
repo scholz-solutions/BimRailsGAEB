@@ -90,7 +90,7 @@ class Context:
         """A minimal instance of a child declaration, values from the XSD."""
         decl = self.child_decl(self.decl(parent), name)
         builder = Builder(self.row, self.pick)
-        builder.ids = (f"v{n}" for n in self.ids)  # type: ignore[assignment]
+        builder.ids = (f"v{n}" for n in self.ids)
         return builder.node(decl)
 
     def insert(self, parent: Node, child: Node) -> Node:
@@ -182,7 +182,8 @@ def fresh(node: Node) -> Node:
     copy = deepcopy(node)
     copy.tail = node.tail
     for element in copy.iter():
-        element.sourceline = 0  # type: ignore[misc]
+        # lxml allows resetting the line; its stubs declare it read-only.
+        element.sourceline = 0  # ty: ignore[invalid-assignment]
     return copy
 
 

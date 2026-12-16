@@ -17,7 +17,7 @@ from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
 from foreign import Original, select
-from generate import Draw
+from generate import Draw, present
 from hypothesis import strategies as st
 from lxml import etree as ET
 
@@ -149,7 +149,7 @@ def relabel(tree: ET._ElementTree, namespace: str, target: str) -> ET._ElementTr
     old = str(ET.QName(tree.getroot()).namespace)
     raw = ET.tostring(tree).replace(f'"{old}"'.encode(), f'"{namespace}"'.encode())
     copy = ET.fromstring(raw, ET.XMLParser(no_network=True, resolve_entities=False))
-    family(copy.getroottree()).find("{*}DP").text = target  # type: ignore[union-attr]
+    present(family(copy.getroottree()).find("{*}DP")).text = target
     return copy.getroottree()
 
 
@@ -234,7 +234,7 @@ def positions(tree: ET._ElementTree) -> list[ET._Element]:
     return [
         n
         for n in tree.iter("{*}Item", "{*}MarkupItem")
-        if n.get("RNoPart") and ET.QName(n.getparent()).localname == "Itemlist"  # type: ignore[arg-type]
+        if n.get("RNoPart") and ET.QName(present(n.getparent())).localname == "Itemlist"
     ]
 
 
@@ -331,7 +331,9 @@ def add(pair: Pair, answer: ET._ElementTree, draw: Draw) -> ET._Element | None:
 def changed_decimal(text: str) -> str:
     """Change the value of a decimal while keeping its lexical shape."""
     value = Decimal(text)
-    step = Decimal(1).scaleb(value.as_tuple().exponent)  # type: ignore[arg-type]
+    exponent = value.as_tuple().exponent
+    assert isinstance(exponent, int), text
+    step = Decimal(1).scaleb(exponent)
     return str(value + step if value + step != 0 else value - step)
 
 
@@ -403,7 +405,7 @@ def copied_header(
     )
     copy = ET.fromstring(text)
     copy.tail = info.tail
-    info.getparent().replace(info, copy)  # type: ignore[union-attr]
+    present(info.getparent()).replace(info, copy)
     return copy
 
 
@@ -420,7 +422,7 @@ def customer(pair: Pair, answer: ET._ElementTree, draw: Draw) -> ET._Element | N
     nodes = [
         n
         for n in answer.iter("{*}Customer", "{*}Costumer")
-        if n.text and ET.QName(n.getparent()).localname == "RefItems"  # type: ignore[arg-type]
+        if n.text and ET.QName(present(n.getparent())).localname == "RefItems"
     ]
     if not nodes:
         return None
@@ -670,7 +672,7 @@ def answer_call(kind: str, answer: ET._ElementTree, draw: Draw) -> None:
         return
     if kind == "quotation" and call.text == "V":
         # tgOrderInfo/CallOrder: V only in X93 and X97.
-        call.getparent().remove(call)  # type: ignore[union-attr]
+        present(call.getparent()).remove(call)
     elif kind == "purchase" and call.text not in ORDERED:
         # GAEB 3.2 to 3.4 §9.1: an order on a quotation is a (call) order of its own.
         call.text = draw(st.sampled_from(ORDERED))
@@ -684,5 +686,5 @@ def ordered_items(answer: ET._ElementTree) -> bool:
         if item.findtext("{*}DeliveryChara") == "no supply" or not (
             quantity and Decimal(quantity) > 0
         ):
-            item.getparent().remove(item)  # type: ignore[union-attr]
+            present(item.getparent()).remove(item)
     return next(answer.iter("{*}OrderItem"), None) is not None

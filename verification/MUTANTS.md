@@ -58,7 +58,7 @@ All 35 mutants (line amounts, rounding, surcharges, adjustments, totals),
 same command with `--file crates/bimrails-gaeb/src/pricing.rs --re
 'pricing.rs:'`. Result: 33 caught, 0 missed, 2 unviable (`Default` does
 not exist for `LineAmounts`): 100 % of 33 viable mutants. The certified
-unit price breakdowns, the printout totals and the invoice amounts
+unit price breakdowns, the stated totals and the invoice amounts
 compare every price product against independent sources.
 
 The 81 mutants took 4.3 hours in three shards (two minutes for a caught

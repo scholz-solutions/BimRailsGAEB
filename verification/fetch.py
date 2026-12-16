@@ -36,13 +36,9 @@ def fetch(root: Path, record: str) -> None:
         raise ValueError(f"Unexpected data for {url}")
     if not archive.exists():
         archive.write_bytes(data)
-    folder = root / "files" / archive.stem
-    if archive.suffix == ".zip":
-        extract(archive, folder)
-    else:
-        # Publications such as AVA printouts are used as they are.
-        folder.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(archive, folder / archive.name)
+    if archive.suffix != ".zip":
+        raise ValueError(f"Expected a zip archive: {url}")
+    extract(archive, root / "files" / archive.stem)
 
 
 def extract(archive: Path, folder: Path) -> None:

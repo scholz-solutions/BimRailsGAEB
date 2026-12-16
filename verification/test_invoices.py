@@ -22,7 +22,7 @@ import pytest
 import rule_violations as violations
 import transitions as T
 from check import Reference, Source, located, reference, render
-from generate import plans
+from generate import plans, present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -123,7 +123,7 @@ def draw_details(
     assert oracle.validate(row.xsd, raw) is not None, row
     tree = ET.fromstring(raw, PARSER)
     for bill in tree.findall("{*}Invoice/{*}BoQ"):
-        tree.find("{*}Invoice").remove(bill)  # type: ignore[union-attr]
+        present(tree.find("{*}Invoice")).remove(bill)
     return gaeb.Document(ET.tostring(tree))
 
 

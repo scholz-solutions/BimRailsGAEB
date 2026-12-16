@@ -55,9 +55,9 @@ def derivable(phase: str) -> bool:
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     files = metafunc.config.getoption("gaeb_data").resolve() / "files"
     inputs = published(files)
+    rows = list(entries(files))
     generated = [
-        pytest.param(r, id=f"{r.xsd.parent.name}-{r.xsd.stem}-X{r.phase}")
-        for r in entries(files)
+        pytest.param(r, id=f"{r.xsd.parent.name}-{r.xsd.stem}-X{r.phase}") for r in rows
     ]
     originals = [
         pytest.param(r, id=f"{r.path.parent.name}-{r.phase}-{r.path.name}")
@@ -67,7 +67,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "entry" in metafunc.fixturenames:
         metafunc.parametrize("entry", generated, scope="module")
     elif "source" in metafunc.fixturenames:
-        sources = [p for p in generated if derivable(p.values[0].phase)]  # type: ignore[union-attr]
+        sources = [
+            p for p, r in zip(generated, rows, strict=True) if derivable(r.phase)
+        ]
         metafunc.parametrize("source", sources + originals, scope="module")
 
 

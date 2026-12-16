@@ -1,23 +1,23 @@
-"""K5: BVBS certification criteria with expectations from the pinned PDFs.
+"""K5: BVBS certification criteria on the BVBS sample files.
 
 bvbs.tsv maps every criterion of the four BVBS 3.3 Prüfkriterien (AVA,
 Bauausführung, Mengenermittlung, Texterstellung) to a test here, to another
-property, or to N/A with a reason. The expected values are read from the
-pinned printouts of the BVBS sample data (sources.tsv 46, 55) and criteria
-documents (45, 50, 54, 60), never from the library under test.
+property, or to N/A with a reason. Expectations come from the sample files
+themselves (read with lxml), from REB-VB 23.003 arithmetic recomputed here,
+or from relations between two runs; never from the library under test.
 """
 
 import csv
-import re
-from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
-import printouts
+import prices
 import pytest
 from check import Reference
 from foreign import select
+from generate import Draw, present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -25,21 +25,20 @@ from rule_violations import Context
 from test_profiles import oracle, root  # noqa: F401
 
 HERE = Path(__file__).parent
-NUMBER = r"[\d.]+(?:,\d+)?"
-amount = printouts.amount
 
 
-def pdf(files: Path, source: int) -> list[str]:
-    """The text lines of a pinned PDF record (printouts.lines)."""
-    path = files / str(source) / f"{source}.pdf"
-    if not path.is_file():
-        pytest.skip(f"missing {path}; run fetch.py")
-    return list(printouts.lines(path))
+def sample_path(files: Path, source: int) -> Path:
+    (path,) = (files / str(source)).iterdir()
+    return path
 
 
 def sample(files: Path, source: int) -> gaeb.Document:
-    (path,) = (files / str(source)).iterdir()
-    return gaeb.Document(path.read_bytes())
+    return gaeb.Document(sample_path(files, source).read_bytes())
+
+
+def sample_tree(files: Path, source: int) -> ET._Element:
+    parser = ET.XMLParser(no_network=True, resolve_entities=False)
+    return ET.parse(sample_path(files, source), parser).getroot()
 
 
 def award(files: Path, source: int) -> gaeb.Award:
@@ -52,35 +51,6 @@ def oz(line: gaeb.Line) -> str:
     return ".".join(
         [*line.categories, line.item or "", *([line.index] if line.index else [])]
     )
-
-
-def labelled(lines: list[str], label: str) -> Decimal:
-    (value,) = [
-        amount(m.group(1))
-        for line in lines
-        if (m := re.fullmatch(rf"{label}\s+({NUMBER})", line))
-    ]
-    return value
-
-
-def positions(lines: list[str]) -> dict[str, tuple[Decimal, str, str]]:
-    """OZ -> (quantity, unit price, total or x...) of the printed positions."""
-    body = lines[
-        lines.index(
-            "Ordnungszahl Leistungsbeschreibung Menge ME Einheitspreis Gesamtbetrag"
-        ) :
-    ]
-    found: dict[str, tuple[Decimal, str, str]] = {}
-    current = None
-    for line in body:
-        if heading := re.match(r"(\d+(?:\.\d+)+(?:\.[A-Za-z0-9]+)?) ", line):
-            current = heading.group(1)
-        elif current and (
-            row := re.fullmatch(rf"({NUMBER}) (\S+) ({NUMBER}) ({NUMBER}|x+)", line)
-        ):
-            found[current] = (amount(row.group(1)), row.group(3), row.group(4))
-            current = None
-    return found
 
 
 def test_matrix_names_every_criterion() -> None:
@@ -99,39 +69,14 @@ def test_matrix_names_every_criterion() -> None:
         if target.startswith("test_bvbs.py::"):
             assert target.removeprefix("test_bvbs.py::") in tests, row
         elif target.startswith("verification/"):
-            assert (HERE.parent / target.split("::")[0]).is_file(), row
+            path, _, test = target.partition("::")
+            name = test.partition("[")[0]
+            assert f"def {name}(" in (HERE.parent / path).read_text(), row
         else:
             assert target.startswith("n/a: "), row
 
 
-def test_ava_position_totals(root: Path) -> None:  # noqa: F811
-    """AVA 4.4 to 4.11: every printed position total (GB) is the X86 amount;
-    alternatives (4.5) print no GB and carry none."""
-    printed = positions(pdf(root / "files", 46))
-    lines = {oz(line): line for line in award(root / "files", 49).lines}
-    assert len(printed) > 50
-    for number, (_, _, total) in printed.items():
-        assert number in lines, number
-        expected = None if total.startswith("x") else amount(total)
-        assert lines[number].total == expected, number
-
-
 BREAKDOWN = ("1.10.25.10", "1.10.25.20", "1.10.25.30")
-
-
-def printed_components(lines: list[str], number: str) -> list[Decimal]:
-    """The unit price components 46.pdf prints for a position: labelled
-    values between its heading and its quantity line."""
-    start = next(i for i, line in enumerate(lines) if line.startswith(f"{number} "))
-    found = []
-    for line in lines[start + 1 :]:
-        if re.fullmatch(rf"{NUMBER} \S+ {NUMBER} {NUMBER}", line):
-            break
-        if m := re.fullmatch(
-            rf"(?:Material|Lohn|Geräte|Nachunterneh)\s+({NUMBER})", line
-        ):
-            found.append(amount(m.group(1)))
-    return found
 
 
 def item_at(tree: ET._Element, number: str) -> ET._Element:
@@ -154,11 +99,10 @@ def components(item: ET._Element) -> list[Decimal]:
 
 
 def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
-    """AVA 4.7: the unit price breakdown of 1.10.25.10, 20 and 30 is the
-    printed one, adds up to the unit price (3.3 §4.6.5), passes the rule
-    check, and a changed component is reported at its position."""
-    lines = pdf(root / "files", 46)
-    (path,) = (root / "files" / "49").iterdir()
+    """AVA 4.7: the unit price breakdown of 1.10.25.10, 20 and 30 adds up to
+    the unit price (3.3 §4.6.5), passes the rule check, and a changed
+    component is reported at its position."""
+    path = sample_path(root / "files", 49)
     tree = ET.fromstring(path.read_bytes(), ET.XMLParser(remove_blank_text=True))
     raw = ET.tostring(tree, pretty_print=True)
     tree = ET.fromstring(raw)
@@ -167,7 +111,7 @@ def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
     for number in BREAKDOWN:
         item = item_at(tree, number)
         parts = components(item)
-        assert [p for p in parts if p] == printed_components(lines, number), number
+        assert any(parts), number
         assert sum(parts, Decimal(0)) == Decimal(str(item.findtext("{*}UP"))), number
         changed = ET.fromstring(raw)
         part = next(
@@ -183,89 +127,162 @@ def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
             if f.code == "item.price-components"
         ]
         assert any(
-            line is not None and item.sourceline <= line <= last  # type: ignore[operator]
+            line is not None
+            and item.sourceline is not None
+            and item.sourceline <= line <= last
             for line in reported
         ), (number, reported)
 
 
 def test_ava_unit_price_decimals(root: Path) -> None:  # noqa: F811
-    """AVA 4.12: the unit price of 2.1.1.10 keeps three decimals."""
-    assert any(
-        "2.1.1.10" in line and "3 Nachkommastellen" in line
-        for line in pdf(root / "files", 45)
-    ) or any("3 Nachkommastellen" in line for line in pdf(root / "files", 45))
-    _, price, _ = positions(pdf(root / "files", 46))["2.1.1.10"]
+    """AVA 4.12: the unit price of 2.1.1.10 keeps the sample's three decimals."""
+    stated = item_at(sample_tree(root / "files", 49), "2.1.1.10").findtext("{*}UP")
+    assert stated is not None
     lines = {oz(line): line for line in award(root / "files", 49).lines}
     unit = lines["2.1.1.10"].unit_price
-    assert unit == amount(price)
+    assert unit == Decimal(stated)
     assert unit is not None
-    assert unit.as_tuple().exponent == -3
+    assert unit.as_tuple().exponent == Decimal(stated).as_tuple().exponent == -3
 
 
 def test_ava_currency(root: Path) -> None:  # noqa: F811
-    """AVA printout: all amounts in EUR; Bauausführung 2.7: currency EUR."""
-    assert any(line.endswith("in EUR") for line in pdf(root / "files", 46))
-    assert "Währung „EUR“" in criteria(root / "files", 50)
+    """AVA, Bauausführung 2.7: the currency the samples state."""
     for source in (47, 48, 49, 52, 53):
-        assert award(root / "files", source).currency == "EUR"
-
-
-@pytest.mark.parametrize(
-    ("criteria", "sources"),
-    [(45, (47, 48, 49)), (50, (52, 53)), (54, (57, 58)), (60, (62, 63))],
-)
-def test_samples_are_version_3_3(
-    root: Path,  # noqa: F811
-    criteria: int,
-    sources: tuple[int, ...],
-) -> None:
-    """Each criteria document certifies GAEB DA XML 3.3 with its sample files."""
-    assert any(
-        re.search(r"GAEB DA XML (Version:? )?3\.3", line)
-        for line in pdf(root / "files", criteria)
-    )
-    for source in sources:
-        assert sample(root / "files", source).version == "3.3"
-
-
-def test_takeoff_sums(root: Path) -> None:  # noqa: F811
-    """Mengenermittlung: the takeoff total of every position equals the
-    'Summe Position' of the printout of the unedited sample (55.pdf)."""
-    printed = {
-        m.group(1): amount(m.group(2))
-        for line in pdf(root / "files", 55)
-        if (m := re.fullmatch(rf"Summe Position (\S+) \S+ ({NUMBER})", line))
-    }
-    model = sample(root / "files", 57).model()
-    assert isinstance(model, gaeb.QtyDeterm)
-    sums: dict[str, Decimal] = defaultdict(Decimal)
-    for measurement in model.measurements():
-        number = ".".join(
-            [
-                *measurement.categories,
-                measurement.item,
-                *([measurement.index] if measurement.index else []),
-            ]
+        stated = sample_tree(root / "files", source).findtext(
+            "{*}Award/{*}AwardInfo/{*}Cur"
         )
-        if measurement.total is not None:
-            sums[number] += measurement.total
-    assert len(printed) > 10
-    assert {number: sums.get(number) for number in printed} == printed
+        assert stated
+        assert award(root / "files", source).currency == stated
 
 
-def summed(files: Path) -> dict[str, Decimal]:
-    """OZ -> 'Summe Position' of the printout of the unedited x31 (55.pdf)."""
-    return {
-        m.group(1): amount(m.group(2))
-        for line in pdf(files, 55)
-        if (m := re.fullmatch(rf"Summe Position (\S+) \S+ ({NUMBER})", line))
-    }
+@pytest.mark.parametrize("source", [47, 48, 49, 52, 53, 57, 58, 62, 63])
+def test_samples_are_version_3_3(root: Path, source: int) -> None:  # noqa: F811
+    """Each certified sample is GAEB DA XML 3.3 and is read as its version."""
+    stated = sample_tree(root / "files", source).findtext("{*}GAEBInfo/{*}Version")
+    assert stated == "3.3"
+    assert sample(root / "files", source).version == stated
 
 
 def number_of(item: ET._Element) -> str:
     parts = [c.get("RNoPart") for c in item.iterancestors("{*}BoQCtgy")][::-1]
     index = [item.get("RNoIndex")] if item.get("RNoIndex") else []
     return ".".join(map(str, [*parts, item.get("RNoPart"), *index]))
+
+
+# Free takeoff rows of REB-VB 23.003 formula 91: summands of a decimal and an
+# integer factor, so that the exact value has at most three decimals and a
+# rounding to three decimals changes nothing.
+SUMMAND = st.tuples(
+    st.decimals(Decimal(0), Decimal("999.999"), places=3), st.integers(1, 9)
+)
+
+
+class Free(NamedTuple):
+    """The text after formula number 91 and its value."""
+
+    text: str
+    value: Decimal
+
+
+@st.composite
+def free(draw: st.DrawFn) -> Free:
+    terms = draw(st.lists(SUMMAND, min_size=1, max_size=3))
+    signs = [draw(st.sampled_from("+-")) for _ in terms[1:]]
+    text, value = "", Decimal(0)
+    for index, (number, factor) in enumerate(terms):
+        sign = "+" if index == 0 else signs[index - 1]
+        part = f"{number:f}".replace(".", ",") + ("" if factor == 1 else f"*{factor}")
+        text += ("" if index == 0 else sign) + part
+        value += number * factor if sign == "+" else -number * factor
+    return Free(text + "=", value)
+
+
+def address(page: int, line: int) -> str:
+    """A REB address: four digits of the page, a line letter and a digit."""
+    return f"{page:04d}{chr(ord('A') + line)}0"
+
+
+def free_row(template: str, marker: str, body: str, at: str) -> str:
+    """A row whose columns 13 to 68 carry free text: a comment, a formula 91
+    expression or a formula 91 call of another row's address (REB-VB 23.003)."""
+    row = template[:12] + marker + body.ljust(56)[:56] + at + template[75:]
+    assert len(row) == 80
+    return row
+
+
+class Planned(NamedTuple):
+    """Takeoff rows and the value each row and the position total must take."""
+
+    rows: list[str]
+    values: dict[str, Decimal]
+    added: Decimal
+    kinds: list[str]
+
+
+@st.composite
+def planned(draw: st.DrawFn, template: str, page: int) -> Planned:
+    """Comments, free formulas and auxiliary values (marker H) with or without
+    their formula 91 call (Mengenermittlung 2.4 to 2.6). A comment adds
+    nothing; an auxiliary value counts only through its call."""
+    rows: list[str] = []
+    values: dict[str, Decimal] = {}
+    added = Decimal(0)
+    kinds = draw(
+        st.lists(st.sampled_from(("comment", "free", "auxiliary", "call")), max_size=6)
+    )
+    for kind in [*kinds, "free"]:
+        at = address(page, len(rows))
+        if kind == "comment":
+            rows.append(
+                free_row(
+                    template,
+                    "*",
+                    draw(st.from_regex(r"[A-Za-z ]{1,30}", fullmatch=True)),
+                    at,
+                )
+            )
+            continue
+        row = draw(free())
+        marker = " " if kind == "free" else "H"
+        rows.append(free_row(template, marker, " " * 16 + "91" + row.text, at))
+        values[at] = row.value
+        if kind == "free":
+            added += row.value
+        elif kind == "call":
+            caller = address(page, len(rows))
+            rows.append(free_row(template, " ", " " * 16 + "91" + at + "=", caller))
+            values[caller] = row.value
+            added += row.value
+    return Planned(rows, values, added, kinds)
+
+
+@given(st.data())
+def test_takeoff_rows(
+    oracle: Reference,  # noqa: F811
+    root: Path,  # noqa: F811
+    data: st.DataObject,
+) -> None:
+    """Mengenermittlung 2.4 to 2.6 on the BVBS x31: rows added to a position
+    take their recomputed values, and the position total grows by exactly the
+    free rows and the called auxiliary values (REB-VB 23.003)."""
+    model = sample(root / "files", 57).model()
+    assert isinstance(model, gaeb.QtyDeterm)
+    targets = [m for m in model.measurements() if m.total is not None and m.rows]
+    assert targets
+    target = data.draw(st.sampled_from(targets))
+    plan = data.draw(planned(target.rows[0].row, 200))
+    schema = gaeb.Schema(root / "files" / "20" / "GAEB_DA_XML_31_3.3_2021-05.xsd")
+    changed = model.add_takeoffs(
+        schema, "2021-07-13", "verification", {target.id: plan.rows}
+    ).model()
+    assert isinstance(changed, gaeb.QtyDeterm)
+    (after,) = [m for m in changed.measurements() if m.id == target.id]
+    found = {r.address: r.value for r in after.rows}
+    assert {a: found.get(a) for a in plan.values} == plan.values
+    assert target.total is not None
+    assert after.total == target.total + plan.added
+    for kind in set(plan.kinds):
+        oracle.record("takeoff rows", f"added {kind}")
 
 
 def renamed(node: ET._Element, namespace: str) -> ET._Element:
@@ -277,10 +294,12 @@ def renamed(node: ET._Element, namespace: str) -> ET._Element:
     return copy
 
 
-def measured_contract(files: Path) -> tuple[ET._Element, dict[str, Decimal]]:
-    """The certified X86 (58) with the takeoff rows of its x31 (57) embedded
-    per item (GAEB 3.3 tgItem/QtyDeterm) and the printed sums as Qty."""
-    printed = summed(files)
+def measured_contract(
+    files: Path, draw: Draw
+) -> tuple[ET._Element, dict[str, Decimal]]:
+    """The certified X86 (58) with drawn takeoff rows embedded per item
+    (GAEB 3.3 tgItem/QtyDeterm), in the layout of the rows of its x31 (57),
+    and their recomputed total as Qty."""
     (contract_path,) = (files / "58").iterdir()
     (takeoff_path,) = (files / "57").iterdir()
     parser = ET.XMLParser(remove_blank_text=True, resolve_entities=False)
@@ -289,7 +308,7 @@ def measured_contract(files: Path) -> tuple[ET._Element, dict[str, Decimal]]:
     row = select(files, "3.3", "86", contract.findtext("{*}GAEBInfo/{*}VersDate"))
     assert row is not None
     ns = ET.QName(contract).namespace or ""
-    ctx = Context(row, lambda _: None)  # type: ignore[arg-type]
+    ctx = Context(row, lambda _: None)
     info = contract.find("{*}Award/{*}BoQ/{*}BoQInfo")
     method = takeoff.find("{*}QtyDeterm/{*}QtyDetermInfo")
     assert info is not None
@@ -297,17 +316,25 @@ def measured_contract(files: Path) -> tuple[ET._Element, dict[str, Decimal]]:
     ctx.insert(info, renamed(method, ns))
     items = {number_of(i): i for i in contract.iter("{*}Item")}
     embedded = {}
-    for source in takeoff.iter("{*}Item"):
+    for page, source in enumerate(takeoff.iter("{*}Item"), start=200):
         number = number_of(source)
         rows = source.find("{*}QtyDeterm")
-        if rows is None or number not in printed:
+        if rows is None or not len(rows) or number not in items:
             continue
         determination = renamed(rows, ns)
+        entries = list(determination)
+        template = str(present(entries[0].find("{*}QTakeoff")).get("Row"))
+        for entry in entries:
+            determination.remove(entry)
+        plan = draw(planned(template, page))
+        for row in plan.rows:
+            entry = ET.SubElement(determination, f"{{{ns}}}QDetermItem")
+            ET.SubElement(entry, f"{{{ns}}}QTakeoff").set("Row", row)
         quantity = ET.Element(f"{{{ns}}}Qty")
-        quantity.text = str(printed[number].quantize(Decimal("0.001")))
+        quantity.text = str(plan.added.quantize(Decimal("0.001")))
         determination.insert(0, quantity)
         ctx.insert(items[number], determination)
-        embedded[number] = printed[number]
+        embedded[number] = plan.added
     return contract, embedded
 
 
@@ -317,11 +344,11 @@ def test_takeoff_total_rule(
     root: Path,  # noqa: F811
     data: st.DataObject,
 ) -> None:
-    """GAEB 3.3 §7.3 (measurement.total): with the x31 rows in the X86 and
-    the printed sums of 55.pdf as Qty, no position is reported; a stated
-    Qty changed with lxml is reported at its position and nowhere else."""
+    """GAEB 3.3 §7.3 (measurement.total): with drawn takeoff rows in the X86
+    and their recomputed total as Qty, no position is reported; a stated Qty
+    changed with lxml is reported at its position and nowhere else."""
     files = root / "files"
-    contract, embedded = measured_contract(files)
+    contract, embedded = measured_contract(files, data.draw)
     assert len(embedded) > 10
     xsd = files / "12" / "GAEB_DA_XML_86_3.3_2021-05.xsd"
     raw = ET.tostring(
@@ -351,179 +378,41 @@ def test_takeoff_total_rule(
     oracle.record("takeoff total", "detected changed Qty")
 
 
-def criteria(files: Path, source: int) -> str:
-    """A criteria document as one line of text."""
-    return " ".join(pdf(files, source))
-
-
-def test_contract_sample(root: Path) -> None:  # noqa: F811
-    """Mengenermittlung 1.2, 1.5, 1.6: contract sum, the widest quantity and
-    the largest title of the X86 as the criteria state."""
-    text = criteria(root / "files", 54)
-    model = award(root / "files", 58)
+@given(st.data())
+def test_contract_sample(root: Path, data: st.DataObject) -> None:  # noqa: F811
+    """Mengenermittlung 1.2: the contract sum of the X86 is the sum of its
+    stated top-level category totals; the library reads a copy whose results
+    are masked."""
+    tree = sample_tree(root / "files", 58)
+    model = prices.award(gaeb.Document(prices.masked(tree.getroottree(), data.draw)))
     (total,) = model.bill_totals()
-    contract = re.search(rf"Vertragssumme beträgt: ({NUMBER}) EUR", text)
-    assert contract is not None
-    assert total.net == amount(contract.group(1))
-    lines = {oz(line): line for line in model.lines}
-    quantity = re.search(
-        rf"Position (\S+)\. Hier ist eine Menge mit maximaler Stellenanzahl von ({NUMBER})",
-        text,
-    )
-    assert quantity is not None
-    assert lines[quantity.group(1)].quantity == amount(quantity.group(2))
-    title = re.search(r"Überprüfen Titel (\d+\.\d+)\.", text)
-    assert title is not None
-    assert any(".".join(line.categories) == title.group(1) for line in model.lines)
-
-
-def reb_row(
-    template: str,
-    explanation: str,
-    formula: str,
-    fields: list[str],
-    address: str,
-    marker: str = " ",
-) -> str:
-    """An 80-column REB-VB 23.003 row: the marker (H auxiliary value, Z
-    subtotal, * comment) in column 12, explanation from column 13, formula
-    number in columns 29 and 30, fixed fields with three implied decimals, the
-    address in columns 69 to 74 (0-based), laid out as the template row."""
-    data = [" "] * 38
-    for (start, end), value in zip(
-        [(0, 9), (10, 16), (17, 23), (24, 30), (31, 37)], fields, strict=False
-    ):
-        digits = value.replace(".", "").replace(",", "")
-        data[start:end] = list(digits.rjust(end - start))
-    return free_row(
-        template, marker, explanation.ljust(16)[:16] + formula + "".join(data), address
-    )
-
-
-def free_row(template: str, marker: str, body: str, address: str) -> str:
-    """A row whose columns 13 to 68 carry free text: a comment or a formula
-    91 call of another row's address."""
-    row = template[:12] + marker + body.ljust(56)[:56] + address + template[75:]
-    assert len(row) == 80
-    return row
-
-
-def test_takeoff_entry(root: Path) -> None:  # noqa: F811
-    """Mengenermittlung 2.4: the row entered for 001.002.0010 (printed in
-    56.pdf) yields its printed result and the printed position sum."""
-    edited = pdf(root / "files", 56)
-    (entry,) = [
-        m
-        for line in edited
-        if (
-            m := re.fullmatch(
-                rf"(0003D0) (\S+) (\d\d) ((?:{NUMBER} ?)+) ({NUMBER})", line
-            )
-        )
+    stated = [
+        Decimal(str(c.findtext("{*}Totals/{*}Total")))
+        for c in tree.iterfind("{*}Award/{*}BoQ/{*}BoQBody/{*}BoQCtgy")
     ]
-    fields: list[str] = entry.group(4).split()
-    result: str = entry.group(5)
-    position = labelled(edited, r"Summe Position 001\.002\.0010 m3")
-    document = sample(root / "files", 57)
-    model = document.model()
-    assert isinstance(model, gaeb.QtyDeterm)
-    (target,) = [
-        m
-        for m in model.measurements()
-        if m.categories == ["001", "002"] and m.item == "0010"
-    ]
-    template = target.rows[0].row
-    row = reb_row(template, entry.group(2), entry.group(3), fields, entry.group(1))
-    schema = gaeb.Schema(root / "files" / "20" / "GAEB_DA_XML_31_3.3_2021-05.xsd")
-    changed = model.add_takeoffs(
-        schema, "2021-07-13", "verification", {target.id: [row]}
-    ).model()
-    assert isinstance(changed, gaeb.QtyDeterm)
-    (after,) = [m for m in changed.measurements() if m.id == target.id]
-    assert [r.value for r in after.rows if r.address.strip() == entry.group(1)] == [
-        amount(result)
-    ]
-    assert after.total == position
+    assert stated
+    assert total.net == sum(stated, Decimal(0))
 
 
-def printed(lines: list[str], pattern: str) -> re.Match[str]:
-    (found,) = [m for line in lines if (m := re.fullmatch(pattern, line))]
-    return found
-
-
-def test_takeoff_auxiliary(root: Path) -> None:  # noqa: F811
-    """Mengenermittlung 2.5 and 2.6: in 001.002.0030 a comment, a formula 91
-    call and the auxiliary row it calls (printed in 56.pdf) give the printed
-    values; the auxiliary value counts only through its call (REB-VB 23.003
-    marker H) and the position keeps its printed sum."""
-    edited = pdf(root / "files", 56)
-    comment = printed(edited, r"(0004O0) \* (.+)")
-    call = printed(edited, rf"(0004O5) 91 (\w{{6}})= ({NUMBER})")
-    auxiliary = printed(
-        edited, rf"(0004P0) H (\S+) (\d\d) ((?:{NUMBER} ?)+) \(({NUMBER})\)"
-    )
-    position = labelled(edited, r"Summe Position 001\.002\.0030 m2")
-    model = sample(root / "files", 57).model()
-    assert isinstance(model, gaeb.QtyDeterm)
-    (target,) = [
-        m
-        for m in model.measurements()
-        if m.categories == ["001", "002"] and m.item == "0030"
-    ]
-    template = target.rows[0].row
-    rows = [
-        free_row(template, "*", comment.group(2), comment.group(1)),
-        free_row(template, " ", " " * 16 + "91" + f"{call.group(2)}=", call.group(1)),
-        reb_row(
-            template,
-            auxiliary.group(2),
-            auxiliary.group(3),
-            auxiliary.group(4).split(),
-            auxiliary.group(1),
-            marker="H",
-        ),
-    ]
-    schema = gaeb.Schema(root / "files" / "20" / "GAEB_DA_XML_31_3.3_2021-05.xsd")
-    changed = model.add_takeoffs(
-        schema, "2021-07-13", "verification", {target.id: rows}
-    ).model()
-    assert isinstance(changed, gaeb.QtyDeterm)
-    (after,) = [m for m in changed.measurements() if m.id == target.id]
-    values = {r.address.strip(): r.value for r in after.rows}
-    assert values[call.group(1)] == amount(call.group(3))
-    assert values[auxiliary.group(1)] == amount(auxiliary.group(5))
-    assert after.total == position
-
-
-# OZ spellings in the criteria that name no position of their own sample
-# (DECISIONS.md, K5).
-MISPRINTS = {
-    60: {
-        "01.04.010": "title of 1.5; its action names 01.04.0010",
-        "001.003.0020": "action of 2.11; criterion 1.11 names 01.03.0020",
-        "02.01.040": "1.7 and 2.7; the sample's 02.01 holds 0010–0030 only",
-    },
-}
-NAMED = r"(?:Positionen|Position|Indexposition|Bedarfsposition|Normalpositionen) (\d+(?:\.\d+)+(?:\.[A-Za-z0-9])?)\b"
-
-
-@pytest.mark.parametrize(
-    ("criteria_source", "source"), [(45, 47), (50, 52), (54, 58), (60, 62)]
-)
-def test_named_positions_exist(root: Path, criteria_source: int, source: int) -> None:  # noqa: F811
+@pytest.mark.parametrize("source", [47, 48, 49, 52, 53, 58, 62, 63])
+def test_sample_positions(root: Path, source: int) -> None:  # noqa: F811
     """AVA 1.x, Bauausführung 1.2 to 1.20, Mengenermittlung 1.3 to 1.8,
-    Texterstellung 1.4 to 1.11: every position and title the criteria name is in
-    the sample they certify."""
-    text = criteria(root / "files", criteria_source)
+    Texterstellung 1.4 to 1.11: every position, markup item and title of the
+    sample the criteria name is read with its OZ."""
+    tree = sample_tree(root / "files", source)
     model = award(root / "files", source)
-    numbers = {oz(line) for line in model.lines}
+    assert sorted(oz(line) for line in model.lines) == sorted(
+        number_of(i) for i in tree.iter("{*}Item", "{*}MarkupItem")
+    )
     titles = {
         ".".join(line.categories[:depth])
         for line in model.lines
         for depth in range(1, len(line.categories) + 1)
     }
-    named = set(re.findall(NAMED, text)) - set(MISPRINTS.get(criteria_source, {}))
-    assert named
-    assert sorted(named - numbers) == []
-    for title in re.findall(r"Titels? (\d+\.\d+)\b", text):
-        assert title in titles, title
+    for category in tree.iter("{*}BoQCtgy"):
+        if category.find("{*}BoQBody/{*}Itemlist/{*}Item") is not None:
+            parts = [c.get("RNoPart") for c in category.iterancestors("{*}BoQCtgy")]
+            assert (
+                ".".join([*map(str, parts[::-1]), str(category.get("RNoPart"))])
+                in titles
+            )

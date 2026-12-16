@@ -124,7 +124,7 @@ jobs:
 
       - name: Run hooks
         env:
-          SKIP: cargo-fmt,cargo-clippy,ty,lint-imports,mypy
+          SKIP: cargo-fmt,cargo-clippy,ty,ty-verification,lint-imports
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LINT_CONFIG: ${{ needs.changes.outputs.lint-config }}
@@ -256,10 +256,9 @@ jobs:
         run: |
           uv sync --locked --no-install-workspace
           uv pip install --no-deps dist/*.whl
-      - run: prek run --color=always --all-files ty lint-imports mypy
+      - run: prek run --color=always --all-files ty ty-verification lint-imports
       # The stubs must match the compiled module on every CPython release.
       - run: uv run --no-sync python -m mypy.stubtest bimrails_gaeb
-      - run: uv run --no-sync mypy --strict bindings/python/python
       - run: uv run --no-sync pytest verification/test_api.py
       # A fixed selection of examples per case, large enough that every
       # property reaches the outcomes the session end requires (check.py).

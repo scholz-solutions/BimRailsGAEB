@@ -6,7 +6,7 @@ import queue
 import subprocess
 import threading
 from collections import Counter
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Generator, Iterable, Sequence
 from contextlib import contextmanager
 from decimal import Decimal
 from functools import lru_cache
@@ -143,7 +143,12 @@ REQUIRED = {
         f"confirmed {kind}"
         for kind in ("confirmation", "quotation", "purchase", "order confirmation")
     ],
-    "printouts": ["compared totals", "compared category sums", "compared item totals"],
+    "stated totals": [
+        f"compared {name}" for name in ("item amounts", "category sums", "bill totals")
+    ],
+    "takeoff rows": [
+        f"added {kind}" for kind in ("comment", "free", "auxiliary", "call")
+    ],
     "comparison": [f"compared {name}" for name in ("statistics", "spread", "rankings")],
     "differences": [f"{edit} several" for edit in ("changed", "inserted", "removed")],
 }
@@ -374,7 +379,7 @@ def profile(
 
 
 @contextmanager
-def reference(root: Path, timeout: float) -> Iterator[Reference]:
+def reference(root: Path, timeout: float) -> Generator[Reference]:
     if not __debug__:
         raise RuntimeError("Assertions must be enabled")
     out = root / "oracle"

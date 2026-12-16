@@ -20,6 +20,14 @@ Options = tuple[str, ...] | st.SearchStrategy[str]
 Pick = Callable[[Options], str]
 # An xsi:type replacement and whether it is written into the instance.
 Overrides = dict[Component, tuple[Component, bool]]
+
+
+def present(value: T | None) -> T:
+    """The value of a lookup the document is known to contain."""
+    assert value is not None
+    return value
+
+
 Sample = tuple[Plan, Overrides]
 
 
@@ -66,7 +74,7 @@ class Builder:
         self.ns = row.namespace
         self.family = row.family
         self.pick = pick
-        self.ids = count(1)
+        self.ids: Iterator[object] = count(1)
         self.overrides: Overrides = {}
 
     def literal(self, decl: Component) -> str:

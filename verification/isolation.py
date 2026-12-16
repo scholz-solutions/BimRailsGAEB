@@ -2,7 +2,7 @@
 
 import socket
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -50,7 +50,7 @@ class Listener:
 
 
 @contextmanager
-def listener() -> Iterator[Listener]:
+def listener() -> Generator[Listener]:
     endpoint = Listener()
     try:
         yield endpoint

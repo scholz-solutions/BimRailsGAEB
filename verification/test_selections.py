@@ -22,6 +22,7 @@ import transitions as T
 import xmlschema
 from check import Reference, Source, located, reference
 from foreign import select
+from generate import present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -106,7 +107,7 @@ def positions(tree: ET._Element) -> list[ET._Element]:
     return [
         n
         for n in tree.iter("{*}Item", "{*}MarkupItem")
-        if ET.QName(n.getparent()).localname == "Itemlist"  # type: ignore[arg-type]
+        if ET.QName(present(n.getparent())).localname == "Itemlist"
     ]
 
 
@@ -150,8 +151,12 @@ def item_order(xsd: Path) -> tuple[list[str], list[str]]:
     """tgItem children in schema order and the tgCOStatus values."""
     schema = xmlschema.XMLSchema10(str(xsd), validation="lax", allow="local")
     item = schema.types["tgItem"]
-    names = [e.local_name for e in item.content.iter_elements()]  # type: ignore[union-attr]
-    states = schema.types["tgCOStatus"].enumeration or []  # type: ignore[union-attr]
+    status = schema.types["tgCOStatus"]
+    assert isinstance(item, xmlschema.validators.XsdComplexType)
+    assert isinstance(item.content, xmlschema.validators.XsdGroup)
+    assert isinstance(status, xmlschema.validators.XsdAtomicRestriction)
+    names = [e.local_name for e in item.content.iter_elements()]
+    states = status.enumeration or []
     return [str(n) for n in names], [str(v) for v in states]
 
 
@@ -231,8 +236,10 @@ def without_edition(oracle: Reference, contract: Source, raw: bytes) -> bool:
     files = contract.xsd.parent.parent
     if select(files, contract.version, "83", T.release_of(raw)) is not None:
         return False
+    model = gaeb.Document(raw).model()
+    assert isinstance(model, gaeb.Award)
     with pytest.raises(gaeb.GaebError) as refusal:
-        gaeb.Document(raw).model().request_supplement("2026-12-15", "v")  # type: ignore[union-attr]
+        model.request_supplement("2026-12-15", "v")
     assert refusal.value.code == "phase.edition", refusal.value.message
     oracle.record("supplement", "no X83 in this edition")
     return True

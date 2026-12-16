@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from foreign import select
-from generate import Draw
+from generate import Draw, present
 from hypothesis import strategies as st
 from lxml import etree as ET
 from pairs import export, free_quantity, oz, positions, relabel, unused
@@ -158,7 +158,7 @@ def priced(item: ET._Element, labels: list[int], draw: Draw) -> None:
     after = ("DiscountPcnt", "IT", "VAT", "PriceInfo", "TimeQu", "Description")
     insert_before(item, element(item, "UP", str(price)), (*after, *AFTER_DESCRIPTION))
     for part in reversed(parts):
-        item.find("{*}UP").addnext(part)  # type: ignore[union-attr]
+        present(item.find("{*}UP")).addnext(part)
 
 
 def components(tree: ET._ElementTree) -> list[int]:
@@ -382,7 +382,7 @@ def full_identical(
         restore_text(node, source)
     else:
         drop(node, ("Qty", "QtySplit"))
-        insert_before(node, deepcopy(source.find("{*}Qty")), AFTER_QTY)  # type: ignore[arg-type]
+        insert_before(node, deepcopy(present(source.find("{*}Qty"))), AFTER_QTY)
     return node
 
 
@@ -501,7 +501,7 @@ def unnamed(answer: Answer, tree: ET._ElementTree, draw: Draw) -> ET._Element | 
     award = tree.find("{*}Award")
     assert award is not None
     for text in award.findall("{*}AddText"):
-        if "".join(text.find("{*}OutlineAddText").itertext()).strip() == LABEL:  # type: ignore[union-attr]
+        if "".join(present(text.find("{*}OutlineAddText")).itertext()).strip() == LABEL:
             award.remove(text)
     return award
 

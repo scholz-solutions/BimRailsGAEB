@@ -254,12 +254,22 @@ def reconciled(
             nodes[0] if (nodes := side.get(number)) else None for side in (left, right)
         ]
         amounts = [C.amount(n) if n is not None and C.plain(n) else None for n in sides]
-        for got, wanted in zip((row.left, row.right), amounts, strict=True):
-            if wanted is not None:
-                assert got == wanted, (number, got, wanted)
-        if None not in amounts:
-            assert row.difference == amounts[1] - amounts[0]  # type: ignore[operator]
+        if compared(row, number, amounts):
             oracle.record(PROP, "reconciled amounts")
+
+
+def compared(
+    row: gaeb.Reconciliation, number: object, amounts: list[Decimal | None]
+) -> bool:
+    """Both amounts of a row as recalculated; the difference when both exist."""
+    for got, wanted in zip((row.left, row.right), amounts, strict=True):
+        if wanted is not None:
+            assert got == wanted, (number, got, wanted)
+    before, after = amounts
+    if before is None or after is None:
+        return False
+    assert row.difference == after - before
+    return True
 
 
 def codes(model: gaeb.Award, raw: bytes) -> Counter[str]:
@@ -376,8 +386,9 @@ def compare_rows(
         for got, value in zip((row.left, row.right), wanted, strict=True):
             if value is not None:
                 assert got == value, (number, got, value)
-        if None not in wanted:
-            assert row.difference == wanted[1] - wanted[0]  # type: ignore[operator]
+        before, after = wanted
+        if before is not None and after is not None:
+            assert row.difference == after - before
             compared += 1
     return compared
 

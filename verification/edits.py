@@ -474,7 +474,8 @@ def append_entries(
     assert bill is not None
     parent = str(bill.get("ID"))
     item_type = xsd.types["tgItem"]
-    content: Component = item_type.content  # type: ignore[union-attr]
+    assert isinstance(item_type, xmlschema.validators.XsdComplexType)
+    content: Component = item_type.content
     fields = {e.local_name: e.type for e in content.iter_elements()}
     for part in tree.iter("{*}BoQBkdn"):
         width = int(str(part.findtext("{*}Length")))

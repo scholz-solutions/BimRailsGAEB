@@ -35,9 +35,8 @@ def local(node: Node) -> str:
 
 def value(node: Node | None, name: str) -> Decimal | None:
     found = None if node is None else node.find(f"{{*}}{name}")
-    if found is None or not (found.text or "").strip():
-        return None
-    return Decimal(found.text.strip())  # type: ignore[union-attr]
+    text = "" if found is None else (found.text or "").strip()
+    return Decimal(text) if text else None
 
 
 def rounded(amount: Decimal) -> Decimal:

@@ -94,11 +94,11 @@ Where the official documents leave a choice open, the choice and its reason.
   so the thread can only run inside the operation if the operation releases
   the GIL; a timestamp in the middle half of the operation is required.
   A pure-Python control (`sum(range(...))`) shows none.
-- **CI.** `ci.yml` runs `stubtest` and `mypy --strict` on the bindings for
+- **CI.** `ci.yml` runs `stubtest` and `ty` on the bindings for
   every pull request on each CPython release, not only in the final
   verification workflow.
 
-## K6, K10: answer pairs, printouts, price comparison, differences
+## K6, K10: answer pairs, stated totals, price comparison, differences
 
 - **Published pairs (K6).** No library output decides which published files
   belong together. `pairs.related` pairs two files of the same version and
@@ -143,16 +143,19 @@ Where the official documents leave a choice open, the choice and its reason.
   history of earlier invoices optional and leaves the invoice structure to
   the client, so it states no rule that relates one X89 to the previous one.
   No check was added, and no foreign X89 exists to test one.
-- **Printouts (K10).** The pinned PDFs are read with pypdf; `fetch.py` keeps
-  non-archive publications as downloaded. Totals, category sums and item
-  totals are parsed from the text and compared with the library to the cent.
-  The 3.1 programs print a category's total before its own discount, the
-  BVBS 3.3 AVA program after it; both readings are accepted, the former
-  computed from the library's rounded amounts of the category's active
-  contents. A printed bill total may be net or gross. The 3.3 Bauausführung
-  printout shows an X84 that omits what the request fixes (Qty, QU, Provis,
-  alternative group, markup type; GAEB 3.3 §11.2.3); those fields are taken
-  from the request position with the same OZ.
+- **Stated totals (K10).** The repository holds no PDF and no PDF reader.
+  The reference results are the result fields the publishers' AVA software
+  wrote into their X84 and X86 files: `IT` of each item, `Totals` of each
+  category and of the bill (`test_evaluation.py::test_stated_totals`). The
+  library reads a copy whose result fields are masked (`prices.masked`), so
+  it cannot pass by copying them. With `TotAfterDisc`, `Total` is the
+  category's sum before its own discount; with `Total` alone, either reading
+  is accepted, the former computed from the library's rounded amounts of the
+  category's active contents. Excluded alternatives (`prices.active`) state
+  0.00 or a nominal amount and are not compared. An offer X84 omits what its
+  request fixes (Qty, QU, Provis, alternative group, markup type; GAEB 3.3
+  §11.2.3); those fields are taken from the request position with the same
+  OZ.
 - **Price comparison with several bids (K10).** Bids are the publisher's X84
   and copies of it with redrawn unit prices. A row's expected contribution
   is the published `IT` (zero for excluded items) or, for a redrawn item,
@@ -232,13 +235,24 @@ Where the official documents leave a choice open, the choice and its reason.
 - **BVBS criteria (K5).** `bvbs.tsv` maps each criterion of the four BVBS 3.3
   Prüfkriterien to a test or to N/A with a reason; most are interactive steps
   of a certified application (import view, price entry, export, printout,
-  GAEBXml-Checker). Expectations come from the pinned PDFs: AVA totals, sums
-  and positions through `printouts.py` (K10) and 46.pdf, takeoff sums from
-  55.pdf (the printout of the unedited x31; 56.pdf shows the state after the
-  entries of criteria 2.4–2.6), the entered row of criterion 2.4 from 56.pdf,
-  contract sum, widest quantity and named positions from the criteria texts.
-  The Texterstellung criteria misprint three OZ (`01.04.010`, `001.003.0020`,
-  `02.01.040`); they are excluded by name (`MISPRINTS`).
+  GAEBXml-Checker). The criteria documents and the certification printouts
+  are PDFs and are not part of the corpus. Expectations come from the sample
+  files themselves: AVA totals through `test_stated_totals` (K10), unit price
+  decimals, currency and version from the stated fields, the contract sum of
+  the Mengenermittlung X86 from its stated category totals, and every
+  position, markup item and title from the sample's own items.
+- **Mengenermittlung without printouts (K5).** No published file states the
+  result of a takeoff: the X86 beside the BVBS x31 (3.3: 58, 3.2: 77) carry
+  the contract quantities, which match none of the takeoff sums. Criteria
+  2.4 to 2.6 are therefore proven on drawn rows (`test_takeoff_rows`):
+  formula 91 rows with decimal summands and integer factors, whose value is
+  recomputed with `decimal` and has at most three decimals; comments; and
+  auxiliary values (marker H) with and without their formula 91 call. The
+  expectations are the recomputed values and relations between the totals
+  before and after: a comment adds nothing, an auxiliary value counts only
+  through its call. The fixed-field formulas (01 to 32) of the sample rows
+  are not recomputed: no public text defines them, so their values have no
+  independent expectation.
 
 ## K7: phase transitions
 
@@ -429,10 +443,11 @@ routes.
   description, so the invoice stays open (`phase.required`) for them; the
   publisher X86 files and the generated ones with complete items carry the
   comparisons.
-- **Takeoff total rule** (`test_bvbs.py::test_takeoff_total_rule`). The
-  certified X31 rows (57) are embedded into the certified X86 (58) with the
-  printed position sums (55.pdf) as Qty, which 3.3 §7.3 permits; a changed
-  Qty must give exactly one `measurement.total` within the item.
+- **Takeoff total rule** (`test_bvbs.py::test_takeoff_total_rule`). Drawn
+  takeoff rows in the layout of the certified X31 (57) are embedded into the
+  certified X86 (58) with their recomputed total as Qty, which 3.3 §7.3
+  permits; a changed Qty must give exactly one `measurement.total` within
+  the item.
 - **Alternative and difference bids** (`test_alternatives.py`,
   `alternatives.py`). X85 answers are built with lxml from the X83 by
   §4.6.15: Identical carries only prices and bidder complements "analog X84"
@@ -473,15 +488,10 @@ routes.
 - **3.4 under threads** (`test_threads.py`). No publisher issues a 3.4 X83;
   the largest 3.3 publisher request converted to 3.4 by the library is the
   input, accepted only if the 3.4 XSD validates it.
-- **Mengenermittlung 2.5/2.6.** Criterion 2.6 asks for a factor 999 on the
-  formula 91 row, but the certified printout (56.pdf) shows no factor there
-  and the full auxiliary value (15.345,000) in the position sum. The test
-  follows the printout, the reference result of the certification.
 - **AVA 4.7.** `Line` does not expose unit price components; the criterion is
-  proven without new API: the printed components equal UPComp of the
-  certified X86, add up to UP, pass `item.price-components`, and a changed
-  component is reported at its position. The X86 names four components
-  (NoUPComps) but no LblUPComp; the print labels follow component order.
+  proven without new API: the stated components (UPComp) of the certified
+  X86 add up to UP, pass `item.price-components`, and a changed component is
+  reported at its position.
 - **Costing evidence** (`test_costing.py`, `costing.py`). No X50, X51 or
   X52 exists in the pinned sources. An X52 is built from an oracle-valid X52
   drawn from its XSD: its bill is replaced by a copy of the X80 (pruned to

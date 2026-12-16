@@ -159,7 +159,13 @@ def test_bid_3_1(muster: Musterdatei) -> None:
     }
     model = gaeb.Document(muster.x83).model()
     assert isinstance(model, gaeb.Award)
-    result = model.prepare_bid(DAY, PROGRAM, **given)  # type: ignore[arg-type]
+    result = model.prepare_bid(
+        DAY,
+        PROGRAM,
+        prices=given["prices"],
+        discounts=given["discounts"],
+        quantities=given["quantities"],
+    )
     assert not {o.code for o in result.open} & {"phase.quantity"}
     derived = items(result.document.to_bytes())
     same(derived, published, ("UP", "DiscountPcnt", "Qty"))
@@ -216,7 +222,13 @@ def test_time_bid_3_2(zeitvertrag: Zeitvertrag) -> None:
     )
     model = gaeb.Document(zeitvertrag.x83z).model()
     assert isinstance(model, gaeb.Award)
-    result = model.prepare_time_bid(DAY, PROGRAM, **given)  # type: ignore[arg-type]
+    result = model.prepare_time_bid(
+        DAY,
+        PROGRAM,
+        percentages=given["percentages"],
+        prices=given["prices"],
+        markups=given["markups"],
+    )
     assert not {o.code for o in result.open} & {
         "phase.percent",
         "phase.price",
