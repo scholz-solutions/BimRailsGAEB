@@ -145,9 +145,12 @@ fn approach(
         cost_key(node).ok_or_else(|| error(node, "gaeb.missing", "missing CostApproach/@Key"))?;
     let key = normalized.as_ref();
     // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Keys are local to the containing BoQ.
+    // A blank unit is no unit transferred, so the cost type's unit applies.
+    let blank = |s: &String| !s.trim().is_empty();
     let unit = text(node, "CostApproachQU")
+        .filter(blank)
         .or_else(|| catalog.get(key)?.clone())
-        .filter(|s| !s.trim().is_empty())
+        .filter(blank)
         .ok_or_else(|| {
             error(
                 node,

@@ -21,12 +21,15 @@ pub struct CostApproach {
     pub performance: Option<Decimal>,
     /// Original calculation value.
     pub value: Option<Decimal>,
-    /// Cost per unit rounded to cents. Missing operands or a zero quantity or
-    /// performance leave the result open.
+    /// Cost per unit rounded to cents. A missing performance divides by one;
+    /// a missing value or quantity, or a zero quantity or performance, leaves
+    /// the result open.
     pub unit_cost: Option<crate::Number>,
 }
 
-// GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Each tgDecimal_13_3 operand is an
+// GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: K/E = KW × Leistung / Kostenansatz-Menge.
+// The performance "kann als Divisor ... verwendet werden": without it the
+// value is not divided, a factor of one. Each tgDecimal_13_3 operand is an
 // integer in thousandths. Divide once in cents, rounding ties away from zero.
 #[expect(
     clippy::arithmetic_side_effects,
@@ -39,7 +42,7 @@ pub(crate) fn unit_cost(
 ) -> Option<BigDecimal> {
     let mills = |n: &Decimal| n.value().with_scale(3).into_bigint_and_scale().0;
     let qty = mills(quantity?);
-    let factor = mills(performance?);
+    let factor = performance.map_or_else(|| 1000.into(), mills);
     if qty.is_zero() || factor.is_zero() {
         return None;
     }
