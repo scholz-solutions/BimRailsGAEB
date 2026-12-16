@@ -123,5 +123,20 @@ pub(crate) enum Markup {
 #[derive(Clone, Debug)]
 pub(crate) struct MarkupReference {
     pub id: String,
-    pub quantity: Option<Decimal>,
+    pub portion: Option<Portion>,
+}
+
+/// The part of a referenced position a `ListInSubQty` markup covers
+/// (GAEB 3.2–3.4 §4.5.4, `MarkupItem` rule 3). Without one, the whole position.
+#[derive(Clone, Debug)]
+pub(crate) enum Portion {
+    /// `SubQty` priced at the position's unit price.
+    Quantity(Decimal),
+    /// In an invoice: `SubQty` as a share of the contract `Qty`, applied to
+    /// the billed amount, since markups are billed proportionally (GAEB 3.2
+    /// §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9).
+    Share {
+        sub: Decimal,
+        contract: Option<Decimal>,
+    },
 }

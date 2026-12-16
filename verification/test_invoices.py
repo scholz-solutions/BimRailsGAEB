@@ -39,6 +39,7 @@ REQUIRED = {
         "compared amounts",
         "compared markups",
         "compared discounted totals",
+        "compared listed shares",
         *(f"detected {name}" for name in ("amount", "total", "discount", "approval")),
         "sub-description not billed",
     ],
@@ -225,6 +226,11 @@ def compared(
     for ident, basis in expected.bases.items():
         stated = invoices.value(by_id[ident], "ITMarkup")
         assert stated == basis, (ident, stated, basis)
+        if (
+            contract.find(f".//*[@ID='{ident}']/{{*}}MarkupSubQty/{{*}}SubQty")
+            is not None
+        ):
+            oracle.record("invoice", "compared listed shares")
     for ident, total in expected.totals.items():
         stated = invoices.value(totals_of(by_id[ident]), "Total")
         assert stated == total, (ident, stated, total)
@@ -239,6 +245,49 @@ def compared(
         oracle.record("invoice", "compared discounted totals")
     if expected.undetermined:
         oracle.record("invoice", "lines without contract terms")
+
+
+def own_row(contract: Source) -> Entry:
+    """The entry schema the contract was drawn from or selected by."""
+    if isinstance(contract, Entry):
+        return contract
+    files = contract.xsd.parent.parent
+    return next(
+        r for r in entries(files) if r.xsd == contract.xsd and r.phase == contract.phase
+    )
+
+
+def listed_share(ctx: Context, contract: Node) -> bool:
+    """3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 3-4: a ListInSubQty markup.
+
+    An existing markup of the contract is turned into a markup on a drawn
+    share (SubQty) of a priced position; the rest of the contract is kept.
+    """
+    markups = [m for m in contract.iter("{*}MarkupItem") if plain(m) and m.get("ID")]
+    priced_items = [
+        i
+        for i in contract.iter("{*}Item")
+        if plain(i)
+        and i.get("ID")
+        and (invoices.value(i, "Qty") or 0) > 0
+        and invoices.value(i, "UP") is not None
+    ]
+    if not markups or not priced_items:
+        return False
+    markup = ctx.draw(st.sampled_from(markups))
+    item = ctx.draw(st.sampled_from(priced_items))
+    whole = invoices.value(item, "Qty")
+    assert whole is not None
+    for old in markup.findall("{*}MarkupSubQty"):
+        markup.remove(old)
+    ctx.ensure(markup, "MarkupType", "ListInSubQty")
+    entry = ctx.insert(markup, ctx.build(markup, "MarkupSubQty"))
+    ref = kid(entry, "RefItem")
+    assert ref is not None
+    ref.set("IDRef", str(item.get("ID")))
+    share = ctx.draw(st.decimals(Decimal("0.001"), whole, places=3))
+    ctx.ensure(entry, "SubQty", str(share))
+    return True
 
 
 def approval(ctx: Context, item: Node) -> Node | None:
@@ -413,6 +462,14 @@ def test_invoice(
 ) -> None:
     """X86 -> X89/X89B with every billed quantity: valid, confirmed, exact, checked."""
     raw = draw_source(oracle, contract, data, "invoice")
+    if data.draw(st.booleans()):
+        tree = ET.fromstring(raw, PARSER)
+        own = own_row(contract)
+        if listed_share(Context(own, data.draw), tree):
+            listed = ET.tostring(tree, pretty_print=True)
+            if oracle.validate(own.xsd, listed) is not None:
+                raw = listed
+                oracle.record("invoice", "contract with a listed share")
     phases = [t for t in provided(contract, raw) if t in PHASES]
     if not phases:
         oracle.record("invoice", "no invoice phase in this edition")

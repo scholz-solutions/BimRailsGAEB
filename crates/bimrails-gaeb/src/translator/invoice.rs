@@ -182,6 +182,7 @@ fn pricing(node: Node<'_, '_>, ns: &str, contract: bool) -> Result<Pricing, Diag
         (true, false) => Pricing::OrderedItem {
             id: node.attribute("ID").map(str::to_owned),
             marked: text(node, "MarkupIt").as_deref() == Some("Yes"),
+            quantity: number("Qty"),
         },
         (true, true) => Pricing::OrderedMarkup {
             kind: super::award::markup(node),

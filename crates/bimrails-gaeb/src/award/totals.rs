@@ -1,7 +1,7 @@
 use super::{Position, priced_offer};
 use crate::{
     Decimal, ItemAmount,
-    bill::MarkupReference,
+    bill::{MarkupReference, Portion},
     pricing::{Adjustment, Basis},
 };
 use bigdecimal::{BigDecimal, RoundingMode, Signed, Zero};
@@ -63,12 +63,35 @@ pub(super) fn referenced<'a>(
             if line.item.facts.status.cancelled || line.unit_only || facts.status.not_offered {
                 return Some(BigDecimal::from(0));
             }
-            if let Some(qty) = &reference.quantity {
-                return facts.price_terms()?.total(Some(qty), false);
+            let amount = super::offer(line, facts).contribution.map(|n| n.0);
+            match &reference.portion {
+                None => amount,
+                Some(Portion::Quantity(qty)) => facts.price_terms()?.total(Some(qty), false),
+                Some(Portion::Share { sub, contract }) => {
+                    share_of(&amount?, sub, contract.as_ref()?)
+                }
             }
-            super::offer(line, facts).contribution.map(|n| n.0)
         })
         .sum()
+}
+
+/// The part `sub / contract` of a billed position amount, rounded half away
+/// from zero to cents like every amount (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17
+/// point 1). A zero contract quantity has no share.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "The divisor is checked for zero and all operands have arbitrary precision"
+)]
+pub(crate) fn share_of(
+    amount: &BigDecimal,
+    sub: &Decimal,
+    contract: &Decimal,
+) -> Option<BigDecimal> {
+    if contract.value().is_zero() {
+        return None;
+    }
+    let exact = amount * sub.value() / contract.value();
+    Some(exact.with_scale_round(2, RoundingMode::HalfUp))
 }
 
 type VatBases = BTreeMap<Option<BigDecimal>, BigDecimal>;

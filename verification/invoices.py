@@ -12,7 +12,9 @@ the caller, and the arithmetic follows the Fachdokumentationen:
   1-3 of 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3) and its amount the rounded
   percentage of that basis. AllInCat and IdentAsMark take the items since
   the previous group of markups, as the published BVBS AVA 3.3 X86 does
-  (1.30.20.40/50/70: 1400, 1400, 100).
+  (1.30.20.40/50/70: 1400, 1400, 100). A ListInSubQty entry with SubQty
+  covers that share of the contract Qty, so its basis is the billed amount
+  times SubQty / Qty, rounded half up to cents.
 - A section total is the sum of its rounded amounts; its net applies the
   section's discount or lump sum and carries upwards (§2.1.2, §4.6.17 point 5).
 """
@@ -86,6 +88,19 @@ class Recompute:
         self.out.amounts[ident] = amount
         return amount
 
+    def listed(self, entry: Node) -> Decimal | None:
+        """A listed position, or the share SubQty / contract Qty of its billed amount."""
+        ref = entry.find("{*}RefItem")
+        ident = "" if ref is None else ref.get("IDRef") or ""
+        amount = self.out.amounts.get(ident)
+        sub = value(entry, "SubQty")
+        if amount is None or sub is None:
+            return amount
+        whole = value(self.terms.get(ident), "Qty")
+        if not whole:
+            return None
+        return rounded(amount * sub / whole)
+
     def basis(
         self, node: Node, run: list[tuple[bool, Decimal | None]]
     ) -> Decimal | None:
@@ -96,12 +111,7 @@ class Recompute:
         elif kind == "IdentAsMark":
             parts = [amount for marked, amount in run if marked]
         elif kind == "ListInSubQty" and term is not None:
-            refs = term.findall("{*}MarkupSubQty")
-            # A contract SubQty does not say which share an invoice bills.
-            if any(r.find("{*}SubQty") is not None for r in refs):
-                return None
-            ids = [ref.get("IDRef") for r in refs for ref in r.iter("{*}RefItem")]
-            parts = [self.out.amounts.get(i or "") for i in ids]
+            parts = [self.listed(r) for r in term.findall("{*}MarkupSubQty")]
         else:
             return None
         if any(p is None for p in parts):

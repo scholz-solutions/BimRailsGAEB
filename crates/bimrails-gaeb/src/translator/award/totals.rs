@@ -2,7 +2,7 @@ use super::{Document, Node, categories, child, error, position, required, scalar
 use crate::{
     BillTotal, Decimal, Diagnostic, ItemAmount,
     award::totals::{Contract, Line, Section},
-    bill::MarkupReference,
+    bill::{MarkupReference, Portion},
     pricing::Adjustment,
     rules::structure::{Observation, TaxBasis},
 };
@@ -99,7 +99,7 @@ pub(in crate::translator) fn references(
                 .ok_or_else(|| error(n, "gaeb.missing", "missing RefItem/@IDRef"))?;
             Ok(MarkupReference {
                 id: id.to_owned(),
-                quantity: number(n, "SubQty")?,
+                portion: number(n, "SubQty")?.map(Portion::Quantity),
             })
         })
         .collect()

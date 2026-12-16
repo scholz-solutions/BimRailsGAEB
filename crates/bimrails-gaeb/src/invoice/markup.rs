@@ -1,13 +1,16 @@
 use super::{Line, Observation, PositionNumber, Pricing, Statement};
 use crate::{
-    bill::MarkupReference,
+    Decimal,
+    award::totals::share_of,
+    bill::{MarkupReference, Portion},
     pricing::{Basis, surcharge},
 };
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
 
 type Replies<'a> = HashMap<&'a PositionNumber, Option<&'a Pricing>>;
-type Amounts<'a> = HashMap<&'a str, &'a BigDecimal>;
+// The billed amount and the contract quantity of each ordered item.
+type Amounts<'a> = HashMap<&'a str, (&'a BigDecimal, Option<&'a Decimal>)>;
 
 fn active(line: &Line) -> bool {
     !line.cancelled && !line.unapproved
@@ -24,16 +27,20 @@ fn billed<'a>(line: &Line, replies: &Replies<'a>, zero: &'a BigDecimal) -> Optio
     }
 }
 
-// GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 3.
-// A contract SubQty alone does not allocate that quantity across partial invoices.
+// GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 3. A contract SubQty
+// covers its share of the position, billed proportionally (3.2 §8.4.10,
+// 3.3/3.4 §§8.1.3.9, 8.2.2.9).
 fn listed(references: &[MarkupReference], amounts: &Amounts<'_>) -> Option<BigDecimal> {
     references
         .iter()
         .map(|reference| {
-            if reference.quantity.is_some() {
-                return None;
+            let &(amount, quantity) = amounts.get(reference.id.as_str())?;
+            match &reference.portion {
+                None => Some(amount.clone()),
+                Some(Portion::Quantity(sub) | Portion::Share { sub, .. }) => {
+                    share_of(amount, sub, quantity?)
+                }
             }
-            amounts.get(reference.id.as_str()).copied()
         })
         .sum()
 }
@@ -85,8 +92,16 @@ pub(super) fn check(
         .lines
         .iter()
         .filter_map(|line| {
-            if let Pricing::OrderedItem { id: Some(id), .. } = &line.pricing {
-                Some((id.as_str(), billed(line, replies, &zero)?))
+            if let Pricing::OrderedItem {
+                id: Some(id),
+                quantity,
+                ..
+            } = &line.pricing
+            {
+                Some((
+                    id.as_str(),
+                    (billed(line, replies, &zero)?, quantity.as_ref()),
+                ))
             } else {
                 None
             }

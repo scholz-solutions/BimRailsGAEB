@@ -6,7 +6,7 @@ use crate::{
         Award, Position,
         contract::{Prices, price},
     },
-    bill::{Markup, MarkupReference, SupplementNumber},
+    bill::{Markup, MarkupReference, Portion, SupplementNumber},
     rules::{Issue, LUMP_SUM, exceeds_lump_sum, invoice::Observation},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -38,6 +38,8 @@ pub(crate) enum Pricing {
     OrderedItem {
         id: Option<String>,
         marked: bool,
+        /// Contract `Qty`, the whole of which a `SubQty` is a share.
+        quantity: Option<Decimal>,
     },
     OrderedMarkup {
         kind: Markup,
@@ -199,6 +201,24 @@ fn excluded(line: &Position) -> bool {
         || unapproved(status.supplement, status.change_status.as_deref())
 }
 
+// GAEB 3.2 §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9: markups are billed
+// proportionally, so a contract SubQty covers its share of the billed amount.
+fn proportional(bill: &mut Award) {
+    let ordered: HashMap<String, Option<Decimal>> = bill
+        .positions
+        .iter()
+        .filter_map(|p| Some((p.item.id.clone()?, p.item.facts.quantity.clone())))
+        .collect();
+    for reference in bill.positions.iter_mut().flat_map(|p| &mut p.references) {
+        if let Some(Portion::Quantity(sub)) = &reference.portion {
+            reference.portion = Some(Portion::Share {
+                sub: sub.clone(),
+                contract: ordered.get(&reference.id).cloned().flatten(),
+            });
+        }
+    }
+}
+
 pub(crate) struct Billing {
     pub prices: Prices,
     pub open: Vec<Issue>,
@@ -211,6 +231,7 @@ pub(crate) fn prepare(
     let mut ids = HashSet::new();
     let mut open = Vec::new();
     let mut supplied = 0usize;
+    proportional(bill);
     for line in &mut bill.positions {
         let at = line.item.offset;
         let id = line
