@@ -312,3 +312,109 @@ routes.
   `both` provides stays: `differences` is 30–46 % faster with it on every
   file. For reading it is mixed: 20–50 % slower on the 0.6–0.7 MB bills and
   their 100× copies, 31 % faster on the 2.8 MB bill.
+
+## K4, K6, K7, K10, K11: invoices, alternatives, frameworks, selections
+
+- **Invoice evidence** (`test_invoices.py`, `invoices.py`). Contracts are
+  generated X86 documents confirmed by the oracle and the publisher X86
+  files. The invoice details (InvoiceHeader and the other header data of
+  X89/X89B) come from documents drawn from the target XSD with their BoQ
+  removed; the library takes them as caller content. Billed quantities are
+  drawn per item the derivation asks for. Amounts, markups and discounted
+  totals are recomputed in `invoices.py` with `decimal` from GAEB 3.3
+  §§2.1.2, 4.6.17 and 8.1.3 alone; the library output is never the
+  expectation. Rules are proven by mutations of the valid invoice: a changed
+  IT, Total, TotAfterDisc, an unapproved supplement and a billed
+  subdescription (§8.1.3.10, not billed, so no finding is the expectation).
+- **Which items an invoice bills.** §8.1.3.7–8: NotAppl and unapproved
+  supplements are not billed. Provisional items with a total (Provis
+  WithTotal) without a ProvisAccpt decision are billed; WithoutTotal items
+  and alternatives (ALNSerNo ≠ 0) are unit-price only. The rule text does not
+  say how an undecided provisional item is billed; the reading follows the
+  published BVBS AVA X86, which carries totals for them.
+- **Markup basis.** A markup item applies to the amounts since the previous
+  group of markup items (3.3 §4.5.4). The BVBS AVA 3.3 sample prints 1400,
+  1400 and 100 as the bases of 1.30.20.40, 50 and 70, which fixes this
+  reading for consecutive markups.
+- **Lot group totals.** A LotGrp total is the sum of the net totals of its
+  lots (tgLotGrp, §2.1.2). The library now writes these totals when it bills
+  an invoice and checks them as `invoice.total`; before, it copied the
+  contract value.
+- **Empty sections.** A section that bills nothing has total 0.00; a different
+  stated total is reported (`invoice.total`).
+- **Eleven integer digits.** tgDecimal_13_2 allows eleven integer digits for an
+  amount (§2.1.2). Caller prices and quantities that give larger IT, Total,
+  TotAfterDisc or TotalGross are refused with `phase.input` instead of
+  writing an invalid document; the property expects the refusal exactly when
+  its own bound exceeds 10^11.
+- **Generated contracts rarely bill.** Most generated X86 items lack QU or a
+  description, so the invoice stays open (`phase.required`) for them; the
+  publisher X86 files and the generated ones with complete items carry the
+  comparisons.
+- **Takeoff total rule** (`test_bvbs.py::test_takeoff_total_rule`). The
+  certified X31 rows (57) are embedded into the certified X86 (58) with the
+  printed position sums (55.pdf) as Qty, which 3.3 §7.3 permits; a changed
+  Qty must give exactly one `measurement.total` within the item.
+- **Alternative and difference bids** (`test_alternatives.py`,
+  `alternatives.py`). X85 answers are built with lxml from the X83 by
+  §4.6.15: Identical carries only prices and bidder complements "analog X84"
+  (the bidder complements in CompleteText/DetailTxt as the publisher X84
+  files carry them; UPComp where UPBkdn asks for it), Modified the full item,
+  N/A no text, quantity or price, New an OZ the request does not use. Award
+  header fields X85 does not define (OpenDate, OpenTime, ContrNo, OWN) are
+  left out according to the X85 XSD. Difference bids exist in 3.1/3.2 only;
+  their base offer name is written as the Award/AddText that the library
+  defines (caption "Bezugsangebot"), since neither version defines a field.
+  A free-quantity item gets a drawn quantity; the request keeps its own.
+- **Unknown OZ in a difference bid** must be outside the whole request, not
+  only outside the transmitted positions: a difference bid leaves requested
+  positions out, and a number among them is not unknown.
+- **Framework call-offs** (`test_frameworks.py`). X83Z → X84Z → X86ZR → X86ZE
+  run with every open entry answered by drawn caller content; X86 sources
+  without MastAgrInfo are refused (§5.1). Drawn X83Z/X86ZR documents often
+  give every position the OZ "0"; their categories and services are
+  renumbered within the BoQBkdn widths before use (and kept only if the
+  oracle accepts them). WICNo is the dotted RNoPart chain, as in the
+  published example 01 (2014-03); with RNoIndex the property does not fix
+  the spelling. The property found that a framework whose services share an
+  OZ was called off and then reported as "changed service type": the library
+  now refuses such a call-off and its check reports the ambiguous OZ
+  (§4.2.1).
+- **An export run of its own.** An answer derived on the same date by the
+  same program repeats the source's GAEBInfo and is rightly reported as
+  copied (`pair.gaebinfo`). The properties draw a date different from the
+  source's export date for the answer.
+- **Supplement requests and inquiries** (`test_selections.py`). Supplement
+  positions are marked in drawn and publisher X86 files with an own CONo
+  1–998 and a COStatus from the XSD, in schema order; a position with CONo
+  only on its category is not selectable (`phase.supplement`), as the library
+  reads §4.6.3 "Herkunft einer Nachtragsposition". Supplier articles
+  (Product/Article with ArtNo, Qty, QU) are added to drawn and publisher X83
+  files; the inquiry lists them in bill order, which the rule text leaves
+  open. The publisher files carry neither supplements nor articles.
+- **3.4 under threads** (`test_threads.py`). No publisher issues a 3.4 X83;
+  the largest 3.3 publisher request converted to 3.4 by the library is the
+  input, accepted only if the 3.4 XSD validates it.
+- **Mengenermittlung 2.5/2.6.** Criterion 2.6 asks for a factor 999 on the
+  formula 91 row, but the certified printout (56.pdf) shows no factor there
+  and the full auxiliary value (15.345,000) in the position sum. The test
+  follows the printout, the reference result of the certification.
+- **AVA 4.7.** `Line` does not expose unit price components; the criterion is
+  proven without new API: the printed components equal UPComp of the
+  certified X86, add up to UP, pass `item.price-components`, and a changed
+  component is reported at its position. The X86 names four components
+  (NoUPComps) but no LblUPComp; the print labels follow component order.
+
+### Follow-up gaps
+
+- `import_calculation` and `check_calculation` (X52 → X80, 3.2 §10.2,
+  3.3/3.4 §10.3.2) have no property. No publisher X52 exists, and a
+  consistent X52 needs cost types, units and approaches built from the X80
+  by rule; that builder was not built.
+- The X82 estimate still copies LotGrp totals from its source; only invoices
+  recompute them.
+- `bid_totals` on alternative bids does not check the eleven-digit limit.
+- The markup basis for ListInSubQty markups with MarkupSubQty is not
+  covered by the recomputation in `invoices.py`.
+- Call-offs order markups (MarkupItemCTR/OWN with RefItem) only in published
+  pairs; the property draws positions, hour and material items.
