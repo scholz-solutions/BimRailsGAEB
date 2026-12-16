@@ -139,7 +139,8 @@ Where the official documents leave a choice open, the choice and its reason.
   third-party implementation is available under terms that allow running it
   as a reference here; the GAEB toolbox and the commercial AVA programs are
   closed. Reconciliation and invoice amounts stay unproven by foreign data;
-  their transitions are covered by the generated properties only.
+  their transitions are covered by the generated properties only, and the
+  X50, X51 and X52 by documents built by rule (see "Costing" below).
 
 ## K4, K5: business rules and BVBS criteria
 
@@ -404,17 +405,52 @@ routes.
   certified X86, add up to UP, pass `item.price-components`, and a changed
   component is reported at its position. The X86 names four components
   (NoUPComps) but no LblUPComp; the print labels follow component order.
+- **Costing evidence** (`test_costing.py`, `costing.py`). No X50, X51 or
+  X52 exists in the pinned sources. An X52 is built from an oracle-valid X52
+  drawn from its XSD: its bill is replaced by a copy of the X80 (pruned to
+  the X52 shape, dangling IDREFs redirected), its GAEBInfo names a program of
+  its own, cost types get fresh keys or copy a complete, unique X80 type,
+  and drawn positions get cost approaches and answers to requested bidder
+  additions. The X80 is a generated X80 or a publisher X83/X86 of 3.2 and
+  later converted to X80 (namespace, DP 80, LblBoQ from Name); publisher X84
+  lack OutlCompl and are left out. X50 and X51 are built the same way from
+  drawn X50/X51 documents with cost elements by rule (ElePart for x.1, EleNo
+  for x.2) on bill positions; X50 has no ProjectBoQItemRef (§10.1). Every
+  built document must pass the oracle, else it is not used. Expected values
+  are computed with `decimal` from §10.3.2 and §4.6.17 only.
+- **A missing performance (§10.3.2).** "Die Leistung kann als Divisor ...
+  verwendet werden": with no Performance the value is divided by one, so
+  K/E = KW / Menge. The library returned no unit cost before.
+- **A blank CostApproachQU (§10.3.2).** "Wird keine Einheit übergeben, gilt
+  die Einheit der Kostenart": a blank unit counts as none, and the cost
+  type's unit applies.
+- **Imported content (§10.3.2).** Only an existing bill takes an import.
+  New cost types join the bill's; approaches replace those with the same key
+  per position and the others stay; answers fill requested bidder additions
+  (§4.6.16 analog). A costed line without exactly one position of its OZ is
+  `cost.position`; the import refuses in the order position, duplicate key,
+  unrequested addition.
+- **Element totals.** An element amount is Qty x UP rounded to cents
+  without a nonzero Markup, else its IT; X50 and X51 elements are matched by
+  their dotted element number (§10.1).
+- **ListInSubQty markups (§8.1.3.9).** "Zuschlagspositionen werden
+  automatisch anteilig mit abgerechnet": a reference with SubQty bills
+  billed amount x SubQty / contract Qty, rounded half up to cents. In awards
+  without billing, SubQty stays a quantity priced at the unit price.
+- **Lot group totals in X82 (§2.1.2, tgLotGrp).** The total of a LotGrp is
+  the sum of the estimated nets of its lots; excluded positions count zero.
+- **Totals beyond eleven integer digits (tgDecimal_13_2).** Bid and
+  alternative bid totals (Total, TotAfterDisc, TotalGross) and section
+  totals are refused with `phase.input` and a message naming the eleven
+  integer digits; section totals were `phase.discount` before.
 
 ### Follow-up gaps
 
-- `import_calculation` and `check_calculation` (X52 → X80, 3.2 §10.2,
-  3.3/3.4 §10.3.2) have no property. No publisher X52 exists, and a
-  consistent X52 needs cost types, units and approaches built from the X80
-  by rule; that builder was not built.
-- The X82 estimate still copies LotGrp totals from its source; only invoices
-  recompute them.
-- `bid_totals` on alternative bids does not check the eleven-digit limit.
-- The markup basis for ListInSubQty markups with MarkupSubQty is not
-  covered by the recomputation in `invoices.py`.
+- No foreign X50, X51 or X52 exists; the costing evidence rests on
+  documents built by rule. EKT/GKT fields and AddItem overrides in X50/X51
+  are not exercised. Generated X80 documents hold at most one position;
+  multi-position evidence comes from the converted publisher bills.
+- `Translated::bid_totals`, the analysis API, reports totals beyond eleven
+  digits without refusing them; only the writers refuse.
 - Call-offs order markups (MarkupItemCTR/OWN with RefItem) only in published
   pairs; the property draws positions, hour and material items.
