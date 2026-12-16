@@ -98,5 +98,13 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Observations {
             section(body, full, ns, &mut labels, &mut entries);
         }
     }
+    for node in root.descendants() {
+        if let Some(value) = node.attribute("style")
+            && let Observation::Style { unknown, tabs } = crate::rules::text::style(value)
+            && (unknown || tabs)
+        {
+            entries.push((node.range().start, Observation::Style { unknown, tabs }));
+        }
+    }
     entries
 }

@@ -6,9 +6,12 @@ CONTRACT_PHASES	52 80 81 82 83 84 85 86 87 88 83Z 84Z 86ZR 86ZE
 COST_PHASES	50.1 50.2 51.1 51.2 52 80
 FULL_CONTENT_PHASES	80 81 82 83 85 86
 INVOICE_PHASES	89 89B
-# X84 tgCompleteText has no flags, even for requested bidder entries.
+# The 3.2–3.4 X84 schemas have no ComplTSA, ComplTSB or OutlTSA; 3.1 has one
+# schema for all phases, so its rules use ORDINARY_BILLS.
 MARKED_TEXT_PHASES	80 81 82 83 85 86
-NUMBERING_PHASES	31 50.1 50.2 51.1 51.2 89 89B 52 80 81 82 83 84 85 86 87 88 83Z 84Z 86ZR 86ZE
+# The OZ rules of chapter 4 (§4.2) cover X80–X89 (§1); X52 carries the bill
+# (3.2 §10.2, 3.3/3.4 §10.3.2). Chapter 5 sets its own OZ for the Z phases.
+NUMBERING_PHASES	52 80 81 82 83 84 85 86 87 88 89 89B
 ORDINARY_BILLS	80 81 82 83 84 85 86
 STRUCTURE_PHASES	52 80 81 82 83 85 86 87 88 83Z 84Z 86ZR 86ZE
 # Phases whose BoQInfo or BoQCtgy can carry CONo (3.1: one schema for all).

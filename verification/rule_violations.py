@@ -1147,6 +1147,9 @@ def ref_lot(ctx: Context, bill: Node) -> Node | None:
     if target is None:
         return None
     group = ctx.ensure(bill, "LotGrp")
+    # The 3.2–3.4 X84 tgLotGrp has no RefLotNo; its lots are not linked there.
+    if not kids(group, "RefLotNo") and not ctx.allows(group, "RefLotNo"):
+        return None
     link = (kids(group, "RefLotNo") or [ctx.ensure(group, "RefLotNo")])[-1]
     link.set("IDRef", target)
     return link
@@ -1837,3 +1840,20 @@ def invoice_image(ctx: Context, paragraph: Node) -> Node | None:
     image = ET.SubElement(paragraph, ET.QName(paragraph, "image"), Type="image/png")
     image.text = "iVBORw0KGgo="
     return paragraph
+
+
+@case(
+    "text.style",
+    lambda root: [
+        n
+        for item in items(root)
+        for n in item.iterfind(".//{*}DetailTxt//*")
+        if n.get("style") is not None or ET.QName(n).localname == "p"
+    ],
+)
+def text_style(ctx: Context, node: Node) -> Node | None:
+    # 3.1 §5.5, 3.2/3.3 §11.3.2, 3.4 §12.3.2: every property of a style comes
+    # from the table of formatting properties; text-shadow is not in it.
+    declarations = [d for d in (node.get("style") or "").split(";") if d.strip()]
+    node.set("style", "; ".join([*declarations, "text-shadow: none"]))
+    return node

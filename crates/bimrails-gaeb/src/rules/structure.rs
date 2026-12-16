@@ -121,11 +121,12 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         violated: |v| matches!(v, Observation::InvalidLotReference),
     },
     Rule {
+        meta: &generated::BOQ_COMPONENTS_V31,
+        violated: components_mismatch,
+    },
+    Rule {
         meta: &generated::BOQ_COMPONENTS,
-        violated: |v| {
-            matches!(v, Observation::Components { declared, labels, requested }
-            if declared.unwrap_or_default() != *labels || (*requested && declared.is_none()))
-        },
+        violated: components_mismatch,
     },
     Rule {
         meta: &generated::OZ_ALTERNATIVE_ORDER,
@@ -359,4 +360,9 @@ impl<'a> TaxBasis<'a> {
             Markup::Other => false,
         }
     }
+}
+
+fn components_mismatch(v: &Observation) -> bool {
+    matches!(v, Observation::Components { declared, labels, requested }
+        if declared.unwrap_or_default() != *labels || (*requested && declared.is_none()))
 }

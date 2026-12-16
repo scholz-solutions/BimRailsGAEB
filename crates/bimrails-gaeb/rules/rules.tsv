@@ -77,9 +77,10 @@ TOTAL_DISCOUNT	total.discount	ALL	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.3, 3.2 §4.6.
 TOTAL_CATEGORY_TAX	total.category-tax	3.1	@ORDINARY_BILLS	GAEB 3.1 §5.4 Totals 2	VAT and TotalGross are only allowed for a whole bill or lot
 BOQ_LABEL	boq.label	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 1	LblBoQBkdn is only allowed on a BoQLevel
 OZ_LOT_GROUP	oz.lot-group	ALL	@STRUCTURE_PHASES	GAEB 3.1 §§2.8.2.5, 5.4, 3.2 §§4.6.8, 11.2.4, 3.3 §§4.6.9, 11.2.3, 3.4 §§4.6.9, 12.2.3 BoQBody 1	a lot group requires a bill with lots
-REF_LOT	ref.lot	ALL	@STRUCTURE_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 LotGrp 1 and tgRefBoQCtgy	RefLotNo must identify a lot at the top level of the bill
-# BOQ_COMPONENTS: X84 carries the prices alone; its labels belong to the X83.
-BOQ_COMPONENTS	boq.components	ALL	80 81 82 83 85 86	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10	a unit price breakdown requires NoUPComps matching the number of labels
+REF_LOT	ref.lot	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 LotGrp 1 and tgRefBoQCtgy	RefLotNo must identify a lot at the top level of the bill
+# BOQ_COMPONENTS: the 3.2–3.4 X84 schemas have no NoUPComps; the 3.1 schema has.
+BOQ_COMPONENTS_V31	boq.components	3.1	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10	a unit price breakdown requires NoUPComps matching the number of labels
+BOQ_COMPONENTS	boq.components	3.2 3.3 3.4	80 81 82 83 85 86	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10	a unit price breakdown requires NoUPComps matching the number of labels
 OZ_ALTERNATIVE_ORDER	oz.alternative	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2	base and alternatives require the same scope, with the base first
 OZ_ALTERNATIVE_MISSING	oz.alternative	3.2 3.3 3.4	@STRUCTURE_PHASES	GAEB 3.2–3.4 §4.5.2	a base must have at least one alternative
 REF_BASE_USE	ref.base-use	3.2 3.3 3.4	@BILLS	GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem	RefBaseItem must identify a BaseUseItem with a different role
@@ -109,10 +110,15 @@ MEASUREMENT_LENGTH	measurement.length	3.2 3.3 3.4	@TAKEOFF_EXTENSION_PHASES	BVBS
 MEASUREMENT_COMMENT	measurement.comment	3.3 3.4	@TAKEOFF_EXTENSION_PHASES	GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6 rule 3	a comment row cannot carry BVBS:Explanation
 MEASUREMENT_ATTACHMENT_NAME	measurement.attachment-name	3.3 3.4	31	GAEB 3.3/2023 and 3.4 §7.4	one embedded attachment per name, even for multiple references
 MEASUREMENT_ATTACHMENT_DATA	measurement.attachment-data	3.3 3.4	31	GAEB 3.3/2023 and 3.4 §7.4, XML Schema Part 2 §3.2.16	embedded attachment data must be Base64
-TEXT_OWNER	text.owner	ALL	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	owner additions in DetailTxt require ComplTSA
-TEXT_BIDDER	text.bidder	ALL	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	bidder additions in DetailTxt require ComplTSB
-TEXT_OUTLINE_V31	text.outline	3.1	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4 Description 2	an OutlTxt addition in CompleteText requires ComplTSB
+TEXT_OWNER_V31	text.owner	3.1	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	owner additions in DetailTxt require ComplTSA
+TEXT_OWNER	text.owner	3.2 3.3 3.4	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	owner additions in DetailTxt require ComplTSA
+TEXT_BIDDER_V31	text.bidder	3.1	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	bidder additions in DetailTxt require ComplTSB
+TEXT_BIDDER	text.bidder	3.2 3.3 3.4	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	bidder additions in DetailTxt require ComplTSB
+TEXT_OUTLINE_V31	text.outline	3.1	@ORDINARY_BILLS	GAEB 3.1 §5.4 Description 2	an OutlTxt addition in CompleteText requires ComplTSB
 TEXT_OUTLINE_V32	text.outline	3.2 3.3 3.4	@MARKED_TEXT_PHASES	GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 2	an OutlTxt addition in CompleteText requires ComplTSA
-TEXT_SHORT	text.short	ALL	@MARKED_TEXT_PHASES	GAEB 3.1 §2.8.2.6, 3.2 §4.6.9, 3.3/3.4 §4.6.10, tgOutlineText	standalone outline additions require OutlTSA
+TEXT_SHORT_V31	text.short	3.1	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.6, 3.2 §4.6.9, 3.3/3.4 §4.6.10, tgOutlineText	standalone outline additions require OutlTSA
+TEXT_SHORT	text.short	3.2 3.3 3.4	@MARKED_TEXT_PHASES	GAEB 3.1 §2.8.2.6, 3.2 §4.6.9, 3.3/3.4 §4.6.10, tgOutlineText	standalone outline additions require OutlTSA
 TEXT_SHORT_BIDDER	text.short-bidder	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2 §§4.6.15, 8.4.3, 10.2, 3.3/3.4 §§4.6.16, 8.1.3.2, 8.2.2.2, 10.1, 10.2, 10.3.2	only the issuer may add outline text
+TEXT_STYLE_V31	text.style	3.1	@TEXT_BILLS	GAEB 3.1 §5.5, tgAttStyle	a style property must be one of the formatting properties
+TEXT_STYLE	text.style	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2/3.3 §11.3.2, 3.4 §12.3.2, tgAttStyle	a style property must be one of the formatting properties
 TEXT_LABEL	text.label	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2 §§4.6.15, 8.4.3, 10.2, 3.3/3.4 §§4.6.16, 8.1.3.2, 8.2.2.2, 10.1, 10.2, 10.3.2	MarkLbl must be unique within a description

@@ -46,6 +46,14 @@ def collect(trees: Iterable[ET._ElementTree]) -> None:
             if not len(node) and node.text and len(node.text) < 100:
                 vocabulary[ET.QName(node).localname][node.text] += 1
                 vocabulary[None][node.text] += 1
+            if style := node.get("style"):
+                vocabulary["@style"][style] += 1
+
+
+def styles() -> Options:
+    """Style values of the publishers' files: tgAttStyle leaves its values to
+    the property table of the Fachdokumentation."""
+    return tuple(v for v, _ in vocabulary["@style"].most_common(10))
 
 
 @lru_cache(maxsize=1024)
@@ -89,7 +97,8 @@ class Builder:
             return f"id{next(self.ids)}"
         if t.local_name == "IDREF":
             return "id1"
-        return self.pick(values(t, decl.local_name))
+        own = styles() if decl.local_name == "style" else ()
+        return self.pick(own or values(t, decl.local_name))
 
     def children(
         self, group: Component, ancestors: tuple[Component, ...]

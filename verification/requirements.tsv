@@ -64,7 +64,7 @@ R060	3.1 §2.7.3.4; 3.2 §4.3.4; 3.3 §4.3.4; 3.4 §4.3.4	3.1 3.2 3.3 3.4	the ch
 R061	3.1 §2.7.3.4; 3.2 §4.3.4; 3.3 §4.3.4; 3.4 §4.3.4	3.1 3.2 3.3 3.4	the printed OZ is unambiguous	none	printing; a library writes no print image	3.1 p. 17; 3.2 p. 26; 3.3 p. 26; 3.4 p. 27	no
 R062	3.1 §2.7.3.5; 3.2 §4.3.5; 3.3 §4.3.5; 3.4 §4.3.5	3.1 3.2 3.3 3.4	a category with positions has no sub-categories	xsd	tgBoQBody: xs:choice of BoQCtgy and Itemlist	3.1 p. 19; 3.2 p. 27; 3.3 p. 27; 3.4 p. 28	no
 R063	3.1 §2.7.4.2; 3.2 §4.4.2; 3.3 §4.4.2; 3.4 §4.4.2	3.1 3.2 3.3 3.4	sub-descriptions numbered from one without gaps	rule	item.sub-number	3.1 p. 21; 3.2 p. 29; 3.3 p. 29; 3.4 p. 30	no
-R064	3.1 §2.7.4.2; 3.2 §4.4.2; 3.3 §4.4.2; 3.4 §4.4.2	3.1 3.2 3.3 3.4	unit price entry in sub-descriptions is enabled only by the owner	pair	bid.input: Award.check_bid compares the bid with its request (K6)	3.1 p. 21; 3.2 p. 29; 3.3 p. 29; 3.4 p. 30	no
+R064	3.1 §2.7.4.2; 3.2 §4.4.2; 3.3 §4.4.2; 3.4 §4.4.2	3.1 3.2 3.3 3.4	unit price entry in sub-descriptions is enabled only by the owner	pair	bid.price: Award.check_bid compares the bid with its request	3.1 p. 21; 3.2 p. 29; 3.3 p. 29; 3.4 p. 30	no
 R065	3.1 §2.7.4.3; 3.2 §4.4.3; 3.3 §4.4.3; 3.4 §4.4.3	3.1 3.2 3.3 3.4	performance descriptions precede their positions and have a unique number	rule	ref.performance	3.1 p. 21, 22; 3.2 p. 29, 30; 3.3 p. 29, 30; 3.4 p. 30, 31	no
 R066	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition keeps the unit and follows its base	rule	ref.repetition	3.1 p. 22, 23; 3.2 p. 31; 3.3 p. 31; 3.4 p. 32	no
 R067	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition of a repetition is not allowed	rule	ref.repetition	3.1 p. 23; 3.2 p. 31; 3.3 p. 31; 3.4 p. 32	no
@@ -74,7 +74,7 @@ R070	3.1 §2.7.5.1; 3.2 §4.5.1; 3.3 §4.5.1; 3.4 §4.5.1	3.1 3.2 3.3 3.4	a lump
 R071	3.1 §2.7.5.1	3.1	a lump sum has the unit psch	rule	item.lump-unit	3.1 p. 27	no
 R072	3.1 §2.7.5.1; 3.1 §2.7.5.3	3.1	a provisional lump sum without total has Qty 1	rule	item.lump-provisional	3.1 p. 27, 29	no
 R073	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	a base has alternatives of the same group, base first	rule	oz.alternative	3.1 p. 28; 3.2 p. 34, 35; 3.3 p. 34, 35; 3.4 p. 35, 36	no
-R074	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	the bidder offers base and all alternatives	pair	bid.price: Award.check_bid (K6)	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
+R074	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	the bidder offers base and all alternatives	pair	bid.offer-missing: Award.check_bid	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
 R075	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	alternatives carry no total in the bill	rule	item.total	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
 R076	3.1 §2.7.5.2; 3.2 §4.5.2	3.1 3.2	alternatives not for price enquiries or to cure defects	none	purpose of the tender, not data	3.1 p. 27; 3.2 p. 34	no
 R077	3.1 §2.7.5.3; 3.2 §4.5.3	3.1 3.2	provisional items only exceptionally	none	tendering policy, not data	3.1 p. 29; 3.2 p. 36	no
@@ -97,13 +97,13 @@ R093	3.1 §2.8.2.9; 3.2 §4.6.11; 3.3 §4.6.12; 3.4 §4.6.12	3.1 3.2 3.3 3.4	a l
 R094	3.1 §2.8.2.10; 3.2 §4.6.12; 3.3 §4.6.13; 3.4 §4.6.13	3.1 3.2 3.3 3.4	bidder comments only where the owner allowed them in X83	pair	bid.comment: Award.check_bid (K6)	3.1 p. 31; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
 R095	3.1 §2.8.2.11; 3.2 §4.6.13; 3.3 §4.6.14; 3.4 §4.6.14	3.1 3.2 3.3 3.4	a markup applies to items of one VAT rate	rule	markup.vat	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
 R096	3.1 §2.8.2.11	3.1	consecutive markups use the same basis	rule	markup.group	3.1 p. 32	no
-R097	3.1 §2.8.2.12; 3.2 §4.6.14; 3.3 §4.6.15; 3.4 §4.6.15	3.1 3.2 3.3 3.4	X85 contains a complete alternative bid	pair	bid.alternative: Award.check_alternative (K6)	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
-R098	3.1 §2.8.2.12; 3.2 §4.6.14	3.1 3.2	a difference bid names its reference bid	pair	bid.difference: Award.check_difference_bid (K6)	3.1 p. 32; 3.2 p. 41	no
+R097	3.1 §2.8.2.12; 3.2 §4.6.14; 3.3 §4.6.15; 3.4 §4.6.15	3.1 3.2 3.3 3.4	X85 contains a complete alternative bid	pair	alternative.missing: Award.check_alternative	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
+R098	3.1 §2.8.2.12; 3.2 §4.6.14	3.1 3.2	a difference bid names its reference bid	pair	alternative.reference: Award.check_difference_bid	3.1 p. 32; 3.2 p. 41	no
 R099	3.2 §4.6.15; 3.3 §4.6.16; 3.4 §4.6.16	3.2 3.3 3.4	bidder additions only in long text, labels unique	rule	text.short-bidder, text.label	3.2 p. 41; 3.3 p. 44; 3.4 p. 45	no
 R100	3.2 §4.6.16; 3.3 §4.6.17; 3.4 §4.6.17	3.2 3.3 3.4	the item total is the rounded amount after discount	rule	item.total, invoice.amount	3.2 p. 42; 3.3 p. 44; 3.4 p. 45	no
 R101	3.2 §4.6.17; 3.3 §4.6.18; 3.4 §4.6.18	3.2 3.3 3.4	cost values use the bill currency	pair	cost.currency	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
 R102	3.1 §4.1; 3.2 §3.1; 3.3 §3.1; 3.4 §3.1	3.1 3.2 3.3 3.4	schema files must not be modified; exchange agreements and confidentiality	none	organisational duties of the parties	3.1 p. 36; 3.2 p. 19; 3.3 p. 19; 3.4 p. 20	no
-R103	3.2 §5.2; 3.3 §5.2; 3.4 §5.2	3.2 3.3 3.4	the owner states prices in the Auf-/Abgebot procedure	pair	bid.price: Award.check_bid (K6)	3.2 p. 45; 3.3 p. 47; 3.4 p. 48	no
+R103	3.2 §5.2; 3.3 §5.2; 3.4 §5.2	3.2 3.3 3.4	the owner states prices in the Auf-/Abgebot procedure	none	an X83Z also serves internal use, where prices are optional, so the file does not show whether the procedure requires them	3.2 p. 45; 3.3 p. 47; 3.4 p. 48	no
 R104	3.2 §11.2.3; 3.3 §11.2.2; 3.4 §12.2.2	3.2 3.3 3.4	GAEBInfo is written by the creating program, not copied	none	provenance of the header; not decidable from the document	3.2 p. 83; 3.3 p. 77; 3.4 p. 89	no
 # Prose: §7 quantity determination
 R105	3.2 §7.2.1; 3.3 §7.2.1; 3.4 §7.2.1	3.2 3.3 3.4	takeoff rows need the procedure (REB-VB 23.003 1979 or 2009)	rule	measurement.method	3.2 p. 67	no
@@ -148,7 +148,8 @@ R139	3.4 §11.3.1	3.4	Source is a valid URL	rule	sustainability.source	3.4 p. 81
 R140	3.4 §11.3.1	3.4	keys unique per catalogue and position, each stage once per indicator	rule	sustainability.catalog, sustainability.indicator, sustainability.stage	3.4 p. 84	no
 R141	3.4 §11.3.1	3.4	values are unrounded; a missing value is not zero	semantics	Indicator values are kept as lexical decimals	3.4 p. 81	no
 # Layout
-R142	3.1 §5.5; 3.2 §11.3; 3.3 §11.3; 3.4 §12.3	3.1 3.2 3.3 3.4	style properties and fixed page references	none	print layout; a library writes no print image	3.1 p. 45; 3.2 p. 88; 3.3 p. 82; 3.4 p. 94	no
+R142	3.1 §5.5; 3.2 §11.3.2; 3.3 §11.3.2; 3.4 §12.3.2	3.1 3.2 3.3 3.4	every style property comes from the table of formatting properties	rule	text.style	3.1 p. 45; 3.2 p. 88; 3.3 p. 82; 3.4 p. 94	no
+R147	3.2 §11.3.1; 3.3 §11.3.1; 3.4 §12.3.1	3.2 3.3 3.4	descriptions use no fixed page references	none	print layout; a page reference in prose is not machine-checkable	3.2 p. 88; 3.3 p. 82; 3.4 p. 94	no
 R143	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition adds no sub-descriptions to its base (removing one is invisible: unchanged sub-descriptions are omitted)	rule	ref.repetition-sub	3.1 p. 25; 3.2 p. 32; 3.3 p. 32; 3.4 p. 33	no
 R144	3.4 §4.2.1	3.4	the X84 keeps the OZ structure and numbering of its X83, the X89 those of its X86	pair	bid.breakdown, bid.categories, invoice.position: Award.check_bid compares the X84 breakdown and categories with the X83 (K6); X89 positions must identify X86 lines, the X89 category tree itself is not compared	3.4 p. 24	no
 R145	3.2 §4.6.15; 3.3 §4.6.16; 3.4 §4.6.16	3.2 3.3 3.4	the X84 keeps the text complement numbers of its X83	pair	bid.complement, bid.complement-missing: Award.check_bid compares the bidder MarkLbl with the X83 (K6); owner complements are not compared	3.2 p. 41; 3.3 p. 44; 3.4 p. 45	no

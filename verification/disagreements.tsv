@@ -1,5 +1,6 @@
-# Differences between requirements.tsv and an independent second extraction
-# (DECISIONS.md, "Rule catalog"). resolution: how the difference was settled.
+# Differences between requirements.tsv and a second extraction made without it.
+# field: what differs; catalog, second: the two readings; resolution: how it
+# was settled and on which evidence (XSD first, then the Fachdokumentation).
 id	field	catalog	second	resolution
 R053	requirement	numbers fit the declared length and alphabet of their level	only the alphabet and the 14-character total are stated; the per-level length and numeric flag come from BoQBkdn Length/Num	kept: the rule checks the OZ against the Length and Num the bill itself declares in BoQInfo/BoQBkdn (BoQInfo 1–2); that is what those elements mean, not an added bound
 R090	requirement	lot groups need lots	the text only says the issuer can combine lots into lot groups	kept: LotGrp 1 of the rule tables gives every lot of a group a LotNo; a group without lots groups nothing
@@ -16,44 +17,41 @@ R130	basis	3.1 §7.1; 3.2–3.4 §9.1	not stated in the Fachdokumentation	basis:
 R133	requirement	calculation data only for an existing bill position	the text says calculation data can only be imported into an existing bill; matching each position is an inference	kept: importing into an existing bill means each calculated position names a position of that bill
 R001	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept: §4.6.1 restates it (R082); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X52 carries the bill with its BoQInfo (3.2 §10.2, 3.3/3.4 §10.3.2)
 R002	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept: §4.6.1 restates it (R082); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X52 carries the bill with its BoQInfo (3.2 §10.2, 3.3/3.4 §10.3.2)
-R004	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; the catalog applies it wherever the same BoQBkdn defines the OZ (X31 is a reduced 80-phase schema, 3.2 §7.1; X50–X52 and X87–X89 carry a BoQ). Not stated; review first
+R004	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
 R005	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept: §4.6.8 restates it (R090); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X52 carries the bill with its BoQInfo (3.2 §10.2, 3.3/3.4 §10.3.2)
-R006	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: §4.3.4 restates it (R060); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X31, X50–X52 reuse BoQBkdn, inferred
-R007	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: §4.3.3 restates it (R059); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X31, X50–X52 reuse BoQBkdn, inferred
-R008	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; the catalog applies it wherever the same BoQBkdn defines the OZ (X31 is a reduced 80-phase schema, 3.2 §7.1; X50–X52 and X87–X89 carry a BoQ). Not stated; review first
-R009	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; the catalog applies it wherever the same BoQBkdn defines the OZ (X31 is a reduced 80-phase schema, 3.2 §7.1; X50–X52 and X87–X89 carry a BoQ). Not stated; review first
-R010	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; the catalog applies it wherever the same BoQBkdn defines the OZ (X31 is a reduced 80-phase schema, 3.2 §7.1; X50–X52 and X87–X89 carry a BoQ). Not stated; review first
-R011	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: §4.3.4 restates it (R060); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X31, X50–X52 reuse BoQBkdn, inferred
-R012	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; the catalog applies it wherever the same BoQBkdn defines the OZ (X31 is a reduced 80-phase schema, 3.2 §7.1; X50–X52 and X87–X89 carry a BoQ). Not stated; review first
-R013	phases	31 50 51 52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; the catalog applies it wherever the same BoQBkdn defines the OZ (X31 is a reduced 80-phase schema, 3.2 §7.1; X50–X52 and X87–X89 carry a BoQ). Not stated; review first
-R014	phases	80 81 82 83 85 86	80 81 82 83 84 85 86	X84 excluded: the 3.2–3.4 X84 schemas have no NoUPComps; the X84 carries prices, the labels belong to the X83 (rules.tsv comment); 3.1 uses one schema, review first
+R006	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R007	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R008	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R009	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R010	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R011	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R012	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R013	phases	52 80 81 82 83 84 85 86 87 88 89	80 81 82 83 84 85 86	kept: the rule source cites §4.2.1, chapter 4 covers X80–X89 (§1) and X52 carries the bill (3.2 §10.2, 3.3/3.4 §10.3.2); X31, X50, X51 and the Z phases have no stated basis
+R014	phases	3.1: 80–86; 3.2–3.4: 80 81 82 83 85 86	80 81 82 83 84 85 86	kept: the 3.2–3.4 X84 schemas have no NoUPComps; the 3.1 schema serves all phases and has them
 R015	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept: §4.6.4/4.6.5 restate the labels (R088); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X52 carries the bill with its BoQInfo (3.2 §10.2, 3.3/3.4 §10.3.2)
-R016	phases	80 81 82 83 85 86	80 81 82 83 84 85 86	X84 excluded: the 3.2–3.4 X84 schemas have no ComplTSA/ComplTSB; 3.1 uses one schema for all phases, review first
-R017	phases	80 81 82 83 85 86	80 81 82 83 84 85 86	X84 excluded: the 3.2–3.4 X84 schemas have no ComplTSA/ComplTSB; 3.1 uses one schema for all phases, review first
-R018	phases	80 81 82 83 85 86	80 81 82 83 84 85 86	X84 excluded: the 3.2–3.4 X84 schemas have no ComplTSA/ComplTSB; 3.1 uses one schema for all phases, review first
+R016	phases	3.1: 80–86; 3.2–3.4: 80 81 82 83 85 86	80 81 82 83 84 85 86	kept: the 3.2–3.4 X84 schemas have no ComplTSA/ComplTSB; the 3.1 schema serves all phases and has them
+R017	phases	3.1: 80–86; 3.2–3.4: 80 81 82 83 85 86	80 81 82 83 84 85 86	kept: the 3.2–3.4 X84 schemas have no ComplTSA/ComplTSB; the 3.1 schema serves all phases and has them
+R018	phases	3.1: 80–86; 3.2–3.4: 80 81 82 83 85 86	80 81 82 83 84 85 86	kept: the 3.2–3.4 X84 schemas have no ComplTSA/ComplTSB; the 3.1 schema serves all phases and has them
 R020	phases	80 81 82 83 85 86	80 81 82 83 84 85 86	X84 excluded: Item 7 (R025) lets an X84 omit Qty
 R026	phases	52 80 81 82 83 84 85 86 87	80 81 82 83 84 85 86	kept: the rule fires only where BoQInfo or BoQCtgy carries CONo, so only in a supplement bill; §4.6.2/4.6.3 add 87 and 89, and the X89 schemas carry CONo only on items, where it is the mark itself
 R027	kind	semantics	none	kept: semantics means built into a computation without its own finding, which agrees with none
 R029	phases	52 80 81 82 83 84 85 86 87	80 81 82 83 84 85 86	kept: as R026, which it repeats
 R030	kind	semantics	none	kept: semantics, as R027
-R031	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept, inferred: the rule table names X80–X86 only; RefLot is checked wherever lots exist. Not stated; review first
 R032	kind	semantics	none	kept: semantics; the markup basis is used to price markups, without its own finding
-R033	kind	semantics	none	kept: semantics, as R032; 3.1 §2.8.2.11 variant 1 vs Item rule: review first
+R033	kind	semantics	none	kept: semantics. The rule table lets AllInCat reach back to the start of the category, 3.1 §2.8.2.11 only to the previous markup item; the GAEB Musterdatei 3.1 2008-001.X86 (/1/30/20, markup 70: 10 % = 10.00 on item 60 alone) states the second, which the pricing follows
 R034	kind	semantics	none	kept: semantics, as R032
 R036	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept: §4.4.3 restates it (R065); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X52 carries the bill with its BoQInfo (3.2 §10.2, 3.3/3.4 §10.3.2)
 R037	phases	52 80 81 82 83 84 85 86 87 88	80 81 82 83 84 85 86	kept: §4.4.3 restates it (R065); chapter 4 is stated for X80–X89 (3.2–3.4 §1, p. 6); X52 carries the bill with its BoQInfo (3.2 §10.2, 3.3/3.4 §10.3.2)
 R041	versions	3.2 3.3 3.4	(none)	kept: the row lists the versions that print the empty rule; disposition none
 R073	versions	3.1 3.2 3.3 3.4	3.2 3.3 3.4	kept: the base-needs-alternatives part is oz.alternative OZ_ALTERNATIVE_MISSING, 3.2–3.4 only; the scope part holds in 3.1 too
-R074	kind	pair	file	kept pair: the requested alternatives are those of the X83; the single-file part is item.offer-missing
+R074	kind	pair	file	kept pair: bid.offer-missing (check_bid) reports every requested position, alternatives included, that the X84 leaves unpriced; the single-file part is item.offer-missing
 R083	phases	52 80 81 82 83 84 85 86 87	83 84 85 86 87 89	kept: as R026; 3.1 lists 83–86, 3.2–3.4 add 87 and 89
 R090	kind	rule	none	kept: see the requirement row of R090
 R091	kind	rule	none	kept: GAEB XML encodes the TA/TB marking of the catalog line as ComplTSA/ComplTSB
-R093	versions	3.1 3.2 3.3 3.4	3.3 3.4	fixed: 3.1/3.2 exempt a lead description inside a repetition, 3.3/3.4 do not; item.sub-description is split into ITEM_SUB_DESCRIPTION_V31 and _V33
+R093	versions	3.1 3.2 3.3 3.4	3.3 3.4	kept: 3.1/3.2 exempt a lead description inside a repetition and 3.3/3.4 do not; item.sub-description has one variant for each
 R097	versions	3.1 3.2 3.3 3.4	3.3 3.4	kept: 3.1/3.2 also allow a difference bid, which is R098 (check_difference_bid); this row is the complete-bid branch
 R098	kind	pair	file	kept pair: the name must be that of the reference bid, which only the caller knows
 R101	kind	pair	file	kept: the passage is one bullet list; R101 is its currency bullet, R134 the markup bullet the second extraction read
-R103	kind	pair	none	kept pair: the prices of an X83Z are checked when a bid answers it (check_bid); review first
-R104	versions	3.3 3.4	3.2 3.3 3.4	fixed: 3.2 §11.2.3 states it too; versions and reference extended
 R104	kind	none	pair	kept none: identical GAEBInfo can be legitimate when one program wrote both files, as the second extraction notes itself
 R105	phases	31 80 81 82 83 84 85 86 87 88 89	31	kept: §7.4/7.5 are the rules of the takeoff chapter, and §7.3 extends takeoff to X80–X89(B)
 R109	phases	80 81 82 83 84 85 86 87 88 89	31 80 81 82 83 84 85 86 87 88 89	kept: §7.3 names X80–X89(B); the X31 schema has no Qty, so the rule cannot apply there
@@ -75,4 +73,3 @@ R133	kind	pair	none	kept pair: see the requirement row of R133
 R134	kind	pair	file	kept pair: the X52 schemas admit no CostApproach in tgMarkupItem; cost.surcharge reports it when cost data meet the bill
 R135	kind	pair	none	kept pair: the bidder text complements are judged against the requested ones
 R141	kind	semantics	none	kept: semantics; Indicator values are kept as lexical decimals
-R142	kind	none	file	deferred: the style values are checkable, but the publishers' own files (GAEB Musterdatei 3.1 2008-001, BVBS 3.1–3.3 test files) use border shorthand '1px solid' and quoted values outside the table, so a closed reading contradicts B4; decision for the reviewer

@@ -328,6 +328,15 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
             labels(info, &mut out);
         }
         let start = out.len();
+        if profile.phase == "84" {
+            // An X84 carries lot groups, and in 3.1 the price components too.
+            out.extend(bill_observations(bill, ns).into_iter().filter(|(_, v)| {
+                matches!(
+                    v,
+                    Observation::Components { .. } | Observation::InvalidLotReference
+                )
+            }));
+        }
         // The general 3.1 Award schema permits markup types even in X84.
         if profile.phase == "84" && profile.version.translator().bill.bid.general_markup {
             out.extend(

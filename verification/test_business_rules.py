@@ -259,15 +259,16 @@ EXCEPTIONS: dict[str, dict[str, int]] = {
     # 3.1 §5.4 Totals 2: category totals without VAT in a bill with VAT.
     "Musterdatei_3.1_2008-004.X86": {"total.category-tax": 4},
     "Pruefdatei GAEB DA XML 3.1 - Bauausführung V 01 07 2010.x84": {
-        "total.category-tax": 12
+        "total.category-tax": 12,
+        "text.bidder": 2,
     },
+    # 3.1 §5.4 Description 1: bidder additions in DetailTxt without ComplTSB.
+    "Musterdatei_3.1_2008-001.X84": {"text.bidder": 6},
+    "2008-001.X84": {"text.bidder": 5},
     # LEADING_ZERO: the BVBS 3.2 files pad numeric OZ parts with zeros.
     "Pruefdatei GAEB DA XML 3.2 - Bauausfuehrung_83.x83": {"oz.leading-zero": 10},
     "BVBS_Pruefdatei GAEB DA XML 3.2 - Bauausfuehrung - V 11 12 2013.x84": {
         "oz.leading-zero": 10
-    },
-    "Pruefdatei GAEB DA XML 3.2 - Mengenermittlung - V 10 10 2014.x31": {
-        "oz.leading-zero": 7
     },
     "Pruefdatei GAEB DA XML 3.2 - Mengenermittlung - V 10 10 2014.x86": {
         "oz.leading-zero": 7
@@ -278,7 +279,6 @@ EXCEPTIONS: dict[str, dict[str, int]] = {
     "GAEB Prüfdatei GAEB DA XML 3.2 - Texterstellung V 02 04 2020.x82": {
         "oz.leading-zero": 8
     },
-    "BVBS Muster Lange Erlaeuterung und Kriterien.x31": {"oz.leading-zero": 7},
 }
 
 
@@ -325,6 +325,15 @@ def row_problems(
     return problems
 
 
+@cache
+def emitted() -> frozenset[str]:
+    """Codes written as string literals in the crate: pair checks report codes
+    that are not registered rules."""
+    source = HERE.parent / "crates" / "bimrails-gaeb" / "src"
+    text = "\n".join(path.read_text(encoding="utf-8") for path in source.rglob("*.rs"))
+    return frozenset(re.findall(r'"([a-z]+\.[a-z0-9-]+)"', text))
+
+
 def test_inventory_matches_registered_rules() -> None:
     """requirements.tsv names every registered rule; every rule row is registered,
     within the row's versions and citing one of the row's sections."""
@@ -338,7 +347,14 @@ def test_inventory_matches_registered_rules() -> None:
         ):
             problems.append(f"disposition {row}")
         if row.disposition in {"rule", "pair"}:
-            named.update(c.strip() for c in row.detail.split(":")[0].split(","))
+            codes = {c.strip() for c in row.detail.split(":")[0].split(",")}
+            named.update(codes)
+            if unknown := sorted(
+                c for c in codes if c not in rules and c not in emitted()
+            ):
+                problems.append(
+                    f"{row.id} names codes the library never reports {unknown}"
+                )
         # Pair checks (K6) carry their own codes; only registered ones count here.
         if row.disposition == "rule":
             problems += row_problems(row, rules)

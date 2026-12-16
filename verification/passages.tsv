@@ -319,7 +319,7 @@ version	page	section	item	trigger	digest	reference
 3.2	86	11.2.4	STLBBauID 1	table	ad57952d9ac8	R038
 3.2	86	11.2.4	Totals 1	table	213d7ce65e0b	R039
 3.2	86	11.2.4	Totals 2	table	e3b0c44298fc	R041
-3.2	88	11.3.1		dürfen	19fa653cd65e	R142
+3.2	88	11.3.1		dürfen	19fa653cd65e	R147
 3.2	88	11.3.2		muss	869974311fa3	R142
 3.2	96	11.4.1.1		vorgeschrieben	2ddb800b4d01	none: descriptive (example XML; trailing sentence assigns responsibility for long text design, process)
 3.2	97	11.4.1.1		vorgeschrieben	04aa7fb803bc	none: descriptive (example XML)
@@ -521,7 +521,7 @@ version	page	section	item	trigger	digest	reference
 3.3	80	11.2.3	STLBBauID 1	table	ad57952d9ac8	R038
 3.3	80	11.2.3	Totals 1	table	213d7ce65e0b	R039
 3.3	80	11.2.3	Totals 2	table	e3b0c44298fc	R041
-3.3	82	11.3.1		dürfen	55a4f152f4ea	R142
+3.3	82	11.3.1		dürfen	55a4f152f4ea	R147
 3.3	82	11.3.2		muss	beed84bff1c3	R142
 3.3	90	11.4.1.1		vorgeschrieben	2ddb800b4d01	none: descriptive (example text)
 3.3	91	11.4.1.1		vorgeschrieben	04aa7fb803bc	none: descriptive (example XML; trailing sentence assigns responsibility for long text design, process)
@@ -737,7 +737,7 @@ version	page	section	item	trigger	digest	reference
 3.4	92	12.2.3	STLBBauID 1	table	ad57952d9ac8	R038
 3.4	92	12.2.3	Totals 1	table	213d7ce65e0b	R039
 3.4	92	12.2.3	Totals 2	table	e3b0c44298fc	R041
-3.4	94	12.3.1		dürfen	55a4f152f4ea	R142
+3.4	94	12.3.1		dürfen	55a4f152f4ea	R147
 3.4	94	12.3.2		muss	beed84bff1c3	R142
 3.4	102	12.4.1		vorgeschrieben	2ddb800b4d01	none: descriptive (example text)
 3.4	103	12.4.1		vorgeschrieben	cb35f4078765	none: descriptive (example XML; trailing sentence assigns responsibility for long text design, process)
