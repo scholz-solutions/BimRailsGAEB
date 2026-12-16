@@ -78,7 +78,7 @@ jobs:
       - run: cargo doc
       - run: uv sync --locked --no-install-workspace
       - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+        run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
       - name: Build stable ABI wheel
         run: uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
       - name: Check that the wheel links libxml2 statically

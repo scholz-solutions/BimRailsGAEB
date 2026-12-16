@@ -14,6 +14,8 @@ repos:
       - id: check-merge-conflict
       - id: check-case-conflict
       - id: check-added-large-files
+        # Generated models hold one type per XSD variant.
+        exclude: ^crates/bimrails-gaeb/src/generated/
       - id: detect-private-key
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -100,9 +102,9 @@ repos:
         language: system
         types_or: [python, pyi]
         pass_filenames: false
-      - id: ty-verification
-        name: ty check verification
-        entry: uv run --no-sync ty check --error-on-warning verification
+      - id: ty-tools
+        name: ty check codegen and verification
+        entry: uv run --no-sync ty check --error-on-warning codegen verification
         language: system
         types_or: [python, pyi]
         pass_filenames: false

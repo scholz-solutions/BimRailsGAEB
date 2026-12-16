@@ -18,7 +18,7 @@ dev = [
 ]
 
 [tool.complexipy]
-paths = ["bindings/python/python", "verification"]
+paths = ["bindings/python/python", "codegen", "verification"]
 max-complexity-allowed = 15
 
 [tool.importlinter]
@@ -36,6 +36,7 @@ ancestors = ["bimrails_gaeb"]
 [tool.pytest]
 addopts = ["-ra"]
 minversion = "9.0"
+pythonpath = ["codegen"]
 strict = true
 testpaths = ["verification"]
 
@@ -66,6 +67,9 @@ ignore = [
   "RUF001",  # Spec references use the section sign and en dashes.
   "RUF003",
 ]
+
+[tool.ty.environment]
+extra-paths = ["codegen"]
 
 [tool.uv]
 package = false

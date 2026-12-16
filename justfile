@@ -24,8 +24,13 @@ test-rust:
 test-python:
     uv run pytest verification/test_api.py
 
+# Regenerate the models from the official XSDs.
+codegen *args:
+    uv run python codegen/fetch.py target/gaeb-data codegen/schemas.tsv
+    uv run python codegen/rust.py target/gaeb-data {{ args }}
+
 verify *args:
-    uv run python verification/fetch.py target/gaeb-data
+    uv run python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
     uv run pytest verification {{ args }}
 
 deny:

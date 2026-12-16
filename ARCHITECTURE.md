@@ -16,7 +16,7 @@ edits it, converts it to another version, derives the next phase and compares
 files. All logic is in the Rust crate. Python calls the same code.
 
 The crate is the library that users install, as a Rust crate or as a Python
-wheel. The directory `verification` holds the tests and `xtask` the code
+wheel. The directory `verification` holds the tests and `codegen` the code
 generator; neither is shipped.
 
 ### How a file moves through the library
@@ -59,25 +59,27 @@ the written text next to the exact value, so `1.50` is written as `1.50`.
 ```mermaid
 flowchart LR
   subgraph dev[Development only: not shipped]
-    gaeb[XSDs from gaeb.de] -- download, checksum --> xtask[cargo xtask codegen]
+    gaeb[XSDs from gaeb.de] -- download, checksum --> codegen[codegen/rust.py]
   end
-  xtask -- writes, committed --> generated[generated/]
+  codegen -- writes, committed --> generated[generated/]
   model[model/: hand-written] -- implements open functions --> generated
 ```
 
-The structure of GAEB is not written by hand. `cargo xtask codegen` downloads
-the official XSDs, checks their checksums and generates, for every XSD, the
-Rust types and the code that reads and writes them. It also compares the
-elements of all XSDs. Where an element has the same name and structure in
-every XSD, its part of the central model and the conversion in both
-directions are generated too. Where the XSDs differ, the generator emits a
-function without a body. Its body is written by hand in `model/`, and the
-crate does not compile until it exists. Content that has no way into the
-target XSD is reported as a loss.
+The structure of GAEB is not written by hand. `codegen/rust.py` reads
+the official XSDs with the Python library xmlschema and generates a Rust type
+for every XSD type, with the code that reads and writes it. A type that is the
+same in several XSDs becomes one Rust type. A type that differs between XSDs
+becomes one Rust type per variant, and the central model holds the union of
+their fields. Most variants differ only because a phase leaves out child
+elements, so the conversions to and from the central model only copy fields
+and are generated too. Where the same child element has a different type in
+different XSDs, the generator emits a function without a body. Its body is
+written by hand in `model/`, and the crate does not compile until it exists.
+Content that has no way into the target XSD is reported as a loss.
 
 The generated code is committed, so the crate builds without the network and
 without the XSDs, which are not in the repository. The merge queue runs
-`cargo xtask codegen --check` and fails if the committed code is out of date.
+`codegen/rust.py --check` and fails if the committed code is out of date.
 
 ### Parts that do not fit the XSD
 
@@ -112,7 +114,7 @@ flowchart LR
     python[Python module bimrails_gaeb] -- calls --> rust
   end
   subgraph dev[Development only: not shipped]
-    xtask[xtask code generator] -- generated code --> rust
+    codegen[codegen generator] -- generated code --> rust
     verification[verification test suite] -- tests --> python
     oracle[Oracle.cs .NET validator] -- expected verdicts --> verification
   end
@@ -146,7 +148,7 @@ purpose; breaking it breaks the design, even if the tests still pass.
 
 ### `crates/bimrails-gaeb/src/generated`
 
-Code written by `cargo xtask codegen`, never by hand. For every XSD it holds
+Code written by `codegen/rust.py`, never by hand. For every XSD it holds
 the types, the reading and the writing, and for the central model the parts
 that are the same in every XSD, with the conversions in both directions. The
 functions it cannot generate are declared here without a body.
@@ -157,9 +159,16 @@ here.
 
 ### `crates/bimrails-gaeb/src/model`
 
-The hand-written part of the central model: everything where the XSDs
-differ, and the bodies of the open functions from `generated/`. Version 3.1
-has a structure of its own and is connected almost entirely here.
+The hand-written part of the central model: the fields whose XSD types
+differ, the bodies of the open functions from `generated/`, the parts kept
+as written and the record of what a target XSD cannot hold. Version 3.1 has
+a structure of its own and is connected almost entirely here.
+
+### `crates/bimrails-gaeb/src/xml`
+
+What the generated code needs from XML: it reads roxmltree nodes into the
+generated types, notes the parts that do not fit, and writes Canonical XML
+2.0. It knows no GAEB names.
 
 ### `crates/bimrails-gaeb/src/translator`
 
@@ -169,8 +178,8 @@ namespace, `GAEBInfo/Version` and `DP`, and runs the generated reading. On
 the way out it runs the generated writing and the canonical writer.
 
 **Architecture Invariant:** roxmltree is the only XML parser that reads
-content, and the canonical writer is the only place that writes XML. No other
-module builds XML as text.
+content, and the canonical writer in `xml` is the only place that writes XML.
+No other module builds XML as text.
 
 ### `award`, `invoice`, `order`, `measurement`, `cost`, `bill`
 
@@ -228,7 +237,7 @@ and one module corrects each of them:
 - `absent`: removes particles with `maxOccurs="0"`, which libxml2 treats as
   optional.
 - `redefine`: resolves type redefinitions that span three schema files. The
-  generator uses the same code to read the XSDs.
+  generator reads the XSDs with xmlschema, which resolves them itself.
 - `references`: checks that every `xs:IDREF` names an existing `xs:ID`.
 - `identity`: detects duplicate `xs:ID` values when libxml2 validates as a
   stream, without a libxml2 tree.
@@ -246,10 +255,11 @@ checkers.
 no business logic. They release the GIL, Python's global interpreter lock,
 during document operations, so other Python threads keep running.
 
-### `xtask`
+### `codegen`
 
-Development only, not shipped. `cargo xtask codegen` downloads the official
-XSDs listed with their checksums, generates `crates/bimrails-gaeb/src/generated`
+Development only, not shipped. `fetch.py` downloads the official XSDs listed
+with their checksums in `schemas.tsv`, `profiles.py`
+assigns each XSD its version and phase, and `rust.py` generates `crates/bimrails-gaeb/src/generated`
 and, with `--check`, fails when the committed code differs from what it would
 generate.
 
@@ -260,7 +270,7 @@ through Python. Hypothesis, a property-based testing library, generates input
 documents from the XSDs. Expected results come only from third parties: the
 validator in `Oracle.cs`, which runs on Microsoft's .NET XML implementation,
 the requirements of the Fachdokumentation in `requirements.tsv`, and the
-official sample files listed in `sources.tsv`.
+official sample files listed in `samples.tsv`.
 
 **Architecture Invariant:** no expected value comes from the code under test.
 A test that only repeats what the code does cannot find a defect.
@@ -284,6 +294,6 @@ These topics affect every component:
   as `open`.
 - **Threads:** the default Cargo feature `parallel` reads large documents on a
   second thread.
-- **Schemas:** the official XSDs are not in the repository. `xtask` downloads
-  them for code generation and `verification/fetch.py` for the tests; both
-  check their checksums.
+- **Schemas:** the official XSDs are not in the repository. `codegen/fetch.py`
+  downloads them and checks their checksums, for code generation and for the
+  tests.

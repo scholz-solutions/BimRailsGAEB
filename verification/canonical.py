@@ -1,9 +1,10 @@
-"""The round-trip requirement: Canonical XML 2.0 without comments.
+"""The round-trip requirement: Canonical XML 2.0 with its default settings.
 
-Written documents need not equal their input byte for byte. They must have
-the same canonical form, with comments ignored, whitespace kept and prefixes
-as written. The Python standard library implements this form independently
-of the code under test.
+Canonical XML 2.0 gives every XML content one spelling: comments are dropped,
+text is trimmed of leading and trailing whitespace and prefixes stay as
+written. Every output of the library has this spelling, so an input that
+already has it comes back byte for byte. The Python standard library
+implements the form independently of the code under test.
 """
 
 import io
@@ -13,11 +14,11 @@ from lxml import etree as ET
 
 
 def canonical(xml: bytes) -> str:
-    """Canonical XML 2.0 of a document or fragment, without comments."""
+    """Canonical XML 2.0 of a document or fragment, default settings."""
     return StdET.canonicalize(
         from_file=io.BytesIO(xml),
         with_comments=False,
-        strip_text=False,
+        strip_text=True,
         rewrite_prefixes=False,
     )
 

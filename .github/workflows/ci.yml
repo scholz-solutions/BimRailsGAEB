@@ -73,6 +73,7 @@ jobs:
               - .github/workflows/ci.yml
               - bindings/python/**
               - verification/**
+              - codegen/**
               - crates/**
               - Cargo.toml
               - Cargo.lock
@@ -124,7 +125,7 @@ jobs:
 
       - name: Run hooks
         env:
-          SKIP: cargo-fmt,cargo-clippy,ty,ty-verification,lint-imports
+          SKIP: cargo-fmt,cargo-clippy,ty,ty-tools,lint-imports
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LINT_CONFIG: ${{ needs.changes.outputs.lint-config }}
@@ -205,7 +206,7 @@ jobs:
       - name: Build stable ABI wheel
         run: uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
       - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+        run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -256,7 +257,7 @@ jobs:
         run: |
           uv sync --locked --no-install-workspace
           uv pip install --no-deps dist/*.whl
-      - run: prek run --color=always --all-files ty ty-verification lint-imports
+      - run: prek run --color=always --all-files ty ty-tools lint-imports
       # The stubs must match the compiled module on every CPython release.
       - run: uv run --no-sync python -m mypy.stubtest bimrails_gaeb
       - run: uv run --no-sync pytest verification/test_api.py
@@ -289,6 +290,34 @@ jobs:
       - run: just deny
       - run: just shear
 
+  # The committed models must be what the generator writes from the pinned
+  # XSDs. Downloading the XSDs is slow, so this runs in the merge queue.
+  codegen:
+    name: Generated code
+    needs: changes
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ needs.changes.outputs.uv }}
+          python-version: '3.14'
+          prune-cache: true
+
+      - run: uv sync --locked --no-install-workspace
+      - run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv
+      - run: uv run --no-sync python codegen/rust.py target/gaeb-data --check
+
   # The merge queue builds the wheel on every platform and tests it on every
   # supported CPython release. actionlint does not accept the `$/` form
   # zizmor suggests.
@@ -304,7 +333,7 @@ jobs:
   # merge queue.
   ci-ok:
     name: CI OK
-    needs: [changes, prek, rust, wheel, python, deps, final]
+    needs: [changes, prek, rust, wheel, python, deps, codegen, final]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5

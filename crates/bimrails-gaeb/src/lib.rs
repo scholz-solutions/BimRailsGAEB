@@ -30,8 +30,30 @@ pub fn version() -> &'static str {
 }
 
 mod award;
+// Generated code follows the XSD names and shapes, not the crate's style.
 mod bill;
 mod cost;
+#[allow(
+    dead_code,
+    missing_docs,
+    unreachable_pub,
+    clippy::all,
+    clippy::pedantic,
+    clippy::restriction
+)]
+mod generated;
+#[allow(
+    dead_code,
+    unreachable_pub,
+    reason = "the document reads and writes through it from the next step on"
+)]
+mod model;
+#[allow(
+    dead_code,
+    unreachable_pub,
+    reason = "the document reads and writes through it from the next step on"
+)]
+mod xml;
 pub use cost::{CostApproach, ElementalCosting};
 mod decimal;
 mod difference;

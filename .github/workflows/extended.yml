@@ -47,7 +47,7 @@ jobs:
           uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
           uv pip install --no-deps dist/*.whl
       - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+        run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
       - name: Run all properties with random examples
         run: uv run --no-sync pytest verification --randomize --examples 50
 
@@ -87,7 +87,7 @@ jobs:
           uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
           uv pip install --no-deps dist/*.whl
       - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+        run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
       - name: Time 1x and 100x bills in Rust and Python
         run: uv run --no-sync pytest verification/test_scaling.py --scaling
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

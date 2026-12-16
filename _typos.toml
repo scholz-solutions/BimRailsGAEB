@@ -1,10 +1,11 @@
 [files]
-# The generated table contains literal GAEB field names and enumeration values;
-# passages.tsv holds hexadecimal digests.
+# Generated code and the generated table contain the GAEB names as the XSDs
+# spell them; passages.tsv holds hexadecimal digests.
 extend-exclude = [
   "*.lock",
   "target/",
   ".venv/",
+  "crates/bimrails-gaeb/src/generated/",
   "crates/bimrails-gaeb/src/translator/shapes.tsv",
   "verification/passages.tsv",
 ]

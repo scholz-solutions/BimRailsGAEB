@@ -37,7 +37,8 @@ def select(
 
 
 def foreign(files: Path) -> Iterator[Original]:
-    for doc in sorted(published(files, "*.[Xx][0-9][0-9]*")):
+    samples = Path(__file__).with_name("samples.tsv")
+    for doc in sorted(published(files, "*.[Xx][0-9][0-9]*", samples)):
         if doc.name.startswith("._"):
             continue
         tree = ET.parse(doc, ET.XMLParser(no_network=True, resolve_entities=False))

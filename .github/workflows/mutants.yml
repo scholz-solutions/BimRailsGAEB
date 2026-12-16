@@ -47,7 +47,7 @@ jobs:
           enable-cache: false
       - run: uv sync --locked --no-install-workspace
       - name: Fetch pinned inputs once for all shards
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+        run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
       - id: shards
         run: echo "list=$(python3 -c "import json; print(json.dumps(list(range($SHARDS))))")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
