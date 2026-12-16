@@ -6,9 +6,14 @@ use super::{
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
     rules::invoice::{BILL, Observation},
-    translator::{award::unselected, error, fields::required},
+    translator::{
+        award::{totals::adjustment, unselected},
+        error,
+        fields::{required, token},
+    },
 };
-use std::collections::BTreeMap;
+use bigdecimal::BigDecimal;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone, Copy, Default)]
 enum Scope<'a> {
@@ -204,16 +209,55 @@ impl<'a> Writer<'a> {
             self.amount(n, n, "IT", amount.total.as_ref());
         }
         let ns = profile.namespace;
+        let mut nets = HashMap::new();
         for group in root
             .descendants()
             .rev()
             .filter(|n| n.has_tag_name((ns, "BoQCtgy")) || n.has_tag_name((ns, "BoQInfo")))
         {
+            let id = group.attribute("ID").map(token);
             if unselected(group) {
                 self.skipped.insert(group);
+                nets.extend(id.map(|id| (id, Some(BigDecimal::from(0)))));
                 continue;
             }
-            self.totals_for_contract(group, group, true, &mut valuation.prices)?;
+            let net = self.totals_for_contract(group, group, true, &mut valuation.prices)?;
+            nets.extend(id.map(|id| (id, net)));
+        }
+        self.lot_groups(root, &nets)
+    }
+
+    // GAEB 3.2–3.4 §2.1.2: sums add the amounts below them, so a lot group
+    // bills the net totals of the lots it refers to.
+    fn lot_groups(
+        &mut self,
+        root: Node<'a, 'a>,
+        nets: &HashMap<&str, Option<BigDecimal>>,
+    ) -> Result<(), Diagnostic> {
+        let ns = root.tag_name().namespace().unwrap_or_default();
+        for group in root
+            .descendants()
+            .filter(|n| n.has_tag_name((ns, "LotGrp")))
+        {
+            let total: Option<BigDecimal> = group
+                .children()
+                .filter(|n| n.has_tag_name((ns, "RefLotNo")))
+                .map(|lot| {
+                    lot.attribute("IDRef")
+                        .and_then(|id| nets.get(token(id)).cloned().flatten())
+                })
+                .sum();
+            let change = member(group, "Totals")
+                .map(adjustment)
+                .transpose()?
+                .flatten();
+            let sums = total.map(|total| {
+                let net = change
+                    .as_ref()
+                    .map_or_else(|| total.clone(), |change| change.apply(&total));
+                (total, net)
+            });
+            self.write_totals(group, group, sums.as_ref())?;
         }
         Ok(())
     }

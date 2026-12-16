@@ -450,21 +450,39 @@ impl<'a> Writer<'a> {
         }
     }
 
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "The two currency amounts have arbitrary precision and the same scale"
-    )]
+    /// Write the totals of a category or bill from its priced lines and
+    /// return the net that carries upwards, if the lines determine it.
     pub(super) fn totals_for_contract(
         &mut self,
         node: Element<'a>,
         reply: Element<'a>,
         include: bool,
         prices: &mut Prices,
-    ) -> Result<(), Diagnostic> {
+    ) -> Result<Option<BigDecimal>, Diagnostic> {
         let path = categories(node, self.source.identified()?.namespace)?;
+        let change = member(reply, "Totals")
+            .map(adjustment)
+            .transpose()?
+            .flatten();
+        let sums = prices.close(path, include, change.as_ref());
+        self.write_totals(node, reply, sums.as_ref())?;
+        Ok(sums.map(|(_, net)| net))
+    }
+
+    /// Write `Total` and the amounts derived from it into the `Totals` of
+    /// `node`, or clear them when the amounts are unknown.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "The two currency amounts have arbitrary precision and the same scale"
+    )]
+    pub(super) fn write_totals(
+        &mut self,
+        node: Element<'a>,
+        reply: Element<'a>,
+        sums: Option<&(BigDecimal, BigDecimal)>,
+    ) -> Result<(), Diagnostic> {
         let totals = member(reply, "Totals");
-        let change = totals.map(adjustment).transpose()?.flatten();
-        let Some((total, net)) = prices.close(path, include, change.as_ref()) else {
+        let Some((total, net)) = sums else {
             if let Some(group) = member(node, "Totals") {
                 for tag in [
                     "Total",
@@ -492,7 +510,7 @@ impl<'a> Writer<'a> {
         self.copy(node, reply, "Totals");
         if number(group, "Total")?
             .as_ref()
-            .is_some_and(|v| v.value() == &total)
+            .is_some_and(|v| v.value() == total)
         {
             return Ok(());
         }
@@ -503,7 +521,7 @@ impl<'a> Writer<'a> {
             }
         }
         if let Some(rate) = number(group, "VAT")? {
-            let vat = crate::pricing::surcharge(&net, &rate, None);
+            let vat = crate::pricing::surcharge(net, &rate, None);
             if member(group, "VATAmount").is_some() {
                 self.replace(group, "VATAmount", Some(&vat.to_plain_string()));
             }

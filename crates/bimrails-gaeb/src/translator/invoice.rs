@@ -49,13 +49,40 @@ fn subtotal(
     let container = child(body, "Itemlist").unwrap_or(body);
     let amounts = container.children().filter_map(|row| {
         if row.has_tag_name((ns, "BoQCtgy")) {
-            Some(computed.remove(&row.range().start))
+            Some(computed.get(&row.range().start).cloned())
         } else if row.has_tag_name((ns, "Item")) || row.has_tag_name((ns, "MarkupItem")) {
             Some(number(row, "IT").ok().flatten().map(|v| v.value().clone()))
         } else {
             None
         }
     });
+    reconciled(totals, amounts, findings)
+}
+
+// GAEB 3.2–3.4 §2.1.2: a lot group sums the net totals of its lots.
+fn lot_group(
+    group: Node<'_, '_>,
+    ns: &str,
+    lots: &HashMap<&str, usize>,
+    computed: &HashMap<usize, BigDecimal>,
+    findings: &mut Vec<(usize, Observation)>,
+) -> Option<BigDecimal> {
+    let totals = child(group, "Totals")?;
+    let amounts = group
+        .children()
+        .filter(|n| n.has_tag_name((ns, "RefLotNo")))
+        .map(|lot| {
+            let id = super::fields::token(lot.attribute("IDRef")?);
+            computed.get(lots.get(id)?).cloned()
+        });
+    reconciled(totals, amounts, findings)
+}
+
+fn reconciled(
+    totals: Node<'_, '_>,
+    amounts: impl Iterator<Item = Option<BigDecimal>>,
+    findings: &mut Vec<(usize, Observation)>,
+) -> Option<BigDecimal> {
     let outcome = Subtotal::reconcile(
         amounts,
         number(totals, "Total").ok()?.as_ref(),
@@ -90,14 +117,21 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
     if let Some(bill) = child(root, "Invoice").and_then(|invoice| child(invoice, "BoQ")) {
         let mut computed = HashMap::new();
         let mut sums = vec![];
+        let mut lots = HashMap::new();
         for section in bill
             .descendants()
             .rev()
             .filter(|n| n.has_tag_name((ns, "BoQCtgy")) || *n == bill)
         {
+            if let Some(id) = section.attribute("ID") {
+                lots.insert(super::fields::token(id), section.range().start);
+            }
             if let Some(net) = subtotal(section, ns, &mut computed, &mut sums) {
                 computed.insert(section.range().start, net);
             }
+        }
+        for group in bill.children().filter(|n| n.has_tag_name((ns, "LotGrp"))) {
+            lot_group(group, ns, &lots, &computed, &mut sums);
         }
         sums.sort_by_key(|(at, _)| *at);
         findings.extend(sums);
