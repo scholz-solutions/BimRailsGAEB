@@ -60,13 +60,13 @@ OZ_CATEGORY_WIDTH	oz.category-width	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.
 OZ_CATEGORY_DIGITS	oz.category-digits	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	numeric categories require decimal digits
 OZ_CATEGORY_CHARACTERS	oz.category-characters	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1	invalid characters in the category number
 OZ_CATEGORY_ZERO	oz.category-zero	3.2 3.3 3.4	@NUMBERING_PHASES	GAEB 3.2–3.4 §4.2.1, BVBS 3.3 Bauausführung 002.000.0000	an alphanumeric hierarchy level requires a character besides zero, space and underscore
-OZ_CATEGORY_DUPLICATE	oz.category-duplicate	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.3, 3.2–3.4 §4.2.3 and tgBoQBkdn/Num	a sibling category already uses this number
+OZ_CATEGORY_DUPLICATE	oz.category-duplicate	ALL	@NUMBERED_BILLS	GAEB 3.1 §2.7.2.3, 3.2–3.4 §4.2.3 and tgBoQBkdn/Num, 3.2–3.4 glossary Ordnungszahl	a sibling category already uses this number
 OZ_LEADING_ZERO	oz.leading-zero	3.2	@NUMBERING_PHASES	GAEB 3.2 §4.2.1	numeric hierarchy levels must not have leading zeros
 OZ_POSITION_WIDTH	oz.position-width	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length	position number exceeds its declared width
 OZ_POSITION_CHARACTERS	oz.position-characters	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	position number contains characters outside its declared alphabet
 OZ_POSITION_INDEX	oz.position-index	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	a position index requires a declared index and one permitted character
-OZ_DUPLICATE	oz.duplicate	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1	position number including hierarchy and index is not unique
-OZ_ORDER	oz.order	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1	position number precedes the previous position in OZ order
+OZ_DUPLICATE	oz.duplicate	ALL	@NUMBERED_BILLS	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.2–3.4 glossary Ordnungszahl	position number including hierarchy and index is not unique
+OZ_ORDER	oz.order	ALL	@NUMBERED_BILLS	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.2–3.4 glossary Ordnungszahl	position number precedes the previous position in OZ order
 ORDER_CALL	order.call	ALL	94 96	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder	CallOrder V is allowed only in X93 and X97
 ORDER_DELIVERY	order.delivery	ALL	93	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem 2	an inquiry must not contain a delivery indicator
 ITEM_COMPONENT_LABEL	item.component-label	3.1 3.2	@STRUCTURE_PHASES	GAEB 3.1 §§2.8.2.1, 5.4, 3.2 §§4.6.4, 11.2.4 BoQInfo 9–10	each price component must have a matching LblUPComp field

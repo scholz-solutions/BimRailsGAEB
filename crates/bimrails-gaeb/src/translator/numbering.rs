@@ -118,6 +118,13 @@ fn numbers(bill: Node<'_, '_>, ns: &str, mask: &mut Mask) {
                 },
             ));
             if depth > limit {
+                if let Some(number) = parent.attribute("RNoPart") {
+                    mask.categories.push(groups.observe_undeclared(
+                        scope,
+                        parent.range().start,
+                        number,
+                    ));
+                }
                 continue;
             }
             let index = depth.saturating_sub(1);

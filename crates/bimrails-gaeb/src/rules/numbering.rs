@@ -79,13 +79,18 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
 pub(crate) struct Category {
     pub offset: usize,
     number: String,
+    // The breakdown declares no level this deep; only uniqueness applies.
+    undeclared: bool,
     width: u8,
     numeric: bool,
     duplicate: bool,
 }
 
 #[derive(Default)]
-pub(crate) struct CategoryNumbers(HashSet<(usize, Key)>);
+pub(crate) struct CategoryNumbers {
+    declared: HashSet<(usize, Key)>,
+    undeclared: HashSet<(usize, String)>,
+}
 
 impl CategoryNumbers {
     pub(crate) fn observe(
@@ -97,12 +102,32 @@ impl CategoryNumbers {
     ) -> Category {
         let mut key = [b' '; 14];
         let duplicate =
-            level.encode(&mut key, Some(number)).is_some() && !self.0.insert((parent, key));
+            level.encode(&mut key, Some(number)).is_some() && !self.declared.insert((parent, key));
         Category {
             offset,
             number: number.to_owned(),
+            undeclared: false,
             width: level.width,
             numeric: level.numeric,
+            duplicate,
+        }
+    }
+
+    /// A category below the declared levels. The OZ is unique in every bill
+    /// (glossary of 3.2–3.4), so its number is compared as written.
+    pub(crate) fn observe_undeclared(
+        &mut self,
+        parent: usize,
+        offset: usize,
+        number: &str,
+    ) -> Category {
+        let duplicate = !self.undeclared.insert((parent, number.trim().to_owned()));
+        Category {
+            offset,
+            number: number.to_owned(),
+            undeclared: true,
+            width: 0,
+            numeric: false,
             duplicate,
         }
     }
@@ -111,20 +136,24 @@ impl CategoryNumbers {
 pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
     Rule {
         meta: &generated::OZ_CATEGORY_WIDTH,
-        violated: |c| c.number.chars().count() > usize::from(c.width),
+        violated: |c| !c.undeclared && c.number.chars().count() > usize::from(c.width),
     },
     Rule {
         meta: &generated::OZ_CATEGORY_DIGITS,
-        violated: |c| c.numeric && !c.number.bytes().all(|b| b.is_ascii_digit()),
+        violated: |c| !c.undeclared && c.numeric && !c.number.bytes().all(|b| b.is_ascii_digit()),
     },
     Rule {
         meta: &generated::OZ_CATEGORY_CHARACTERS,
-        violated: |c| !allowed(&c.number) || c.number.bytes().all(|b| matches!(b, b' ' | b'_')),
+        violated: |c| {
+            !c.undeclared
+                && (!allowed(&c.number) || c.number.bytes().all(|b| matches!(b, b' ' | b'_')))
+        },
     },
     Rule {
         meta: &generated::OZ_CATEGORY_ZERO,
         violated: |c| {
-            !c.numeric
+            !c.undeclared
+                && !c.numeric
                 && c.number.contains('0')
                 && c.number.bytes().all(|b| matches!(b, b' ' | b'_' | b'0'))
         },

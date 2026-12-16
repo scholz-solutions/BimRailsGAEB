@@ -9,6 +9,10 @@ INVOICE_PHASES	89 89B
 # The 3.2–3.4 X84 schemas have no ComplTSA, ComplTSB or OutlTSA; 3.1 has one
 # schema for all phases, so its rules use ORDINARY_BILLS.
 MARKED_TEXT_PHASES	80 81 82 83 85 86
+# Every bill with OZ. The glossary of 3.2–3.4 defines the OZ as the ascending,
+# unique label of the positions of a bill; the Z phases build it as
+# LB.T1.T2+T3 (3.2–3.4 §5.2).
+NUMBERED_BILLS	52 80 81 82 83 84 85 86 87 88 89 89B 83Z 84Z 86ZR 86ZE
 # The OZ rules of chapter 4 (§4.2) cover X80–X89 (§1); X52 carries the bill
 # (3.2 §10.2, 3.3/3.4 §10.3.2). Chapter 5 sets its own OZ for the Z phases.
 NUMBERING_PHASES	52 80 81 82 83 84 85 86 87 88 89 89B
