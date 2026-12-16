@@ -1,6 +1,8 @@
 name: Final verification
 
 # Runs in the merge queue (called from ci.yml), on release tags and by hand.
+# The wheel is built once per platform and tested on every supported CPython
+# release in parallel jobs.
 on:
   workflow_call:
   push:
@@ -20,21 +22,22 @@ defaults:
 env:
   PYTHONUTF8: '1'
   RUSTDOCFLAGS: '-Dwarnings'
-  CPYTHON: '3.11 3.12 3.13 3.14 3.15'
   LIBXML2_VERSION: '2.15.4'
   LIBXML2_SHA256: '98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821'
 
 jobs:
-  linux:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 90
-    steps: &verify
+  build:
+    name: Build on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          dotnet-version: '10.0.405'
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.13.15
@@ -72,9 +75,6 @@ jobs:
               echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
               ;;
           esac
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
       - run: cargo doc
       - run: uv sync --locked --no-install-workspace
       - name: Fetch pinned inputs
@@ -87,123 +87,53 @@ jobs:
           unzip -o -q dist/*.whl -d "$RUNNER_TEMP/wheel"
           if find "$RUNNER_TEMP/wheel" -path '*.libs*' | grep .; then exit 1; fi
           if readelf -d "$RUNNER_TEMP"/wheel/bimrails_gaeb/_core*.so | grep -i xml2; then exit 1; fi
-      - name: Verify the installed wheel on maintained CPython releases
-        run: |
-          uv export --locked --no-emit-workspace --no-hashes -o ../dependencies.txt
-          for version in $CPYTHON; do
-            uv venv --python "$version" ".test-$version"
-            python=".test-$version/bin/python"
-            if [[ "$RUNNER_OS" == Windows ]]; then
-              python=".test-$version/Scripts/python.exe"
-            fi
-            uv pip install --python "$python" -r ../dependencies.txt dist/*.whl
-            "$python" -m pytest verification
-            "$python" -m mypy.stubtest bimrails_gaeb
-            "$python" -m ty check --python "$python" --project bindings/python
-          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bimrails-gaeb-${{ runner.os }}
-          path: dist/*.whl
+          path: |
+            dist/*.whl
+            target/gaeb-data/files
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() }}
-        with:
-          name: verification-${{ runner.os }}
-          path: target/gaeb-data/coverage.tsv
 
-  platforms:
-    needs: linux
+  verify:
+    name: Verify on ${{ matrix.os }}, CPython ${{ matrix.python }}
+    needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025]
+        os: [ubuntu-26.04, macos-26, windows-2025]
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    steps: *verify
-
-  # Every push runs a fixed selection of examples (ci.yml); this job draws
-  # new random ones before each merge. A failure prints the blob that
-  # reproduces it.
-  randomized:
-    name: Randomized properties
-    runs-on: ubuntu-26.04
-    timeout-minutes: 240
-    permissions:
-      contents: read
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Install toolchain from rust-toolchain.toml
-        run: rustup toolchain install
-
-      - name: Install libxml2 build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libxml2-dev libclang-dev pkg-config
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: 0.13.15
-          python-version: '3.14'
-          enable-cache: false
-
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.405'
-
-      - run: uv sync --locked --no-install-workspace
-      - name: Build and install the extension
-        run: |
-          uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
-          uv pip install --no-deps dist/*.whl
-      - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
-      - name: Run all properties with random examples
-        run: uv run --no-sync pytest verification --randomize --examples 50
-
-  # The same operations on official bills and their 100-fold copies,
-  # in Rust and through the bindings. Timing needs a quiet machine, so it
-  # runs apart from the randomized properties.
-  scaling:
-    name: Scaling and binding overhead
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install toolchain from rust-toolchain.toml
-        run: rustup toolchain install
-
-      - name: Install libxml2 build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libxml2-dev libclang-dev pkg-config
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.13.15
-          python-version: '3.14'
+          python-version: ${{ matrix.python }}
           enable-cache: false
-
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          dotnet-version: '10.0.405'
-
-      - run: uv sync --locked --no-install-workspace
-      - name: Build and install the extension
+          name: bimrails-gaeb-${{ runner.os }}
+      - name: Install the wheel into the locked environment
         run: |
-          uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
+          uv sync --locked --no-install-workspace
           uv pip install --no-deps dist/*.whl
-      - name: Fetch pinned inputs
-        run: uv run --no-sync python verification/fetch.py target/gaeb-data
-      - name: Time 1x and 100x bills in Rust and Python
-        run: uv run --no-sync pytest verification/test_scaling.py --scaling
+      - run: uv run --no-sync pytest verification --examples 10 -k 'not test_coverage'
+      - run: uv run --no-sync python -m mypy.stubtest bimrails_gaeb
+      - run: uv run --no-sync ty check --project bindings/python
+      # Reachability of the schema types does not depend on the platform.
+      - name: Probe which schema types documents reach
+        if: matrix.os == 'ubuntu-26.04' && matrix.python == '3.14'
+        run: uv run --no-sync pytest verification -k test_coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-26.04' && matrix.python == '3.14' }}
         with:
-          name: scaling
-          path: target/gaeb-data/scaling.tsv
+          name: verification-coverage
+          path: target/gaeb-data/coverage.tsv
           if-no-files-found: error

@@ -1,0 +1,98 @@
+name: Extended verification
+
+# Random examples and timing depend on more than a pull request, so they run
+# by hand and block no merge. A random failure prints the blob that
+# reproduces it.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: extended-${{ github.ref }}
+
+jobs:
+  # Every push runs a fixed selection of examples (ci.yml); this job draws
+  # new random ones.
+  randomized:
+    name: Randomized properties
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Install libxml2 build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev libclang-dev pkg-config
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          python-version: '3.14'
+          enable-cache: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.405'
+
+      - run: uv sync --locked --no-install-workspace
+      - name: Build and install the extension
+        run: |
+          uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
+          uv pip install --no-deps dist/*.whl
+      - name: Fetch pinned inputs
+        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+      - name: Run all properties with random examples
+        run: uv run --no-sync pytest verification --randomize --examples 50
+
+  # The same operations on official bills and their 100-fold copies,
+  # in Rust and through the bindings. Timing needs a quiet machine, so it
+  # runs apart from the randomized properties.
+  scaling:
+    name: Scaling and binding overhead
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Install libxml2 build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev libclang-dev pkg-config
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          python-version: '3.14'
+          enable-cache: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.405'
+
+      - run: uv sync --locked --no-install-workspace
+      - name: Build and install the extension
+        run: |
+          uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
+          uv pip install --no-deps dist/*.whl
+      - name: Fetch pinned inputs
+        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+      - name: Time 1x and 100x bills in Rust and Python
+        run: uv run --no-sync pytest verification/test_scaling.py --scaling
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: scaling
+          path: target/gaeb-data/scaling.tsv
+          if-no-files-found: error

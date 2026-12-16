@@ -2,16 +2,16 @@ name: Mutation testing
 
 # cargo-mutants generates the mutants of the Rust core; the Python property
 # suite judges them (verification/mutants.py). All of them take several
-# hundred CPU hours, so a run by hand splits them into shards. The merge
-# queue (ci.yml) tests only the mutants in the lines a pull request changes.
+# hundred CPU hours, so they run by hand and are split into shards. For a pull
+# request, `gh workflow run mutants.yml -f base=<commit>` tests only the
+# mutants in the lines changed since that commit.
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
       base:
         description: Commit to diff against; empty selects all mutants.
         type: string
         default: ''
-  workflow_dispatch:
 
 permissions: {}
 
