@@ -1,3 +1,4 @@
+mod absent;
 mod identity;
 mod redefine;
 mod references;
@@ -182,15 +183,23 @@ fn compile(path: &Path) -> Result<Compiled, String> {
 
 fn context(path: &Path) -> Result<SchemaValidationContext, String> {
     let name = path.to_str().ok_or("schema path is not UTF-8")?;
-    let mut parser = SchemaParserContext::try_from_file(name).map_err(messages)?;
+    let mut parser = match absent::file(path)? {
+        Some(schema) => SchemaParserContext::try_from_document(&schema),
+        None => SchemaParserContext::try_from_file(name),
+    }
+    .map_err(messages)?;
     let context = match SchemaValidationContext::from_parser(&mut parser) {
         Err(errors)
             if errors
                 .iter()
                 .any(|e| i64::from(e.code) == i64::from(REDEFINE)) =>
         {
-            parser = SchemaParserContext::try_from_buffer(redefine::expand(path, 8)?)
-                .map_err(messages)?;
+            let source = redefine::expand(path, 8)?;
+            parser = match absent::text(&source, path)? {
+                Some(schema) => SchemaParserContext::try_from_document(&schema),
+                None => SchemaParserContext::try_from_buffer(source),
+            }
+            .map_err(messages)?;
             SchemaValidationContext::from_parser(&mut parser).map_err(messages)?
         }
         other => other.map_err(messages)?,
