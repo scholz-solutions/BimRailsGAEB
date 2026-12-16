@@ -676,9 +676,10 @@ def alphanumeric(ctx: Context, category: Node) -> None:
 )
 def category_characters(ctx: Context, category: Node) -> Node | None:
     # 3.4 §4.2.1: an alphanumeric part needs a character besides space and
-    # underscore; the XSD pattern already excludes umlauts.
+    # underscore. tgRNoPart also excludes characters outside the OZ alphabet,
+    # so "-" and "." yield schema-invalid documents the rule must still flag.
     alphanumeric(ctx, category)
-    category.set("RNoPart", "_")
+    category.set("RNoPart", ctx.draw(st.sampled_from(["_", "-", "."])))
     return category
 
 
@@ -782,7 +783,7 @@ def siblings(root: Node) -> list[Node]:
     ]
 
 
-@case("oz.duplicate", siblings, also=("oz.order",))
+@case("oz.duplicate", siblings)
 def oz_duplicate(ctx: Context, item: Node) -> Node | None:
     # 3.4 §4.2.1: the OZ is unique within the bill.
     before = next(
