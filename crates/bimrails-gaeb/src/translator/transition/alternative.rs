@@ -202,7 +202,7 @@ impl<'a> Writer<'a> {
         if let Some(info) = member(root, "Award")
             .and_then(|award| member(award, "BoQ"))
             .and_then(|bill| member(bill, "BoQInfo"))
-            && let Some(totals) = self.bid_totals(&plan, &[])
+            && let Some(totals) = self.bid_totals(info, &plan, &[])?
         {
             self.generated(info, "Totals", totals);
         }

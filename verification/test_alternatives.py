@@ -9,12 +9,15 @@ must accept it, then find every rule a mutation breaks at the changed position.
 from collections import Counter
 from collections.abc import Iterator
 from copy import deepcopy
+from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
 import pytest
+import transitions as T
 from alternatives import DIFFERENCE, NAME, Answer, applicable, build
 from check import Reference, Source, located, reference
+from generate import Draw
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -22,7 +25,15 @@ from pairs import by_number, positions
 from profiles import entries
 from test_pairs import steps
 from test_profiles import published, reported
-from test_transitions import draw_source
+from test_transitions import (
+    Starts,
+    bidders,
+    dates,
+    draw_source,
+    owner_id,
+    programs,
+    texts,
+)
 
 PROP = "alternative"
 POSITIONS = ("{*}Item", "{*}MarkupItem")
@@ -49,7 +60,12 @@ REQUIRED = {
         "permitted changed modified position",
         "permitted omitted position in a difference bid",
     ],
+    "alternative limit": [
+        "refused amounts beyond 11 digits",
+        "complete X85 within 11 digits",
+    ],
 }
+LIMIT = Decimal(10) ** 11
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -166,3 +182,123 @@ def test_alternative(
                 detail
             )
         oracle.record(PROP, f"detected {mutation.name}")
+
+
+def bound(
+    request: ET._Element,
+    prices: dict[str, Decimal],
+    quantities: dict[str, Decimal],
+    markups: dict[str, Decimal],
+) -> Decimal:
+    """An upper bound of every X85 amount: all items plus every markup on all of them."""
+    items = Decimal(0)
+    for node in request.iter("{*}Item"):
+        ident = node.get("ID") or ""
+        price = prices.get(ident)
+        quantity = quantities.get(ident)
+        if quantity is None and node.findtext("{*}Qty"):
+            quantity = Decimal(str(node.findtext("{*}Qty")).strip())
+        if quantity is None and node.findtext("{*}LumpSumItem") == "Yes":
+            quantity = Decimal(1)
+        if price is not None and quantity is not None:
+            items += abs(price * quantity)
+    rates = sum((abs(r) for r in markups.values()), Decimal(0))
+    return items * (1 + rates / 100)
+
+
+# Unit prices up to the tgDecimal_13_3 limit, so sums can pass 11 digits.
+large = st.sampled_from([Decimal("9.999"), Decimal("9999999999.999")]).flatmap(
+    lambda top: st.decimals(top / 10, top, places=3)
+)
+quantities = st.decimals(Decimal("0.001"), Decimal("99999999.999"), places=3)
+rates = st.decimals(Decimal(0), Decimal(50), places=2)
+
+
+class Caller:
+    """Caller content for prepare_alternative, keyed like the open entries."""
+
+    def __init__(self) -> None:
+        self.prices: dict[str, Decimal] = {}
+        self.quantities: dict[str, Decimal] = {}
+        self.markups: dict[str, Decimal] = {}
+        self.complements: dict[tuple[str, str], str] = {}
+
+    def answer(
+        self, entry: gaeb.Diagnostic, node: ET._Element | None, draw: Draw
+    ) -> bool:
+        ident = owner_id(node) or ""
+        if entry.code == "phase.price":
+            self.prices[ident] = draw(large)
+        elif entry.code == "phase.quantity":
+            self.quantities[ident] = draw(quantities)
+        elif entry.code == "phase.markup":
+            self.markups[ident] = draw(rates)
+        elif entry.code == "phase.complement" and node is not None:
+            self.complements[ident, str(node.get("MarkLbl"))] = draw(texts)
+        else:
+            return False
+        return True
+
+
+@given(st.data())
+def test_alternative_limit(
+    oracle: Reference, request_bill: Source, data: st.DataObject
+) -> None:
+    """GAEB 3.2-3.4 §2.1.2: an X85 total beyond 11 integer digits is refused, not written."""
+    prop = "alternative limit"
+    raw = draw_source(oracle, request_bill, data, prop)
+    try:
+        request = gaeb.Document(raw).model()
+    except gaeb.GaebError as exc:
+        oracle.record(prop, f"refused request {exc.code}")
+        return
+    assert isinstance(request, gaeb.Award)
+    starts = Starts(raw)
+    day, program = data.draw(dates), data.draw(programs)
+    caller = Caller()
+    bidder = data.draw(bidders)
+    vat = data.draw(st.none() | st.decimals(Decimal(0), Decimal("99.99"), places=2))
+
+    def derive() -> gaeb.Derivation:
+        return request.prepare_alternative(
+            day,
+            program,
+            permitted=True,
+            bidder=bidder,
+            vat=vat,
+            prices=caller.prices,
+            quantities=caller.quantities,
+            markups=caller.markups,
+            complements=caller.complements,
+        )
+
+    try:
+        result = derive()
+        for _ in range(3):
+            answered = [
+                caller.answer(o, starts.element(o.line, o.column), data.draw)
+                for o in result.open
+            ]
+            if not any(answered):
+                break
+            result = derive()
+    except gaeb.GaebError as exc:
+        located([exc])
+        if exc.code != "phase.input" or "11 integer digits" not in exc.message:
+            oracle.record(prop, f"refused {exc.code}")
+            return
+        tree = ET.fromstring(raw)
+        limit = bound(tree, caller.prices, caller.quantities, caller.markups)
+        assert limit * (1 + (vat or Decimal(0)) / 100) >= LIMIT, (exc.message, limit)
+        oracle.record(prop, "refused amounts beyond 11 digits")
+        return
+    if result.open:
+        codes = ",".join(sorted({o.code for o in result.open}))
+        oracle.record(prop, f"left open: {codes}")
+        return
+    out = result.document.to_bytes()
+    row = T.schema_of(request_bill.xsd.parent.parent, out, request_bill.version, "85")
+    assert oracle.validate(row.xsd, out) is not None, row.xsd
+    findings = request.check_alternative(result.document)
+    assert not findings, [(f.code, f.message) for f in findings[:3]]
+    oracle.record(prop, "complete X85 within 11 digits")

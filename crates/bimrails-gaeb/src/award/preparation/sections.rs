@@ -62,11 +62,13 @@ pub(super) fn totals(
             .into_iter()
             .any(|v| !Decimal::parse(&v.to_plain_string()).is_some_and(|d| d.fits(13, 2)))
         {
+            // GAEB 3.2–3.4 §2.1.2 and tgDecimal_13_2: a section total that no
+            // valid bid can state is refused like an item amount.
             return Err(Issue::new(
                 section.offset,
-                "phase.discount",
-                "total outside tgDecimal_13_2",
-                SOURCE,
+                "phase.input",
+                "section total exceeds the 11 integer digits of an amount",
+                "GAEB 3.2–3.4 §2.1.2, tgDecimal_13_2",
             ));
         }
         rows.insert(

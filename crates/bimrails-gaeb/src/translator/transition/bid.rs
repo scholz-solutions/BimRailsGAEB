@@ -173,24 +173,26 @@ impl<'a> Writer<'a> {
     pub(super) fn totals(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
         let path = categories(node, self.source.identified()?.namespace)?;
         if let Some(bid) = &self.bid
-            && let Some(totals) = self.bid_totals(&bid.plan, &path)
+            && let Some(totals) = self.bid_totals(node, &bid.plan, &path)?
         {
-            if let Some(row) = bid.plan.totals.get(&path) {
-                super::contract::representable(node, "Total", &row.total)?;
-                super::contract::representable(node, "TotAfterDisc", &row.net)?;
-            }
-            if path.is_empty()
-                && let Some(vat) = &bid.plan.vat
-            {
-                super::contract::representable(node, "TotalGross", vat.gross.value())?;
-            }
             self.xml.push_str(&totals);
         }
         Ok(())
     }
 
-    pub(super) fn bid_totals(&self, plan: &Plan, path: &[String]) -> Option<String> {
-        let row = plan.totals.get(path)?;
+    /// The `Totals` of a bid section. GAEB 3.2–3.4 §2.1.2: amounts beyond
+    /// eleven integer digits are refused, since no valid bid can state them.
+    pub(super) fn bid_totals(
+        &self,
+        node: Node<'_, '_>,
+        plan: &Plan,
+        path: &[String],
+    ) -> Result<Option<String>, Diagnostic> {
+        let Some(row) = plan.totals.get(path) else {
+            return Ok(None);
+        };
+        super::contract::representable(node, "Total", &row.total)?;
+        super::contract::representable(node, "TotAfterDisc", &row.net)?;
         let mut xml = format!("<Totals><Total>{}</Total>", row.total.to_plain_string());
         let discount = match &row.adjustment {
             Some(Adjustment::Percent(p)) => Some(("DiscountPcnt", p)),
@@ -204,6 +206,7 @@ impl<'a> Writer<'a> {
         if path.is_empty()
             && let Some(vat) = &plan.vat
         {
+            super::contract::representable(node, "TotalGross", vat.gross.value())?;
             super::field(&mut xml, "VAT", vat.rate.lexical());
             // GAEB 3.1 tgTotals has no separate VATAmount.
             if self
@@ -217,7 +220,7 @@ impl<'a> Writer<'a> {
             super::field(&mut xml, "TotalGross", vat.gross.lexical());
         }
         xml.push_str("</Totals>");
-        Some(xml)
+        Ok(Some(xml))
     }
 }
 
