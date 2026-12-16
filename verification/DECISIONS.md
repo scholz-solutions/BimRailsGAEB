@@ -201,3 +201,71 @@ Where the official documents leave a choice open, the choice and its reason.
   contract sum, widest quantity and named positions from the criteria texts.
   The Texterstellung criteria misprint three OZ (`01.04.010`, `001.003.0020`,
   `02.01.040`); they are excluded by name (`MISPRINTS`).
+
+## K7: phase transitions
+
+`verification/transitions.py` holds a route table written from the
+Fachdokumentationen. The properties compare the library table in
+`crates/bimrails-gaeb/src/transition.rs` against it; both list the same
+routes.
+
+- **Candidates not provided.** No route is added for these:
+  - X89 → X89. A follow-up invoice is a new derivation from the X86
+    (GAEB 3.3/3.4 §8.1.1). Earlier invoices come in through the caller's
+    `details`, not as the source document.
+  - X83/X84 → X52. §10.3.2 names no source phase for X52. It describes only
+    importing an X52 into an existing bill (`import_calculation`).
+  - X96 without X94. §9.1 "Lieferauftrag" starts the trade flow with no
+    preceding document, so it is authoring, not a transition.
+  - X50 → X51. Neither document names a predecessor for X51.
+- **Routes with a condition on the source.** X96 → X96 is provided only from
+  an X96 that places or creates a call order (`CallOrder` `CO` or
+  `CreateCOfromOffer`; §9.1 "Abruf zu Lieferung aus Abrufauftrag"). X86 →
+  X86ZE is provided only from a framework contract (SpecialType `MastAgree`
+  or `MastMaintAgree`, or MastAgrInfo; §§5.1, 12.2.3). Other sources are
+  rejected with `phase.transition` and a reason. For GAEB 3.1, X87 depends on
+  the edition: 2007-06 has D88 and 2009-12 has X87. The 3.1 Order phases
+  exist only in the 2007-06 edition, so a 2009-12 X83 derives its X93 there.
+- **Supplement invitation (X86 → X83).** ContrNo and ContrDate are not taken
+  over, because the invitation comes before the award. COInfo/CONo identifies
+  the supplement (GAEB 3.3/3.4 §4.6.3).
+- **X84 and X85.** The bid does not return owner tender terms (AlterBidPerm,
+  UPFracDig). LotGrp is left out of the X84 because X84 tgLotGrp requires the
+  bidder's group total, which the caller does not supply. This is a
+  limitation. The X85 does not carry the award key: §4.6.1 asks only the X84
+  to return it, and `check_alternative` does not compare it. A PerfDescr
+  without bidder text keeps only its number under the Regeln für DA84, so the
+  bid leaves it out. The 3.4 sustainability catalogue (CtlgSustainability)
+  has no place in the X84; the bidder answers its indicators (§11.1.2).
+- **X84Z and X96.** The X84Z returns only the bidder's answers, as in the
+  published Beispiel_01, and is treated as a reduced document. An X96 does not
+  repeat the supplier's DeliveryChara (LiefKennZ) from the X94.
+- **X86ZE.** Items are listed flat and numbered anew, with the original OZ in
+  WICNo, as in the published Zeitvertrag X86ZE Beispiel_01. The breakdown is
+  therefore not taken over.
+- **X83 from 3.1 forecasts.** PredQty (the 3.1 forecast quantity) is not part
+  of the X83 answer content.
+- **Losses.** `Derivation.losses` names comments, processing instructions,
+  foreign elements and elements unknown to the target schema. Content that the
+  exchange rules omit is not a loss. The properties hold the library to this
+  contract:
+  - A comment, processing instruction or foreign element injected anywhere in
+    the source is either written or reported exactly once, on its own or with
+    the element around it. Such markup is not subject to the exchange rules,
+    so it is reported even inside omitted content.
+  - Losses do not overlap and are in source order.
+  - For Award and Invoice targets, every source name that the target XSD does
+    not declare is reported. X31, X84Z and X86ZE are reduced documents
+    (§§5.2, 5.3, 7.3), and Order targets build their items from the bill
+    (§9), so these are left out of the name check.
+  - Content that an open entry points the caller to may be left out of the
+    result, for example a 3.1 NamePrj that exceeds the Order limit.
+- **Published pairs.** The 3.1 Musterdatei 2008-001 X84 and the BVBS AVA 3.3
+  X84 give a total (IT) for alternative items and for items in alternative
+  groups. GAEB 3.1 §2.7.5.2 and 3.2–3.4 §4.5.2 write "Nur Einh.-Preis" there
+  instead, and BVBS AVA §5.6 checks that no total is present. The library
+  therefore writes none, and `test_published_pairs.py` compares totals only
+  for other items. The published 3.1 X86 records no choice for alternatives or
+  provisional items, so the award leaves these choices open to the caller.
+  The X84 exported from an X86 has no total for an item that the X86 cancels
+  (NotAppl), because the X86 holds 0.00 and not the bidder's amount.
