@@ -16,7 +16,13 @@ from pathlib import Path
 import bimrails_gaeb as gaeb
 import printouts
 import pytest
-from test_profiles import root  # noqa: F401
+from check import Reference
+from foreign import select
+from hypothesis import given
+from hypothesis import strategies as st
+from lxml import etree as ET
+from rule_violations import Context
+from test_profiles import oracle, root  # noqa: F401
 
 HERE = Path(__file__).parent
 NUMBER = r"[\d.]+(?:,\d+)?"
@@ -173,6 +179,104 @@ def test_takeoff_sums(root: Path) -> None:  # noqa: F811
             sums[number] += measurement.total
     assert len(printed) > 10
     assert {number: sums.get(number) for number in printed} == printed
+
+
+def summed(files: Path) -> dict[str, Decimal]:
+    """OZ -> 'Summe Position' of the printout of the unedited x31 (55.pdf)."""
+    return {
+        m.group(1): amount(m.group(2))
+        for line in pdf(files, 55)
+        if (m := re.fullmatch(rf"Summe Position (\S+) \S+ ({NUMBER})", line))
+    }
+
+
+def number_of(item: ET._Element) -> str:
+    parts = [c.get("RNoPart") for c in item.iterancestors("{*}BoQCtgy")][::-1]
+    index = [item.get("RNoIndex")] if item.get("RNoIndex") else []
+    return ".".join(map(str, [*parts, item.get("RNoPart"), *index]))
+
+
+def renamed(node: ET._Element, namespace: str) -> ET._Element:
+    """A copy of an X31 element in the namespace of the X86."""
+    copy = ET.fromstring(ET.tostring(node))
+    for element in copy.iter("*"):
+        element.tag = f"{{{namespace}}}{ET.QName(element).localname}"
+    ET.cleanup_namespaces(copy)
+    return copy
+
+
+def measured_contract(files: Path) -> tuple[ET._Element, dict[str, Decimal]]:
+    """The certified X86 (58) with the takeoff rows of its x31 (57) embedded
+    per item (GAEB 3.3 tgItem/QtyDeterm) and the printed sums as Qty."""
+    printed = summed(files)
+    (contract_path,) = (files / "58").iterdir()
+    (takeoff_path,) = (files / "57").iterdir()
+    parser = ET.XMLParser(remove_blank_text=True, resolve_entities=False)
+    contract = ET.parse(contract_path, parser).getroot()
+    takeoff = ET.parse(takeoff_path, parser).getroot()
+    row = select(files, "3.3", "86", contract.findtext("{*}GAEBInfo/{*}VersDate"))
+    assert row is not None
+    ns = ET.QName(contract).namespace or ""
+    ctx = Context(row, lambda _: None)  # type: ignore[arg-type]
+    info = contract.find("{*}Award/{*}BoQ/{*}BoQInfo")
+    method = takeoff.find("{*}QtyDeterm/{*}QtyDetermInfo")
+    assert info is not None
+    assert method is not None
+    ctx.insert(info, renamed(method, ns))
+    items = {number_of(i): i for i in contract.iter("{*}Item")}
+    embedded = {}
+    for source in takeoff.iter("{*}Item"):
+        number = number_of(source)
+        rows = source.find("{*}QtyDeterm")
+        if rows is None or number not in printed:
+            continue
+        determination = renamed(rows, ns)
+        quantity = ET.Element(f"{{{ns}}}Qty")
+        quantity.text = str(printed[number].quantize(Decimal("0.001")))
+        determination.insert(0, quantity)
+        ctx.insert(items[number], determination)
+        embedded[number] = printed[number]
+    return contract, embedded
+
+
+@given(st.data())
+def test_takeoff_total_rule(
+    oracle: Reference,  # noqa: F811
+    root: Path,  # noqa: F811
+    data: st.DataObject,
+) -> None:
+    """GAEB 3.3 §7.3 (measurement.total): with the x31 rows in the X86 and
+    the printed sums of 55.pdf as Qty, no position is reported; a stated
+    Qty changed with lxml is reported at its position and nowhere else."""
+    files = root / "files"
+    contract, embedded = measured_contract(files)
+    assert len(embedded) > 10
+    xsd = files / "12" / "GAEB_DA_XML_86_3.3_2021-05.xsd"
+    raw = ET.tostring(
+        contract, pretty_print=True, xml_declaration=True, encoding="utf-8"
+    )
+    assert oracle.validate(xsd, raw) is not None
+    before = gaeb.Document(raw).check_rules()
+    assert not [d for d in before if d.code == "measurement.total"], before[:3]
+    number = data.draw(st.sampled_from(sorted(embedded)))
+    change = data.draw(st.decimals(Decimal(-999), Decimal(999), places=3).filter(bool))
+    tree = ET.fromstring(raw)
+    (item,) = [i for i in tree.iter("{*}Item") if number_of(i) == number]
+    quantity = item.find("{*}QtyDeterm/{*}Qty")
+    assert quantity is not None
+    quantity.text = str(embedded[number] + change)
+    path = tree.getroottree().getpath(item)
+    mutated = ET.tostring(
+        tree, pretty_print=True, xml_declaration=True, encoding="utf-8"
+    )
+    assert oracle.validate(xsd, mutated) is not None
+    found = [
+        d for d in gaeb.Document(mutated).check_rules() if d.code == "measurement.total"
+    ]
+    node = ET.fromstring(mutated).getroottree().xpath(path)[0]
+    lines = [n.sourceline for n in node.iter() if n.sourceline]
+    assert [d.line in range(min(lines), max(lines) + 1) for d in found] == [True]
+    oracle.record("takeoff total", "detected changed Qty")
 
 
 def criteria(files: Path, source: int) -> str:

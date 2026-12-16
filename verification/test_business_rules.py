@@ -67,16 +67,18 @@ UNREACHABLE = {
 # Rules without a usable base: no official sample of their scope carries the
 # object, and XSD-generated documents are already inconsistent there
 # (DECISIONS.md, K4). They remain unproven.
-UNPROVEN = {
-    "measurement.total": "no official X80–X89B sample has takeoff rows; generated rows are not REB-evaluable",
+UNPROVEN: dict[str, str] = {}
+# Rules whose base another property builds, because no official sample of
+# their scope carries the object and XSD-generated documents are inconsistent
+# there: invoices billed from oracle-valid contracts, and the certified X86
+# with the takeoff rows of its x31 and the printed sums (DECISIONS.md, K4).
+ELSEWHERE = {
+    **dict.fromkeys(
+        ("invoice.amount", "invoice.approval", "invoice.discount", "invoice.total"),
+        "proven by test_invoices.py on invoices billed from oracle-valid contracts",
+    ),
+    "measurement.total": "proven by test_bvbs.py::test_takeoff_total_rule",
 }
-# Rules whose base is built by another property: no official X89/X89B sample
-# exists, and XSD-generated invoices are inconsistent. test_invoices.py bills
-# oracle-valid contracts and checks the amounts independently first.
-ELSEWHERE = dict.fromkeys(
-    ("invoice.amount", "invoice.approval", "invoice.discount", "invoice.total"),
-    "proven by test_invoices.py on invoices billed from oracle-valid contracts",
-)
 # Rules on the BVBS:Explanation extension (3.4 §7.6), which the official XSD
 # does not admit: their documents are never schema-valid.
 EXTENSION = {"measurement.explanation", "measurement.length", "measurement.comment"}
