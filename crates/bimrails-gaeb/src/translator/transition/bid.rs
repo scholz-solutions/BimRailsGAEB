@@ -139,6 +139,7 @@ impl<'a> Writer<'a> {
         }
         unit_price(&mut self.xml, offer.unit_price.as_ref(), &line.components);
         if let Some(base) = &line.base {
+            super::contract::representable(node, "ITMarkup", base)?;
             super::field(&mut self.xml, "ITMarkup", &base.to_plain_string());
         }
         if let Some(percent) = &offer.markup_percent {
@@ -150,6 +151,7 @@ impl<'a> Writer<'a> {
         if !line.unit_only
             && let Some(amount) = &offer.contribution
         {
+            super::contract::representable(node, "IT", &amount.0)?;
             super::field(&mut self.xml, "IT", &amount.to_plain_string());
         }
         let id = super::member(node, "Description").and_then(|d| d.attribute("ID"));
@@ -173,6 +175,15 @@ impl<'a> Writer<'a> {
         if let Some(bid) = &self.bid
             && let Some(totals) = self.bid_totals(&bid.plan, &path)
         {
+            if let Some(row) = bid.plan.totals.get(&path) {
+                super::contract::representable(node, "Total", &row.total)?;
+                super::contract::representable(node, "TotAfterDisc", &row.net)?;
+            }
+            if path.is_empty()
+                && let Some(vat) = &bid.plan.vat
+            {
+                super::contract::representable(node, "TotalGross", vat.gross.value())?;
+            }
             self.xml.push_str(&totals);
         }
         Ok(())

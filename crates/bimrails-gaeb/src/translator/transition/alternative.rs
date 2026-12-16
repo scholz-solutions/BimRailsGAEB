@@ -213,7 +213,7 @@ impl<'a> Writer<'a> {
             let kind = status(data, node);
             self.replace(node, "AlterBidStatus", Some(kind));
             if let Some(line) = plan.lines.get(&node.range().start) {
-                self.offer_values(node, line);
+                self.offer_values(node, line)?;
                 self.sub_offers(node, &plan);
                 if let Some(entries) = plan.comments.get(&node.range().start) {
                     self.generated(node, "BidComm", super::bid::comments(entries));
@@ -306,7 +306,7 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn offer_values(&mut self, node: Node<'a, 'a>, line: &Line) {
+    fn offer_values(&mut self, node: Node<'a, 'a>, line: &Line) -> Result<(), Diagnostic> {
         let offer = &line.offer;
         if line.free {
             self.replace(
@@ -328,15 +328,16 @@ impl<'a> Writer<'a> {
             "Markup",
             offer.markup_percent.as_ref().map(crate::Decimal::lexical),
         );
-        self.amount(node, node, "ITMarkup", line.base.as_ref());
+        self.amount(node, node, "ITMarkup", line.base.as_ref())?;
         self.replace(
             node,
             "DiscountPcnt",
             line.discount.as_ref().map(crate::Decimal::lexical),
         );
         if !line.unit_only {
-            self.amount(node, node, "IT", offer.contribution.as_ref().map(|n| &n.0));
+            self.amount(node, node, "IT", offer.contribution.as_ref().map(|n| &n.0))?;
         }
+        Ok(())
     }
 
     fn fill_labels(&mut self, node: Node<'a, 'a>, texts: &[(String, String)]) {

@@ -46,9 +46,9 @@ impl<'a> Writer<'a> {
                 }
             }
             if row.markup.is_some() {
-                self.amount(n, n, "ITMarkup", amount.basis.as_ref());
+                self.amount(n, n, "ITMarkup", amount.basis.as_ref())?;
             }
-            self.amount(n, n, "IT", amount.total.as_ref());
+            self.amount(n, n, "IT", amount.total.as_ref())?;
         }
         let ns = profile.namespace;
         let groups: Vec<_> = root

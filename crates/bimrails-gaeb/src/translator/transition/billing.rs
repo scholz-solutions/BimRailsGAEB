@@ -204,9 +204,9 @@ impl<'a> Writer<'a> {
             if n.has_tag_name((profile.namespace, "Item")) {
                 self.replace(n, "BillQty", quantities.get(id).map(Decimal::lexical));
             } else {
-                self.amount(n, n, "ITMarkup", amount.basis.as_ref());
+                self.amount(n, n, "ITMarkup", amount.basis.as_ref())?;
             }
-            self.amount(n, n, "IT", amount.total.as_ref());
+            self.amount(n, n, "IT", amount.total.as_ref())?;
         }
         let ns = profile.namespace;
         let mut nets = HashMap::new();

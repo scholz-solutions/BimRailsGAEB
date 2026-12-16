@@ -24,6 +24,27 @@ pub(super) enum Change<'a> {
 
 pub(super) type Changes<'a> = HashMap<Element<'a>, HashMap<&'static str, Change<'a>>>;
 
+/// GAEB 3.2–3.4 §2.1.2 and `tgDecimal_13_2`: an amount has at most 11
+/// integer digits. Caller prices or quantities that exceed it cannot be
+/// written as a valid document.
+pub(super) fn representable(
+    node: Element<'_>,
+    key: &str,
+    value: &BigDecimal,
+) -> Result<(), Diagnostic> {
+    if value.abs() < 100_000_000_000_i64 {
+        return Ok(());
+    }
+    Err(error(
+        node,
+        "phase.input",
+        &format!(
+            "{key} {} exceeds the 11 integer digits of an amount (GAEB 3.2–3.4 §2.1.2)",
+            value.to_plain_string()
+        ),
+    ))
+}
+
 pub(super) fn nodes<'a>(
     root: Element<'a>,
     name: &'static str,
@@ -433,7 +454,10 @@ impl<'a> Writer<'a> {
         reply: Element<'a>,
         key: &'static str,
         expected: Option<&BigDecimal>,
-    ) {
+    ) -> Result<(), Diagnostic> {
+        if let Some(value) = expected {
+            representable(item, key, value)?;
+        }
         if let Some(value) = expected
             && text(reply, key)
                 .as_deref()
@@ -448,6 +472,7 @@ impl<'a> Writer<'a> {
                 expected.map(BigDecimal::to_plain_string).as_deref(),
             );
         }
+        Ok(())
     }
 
     /// Write the totals of a category or bill from its priced lines and
@@ -496,6 +521,8 @@ impl<'a> Writer<'a> {
             }
             return Ok(());
         };
+        representable(node, "Total", total)?;
+        representable(node, "TotAfterDisc", net)?;
         let Some(group) = totals else {
             self.generated(
                 node,
@@ -522,6 +549,7 @@ impl<'a> Writer<'a> {
         }
         if let Some(rate) = number(group, "VAT")? {
             let vat = crate::pricing::surcharge(net, &rate, None);
+            representable(node, "TotalGross", &(net + &vat))?;
             if member(group, "VATAmount").is_some() {
                 self.replace(group, "VATAmount", Some(&vat.to_plain_string()));
             }
@@ -578,9 +606,9 @@ impl<'a> Writer<'a> {
             if pos.markup.is_some() && !complete {
                 continue;
             }
-            self.amount(item, response, "IT", line.total.as_ref());
+            self.amount(item, response, "IT", line.total.as_ref())?;
             if let Some(base) = &line.basis {
-                self.amount(item, response, "ITMarkup", Some(base));
+                self.amount(item, response, "ITMarkup", Some(base))?;
             }
             if line.total.is_none() && !pos.unit_only && !pos.item.facts.status.cancelled {
                 self.open
