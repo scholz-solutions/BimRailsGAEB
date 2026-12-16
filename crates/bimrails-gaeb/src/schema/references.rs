@@ -43,7 +43,7 @@ pub(super) fn names(path: &Path) -> Result<Vec<String>, String> {
             match node.tag_name().name() {
                 "include" | "import" | "redefine" => {
                     if let Some(location) = node.attribute("schemaLocation") {
-                        pending.push(file.with_file_name(location));
+                        pending.push(super::linked(&file, location));
                     }
                 }
                 "attribute" => {

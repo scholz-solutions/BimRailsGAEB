@@ -153,7 +153,7 @@ fn sources(path: &Path) -> Option<Vec<String>> {
                 && matches!(n.tag_name().name(), "include" | "import" | "redefine")
         }) {
             if let Some(location) = node.attribute("schemaLocation") {
-                pending.push(file.with_file_name(location));
+                pending.push(super::linked(&file, location));
             }
         }
         seen.push(file);

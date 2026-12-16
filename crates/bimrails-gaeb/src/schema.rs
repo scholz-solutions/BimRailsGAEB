@@ -10,7 +10,7 @@ use libxml::{
     schemas::{SchemaParserContext, SchemaValidationContext},
 };
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, mpsc},
     thread,
 };
@@ -139,6 +139,31 @@ struct Compiled {
     // ends; a later tree validation reporting through it reads freed memory.
     // Streams therefore get a context of their own.
     stream: Option<(SchemaValidationContext, identity::Typing)>,
+}
+
+/// The file a `schemaLocation` of `file` names. The location is a URI
+/// reference, so percent escapes such as `%20` are decoded as libxml2 does;
+/// a location whose escapes do not decode to UTF-8 is kept as written.
+fn linked(file: &Path, location: &str) -> PathBuf {
+    let mut rest = location.as_bytes();
+    let mut decoded = Vec::with_capacity(rest.len());
+    while let Some((&first, tail)) = rest.split_first() {
+        let escape = match tail {
+            [high, low, ..] if first == b'%' => std::str::from_utf8(&[*high, *low])
+                .ok()
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok()),
+            _ => None,
+        };
+        if let (Some(byte), [_, _, after @ ..]) = (escape, tail) {
+            decoded.push(byte);
+            rest = after;
+        } else {
+            decoded.push(first);
+            rest = tail;
+        }
+    }
+    let location = String::from_utf8(decoded).unwrap_or_else(|_| location.to_owned());
+    file.with_file_name(location)
 }
 
 fn compile(path: &Path) -> Result<Compiled, String> {
@@ -419,7 +444,23 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
 
 #[cfg(test)]
 mod tests {
-    use super::node_line;
+    use super::{linked, node_line};
+    use std::path::Path;
+
+    #[test]
+    fn schema_locations_are_percent_decoded() {
+        let file = Path::new("/schemas/types/probe.xsd");
+        let named = |location| linked(file, location);
+        assert_eq!(
+            named("../files/X84%203.1.xsd"),
+            Path::new("/schemas/types/../files/X84 3.1.xsd")
+        );
+        assert_eq!(named("plain.xsd"), Path::new("/schemas/types/plain.xsd"));
+        assert_eq!(named("100%.xsd"), Path::new("/schemas/types/100%.xsd"));
+        assert_eq!(named("bad%zz%2"), Path::new("/schemas/types/bad%zz%2"));
+        assert_eq!(named("%C3%A4.xsd"), Path::new("/schemas/types/\u{e4}.xsd"));
+        assert_eq!(named("%FF.xsd"), Path::new("/schemas/types/%FF.xsd"));
+    }
 
     #[test]
     fn saturated_libxml2_lines_are_unknown() {

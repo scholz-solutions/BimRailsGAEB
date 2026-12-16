@@ -73,7 +73,7 @@ pub(super) fn expand(path: &Path, depth: u8) -> Result<String, String> {
     let location = link
         .attribute("schemaLocation")
         .ok_or("missing schemaLocation")?;
-    let base = expand(&path.with_file_name(location), depth.saturating_sub(1))?;
+    let base = expand(&super::linked(path, location), depth.saturating_sub(1))?;
     let body = definitions(&base, link)?;
     source.replace_range(link.range(), &body);
     Ok(source)
