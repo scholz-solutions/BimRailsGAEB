@@ -1,4 +1,4 @@
-use super::{ALL, Rule, V31, V32, V33, V34};
+use super::{Rule, generated};
 use crate::{
     Decimal,
     bill::{Markup, Part},
@@ -6,16 +6,7 @@ use crate::{
 };
 use std::collections::{HashMap, HashSet};
 
-pub(crate) const PHASES: &[&str] = &[
-    "52", "80", "81", "82", "83", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
-];
-
-// GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: X52 carries the LV including tgAward/AwardInfo.
-pub(super) const CONTRACT_PHASES: &[&str] = &[
-    "52", "80", "81", "82", "83", "84", "85", "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
-];
-
-const CONTRACT_TYPE: &str = "GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1, tgSpecialType, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 AwardInfo 1–2";
+pub(crate) use super::generated::STRUCTURE_PHASES as PHASES;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Contract {
@@ -90,120 +81,65 @@ impl Observation {
 
 // X84 carries the prices alone. Its component labels belong to the X83.
 const COMPONENT_LABEL: Rule<Observation> = Rule {
-    code: "item.component-label",
-    source: "GAEB 3.1 §§2.8.2.1, 5.4, 3.2 §§4.6.4, 11.2.4 BoQInfo 9–10",
-    message: "each price component must have a matching LblUPComp field",
-    versions: &[V31, V32],
-    phases: PHASES,
+    meta: &generated::ITEM_COMPONENT_LABEL,
     violated: |v| matches!(v, Observation::MissingComponentLabel { declared: true }),
 };
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
     Rule {
-        code: "item.sub-number",
-        source: "GAEB 3.1 §§2.7.4.2, 2.7.4.4, 3.2–3.4 §§4.4.2, 4.4.4",
-        message: "subdescription numbers must start at one and increase without gaps",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::ITEM_SUB_NUMBER,
         violated: |v| matches!(v, Observation::SubNumber { ordinal, actual } if ordinal != actual),
     },
     Rule {
-        code: "bill.provisional-total",
-        source: "GAEB 3.1 §2.7.5.3",
-        message: "all provisional items in a bill must use the same total option",
-        versions: &[V31],
-        phases: PHASES,
+        meta: &generated::BILL_PROVISIONAL_TOTAL,
         violated: |v| matches!(v, Observation::InconsistentProvisionalTotal),
     },
     COMPONENT_LABEL,
     Rule {
-        source: "GAEB 3.3/3.4 §§4.4.2, 4.6.5 and tgLblUpComp/@Type",
-        versions: &[V33, V34],
+        meta: &generated::ITEM_COMPONENT_LABEL_TYPE,
         violated: |v| matches!(v, Observation::MissingComponentLabel { .. }),
-        ..COMPONENT_LABEL
     },
     Rule {
-        code: "total.discount",
-        source: "GAEB 3.1 §2.8.2.3, 3.2 §4.6.6, 3.3/3.4 §4.6.7, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1",
-        message: "TotAfterDisc must equal Total less the stated discount",
-        versions: ALL,
-        phases: super::ORDINARY_BILLS,
+        meta: &generated::TOTAL_DISCOUNT,
         violated: |v| matches!(v, Observation::Discount(true)),
     },
     Rule {
-        code: "total.category-tax",
-        source: "GAEB 3.1 §5.4 Totals 2",
-        message: "VAT and TotalGross are only allowed for a whole bill or lot",
-        versions: &[V31],
-        phases: super::ORDINARY_BILLS,
+        meta: &generated::TOTAL_CATEGORY_TAX,
         violated: |v| matches!(v, Observation::CategoryTax),
     },
     Rule {
-        code: "boq.label",
-        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 1",
-        message: "LblBoQBkdn is only allowed on a BoQLevel",
-        versions: ALL,
-        phases: super::ORDINARY_BILLS,
+        meta: &generated::BOQ_LABEL,
         violated: |v| matches!(v, Observation::BreakdownLabel(part) if !part.allows_label()),
     },
     Rule {
-        code: "oz.lot-group",
-        source: "GAEB 3.1 §§2.8.2.5, 5.4, 3.2 §§4.6.8, 11.2.4, 3.3 §§4.6.9, 11.2.3, 3.4 §§4.6.9, 12.2.3 BoQBody 1",
-        message: "a lot group requires a bill with lots",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_LOT_GROUP,
         violated: |v| matches!(v, Observation::LotGroupWithoutLots),
     },
     Rule {
-        code: "ref.lot",
-        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 LotGrp 1 and tgRefBoQCtgy",
-        message: "RefLotNo must identify a lot at the top level of the bill",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::REF_LOT,
         violated: |v| matches!(v, Observation::InvalidLotReference),
     },
     Rule {
-        code: "boq.components",
-        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10",
-        message: "a unit price breakdown requires NoUPComps matching the number of labels",
-        versions: ALL,
-        // X84 carries the prices alone; its labels belong to the X83.
-        phases: &["80", "81", "82", "83", "85", "86"],
+        meta: &generated::BOQ_COMPONENTS,
         violated: |v| {
             matches!(v, Observation::Components { declared, labels, requested }
             if declared.unwrap_or_default() != *labels || (*requested && declared.is_none()))
         },
     },
     Rule {
-        code: "oz.alternative",
-        source: "GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2",
-        message: "base and alternatives require the same scope, with the base first",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_ALTERNATIVE_ORDER,
         violated: |v| matches!(v, Observation::Unpaired),
     },
     Rule {
-        code: "oz.alternative",
-        source: "GAEB 3.2–3.4 §4.5.2",
-        message: "a base must have at least one alternative",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::OZ_ALTERNATIVE_MISSING,
         violated: |v| matches!(v, Observation::MissingVariant),
     },
     Rule {
-        code: "ref.base-use",
-        source: "GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem",
-        message: "RefBaseItem must identify a BaseUseItem with a different role",
-        versions: &[V32, V33, V34],
-        phases: super::BILLS,
+        meta: &generated::REF_BASE_USE,
         violated: |v| matches!(v, Observation::HoldOut { source, target, .. } if *target != HoldOut::Base || source == target),
     },
     Rule {
-        code: "ref.use-unit",
-        source: "GAEB 3.2–3.4 §4.5.6",
-        message: "linked BaseUseItem and ExtUseItem positions must have the same QU",
-        versions: &[V32, V33, V34],
-        phases: super::BILLS,
+        meta: &generated::REF_USE_UNIT,
         violated: |v| {
             matches!(
                 v,
@@ -216,19 +152,11 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
-        code: "ref.repetition",
-        source: "GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4",
-        message: "a repetition requires a preceding base with the same unit",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::REF_REPETITION,
         violated: |v| matches!(v, Observation::Repetition { preceding_base, same_unit } if !preceding_base || !same_unit),
     },
     Rule {
-        code: "ref.performance",
-        source: "GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 PerfDescr 1–2",
-        message: "a performance description must precede its uses and have a unique number of at most four digits",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::REF_PERFORMANCE,
         violated: |v| match v {
             Observation::Description { duplicate } => *duplicate,
             Observation::Performance { preceding } => !*preceding,
@@ -236,11 +164,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
-        code: "markup.list",
-        source: "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 4",
-        message: "MarkupSubQty is required for ListInSubQty and forbidden for other markup types",
-        versions: ALL,
-        phases: super::ORDINARY_BILLS,
+        meta: &generated::MARKUP_LIST,
         violated: |v| {
             matches!(
                 v,
@@ -257,11 +181,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
-        code: "markup.group",
-        source: "GAEB 3.1 §2.8.2.11",
-        message: "consecutive markups on preceding items must use the same method",
-        versions: &[V31],
-        phases: super::ORDINARY_BILLS,
+        meta: &generated::MARKUP_GROUP,
         violated: |v| {
             matches!(
                 v,
@@ -278,27 +198,15 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
-        code: "markup.vat",
-        source: "GAEB 3.1 §2.8.2.11, 3.2 §4.6.13, 3.3/3.4 §4.6.14",
-        message: "all items in the surcharge basis must have the same VAT rate",
-        versions: ALL,
-        phases: super::ORDINARY_BILLS,
+        meta: &generated::MARKUP_VAT,
         violated: |v| matches!(v, Observation::MixedVat),
     },
     Rule {
-        code: "ref.item",
-        source: "GAEB 3.1 §2.7.5.4, 3.2–3.4 §4.5.4 and Lib MarkupSubQty/RefItem",
-        message: "markup must reference an item",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::REF_ITEM,
         violated: |v| matches!(v, Observation::Markup { is_item: false }),
     },
     Rule {
-        code: "award.maintenance",
-        source: CONTRACT_TYPE,
-        message: "MaintInfo requires a maintenance contract",
-        versions: ALL,
-        phases: CONTRACT_PHASES,
+        meta: &generated::AWARD_MAINTENANCE,
         violated: |v| {
             matches!(
                 v,
@@ -307,11 +215,7 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
-        code: "award.framework",
-        source: CONTRACT_TYPE,
-        message: "MastAgrInfo requires a framework agreement",
-        versions: ALL,
-        phases: CONTRACT_PHASES,
+        meta: &generated::AWARD_FRAMEWORK,
         violated: |v| {
             matches!(
                 v,

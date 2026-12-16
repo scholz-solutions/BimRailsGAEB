@@ -1,4 +1,4 @@
-use super::{ALL, Rule, V31, V32, V33, V34};
+use super::{Rule, generated};
 
 // tgInteger is unbounded. "+01" and "1" identify the same addition.
 pub(crate) fn label(raw: &str) -> (bool, &str) {
@@ -20,72 +20,33 @@ pub(crate) enum Observation {
     Duplicate,
 }
 
-// X84 tgCompleteText has no flags, even for requested bidder entries.
-const MARKED: &[&str] = &["80", "81", "82", "83", "85", "86"];
-const DETAIL: &str =
-    "GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText";
-const COMPLEMENT: &str =
-    "GAEB 3.2 §§4.6.15, 8.4.3, 10.2, 3.3/3.4 §§4.6.16, 8.1.3.2, 8.2.2.2, 10.1, 10.2, 10.3.2";
-const BILLS: &[&str] = &[
-    "50.1", "50.2", "51.1", "51.2", "52", "80", "81", "82", "83", "84", "85", "86", "87", "89",
-    "89B", "83Z", "84Z", "86ZR", "86ZE",
-];
-
 pub(crate) static RULES: &[Rule<Observation>] = &[
     Rule {
-        code: "text.owner",
-        source: DETAIL,
-        message: "owner additions in DetailTxt require ComplTSA",
-        versions: ALL,
-        phases: MARKED,
+        meta: &generated::TEXT_OWNER,
         violated: |v| matches!(v, Observation::Owner(false)),
     },
     Rule {
-        code: "text.bidder",
-        source: DETAIL,
-        message: "bidder additions in DetailTxt require ComplTSB",
-        versions: ALL,
-        phases: MARKED,
+        meta: &generated::TEXT_BIDDER,
         violated: |v| matches!(v, Observation::Bidder(false)),
     },
     Rule {
-        code: "text.outline",
-        source: "GAEB 3.1 §5.4 Description 2",
-        message: "an OutlTxt addition in CompleteText requires ComplTSB",
-        versions: &[V31],
-        phases: MARKED,
+        meta: &generated::TEXT_OUTLINE_V31,
         violated: |v| matches!(v, Observation::Outline { bidder: false, .. }),
     },
     Rule {
-        code: "text.outline",
-        source: "GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 2",
-        message: "an OutlTxt addition in CompleteText requires ComplTSA",
-        versions: &[V32, V33, V34],
-        phases: MARKED,
+        meta: &generated::TEXT_OUTLINE_V32,
         violated: |v| matches!(v, Observation::Outline { owner: false, .. }),
     },
     Rule {
-        code: "text.short",
-        source: "GAEB 3.1 §2.8.2.6, 3.2 §4.6.9, 3.3/3.4 §4.6.10, tgOutlineText",
-        message: "standalone outline additions require OutlTSA",
-        versions: ALL,
-        phases: MARKED,
+        meta: &generated::TEXT_SHORT,
         violated: |v| matches!(v, Observation::Standalone(false)),
     },
     Rule {
-        code: "text.short-bidder",
-        source: COMPLEMENT,
-        message: "only the issuer may add outline text",
-        versions: &[V32, V33, V34],
-        phases: BILLS,
+        meta: &generated::TEXT_SHORT_BIDDER,
         violated: |v| matches!(v, Observation::BidderInOutline),
     },
     Rule {
-        code: "text.label",
-        source: COMPLEMENT,
-        message: "MarkLbl must be unique within a description",
-        versions: &[V32, V33, V34],
-        phases: BILLS,
+        meta: &generated::TEXT_LABEL,
         violated: |v| matches!(v, Observation::Duplicate),
     },
 ];

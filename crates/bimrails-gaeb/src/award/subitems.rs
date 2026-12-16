@@ -56,8 +56,8 @@ impl SubItem {
                 issues.push(Issue::new(
                     at,
                     "bid.not-offered",
-                    NOT_OFFERED.message,
-                    NOT_OFFERED.source,
+                    NOT_OFFERED.meta.message(),
+                    NOT_OFFERED.meta.source(),
                 ));
             }
             return;

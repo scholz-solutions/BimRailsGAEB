@@ -1,4 +1,4 @@
-use super::{ALL, Rule, V32, V33, V34};
+use super::{Rule, generated};
 use crate::bill::{Alignment, Level, Part};
 use std::collections::HashSet;
 
@@ -11,12 +11,6 @@ pub(crate) struct Mask {
     pub positions: Vec<PositionFacts>,
 }
 
-const SOURCE: &str = "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1";
-const PHASES: &[&str] = &[
-    "31", "50.1", "50.2", "51.1", "51.2", "89", "89B", "52", "80", "81", "82", "83", "84", "85",
-    "86", "87", "88", "83Z", "84Z", "86ZR", "86ZE",
-];
-
 #[derive(Debug)]
 pub(crate) struct Depth {
     pub actual: usize,
@@ -24,29 +18,17 @@ pub(crate) struct Depth {
 }
 
 pub(crate) static DEPTH_RULES: &[Rule<Depth>] = &[Rule {
-    code: "oz.depth",
-    source: "GAEB 3.1 §§2.7.2.1, 2.7.3.4, 3.2–3.4 §§4.2.1, 4.3.4, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 1",
-    message: "category exceeds the declared levels",
-    versions: ALL,
-    phases: PHASES,
+    meta: &generated::OZ_DEPTH_DECLARED,
     violated: |d| d.actual > d.limit,
 }];
 
 pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
     Rule {
-        code: "oz.width",
-        source: "GAEB 3.1 §§2.7.2.1, 2.7.3.3, 3.2–3.4 §§4.2.1, 4.3.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 2",
-        message: "the OZ exceeds 14 characters",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_WIDTH,
         violated: |m| m.levels.iter().map(|l| usize::from(l.width)).sum::<usize>() > 14,
     },
     Rule {
-        code: "oz.depth",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 6",
-        message: "the OZ exceeds five hierarchy levels including the lot",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_DEPTH_FIVE,
         violated: |m| {
             m.levels
                 .iter()
@@ -56,19 +38,11 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
         },
     },
     Rule {
-        code: "oz.lot",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 3–4",
-        message: "a lot must occupy the first hierarchy level",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_LOT,
         violated: |m| m.levels.iter().skip(1).any(|l| l.part == Part::Lot),
     },
     Rule {
-        code: "oz.item",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 5, 7",
-        message: "the OZ requires one item number after all hierarchy levels",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_ITEM,
         violated: |m| {
             let mut tail = m
                 .levels
@@ -79,11 +53,7 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
         },
     },
     Rule {
-        code: "oz.index",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 2, BoQInfo 7–8",
-        message: "the optional index must be the final single character",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_INDEX,
         violated: |m| {
             m.levels
                 .iter()
@@ -92,19 +62,11 @@ pub(crate) static MASK_RULES: &[Rule<Mask>] = &[
         },
     },
     Rule {
-        code: "oz.index-numeric",
-        source: "GAEB 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
-        message: "the item index must be alphanumeric",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::OZ_INDEX_NUMERIC,
         violated: |m| m.levels.iter().any(|l| l.part == Part::Index && l.numeric),
     },
     Rule {
-        code: "oz.index-alignment",
-        source: "GAEB 3.2 §4.2.1",
-        message: "the item index must be left-aligned",
-        versions: &[V32],
-        phases: PHASES,
+        meta: &generated::OZ_INDEX_ALIGNMENT,
         violated: |m| {
             m.levels
                 .iter()
@@ -148,35 +110,19 @@ impl CategoryNumbers {
 
 pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
     Rule {
-        code: "oz.category-width",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length",
-        message: "category number exceeds its declared width",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_CATEGORY_WIDTH,
         violated: |c| c.number.chars().count() > usize::from(c.width),
     },
     Rule {
-        code: "oz.category-digits",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
-        message: "numeric categories require decimal digits",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_CATEGORY_DIGITS,
         violated: |c| c.numeric && !c.number.bytes().all(|b| b.is_ascii_digit()),
     },
     Rule {
-        code: "oz.category-characters",
-        source: SOURCE,
-        message: "invalid characters in the category number",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_CATEGORY_CHARACTERS,
         violated: |c| !allowed(&c.number) || c.number.bytes().all(|b| matches!(b, b' ' | b'_')),
     },
     Rule {
-        code: "oz.category-zero",
-        source: "GAEB 3.2–3.4 §4.2.1, BVBS 3.3 Bauausführung 002.000.0000",
-        message: "an alphanumeric hierarchy level requires a character besides zero, space and underscore",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::OZ_CATEGORY_ZERO,
         violated: |c| {
             !c.numeric
                 && c.number.contains('0')
@@ -184,19 +130,11 @@ pub(crate) static CATEGORY_RULES: &[Rule<Category>] = &[
         },
     },
     Rule {
-        code: "oz.category-duplicate",
-        source: "GAEB 3.1 §2.7.2.3, 3.2–3.4 §4.2.3 and tgBoQBkdn/Num",
-        message: "a sibling category already uses this number",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_CATEGORY_DUPLICATE,
         violated: |c| c.duplicate,
     },
     Rule {
-        code: "oz.leading-zero",
-        source: "GAEB 3.2 §4.2.1",
-        message: "numeric hierarchy levels must not have leading zeros",
-        versions: &[V32],
-        phases: PHASES,
+        meta: &generated::OZ_LEADING_ZERO,
         violated: |c| c.numeric && c.number.len() > 1 && c.number.starts_with('0'),
     },
 ];
@@ -224,43 +162,23 @@ struct Order {
 
 pub(crate) static POSITION_RULES: &[Rule<PositionFacts>] = &[
     Rule {
-        code: "oz.position-width",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length",
-        message: "position number exceeds its declared width",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_POSITION_WIDTH,
         violated: |p| p.too_wide,
     },
     Rule {
-        code: "oz.position-characters",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
-        message: "position number contains characters outside its declared alphabet",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_POSITION_CHARACTERS,
         violated: |p| p.invalid_number,
     },
     Rule {
-        code: "oz.position-index",
-        source: "GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num",
-        message: "a position index requires a declared index and one permitted character",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_POSITION_INDEX,
         violated: |p| p.invalid_index,
     },
     Rule {
-        code: "oz.duplicate",
-        source: SOURCE,
-        message: "position number including hierarchy and index is not unique",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_DUPLICATE,
         violated: |p| p.order.duplicate,
     },
     Rule {
-        code: "oz.order",
-        source: SOURCE,
-        message: "position number precedes the previous position in OZ order",
-        versions: ALL,
-        phases: PHASES,
+        meta: &generated::OZ_ORDER,
         violated: |p| p.order.descending,
     },
 ];

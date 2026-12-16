@@ -1,4 +1,4 @@
-use super::{ALL, BILLS, Rule};
+use super::{Rule, generated};
 use crate::Decimal;
 
 #[derive(Debug)]
@@ -28,41 +28,23 @@ pub(crate) fn fraction_digits(amount: &Decimal) -> usize {
         .map_or(0, |(_, fraction)| fraction.trim_end_matches('0').len())
 }
 
-const SOURCE: &str = "GAEB 3.1–3.4 §2.1.2";
-
 pub(crate) const QUANTITY_DIGITS: usize = 8;
 
 pub(crate) static RULES: &[Rule<Width>] = &[
     Rule {
-        code: "item.quantity-digits",
-        source: SOURCE,
-        message: "an item quantity permits at most 8 integer digits",
-        versions: ALL,
-        phases: BILLS,
+        meta: &generated::ITEM_QUANTITY_DIGITS,
         violated: |v| matches!(v, Width::Quantity(n) if *n > QUANTITY_DIGITS),
     },
     Rule {
-        code: "item.price-digits",
-        source: SOURCE,
-        message: "a unit price or component permits at most 10 integer digits",
-        versions: ALL,
-        phases: BILLS,
+        meta: &generated::ITEM_PRICE_DIGITS,
         violated: |v| matches!(v, Width::UnitPrice(n) if *n > 10),
     },
     Rule {
-        code: "item.total-digits",
-        source: SOURCE,
-        message: "an item total permits at most 11 integer digits",
-        versions: ALL,
-        phases: BILLS,
+        meta: &generated::ITEM_TOTAL_DIGITS,
         violated: |v| matches!(v, Width::Total(n) if *n > 11),
     },
     Rule {
-        code: "item.price-decimals",
-        source: "GAEB 3.1–3.4 §2.1.2 and tgPrjInfo/UPFracDig",
-        message: "a unit price or component has more decimals than PrjInfo/UPFracDig requests",
-        versions: ALL,
-        phases: BILLS,
+        meta: &generated::ITEM_PRICE_DECIMALS,
         violated: |v| matches!(v, Width::PriceFraction { digits, allowed } if digits > allowed),
     },
 ];

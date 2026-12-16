@@ -60,8 +60,8 @@ impl SubBid {
             return Err(Issue::new(
                 part.offset,
                 "phase.components",
-                PRICE_COMPONENTS.message,
-                PRICE_COMPONENTS.source,
+                PRICE_COMPONENTS.meta.message(),
+                PRICE_COMPONENTS.meta.source(),
             ));
         }
         Ok(input)
@@ -126,7 +126,7 @@ impl Plan {
                         part.offset,
                         "phase.input",
                         "subdescription of a declined position",
-                        super::super::NOT_OFFERED.source,
+                        super::super::NOT_OFFERED.meta.source(),
                     ));
                 }
                 let description = &part.description;

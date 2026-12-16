@@ -30,6 +30,7 @@ from profiles import Entry, entries
 from test_profiles import oracle, published, root  # noqa: F401
 
 HERE = Path(__file__).parent
+CATALOG = HERE.parent / "crates" / "bimrails-gaeb" / "rules"
 PARSER = ET.XMLParser(remove_blank_text=True, no_network=True, resolve_entities=False)
 
 
@@ -337,3 +338,45 @@ def test_inventory_matches_registered_rules() -> None:
     if stray := (set(UNREACHABLE) | set(UNPROVEN) | set(ELSEWHERE)) - set(rules):
         problems.append(f"stray {sorted(stray)}")
     assert not problems, "\n".join(problems)
+
+
+def catalog(name: str) -> list[dict[str, str]]:
+    """Data rows of a table in the crate's rule catalog; `#` lines are comments."""
+    with (CATALOG / name).open(encoding="utf-8", newline="") as source:
+        lines = (line for line in source if line.strip() and not line.startswith("#"))
+        return list(csv.DictReader(lines, delimiter="\t"))
+
+
+def test_catalog_matches_registered_rules() -> None:
+    """Every row of rules.tsv is registered exactly once with its metadata,
+    and every registered rule has a row."""
+    groups = {row["name"]: row["phases"].split() for row in catalog("phases.tsv")}
+    versions = ["3.1", "3.2", "3.3", "3.4"]
+    expected = Counter(
+        (
+            row["code"],
+            row["source"],
+            row["message"],
+            tuple(versions if row["versions"] == "ALL" else row["versions"].split()),
+            tuple(
+                groups[row["phases"][1:]]
+                if row["phases"].startswith("@")
+                else row["phases"].split()
+            ),
+        )
+        for row in catalog("rules.tsv")
+    )
+    actual = Counter(
+        (
+            rule.code,
+            rule.source,
+            rule.message,
+            tuple(str(v) for v in rule.versions),
+            tuple(rule.phases),
+        )
+        for rule in gaeb.business_rules()
+    )
+    assert expected == actual, (
+        f"only in rules.tsv: {sorted(expected - actual)}\n"
+        f"only registered: {sorted(actual - expected)}"
+    )

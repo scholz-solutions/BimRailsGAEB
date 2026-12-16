@@ -108,7 +108,12 @@ impl Evaluation {
 
 fn violations<T>(rules: &[&Rule<T>], offset: usize, facts: &T, issues: &mut Vec<Issue>) {
     for rule in rules.iter().filter(|r| (r.violated)(facts)) {
-        issues.push(Issue::new(offset, rule.code, rule.message, rule.source));
+        issues.push(Issue::new(
+            offset,
+            rule.meta.code,
+            rule.meta.message,
+            rule.meta.source,
+        ));
     }
 }
 

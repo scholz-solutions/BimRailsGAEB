@@ -1,0 +1,142 @@
+//! Generates the business rule metadata from `rules/rules.tsv` and
+//! `rules/phases.tsv`. The checks themselves stay hand-written in `src/rules`.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+use std::{env, fs, path::Path};
+
+const RULES: &str = "rules/rules.tsv";
+const PHASES: &str = "rules/phases.tsv";
+const SHAPES: &str = "src/translator/shapes.tsv";
+
+fn read(path: &str) -> String {
+    fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// Data rows with their line numbers; `#` lines are comments.
+fn rows(path: &str, columns: &[&str]) -> Vec<(usize, Vec<String>)> {
+    let text = read(path);
+    let mut lines = (1_usize..).zip(text.lines());
+    let header = lines.next().map_or("", |(_, l)| l);
+    assert!(
+        header.split('\t').eq(columns.iter().copied()),
+        "{path}: header must be {columns:?}"
+    );
+    lines
+        .filter(|(_, l)| !l.is_empty() && !l.starts_with('#'))
+        .map(|(n, l)| {
+            let cells: Vec<String> = l.split('\t').map(str::to_owned).collect();
+            assert_eq!(cells.len(), columns.len(), "{path}:{n}: column count");
+            (n, cells)
+        })
+        .collect()
+}
+
+fn identifier(name: &str, path: &str, line: usize) {
+    assert!(
+        name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'),
+        "{path}:{line}: `{name}` is not an upper-case identifier"
+    );
+}
+
+/// Every phase of the supported schemas.
+fn known_phases() -> BTreeSet<String> {
+    read(SHAPES)
+        .lines()
+        .filter_map(|l| l.split('\t').nth(1))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn phase_list(phases: &str, known: &BTreeSet<String>, path: &str, line: usize) -> String {
+    let list: Vec<String> = phases
+        .split(' ')
+        .map(|phase| {
+            assert!(
+                known.contains(phase),
+                "{path}:{line}: unknown phase `{phase}`"
+            );
+            format!("{phase:?}")
+        })
+        .collect();
+    format!("&[{}]", list.join(", "))
+}
+
+fn versions(cell: &str, path: &str, line: usize) -> String {
+    if cell == "ALL" {
+        return "&[V31, V32, V33, V34]".into();
+    }
+    let list: Vec<&str> = cell
+        .split(' ')
+        .map(|v| match v {
+            "3.1" => "V31",
+            "3.2" => "V32",
+            "3.3" => "V33",
+            "3.4" => "V34",
+            _ => panic!("{path}:{line}: unknown version `{v}`"),
+        })
+        .collect();
+    format!("&[{}]", list.join(", "))
+}
+
+fn main() {
+    for path in [RULES, PHASES, SHAPES] {
+        println!("cargo::rerun-if-changed={path}");
+    }
+    let known = known_phases();
+    let mut out =
+        String::from("use super::BusinessRule;\nuse crate::Version::{V31, V32, V33, V34};\n\n");
+    let mut groups = BTreeSet::new();
+    for (line, cells) in rows(PHASES, &["name", "phases"]) {
+        let [name, phases] = cells.as_slice() else {
+            unreachable!("rows checks the column count")
+        };
+        identifier(name, PHASES, line);
+        assert!(
+            groups.insert(name.clone()),
+            "{PHASES}:{line}: duplicate group {name}"
+        );
+        let list = phase_list(phases, &known, PHASES, line);
+        let _ = writeln!(out, "pub(crate) const {name}: &[&str] = {list};");
+    }
+    let mut names = BTreeSet::new();
+    let columns = ["name", "code", "versions", "phases", "source", "message"];
+    for (line, cells) in rows(RULES, &columns) {
+        let [name, code, version, phases, source, message] = cells.as_slice() else {
+            unreachable!("rows checks the column count")
+        };
+        identifier(name, RULES, line);
+        assert!(
+            names.insert(name.clone()),
+            "{RULES}:{line}: duplicate name {name}"
+        );
+        assert!(
+            !groups.contains(name),
+            "{RULES}:{line}: {name} is also a phase group"
+        );
+        for (column, cell) in [("code", code), ("source", source), ("message", message)] {
+            assert!(!cell.trim().is_empty(), "{RULES}:{line}: empty {column}");
+        }
+        let phases = if let Some(group) = phases.strip_prefix('@') {
+            assert!(
+                groups.contains(group),
+                "{RULES}:{line}: unknown phase group {group}"
+            );
+            group.to_owned()
+        } else {
+            phase_list(phases, &known, RULES, line)
+        };
+        let versions = versions(version, RULES, line);
+        let _ = writeln!(
+            out,
+            "pub(crate) const {name}: BusinessRule = BusinessRule {{ code: {code:?}, \
+             source: {source:?}, message: {message:?}, versions: {versions}, phases: {phases} }};",
+        );
+    }
+    let dir = env::var("OUT_DIR").unwrap_or_else(|e| panic!("OUT_DIR: {e}"));
+    let target = Path::new(&dir).join("rules.rs");
+    fs::write(&target, out).unwrap_or_else(|e| panic!("{}: {e}", target.display()));
+}

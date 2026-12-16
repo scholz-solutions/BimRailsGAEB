@@ -111,7 +111,7 @@ fn declined(
             position.item.offset,
             "phase.input",
             "NotOffered requires an X84 item without price or quantity inputs",
-            super::NOT_OFFERED.source,
+            super::NOT_OFFERED.meta.source(),
         ));
     }
     input.status.not_offered = true;
@@ -162,8 +162,8 @@ fn terms(
         return Err(Issue::new(
             position.item.offset,
             "phase.components",
-            PRICE_COMPONENTS.message,
-            PRICE_COMPONENTS.source,
+            PRICE_COMPONENTS.meta.message(),
+            PRICE_COMPONENTS.meta.source(),
         ));
     }
     Ok(input)

@@ -1,0 +1,114 @@
+name	code	versions	phases	source	message
+ITEM_PRICE_COMPONENTS	item.price-components	3.2 3.3 3.4	@CONTRACT_PHASES	GAEB 3.2 §§4.4.2, 4.6.4, 10.2, 3.3/3.4 §§4.4.2, 4.6.5, 10.3.2	the unit price must equal the sum of its components
+ITEM_TOTAL	item.total	ALL	80 81 82 85 86 87 88	GAEB 3.1 §§2.1.2, 2.7.5.2–3, 3.2 §§4.5.2–3, 4.6.16, 3.3/3.4 §§4.5.2–3, 4.6.17	IT differs from the rounded position amount after discount
+ITEM_NOT_OFFERED	item.not-offered	3.2 3.3 3.4	84 84Z	GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4	a position marked NotOffered cannot carry a unit price, including zero
+ITEM_OFFER_MISSING	item.offer-missing	3.2 3.3 3.4	84	GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4	an item requires a unit price or NotOffered=Yes
+ITEM_FREE_QUANTITY	item.free-quantity	ALL	83 83Z	GAEB 3.1 §2.8.2.8, 3.2 §4.6.10, 3.3/3.4 §4.6.11, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Item 3	a free quantity must not be specified by the issuer
+ITEM_FREE_SPLIT	item.free-split	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	a free quantity must not require a split
+ITEM_SPLIT_TOTAL	item.split-total	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	allocated quantities must sum to the position quantity
+ITEM_LUMP_FREE	item.lump-free	ALL	@BILLS	GAEB 3.1 §2.7.5.5, 3.2–3.4 §4.5.5	a lump sum cannot have a free quantity
+ITEM_LUMP_QUANTITY	item.lump-quantity	ALL	@AWARD_PHASES	GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1	an explicit lump-sum quantity must be one
+ITEM_LUMP_INVOICE	item.lump-invoice	ALL	89 89B	GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1	an invoiced lump-sum quantity must not exceed one
+ITEM_LUMP_UNIT	item.lump-unit	3.1	@AWARD_PHASES	GAEB 3.1 §2.7.5.1	a lump-sum unit must be psch, PSCH or Psch
+ITEM_LUMP_PROVISIONAL	item.lump-provisional	3.1	@AWARD_PHASES	GAEB 3.1 §2.7.5.1	a provisional lump sum without total requires an explicit quantity
+ITEM_QUANTITY	item.quantity	ALL	@FULL_CONTENT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	missing Qty without QtyTBD or LumpSumItem
+ITEM_UNIT	item.unit	ALL	@FULL_CONTENT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	missing QU
+ITEM_DESCRIPTION	item.description	ALL	@FULL_CONTENT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	missing Description
+ITEM_SUB_DESCRIPTION	item.sub-description	ALL	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.9, 3.2 §4.6.11, 3.3/3.4 §4.6.12, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	SumDescr requires SubDescr outside a repetition
+ITEM_SUPPLEMENT_NUMBER	item.supplement-number	ALL	@SUPPLEMENT_PHASES	GAEB 3.1 §5.4 Item 8, 11, 3.2 §§4.6.2, 11.2.4, 3.3 §§4.6.3, 11.2.3, 3.4 §§4.6.3, 12.2.3 Item 8	a position in a supplement bill or category requires CONo
+ITEM_CHANGE_STATUS_83	item.change-status	ALL	83	GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo	an X83 supplement requires Filed
+ITEM_CHANGE_STATUS_84	item.change-status	ALL	84	GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo	an X84 supplement requires Offered
+ITEM_CHANGE_STATUS_86	item.change-status	ALL	86	GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo	invalid supplement status for X86
+COST_CURRENCY	cost.currency	3.2 3.3 3.4	52	GAEB 3.2 §§4.6.17, 10.2, 3.3/3.4 §§4.6.18, 10.3.2	cost values must use the bill currency
+COST_POSITION	cost.position	3.2 3.3 3.4	52	GAEB 3.2 §§4.2.1, 10.2, 3.3/3.4 §§4.2.1, 10.3.2	calculation requires a unique existing bill position
+COST_SURCHARGE	cost.surcharge	3.2 3.3 3.4	52	GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem	a surcharge position cannot receive cost approaches
+COST_COMPLEMENT	cost.complement	3.2 3.3 3.4	52	GAEB 3.2 §§4.6.15, 10.2, 3.3/3.4 §§4.6.16, 10.3.2	unexpected or repeated bidder addition
+COST_KEY_DUPLICATE	cost.key-duplicate	3.2 3.3 3.4	@COST_PHASES	GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem	cost type keys must be unique within each bill
+COST_DESCRIPTION	cost.description	3.2 3.3 3.4	@COST_PHASES	GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem	a cost type requires a description
+COST_UNIT	cost.unit	3.2 3.3 3.4	@COST_PHASES	GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem	a cost type requires a unit
+COST_MARKUP	cost.markup	3.2 3.3 3.4	@COST_PHASES	GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem	a cost type requires a markup percentage
+COST_KEY_MISSING	cost.key-missing	3.2 3.3 3.4	@COST_PHASES	GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem	cost approach must reference a cost type in the same bill
+ITEM_QUANTITY_DIGITS	item.quantity-digits	ALL	@BILLS	GAEB 3.1–3.4 §2.1.2	an item quantity permits at most 8 integer digits
+ITEM_PRICE_DIGITS	item.price-digits	ALL	@BILLS	GAEB 3.1–3.4 §2.1.2	a unit price or component permits at most 10 integer digits
+ITEM_TOTAL_DIGITS	item.total-digits	ALL	@BILLS	GAEB 3.1–3.4 §2.1.2	an item total permits at most 11 integer digits
+ITEM_PRICE_DECIMALS	item.price-decimals	ALL	@BILLS	GAEB 3.1–3.4 §2.1.2 and tgPrjInfo/UPFracDig	a unit price or component has more decimals than PrjInfo/UPFracDig requests
+INVOICE_BILL	invoice.bill	3.3 3.4	89B	GAEB 3.3/3.4 §8.2.2.2	a bill of quantities in the contract requires one in X89B
+INVOICE_TOTAL	invoice.total	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §§2.1.2, 4.6.16, 3.3/3.4 §§2.1.2, 4.6.17 and X89/X89B tgTotals	Total differs from the sum of billed item amounts or net section totals
+INVOICE_DISCOUNT	invoice.discount	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §§2.1.2, 4.6.16, 3.3/3.4 §§2.1.2, 4.6.17 and X89/X89B tgTotals	TotAfterDisc differs from the billed subtotal after the discount
+INVOICE_MARKUP_BASE	invoice.markup-base	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §§8.4.10, 11.2.4, 3.3/3.4 §§8.1.3.9, 8.2.2.9 and X89/B tgMarkupItem/ITMarkup	ITMarkup differs from the billed amounts of the referenced items
+INVOICE_MARKUP_MISSING	invoice.markup-missing	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §§8.4.10, 11.2.4, 3.3/3.4 §§8.1.3.9, 8.2.2.9 and X89/B tgMarkupItem/ITMarkup	missing proportional surcharge for billed contract items
+INVOICE_APPROVAL	invoice.approval	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8	billed supplements require COStatus Approved
+INVOICE_AMOUNT	invoice.amount	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/X89B tgItem, tgMarkupItem IT	billed total differs from the rounded amount after discount
+INVOICE_CONTRACT_AMOUNT	invoice.contract-amount	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/X89B tgItem UP, DiscountPcnt, IT	billed amount differs from BillQty at the contract price after discount
+INVOICE_CONTRACT_UNIT	invoice.contract-unit	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/X89B tgItem QU, UP	cannot apply the contract unit price to a different billing unit
+INVOICE_LUMP_QUANTITY	invoice.lump-quantity	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1	billed quantity exceeds one for a contract lump sum
+INVOICE_POSITION	invoice.position	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §§8.4.3, 8.4.7, 3.3/3.4 §§8.1.3.2, 8.1.3.6, 8.2.2.2, 8.2.2.6	position number and kind must identify a unique contract line
+INVOICE_CANCELLED	invoice.cancelled	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §8.4.8, 3.3/3.4 §§8.1.3.7, 8.2.2.7	cancelled contract line cannot be invoiced
+INVOICE_CHANGE	invoice.change	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8	supplement must match an approved change in the contract
+OZ_DEPTH_DECLARED	oz.depth	ALL	@NUMBERING_PHASES	GAEB 3.1 §§2.7.2.1, 2.7.3.4, 3.2–3.4 §§4.2.1, 4.3.4, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 1	category exceeds the declared levels
+OZ_WIDTH	oz.width	ALL	@NUMBERING_PHASES	GAEB 3.1 §§2.7.2.1, 2.7.3.3, 3.2–3.4 §§4.2.1, 4.3.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 2	the OZ exceeds 14 characters
+OZ_DEPTH_FIVE	oz.depth	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 6	the OZ exceeds five hierarchy levels including the lot
+OZ_LOT	oz.lot	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 3–4	a lot must occupy the first hierarchy level
+OZ_ITEM	oz.item	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 5, 7	the OZ requires one item number after all hierarchy levels
+OZ_INDEX	oz.index	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 2, BoQInfo 7–8	the optional index must be the final single character
+OZ_INDEX_NUMERIC	oz.index-numeric	3.2 3.3 3.4	@NUMBERING_PHASES	GAEB 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	the item index must be alphanumeric
+OZ_INDEX_ALIGNMENT	oz.index-alignment	3.2	@NUMBERING_PHASES	GAEB 3.2 §4.2.1	the item index must be left-aligned
+OZ_CATEGORY_WIDTH	oz.category-width	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length	category number exceeds its declared width
+OZ_CATEGORY_DIGITS	oz.category-digits	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	numeric categories require decimal digits
+OZ_CATEGORY_CHARACTERS	oz.category-characters	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1	invalid characters in the category number
+OZ_CATEGORY_ZERO	oz.category-zero	3.2 3.3 3.4	@NUMBERING_PHASES	GAEB 3.2–3.4 §4.2.1, BVBS 3.3 Bauausführung 002.000.0000	an alphanumeric hierarchy level requires a character besides zero, space and underscore
+OZ_CATEGORY_DUPLICATE	oz.category-duplicate	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.3, 3.2–3.4 §4.2.3 and tgBoQBkdn/Num	a sibling category already uses this number
+OZ_LEADING_ZERO	oz.leading-zero	3.2	@NUMBERING_PHASES	GAEB 3.2 §4.2.1	numeric hierarchy levels must not have leading zeros
+OZ_POSITION_WIDTH	oz.position-width	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Length	position number exceeds its declared width
+OZ_POSITION_CHARACTERS	oz.position-characters	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	position number contains characters outside its declared alphabet
+OZ_POSITION_INDEX	oz.position-index	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1 and tgBoQBkdn/Num	a position index requires a declared index and one permitted character
+OZ_DUPLICATE	oz.duplicate	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1	position number including hierarchy and index is not unique
+OZ_ORDER	oz.order	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1	position number precedes the previous position in OZ order
+ORDER_CALL	order.call	ALL	94 96	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder	CallOrder V is allowed only in X93 and X97
+ORDER_DELIVERY	order.delivery	ALL	93	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem 2	an inquiry must not contain a delivery indicator
+ITEM_COMPONENT_LABEL	item.component-label	3.1 3.2	@STRUCTURE_PHASES	GAEB 3.1 §§2.8.2.1, 5.4, 3.2 §§4.6.4, 11.2.4 BoQInfo 9–10	each price component must have a matching LblUPComp field
+ITEM_SUB_NUMBER	item.sub-number	ALL	@STRUCTURE_PHASES	GAEB 3.1 §§2.7.4.2, 2.7.4.4, 3.2–3.4 §§4.4.2, 4.4.4	subdescription numbers must start at one and increase without gaps
+BILL_PROVISIONAL_TOTAL	bill.provisional-total	3.1	@STRUCTURE_PHASES	GAEB 3.1 §2.7.5.3	all provisional items in a bill must use the same total option
+ITEM_COMPONENT_LABEL_TYPE	item.component-label	3.3 3.4	@STRUCTURE_PHASES	GAEB 3.3/3.4 §§4.4.2, 4.6.5 and tgLblUpComp/@Type	each price component must have a matching LblUPComp field
+TOTAL_DISCOUNT	total.discount	ALL	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.3, 3.2 §4.6.6, 3.3/3.4 §4.6.7, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Totals 1	TotAfterDisc must equal Total less the stated discount
+TOTAL_CATEGORY_TAX	total.category-tax	3.1	@ORDINARY_BILLS	GAEB 3.1 §5.4 Totals 2	VAT and TotalGross are only allowed for a whole bill or lot
+BOQ_LABEL	boq.label	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQBkdn 1	LblBoQBkdn is only allowed on a BoQLevel
+OZ_LOT_GROUP	oz.lot-group	ALL	@STRUCTURE_PHASES	GAEB 3.1 §§2.8.2.5, 5.4, 3.2 §§4.6.8, 11.2.4, 3.3 §§4.6.9, 11.2.3, 3.4 §§4.6.9, 12.2.3 BoQBody 1	a lot group requires a bill with lots
+REF_LOT	ref.lot	ALL	@STRUCTURE_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 LotGrp 1 and tgRefBoQCtgy	RefLotNo must identify a lot at the top level of the bill
+# BOQ_COMPONENTS: X84 carries the prices alone; its labels belong to the X83.
+BOQ_COMPONENTS	boq.components	ALL	80 81 82 83 85 86	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 9–10	a unit price breakdown requires NoUPComps matching the number of labels
+OZ_ALTERNATIVE_ORDER	oz.alternative	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2	base and alternatives require the same scope, with the base first
+OZ_ALTERNATIVE_MISSING	oz.alternative	3.2 3.3 3.4	@STRUCTURE_PHASES	GAEB 3.2–3.4 §4.5.2	a base must have at least one alternative
+REF_BASE_USE	ref.base-use	3.2 3.3 3.4	@BILLS	GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem	RefBaseItem must identify a BaseUseItem with a different role
+REF_USE_UNIT	ref.use-unit	3.2 3.3 3.4	@BILLS	GAEB 3.2–3.4 §4.5.6	linked BaseUseItem and ExtUseItem positions must have the same QU
+REF_REPETITION	ref.repetition	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4	a repetition requires a preceding base with the same unit
+REF_PERFORMANCE	ref.performance	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 PerfDescr 1–2	a performance description must precede its uses and have a unique number of at most four digits
+MARKUP_LIST	markup.list	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 4	MarkupSubQty is required for ListInSubQty and forbidden for other markup types
+MARKUP_GROUP	markup.group	3.1	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.11	consecutive markups on preceding items must use the same method
+MARKUP_VAT	markup.vat	ALL	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.11, 3.2 §4.6.13, 3.3/3.4 §4.6.14	all items in the surcharge basis must have the same VAT rate
+REF_ITEM	ref.item	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.5.4, 3.2–3.4 §4.5.4 and Lib MarkupSubQty/RefItem	markup must reference an item
+AWARD_MAINTENANCE	award.maintenance	ALL	@CONTRACT_PHASES	GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1, tgSpecialType, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 AwardInfo 1–2	MaintInfo requires a maintenance contract
+AWARD_FRAMEWORK	award.framework	ALL	@CONTRACT_PHASES	GAEB 3.1 §2.8.1.1, 3.2–3.4 §4.6.1, tgSpecialType, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 AwardInfo 1–2	MastAgrInfo requires a framework agreement
+SUSTAINABILITY_CATALOG	sustainability.catalog	3.4	@SUSTAINABILITY_PHASES	GAEB 3.4 §11.3.1 p. 84	duplicate sustainability catalogue key within the bill
+SUSTAINABILITY_INDICATOR	sustainability.indicator	3.4	@SUSTAINABILITY_PHASES	GAEB 3.4 §11.3.1 p. 84	duplicate indicator key within one position
+SUSTAINABILITY_STAGE	sustainability.stage	3.4	@SUSTAINABILITY_PHASES	GAEB 3.4 §11.3.1 p. 84	duplicate life cycle stage within one indicator
+SUSTAINABILITY_VALUE	sustainability.value	3.4	@SUSTAINABILITY_PHASES	GAEB 3.4 §11.3.1 pp. 81–82	indicator value must not be negative
+SUSTAINABILITY_SOURCE	sustainability.source	3.4	84	GAEB 3.4 §11.3.1 and X84 tgSustainabilityIndicator/Source	the source of an X84 indicator must be a URL
+MEASUREMENT_TOTAL	measurement.total	3.2 3.3 3.4	@TAKEOFF_BILLED_PHASES	GAEB 3.2–3.4 §7.3	the stated Qty of a position must be the sum of its takeoff rows
+MEASUREMENT_METHOD	measurement.method	3.2 3.3 3.4	@TAKEOFF_PHASES	GAEB 3.2–3.4 §§7.2.1–2	takeoff rows require a procedure in QtyDetermInfo
+MEASUREMENT_ADDRESS	measurement.address	3.2 3.3 3.4	@TAKEOFF_PHASES	GAEB 3.2–3.4 §7.2.2, REB-VB 23.003 (2009) §§2.2.5, 4.2 p. 32	invalid REB address in columns 70–75
+MEASUREMENT_SIGN	measurement.sign	3.2 3.3 3.4	@TAKEOFF_PHASES	GAEB 3.2–3.4 §§7.1, 7.2.2, REB-VB 23.003 (2009) §§2.1.2–3, table 1 pp. 18–20	only coordinates and stations may carry signs in fixed fields
+MEASUREMENT_OPERATOR	measurement.operator	3.2 3.3 3.4	@TAKEOFF_PHASES	GAEB 3.2–3.4 §§7.1, 7.2.2, REB-VB 23.003 (2009) §§2.1.3, 2.2.2.2, table 1 p. 19	FN 00 and FN 30 permit only +, -, *, / and the closing =
+MEASUREMENT_DUPLICATE	measurement.duplicate	3.2 3.3 3.4	@TAKEOFF_PHASES	GAEB 3.2–3.4 §7.2.2, REB-VB 23.003 (2009) §§2.2.5, 4.2 p. 32	the REB sheet and line address must be unique
+MEASUREMENT_EXPLANATION	measurement.explanation	3.2 3.3 3.4	@TAKEOFF_EXTENSION_PHASES	BVBS X31 (25.10.2018) §1, GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6	the first nine characters must match REB columns 14–22
+MEASUREMENT_LENGTH	measurement.length	3.2 3.3 3.4	@TAKEOFF_EXTENSION_PHASES	BVBS X31 (25.10.2018) §1, GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6	BVBS:Explanation exceeds 56 characters
+MEASUREMENT_COMMENT	measurement.comment	3.3 3.4	@TAKEOFF_EXTENSION_PHASES	GAEB 3.3/2021 §7.5, 3.3/2023 and 3.4 §7.6 rule 3	a comment row cannot carry BVBS:Explanation
+MEASUREMENT_ATTACHMENT_NAME	measurement.attachment-name	3.3 3.4	31	GAEB 3.3/2023 and 3.4 §7.4	one embedded attachment per name, even for multiple references
+MEASUREMENT_ATTACHMENT_DATA	measurement.attachment-data	3.3 3.4	31	GAEB 3.3/2023 and 3.4 §7.4, XML Schema Part 2 §3.2.16	embedded attachment data must be Base64
+TEXT_OWNER	text.owner	ALL	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	owner additions in DetailTxt require ComplTSA
+TEXT_BIDDER	text.bidder	ALL	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 1, tgCompleteText	bidder additions in DetailTxt require ComplTSB
+TEXT_OUTLINE_V31	text.outline	3.1	@MARKED_TEXT_PHASES	GAEB 3.1 §5.4 Description 2	an OutlTxt addition in CompleteText requires ComplTSB
+TEXT_OUTLINE_V32	text.outline	3.2 3.3 3.4	@MARKED_TEXT_PHASES	GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Description 2	an OutlTxt addition in CompleteText requires ComplTSA
+TEXT_SHORT	text.short	ALL	@MARKED_TEXT_PHASES	GAEB 3.1 §2.8.2.6, 3.2 §4.6.9, 3.3/3.4 §4.6.10, tgOutlineText	standalone outline additions require OutlTSA
+TEXT_SHORT_BIDDER	text.short-bidder	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2 §§4.6.15, 8.4.3, 10.2, 3.3/3.4 §§4.6.16, 8.1.3.2, 8.2.2.2, 10.1, 10.2, 10.3.2	only the issuer may add outline text
+TEXT_LABEL	text.label	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2 §§4.6.15, 8.4.3, 10.2, 3.3/3.4 §§4.6.16, 8.1.3.2, 8.2.2.2, 10.1, 10.2, 10.3.2	MarkLbl must be unique within a description

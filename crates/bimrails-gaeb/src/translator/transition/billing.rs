@@ -153,7 +153,7 @@ impl<'a> Writer<'a> {
                         return Err(error(
                             bill,
                             "phase.input",
-                            &format!("{} ({})", BILL.message, BILL.source),
+                            &format!("{} ({})", BILL.meta.message(), BILL.meta.source()),
                         ));
                     }
                     self.skipped.insert(bill);

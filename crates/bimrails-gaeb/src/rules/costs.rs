@@ -1,12 +1,11 @@
-use super::{Rule, V32, V33, V34};
+use super::{Rule, generated};
 use crate::PositionNumber;
 use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
 };
 
-pub(crate) const PHASES: &[&str] = &["50.1", "50.2", "51.1", "51.2", "52", "80"];
-const SOURCE: &str = "GAEB 3.2 §10.2, 3.3/3.4 §10.3.2, Lib5x tgBoQInfo/tgItem";
+pub(crate) use super::generated::COST_PHASES as PHASES;
 
 #[derive(Debug)]
 pub(crate) struct Definition {
@@ -105,43 +104,23 @@ impl Bill<'_> {
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
     Rule {
-        code: "cost.currency",
-        source: "GAEB 3.2 §§4.6.17, 10.2, 3.3/3.4 §§4.6.18, 10.3.2",
-        message: "cost values must use the bill currency",
-        versions: &[V32, V33, V34],
-        phases: &["52"],
+        meta: &generated::COST_CURRENCY,
         violated: |v| matches!(v, Observation::Currency),
     },
     Rule {
-        code: "cost.position",
-        source: "GAEB 3.2 §§4.2.1, 10.2, 3.3/3.4 §§4.2.1, 10.3.2",
-        message: "calculation requires a unique existing bill position",
-        versions: &[V32, V33, V34],
-        phases: &["52"],
+        meta: &generated::COST_POSITION,
         violated: |v| matches!(v, Observation::Position),
     },
     Rule {
-        code: "cost.surcharge",
-        source: SOURCE,
-        message: "a surcharge position cannot receive cost approaches",
-        versions: &[V32, V33, V34],
-        phases: &["52"],
+        meta: &generated::COST_SURCHARGE,
         violated: |v| matches!(v, Observation::Surcharge),
     },
     Rule {
-        code: "cost.complement",
-        source: "GAEB 3.2 §§4.6.15, 10.2, 3.3/3.4 §§4.6.16, 10.3.2",
-        message: "unexpected or repeated bidder addition",
-        versions: &[V32, V33, V34],
-        phases: &["52"],
+        meta: &generated::COST_COMPLEMENT,
         violated: |v| matches!(v, Observation::Complement),
     },
     Rule {
-        code: "cost.key-duplicate",
-        source: SOURCE,
-        message: "cost type keys must be unique within each bill",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::COST_KEY_DUPLICATE,
         violated: |v| {
             matches!(
                 v,
@@ -153,35 +132,19 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         },
     },
     Rule {
-        code: "cost.description",
-        source: SOURCE,
-        message: "a cost type requires a description",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::COST_DESCRIPTION,
         violated: |v| matches!(v,Observation::Type{fields,..} if !fields.description),
     },
     Rule {
-        code: "cost.unit",
-        source: SOURCE,
-        message: "a cost type requires a unit",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::COST_UNIT,
         violated: |v| matches!(v,Observation::Type{fields,..} if !fields.unit),
     },
     Rule {
-        code: "cost.markup",
-        source: SOURCE,
-        message: "a cost type requires a markup percentage",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::COST_MARKUP,
         violated: |v| matches!(v,Observation::Type{fields,..} if !fields.markup),
     },
     Rule {
-        code: "cost.key-missing",
-        source: SOURCE,
-        message: "cost approach must reference a cost type in the same bill",
-        versions: &[V32, V33, V34],
-        phases: PHASES,
+        meta: &generated::COST_KEY_MISSING,
         violated: |v| matches!(v, Observation::Reference { known: false }),
     },
 ];

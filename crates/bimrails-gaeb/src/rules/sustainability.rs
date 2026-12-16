@@ -1,4 +1,4 @@
-use super::{Rule, V34};
+use super::{Rule, generated};
 use bigdecimal::{BigDecimal, Zero};
 use std::sync::LazyLock;
 
@@ -11,11 +11,7 @@ pub(crate) enum Observation {
     Source(String),
 }
 
-const KEYS: &str = "GAEB 3.4 §11.3.1 p. 84";
-pub(crate) const PHASES: &[&str] = &[
-    "50.1", "50.2", "51.1", "51.2", "52", "80", "81", "82", "83", "84", "85", "86", "87", "86ZR",
-    "89", "89B",
-];
+pub(crate) use super::generated::SUSTAINABILITY_PHASES as PHASES;
 
 // §11.3.1 applies to Indicator/@Value. §11.3.2 types Stage/@Value as tgFloat only.
 fn negative(value: &str) -> bool {
@@ -76,44 +72,24 @@ fn valid_url(url: &str) -> bool {
 
 pub(crate) static RULES: &[Rule<Observation>] = &[
     Rule {
-        code: "sustainability.catalog",
-        source: KEYS,
-        message: "duplicate sustainability catalogue key within the bill",
-        versions: &[V34],
-        phases: PHASES,
+        meta: &generated::SUSTAINABILITY_CATALOG,
         violated: |o| matches!(o, Observation::Catalog),
     },
     Rule {
-        code: "sustainability.indicator",
-        source: KEYS,
-        message: "duplicate indicator key within one position",
-        versions: &[V34],
-        phases: PHASES,
+        meta: &generated::SUSTAINABILITY_INDICATOR,
         violated: |o| matches!(o, Observation::Indicator),
     },
     Rule {
-        code: "sustainability.stage",
-        source: KEYS,
-        message: "duplicate life cycle stage within one indicator",
-        versions: &[V34],
-        phases: PHASES,
+        meta: &generated::SUSTAINABILITY_STAGE,
         violated: |o| matches!(o, Observation::Stage),
     },
     Rule {
-        code: "sustainability.value",
-        source: "GAEB 3.4 §11.3.1 pp. 81–82",
-        message: "indicator value must not be negative",
-        versions: &[V34],
-        phases: PHASES,
+        meta: &generated::SUSTAINABILITY_VALUE,
         violated: |o| matches!(o,Observation::Value(v) if negative(v)),
     },
     // The general Lib annotation expressly permits program names and local paths.
     Rule {
-        code: "sustainability.source",
-        source: "GAEB 3.4 §11.3.1 and X84 tgSustainabilityIndicator/Source",
-        message: "the source of an X84 indicator must be a URL",
-        versions: &[V34],
-        phases: &["84"],
+        meta: &generated::SUSTAINABILITY_SOURCE,
         violated: |o| matches!(o,Observation::Source(s) if !valid_url(s)),
     },
 ];

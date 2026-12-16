@@ -144,8 +144,8 @@ impl Layout {
                     layout.offer_issues.push(Issue::new(
                         p.item.offset,
                         code,
-                        rule.message,
-                        rule.source,
+                        rule.meta.message(),
+                        rule.meta.source(),
                     ));
                 }
             }
