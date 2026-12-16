@@ -116,6 +116,78 @@ def test_ava_position_totals(root: Path) -> None:  # noqa: F811
         assert lines[number].total == expected, number
 
 
+BREAKDOWN = ("1.10.25.10", "1.10.25.20", "1.10.25.30")
+
+
+def printed_components(lines: list[str], number: str) -> list[Decimal]:
+    """The unit price components 46.pdf prints for a position: labelled
+    values between its heading and its quantity line."""
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"{number} "))
+    found = []
+    for line in lines[start + 1 :]:
+        if re.fullmatch(rf"{NUMBER} \S+ {NUMBER} {NUMBER}", line):
+            break
+        if m := re.fullmatch(
+            rf"(?:Material|Lohn|Geräte|Nachunterneh)\s+({NUMBER})", line
+        ):
+            found.append(amount(m.group(1)))
+    return found
+
+
+def item_at(tree: ET._Element, number: str) -> ET._Element:
+    *groups, part = number.split(".")
+    (item,) = [
+        i
+        for i in tree.iter("{*}Item")
+        if i.get("RNoPart") == part
+        and [a.get("RNoPart") for a in i.iterancestors("{*}BoQCtgy")][::-1] == groups
+    ]
+    return item
+
+
+def components(item: ET._Element) -> list[Decimal]:
+    return [
+        Decimal(str(item.findtext(f"{{*}}UPComp{i}")))
+        for i in range(1, 7)
+        if item.find(f"{{*}}UPComp{i}") is not None
+    ]
+
+
+def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
+    """AVA 4.7: the unit price breakdown of 1.10.25.10, 20 and 30 is the
+    printed one, adds up to the unit price (3.3 §4.6.5), passes the rule
+    check, and a changed component is reported at its position."""
+    lines = pdf(root / "files", 46)
+    (path,) = (root / "files" / "49").iterdir()
+    tree = ET.fromstring(path.read_bytes(), ET.XMLParser(remove_blank_text=True))
+    raw = ET.tostring(tree, pretty_print=True)
+    tree = ET.fromstring(raw)
+    findings = gaeb.Document(raw).check_rules()
+    assert not [f for f in findings if f.code == "item.price-components"]
+    for number in BREAKDOWN:
+        item = item_at(tree, number)
+        parts = components(item)
+        assert [p for p in parts if p] == printed_components(lines, number), number
+        assert sum(parts, Decimal(0)) == Decimal(str(item.findtext("{*}UP"))), number
+        changed = ET.fromstring(raw)
+        part = next(
+            n
+            for n in item_at(changed, number)
+            if ET.QName(n).localname.startswith("UPComp") and Decimal(str(n.text))
+        )
+        part.text = str(Decimal(str(part.text)) + Decimal("0.001"))
+        last = max(n.sourceline or 0 for n in item.iter())
+        reported = [
+            f.line
+            for f in gaeb.Document(ET.tostring(changed)).check_rules()
+            if f.code == "item.price-components"
+        ]
+        assert any(
+            line is not None and item.sourceline <= line <= last  # type: ignore[operator]
+            for line in reported
+        ), (number, reported)
+
+
 def test_ava_unit_price_decimals(root: Path) -> None:  # noqa: F811
     """AVA 4.12: the unit price of 2.1.1.10 keeps three decimals."""
     assert any(

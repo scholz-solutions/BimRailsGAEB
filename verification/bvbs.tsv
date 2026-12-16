@@ -40,7 +40,7 @@ AVA	4.3	Gesamtbeträge in den Bereichen	verification/test_evaluation.py::test_pr
 AVA	4.4	Summe von Positionen 1.10.10	verification/test_evaluation.py::test_printouts
 AVA	4.5	GB von Alternativbereichen und -positionen	test_bvbs.py::test_ava_position_totals
 AVA	4.6	Zuschlag auf Bereiche	test_bvbs.py::test_ava_position_totals
-AVA	4.7	EP-Aufgliederung	n/a: unproven; Line exposes no unit price components
+AVA	4.7	EP-Aufgliederung	test_bvbs.py::test_ava_price_breakdown
 AVA	4.8	Pauschale Summe auf Bereiche	verification/test_evaluation.py::test_printouts
 AVA	4.9	GB der Zuschlagspositionen	test_bvbs.py::test_ava_position_totals
 AVA	4.10	Mehrere Zuschläge auf Positionen	test_bvbs.py::test_ava_position_totals
