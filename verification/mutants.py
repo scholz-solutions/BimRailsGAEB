@@ -167,8 +167,22 @@ def arguments() -> argparse.Namespace:
     return options
 
 
+def pristine() -> bool:
+    """Whether the crate matches the commit; SIGKILL can leave a mutant behind."""
+    command = ["git", "diff", "--quiet", "HEAD", "--", f"crates/{PACKAGE}"]
+    return subprocess.run(command, cwd=ROOT, check=False).returncode == 0
+
+
 def main() -> int:
     options = arguments()
+    if not pristine():
+        print(
+            f"crates/{PACKAGE} has uncommitted changes; restore it first",
+            file=sys.stderr,
+        )
+        return 2
+    # Turn SIGTERM into SystemExit, so `judge` restores the mutated file.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     options.out.mkdir(parents=True, exist_ok=True)
     table = options.out / "outcomes.tsv"
     done = {}
