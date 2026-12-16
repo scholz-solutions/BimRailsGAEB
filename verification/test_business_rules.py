@@ -51,6 +51,7 @@ class Inventory:
     requirement: str
     disposition: str
     detail: str
+    basis: str
     page: str
     reviewed: str
 

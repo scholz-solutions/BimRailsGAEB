@@ -26,6 +26,4 @@ this suite; see its docstring and [MUTANTS.md](MUTANTS.md).
 `requirements.tsv` lists the requirements of the Fachdokumentation 3.1–3.4 and
 how each is checked. `passages.tsv` maps every normative passage, found by a
 scan of the Fachdokumentation PDFs outside the repository and stored only as a
-digest, to these requirements; `disagreements.tsv` records where a second,
-independent extraction read a requirement differently and how that was
-settled. Only a person sets `reviewed` to `yes`.
+digest, to these requirements. Only a person sets `reviewed` to `yes`.

@@ -45,5 +45,5 @@ extend-glob = ["bid_depth.py"]
 extend-words = { Titel = "Titel" }
 
 [type.rule-catalog]
-extend-glob = ["disagreements.tsv"]
+extend-glob = ["requirements.tsv"]
 extend-words = { oder = "oder" }

@@ -1,5 +1,5 @@
-"""The rule catalog: requirements, the passages of the Fachdokumentation that
-state them, and the differences to an independent second extraction."""
+"""The rule catalog: requirements and the passages of the Fachdokumentation
+that state them."""
 
 import csv
 import re
@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 DIGEST = re.compile(r"^[0-9a-f]{12}$")
 REASONS = ("descriptive", "permission", "process", "xsd", "duplicate", "fragment")
+SOURCES = ("REB-VB", "Lib XSD", "X89 element table")
 
 
 def table(name: str) -> list[dict[str, str]]:
@@ -23,14 +24,10 @@ def targets(reference: str) -> list[str]:
     return [] if reference.startswith("none: ") else reference.split()
 
 
-def outside(disagreements: list[dict[str, str]]) -> set[str]:
-    """Requirements whose basis lies outside the Fachdokumentation (an XSD
-    annotation, REB-VB), as settled in disagreements.tsv."""
-    return {
-        row["id"]
-        for row in disagreements
-        if row["field"] == "basis" and row["resolution"].startswith("basis: ")
-    }
+def outside(requirements: list[dict[str, str]]) -> set[str]:
+    """Requirements whose basis is a source no passage states: REB-VB, an
+    annotation of the Lib XSD or the X89 element table."""
+    return {row["id"] for row in requirements if row["basis"].startswith(SOURCES)}
 
 
 def passage_problems(
@@ -71,14 +68,12 @@ def passage_problems(
 @dataclass(frozen=True)
 class Status:
     passages_unmapped: int
-    disagreements_open: int
     reviewed: int
     requirements: int
 
     def __str__(self) -> str:
         return (
             f"rule catalog: passages unmapped: {self.passages_unmapped}, "
-            f"disagreements open: {self.disagreements_open}, "
             f"requirements reviewed: {self.reviewed}/{self.requirements}"
         )
 
@@ -94,9 +89,6 @@ def status() -> Status:
     ]
     return Status(
         passages_unmapped=len(unmapped),
-        disagreements_open=sum(
-            not row["resolution"] for row in table("disagreements.tsv")
-        ),
         reviewed=sum(row["reviewed"] == "yes" for row in requirements),
         requirements=len(requirements),
     )
