@@ -14,7 +14,7 @@ import bimrails_gaeb as gaeb
 import pytest
 import test_profiles
 from check import schema
-from foreign import Original
+from foreign import Original, select
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -38,10 +38,24 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         # A request (X83) can be derived into a bid (X84).
         if row.phase == "83" and row.tree.find(".//{*}Itemlist") is not None:
             largest[row.version] = row
+    if "3.4" not in largest and "3.3" in largest:
+        largest["3.4"] = converted(files, largest["3.3"])
     metafunc.parametrize(
         "large",
         [pytest.param(r, id=f"{r.version}-{r.path.name}") for r in largest.values()],
     )
+
+
+def converted(files: Path, row: Original) -> Original:
+    """No publisher issues a 3.4 X83 yet: the largest 3.3 request in 3.4
+    (GAEB 3.4 is a successor of 3.3 with the same phases)."""
+    target = select(files, "3.4", "83")
+    assert target is not None
+    result = gaeb.Document(row.path.read_bytes()).convert("3.4")
+    raw = result.document.to_bytes()
+    assert not schema(target.xsd).validate(gaeb.Document(raw))
+    tree = ET.fromstring(raw).getroottree()
+    return row._replace(xsd=target.xsd, version="3.4", tree=tree)
 
 
 @cache
