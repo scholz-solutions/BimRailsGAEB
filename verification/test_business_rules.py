@@ -69,11 +69,14 @@ UNREACHABLE = {
 # (DECISIONS.md, K4). They remain unproven.
 UNPROVEN = {
     "measurement.total": "no official X80–X89B sample has takeoff rows; generated rows are not REB-evaluable",
-    "invoice.amount": "no official X89/X89B sample; generated invoice amounts already disagree with Qty × UP",
-    "invoice.approval": "no official X89/X89B sample with supplements; generated invoices give no reference finding",
-    "invoice.discount": "no official X89/X89B sample; generated BoQ totals give no reference finding",
-    "invoice.total": "no official X89/X89B sample; generated BoQ totals give no reference finding",
 }
+# Rules whose base is built by another property: no official X89/X89B sample
+# exists, and XSD-generated invoices are inconsistent. test_invoices.py bills
+# oracle-valid contracts and checks the amounts independently first.
+ELSEWHERE = dict.fromkeys(
+    ("invoice.amount", "invoice.approval", "invoice.discount", "invoice.total"),
+    "proven by test_invoices.py on invoices billed from oracle-valid contracts",
+)
 # Rules on the BVBS:Explanation extension (3.4 §7.6), which the official XSD
 # does not admit: their documents are never schema-valid.
 EXTENSION = {"measurement.explanation", "measurement.length", "measurement.comment"}
@@ -201,8 +204,8 @@ def detect(
 @pytest.mark.parametrize("code", CODES)
 def test_rule(oracle: Reference, root: Path, code: str) -> None:  # noqa: F811
     case = violations.CASES.get(code)
-    if code in UNREACHABLE or code in UNPROVEN:
-        pytest.skip(UNREACHABLE.get(code) or UNPROVEN[code])
+    if code in UNREACHABLE or code in UNPROVEN or code in ELSEWHERE:
+        pytest.skip(UNREACHABLE.get(code) or UNPROVEN.get(code) or ELSEWHERE[code])
     assert case is not None, f"no violation derived for {code}"
     candidates = [
         (base, n)
@@ -329,6 +332,6 @@ def test_inventory_matches_registered_rules() -> None:
             problems += row_problems(row, rules)
     if missing := set(rules) - named:
         problems.append(f"not inventoried {sorted(missing)}")
-    if stray := (set(UNREACHABLE) | set(UNPROVEN)) - set(rules):
+    if stray := (set(UNREACHABLE) | set(UNPROVEN) | set(ELSEWHERE)) - set(rules):
         problems.append(f"stray {sorted(stray)}")
     assert not problems, "\n".join(problems)
