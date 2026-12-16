@@ -18,6 +18,43 @@ Where the official documents leave a choice open, the choice and its reason.
   every declaration is `xs:IDREF`. In all pinned GAEB schemas that is
   `IDRef` (123 declarations); none declares `xs:IDREFS`, an element of type
   `xs:IDREF` or a type derived from it, so those forms are not handled.
+  The values come from a scan of the bytes and are looked up in batches of
+  4096 distinct tokens (`id('a b …')` must return as many elements, since
+  an element carries at most one `xs:ID`). The former single XPath over
+  all attributes exceeded libxml2's limit of ten million nodes per node set
+  in the 246 MB copy of K14 and reported `cannot resolve IDREF values`.
+  The scan also tokenizes correctly: libxml2 2.9.14's `id()` keeps leading
+  whitespace in the first token, so `IDRef=" A "` was reported as dangling
+  although System.Xml accepts it (checked with the reference validator).
+- **Streaming validation (K3, K14).** libxml2 builds a tree of about eight
+  times the input for validation (1.9 GB for 246 MB). A document is
+  therefore first validated as a stream (`validate_file` on a temporary
+  file only the owner can read; the `libxml` crate streams only from a
+  path) on a context of its own: libxml2 2.9 keeps a stream's locator in the
+  context, and a later tree validation on it read freed memory (crash on
+  the first invalid document). A stream checks the same constraints except
+  that libxml2 records `xs:ID` values only on attribute nodes of a tree: a
+  duplicate `xs:ID` passes (verified on a copy of `2008-003.X86`) and the
+  IDREF check has no ID table. `schema/identity.rs` closes both gaps where
+  the element name decides whether an attribute is `xs:ID`; this holds in
+  all pinned GAEB schema sets except those with `xs:redefine` (X31, X50,
+  X51), which always use the tree. The stream's verdict counts only if
+  libxml2 accepts the document, every element is in the target namespace
+  (other namespaces may hold unassessed wildcard content), no `xsi:type`
+  or `xml:id` occurs, the `xs:ID` values are unique and every IDREF names
+  one of them, and the declaration names UTF-8 (the tree parser ignores a
+  declared encoding of the normalized bytes, a stream would follow it).
+  Otherwise the tree validates as before, so every diagnostic still comes
+  from the tree. Compared on all 44 publisher files and 334 mutated
+  copies (duplicate and malformed IDs, dangling and padded IDREFs,
+  `xsi:type`, `xml:id`, a foreign declared encoding, a missing element),
+  the verdicts and diagnostics equal the previous ones except for the padded
+  IDREFs above and the columns described next.
+- **Byte order mark.** quick-xml counts positions after a byte order mark,
+  so `locate` built its marked copy three bytes off and every schema
+  diagnostic of a file with a BOM lost its column. Positions now add the
+  mark; the eleven BOM files among the publisher files show the column of the
+  offending start tag.
 - **Editor and dangling references.** Since that fix, the editor refuses a
   replacement that removes an ID still referenced elsewhere with
   `xsd.validation`. `edits.entries` accepts that code exactly when an
@@ -276,34 +313,73 @@ routes.
 
 - **Inputs.** The deleted benchmark timed one copied item in a collapsed
   bill, a hand-built document. `test_scaling.py` takes the largest official
-  X83 and X86 bill per version up to 1 MiB (six bills, 28–74 positions) and
-  repeats every numbered entry of each item list 100 times, renumbered in
-  order, with fresh IDs. Copies leave out `ALNGroupNo`/`ALNSerNo`: the
-  group number stops at 999 (`tgALNGroupNo`), and System.Xml rejected
-  copies with fresh groups. Each 100× copy must be valid for System.Xml and
-  libxml2 and yield the same rule codes as the original. The 1× input is the
-  original file.
-- **Size limit.** The 2.8 MB bill of 2560 positions (3.1 `2008-003.X86`)
-  becomes 246 MB at 100×; reading, validating and comparing it needs more
-  than the 6 GB the shared machine allows per process (libxml2 failed to
-  allocate its identity-constraint node sets, `differences` a 590 MB
-  buffer). Measured once without that limit: read 91×, schema 120×, rules
-  142× repeated on hot caches; with cold caches rules 96×, schema 119×.
-  Per position, the cost stopped growing from 30× on, so the excess is
-  the 1× working set fitting in the CPU cache (96 MB L3 here), not an
-  algorithm. libxml2's schema validation builds a full tree; streaming
-  validation (`validate_file`) measured 12.9 ms at 1× and 1097 ms at 100×
-  (85×), but the `libxml` crate streams only from a file path, and a
-  temporary file per validation was not worth it here. Left open.
+  X83 and X86 bill per version, whatever its size (six bills, 28–2560
+  positions, 0.1–2.8 MB), and repeats every numbered entry of each item
+  list 100 times, renumbered in order, with fresh IDs. Copies leave out
+  `ALNGroupNo`/`ALNSerNo`: the group number stops at 999 (`tgALNGroupNo`),
+  and System.Xml rejected copies with fresh groups. Each 100× copy must be
+  valid for System.Xml and libxml2 and yield the same rule codes as the
+  original. The 1× input is the original file. The 100× copy of
+  `2008-003.X86` has 256,000 positions and 246 MB; the reference validator
+  reads it from a file (`Reference.validate_file`), because base64 in one
+  JSON line exceeded the 2 GB heap of the .NET process.
+
+- **Result** (median of 7 cold calls, ratio 100× / 1×, Rust and Python):
+
+  | Bill | read | schema | rules | differences | write |
+  | --- | --- | --- | --- | --- | --- |
+  | 3.1 X83 `2008-001` (74 positions) | 35 / 34 | 31 / 29 | 49 / 34 | 21 / 25 | 9 / 8 |
+  | 3.1 X86 `2008-003` (2560) | 75 / 77 | 84 / 82 | 95 / 93 | 48 / 47 | 59 / 72 |
+  | 3.2 X83 (28) | 58 / 51 | 48 / 39 | 20 / 9 | 30 / 29 | 8 / 10 |
+  | 3.2 X86 (74) | 39 / 44 | 52 / 61 | 53 / 52 | 20 / 24 | 8 / 9 |
+  | 3.3 X83 (28) | 44 / 51 | 48 / 40 | 18 / 18 | 24 / 29 | 7 / 7 |
+  | 3.3 X86 (74) | 43 / 44 | 55 / 58 | 58 / 43 | 23 / 24 | 6 / 7 |
+
+  At 100× `2008-003.X86` takes 2.1 s to read, 1.1 s to validate, 61 ms
+  for the rules, 0.66 s to compare and 48 ms to write. Python over Rust is
+  0.84–1.15 for reading, validating and comparing, up to 1.44 for writing
+  (`to_bytes` copies into a `bytes` object) and up to 2.4 for the rules of
+  a small bill, where the call itself (about 10 µs) dominates.
+
+- **Margin.** All operations are linear; the ratio approaches 100 where the
+  1× call has no fixed cost left. Rules on `2008-003.X86` cost about 250 ns
+  per position at either size (94–95×), dominated by `item.total` (exact
+  decimal products). Under parallel load on the shared machine the same
+  ratio was measured at 102× once, before the item rules ran in one pass.
+  This is the operation closest to the bound.
+
+- **What scaled badly, and the fixes.** `check_rules` reparsed the whole
+  document on every call to recompute takeoff totals for
+  `measurement.total`; that now happens once while reading (rules on
+  `2008-003.X86`: 13.8 ms to 0.65 ms at 1×, 699 ms to 61 ms at 100×). The
+  item rules made five passes over the positions; one pass reads each
+  position once (70 ms to 61 ms at 100×). Schema validation built
+  libxml2's tree (parse 95×, tree validation 104×, freeing the tree another
+  0.9 s at 100× against 5 ms at 1×); a stream (see K3) takes 83×. The IDREF
+  check failed outright at 100× (see K3).
+
+- **Memory** (peak resident set, 246 MB copy of `2008-003.X86`). Before:
+  reading 2.26 GB (the roxmltree tree is transient; a `Document` keeps
+  1.07 GB: the bytes, decimals and the bill projection), schema validation
+  3.42 GB and 1.9 GB more resident afterwards in the validator thread's
+  heap, with a wrong result. After: reading unchanged, validation adds
+  nothing measurable, `differences` holds both trees for 1.9 GB more. The
+  whole K14 test peaks at 5.2 GB in Python (the lxml tree that builds the
+  copy, then two documents while comparing) and 4.9 GB in the Rust example.
+  The test creates documents only where it needs them and passes bytes, not
+  documents, to the timing functions, so at most two documents live at once.
+
 - **Timing.** Rust (`examples/scaling.rs`) and Python use the same
   procedure: one warm-up call, then single calls, each after writing one
   byte per cache line of a 256 MiB buffer, median of 7. Repeating a call in
   a loop would time the small bill from the cache, which the single call on
   the large bill never sees. Ratios use medians; the test fails above 100×.
+
 - **Operations.** Read: `Document(bytes)`. Check: `check_rules` and
   `Schema.validate`, timed separately. Compare: `differences` against a
   copy with the first and last quantity changed, so the single-edit shortcut
   does not apply. Write: `to_bytes` plus writing the file.
+
 - **`parallel` (review 5.6).** Measured on the ten real bills above 512 KiB
   and on 100× copies, built with and without the feature and with only the
   fast read path disabled (median of 9 cold calls each). The fast read path

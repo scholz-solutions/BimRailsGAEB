@@ -21,10 +21,15 @@ while (Console.ReadLine() is string line)
         if (!set.IsCompiled) throw new InvalidDataException(request[0]);
         schemas.Add(request[0], set);
     }
-    Console.WriteLine(JsonSerializer.Serialize(Validate(set, Convert.FromBase64String(request[1]))));
+    // A document of hundreds of megabytes comes as a path instead of base64
+    // (no colon in that alphabet), so it is read as a stream.
+    using Stream input = request[1].StartsWith("file:", StringComparison.Ordinal)
+        ? File.OpenRead(request[1]["file:".Length..])
+        : new MemoryStream(Convert.FromBase64String(request[1]));
+    Console.WriteLine(JsonSerializer.Serialize(Validate(set, input)));
 }
 
-static List<string[]>? Validate(XmlSchemaSet set, byte[] raw)
+static List<string[]>? Validate(XmlSchemaSet set, Stream raw)
 {
     var settings = new XmlReaderSettings {
         ValidationType = ValidationType.Schema, Schemas = set, XmlResolver = null,
@@ -36,7 +41,7 @@ static List<string[]>? Validate(XmlSchemaSet set, byte[] raw)
     string? name = null;
     try
     {
-        using var reader = XmlReader.Create(new MemoryStream(raw), settings);
+        using var reader = XmlReader.Create(raw, settings);
         while (reader.Read())
         {
             if (reader.NodeType == XmlNodeType.Element)

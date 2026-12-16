@@ -68,7 +68,13 @@ class Reference:
         return OracleError(f"reference validator {state}, no answer for {xsd}")
 
     def validate(self, xsd: Path, raw: bytes) -> Fields | None:
-        request = [str(xsd), base64.b64encode(raw).decode("ascii")]
+        return self._ask([str(xsd), base64.b64encode(raw).decode("ascii")], xsd)
+
+    def validate_file(self, xsd: Path, document: Path) -> Fields | None:
+        """Validate a file the validator reads itself, for large documents."""
+        return self._ask([str(xsd), f"file:{document.resolve()}"], xsd)
+
+    def _ask(self, request: list[str], xsd: Path) -> Fields | None:
         assert self.process.stdin is not None
         try:
             print(json.dumps(request), file=self.process.stdin, flush=True)

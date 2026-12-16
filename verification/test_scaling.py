@@ -1,7 +1,7 @@
 """K14. Time the public operations on official bills and on 100-fold copies.
 
-Each official X83 and X86 bill, the largest per version, is copied item by
-item until it has 100 times as many positions. The reference validator must
+The largest official X83 and X86 bill per version, whatever its size, is
+copied item by item until it has 100 times as many positions. The reference validator must
 accept the copy and the library must find the same rule codes as in the
 original. Rust times come from `crates/bimrails-gaeb/examples/scaling.rs`,
 Python times from the installed bindings with the same procedure.
@@ -29,9 +29,6 @@ from foreign import Original, foreign
 from lxml import etree as ET
 
 FACTOR = 100
-# The 100-fold copy of a bill up to 1 MiB stays well within 6 GB of memory.
-# The 2.8 MB bill of 2560 positions would need more (see DECISIONS.md).
-MAX_BYTES = 1 << 20
 OPERATIONS = ("read", "schema", "rules", "differences", "write")
 # Larger than the last-level cache of current CPUs; as in the Rust example.
 EVICT_BYTES = 256 << 20
@@ -51,8 +48,6 @@ def bills(files: Path) -> list[Original]:
     largest: dict[tuple[str, str], Original] = {}
     for row in foreign(files):
         if row.family != "Award" or row.phase not in {"83", "86"}:
-            continue
-        if row.path.stat().st_size > MAX_BYTES:
             continue
         key = row.version, row.phase
         best = largest.get(key)
@@ -113,20 +108,28 @@ def renumber(items: ET._Element, factor: int) -> None:
             node.set("RNoPart", number.zfill(width) if padded else number)
 
 
-def scaled(tree: ET._ElementTree, factor: int) -> ET._ElementTree:
-    tree = deepcopy(tree)
+def scaled(path: Path, factor: int) -> bytes:
+    """The bill at `path` with every item list repeated `factor` times."""
+    tree = ET.parse(path, ET.XMLParser(no_network=True, resolve_entities=False))
     for items in tree.iter("{*}Itemlist"):
         renumber(items, factor)
-    return tree
+    return ET.tostring(tree, xml_declaration=True, encoding="UTF-8")
 
 
 def changed(raw: bytes) -> bytes:
     """Change the first and the last quantity, so no single text edit explains it."""
-    spans = [m.span(1) for m in re.finditer(rb"<Qty>([^<]+)</Qty>", raw)]
-    for start, end in (spans[-1], spans[0]):
-        quantity = Decimal(raw[start:end].decode()) + 1
-        raw = raw[:start] + str(quantity).encode() + raw[end:]
-    return raw
+    pattern = re.compile(rb"<Qty>([^<]+)</Qty>")
+    first = pattern.search(raw)
+    last = pattern.match(raw, raw.rfind(b"<Qty>"))
+    assert first
+    assert last
+    assert first.start() < last.start()
+    parts, end = [], 0
+    for match in (first, last):
+        quantity = Decimal(match.group(1).decode()) + 1
+        parts += [raw[end : match.start(1)], str(quantity).encode()]
+        end = match.end(1)
+    return b"".join([*parts, raw[end:]])
 
 
 def positions(doc: gaeb.Document) -> int:
@@ -153,9 +156,10 @@ def measure(samples: int, operation: Callable[[], object]) -> float:
 
 
 def python(
-    xsd: Path, raw: bytes, other: gaeb.Document, out: Path, samples: int
+    xsd: Path, raw: bytes, other_raw: bytes, out: Path, samples: int
 ) -> dict[str, float]:
     doc = gaeb.Document(raw)
+    other = gaeb.Document(other_raw)
     validator = schema(xsd)
     operations: dict[str, Callable[[], object]] = {
         "read": lambda: gaeb.Document(raw),
@@ -251,39 +255,43 @@ def test_scaling(
 ) -> None:
     samples: int = pytestconfig.getoption("scaling_samples")
     original = bill.path.read_bytes()
-    findings = {d.code for d in gaeb.Document(original).check_rules()}
-    big = scaled(bill.tree, FACTOR)
-    copy = ET.tostring(big, xml_declaration=True, encoding="UTF-8")
-    del big
-    sizes = {1: (original, changed(original)), FACTOR: (copy, changed(copy))}
+    reference = gaeb.Document(original)
+    findings = {d.code for d in reference.check_rules()}
+    count = positions(reference)
+    del reference
     measured: dict[int, tuple[dict[str, float], dict[str, float]]] = {}
+    name = f"{bill.path.parent.name}/{bill.path.name}"
     with TemporaryDirectory(dir=root) as tmp:
-        folder = Path(tmp)
-        for size, (raw, other_raw) in sizes.items():
+        files = Path(tmp) / "document", Path(tmp) / "other", Path(tmp) / "output"
+
+        def run(size: int, raw: bytes) -> None:
+            files[0].write_bytes(raw)
+            other_raw = changed(raw)
+            files[1].write_bytes(other_raw)
             doc = gaeb.Document(raw)
-            other = gaeb.Document(other_raw)
             items = positions(doc)
             if size == FACTOR:
                 # The copy is a real bill: valid for System.Xml and libxml2,
                 # with the same findings and 100 times the positions.
-                assert oracle.validate(bill.xsd, raw) is not None, bill.path
+                assert oracle.validate_file(bill.xsd, files[0]) is not None, name
                 assert not schema(bill.xsd).validate(doc)
                 assert {d.code for d in doc.check_rules()} == findings
-                assert items == FACTOR * positions(gaeb.Document(original))
-            assert len(doc.differences(other)) == 2
-            files = folder / "document", folder / "other", folder / "output"
-            files[0].write_bytes(raw)
-            files[1].write_bytes(other_raw)
+                assert items == FACTOR * count
+            assert len(doc.differences(gaeb.Document(other_raw))) == 2
+            # Only one process holds the documents at a time.
+            del doc
+            gc.collect()
             native_ns = rust(native, bill.xsd, files, samples)
-            python_ns = python(bill.xsd, raw, other, files[2], samples)
+            python_ns = python(bill.xsd, raw, other_raw, files[2], samples)
             assert files[2].read_bytes() == raw
-            name = f"{bill.path.parent.name}/{bill.path.name}"
             timings.extend(
                 Timing(name, items, size, op, native_ns[op], python_ns[op])
                 for op in OPERATIONS
             )
             measured[size] = native_ns, python_ns
-            del doc, other
+
+        run(1, original)
+        run(FACTOR, scaled(bill.path, FACTOR))
     slower = {
         (language, op): big[op] / small[op]
         for language, small, big in (
