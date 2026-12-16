@@ -1,3 +1,6 @@
+//! X96 purchase orders placed on an X94 quotation or an earlier X96 call order.
+//! Implements GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
+
 use super::{
     Line, Mismatch,
     delivery::{self, Call},

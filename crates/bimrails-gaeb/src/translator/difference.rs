@@ -1,3 +1,6 @@
+//! Compares two GAEB documents element by element along indexed paths.
+//! A single plain text change is found from the bytes without building either tree.
+
 use super::{Document, Node, parse};
 use crate::{
     Difference,

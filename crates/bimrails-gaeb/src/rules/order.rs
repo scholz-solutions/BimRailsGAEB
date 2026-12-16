@@ -1,3 +1,5 @@
+//! Rules on call orders and delivery indicators in the trade phases X93, X94 and X96.
+//! GAEB 3.1 §7.1, 3.2–3.4 §9.1.
 use super::{Rule, generated};
 
 #[derive(Debug)]

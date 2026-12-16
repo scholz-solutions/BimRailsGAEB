@@ -1,3 +1,6 @@
+//! Applies bidder discounts to bill and section totals while a bid is prepared.
+//! Children close before their parents, so each adjustment acts on rounded subtotals once
+//! (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17).
 use super::{Award, BidData, BigDecimal, Decimal, HashMap, Issue, Prices};
 use crate::{award::bid_amounts::Section, pricing::Adjustment};
 use std::collections::HashSet;

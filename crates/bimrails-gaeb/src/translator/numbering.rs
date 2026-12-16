@@ -1,3 +1,5 @@
+//! Reads `BoQBkdn` OZ masks and observes category and position numbers against them.
+
 use super::{
     Node,
     award::framework_item,

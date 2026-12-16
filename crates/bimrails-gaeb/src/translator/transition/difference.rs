@@ -1,3 +1,4 @@
+//! Award of a GAEB 3.1/3.2 difference X85 together with its named main X84 into X86.
 use super::{
     Derivation, Document, IssueData, Node, Writer,
     contract::{items, nodes},

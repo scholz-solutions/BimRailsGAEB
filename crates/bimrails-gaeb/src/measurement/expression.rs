@@ -1,3 +1,7 @@
+//! Arithmetic expressions in REB takeoff rows, parsed and evaluated in exact decimals.
+//! Free formulas (FN 91) and fixed-field chains (FN 00, FN 30) share one
+//! evaluator; powers follow REB-VB 23.003 (2009) §2.1.4.
+
 use super::{Edition, address, formula};
 use bigdecimal::{BigDecimal, One, Signed, ToPrimitive, Zero};
 

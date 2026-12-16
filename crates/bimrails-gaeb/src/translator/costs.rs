@@ -1,3 +1,6 @@
+//! XML boundary for cost types, cost approaches and elemental costings in X50, X51, X52 and X80.
+//! It also checks an X52 calculation against the bill it prices.
+
 use super::{
     Node, error,
     fields::{child, position_number, required, text},

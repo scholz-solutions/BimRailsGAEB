@@ -1,3 +1,6 @@
+//! In-place markup changes for content models that differ between GAEB 3.1 and 3.2–3.4.
+//! Each one inserts, renames or removes tags without reserializing the element.
+
 use super::super::fields::child;
 use super::{Edit, Node, Plan, Shape, path, scalar};
 

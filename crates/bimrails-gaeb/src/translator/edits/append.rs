@@ -1,3 +1,6 @@
+//! Finds the insertion point at the end of an element and wraps inserted markup.
+//! An entry appended to a bill or category gets a `BoQBody` or `Itemlist` when the parent has none.
+
 use super::{Diagnostic, Node, error, scoped};
 use crate::translator::fields::child;
 use std::ops::Range;

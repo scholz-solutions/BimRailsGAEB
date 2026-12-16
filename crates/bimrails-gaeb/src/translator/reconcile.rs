@@ -1,3 +1,6 @@
+//! Reads priced bills and cost elements to match items across bills and cost documents.
+//! Embedded X50 and X51 bills apply `AddItem` overrides from GAEB 3.3/3.4 Lib5x.
+
 use super::{
     Node,
     costs::{Projection, normalized_key},

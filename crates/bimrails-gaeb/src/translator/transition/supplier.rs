@@ -1,3 +1,4 @@
+//! Order exchanges X93 to X94 and X96 to X97, and purchases or deliveries from X94 or X96 to X96.
 use super::{Diagnostic, Node, Shape, Step, Writer, member, scalar};
 use crate::rules::order::{CALL, Observation};
 use crate::{

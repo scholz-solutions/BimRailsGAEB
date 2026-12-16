@@ -1,3 +1,6 @@
+//! Collects observations on bill layout, item references and contract details.
+//! The rules that judge them live in `crate::rules::structure`.
+
 use super::{
     Node,
     award::markup,

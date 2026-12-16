@@ -1,3 +1,7 @@
+//! Exact XML decimals that keep their lexical form, and exact numbers computed from them.
+//! Parsing accepts the `xs:decimal` lexical space of W3C XML
+//! Schema Part 2 §3.2.3 and bounds its length.
+
 use bigdecimal::BigDecimal;
 
 /// Exact numeric result. Equality and ordering ignore trailing zeroes.

@@ -1,3 +1,6 @@
+//! XML boundary for REB 23.003 takeoffs in X31 and in bills with embedded takeoffs.
+//! The row arithmetic lives in `crate::measurement`.
+
 mod edits;
 mod pair;
 use super::{

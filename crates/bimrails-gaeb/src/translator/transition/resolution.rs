@@ -1,3 +1,4 @@
+//! Bid checks before an award, and resolution of compact X85 entries against X83 by OZ.
 use super::{Document, IssueData, contract::items, parse};
 use crate::{
     Diagnostic,

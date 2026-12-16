@@ -1,3 +1,6 @@
+//! Supplier order documents and the comparison of a supplier response with its originating order.
+//! Implements GAEB 3.1 §7.1 and 3.2–3.4 §9.1 (`tgOrderInfo`, `tgRefItems`).
+
 pub(crate) mod delivery;
 pub(crate) mod inquiry;
 pub(crate) mod purchase;

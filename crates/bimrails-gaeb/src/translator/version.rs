@@ -1,3 +1,6 @@
+//! Per-version `Translator` settings for what GAEB 3.1 to 3.4 express differently.
+//! Element membership comes from `shapes.tsv`, and `Version` looks up its editions there.
+
 use super::{
     Node, Projection, fields,
     shapes::{self, Edition},

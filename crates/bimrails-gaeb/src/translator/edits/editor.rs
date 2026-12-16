@@ -1,3 +1,5 @@
+//! Working copy for bill edits whose element handles follow each committed change.
+
 use super::{
     BillEdit, BillEntry, Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse,
     token, unique,

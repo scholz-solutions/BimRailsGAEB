@@ -1,3 +1,6 @@
+//! Byte-range edits on the original input and the writer that applies them.
+//! Bytes outside the edited ranges stay identical, also in UTF-16 input.
+
 use super::{Diagnostic, Document, edits::append::at_end};
 use quick_xml::escape::escape;
 use quick_xml::{Reader, events::Event};

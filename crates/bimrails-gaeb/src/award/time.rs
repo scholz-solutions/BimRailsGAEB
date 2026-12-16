@@ -1,3 +1,5 @@
+//! Prepares and checks X84Z time contract bids against their X83Z invitation (GAEB 3.2–3.4 §5.2).
+//! `Bill` and `Row` also describe the bills that `framework` and `call_off` compare.
 use super::Issue;
 use crate::{Bidder, Decimal};
 use std::collections::{BTreeMap, HashMap, HashSet};

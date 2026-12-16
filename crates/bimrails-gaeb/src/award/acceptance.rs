@@ -1,3 +1,6 @@
+//! Checks an X86 award against the X83 invitation and the offer it accepts.
+//! The translator supplies a `Record` for each of the three documents, and the expected
+//! amounts and totals come from `contract::price` (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
 use super::{
     Award, BREAKDOWN, COMPLEMENTS, Issue, PositionNumber, QUANTITY, STRUCTURE, Term, Terms,
     complements::{Passage, links},

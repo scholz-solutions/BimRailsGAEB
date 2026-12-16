@@ -1,3 +1,5 @@
+//! Prepares and checks bidder values for the GAEB 3.4 sustainability indicators of a position.
+//! GAEB 3.4 §11.1.2 permits omission. A supplied value must name a requested indicator and stage.
 use super::{Award, Issue, Position};
 use crate::{BidData, Decimal};
 use std::collections::{BTreeMap, HashMap, HashSet};

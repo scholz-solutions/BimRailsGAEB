@@ -1,3 +1,4 @@
+//! X83 to X93 price inquiry for selected supplier articles.
 use super::{Derivation, Input, Node, Writer, contract::items, field, member};
 use crate::{
     Decimal, Diagnostic, Inquiry, IssueData,

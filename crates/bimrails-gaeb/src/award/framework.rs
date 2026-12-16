@@ -1,3 +1,5 @@
+//! Checks an X86ZR framework award against its X83Z invitation and the awarded X84Z bid.
+//! GAEB 3.2–3.4 §5.2.
 use super::{
     Issue,
     time::{self, Bill},

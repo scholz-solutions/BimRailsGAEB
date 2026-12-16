@@ -1,3 +1,4 @@
+//! X83 and X84 to X86 contract award, with the element replacement and totals other routes share.
 use super::{Node, Shape, Step, Writer, calendar, field, member};
 use crate::{
     AwardData, Diagnostic, Document,

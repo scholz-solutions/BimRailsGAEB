@@ -1,3 +1,6 @@
+//! Per-transition rules for the source elements a derived document keeps, copies or omits.
+//! Every retained element still has to belong to the target XSD profile.
+
 use super::Names;
 
 #[derive(Clone, Copy)]

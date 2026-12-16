@@ -1,3 +1,5 @@
+//! Projects each document family into its model and exposes it as `Model` and `Translated`.
+
 use super::{Document, Node, award, costs, invoice, measurements, order};
 use crate::{
     Diagnostic, Model, Profile,

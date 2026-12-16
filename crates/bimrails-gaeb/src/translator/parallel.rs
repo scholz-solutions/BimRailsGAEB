@@ -1,3 +1,6 @@
+//! Runs two computations on scoped threads when the `parallel` feature is enabled.
+//! Without the feature, both run in sequence on the calling thread.
+
 use std::thread;
 
 fn joined<T>(worker: thread::ScopedJoinHandle<'_, T>) -> T {

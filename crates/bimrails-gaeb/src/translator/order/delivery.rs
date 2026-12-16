@@ -1,3 +1,6 @@
+//! Reads X96 call orders and their terms to compare a delivery or purchase with its source.
+//! GAEB 3.1 §§4.3, 7.1, 3.2–3.4 §§3.3, 9.1.
+
 use super::{Node, field, scalar};
 use crate::{
     Decimal, Diagnostic, Document,

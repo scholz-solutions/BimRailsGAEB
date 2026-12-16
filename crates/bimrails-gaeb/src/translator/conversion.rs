@@ -1,3 +1,7 @@
+//! Converts a document to another GAEB edition by splicing its original bytes.
+//! Content the target cannot express becomes a [`Loss`], and missing target
+//! fields become open diagnostics.
+
 use super::{
     Diagnostic, Document,
     fields::required,

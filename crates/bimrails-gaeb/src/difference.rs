@@ -1,3 +1,6 @@
+//! Path-by-path comparison of the character data in two GAEB element trees.
+//! The translator supplies both trees through `Branch`; this module does not parse XML.
+
 use std::collections::HashMap;
 
 /// One changed value. The two sides retain their spelling, including decimal scale.

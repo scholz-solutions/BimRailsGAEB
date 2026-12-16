@@ -1,3 +1,5 @@
+//! Inserts REB takeoff rows into X31 items in address order without reserializing existing rows.
+
 use crate::{
     Diagnostic, Document, IssueData, SchemaValidator,
     measurement::address,

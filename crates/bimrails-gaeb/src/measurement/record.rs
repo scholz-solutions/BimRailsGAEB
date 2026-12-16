@@ -1,3 +1,7 @@
+//! Reading of 80-column REB takeoff rows into fields, formula blocks and their results.
+//! Follows the row layout of REB-VB 23.003 (2009) §§2.1.2–3,
+//! 2.2.2.2 and the 1979 restrictions of §4.1.
+
 use super::{
     Edition, Takeoff, address,
     expression::{Expression, Value},

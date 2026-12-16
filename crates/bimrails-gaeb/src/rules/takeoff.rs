@@ -1,3 +1,5 @@
+//! Rules on quantity takeoff rows, their totals and their embedded attachments.
+//! GAEB 3.2–3.4 §7 and REB-VB 23.003 define the row layout.
 use super::{Rule, generated};
 use crate::measurement::FieldIssue;
 use std::collections::HashSet;

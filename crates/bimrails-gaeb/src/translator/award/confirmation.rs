@@ -1,3 +1,6 @@
+//! Reads X86 and X87 contract terms for the order confirmation check.
+//! It also derives the total of a `MarkupItem` from its surcharge operands.
+
 use super::{child, position_number, required, text};
 use crate::{
     Decimal, Diagnostic, Document,

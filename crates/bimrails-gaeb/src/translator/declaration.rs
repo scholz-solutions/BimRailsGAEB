@@ -1,3 +1,7 @@
+//! Checks the version, encoding and standalone values of the XML declaration.
+//! XML 1.0 §§2.8–2.9, 4.3.3. It also hides a valid declaration from roxmltree
+//! without shifting byte offsets or line endings.
+
 use super::utf16::Order;
 use crate::Diagnostic;
 use quick_xml::events::BytesStart;

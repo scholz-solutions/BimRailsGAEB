@@ -1,3 +1,5 @@
+//! Collects observations on sustainability catalogs and item indicators in GAEB 3.4 bills.
+
 use super::{Node, scalar};
 use crate::{
     Profile,

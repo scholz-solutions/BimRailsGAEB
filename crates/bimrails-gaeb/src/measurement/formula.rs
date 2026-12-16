@@ -1,3 +1,6 @@
+//! The REB standard formulas for profiles, solids, stations, means and coordinate polylines.
+//! Angles are in gon (REB-VB 23.003 (2009) §2.1.4, §2.5.1 table 1).
+
 use bigdecimal::{BigDecimal, One, Signed, Zero};
 
 type Row = Vec<Option<BigDecimal>>;

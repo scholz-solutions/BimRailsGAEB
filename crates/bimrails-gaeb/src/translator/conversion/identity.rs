@@ -1,3 +1,7 @@
+//! Rewrites `GAEBInfo` `Version` and `VersDate` for the target edition.
+//! Text, CDATA and character references keep their boundaries, radix and
+//! leading zeros (XML 1.0 §4.1).
+
 use super::{Diagnostic, Loss, Node, Plan, path, rewrite, scalar};
 
 // XML 1.0 §4.1. GAEB header digits are two-digit codes in decimal and

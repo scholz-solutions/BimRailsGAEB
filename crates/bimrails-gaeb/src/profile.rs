@@ -1,3 +1,6 @@
+//! Supported GAEB identities: version, exchange phase, namespace and document family.
+//! The table of supported profiles is [`crate::profiles`]; this module looks entries up in it.
+
 use crate::{Version, profiles};
 
 /// A phase declared by at least one supported GAEB schema.

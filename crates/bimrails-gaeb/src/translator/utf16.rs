@@ -1,3 +1,6 @@
+//! Decodes UTF-16 input and maps UTF-8 offsets back to the original bytes.
+//! Edits are encoded in the byte order of the input.
+
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]

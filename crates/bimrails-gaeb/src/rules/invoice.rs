@@ -1,3 +1,4 @@
+//! Rules on item amounts, totals, surcharges and positions of X89 and X89B invoices.
 use super::{Rule, generated};
 use crate::{
     Decimal,

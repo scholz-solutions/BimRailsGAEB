@@ -1,3 +1,6 @@
+//! Prepares and checks X85 alternative bids against the X83 invitation they modify.
+//! Each position carries an `AlterBidStatus`. A difference bid in 3.1 and 3.2 transmits only the
+//! changed items and names its base offer (GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15).
 use super::{Award, Issue, Position, check_header, check_position, preparation::Plan};
 use crate::{BidData, rules::RuleContext};
 use std::collections::{BTreeMap, HashMap, HashSet};

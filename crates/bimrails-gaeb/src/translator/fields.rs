@@ -1,3 +1,5 @@
+//! Element lookups and OZ readers shared by the translator modules.
+
 use super::{Node, error, scalar};
 use crate::{Diagnostic, PositionNumber};
 

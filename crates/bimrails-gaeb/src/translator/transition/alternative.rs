@@ -1,3 +1,4 @@
+//! X83 to X85 alternative and difference bids, and their check against the invitation by OZ.
 use super::{Derivation, Input, Node, Writer, bid::Response, contract::items, member, parse};
 use crate::{
     AlternativeData, Diagnostic, Document, IssueData,

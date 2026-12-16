@@ -1,3 +1,5 @@
+//! Checks the numbered subdescriptions (`tgSubDescr`) of a bid position against the request.
+//! An X84 may omit subdescriptions that carry no bidder fields.
 use super::{
     BREAKDOWN, Issue, ItemFacts, NOT_OFFERED, Position, check_quantity, missing_components,
 };

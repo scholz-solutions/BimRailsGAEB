@@ -1,3 +1,5 @@
+//! Checks that an X87 order confirmation repeats the terms of the X86 award.
+//! The contractor may change supplement positions (GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3).
 use super::{Issue, PositionNumber, Terms};
 use std::collections::{HashMap, VecDeque};
 

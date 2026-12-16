@@ -1,3 +1,6 @@
+//! Reads invitation, bid and contract bills into records for the X86 award check.
+//! The comparison itself lives in `crate::award::acceptance`.
+
 use super::{categories, child, position_number, required, totals::adjustment};
 use crate::{
     Diagnostic, Document, Profile,

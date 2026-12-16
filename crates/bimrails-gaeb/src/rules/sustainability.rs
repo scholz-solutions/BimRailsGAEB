@@ -1,3 +1,5 @@
+//! Rules on GAEB 3.4 sustainability catalogues, indicators, stages, values and sources.
+//! A source is checked against RFC 3986 syntax without resolving it.
 use super::{Rule, generated};
 use bigdecimal::{BigDecimal, Zero};
 use std::sync::LazyLock;

@@ -1,3 +1,6 @@
+//! Quantity determination documents and the evaluation of their REB rows into position quantities.
+//! Follows REB-VB 23.003 in the 1979 and 2009 editions and rounds to three places only for output.
+
 mod expression;
 mod formula;
 pub(crate) mod pair;

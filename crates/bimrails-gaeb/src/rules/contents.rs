@@ -1,3 +1,5 @@
+//! Rules on the required content of items and the change status of supplement positions.
+//! `CHANGE_RULES` check `CONo` and `COStatus` against the phase.
 use super::{ItemFacts, Rule, RuleContext, generated};
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]

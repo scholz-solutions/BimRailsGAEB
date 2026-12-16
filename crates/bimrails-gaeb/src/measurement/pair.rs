@@ -1,3 +1,7 @@
+//! Checks of an X31 quantity determination against the bill it derives from.
+//! Implements GAEB 3.2–3.4 §§7.1–7.3 and matches positions by
+//! complete OZ, since XML IDs differ across files.
+
 use super::{Entry, QtyDeterm};
 use crate::rules::Issue;
 use std::collections::{HashMap, HashSet};

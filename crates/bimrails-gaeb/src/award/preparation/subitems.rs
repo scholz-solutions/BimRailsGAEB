@@ -1,3 +1,5 @@
+//! Validates bidder prices, quantities and components for numbered subdescriptions of a bid.
+//! GAEB 3.1 §§2.7.4.2, 2.8.2.8, 3.2–3.4 §4.4.2 and `tgSubDescr`.
 use super::{Award, BidData, Decimal, Issue, ItemFacts, PRICE_COMPONENTS, Plan, RuleContext};
 use crate::{award::SubItem, rules::digits::integer_digits};
 use std::collections::HashMap;

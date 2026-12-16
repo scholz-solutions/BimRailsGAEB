@@ -1,3 +1,5 @@
+//! Rules on the digit limits of quantities, unit prices and totals.
+//! GAEB §2.1.2 limits the integer part apart from the XSD `totalDigits` facet.
 use super::{Rule, generated};
 use crate::Decimal;
 

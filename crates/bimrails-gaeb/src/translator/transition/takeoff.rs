@@ -1,3 +1,4 @@
+//! X31 quantity takeoff from measurements embedded in a bill (GAEB 3.2–3.4 §§7.1–7.3).
 use super::{
     Derivation, Input, Node, Step, Writer, contract::Change, escape, field, member, scalar,
 };

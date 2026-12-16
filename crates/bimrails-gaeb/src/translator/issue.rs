@@ -1,3 +1,6 @@
+//! Writes the `GAEBInfo` creation date and issuing program of a reissued or edited document.
+//! GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
+
 use super::{
     Node,
     edits::append::wrap,

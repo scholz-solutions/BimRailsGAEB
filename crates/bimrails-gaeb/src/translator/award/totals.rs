@@ -1,3 +1,6 @@
+//! Reads totals, adjustments and VAT rates of bill sections for net and gross recalculation.
+//! The arithmetic lives in `crate::award::totals` and `crate::pricing`.
+
 use super::{Document, Node, categories, child, error, position, required, scalar, unselected};
 use crate::{
     BillTotal, Decimal, Diagnostic, ItemAmount,

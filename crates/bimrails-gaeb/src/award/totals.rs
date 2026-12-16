@@ -1,3 +1,5 @@
+//! Computes item amounts, section subtotals and net and gross totals of a contract bill.
+//! `Amounts` distributes section discounts over the VAT bases (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17).
 use super::{Position, priced_offer};
 use crate::{
     Decimal, ItemAmount,

@@ -1,3 +1,7 @@
+//! Applies `BillEdit` operations to positions and categories by splicing the original bytes.
+//! An edit fails if it breaks the schema or introduces an OZ, element reference
+//! or category tax finding the document did not have before.
+
 use super::{
     Document, Node,
     award::framework_item,

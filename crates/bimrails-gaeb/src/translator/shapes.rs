@@ -1,3 +1,5 @@
+//! Element structures, value facets and editions read from the XSD-derived `shapes.tsv`.
+
 use crate::Profile;
 use regex::Regex;
 use std::sync::LazyLock;

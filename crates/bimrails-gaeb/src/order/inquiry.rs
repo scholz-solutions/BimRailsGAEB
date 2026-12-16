@@ -1,3 +1,6 @@
+//! Selection of X83 supplier articles for an X93 project inquiry.
+//! Implements GAEB 3.1 §7 and 3.2–3.4 §9.
+
 use super::Mismatch;
 use crate::Decimal;
 use std::collections::{BTreeMap, HashSet};

@@ -1,3 +1,4 @@
+//! X86 to X89 or X89B invoices, from billed quantities or without positions.
 use super::{
     Derivation, Edition, Node, Strategy, Writer,
     contract::{Change, items},

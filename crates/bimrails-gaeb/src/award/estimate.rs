@@ -1,3 +1,5 @@
+//! Applies cost estimates to an X81 bill before it is written as an X82 cost estimate.
+//! It rejects values for unrequested fields and reports missing prices as open issues.
 use super::{
     Award, Issue, Position,
     contract::{Prices, price},

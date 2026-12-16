@@ -1,3 +1,7 @@
+//! Elemental costing: cost elements, their cost approaches and the unit cost of each approach.
+//! For comparison with an external bill, elements resolve to an OZ through
+//! their project bill reference (GAEB 3.3/3.4 §§10.1–2).
+
 use crate::{
     Decimal, PositionNumber,
     reconcile::{Bill, CostElement, Project},

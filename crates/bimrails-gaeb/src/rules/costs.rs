@@ -1,3 +1,5 @@
+//! Rules on cost types, cost approaches and X52 calculations compared with their bill.
+//! GAEB 3.2 §10.2, 3.3/3.4 §10.3.2.
 use super::{Rule, generated};
 use crate::PositionNumber;
 use std::{

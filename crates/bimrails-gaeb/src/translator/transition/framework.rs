@@ -1,3 +1,4 @@
+//! X83Z and X84Z to X86ZR framework agreement, and its check against both.
 use super::{
     Derivation, Input, Node, Writer, calendar, member, parse, scalar,
     time::{lines, nonempty, project},

@@ -1,3 +1,5 @@
+//! Collects observations on text complements and style attributes in descriptions.
+
 use super::{
     Node,
     fields::{child, text},

@@ -1,3 +1,5 @@
+//! Detached positions and categories, imported from XML or built for a profile.
+
 use super::{Diagnostic, Node, container, error, escape, renumber, token};
 use crate::{Award, Error, ItemData, Translated, translator::shapes::Shape};
 use std::{fmt::Write, sync::Arc};

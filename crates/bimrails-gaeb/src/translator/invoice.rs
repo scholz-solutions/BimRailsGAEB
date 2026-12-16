@@ -1,3 +1,6 @@
+//! XML boundary for X89 and X89B invoices and the X86 contract they bill against.
+//! It collects invoice amount observations and checks an invoice against its contract.
+
 use super::{
     Node,
     award::totals::{adjustment, number},

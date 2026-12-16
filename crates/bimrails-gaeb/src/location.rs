@@ -1,3 +1,6 @@
+//! Line and column positions for byte offsets in XML input, and the opaque [`Span`].
+//! Columns count characters, and CRLF counts as one line end (XML 1.0 §2.11).
+
 // Bound the scan per diagnostic even for compact XML without newlines.
 // UTF-8 continuation bytes do not start a new character column.
 const BLOCK: usize = 512;

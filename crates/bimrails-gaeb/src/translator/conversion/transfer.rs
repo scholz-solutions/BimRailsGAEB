@@ -1,3 +1,6 @@
+//! Reads a source document into the version-neutral `Exchange` tree for conversion.
+//! Each record keeps its source node and declared shape, so invalid and unknown content survives.
+
 use super::{
     CurrencyFormat, Diagnostic, Document, Node, Shape, Span, Translator, markup, required, scalar,
 };

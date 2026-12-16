@@ -1,3 +1,6 @@
+//! Selects services for an X86ZE individual order and checks it against its framework award.
+//! GAEB 3.2–3.4 §§5.1–5.3. An ordered service refers to its framework service through `WICNo`,
+//! so a framework OZ must name exactly one service.
 use super::{
     Issue,
     time::{self, Bill, Kind, Row},

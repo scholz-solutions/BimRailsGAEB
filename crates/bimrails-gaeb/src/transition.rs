@@ -1,3 +1,7 @@
+//! Supported transitions between GAEB exchange phases and issuer data for derived documents.
+//! Follows GAEB 3.1 §4.3 and 3.2–3.4 §3.3; `transfer` decides
+//! which source elements each transition keeps.
+
 mod transfer;
 
 pub(crate) use transfer::{Condition, Key, Tender};

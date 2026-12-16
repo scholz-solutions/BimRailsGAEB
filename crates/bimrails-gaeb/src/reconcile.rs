@@ -1,3 +1,7 @@
+//! Item-by-item comparison of amounts in two bills or cost element catalogues.
+//! Items match by complete OZ, including all category levels and the
+//! index (GAEB 3.2 §10.2, 3.3–3.4 §10.3.2).
+
 use crate::{Decimal, PositionNumber, rules::ItemFacts};
 use bigdecimal::{BigDecimal, Zero};
 use std::collections::{HashMap, HashSet};

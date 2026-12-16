@@ -1,3 +1,5 @@
+//! Position numbering, breakdown levels and markup references shared by all bill documents.
+
 use crate::Decimal;
 
 // GAEB tgCONo reserves 0 for the main contract and 999 for the entire order.

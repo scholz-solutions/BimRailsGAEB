@@ -1,3 +1,5 @@
+//! Applies the business rules active for a `RuleContext` to the observations of one document.
+//! `registry` lists every rule these checks apply.
 use super::{
     BusinessRule, ITEM_RULES, ITEM_TOTAL, Issue, ObservedItem, PRICE_COMPONENTS, Rule, RuleContext,
     contents, costs, digits, invoice, numbering, order, structure, sustainability, takeoff, text,

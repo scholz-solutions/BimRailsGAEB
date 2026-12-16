@@ -1,3 +1,5 @@
+//! Selects the X86 supplement positions whose prices a new X83 invitation requests.
+//! `CONo` identifies the supplement of each position (GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3).
 use super::{Issue, ObservedItem};
 use std::collections::{BTreeSet, HashSet};
 

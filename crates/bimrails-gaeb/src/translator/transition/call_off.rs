@@ -1,3 +1,4 @@
+//! X86 or X86ZR framework to X86ZE call-off orders, and their check against the framework.
 use super::{
     Derivation, Input, Node, Writer, calendar, escape, field, member, parse, scalar,
     time::{lines, nonempty, project, project_services},

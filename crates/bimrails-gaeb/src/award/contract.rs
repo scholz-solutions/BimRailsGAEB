@@ -1,3 +1,6 @@
+//! Collects the authority's X86 award decisions and prices the bill they select.
+//! `Choices` tracks decisions on alternative groups, provisional items and supplements, and `price`
+//! recomputes line amounts and group totals for the selected executions.
 use super::{Award, Issue, price_bid};
 use crate::{
     Bidder,

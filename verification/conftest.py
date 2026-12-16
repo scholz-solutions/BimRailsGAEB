@@ -1,3 +1,5 @@
+"""Pytest options, Hypothesis profile and requirement status summary for the verification suite."""
+
 from pathlib import Path
 
 import pytest

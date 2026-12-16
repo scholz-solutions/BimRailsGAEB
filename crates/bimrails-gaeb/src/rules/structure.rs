@@ -1,3 +1,6 @@
+//! Rules on how items, categories and references within one bill relate to each other.
+//! `Structure` pairs alternative groups across a bill, and `TaxBasis` finds surcharges over items
+//! with mixed VAT rates.
 use super::{Rule, generated};
 use crate::{
     Decimal,

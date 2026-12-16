@@ -1,3 +1,6 @@
+//! Checks of billed markups against the surcharge base of the billed contract items.
+//! A `SubQty` covers its share of the billed amount (GAEB 3.2 §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9).
+
 use super::{Line, Observation, PositionNumber, Pricing, Statement};
 use crate::{
     Decimal,

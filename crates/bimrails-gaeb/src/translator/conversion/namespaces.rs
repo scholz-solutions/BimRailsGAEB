@@ -1,3 +1,6 @@
+//! Replaces the source GAEB namespace URI with the target URI in declarations that are in use.
+//! Unused aliases and declarations inside removed fragments stay unchanged (XML Namespaces §6.1).
+
 use super::{Diagnostic, Document, Edit, Loss};
 use quick_xml::{
     Reader, XmlVersion,

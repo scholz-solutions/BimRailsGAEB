@@ -1,3 +1,6 @@
+//! Checks the declared totals, VAT amounts and gross sums of each section of a bid.
+//! Sums come from rounded item contributions in `totals::Amounts`, and the translator supplies
+//! the `Section`s (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17, `tgTotals`).
 use super::{Award, Issue, Offer, totals::Amounts};
 use crate::{Decimal, pricing::Adjustment};
 use bigdecimal::BigDecimal;

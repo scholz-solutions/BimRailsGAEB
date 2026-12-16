@@ -1,3 +1,6 @@
+//! Rules on the OZ breakdown mask and on the category and position numbers it governs.
+//! `Sequence` encodes each OZ as a fixed-width key to find duplicates and descending order
+//! (GAEB 3.1 §2.7.3.4, 3.2–3.4 §4.3.4).
 use super::{Rule, generated};
 use crate::bill::{Alignment, Level, Part};
 use std::collections::HashSet;

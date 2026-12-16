@@ -1,3 +1,5 @@
+//! XML boundary for X93, X94, X96 and X97 orders and the checks between request and reply.
+
 mod delivery;
 use super::{
     Node,

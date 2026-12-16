@@ -1,3 +1,5 @@
+//! Reads takeoff entries from X31 or a bill and checks an X31 against its source bill by OZ.
+
 use super::{
     Decimal, Diagnostic, Document, Edition, Node, Profile, Sequence, child, edition, entry, level,
     parse, required,

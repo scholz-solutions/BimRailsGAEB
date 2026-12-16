@@ -1,3 +1,5 @@
+//! Matches bidder addition labels (`MarkLbl`) between the descriptions of an invitation and a bid.
+//! It also resolves the complement keys of `BidData` to the label they answer.
 use super::{Award, COMPLEMENTS, Issue, preparation::BidData};
 use crate::rules::text::label;
 use std::collections::{HashMap, HashSet, VecDeque};

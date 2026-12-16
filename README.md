@@ -1,7 +1,8 @@
 # BimRailsGAEB
 
-Rust crate `bimrails-gaeb` and Python module `bimrails_gaeb` for GAEB DA XML 3.1–3.4.
-Full conformance is in progress.
+Rust crate `bimrails-gaeb` and Python module `bimrails_gaeb` for GAEB DA XML 3.1–3.4,
+the exchange format for bills of quantities, bids, contracts, orders and invoices
+in German construction. Full conformance is in progress.
 
 ```python
 from pathlib import Path
@@ -18,6 +19,15 @@ with their companion files. Validation ignores schema hints in the input.
 `convert("3.3")` selects the latest release for that phase. Review `losses` and `open`, then validate the target document.
 X83/X84 subtotals exclude category and bill discounts and VAT.
 
+```rust
+use bimrails_gaeb::{Document, Model};
+
+let document = Document::read(&std::fs::read("example.X83")?);
+if let Model::Award(bill) = document.model()? {
+    println!("{} positions", bill.model().lines().len());
+}
+```
+
 ## Development
 
 Use the dev container or install [rustup](https://rustup.rs),
@@ -26,6 +36,7 @@ Building the libxml2 adapter (the opt-in `libxml` feature of the Rust crate,
 enabled by the Python bindings) needs libxml2 headers, pkg-config and libclang.
 Run `uv sync` and `just hooks` once. `just` lists the available commands.
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how the code is organized.
 Run `just check` for routine checks. `just verify` runs the [schema suite](verification/README.md)
 and requires the .NET 10 SDK.
 

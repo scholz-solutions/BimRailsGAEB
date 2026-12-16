@@ -1,3 +1,6 @@
+//! Derivation of a follow-up phase document from its source, with open inputs and losses.
+//!
+//! `crate::transition` decides which phase may follow which, and the submodules write each route's content.
 mod alternative;
 mod bid;
 mod billing;

@@ -1,3 +1,4 @@
+//! X81 to X82 cost estimates from supplied prices.
 use super::{Derivation, Input, Node, Writer, contract::items};
 use crate::{
     Diagnostic, EstimateData, IssueData,

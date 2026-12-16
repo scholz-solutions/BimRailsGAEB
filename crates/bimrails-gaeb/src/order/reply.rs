@@ -1,3 +1,6 @@
+//! Supplier prices and declined items for an X94 quotation or an X97 order confirmation.
+//! The caller keys each entry by the customer's `OrderItem` ID.
+
 use super::Mismatch;
 use crate::Decimal;
 use std::collections::{BTreeMap, BTreeSet, HashSet};

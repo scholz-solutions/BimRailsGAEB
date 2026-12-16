@@ -1,3 +1,7 @@
+//! XSD 1.0 validation of GAEB documents with libxml2 on a dedicated thread.
+//! Validation ignores instance schema hints and leaves GAEB
+//! identity and business rules to other modules.
+
 mod absent;
 mod identity;
 mod redefine;

@@ -1,3 +1,6 @@
+//! Call orders and the checks on a `COfromCO` delivery placed against one.
+//! Implements GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
+
 use super::{Mismatch, Order, compare_customers, error};
 use crate::Decimal;
 use std::collections::{BTreeMap, HashMap};

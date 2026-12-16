@@ -1,3 +1,4 @@
+//! X86 to X83 supplement invitation for selected positions and the descriptions they reference.
 use super::{
     Derivation, Input, Node, Writer,
     contract::{items, nodes},

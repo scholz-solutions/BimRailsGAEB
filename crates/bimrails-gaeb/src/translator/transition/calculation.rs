@@ -1,3 +1,4 @@
+//! Import of X52 calculation data into an existing X80 (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
 use super::{Derivation, Node, Writer, contract::nodes, framework::content, member, parse};
 use crate::{
     Diagnostic, Document, IssueData,

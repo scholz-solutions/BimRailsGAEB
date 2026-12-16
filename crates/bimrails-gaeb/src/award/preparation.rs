@@ -1,3 +1,5 @@
+//! Validates `BidData` against an invitation and computes the `Plan` for an X84 or X85 bid.
+//! The plan holds prices, texts, totals and VAT by source offset, and the inputs still missing.
 mod sections;
 mod subitems;
 use super::{Award, Issue, ItemFacts, Offer, Position, contract::Prices, priced_offer};

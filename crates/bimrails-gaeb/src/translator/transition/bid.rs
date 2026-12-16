@@ -1,3 +1,4 @@
+//! Bidder prices, texts and totals for X83 to X84, shared with the X85 route.
 use super::{Node, Writer};
 use crate::{
     BidData, Bidder, Diagnostic,

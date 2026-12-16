@@ -1,3 +1,4 @@
+//! X83Z to X84Z time-contract percentage bids, and the time-contract bill reading X86ZR and X86ZE share.
 use super::{Derivation, Input, Node, Writer, calendar, member, parse, scalar};
 use crate::{
     Decimal, Diagnostic, Document, IssueData, TimeBid,

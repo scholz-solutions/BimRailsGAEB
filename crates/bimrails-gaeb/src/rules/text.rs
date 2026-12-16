@@ -1,3 +1,5 @@
+//! Rules on owner and bidder additions, outline text and style properties in descriptions.
+//! `label` normalizes `MarkLbl` numbers so that "+01" and "1" name the same addition.
 use super::{Rule, generated};
 
 // tgInteger is unbounded. "+01" and "1" identify the same addition.

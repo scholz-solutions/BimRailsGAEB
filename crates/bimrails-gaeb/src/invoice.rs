@@ -1,3 +1,6 @@
+//! Invoice lines checked against their contract, and contract positions prepared for billing.
+//! Implements GAEB 3.2 §§8.4.8–10 and 3.3/3.4 §§8.1.3.7–9, 8.2.2.7–9.
+
 mod markup;
 
 use crate::{
