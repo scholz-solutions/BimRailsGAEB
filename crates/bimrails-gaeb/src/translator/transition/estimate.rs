@@ -1,8 +1,12 @@
 use super::{Derivation, Input, Node, Writer, contract::items};
 use crate::{
     Diagnostic, EstimateData, IssueData,
-    translator::{award::alternative, fields::text},
+    translator::{
+        award::alternative,
+        fields::{text, token},
+    },
 };
+use std::collections::HashMap;
 
 impl crate::Translated<'_, crate::Award> {
     /// Supply X82 estimates for this X81. Missing inputs remain open.
@@ -55,12 +59,17 @@ impl<'a> Writer<'a> {
             .descendants()
             .filter(|n| n.has_tag_name((ns, "BoQCtgy")) || n.has_tag_name((ns, "BoQInfo")))
             .collect();
+        let mut nets = HashMap::new();
         for group in groups.into_iter().rev() {
             // GAEB 3.1 §2.7.5.3, 3.2–3.4 §4.5.3 and tgBoQCtgy/NotApplBoQ.
             let include = !alternative(group, "ALNBSerNo")
                 && text(group, "NotApplBoQ").as_deref() != Some("Yes");
-            self.totals_for_contract(group, group, include, &mut prices)?;
+            let net = self.totals_for_contract(group, group, include, &mut prices)?;
+            if let Some(id) = group.attribute("ID") {
+                nets.insert(token(id), net);
+            }
         }
-        Ok(())
+        // GAEB 3.2–3.4 §2.1.2: a lot group totals the estimated nets of its lots.
+        self.lot_groups(root, &nets)
     }
 }

@@ -228,8 +228,8 @@ impl<'a> Writer<'a> {
     }
 
     // GAEB 3.2–3.4 §2.1.2: sums add the amounts below them, so a lot group
-    // bills the net totals of the lots it refers to.
-    fn lot_groups(
+    // totals the net totals of the lots it refers to.
+    pub(super) fn lot_groups(
         &mut self,
         root: Node<'a, 'a>,
         nets: &HashMap<&str, Option<BigDecimal>>,
