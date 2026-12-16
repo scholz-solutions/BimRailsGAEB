@@ -1,0 +1,155 @@
+id	reference	versions	requirement	disposition	detail	page	reviewed
+# Rule tables: 3.1 §5.4 (D80–D86), 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 (X80–X86)
+R001	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 AwardInfo 1	3.1 3.2 3.3 3.4	MaintInfo only with SpecialType Maint or MastMaintAgree	rule	award.maintenance	3.1 p. 30, 42; 3.2 p. 39, 84; 3.3 p. 39, 78; 3.4 p. 40, 90	no
+R002	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 AwardInfo 2	3.1 3.2 3.3 3.4	MastAgrInfo only with SpecialType MastAgree or MastMaintAgree	rule	award.framework	3.1 p. 30, 42; 3.2 p. 39, 84; 3.3 p. 39, 78; 3.4 p. 40, 90	no
+R003	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQBkdn 1	3.1 3.2 3.3 3.4	LblBoQBkdn only for type BoQLevel	rule	boq.label	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R004	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQBkdn 2	3.1 3.2 3.3 3.4	an Index level has Length 1	rule	oz.index	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R005	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQBody 1	3.1 3.2 3.3 3.4	no LotGrp without BoQCtgy	rule	oz.lot-group	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R006	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 1	3.1 3.2 3.3 3.4	one BoQBkdn per hierarchy level used	rule	oz.depth	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R007	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 2	3.1 3.2 3.3 3.4	sum of all BoQBkdn lengths at most 14	rule	oz.width	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R008	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 3	3.1 3.2 3.3 3.4	a Lot level stands first	rule	oz.lot	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R009	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 4	3.1 3.2 3.3 3.4	at most one Lot level	rule	oz.lot	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R010	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 5	3.1 3.2 3.3 3.4	exactly one Item level	rule	oz.item	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R011	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 6	3.1 3.2 3.3 3.4	at most five hierarchy levels including the lot before the Item level	rule	oz.depth	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R012	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 7	3.1 3.2 3.3 3.4	an Index level follows the Item level	rule	oz.index, oz.item	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R013	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 8	3.1 3.2 3.3 3.4	at most one Index level	rule	oz.index	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R014	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 9	3.1 3.2 3.3 3.4	NoUPComps exists when unit prices are broken down	rule	boq.components	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R015	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 BoQInfo 10	3.1 3.2 3.3 3.4	LblUPComp count equals NoUPComps	rule	boq.components, item.component-label	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R016	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Description 1	3.1 3.2 3.3 3.4	additions in DetailTxt require ComplTSA and/or ComplTSB	rule	text.owner, text.bidder	3.1 p. 42; 3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R017	3.1 §5.4 Description 2	3.1	an addition in OutlTxt requires ComplTSB	rule	text.outline	3.1 p. 42	no
+R018	3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Description 2	3.2 3.3 3.4	an addition in OutlTxt requires ComplTSA	rule	text.outline	3.2 p. 84; 3.3 p. 78; 3.4 p. 90	no
+R019	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 1	3.1 3.2 3.3 3.4	RefRNo excludes RefPerfNo	xsd	tgItem: xs:choice of RefRNo and RefPerfNo	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R020	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 2	3.1 3.2 3.3 3.4	Qty may be omitted only with QtyTBD or LumpSumItem	rule	item.quantity	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R021	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 3	3.1 3.2 3.3 3.4	with QtyTBD no Qty in X83	rule	item.free-quantity	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R022	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 4	3.1 3.2 3.3 3.4	UPComp1–6 may exist without UPBkdn	none	permission; no document can violate it	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R023	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 5	3.1 3.2 3.3 3.4	no QtySplit with QtyTBD	rule	item.free-split	3.1 p. 31, 43; 3.2 p. 40, 85; 3.3 p. 43, 79; 3.4 p. 44, 91	no
+R024	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 6	3.1 3.2 3.3 3.4	QtySplit parts add up to the item quantity	rule	item.split-total	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R025	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 7	3.1 3.2 3.3 3.4	Qty, QU and Description may be omitted only in X84	rule	item.quantity, item.unit, item.description	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R026	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 8	3.1 3.2 3.3 3.4	supplement positions carry CONo	rule	item.supplement-number	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R027	3.1 §5.4 Item 9	3.1	a supplement position without COStatus has the status of CoInfo	semantics	status inheritance; item.change-status judges the stated COStatus only	3.1 p. 43	no
+R028	3.1 §5.4 Item 10; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Item 9	3.1 3.2 3.3 3.4	SumDescr requires SubDescr outside a repetition	rule	item.sub-description	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R029	3.1 §5.4 Item 11	3.1	supplement positions carry CONo (repeats Item 8)	rule	item.supplement-number	3.1 p. 43	no
+R030	3.1 §5.4 Item 12	3.1	status inheritance (repeats Item 9)	semantics	see 3.1 §5.4 Item 9	3.1 p. 43	no
+R031	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 LotGrp 1	3.1 3.2 3.3 3.4	each lot of a LotGrp is a top-level lot	rule	ref.lot	3.1 p. 43; 3.2 p. 85; 3.3 p. 79; 3.4 p. 91	no
+R032	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 MarkupItem 1	3.1 3.2 3.3 3.4	IdentAsMark basis: marked preceding items up to the previous markup	semantics	markup basis of pricing (Award line amounts, invoice.markup-base)	3.1 p. 44; 3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+R033	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 MarkupItem 2	3.1 3.2 3.3 3.4	AllInCat basis: all preceding items of the category	semantics	markup basis of pricing (Award line amounts, invoice.markup-base)	3.1 p. 44; 3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+R034	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 MarkupItem 3	3.1 3.2 3.3 3.4	ListInSubQty basis: listed items, whole quantity without SubQty	semantics	markup basis of pricing; ref.item checks that RefItem names an item	3.1 p. 44; 3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+R035	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 MarkupItem 4	3.1 3.2 3.3 3.4	MarkupSubQty exactly with ListInSubQty	rule	markup.list	3.1 p. 44; 3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+R036	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 PerfDescr 1	3.1 3.2 3.3 3.4	PerfNo unique in the bill	rule	ref.performance	3.1 p. 22, 44; 3.2 p. 30, 86; 3.3 p. 30, 80; 3.4 p. 31, 92	no
+R037	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 PerfDescr 2	3.1 3.2 3.3 3.4	PerfDescr precedes the items referring to it	rule	ref.performance	3.1 p. 21, 44; 3.2 p. 29, 86; 3.3 p. 29, 80; 3.4 p. 30, 92	no
+R038	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 STLBBauID 1	3.1 3.2 3.3 3.4	the order of STLBBauID is arbitrary	none	permission; no document can violate it	3.1 p. 44; 3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+R039	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Totals 1	3.1 3.2 3.3 3.4	TotAfterDisc equals Total less DiscountPcnt or DiscountAmt	rule	total.discount	3.1 p. 44; 3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+R040	3.1 §5.4 Totals 2	3.1	no VAT and TotalGross in Totals of a category that is not a lot	rule	total.category-tax	3.1 p. 44	no
+R041	3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 Totals 2	3.2 3.3 3.4	(empty in the published text)	none	the rule text is empty in 3.2, 3.3 and 3.4	3.2 p. 86; 3.3 p. 80; 3.4 p. 92	no
+# Prose: 3.1 §2, 3.2–3.4 §§2, 4
+R042	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	the description is unambiguous and exhaustive	none	natural-language quality of the text	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R043	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	unit prices with two decimals, three on request (PrjInfo/UPFracDig)	rule	item.price-decimals	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R044	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	unit price and components up to 10 integer digits	rule	item.price-digits	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R045	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	total amount up to 11 integer digits	rule	item.total-digits	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R046	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	quantity up to 8 integer digits and 3 decimals	rule	item.quantity-digits	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R047	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	the price of a position is quantity times unit price	rule	item.total	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R048	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	totals of bill and categories are sums of the amounts; VAT and gross shown	semantics	Award totals (K10 evaluation); invoice.total for X89/X89B	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R049	3.1 §2.7.1; 3.2 §4.1; 3.3 §4.1; 3.4 §4.1	3.1 3.2 3.3 3.4	the long-text bill describes every partial service	none	natural-language quality of the text	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
+R050	3.1 §2.7.2.1; 3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.1 3.2 3.3 3.4	the OZ is unique within the bill including supplements	rule	oz.duplicate	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
+R051	3.1 §2.7.2.1; 3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.1 3.2 3.3 3.4	the OZ ascends	rule	oz.order	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
+R052	3.1 §2.7.2.1; 3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.1 3.2 3.3 3.4	OZ characters: space, digits, letters, underscore	rule	oz.category-characters, oz.position-characters	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
+R053	3.1 §2.7.2.1; 3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.1 3.2 3.3 3.4	numbers fit the declared length and alphabet of their level	rule	oz.category-width, oz.category-digits, oz.position-width, oz.position-index	3.1 p. 15, 16; 3.2 p. 23, 24; 3.3 p. 23, 24; 3.4 p. 24, 25	no
+R054	3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.2 3.3 3.4	zero, space or underscore only together with other characters	rule	oz.category-zero	3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
+R055	3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.2 3.3 3.4	the index is single, alphanumeric	rule	oz.index-numeric	3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
+R056	3.2 §4.2.1	3.2	the index is left-aligned	rule	oz.index-alignment	3.2 p. 23	no
+R057	3.2 §4.2.1	3.2	no leading zeros on numeric levels	rule	oz.leading-zero	3.2 p. 23	no
+R058	3.1 §2.7.2.3; 3.2 §4.2.3; 3.3 §4.2.3; 3.4 §4.2.3	3.1 3.2 3.3 3.4	sibling categories have distinct numbers	rule	oz.category-duplicate	3.1 p. 16; 3.2 p. 24; 3.3 p. 24; 3.4 p. 25	no
+R059	3.1 §2.7.3.3; 3.2 §4.3.3; 3.3 §4.3.3; 3.4 §4.3.3	3.1 3.2 3.3 3.4	the whole OZ has at most 14 characters	rule	oz.width	3.1 p. 17; 3.2 p. 25; 3.3 p. 25; 3.4 p. 26	no
+R060	3.1 §2.7.3.4; 3.2 §4.3.4; 3.3 §4.3.4; 3.4 §4.3.4	3.1 3.2 3.3 3.4	the chosen breakdown is kept; lower levels may stay unoccupied	rule	oz.depth	3.1 p. 17; 3.2 p. 26; 3.3 p. 26; 3.4 p. 27	no
+R061	3.1 §2.7.3.4; 3.2 §4.3.4; 3.3 §4.3.4; 3.4 §4.3.4	3.1 3.2 3.3 3.4	the printed OZ is unambiguous	none	printing; a library writes no print image	3.1 p. 17; 3.2 p. 26; 3.3 p. 26; 3.4 p. 27	no
+R062	3.1 §2.7.3.5; 3.2 §4.3.5; 3.3 §4.3.5; 3.4 §4.3.5	3.1 3.2 3.3 3.4	a category with positions has no sub-categories	xsd	tgBoQBody: xs:choice of BoQCtgy and Itemlist	3.1 p. 19; 3.2 p. 27; 3.3 p. 27; 3.4 p. 28	no
+R063	3.1 §2.7.4.2; 3.2 §4.4.2; 3.3 §4.4.2; 3.4 §4.4.2	3.1 3.2 3.3 3.4	sub-descriptions numbered from one without gaps	rule	item.sub-number	3.1 p. 21; 3.2 p. 29; 3.3 p. 29; 3.4 p. 30	no
+R064	3.1 §2.7.4.2; 3.2 §4.4.2; 3.3 §4.4.2; 3.4 §4.4.2	3.1 3.2 3.3 3.4	unit price entry in sub-descriptions is enabled only by the owner	pair	bid.input: Award.check_bid compares the bid with its request (K6)	3.1 p. 21; 3.2 p. 29; 3.3 p. 29; 3.4 p. 30	no
+R065	3.1 §2.7.4.3; 3.2 §4.4.3; 3.3 §4.4.3; 3.4 §4.4.3	3.1 3.2 3.3 3.4	performance descriptions precede their positions and have a unique number	rule	ref.performance	3.1 p. 21, 22; 3.2 p. 29, 30; 3.3 p. 29, 30; 3.4 p. 30, 31	no
+R066	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition keeps the unit and follows its base	rule	ref.repetition	3.1 p. 22, 23; 3.2 p. 31; 3.3 p. 31; 3.4 p. 32	no
+R067	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition of a repetition is not allowed	rule	ref.repetition	3.1 p. 23; 3.2 p. 31; 3.3 p. 31; 3.4 p. 32	no
+R068	3.1 §2.7.4.4	3.1	with STLB-Bau and free text the repetition text shows the deviating part	none	natural-language content of the text	3.1 p. 24, 25	no
+R069	3.1 §2.7.4.6; 3.2 §4.4.5; 3.3 §4.4.5; 3.4 §4.4.5	3.1 3.2 3.3 3.4	notes stand before their subject, never inside a partial service	xsd	tgItemlist and tgBoQBody place Remark beside Item, not within it	3.1 p. 26; 3.2 p. 33; 3.3 p. 33; 3.4 p. 34	no
+R070	3.1 §2.7.5.1; 3.2 §4.5.1; 3.3 §4.5.1; 3.4 §4.5.1	3.1 3.2 3.3 3.4	a lump sum has the quantity one	rule	item.lump-quantity, item.lump-invoice	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
+R071	3.1 §2.7.5.1	3.1	a lump sum has the unit psch	rule	item.lump-unit	3.1 p. 27	no
+R072	3.1 §2.7.5.1; 3.1 §2.7.5.3	3.1	a provisional lump sum without total has Qty 1	rule	item.lump-provisional	3.1 p. 27, 29	no
+R073	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	a base has alternatives of the same group, base first	rule	oz.alternative	3.1 p. 28; 3.2 p. 34, 35; 3.3 p. 34, 35; 3.4 p. 35, 36	no
+R074	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	the bidder offers base and all alternatives	pair	bid.price: Award.check_bid (K6)	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
+R075	3.1 §2.7.5.2; 3.2 §4.5.2; 3.3 §4.5.2; 3.4 §4.5.2	3.1 3.2 3.3 3.4	alternatives carry no total in the bill	rule	item.total	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
+R076	3.1 §2.7.5.2; 3.2 §4.5.2	3.1 3.2	alternatives not for price enquiries or to cure defects	none	purpose of the tender, not data	3.1 p. 27; 3.2 p. 34	no
+R077	3.1 §2.7.5.3; 3.2 §4.5.3	3.1 3.2	provisional items only exceptionally	none	tendering policy, not data	3.1 p. 29; 3.2 p. 36	no
+R078	3.1 §2.7.5.3	3.1	all provisional items of a bill use the same total option	rule	bill.provisional-total	3.1 p. 29	no
+R079	3.1 §2.7.5.4; 3.2 §4.5.4; 3.3 §4.5.4; 3.4 §4.5.4	3.1 3.2 3.3 3.4	a markup position refers to items	rule	ref.item	3.1 p. 29; 3.2 p. 36; 3.3 p. 36; 3.4 p. 37	no
+R080	3.1 §2.7.5.5; 3.2 §4.5.5; 3.3 §4.5.5; 3.4 §4.5.5	3.1 3.2 3.3 3.4	no lump sum with a free quantity	rule	item.lump-free	3.1 p. 29; 3.2 p. 36; 3.3 p. 36; 3.4 p. 37	no
+R081	3.2 §4.5.6; 3.3 §4.5.6; 3.4 §4.5.6	3.2 3.3 3.4	base and extension use items share the unit and refer to each other	rule	ref.base-use, ref.use-unit	3.2 p. 37; 3.3 p. 37; 3.4 p. 38	no
+R082	3.1 §2.8.1.1; 3.2 §4.6.1; 3.3 §4.6.1; 3.4 §4.6.1	3.1 3.2 3.3 3.4	maintenance and framework details match the contract type	rule	award.maintenance, award.framework	3.1 p. 30; 3.2 p. 39; 3.3 p. 39; 3.4 p. 40	no
+R083	3.1 §2.8.1.2; 3.2 §4.6.2; 3.3 §4.6.3; 3.4 §4.6.3	3.1 3.2 3.3 3.4	supplement positions are marked by their number	rule	item.supplement-number	3.1 p. 30; 3.2 p. 39; 3.3 p. 41; 3.4 p. 42	no
+R084	3.1 §2.8.1.2; 3.2 §4.6.2; 3.3 §4.6.3; 3.4 §4.6.3	3.1 3.2 3.3 3.4	supplement status per phase: X83 Filed, X84 Offered, X86 decided	rule	item.change-status	3.1 p. 30; 3.2 p. 39; 3.3 p. 41, 42; 3.4 p. 42, 43	no
+R085	3.2 §4.6.3; 3.3 §4.6.4; 3.4 §4.6.4	3.2 3.3 3.4	a position not offered carries no unit price, marked NotOffered	rule	item.not-offered, item.offer-missing	3.2 p. 39; 3.3 p. 42; 3.4 p. 43	no
+R086	3.2 §4.6.3; 3.3 §4.6.4; 3.4 §4.6.4	3.2 3.3 3.4	an offered price of 0.00 is transmitted	rule	item.offer-missing	3.2 p. 39; 3.3 p. 42; 3.4 p. 43	no
+R087	3.1 §2.8.2.1	3.1	components need not add up to the unit price	none	permission; 3.1 deliberately has no item.price-components	3.1 p. 30	no
+R088	3.2 §4.6.4; 3.3 §4.6.5; 3.4 §4.6.5	3.2 3.3 3.4	components add up to the unit price; each has a declared type	rule	item.price-components, item.component-label	3.2 p. 40; 3.3 p. 42; 3.4 p. 43	no
+R089	3.1 §2.8.2.3; 3.2 §4.6.6; 3.3 §4.6.7; 3.4 §4.6.7	3.1 3.2 3.3 3.4	with a discount the total after discount is stated	rule	total.discount	3.1 p. 30; 3.2 p. 40; 3.3 p. 42; 3.4 p. 43	no
+R090	3.1 §2.8.2.5; 3.2 §4.6.8; 3.3 §4.6.9; 3.4 §4.6.9	3.1 3.2 3.3 3.4	lot groups need lots	rule	oz.lot-group	3.1 p. 31; 3.2 p. 40; 3.3 p. 42; 3.4 p. 43	no
+R091	3.1 §2.8.2.6; 3.2 §4.6.9; 3.3 §4.6.10; 3.4 §4.6.10	3.1 3.2 3.3 3.4	additions to standard texts are flagged in long and short text	rule	text.short, text.owner, text.bidder	3.1 p. 31; 3.2 p. 40; 3.3 p. 43; 3.4 p. 44	no
+R092	3.1 §2.8.2.8; 3.2 §4.6.10; 3.3 §4.6.11; 3.4 §4.6.11	3.1 3.2 3.3 3.4	with a free quantity the issuer states no quantity	rule	item.free-quantity	3.1 p. 31; 3.2 p. 40; 3.3 p. 43; 3.4 p. 44	no
+R093	3.1 §2.8.2.9; 3.2 §4.6.11; 3.3 §4.6.12; 3.4 §4.6.12	3.1 3.2 3.3 3.4	a lead description has at least one sub-description	rule	item.sub-description	3.1 p. 31; 3.2 p. 40; 3.3 p. 43; 3.4 p. 44	no
+R094	3.1 §2.8.2.10; 3.2 §4.6.12; 3.3 §4.6.13; 3.4 §4.6.13	3.1 3.2 3.3 3.4	bidder comments only where the owner allowed them in X83	pair	bid.comment: Award.check_bid (K6)	3.1 p. 31; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
+R095	3.1 §2.8.2.11; 3.2 §4.6.13; 3.3 §4.6.14; 3.4 §4.6.14	3.1 3.2 3.3 3.4	a markup applies to items of one VAT rate	rule	markup.vat	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
+R096	3.1 §2.8.2.11	3.1	consecutive markups use the same basis	rule	markup.group	3.1 p. 32	no
+R097	3.1 §2.8.2.12; 3.2 §4.6.14; 3.3 §4.6.15; 3.4 §4.6.15	3.1 3.2 3.3 3.4	X85 contains a complete alternative bid	pair	bid.alternative: Award.check_alternative (K6)	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
+R098	3.1 §2.8.2.12; 3.2 §4.6.14	3.1 3.2	a difference bid names its reference bid	pair	bid.difference: Award.check_difference_bid (K6)	3.1 p. 32; 3.2 p. 41	no
+R099	3.2 §4.6.15; 3.3 §4.6.16; 3.4 §4.6.16	3.2 3.3 3.4	bidder additions only in long text, labels unique	rule	text.short-bidder, text.label	3.2 p. 41; 3.3 p. 44; 3.4 p. 45	no
+R100	3.2 §4.6.16; 3.3 §4.6.17; 3.4 §4.6.17	3.2 3.3 3.4	the item total is the rounded amount after discount	rule	item.total, invoice.amount	3.2 p. 42; 3.3 p. 44; 3.4 p. 45	no
+R101	3.2 §4.6.17; 3.3 §4.6.18; 3.4 §4.6.18	3.2 3.3 3.4	cost values use the bill currency	pair	cost.currency	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+R102	3.1 §4.1; 3.2 §3.1; 3.3 §3.1; 3.4 §3.1	3.1 3.2 3.3 3.4	schema files must not be modified; exchange agreements and confidentiality	none	organisational duties of the parties	3.1 p. 36; 3.2 p. 19; 3.3 p. 19; 3.4 p. 20	no
+R103	3.2 §5.2; 3.3 §5.2; 3.4 §5.2	3.2 3.3 3.4	the owner states prices in the Auf-/Abgebot procedure	pair	bid.price: Award.check_bid (K6)	3.2 p. 45; 3.3 p. 47; 3.4 p. 48	no
+R104	3.2 §11.2.3; 3.3 §11.2.2; 3.4 §12.2.2	3.2 3.3 3.4	GAEBInfo is written by the creating program, not copied	none	provenance of the header; not decidable from the document	3.2 p. 83; 3.3 p. 77; 3.4 p. 89	no
+# Prose: §7 quantity determination
+R105	3.2 §7.2.1; 3.3 §7.2.1; 3.4 §7.2.1	3.2 3.3 3.4	takeoff rows need the procedure (REB-VB 23.003 1979 or 2009)	rule	measurement.method	3.2 p. 67	no
+R106	3.2 §7.2.2; 3.3 §7.2.2; 3.4 §7.2.2	3.2 3.3 3.4	takeoffs only in positions	xsd	QtyDeterm is declared only in tgItem	3.2 p. 66; 3.3 p. 67; 3.4 p. 68	no
+R107	3.2 §7.2.2; 3.3 §7.2.2; 3.4 §7.2.2	3.2 3.3 3.4	the 80-character row follows REB-VB 23.003: addresses unique and valid	rule	measurement.address, measurement.duplicate	3.2 p. 66; 3.3 p. 67; 3.4 p. 68	no
+R108	3.2 §7.2.2; 3.3 §7.2.2; 3.4 §7.2.2	3.2 3.3 3.4	fixed fields hold signs and operators only where REB-VB allows	rule	measurement.sign, measurement.operator	REB-VB 23.003 (2009) table 1	no
+R109	3.2 §7.3; 3.3 §7.3; 3.4 §7.3	3.2 3.3 3.4	the stated Qty of a position is the sum of its takeoff rows	rule	measurement.total	3.2 p. 66; 3.3 p. 67; 3.4 p. 68	no
+R110	3.2 §7.4.2; 3.3 §7.5.2; 3.4 §7.5.2	3.2 3.3 3.4	one procedure per file	xsd	MethodDescription occurs once in QtyDetermInfo	3.2 p. 67; 3.3 p. 69; 3.4 p. 70	no
+R111	3.3 §7.4; 3.4 §7.4	3.3 3.4	attachments: one per name, Base64 data	rule	measurement.attachment-name, measurement.attachment-data	3.3 p. 68; 3.4 p. 69	no
+R112	3.3 §7.6; 3.4 §7.6	3.2 3.3 3.4	BVBS:Explanation: first nine characters as in the row, at most 56 characters, not in comment rows	rule	measurement.explanation, measurement.length, measurement.comment	3.3 p. 67, 69; 3.4 p. 68, 70	no
+R113	3.3 §7.6; 3.4 §7.6	3.3 3.4	short and long explanation carry the same information	rule	measurement.explanation	3.3 p. 69; 3.4 p. 70	no
+# Prose: §8 invoices
+R114	3.2 §8.1; 3.3 §8.1.1; 3.4 §8.1.1	3.2 3.3 3.4	no X89 without header data	xsd	tgGAEB requires GAEBInfo and Invoice/InvoiceInfo	3.2 p. 68; 3.3 p. 70; 3.4 p. 71	no
+R115	3.2 §8.2; 3.3 §8.1.2; 3.4 §8.1.2	3.2 3.3 3.4	counter claims are marked	xsd	tgInvoice sign elements; content not decidable	3.2 p. 70; 3.3 p. 70; 3.4 p. 71	no
+R116	3.2 §8.4.3; 3.3 §§8.1.3.2, 8.2.2.2; 3.4 §§8.1.3.2, 8.2.2.2	3.2 3.3 3.4	invoice positions identify contract lines; X89B carries the bill if the contract had one	pair	invoice.position	3.3 p. 72; 3.4 p. 73	no
+R117	3.3 §8.2.2.2; 3.4 §8.2.2.2	3.3 3.4	X89B without a bill only when the contract had none	pair	invoice.bill	3.3 p. 72; 3.4 p. 73	no
+R118	3.2 §8.4.4; 3.3 §8.1.3.4; 3.4 §8.1.3.4	3.2 3.3 3.4	§35 EStG: price components are transmitted	pair	invoice.contract-amount	3.2 p. 75; 3.3 p. 71, 72; 3.4 p. 72, 73	no
+R119	3.2 §8.4.7; 3.3 §8.1.3.6; 3.4 §8.1.3.6	3.2 3.3 3.4	discounts as percentages at every affected position	pair	invoice.contract-amount	3.2 p. 75, 76, 77; 3.3 p. 71, 72; 3.4 p. 72, 73	no
+R120	3.2 §8.4.8; 3.3 §§8.1.3.7, 8.2.2.7; 3.4 §§8.1.3.7, 8.2.2.7	3.2 3.3 3.4	a cancelled position is not invoiced	pair	invoice.cancelled	3.2 p. 77; 3.3 p. 71, 72; 3.4 p. 72, 73	no
+R121	3.2 §8.4.9; 3.3 §§8.1.3.8, 8.2.2.8; 3.4 §§8.1.3.8, 8.2.2.8	3.2 3.3 3.4	a supplement is invoiced only when approved	rule	invoice.approval	3.2 p. 77; 3.3 p. 71, 72; 3.4 p. 72, 73	no
+R122	3.2 §8.4.9; 3.3 §§8.1.3.8, 8.2.2.8; 3.4 §§8.1.3.8, 8.2.2.8	3.2 3.3 3.4	an invoiced supplement matches an approved contract change	pair	invoice.change	3.2 p. 77; 3.3 p. 71, 72	no
+R123	3.2 §8.4.10; 3.3 §§8.1.3.9, 8.2.2.9; 3.4 §§8.1.3.9, 8.2.2.9	3.2 3.3 3.4	markups are billed proportionally	pair	invoice.markup-base	3.2 p. 77; 3.3 p. 71, 73; 3.4 p. 72, 74	no
+R124	3.2 §8.4.10; 3.3 §§8.1.3.9, 8.2.2.9; 3.4 §§8.1.3.9, 8.2.2.9	3.2 3.3 3.4	a billed basis requires its markup	pair	invoice.markup-missing	3.2 p. 77; 3.3 p. 71, 73	no
+R125	3.2 §8.4.11; 3.3 §§8.1.3.10, 8.2.2.10; 3.4 §§8.1.3.10, 8.2.2.10	3.2 3.3 3.4	sub-descriptions are not billed	semantics	invoice.amount and invoice.total read only the position's own fields; test_sub_descriptions_not_billed	3.2 p. 77; 3.3 p. 71, 73; 3.4 p. 72, 74	no
+R126	3.2 §4.6.16; 3.3 §4.6.17; 3.4 §4.6.17	3.2 3.3 3.4	invoice totals add the billed amounts	rule	invoice.total, invoice.discount	3.2 p. 42; 3.3 p. 44; 3.4 p. 45	no
+R127	3.2 §4.6.16; 3.3 §4.6.17; 3.4 §4.6.17	3.2 3.3 3.4	an invoice line without its own UP is billed at the contract unit and price	pair	invoice.contract-unit	3.2 p. 71	no
+R128	3.1 §2.7.5.1; 3.2 §4.5.1; 3.3 §4.5.1; 3.4 §4.5.1	3.2 3.3 3.4	a billed lump sum does not exceed the contract	pair	invoice.lump-quantity	3.1 p. 27; 3.2 p. 34; 3.3 p. 34; 3.4 p. 35	no
+# Prose: §9 trade (3.1 §7)
+R129	3.1 §7.1; 3.2 §9.1; 3.3 §9.1; 3.4 §9.1	3.1 3.2 3.3 3.4	call-off orders only in X93 and X97	rule	order.call	Lib XSD CallOrder	no
+R130	3.1 §7.1; 3.2 §9.1; 3.3 §9.1; 3.4 §9.1	3.1 3.2 3.3 3.4	an inquiry has no delivery indicator	rule	order.delivery	Lib XSD tgOrderItem	no
+# Prose: §10 costs and calculation
+R131	3.2 §10.2; 3.3 §10.3.2; 3.4 §10.3.2	3.2 3.3 3.4	each cost type has a unique key, description, unit and markup	rule	cost.key-duplicate, cost.description, cost.unit, cost.markup	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+R132	3.2 §10.2; 3.3 §10.3.2; 3.4 §10.3.2	3.2 3.3 3.4	each cost approach refers to a cost type	rule	cost.key-missing	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+R133	3.2 §10.2; 3.3 §10.3.2; 3.4 §10.3.2	3.2 3.3 3.4	calculation data only for an existing bill position	pair	cost.position	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+R134	3.2 §10.2; 3.3 §10.3.2; 3.4 §10.3.2	3.2 3.3 3.4	a markup position has no cost approaches	pair	cost.surcharge	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+R135	3.2 §10.2; 3.3 §10.3.2; 3.4 §10.3.2	3.2 3.3 3.4	bidder additions follow §4	pair	cost.complement	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+R136	3.2 §10.2; 3.3 §10.3.2; 3.4 §10.3.2	3.2 3.3 3.4	KW = quantity × cost per unit / performance	none	cost per unit is not transmitted; the value cannot be recomputed from the file	3.2 p. 81; 3.3 p. 76; 3.4 p. 77	no
+# Prose: §11 sustainability (3.4)
+R137	3.4 §11.3.1	3.4	ConversionFactor greater than zero	xsd	tgPositiveFloatWithoutZero	3.4 p. 81	no
+R138	3.4 §11.3.1	3.4	an indicator value is not negative	rule	sustainability.value	3.4 p. 81	no
+R139	3.4 §11.3.1	3.4	Source is a valid URL	rule	sustainability.source	3.4 p. 81	no
+R140	3.4 §11.3.1	3.4	keys unique per catalogue and position, each stage once per indicator	rule	sustainability.catalog, sustainability.indicator, sustainability.stage	3.4 p. 84	no
+R141	3.4 §11.3.1	3.4	values are unrounded; a missing value is not zero	semantics	Indicator values are kept as lexical decimals	3.4 p. 81	no
+# Layout
+R142	3.1 §5.5; 3.2 §11.3; 3.3 §11.3; 3.4 §12.3	3.1 3.2 3.3 3.4	style properties and fixed page references	none	print layout; a library writes no print image	3.1 p. 45; 3.2 p. 88; 3.3 p. 82; 3.4 p. 94	no
+R143	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition adds no sub-descriptions to its base (removing one is invisible: unchanged sub-descriptions are omitted)	rule	ref.repetition-sub	3.1 p. 25; 3.2 p. 32; 3.3 p. 32; 3.4 p. 33	no
+R144	3.4 §4.2.1	3.4	the X84 keeps the OZ structure and numbering of its X83, the X89 those of its X86	pair	bid.breakdown, bid.categories, invoice.position: Award.check_bid compares the X84 breakdown and categories with the X83 (K6); X89 positions must identify X86 lines, the X89 category tree itself is not compared	3.4 p. 24	no
+R145	3.2 §4.6.15; 3.3 §4.6.16; 3.4 §4.6.16	3.2 3.3 3.4	the X84 keeps the text complement numbers of its X83	pair	bid.complement, bid.complement-missing: Award.check_bid compares the bidder MarkLbl with the X83 (K6); owner complements are not compared	3.2 p. 41; 3.3 p. 44; 3.4 p. 45	no
+R146	3.2 §8.3	3.2	images are not transmitted in invoice long texts	rule	invoice.image	3.2 p. 71, 72	no

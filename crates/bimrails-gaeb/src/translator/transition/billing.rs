@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
-    rules::invoice::{BILL, Observation},
+    rules::invoice::{BILL, IMAGE, Observation},
     translator::{
         award::{totals::adjustment, unselected},
         error,
@@ -161,6 +161,16 @@ impl<'a> Writer<'a> {
                 return Ok(());
             }
         };
+        // GAEB 3.2 §8.3: images are not transmitted in invoice texts; the
+        // exchange rule omits them, so they are no loss.
+        if IMAGE.rejects(self.target.profile.rules(), &Observation::Image) {
+            let ns = award.tag_name().namespace();
+            self.skipped.extend(
+                award
+                    .descendants()
+                    .filter(|n| n.tag_name().name() == "image" && n.tag_name().namespace() == ns),
+            );
+        }
         if member(award, "BoQ").is_none() {
             if !quantities.is_empty() {
                 return Err(error(

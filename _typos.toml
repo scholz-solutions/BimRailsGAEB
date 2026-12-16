@@ -1,6 +1,13 @@
 [files]
-# The generated table contains literal GAEB field names and enumeration values.
-extend-exclude = ["*.lock", "target/", ".venv/", "crates/bimrails-gaeb/src/translator/shapes.tsv"]
+# The generated table contains literal GAEB field names and enumeration values;
+# passages.tsv holds hexadecimal digests.
+extend-exclude = [
+  "*.lock",
+  "target/",
+  ".venv/",
+  "crates/bimrails-gaeb/src/translator/shapes.tsv",
+  "verification/passages.tsv",
+]
 
 [default.extend-words]
 gaeb = "gaeb"
@@ -36,3 +43,7 @@ extend-words = { oder = "oder", Termine = "Termine" }
 [type.bid-depth]
 extend-glob = ["bid_depth.py"]
 extend-words = { Titel = "Titel" }
+
+[type.rule-catalog]
+extend-glob = ["disagreements.tsv"]
+extend-words = { oder = "oder" }

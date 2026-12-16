@@ -55,8 +55,12 @@ pub(crate) static RULES: &[Rule<Content>] = &[
         violated: |i| !i.description,
     },
     Rule {
-        meta: &generated::ITEM_SUB_DESCRIPTION,
+        meta: &generated::ITEM_SUB_DESCRIPTION_V31,
         violated: |i| i.lead.declared && !i.lead.parts && !i.lead.repetition,
+    },
+    Rule {
+        meta: &generated::ITEM_SUB_DESCRIPTION_V33,
+        violated: |i| i.lead.declared && !i.lead.parts,
     },
 ];
 

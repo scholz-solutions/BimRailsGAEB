@@ -998,6 +998,69 @@ def ref_repetition(ctx: Context, item: Node) -> Node | None:
     return item
 
 
+def repetition_base(item: Node) -> Node | None:
+    """The item a repetition's RefRNo points to."""
+    ref = kid(item, "RefRNo")
+    target = (ref.get("IDRef") or "").strip() if ref is not None else ""
+    return (
+        next(
+            (
+                i
+                for i in item.getroottree().iter("{*}Item")
+                if (i.get("ID") or "").strip() == target
+            ),
+            None,
+        )
+        if target
+        else None
+    )
+
+
+def repetitions(root: Node) -> list[Node]:
+    return [
+        i
+        for i in item_sites("RefRNo")(root)
+        if repetition_base(i) is not None
+        and next(root.iter("{*}SubDescr"), None) is not None
+    ]
+
+
+@case("ref.repetition-sub", repetitions)
+def ref_repetition_sub(ctx: Context, item: Node) -> Node | None:
+    # 3.4 §4.4.4: a repetition must not add sub-descriptions to its base; its
+    # sub-description numbers refer to those of the base.
+    base = repetition_base(item)
+    assert base is not None
+    numbers = [text(kid(p, "SubDNo")).strip() for p in kids(base, "SubDescr")]
+    own = kids(item, "SubDescr")
+    template = own[-1] if own else next(item.getroottree().iter("{*}SubDescr"))
+    copy = deepcopy(template)
+    ctx.fresh_ids(copy)
+    no = kid(copy, "SubDNo")
+    if no is None:
+        return None
+    no.text = str(max((int(n) for n in numbers if n.isdigit()), default=0) + 1)
+    if own:
+        own[-1].addnext(copy)
+        return item
+    # Without own sub-descriptions, SumDescr and SubDescr go together (tgItem)
+    # after the nearest element that precedes them in the template's item.
+    lead = kid(item, "SumDescr")
+    if lead is None:
+        model = kid(template.getparent(), "SumDescr")
+        if model is None:
+            return None
+        lead = deepcopy(model)
+        for previous in model.itersiblings(preceding=True):
+            if found := kids(item, ET.QName(previous).localname):
+                found[-1].addnext(lead)
+                break
+        else:
+            return None
+    lead.addnext(copy)
+    return item
+
+
 @case(
     "ref.performance",
     lambda root: [p for p in root.iter("{*}PerfDescr") if kid(p, "PerfNo") is not None],
@@ -1761,3 +1824,16 @@ def cost_key_missing(ctx: Context, approach: Node) -> Node | None:
     copy.set("Key", f"unknown-{next(ctx.ids)}")
     approach.addnext(copy)
     return copy
+
+
+@case(
+    "invoice.image",
+    lambda root: [
+        p for item in items(root) for p in item.iterfind(".//{*}DetailTxt/{*}Text/{*}p")
+    ],
+)
+def invoice_image(ctx: Context, paragraph: Node) -> Node | None:
+    # 3.2 §8.3: images are not transmitted in the long text of an invoice.
+    image = ET.SubElement(paragraph, ET.QName(paragraph, "image"), Type="image/png")
+    image.text = "iVBORw0KGgo="
+    return paragraph

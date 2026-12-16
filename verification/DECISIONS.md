@@ -184,14 +184,15 @@ Where the official documents leave a choice open, the choice and its reason.
 
 ## K4, K5: business rules and BVBS criteria
 
-- **Inventory (K4).** `rules.tsv` lists every requirement of the rule tables
-  (3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3) and of the normative prose
-  with one disposition: `rule` (a registered code), `pair` (observable only in
-  a pair of documents, K6), `xsd` (the official XSD already enforces it),
-  `semantics` (built into a computation, not a finding) or `none` (not
-  machine-checkable, with the reason). `test_inventory_matches_registered_rules`
-  ties it to `business_rules()`: each rule row names registered codes within
-  their versions and citing one of the row's sections; each registered code is
+- **Inventory (K4).** `requirements.tsv` (see "Rule catalog") lists every
+  requirement of the rule tables (3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4
+  §12.2.3) and of the normative prose with one disposition: `rule` (a
+  registered code), `pair` (observable only in a pair of documents, K6), `xsd`
+  (the official XSD already enforces it), `semantics` (built into a
+  computation, not a finding) or `none` (not machine-checkable, with the
+  reason). `test_inventory_matches_registered_rules` ties it to
+  `business_rules()`: each rule row names registered codes within their
+  versions and citing one of the row's sections; each registered code is
   inventoried.
 - **Violation property (K4).** `test_rule[code]` mutates an official sample or
   an XSD-generated document of the rule's scope as the rule text describes
@@ -253,6 +254,69 @@ Where the official documents leave a choice open, the choice and its reason.
   through its call. The fixed-field formulas (01 to 32) of the sample rows
   are not recomputed: no public text defines them, so their values have no
   independent expectation.
+
+## Rule catalog
+
+- **One source of rule metadata.** Code, source, message, versions and phases
+  of every registered rule live only in `crates/bimrails-gaeb/rules/rules.tsv`
+  and the phase groups in `rules/phases.tsv`; `build.rs` turns them into
+  constants. A missing row fails to compile, an unused one warns as dead code
+  (a warning fails CI), and `test_catalog_matches_registered_rules` compares
+  the table with `business_rules()`. The check logic stays hand-written, and
+  no test expectation is taken from the catalog: expectations still come from
+  the XSDs, independent recomputation and the publishers' files.
+- **Why a loop.** The catalog and the code were derived from the
+  Fachdokumentation by an AI. An AI finds its own errors poorly without
+  external feedback, so each step below rests on something other than its
+  judgement of its own work.
+- **B1, completeness.** `passages.tsv` lists every normative passage found by
+  a deterministic scan of the four Fachdokumentationen: rule table rows,
+  sentences with a signal word or a zu-infinitive, and sentences of "Regeln"
+  chapters. The scan runs outside the repository; the table holds only a
+  digest of the normalised text, so no text of the specification and no PDF
+  dependency enter the repository. Each passage names the requirements of
+  `requirements.tsv` it states, or `none: <reason>` (descriptive, permission,
+  process, xsd, duplicate, fragment). `test_passages_are_mapped` requires
+  every passage to be mapped, every target to exist and every requirement to
+  have a passage, except the four whose basis lies outside the
+  Fachdokumentation (R108 REB-VB 23.003, R127, R129 and R130 the XSD
+  annotations), each recorded as a `basis` row in `disagreements.tsv`. A new
+  edition changes the digests and shows up as unmapped passages.
+- **B2, correctness.** A fresh agent without access to the catalog, the code
+  and the tests extracts versions, phases, condition and checkability from
+  the passages of each requirement. Every difference to the catalog is a row
+  of `disagreements.tsv` with its resolution; `test_disagreements_are_resolved`
+  requires a resolution for each. The second extraction is also an AI and
+  proves nothing; it points the human review at the contested rows. The
+  first run gave 62 differences; resolutions marked "inferred" or "review
+  first" go to the reviewer first. Among them: the rule tables name X80–X86,
+  while the catalog applies some table rows to further phases; where
+  chapter 4 restates the row, its stated scope X80–X89 (3.2–3.4 §1) carries
+  it, otherwise the extension is an inference.
+- **B3, human review.** `requirements.tsv` carries the pages of its passages
+  and a `reviewed` column. Only a person sets `yes`, after reading the page;
+  the order is contested rows first, then `none` mappings, then the rest.
+- **B4, B5, external feedback.** The certified files must meet the rules
+  (a rule rejecting one hints at a misreading, checked against the passage,
+  not the test), and `test_rule` requires a finding on schema-valid
+  violation documents, with mutation testing behind both.
+- **End of a run.** No unmapped passage, no open disagreement, B4 and B5
+  green. Every pytest run ends with `rule catalog: passages unmapped: n,
+  disagreements open: n, requirements reviewed: x/N`.
+- **Found by the loop.** A repetition must not add sub-descriptions to its
+  base (`ref.repetition-sub`, 3.1 §2.7.4.4, 3.2–3.4 §4.4.4). 3.2 invoices
+  carry no images (`invoice.image`, 3.2 §8.3); the writer drops them when it
+  derives a 3.2 X89 from an award. An offer keeps the OZ structure (R144)
+  and the text complement numbers (R145) of its request, both pair checks.
+  3.3/3.4 dropped the exemption of a lead description inside a repetition
+  (`item.sub-description` is split by version), and 3.2 states the GAEBInfo
+  provenance too (R104).
+- **Not built: style values** (R142, 3.1 §5.5, 3.2/3.3 §11.3.2, 3.4
+  §12.3.2). The XSD leaves `tgAttStyle` to the documentation, whose table
+  gives a value range per property. The publishers' own files (GAEB
+  Musterdatei 3.1 2008-001, BVBS 3.1–3.3 test files) use `border-*: 1px
+  solid` and quoted values outside it, so a closed reading would reject
+  them (B4); the decision is the reviewer's.
 
 ## K7: phase transitions
 

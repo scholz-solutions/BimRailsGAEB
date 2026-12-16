@@ -40,7 +40,10 @@ REQUIRED = {
         "compared markups",
         "compared discounted totals",
         "compared listed shares",
-        *(f"detected {name}" for name in ("amount", "total", "discount", "approval")),
+        *(
+            f"detected {name}"
+            for name in ("amount", "total", "discount", "approval", "image")
+        ),
         "sub-description not billed",
     ],
 }
@@ -367,6 +370,16 @@ MUTATIONS = {
         priced, approval, "invoice.approval", pair=frozenset({"invoice.change"})
     ),
     "sub-description": Mutation(priced, sub_description, None),
+    # 3.2 §8.3: only the 3.2 X89 forbids images, and only by its text.
+    "image": Mutation(
+        lambda root: (
+            violations.CASES["invoice.image"].sites(root)
+            if (ET.QName(root).namespace or "").endswith("/3.2")
+            else []
+        ),
+        violations.CASES["invoice.image"].mutate,
+        "invoice.image",
+    ),
 }
 
 

@@ -56,6 +56,7 @@ pub(crate) enum Observation {
     Repetition {
         preceding_base: bool,
         same_unit: bool,
+        added_sub: bool,
     },
     Description {
         duplicate: bool,
@@ -153,7 +154,19 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
     },
     Rule {
         meta: &generated::REF_REPETITION,
-        violated: |v| matches!(v, Observation::Repetition { preceding_base, same_unit } if !preceding_base || !same_unit),
+        violated: |v| matches!(v, Observation::Repetition { preceding_base, same_unit, .. } if !preceding_base || !same_unit),
+    },
+    Rule {
+        meta: &generated::REF_REPETITION_SUB,
+        violated: |v| {
+            matches!(
+                v,
+                Observation::Repetition {
+                    added_sub: true,
+                    ..
+                }
+            )
+        },
     },
     Rule {
         meta: &generated::REF_PERFORMANCE,

@@ -20,6 +20,7 @@ pub(crate) enum Observation {
     Unknown,
     Cancelled,
     Change,
+    Image,
 }
 
 pub(crate) struct Subtotal {
@@ -74,6 +75,11 @@ impl Observation {
         Self::Amount(declared.value() != &expected)
     }
 }
+
+pub(crate) const IMAGE: Rule<Observation> = Rule {
+    meta: &generated::INVOICE_IMAGE,
+    violated: |o| matches!(o, Observation::Image),
+};
 
 pub(crate) const BILL: Rule<Observation> = Rule {
     meta: &generated::INVOICE_BILL,
@@ -130,4 +136,5 @@ pub(crate) static RULES: &[Rule<Observation>] = &[
         meta: &generated::INVOICE_CHANGE,
         violated: |o| matches!(o, Observation::Change),
     },
+    IMAGE,
 ];

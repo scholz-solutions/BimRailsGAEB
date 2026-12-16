@@ -111,7 +111,14 @@ pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Obser
                 supplement_number(node),
                 text(node, "COStatus").as_deref(),
             ));
-            std::iter::once((at, status)).chain(amount(node))
+            // GAEB 3.2 §8.3: images are not transmitted in invoice texts.
+            let images = node
+                .descendants()
+                .filter(|n| n.has_tag_name((ns, "image")))
+                .map(|n| (n.range().start, Observation::Image));
+            std::iter::once((at, status))
+                .chain(amount(node))
+                .chain(images)
         })
         .collect();
     if let Some(bill) = child(root, "Invoice").and_then(|invoice| child(invoice, "BoQ")) {

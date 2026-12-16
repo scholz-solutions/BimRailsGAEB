@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from catalog import status
 from hypothesis import settings
 
 
@@ -39,3 +40,8 @@ def pytest_configure(config: pytest.Config) -> None:
         print_blob=True,
     )
     settings.load_profile("gaeb")
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    # Human review is reported, not enforced (DECISIONS.md, "Rule catalog").
+    terminalreporter.write_line(str(status()))

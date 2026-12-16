@@ -45,15 +45,18 @@ def registered() -> dict[str, list[gaeb.BusinessRule]]:
 class Inventory:
     """One requirement of a Fachdokumentation and how it is checked."""
 
+    id: str
     reference: str
     versions: str
     requirement: str
     disposition: str
     detail: str
+    page: str
+    reviewed: str
 
 
 def inventory() -> list[Inventory]:
-    with (HERE / "rules.tsv").open(encoding="utf-8", newline="") as source:
+    with (HERE / "requirements.tsv").open(encoding="utf-8", newline="") as source:
         rows = csv.reader(source, delimiter="\t")
         next(rows)
         return [Inventory(*row) for row in rows if row and not row[0].startswith("#")]
@@ -75,7 +78,13 @@ UNPROVEN: dict[str, str] = {}
 # with the takeoff rows of its x31 and the printed sums (DECISIONS.md, K4).
 ELSEWHERE = {
     **dict.fromkeys(
-        ("invoice.amount", "invoice.approval", "invoice.discount", "invoice.total"),
+        (
+            "invoice.amount",
+            "invoice.approval",
+            "invoice.discount",
+            "invoice.image",
+            "invoice.total",
+        ),
         "proven by test_invoices.py on invoices billed from oracle-valid contracts",
     ),
     "measurement.total": "proven by test_bvbs.py::test_takeoff_total_rule",
@@ -301,7 +310,7 @@ def sections(text: str) -> set[str]:
 def row_problems(
     row: Inventory, rules: dict[str, list[gaeb.BusinessRule]]
 ) -> list[str]:
-    """Why a rule row of rules.tsv disagrees with the registered rules."""
+    """Why a rule row of requirements.tsv disagrees with the registered rules."""
     codes = [c.strip() for c in row.detail.split(":")[0].split(",")]
     if unknown := [c for c in codes if c not in rules]:
         return [f"unregistered {unknown}: {row.reference}"]
@@ -317,7 +326,7 @@ def row_problems(
 
 
 def test_inventory_matches_registered_rules() -> None:
-    """rules.tsv names every registered rule; every rule row is registered,
+    """requirements.tsv names every registered rule; every rule row is registered,
     within the row's versions and citing one of the row's sections."""
     rules = registered()
     named: set[str] = set()

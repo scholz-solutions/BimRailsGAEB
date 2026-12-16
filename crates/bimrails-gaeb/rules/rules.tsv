@@ -14,7 +14,9 @@ ITEM_LUMP_PROVISIONAL	item.lump-provisional	3.1	@AWARD_PHASES	GAEB 3.1 §2.7.5.1
 ITEM_QUANTITY	item.quantity	ALL	@FULL_CONTENT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	missing Qty without QtyTBD or LumpSumItem
 ITEM_UNIT	item.unit	ALL	@FULL_CONTENT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	missing QU
 ITEM_DESCRIPTION	item.description	ALL	@FULL_CONTENT_PHASES	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	missing Description
-ITEM_SUB_DESCRIPTION	item.sub-description	ALL	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.9, 3.2 §4.6.11, 3.3/3.4 §4.6.12, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3	SumDescr requires SubDescr outside a repetition
+# ITEM_SUB_DESCRIPTION: 3.1/3.2 exempt a lead description inside a repetition; 3.3/3.4 do not.
+ITEM_SUB_DESCRIPTION_V31	item.sub-description	3.1 3.2	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.9, 3.2 §4.6.11, 3.1 §5.4, 3.2 §11.2.4	SumDescr requires SubDescr outside a repetition
+ITEM_SUB_DESCRIPTION_V33	item.sub-description	3.3 3.4	@ORDINARY_BILLS	GAEB 3.3/3.4 §4.6.12, 3.3 §11.2.3, 3.4 §12.2.3	SumDescr requires SubDescr
 ITEM_SUPPLEMENT_NUMBER	item.supplement-number	ALL	@SUPPLEMENT_PHASES	GAEB 3.1 §5.4 Item 8, 11, 3.2 §§4.6.2, 11.2.4, 3.3 §§4.6.3, 11.2.3, 3.4 §§4.6.3, 12.2.3 Item 8	a position in a supplement bill or category requires CONo
 ITEM_CHANGE_STATUS_83	item.change-status	ALL	83	GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo	an X83 supplement requires Filed
 ITEM_CHANGE_STATUS_84	item.change-status	ALL	84	GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo	an X84 supplement requires Offered
@@ -45,6 +47,7 @@ INVOICE_LUMP_QUANTITY	invoice.lump-quantity	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.1
 INVOICE_POSITION	invoice.position	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §§8.4.3, 8.4.7, 3.3/3.4 §§8.1.3.2, 8.1.3.6, 8.2.2.2, 8.2.2.6	position number and kind must identify a unique contract line
 INVOICE_CANCELLED	invoice.cancelled	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §8.4.8, 3.3/3.4 §§8.1.3.7, 8.2.2.7	cancelled contract line cannot be invoiced
 INVOICE_CHANGE	invoice.change	3.2 3.3 3.4	@INVOICE_PHASES	GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8	supplement must match an approved change in the contract
+INVOICE_IMAGE	invoice.image	3.2	89	GAEB 3.2 §8.3 (X89 long text)	images are not transmitted in invoice texts
 OZ_DEPTH_DECLARED	oz.depth	ALL	@NUMBERING_PHASES	GAEB 3.1 §§2.7.2.1, 2.7.3.4, 3.2–3.4 §§4.2.1, 4.3.4, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 1	category exceeds the declared levels
 OZ_WIDTH	oz.width	ALL	@NUMBERING_PHASES	GAEB 3.1 §§2.7.2.1, 2.7.3.3, 3.2–3.4 §§4.2.1, 4.3.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 2	the OZ exceeds 14 characters
 OZ_DEPTH_FIVE	oz.depth	ALL	@NUMBERING_PHASES	GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 BoQInfo 6	the OZ exceeds five hierarchy levels including the lot
@@ -82,6 +85,7 @@ OZ_ALTERNATIVE_MISSING	oz.alternative	3.2 3.3 3.4	@STRUCTURE_PHASES	GAEB 3.2–3
 REF_BASE_USE	ref.base-use	3.2 3.3 3.4	@BILLS	GAEB 3.2–3.4 §4.5.6 and tgItem/RefBaseItem	RefBaseItem must identify a BaseUseItem with a different role
 REF_USE_UNIT	ref.use-unit	3.2 3.3 3.4	@BILLS	GAEB 3.2–3.4 §4.5.6	linked BaseUseItem and ExtUseItem positions must have the same QU
 REF_REPETITION	ref.repetition	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4	a repetition requires a preceding base with the same unit
+REF_REPETITION_SUB	ref.repetition-sub	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.4.4, 3.2–3.4 §4.4.4	a repetition must not add sub-descriptions to its base
 REF_PERFORMANCE	ref.performance	ALL	@STRUCTURE_PHASES	GAEB 3.1 §2.7.4.3, 3.2–3.4 §4.4.3, 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 PerfDescr 1–2	a performance description must precede its uses and have a unique number of at most four digits
 MARKUP_LIST	markup.list	ALL	@ORDINARY_BILLS	GAEB 3.1 §5.4, 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 MarkupItem 4	MarkupSubQty is required for ListInSubQty and forbidden for other markup types
 MARKUP_GROUP	markup.group	3.1	@ORDINARY_BILLS	GAEB 3.1 §2.8.2.11	consecutive markups on preceding items must use the same method

@@ -44,11 +44,24 @@ fn reference(node: Node<'_, '_>, target: Option<Node<'_, '_>>) -> Observation {
             }),
             same_unit: node.parent_element().and_then(|n| text(n, "QU"))
                 == target.and_then(|n| text(n, "QU")),
+            // The numbers refer to the base; unchanged ones are omitted (§4.4.4).
+            added_sub: target.is_some_and(|base| {
+                let base = sub_number_set(base);
+                node.parent_element()
+                    .is_some_and(|item| sub_number_set(item).iter().any(|n| !base.contains(n)))
+            }),
         },
         _ => Observation::Markup {
             is_item: target.is_some_and(|n| n.tag_name().name() == "Item"),
         },
     }
+}
+
+fn sub_number_set(item: Node<'_, '_>) -> HashSet<u32> {
+    item.children()
+        .filter(|n| n.tag_name().name() == "SubDescr")
+        .filter_map(|n| number(n, "SubDNo"))
+        .collect()
 }
 
 fn number<T: std::str::FromStr>(node: Node<'_, '_>, name: &str) -> Option<T> {
