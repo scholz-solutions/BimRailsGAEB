@@ -46,6 +46,8 @@ struct Projection {
     other: Vec<ObservedItem>,
     coordinates: OnceLock<Coordinates>,
     observations: Observations,
+    // Stated takeoff totals checked against their rows (measurement.total).
+    totals: Vec<(usize, crate::rules::takeoff::Observation)>,
     overlong: Vec<usize>,
 }
 
@@ -74,6 +76,7 @@ impl Projection {
             other,
             coordinates: OnceLock::new(),
             overlong: overlong_decimals(root, profile),
+            totals: measurements::totals(root, profile),
             observations: Observations {
                 widths: vec![],
                 costs: costs::observe(root, profile),
@@ -679,13 +682,7 @@ impl Document {
             .content
             .observations
             .check(profile, self.content.positions());
-        if matches!(
-            identity.family,
-            crate::Family::Award | crate::Family::Invoice
-        ) {
-            let totals = measurements::totals(self, identity);
-            issues.extend(Observations::check_totals(profile, &totals));
-        }
+        issues.extend(Observations::check_totals(profile, &self.content.totals));
         Ok(self.report(issues))
     }
 }

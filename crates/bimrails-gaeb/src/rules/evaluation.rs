@@ -33,47 +33,54 @@ impl Evaluation {
         }
     }
 
+    fn active<T>(&self, rules: &'static [Rule<T>]) -> Vec<&'static Rule<T>> {
+        rules.iter().filter(|r| r.applies(self.context)).collect()
+    }
+
     fn apply<'a, T: 'static>(
         &mut self,
         rules: &'static [Rule<T>],
         entries: impl Iterator<Item = (usize, &'a T)>,
     ) {
-        let active: Vec<_> = rules.iter().filter(|r| r.applies(self.context)).collect();
+        let active = self.active(rules);
         if active.is_empty() {
             return;
         }
         for (offset, facts) in entries {
-            for rule in active.iter().filter(|r| (r.violated)(facts)) {
-                self.issues
-                    .push(Issue::new(offset, rule.code, rule.message, rule.source));
-            }
+            violations(&active, offset, facts, &mut self.issues);
         }
     }
 
-    fn items<'a>(&mut self, positions: impl Iterator<Item = &'a ObservedItem> + Clone) {
+    // One pass over the positions: a bill of a hundred thousand items does
+    // not fit in the CPU cache, and each further pass would read it again.
+    // Issues keep the order of one pass per rule group.
+    fn items<'a>(&mut self, positions: impl Iterator<Item = &'a ObservedItem>) {
         let context = self.context;
-        let items = positions.clone().filter(|i| !i.is_markup);
-        self.apply(ITEM_RULES, items.clone().map(|i| (i.offset, &i.facts)));
-        self.apply(
-            &[ITEM_TOTAL],
-            items
-                .clone()
-                .filter_map(|i| Some((i.total.as_ref()?.offset, i))),
-        );
-        self.apply(
-            &[PRICE_COMPONENTS],
-            items.clone().flat_map(|i| located(&i.sub_prices)),
-        );
-        self.apply(
-            contents::RULES,
-            items
-                .filter(|i| i.facts.full_required(context))
-                .map(|i| (i.offset, &i.facts.content)),
-        );
-        self.apply(
-            contents::CHANGE_RULES,
-            positions.map(|i| (i.offset, &i.facts.content)),
-        );
+        let item_rules = self.active(ITEM_RULES);
+        let total_rules = self.active(std::slice::from_ref(&ITEM_TOTAL));
+        let price_rules = self.active(std::slice::from_ref(&PRICE_COMPONENTS));
+        let full_rules = self.active(contents::RULES);
+        let change_rules = self.active(contents::CHANGE_RULES);
+        let mut found: [Vec<Issue>; 5] = Default::default();
+        let [items, totals, prices, full, changes] = &mut found;
+        for position in positions {
+            let facts = &position.facts;
+            violations(&change_rules, position.offset, &facts.content, changes);
+            if position.is_markup {
+                continue;
+            }
+            violations(&item_rules, position.offset, facts, items);
+            if let Some(stated) = &position.total {
+                violations(&total_rules, stated.offset, position, totals);
+            }
+            for (offset, sub) in &position.sub_prices {
+                violations(&price_rules, *offset, sub, prices);
+            }
+            if facts.full_required(context) {
+                violations(&full_rules, position.offset, &facts.content, full);
+            }
+        }
+        self.issues.extend(found.into_iter().flatten());
     }
 
     fn numbering(&mut self, masks: &[numbering::Mask]) {
@@ -96,6 +103,12 @@ impl Evaluation {
                 .flat_map(|m| &m.positions)
                 .map(|p| (p.offset, p)),
         );
+    }
+}
+
+fn violations<T>(rules: &[&Rule<T>], offset: usize, facts: &T, issues: &mut Vec<Issue>) {
+    for rule in rules.iter().filter(|r| (r.violated)(facts)) {
+        issues.push(Issue::new(offset, rule.code, rule.message, rule.source));
     }
 }
 
