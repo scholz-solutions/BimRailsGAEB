@@ -11,7 +11,7 @@ publish = false
 # so it is opt-in. Validation goes through the `SchemaValidator` trait either way.
 default = ["parallel"]
 # `Schema`: XSD 1.0 validation with libxml2.
-libxml = ["dep:libxml"]
+libxml = ["dep:libxml", "dep:memchr"]
 # Use a second thread for large documents. Pure Rust, no extra dependencies.
 parallel = []
 
@@ -22,6 +22,7 @@ required-features = ["libxml"]
 [dependencies]
 bigdecimal = "0.4"
 libxml = { version = "0.3.28", optional = true }
+memchr = { version = "2", optional = true }
 quick-xml = "0.42"
 regex = "1"
 roxmltree = "0.21"

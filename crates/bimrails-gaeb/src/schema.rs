@@ -1,3 +1,4 @@
+mod identity;
 mod redefine;
 mod references;
 
@@ -50,7 +51,11 @@ impl Schema {
         thread::Builder::new()
             .name("gaeb-xsd".into())
             .spawn(move || {
-                let (mut context, idrefs) = match compile(&path) {
+                let Compiled {
+                    tree: mut context,
+                    idrefs,
+                    mut stream,
+                } = match compile(&path) {
                     Ok(compiled) => compiled,
                     Err(error) => {
                         return drop(ready.send(Err(std::io::Error::new(
@@ -65,6 +70,13 @@ impl Schema {
                     process,
                 }));
                 for (bytes, reply) in receive {
+                    if stream
+                        .as_mut()
+                        .is_some_and(|(context, typing)| streamed(context, &bytes, typing))
+                    {
+                        let _ = reply.send(Vec::new());
+                        continue;
+                    }
                     let issues = match validate(&mut context, &bytes) {
                         Ok(xml) => references::unresolved(&xml, &bytes, &idrefs),
                         Err(mut issues) => {
@@ -120,7 +132,30 @@ impl crate::SchemaValidator for Schema {
     }
 }
 
-fn compile(path: &Path) -> Result<(SchemaValidationContext, Vec<String>), String> {
+struct Compiled {
+    tree: SchemaValidationContext,
+    idrefs: Vec<String>,
+    // libxml2 2.9 keeps a stream's locator in its context after the stream
+    // ends; a later tree validation reporting through it reads freed memory.
+    // Streams therefore get a context of their own.
+    stream: Option<(SchemaValidationContext, identity::Typing)>,
+}
+
+fn compile(path: &Path) -> Result<Compiled, String> {
+    let tree = context(path)?;
+    let idrefs = references::names(path)?;
+    let stream = match identity::typing(path, &idrefs) {
+        Some(typing) => Some((context(path)?, typing)),
+        None => None,
+    };
+    Ok(Compiled {
+        tree,
+        idrefs,
+        stream,
+    })
+}
+
+fn context(path: &Path) -> Result<SchemaValidationContext, String> {
     let name = path.to_str().ok_or("schema path is not UTF-8")?;
     let mut parser = SchemaParserContext::try_from_file(name).map_err(messages)?;
     let context = match SchemaValidationContext::from_parser(&mut parser) {
@@ -137,9 +172,105 @@ fn compile(path: &Path) -> Result<(SchemaValidationContext, Vec<String>), String
     };
     let warnings = parser.drain_errors();
     if warnings.is_empty() {
-        Ok((context, references::names(path)?))
+        Ok(context)
     } else {
         Err(messages(warnings))
+    }
+}
+
+/// Accept a valid document from a stream, without building libxml2's tree.
+///
+/// `false` leaves the decision to the tree: libxml2 then reports its own
+/// diagnostics, so they do not depend on this path. The `libxml` crate
+/// streams only from a path, so the bytes go to a private temporary file.
+fn streamed(
+    context: &mut SchemaValidationContext,
+    bytes: &[u8],
+    typing: &identity::Typing,
+) -> bool {
+    // The tree parser ignores the declared encoding of the UTF-8 bytes;
+    // the stream would follow it.
+    if !declares_utf8(bytes) {
+        return false;
+    }
+    let Some(spool) = Spool::write(bytes) else {
+        return false;
+    };
+    let Some(path) = spool.0.to_str() else {
+        return false;
+    };
+    thread::scope(|scope| {
+        let scan = thread::Builder::new()
+            .name("gaeb-xsd-ids".into())
+            .spawn_scoped(scope, || identity::accepts(bytes, typing));
+        let valid = context.validate_file(path).is_ok();
+        let unique = match scan {
+            Ok(handle) => handle.join().unwrap_or(false),
+            Err(_) => identity::accepts(bytes, typing),
+        };
+        valid && unique
+    })
+}
+
+/// Whether the XML declaration, if any, names UTF-8 or no encoding.
+fn declares_utf8(bytes: &[u8]) -> bool {
+    let xml = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    if !xml.starts_with(b"<?xml") {
+        return true;
+    }
+    let Some(end) = xml.windows(2).position(|w| w == b"?>") else {
+        return false;
+    };
+    let Ok(declaration) = std::str::from_utf8(xml.get(..end).unwrap_or_default()) else {
+        return false;
+    };
+    let Some((_, rest)) = declaration.split_once("encoding") else {
+        return true;
+    };
+    let value = rest
+        .trim_start_matches([' ', '\t', '\r', '\n', '='])
+        .trim_start_matches(['"', '\'']);
+    value
+        .split(['"', '\''])
+        .next()
+        .is_some_and(|name| name.eq_ignore_ascii_case("UTF-8"))
+}
+
+/// A temporary file readable only by its owner, removed on drop.
+struct Spool(std::path::PathBuf);
+
+impl Spool {
+    fn write(bytes: &[u8]) -> Option<Self> {
+        use std::io::Write;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        for _ in 0..16 {
+            let name = format!(
+                "bimrails-gaeb-{}-{}.xml",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            );
+            let path = std::env::temp_dir().join(name);
+            let mut options = std::fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+            match options.open(&path) {
+                Ok(mut file) => {
+                    let spool = Self(path);
+                    return file.write_all(bytes).ok().map(|()| spool);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(_) => return None,
+            }
+        }
+        None
+    }
+}
+
+impl Drop for Spool {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -165,6 +296,7 @@ fn validate(
         no_net: true,
         recover: false,
         ignore_enc: true,
+        compact: true,
         ..ParserOptions::default()
     };
     // Keep libxml2's reason when it refuses input that roxmltree accepted.
@@ -230,7 +362,10 @@ fn parser_line(line: std::ffi::c_int) -> Option<usize> {
 // issues keep the line from the first parse, or no location at all.
 fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Diagnostic]) {
     use quick_xml::{Reader, events::Event};
-    let mut reader = Reader::from_reader(bytes);
+    // quick-xml counts positions after a byte order mark.
+    let xml = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let mark = bytes.len().saturating_sub(xml.len());
+    let mut reader = Reader::from_reader(xml);
     let coordinates = crate::location::Coordinates::new(bytes);
     let mut positions = std::collections::HashMap::new();
     let mut marked = Vec::with_capacity(bytes.len());
@@ -243,7 +378,10 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
             Err(_) => return,
             _ => continue,
         };
-        let Ok(end) = usize::try_from(reader.buffer_position()) else {
+        let Some(end) = usize::try_from(reader.buffer_position())
+            .ok()
+            .and_then(|end| end.checked_add(mark))
+        else {
             return;
         };
         let Some(at) = end.checked_sub(closing) else {
