@@ -8,7 +8,7 @@ without its text and, unless the bidder enters it, without its quantity;
 prices; ``New`` adds a position under an OZ the request does not use. A
 difference bid (3.1/3.2 only) carries the changed positions and the name of
 its base offer, which BIMRails writes as an Award/AddText captioned
-``Bezugsangebot`` (DECISIONS.md). Each mutation names the rule it breaks and
+``Bezugsangebot``, since no version defines a field for it. Each mutation names the rule it breaks and
 the finding codes it must produce.
 """
 
@@ -231,7 +231,7 @@ def prune(tree: ET._ElementTree) -> None:
 
 
 def base_offer(tree: ET._ElementTree, name: str) -> ET._Element:
-    """The name of the base offer as Award/AddText (DECISIONS.md)."""
+    """The name of the base offer as Award/AddText; no version has a field for it."""
     award = tree.find("{*}Award")
     assert award is not None
     text = element(award, "AddText")

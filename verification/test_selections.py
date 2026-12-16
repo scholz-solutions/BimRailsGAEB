@@ -1,4 +1,4 @@
-"""K7: follow-ups that carry what the caller selects from schema-valid sources.
+"""Follow-ups that carry what the caller selects from schema-valid sources.
 
 X86 -> X83 supplement request (GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3):
 the request repeats the selected supplement positions, which carry their

@@ -25,15 +25,15 @@ AVA	1.22	Zuschlagsart der Zuschlagsposition	test_bvbs.py::test_sample_positions
 AVA	1.23	Positionsindex	test_bvbs.py::test_sample_positions
 AVA	1.24	Grafik im Langtext	n/a: inspection of the imported content in the user interface of the application
 AVA	1.25	Bietertextergänzungen	test_bvbs.py::test_sample_positions
-AVA	2.1	Export des LV	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	2.1	Export des LV	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 AVA	2.2	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
-AVA	2.3	Vergleich der Dateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	2.3	Vergleich der Dateien	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 AVA	3.1	Import X86	verification/test_evaluation.py::test_stated_totals
-AVA	3.3 (X86)	Export als X86	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-AVA	3.3 (X84)	Export als X84	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-AVA	3.4	Export als X83	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	3.3 (X86)	Export als X86	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+AVA	3.3 (X84)	Export als X84	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+AVA	3.4	Export als X83	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 AVA	3.5	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
-AVA	3.6	Überprüfen der Exportdateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	3.6	Überprüfen der Exportdateien	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 AVA	4.1	Anlegen eines LV	verification/test_evaluation.py::test_stated_totals
 AVA	4.2	Gesamtbetrag (GB)	verification/test_evaluation.py::test_stated_totals
 AVA	4.3	Gesamtbeträge in den Bereichen	verification/test_evaluation.py::test_stated_totals
@@ -46,7 +46,7 @@ AVA	4.9	GB der Zuschlagspositionen	verification/test_evaluation.py::test_stated_
 AVA	4.10	Mehrere Zuschläge auf Positionen	verification/test_evaluation.py::test_stated_totals
 AVA	4.11	Zuschläge auf beliebige Positionen	verification/test_evaluation.py::test_stated_totals
 AVA	4.12	Nachkommastellen	test_bvbs.py::test_ava_unit_price_decimals
-AVA	5.1	Anlegen eines LV (X83)	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+AVA	5.1	Anlegen eines LV (X83)	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 AVA	5.2	Preisspiegel anlegen und X84 Daten importieren	n/a: the price comparison (Preisspiegel) is an application function
 AVA	5.3	Gesamtbetrag (GB)	n/a: repeats 4.2 on the application's X83 export and price comparison; 4.2 covers the amounts
 AVA	5.4	Gesamtbeträge in den Bereichen	n/a: repeats 4.3 on the application's X83 export and price comparison; 4.3 covers the amounts
@@ -80,12 +80,12 @@ Bauausführung	1.18	Maximaler Titel	test_bvbs.py::test_sample_positions
 Bauausführung	1.19	Maximale numerische OZ	test_bvbs.py::test_sample_positions
 Bauausführung	1.20	Maximale numerische OZ mit Index	test_bvbs.py::test_sample_positions
 Bauausführung	1.21	Hinweistext am LV-Ende	n/a: inspection of the imported content in the user interface of the application
-Bauausführung	1.22	Export des LV nach X84	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Bauausführung	2.1	Export X84-Datei	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Bauausführung	1.22	Export des LV nach X84	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Bauausführung	2.1	Export X84-Datei	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 Bauausführung	2.2	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
 Bauausführung	2.3	Programm- und Versionsname	n/a: program and version names are written by the certified application
 Bauausführung	2.5	OZ-Maske	n/a: compares the application's X84 export with the imported X83
-Bauausführung	2.6	Preise in der X84-Datei	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Bauausführung	2.6	Preise in der X84-Datei	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 Bauausführung	2.7	Währung	test_bvbs.py::test_ava_currency
 Mengenermittlung	1.1	Import eines Auftrags	test_bvbs.py::test_samples_are_version_3_3
 Mengenermittlung	1.2	Vertragssumme	test_bvbs.py::test_contract_sample
@@ -116,16 +116,16 @@ Texterstellung	1.8	Textergänzung des Bieters	test_bvbs.py::test_sample_position
 Texterstellung	1.9	Maximale numerische OZ	test_bvbs.py::test_sample_positions
 Texterstellung	1.10	Sonderzeichen 01.03.0010	test_bvbs.py::test_sample_positions
 Texterstellung	1.11	Sonderzeichen 01.03.0020	test_bvbs.py::test_sample_positions
-Texterstellung	2.1	Erstellen der GAEB-Dateien	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.2	Vorbemerkung	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.3	Hinweistexte	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.4	Position 01.02.0030	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.5	Position 01.04.0010	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.6	Abschnitte	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.7	Kurztext und Langtext	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.8	Textergänzung des Bieters	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.9	Maximale numerische OZ	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.10	Sonderzeichen 01.03.0010	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
-Texterstellung	2.11	Sonderzeichen 01.03.0020	n/a: export from the application after user entries; the library is stateless and K1 covers lossless round trips
+Texterstellung	2.1	Erstellen der GAEB-Dateien	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.2	Vorbemerkung	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.3	Hinweistexte	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.4	Position 01.02.0030	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.5	Position 01.04.0010	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.6	Abschnitte	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.7	Kurztext und Langtext	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.8	Textergänzung des Bieters	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.9	Maximale numerische OZ	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.10	Sonderzeichen 01.03.0010	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
+Texterstellung	2.11	Sonderzeichen 01.03.0020	n/a: export from the application after user entries; the library is stateless and test_profiles covers lossless round trips
 Texterstellung	2.12	GAEBXml-Checker	n/a: the GAEBXml-Checker is a separate program; XSD validity is checked by the System.Xml oracle
 Texterstellung	2.13	Programm- und Versionsname	n/a: program and version names are written by the certified application

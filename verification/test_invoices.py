@@ -1,6 +1,6 @@
-"""K4, K6, K7, K10: invoices billed on a contract (GAEB 3.2 §8.4, 3.3/3.4 §8).
+"""Invoices billed on a contract (GAEB 3.2 §8.4, 3.3/3.4 §8).
 
-No foreign X89 or X89B exists (DECISIONS.md). The contracts are X86 drawn
+No foreign X89 or X89B is available. The contracts are X86 drawn
 from the official XSD and confirmed by the reference validator, and the
 publishers' X86. The caller answers every open quantity with a drawn BillQty
 and supplies the invoice details as an X89 or X89B drawn from the target XSD
@@ -215,7 +215,7 @@ def compared(
     result: gaeb.Derivation,
     quantities: dict[str, Decimal],
 ) -> None:
-    """(K10) Amounts in the invoice and its lines equal the recomputation."""
+    """Amounts in the invoice and its lines equal the recomputation."""
     out = ET.fromstring(result.document.to_bytes(), PARSER)
     expected = invoices.expected(contract, out, quantities)
     by_id = {n.get("ID"): n for n in out.iter("*") if n.get("ID")}
@@ -343,7 +343,7 @@ class Mutation(NamedTuple):
     # Codes the same change necessarily breaks elsewhere: an amount enters
     # the sums and discounted sums above it (§2.1.2) and a markup basis.
     also: frozenset[str] = frozenset()
-    # Further codes of the pair check (K6) within the anchor.
+    # Further codes of the pair check within the anchor.
     pair: frozenset[str] = frozenset()
 
 
@@ -410,7 +410,7 @@ def mutated(
     invoice: bytes,
     data: st.DataObject,
 ) -> None:
-    """(K4, K6) Each violation the invoice admits, at a drawn site."""
+    """Each violation the invoice admits, at a drawn site."""
     twin = normalized(invoice)
     before = gaeb.Document(twin)
     pair = model.check_invoice(before)
@@ -430,7 +430,7 @@ def mutant(
     tree: Node,
     data: st.DataObject,
 ) -> None:
-    """(K4, K6) The violation is reported with its rule within the anchor."""
+    """The violation is reported with its rule within the anchor."""
     name, mutation = case
     ctx = Context(row, data.draw)
     anchor = mutation.apply(ctx, data.draw(st.sampled_from(mutation.sites(tree))))

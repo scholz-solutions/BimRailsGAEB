@@ -1,4 +1,4 @@
-"""Hostile references for K13 and a run of every document operation on one input."""
+"""Hostile references and a run of every document operation on one input."""
 
 import socket
 import threading

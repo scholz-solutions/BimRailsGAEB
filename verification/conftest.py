@@ -22,7 +22,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--scaling",
         action="store_true",
-        help="time operations on official bills and 100-fold copies (K14)",
+        help="time operations on official bills and 100-fold copies",
     )
     parser.addoption("--scaling-samples", type=int, default=7)
 
@@ -43,5 +43,5 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
-    # Human review is reported, not enforced (DECISIONS.md, "Rule catalog").
+    # Only a person marks a requirement reviewed, so the count is reported, not enforced.
     terminalreporter.write_line(str(status()))

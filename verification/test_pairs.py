@@ -1,4 +1,4 @@
-"""K6: every answer error relative to its source is found, correct pairs pass."""
+"""Every answer error relative to its source is found, correct pairs pass."""
 
 from collections import Counter
 from copy import deepcopy

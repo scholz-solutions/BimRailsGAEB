@@ -1,4 +1,4 @@
-"""K11: other Python threads keep running while a document operation runs."""
+"""Other Python threads keep running while a document operation runs."""
 
 import contextlib
 import sys

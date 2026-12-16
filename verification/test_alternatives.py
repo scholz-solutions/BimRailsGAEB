@@ -1,4 +1,4 @@
-"""K6: X85 alternative and difference bids against their X83.
+"""X85 alternative and difference bids against their X83.
 
 The X83 is drawn from the official XSD and confirmed by the reference
 validator, or taken from a publisher. The X85 is built with lxml from the

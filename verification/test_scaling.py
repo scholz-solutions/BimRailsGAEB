@@ -1,4 +1,4 @@
-"""K14. Time the public operations on official bills and on 100-fold copies.
+"""Time the public operations on official bills and on 100-fold copies.
 
 The largest official X83 and X86 bill per version, whatever its size, is
 copied item by item until it has 100 times as many positions. The reference validator must
@@ -207,7 +207,7 @@ def rust(
 @pytest.fixture(scope="session")
 def root(pytestconfig: pytest.Config) -> Path:
     if not pytestconfig.getoption("scaling"):
-        pytest.skip("K14 timing runs with --scaling")
+        pytest.skip("timing runs with --scaling")
     path: Path = pytestconfig.getoption("gaeb_data")
     return path.resolve()
 

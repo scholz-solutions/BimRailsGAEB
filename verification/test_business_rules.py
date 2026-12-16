@@ -1,4 +1,4 @@
-"""K4: every registered business rule detects a targeted violation.
+"""Every registered business rule detects a targeted violation.
 
 For each rule code, a document of the rule's scope (an official publisher
 file or a document generated from the phase's XSD) is mutated as the rule
@@ -62,20 +62,20 @@ def inventory() -> list[Inventory]:
         return [Inventory(*row) for row in rows if row and not row[0].startswith("#")]
 
 
-# Rules the library can only observe in a pair of documents (K6).
+# Rules the library can only observe in a pair of documents.
 PAIRED = {row.detail.split(":")[0] for row in inventory() if row.disposition == "pair"}
-# Rules no schema-valid document of their scope can violate (DECISIONS.md, K4).
+# Rules no schema-valid document of their scope can violate.
 UNREACHABLE = {
     "item.free-split": "every XSD of the scope puts QtyTBD and Qty/QtySplit in alternative branches of one choice (3.1 X84: QtyTBD maxOccurs 0)",
 }
 # Rules without a usable base: no official sample of their scope carries the
-# object, and XSD-generated documents are already inconsistent there
-# (DECISIONS.md, K4). They remain unproven.
+# object, and XSD-generated documents are already inconsistent there.
+# They remain unproven.
 UNPROVEN: dict[str, str] = {}
 # Rules whose base another property builds, because no official sample of
 # their scope carries the object and XSD-generated documents are inconsistent
 # there: invoices billed from oracle-valid contracts, and the certified X86
-# with the takeoff rows of its x31 and the printed sums (DECISIONS.md, K4).
+# with the takeoff rows of its x31 and the printed sums.
 ELSEWHERE = {
     **dict.fromkeys(
         (
@@ -92,7 +92,7 @@ ELSEWHERE = {
 # Rules on the BVBS:Explanation extension (3.4 §7.6), which the official XSD
 # does not admit: their documents are never schema-valid.
 EXTENSION = {"measurement.explanation", "measurement.length", "measurement.comment"}
-# Diagnostics carry 16-bit line numbers (architecture review 5.3).
+# Diagnostics carry 16-bit line numbers; later lines have no exact location.
 LINES = 65534
 
 
@@ -249,8 +249,8 @@ def test_rule(oracle: Reference, root: Path, code: str) -> None:  # noqa: F811
     assert any(outcomes[w] for w in wanted), (code, dict(outcomes))
 
 
-# Findings of the business rules in certified publisher files (DECISIONS.md,
-# K4). Each is a real deviation from the Fachdokumentation, which stays the
+# Findings of the business rules in certified publisher files. Each is a real
+# deviation from the Fachdokumentation, which stays the
 # normative source.
 LEADING_ZERO = "3.2 §4.2.1: numeric OZ parts without leading zeros"
 EXCEPTIONS: dict[str, dict[str, int]] = {
@@ -355,7 +355,7 @@ def test_inventory_matches_registered_rules() -> None:
                 problems.append(
                     f"{row.id} names codes the library never reports {unknown}"
                 )
-        # Pair checks (K6) carry their own codes; only registered ones count here.
+        # Pair checks carry their own codes; only registered ones count here.
         if row.disposition == "rule":
             problems += row_problems(row, rules)
     if missing := set(rules) - named:

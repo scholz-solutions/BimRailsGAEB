@@ -1,6 +1,5 @@
-"""The rule catalog loop: requirements, the passages that state them, and the
-open disagreements of the independent second extraction (DECISIONS.md, "Rule
-catalog")."""
+"""The rule catalog: requirements, the passages of the Fachdokumentation that
+state them, and the differences to an independent second extraction."""
 
 import csv
 import re

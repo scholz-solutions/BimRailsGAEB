@@ -1,6 +1,6 @@
 """Cost data built by rule with lxml and recomputed with Python's decimal.
 
-No publisher X50, X51 or X52 exists (DECISIONS.md). These builders take a
+No publisher X50, X51 or X52 is available. These builders take a
 bill of quantities that the reference validator accepted (an X80 drawn from
 the official XSD, or a publisher bill moved into the X80 namespace) and a
 document drawn from the target XSD, and fill in what the Fachdokumentation

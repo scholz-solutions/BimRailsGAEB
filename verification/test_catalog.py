@@ -1,14 +1,10 @@
-"""K4: the rule catalog loop (DECISIONS.md, "Rule catalog").
+"""The rule catalog covers every normative passage of the Fachdokumentation.
 
-The requirements in requirements.tsv were extracted by an AI. These checks do
-not rely on that AI's judgement of its own work:
-
-- passages.tsv lists every normative passage of the Fachdokumentation found by
-  a deterministic scan (rule table rows, sentences with a normative trigger
-  word, sentences in "Regeln" chapters). Each passage names the requirements
-  it states or a reason why it states none; each requirement has a passage.
-- disagreements.tsv lists where an independent second extraction differs
-  from the catalog. Every disagreement needs a resolution.
+- Every passage in passages.tsv names the requirements it states, or why it
+  states none, and every requirement has a passage.
+- Every difference in disagreements.tsv has a resolution.
+- The reviewed column holds only yes or no, and every requirement names its
+  pages.
 """
 
 from catalog import Status, outside, passage_problems, status, table
@@ -47,7 +43,7 @@ def test_review_column() -> None:
 
 
 def test_status() -> None:
-    """The loop is closed: nothing unmapped, nothing open."""
+    """No passage is unmapped and no difference is open."""
     current: Status = status()
     assert current.passages_unmapped == 0
     assert current.disagreements_open == 0

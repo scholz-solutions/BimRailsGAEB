@@ -19,6 +19,13 @@ must answer each request within `--oracle-timeout` seconds.
 
 `uv run pytest verification/test_scaling.py --scaling` times reading, checking,
 comparing and writing official bills and their 100-fold copies in Rust and
-Python (K14) and writes `target/gaeb-data/scaling.tsv`.
+Python and writes `target/gaeb-data/scaling.tsv`.
 `verification/mutants.py` judges cargo-mutants mutants of the Rust core with
 this suite; see its docstring and [MUTANTS.md](MUTANTS.md).
+
+`requirements.tsv` lists the requirements of the Fachdokumentation 3.1–3.4 and
+how each is checked. `passages.tsv` maps every normative passage, found by a
+scan of the Fachdokumentation PDFs outside the repository and stored only as a
+digest, to these requirements; `disagreements.tsv` records where a second,
+independent extraction read a requirement differently and how that was
+settled. Only a person sets `reviewed` to `yes`.

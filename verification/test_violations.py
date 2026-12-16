@@ -1,4 +1,4 @@
-"""K3: deliberate XSD violations agree with System.Xml in verdict and location."""
+"""Deliberate XSD violations agree with System.Xml in verdict and location."""
 
 from collections import Counter
 from collections.abc import Iterator

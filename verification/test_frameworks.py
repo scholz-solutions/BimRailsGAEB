@@ -1,9 +1,9 @@
-"""K7: framework contracts and their call-offs from schema-valid sources.
+"""Framework contracts and their call-offs from schema-valid sources.
 
 X83Z -> X84Z -> X86ZR (GAEB 3.2-3.4 §§5.1-5.2) and X86ZR or X86 -> X86ZE
 (§5.3) with caller content. Sources are drawn from the official XSD and
 confirmed by the reference validator. Results must be valid for their phase,
-pass the pair check of K6 and carry what the caller ordered: §5.3 and the
+pass the pair check and carry what the caller ordered: §5.3 and the
 published example 01 (2014-03) give each call-off position the framework
 OZ in Description/WICNo and the ordered quantity.
 """

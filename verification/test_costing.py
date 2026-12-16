@@ -1,4 +1,4 @@
-"""K7, K10: calculation data (X52) on a bill of quantities (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
+"""Calculation data (X52) on a bill of quantities (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
 
 No publisher X52 exists. The bill is an X80 drawn from the official XSD or a
 publisher bill moved into the X80 namespace, accepted by the reference
@@ -284,7 +284,7 @@ def mutated(
     raw52: bytes,
     data: st.DataObject,
 ) -> None:
-    """(K6) Each rule of §10.3.2 a mutation breaks is reported at the changed node."""
+    """Each rule of §10.3.2 a mutation breaks is reported at the changed node."""
     before = codes(model, raw52)
     for name, (apply, code) in C.MUTATIONS.items():
         tree = ET.fromstring(raw52, C.PARSER)
@@ -512,7 +512,7 @@ def test_elemental(
     headers: Headers,
     data: st.DataObject,
 ) -> None:
-    """X50 and X51 on a bill: reconciliation among each other and with the bill (K10)."""
+    """X50 and X51 on a bill: reconciliation among each other and with the bill."""
     if not costings:
         oracle.record("elemental", "no X50 or X51 in this version")
         return

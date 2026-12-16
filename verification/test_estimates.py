@@ -1,4 +1,4 @@
-"""K7, K10: X81 -> X82 cost estimates with lot groups (GAEB 3.2-3.4 §3.3, §2.1.2).
+"""X81 -> X82 cost estimates with lot groups (GAEB 3.2-3.4 §3.3, §2.1.2).
 
 The X81 is drawn from the official XSD or taken from a publisher. Its first
 breakdown level becomes a lot level and a lot group names a drawn set of

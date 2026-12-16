@@ -1,4 +1,4 @@
-"""K2: contradicting namespace, GAEBInfo/Version and DP name the field at fault."""
+"""Contradicting namespace, GAEBInfo/Version and DP name the field at fault."""
 
 from copy import deepcopy
 

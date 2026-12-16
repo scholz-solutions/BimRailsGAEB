@@ -1,4 +1,9 @@
 id	reference	versions	requirement	disposition	detail	page	reviewed
+# Requirements of the Fachdokumentation 3.1–3.4. disposition: rule (registered codes in
+# detail), pair (codes of a check across two documents), xsd (the official XSD enforces
+# it), semantics (part of a computation, no finding of its own) or none (not decidable
+# from the files; the reason in detail). page: pages of its passages in passages.tsv.
+# reviewed: yes only after a person has compared the row with those pages.
 # Rule tables: 3.1 §5.4 (D80–D86), 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 (X80–X86)
 R001	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 AwardInfo 1	3.1 3.2 3.3 3.4	MaintInfo only with SpecialType Maint or MastMaintAgree	rule	award.maintenance	3.1 p. 30, 42; 3.2 p. 39, 84; 3.3 p. 39, 78; 3.4 p. 40, 90	no
 R002	3.1 §5.4; 3.2 §11.2.4; 3.3 §11.2.3; 3.4 §12.2.3 AwardInfo 2	3.1 3.2 3.3 3.4	MastAgrInfo only with SpecialType MastAgree or MastMaintAgree	rule	award.framework	3.1 p. 30, 42; 3.2 p. 39, 84; 3.3 p. 39, 78; 3.4 p. 40, 90	no
@@ -48,7 +53,7 @@ R044	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	unit pri
 R045	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	total amount up to 11 integer digits	rule	item.total-digits	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
 R046	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	quantity up to 8 integer digits and 3 decimals	rule	item.quantity-digits	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
 R047	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	the price of a position is quantity times unit price	rule	item.total	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
-R048	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	totals of bill and categories are sums of the amounts; VAT and gross shown	semantics	Award totals (K10 evaluation); invoice.total for X89/X89B	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
+R048	3.1 §2.1.2; 3.2 §2.1.2; 3.3 §2.1.2; 3.4 §2.1.2	3.1 3.2 3.3 3.4	totals of bill and categories are sums of the amounts; VAT and gross shown	semantics	Award totals (evaluation); invoice.total for X89/X89B	3.1 p. 8; 3.2 p. 8; 3.3 p. 8; 3.4 p. 8	no
 R049	3.1 §2.7.1; 3.2 §4.1; 3.3 §4.1; 3.4 §4.1	3.1 3.2 3.3 3.4	the long-text bill describes every partial service	none	natural-language quality of the text	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
 R050	3.1 §2.7.2.1; 3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.1 3.2 3.3 3.4	the OZ is unique within the bill including supplements	rule	oz.duplicate	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
 R051	3.1 §2.7.2.1; 3.2 §4.2.1; 3.3 §4.2.1; 3.4 §4.2.1	3.1 3.2 3.3 3.4	the OZ ascends	rule	oz.order	3.1 p. 15; 3.2 p. 23; 3.3 p. 23; 3.4 p. 24	no
@@ -94,7 +99,7 @@ R090	3.1 §2.8.2.5; 3.2 §4.6.8; 3.3 §4.6.9; 3.4 §4.6.9	3.1 3.2 3.3 3.4	lot gr
 R091	3.1 §2.8.2.6; 3.2 §4.6.9; 3.3 §4.6.10; 3.4 §4.6.10	3.1 3.2 3.3 3.4	additions to standard texts are flagged in long and short text	rule	text.short, text.owner, text.bidder	3.1 p. 31; 3.2 p. 40; 3.3 p. 43; 3.4 p. 44	no
 R092	3.1 §2.8.2.8; 3.2 §4.6.10; 3.3 §4.6.11; 3.4 §4.6.11	3.1 3.2 3.3 3.4	with a free quantity the issuer states no quantity	rule	item.free-quantity	3.1 p. 31; 3.2 p. 40; 3.3 p. 43; 3.4 p. 44	no
 R093	3.1 §2.8.2.9; 3.2 §4.6.11; 3.3 §4.6.12; 3.4 §4.6.12	3.1 3.2 3.3 3.4	a lead description has at least one sub-description	rule	item.sub-description	3.1 p. 31; 3.2 p. 40; 3.3 p. 43; 3.4 p. 44	no
-R094	3.1 §2.8.2.10; 3.2 §4.6.12; 3.3 §4.6.13; 3.4 §4.6.13	3.1 3.2 3.3 3.4	bidder comments only where the owner allowed them in X83	pair	bid.comment: Award.check_bid (K6)	3.1 p. 31; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
+R094	3.1 §2.8.2.10; 3.2 §4.6.12; 3.3 §4.6.13; 3.4 §4.6.13	3.1 3.2 3.3 3.4	bidder comments only where the owner allowed them in X83	pair	bid.comment: Award.check_bid	3.1 p. 31; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
 R095	3.1 §2.8.2.11; 3.2 §4.6.13; 3.3 §4.6.14; 3.4 §4.6.14	3.1 3.2 3.3 3.4	a markup applies to items of one VAT rate	rule	markup.vat	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
 R096	3.1 §2.8.2.11	3.1	consecutive markups use the same basis	rule	markup.group	3.1 p. 32	no
 R097	3.1 §2.8.2.12; 3.2 §4.6.14; 3.3 §4.6.15; 3.4 §4.6.15	3.1 3.2 3.3 3.4	X85 contains a complete alternative bid	pair	alternative.missing: Award.check_alternative	3.1 p. 32; 3.2 p. 41; 3.3 p. 43; 3.4 p. 44	no
@@ -151,6 +156,6 @@ R141	3.4 §11.3.1	3.4	values are unrounded; a missing value is not zero	semantic
 R142	3.1 §5.5; 3.2 §11.3.2; 3.3 §11.3.2; 3.4 §12.3.2	3.1 3.2 3.3 3.4	every style property comes from the table of formatting properties	rule	text.style	3.1 p. 45; 3.2 p. 88; 3.3 p. 82; 3.4 p. 94	no
 R147	3.2 §11.3.1; 3.3 §11.3.1; 3.4 §12.3.1	3.2 3.3 3.4	descriptions use no fixed page references	none	print layout; a page reference in prose is not machine-checkable	3.2 p. 88; 3.3 p. 82; 3.4 p. 94	no
 R143	3.1 §2.7.4.4; 3.2 §4.4.4; 3.3 §4.4.4; 3.4 §4.4.4	3.1 3.2 3.3 3.4	a repetition adds no sub-descriptions to its base (removing one is invisible: unchanged sub-descriptions are omitted)	rule	ref.repetition-sub	3.1 p. 25; 3.2 p. 32; 3.3 p. 32; 3.4 p. 33	no
-R144	3.4 §4.2.1	3.4	the X84 keeps the OZ structure and numbering of its X83, the X89 those of its X86	pair	bid.breakdown, bid.categories, invoice.position: Award.check_bid compares the X84 breakdown and categories with the X83 (K6); X89 positions must identify X86 lines, the X89 category tree itself is not compared	3.4 p. 24	no
-R145	3.2 §4.6.15; 3.3 §4.6.16; 3.4 §4.6.16	3.2 3.3 3.4	the X84 keeps the text complement numbers of its X83	pair	bid.complement, bid.complement-missing: Award.check_bid compares the bidder MarkLbl with the X83 (K6); owner complements are not compared	3.2 p. 41; 3.3 p. 44; 3.4 p. 45	no
+R144	3.4 §4.2.1	3.4	the X84 keeps the OZ structure and numbering of its X83, the X89 those of its X86	pair	bid.breakdown, bid.categories, invoice.position: Award.check_bid compares the X84 breakdown and categories with the X83; X89 positions must identify X86 lines, the X89 category tree itself is not compared	3.4 p. 24	no
+R145	3.2 §4.6.15; 3.3 §4.6.16; 3.4 §4.6.16	3.2 3.3 3.4	the X84 keeps the text complement numbers of its X83	pair	bid.complement, bid.complement-missing: Award.check_bid compares the bidder MarkLbl with the X83; owner complements are not compared	3.2 p. 41; 3.3 p. 44; 3.4 p. 45	no
 R146	3.2 §8.3	3.2	images are not transmitted in invoice long texts	rule	invoice.image	3.2 p. 71, 72	no

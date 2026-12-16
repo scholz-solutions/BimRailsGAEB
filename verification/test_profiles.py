@@ -218,7 +218,8 @@ def duplicated(root: ET._Element) -> Counter[int | None]:
 
 
 def reported(line: int | None) -> int | None:
-    # libxml2 and the core cannot place lines past 65534 exactly (review 5.3).
+    # libxml2 and the core cannot place lines past 65534 exactly: diagnostics
+    # carry 16-bit line numbers.
     return None if line is None or line > 65534 else line
 
 

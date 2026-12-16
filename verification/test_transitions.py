@@ -1,4 +1,4 @@
-"""K7: follow-up documents derived per the Fachdokumentationen (GAEB 3.1 §4.3, 3.2-3.4 §3.3).
+"""Follow-up documents derived per the Fachdokumentationen (GAEB 3.1 §4.3, 3.2-3.4 §3.3).
 
 Sources are drawn from the official XSD of each phase and confirmed by the
 reference validator, or are publisher files. Expectations come from the
@@ -323,7 +323,7 @@ def foreign_markup(case: Derived, host: ET._Element) -> None:
         assert len(reported) + (spelled in written) == 1, where
 
 
-# (f) Pair checks of K6 for routes without caller content.
+# (f) Pair checks for routes without caller content.
 CHECKS = {"87": "check_confirmation", "31": "check_measurements"}
 
 
@@ -428,7 +428,7 @@ class Api(NamedTuple):
     prepare: str
     # Open code -> keyword of the caller content that answers it.
     codes: dict[str, str]
-    # The pair check of K6, where the documents define one.
+    # The pair check, where the documents define one.
     check: str | None = None
     # The API takes the target phase as first argument (X89 or X89B).
     phase: bool = False
@@ -627,7 +627,7 @@ def awarded(oracle: Reference, model: object, raw: bytes, bid: gaeb.Document) ->
             bid,
             "2026-12-15",
             "verification",
-            contract_number="K7",
+            contract_number="C-7",
             contract_date="2026-12-15",
         )
     except gaeb.GaebError as exc:

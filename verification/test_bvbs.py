@@ -1,4 +1,4 @@
-"""K5: BVBS certification criteria on the BVBS sample files.
+"""BVBS certification criteria on the BVBS sample files.
 
 bvbs.tsv maps every criterion of the four BVBS 3.3 Prüfkriterien (AVA,
 Bauausführung, Mengenermittlung, Texterstellung) to a test here, to another

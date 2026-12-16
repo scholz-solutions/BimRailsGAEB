@@ -603,7 +603,7 @@ EXPECTATIONS = {
         drop=lambda n: localname(n) in {"Remark", "LotGrp"} or blank_text(n),
     ),
     # §4.6.15: without a status, positions are offered identically "analog X84".
-    # §4.6.1 asks only the X84 to return the award key (DECISIONS.md, K7).
+    # §4.6.1 asks only the X84 to return the award key.
     "85": Expectation(
         "GAEB 3.2–3.4 §4.6.15 Nebenangebot",
         COMMON | DA84 | ANSWERS | DECISIONS | TERMS | {"BoQID"},
@@ -671,7 +671,7 @@ def expectation(source: str, target: str) -> Expectation:
     if (source, target) == ("86", "83"):
         # Supplement items are the caller's selection (GAEB 3.3/3.4 §4.6.3).
         # Supplement data follows the selection; ContrNo and ContrDate belong to
-        # the award, which an invitation precedes (DECISIONS.md, K7).
+        # the award, which an invitation precedes.
         return Expectation(
             "GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3",
             COMMON

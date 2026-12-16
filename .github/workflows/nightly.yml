@@ -52,7 +52,7 @@ jobs:
       - name: Run all properties with random examples
         run: uv run --no-sync pytest verification --randomize --examples 50
 
-  # K14: the same operations on official bills and their 100-fold copies,
+  # The same operations on official bills and their 100-fold copies,
   # in Rust and through the bindings. Timing needs a quiet machine, so it
   # runs apart from the randomized properties.
   scaling:

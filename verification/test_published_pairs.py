@@ -1,4 +1,4 @@
-"""K7: follow-up documents compared with the publishers' own document pairs.
+"""Follow-up documents compared with the publishers' own document pairs.
 
 Each case derives a published follow-up from its published source, answers
 the caller content from the published follow-up itself, and compares the
@@ -170,7 +170,8 @@ def test_bid_3_1(muster: Musterdatei) -> None:
     derived = items(result.document.to_bytes())
     same(derived, published, ("UP", "DiscountPcnt", "Qty"))
     # The published file also states a total for alternatives; the
-    # Fachdokumentation writes "Nur Einh.-Preis" instead (DECISIONS.md, K7).
+    # Fachdokumentation writes "Nur Einh.-Preis" instead, and BVBS AVA §5.6
+    # checks that no total is present.
     same(derived, published, ("IT",), lambda oz: not unit_only(source[oz]))
     assert not model.check_bid(gaeb.Document(muster.x84))
 

@@ -1,4 +1,4 @@
-"""K10: totals, price comparisons and differences against independent results.
+"""Totals, price comparisons and differences against independent results.
 
 The totals come from the result fields the publishers' AVA software wrote
 into their GAEB files (IT, Totals). The library reads a copy whose result

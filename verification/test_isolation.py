@@ -1,4 +1,4 @@
-"""K13: only the file's own content is read, and no input makes the library panic."""
+"""Only the file's own content is read, and no input makes the library panic."""
 
 import socket
 import time
@@ -19,7 +19,7 @@ oracle = test_profiles.oracle
 root = test_profiles.root
 pytest_generate_tests = test_profiles.pytest_generate_tests
 
-MARKER = "K13-local-file-content"
+MARKER = "local-file-content"
 
 
 @pytest.fixture(scope="module")
