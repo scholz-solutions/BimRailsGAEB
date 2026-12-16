@@ -10,8 +10,6 @@ use crate::xml::Xml;
 pub enum Root {
     /// The entry type `GAEB`.
     GAEB(GAEB),
-    /// The entry type `GAEBQD`.
-    GAEBQD(GAEBQD),
     /// The entry type `GAEB_Cost`.
     GAEBCost(GAEBCost),
 }
@@ -81,23 +79,6 @@ pub struct Article {
     pub art_outline: Option<Box<MLText>>,
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `Attachment`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Attachment {
-    /// The element `Name`.
-    pub name: Option<String>,
-    /// The element `Text`.
-    pub text: Option<String>,
-    /// The element `Descrip`.
-    pub descrip: Option<String>,
-    /// The element `Type`.
-    pub type_: Option<String>,
-    /// The element `Data`.
-    pub data: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -236,6 +217,18 @@ pub struct BoQ {
     pub boq_body: Option<Box<BoQBody>>,
     /// The element `LotGrp`.
     pub lot_grp: Vec<LotGrp>,
+    /// The element `RefBoQName`.
+    pub ref_boq_name: Option<String>,
+    /// The element `RefBoQID`.
+    pub ref_boq_id: Option<String>,
+    /// The element `BoQBkdn`.
+    pub boq_bkdn: Vec<BoQBkdn>,
+    /// The element `Ctlg`.
+    pub ctlg: Vec<Ctlg>,
+    /// The element `CtlgAssign`.
+    pub ctlg_assign: Vec<CtlgAssign>,
+    /// The element `CtlgAttachment`.
+    pub ctlg_attachment: Option<Box<BoQCtlgAttachment>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -291,17 +284,6 @@ impl BoQBodyMember {
     }
 }
 
-/// The GAEB type `BoQBodyQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BoQBodyQD {
-    /// The element `BoQCtgy`.
-    pub boq_ctgy: Vec<BoQCtgyQD>,
-    /// The element `Itemlist`.
-    pub itemlist: Option<Box<ItemlistQD>>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BoQCtgy {
@@ -341,21 +323,6 @@ pub struct BoQCtgy {
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `BoQCtgyQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BoQCtgyQD {
-    /// The attribute `ID`.
-    pub id: Option<String>,
-    /// The attribute `RNoPart`.
-    pub r_no_part: Option<String>,
-    /// The element `CtlgAssign`.
-    pub ctlg_assign: Vec<CtlgAssign>,
-    /// The element `BoQBody`.
-    pub boq_body: Option<Box<BoQBodyQD>>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `BoQCtgyRef`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BoQCtgyRef {
@@ -365,6 +332,32 @@ pub struct BoQCtgyRef {
     pub type_: Option<String>,
     /// The element `Portion`.
     pub portion: Option<Decimal>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `BoQCtlgAttachment`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BoQCtlgAttachment {
+    /// The element `Attachment`.
+    pub attachment: Vec<BoQCtlgAttachmentAttachment>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `BoQCtlgAttachmentAttachment`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BoQCtlgAttachmentAttachment {
+    /// The element `Name`.
+    pub name: Option<String>,
+    /// The element `Text`.
+    pub text: Option<String>,
+    /// The element `Descrip`.
+    pub descrip: Option<String>,
+    /// The element `Type`.
+    pub type_: Option<String>,
+    /// The element `Data`.
+    pub data: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -435,29 +428,6 @@ pub struct BoQItemRef {
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `BoQQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BoQQD {
-    /// The attribute `ID`.
-    pub id: Option<String>,
-    /// The element `RefBoQName`.
-    pub ref_boq_name: Option<String>,
-    /// The element `RefBoQID`.
-    pub ref_boq_id: Option<String>,
-    /// The element `BoQBkdn`.
-    pub boq_bkdn: Vec<BoQBkdn>,
-    /// The element `Ctlg`.
-    pub ctlg: Vec<Ctlg>,
-    /// The element `BoQBody`.
-    pub boq_body: Option<Box<BoQBodyQD>>,
-    /// The element `CtlgAssign`.
-    pub ctlg_assign: Vec<CtlgAssign>,
-    /// The element `CtlgAttachment`.
-    pub ctlg_attachment: Option<Box<CtlgAttachment>>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `BoQText`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BoQText {
@@ -475,7 +445,7 @@ pub struct BoQText {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BoQTextMember {
     /// The element `Text`.
-    Text(Box<crate::model::BoQTextText>),
+    Text(Box<FText>),
     /// The element `TextComplement`.
     TextComplement(Box<TextComplement>),
     /// The element `attachment`.
@@ -855,15 +825,6 @@ pub struct CtlgAssignQuantity {
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `CtlgAttachment`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct CtlgAttachment {
-    /// The element `Attachment`.
-    pub attachment: Vec<Attachment>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `CtlgSustainability`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CtlgSustainability {
@@ -871,15 +832,6 @@ pub struct CtlgSustainability {
     pub key: Option<String>,
     /// The element `IndicatorInfo`.
     pub indicator_info: Option<Box<SustainabilityIndicatorInfo>>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `Customer`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Customer {
-    /// The text content.
-    pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -934,6 +886,8 @@ pub struct Description {
     pub outline_text: Option<Box<OutlineText>>,
     /// The element `SubmissionComment`.
     pub submission_comment: Option<Box<MLText>>,
+    /// The element `CtlgAssign`.
+    pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -1015,44 +969,11 @@ pub enum DivMember {
     Span(Box<Span>),
     /// The element `br`.
     Br(String),
-}
-
-impl DivMember {
-    /// The element name.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Span(_) => "span",
-            Self::Br(_) => "br",
-        }
-    }
-}
-
-/// The GAEB type `divTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct DivTC {
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The child elements of the repeated group, in document order.
-    pub items: Vec<DivTCMember>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// A child element of the repeated group of `divTC`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum DivTCMember {
-    /// The element `span`.
-    Span(Box<Span>),
-    /// The element `br`.
-    Br(String),
     /// The element `TextComplement`.
     TextComplement(Box<TextComplement>),
 }
 
-impl DivTCMember {
+impl DivMember {
     /// The element name.
     #[must_use]
     pub fn name(&self) -> &'static str {
@@ -1229,65 +1150,11 @@ pub enum FTextMember {
     Page(String),
     /// The element `Image`.
     Image(Box<Image>),
-}
-
-impl FTextMember {
-    /// The element name.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::P(_) => "p",
-            Self::Div(_) => "div",
-            Self::Span(_) => "span",
-            Self::Ul(_) => "ul",
-            Self::Ol(_) => "ol",
-            Self::Table(_) => "table",
-            Self::Br(_) => "br",
-            Self::Page(_) => "page",
-            Self::Image(_) => "Image",
-        }
-    }
-}
-
-/// The GAEB type `FTextTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FTextTC {
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The attribute `textWidth`.
-    pub text_width: Option<String>,
-    /// The child elements of the repeated group, in document order.
-    pub items: Vec<FTextTCMember>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// A child element of the repeated group of `FTextTC`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum FTextTCMember {
-    /// The element `p`.
-    P(Box<PTC>),
-    /// The element `div`.
-    Div(Box<DivTC>),
-    /// The element `span`.
-    Span(Box<Span>),
-    /// The element `ul`.
-    Ul(Box<UlTC>),
-    /// The element `ol`.
-    Ol(Box<OlTC>),
-    /// The element `table`.
-    Table(Box<TableTC>),
-    /// The element `br`.
-    Br(String),
-    /// The element `page`.
-    Page(String),
-    /// The element `Image`.
-    Image(Box<Image>),
     /// The element `TextComplement`.
     TextComplement(Box<TextComplement>),
 }
 
-impl FTextTCMember {
+impl FTextMember {
     /// The element name.
     #[must_use]
     pub fn name(&self) -> &'static str {
@@ -1319,6 +1186,8 @@ pub struct GAEB {
     pub add_text: Vec<AddText>,
     /// The element `Order`.
     pub order: Option<Box<Order>>,
+    /// The element `QtyDeterm`.
+    pub qty_determ: Option<Box<QtyDetermination>>,
     /// The element `Invoice`.
     pub invoice: Option<Box<Invoice>>,
     /// The attribute `space`.
@@ -1361,38 +1230,6 @@ pub struct GAEBInfo {
     pub prog_name: Option<String>,
     /// The element `Certific`.
     pub certific: Option<String>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `GAEBInfoQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GAEBInfoQD {
-    /// The element `Version`.
-    pub version: Option<String>,
-    /// The element `VersDate`.
-    pub vers_date: Option<String>,
-    /// The element `Date`.
-    pub date: Option<String>,
-    /// The element `Time`.
-    pub time: Option<String>,
-    /// The element `ProgSystem`.
-    pub prog_system: Option<String>,
-    /// The element `ProgName`.
-    pub prog_name: Option<String>,
-    /// The element `Certific`.
-    pub certific: Option<String>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `GAEBQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GAEBQD {
-    /// The element `GAEBInfo`.
-    pub gaeb_info: Option<Box<crate::model::GAEBQDGAEBInfo>>,
-    /// The element `QtyDeterm`.
-    pub qty_determ: Option<Box<QtyDetermination>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -1796,23 +1633,6 @@ pub struct Item {
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `ItemQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ItemQD {
-    /// The attribute `ID`.
-    pub id: Option<String>,
-    /// The attribute `RNoIndex`.
-    pub r_no_index: Option<String>,
-    /// The attribute `RNoPart`.
-    pub r_no_part: Option<String>,
-    /// The element `QtyDeterm`.
-    pub qty_determ: Option<Box<QtyDeterm>>,
-    /// The element `CtlgAssign`.
-    pub ctlg_assign: Vec<CtlgAssign>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `Itemlist`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Itemlist {
@@ -1849,24 +1669,6 @@ impl ItemlistMember {
             Self::MastAgrItems(_) => "MastAgrItems",
         }
     }
-}
-
-/// The GAEB type `ItemlistQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ItemlistQD {
-    /// The element `Item`.
-    pub item: Vec<ItemQD>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `Kind`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Kind {
-    /// The attribute `ID`.
-    pub id: Option<String>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
 }
 
 /// The GAEB type `LblUpComp`.
@@ -1908,56 +1710,11 @@ pub enum LiMember {
     Ul(Box<Ul>),
     /// The element `ol`.
     Ol(Box<Ol>),
-}
-
-impl LiMember {
-    /// The element name.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::P(_) => "p",
-            Self::Div(_) => "div",
-            Self::Span(_) => "span",
-            Self::Br(_) => "br",
-            Self::Ul(_) => "ul",
-            Self::Ol(_) => "ol",
-        }
-    }
-}
-
-/// The GAEB type `liTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct LiTC {
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The child elements of the repeated group, in document order.
-    pub items: Vec<LiTCMember>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// A child element of the repeated group of `liTC`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum LiTCMember {
-    /// The element `p`.
-    P(Box<PTC>),
-    /// The element `div`.
-    Div(Box<DivTC>),
-    /// The element `span`.
-    Span(Box<Span>),
-    /// The element `br`.
-    Br(String),
-    /// The element `ul`.
-    Ul(Box<UlTC>),
-    /// The element `ol`.
-    Ol(Box<OlTC>),
     /// The element `TextComplement`.
     TextComplement(Box<TextComplement>),
 }
 
-impl LiTCMember {
+impl LiMember {
     /// The element name.
     #[must_use]
     pub fn name(&self) -> &'static str {
@@ -2361,21 +2118,6 @@ impl OlMember {
     }
 }
 
-/// The GAEB type `olTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct OlTC {
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `start`.
-    pub start: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The element `li`.
-    pub li: Vec<LiTC>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `Order`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Order {
@@ -2395,8 +2137,6 @@ pub struct Order {
     pub invoice_info: Option<Box<InvoiceInfo>>,
     /// The element `OrderItem`.
     pub order_item: Vec<OrderItem>,
-    /// The element `CostumerInfo`.
-    pub costumer_info: Option<Box<CustomerInfo>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -2512,9 +2252,9 @@ pub struct OrderItem {
     /// The element `CatalogNo`.
     pub catalog_no: Option<String>,
     /// The element `Qty`.
-    pub qty: Option<Box<Qty>>,
+    pub qty: Option<Box<OrderItemQty>>,
     /// The element `QU`.
-    pub qu: Option<Box<QU>>,
+    pub qu: Option<Box<OrderItemQU>>,
     /// The element `StorageGoods`.
     pub storage_goods: Option<String>,
     /// The element `Description`.
@@ -2569,8 +2309,26 @@ pub struct OrderItem {
     pub metal_resources: Vec<MetalResources>,
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
-    /// The element `CustumerArtNo`.
-    pub custumer_art_no: Option<String>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `OrderItemQU`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OrderItemQU {
+    /// The attribute `ISO`.
+    pub iso: Option<String>,
+    /// The text content.
+    pub value: Option<String>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `OrderItemQty`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OrderItemQty {
+    /// The text content.
+    pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -2652,6 +2410,8 @@ pub enum PMember {
     Br(String),
     /// The element `image`.
     Image(Box<Image>),
+    /// The element `TextComplement`.
+    TextComplement(Box<TextComplement>),
 }
 
 impl PMember {
@@ -2662,6 +2422,7 @@ impl PMember {
             Self::Span(_) => "span",
             Self::Br(_) => "br",
             Self::Image(_) => "image",
+            Self::TextComplement(_) => "TextComplement",
         }
     }
 }
@@ -2695,45 +2456,6 @@ impl PMLTextMember {
         match self {
             Self::Span(_) => "span",
             Self::Br(_) => "br",
-        }
-    }
-}
-
-/// The GAEB type `pTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PTC {
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The child elements of the repeated group, in document order.
-    pub items: Vec<PTCMember>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// A child element of the repeated group of `pTC`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum PTCMember {
-    /// The element `span`.
-    Span(Box<Span>),
-    /// The element `br`.
-    Br(String),
-    /// The element `image`.
-    Image(Box<Image>),
-    /// The element `TextComplement`.
-    TextComplement(Box<TextComplement>),
-}
-
-impl PTCMember {
-    /// The element name.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Span(_) => "span",
-            Self::Br(_) => "br",
-            Self::Image(_) => "image",
-            Self::TextComplement(_) => "TextComplement",
         }
     }
 }
@@ -2773,34 +2495,11 @@ pub struct PerfDescr {
     /// The element `PerfLbl`.
     pub perf_lbl: Option<String>,
     /// The element `Description`.
-    pub description: Vec<crate::model::PerfDescrDescription>,
+    pub description: Vec<Description>,
     /// The element `CONo`.
     pub co_no: Option<Decimal>,
     /// The element `AlterBidStatus`.
     pub alter_bid_status: Option<String>,
-    /// The element `CtlgAssign`.
-    pub ctlg_assign: Vec<CtlgAssign>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `PerfDescription`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PerfDescription {
-    /// The attribute `ID`.
-    pub id: Option<String>,
-    /// The element `STLBBau`.
-    pub stlb_bau: Option<Box<STLBBau>>,
-    /// The element `StLNo`.
-    pub st_l_no: Option<Box<StLNo>>,
-    /// The element `WICNo`.
-    pub wic_no: Option<String>,
-    /// The element `CompleteText`.
-    pub complete_text: Option<Box<CompleteText>>,
-    /// The element `OutlineText`.
-    pub outline_text: Option<Box<OutlineText>>,
-    /// The element `SubmissionComment`.
-    pub submission_comment: Option<Box<MLText>>,
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
@@ -2830,7 +2529,7 @@ pub struct PriceModification {
     /// The element `Name`.
     pub name: Option<String>,
     /// The element `Quotation`.
-    pub quotation: Option<Box<Quotation>>,
+    pub quotation: Option<Box<PriceModificationQuotation>>,
     /// The element `DiscountPcnt`.
     pub discount_pcnt: Option<Decimal>,
     /// The element `DiscountAbs`.
@@ -2841,6 +2540,15 @@ pub struct PriceModification {
     pub markup_abs: Option<Decimal>,
     /// The element `Multiplicator`.
     pub multiplicator: Option<Box<crate::model::PriceModificationMultiplicator>>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `PriceModificationQuotation`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PriceModificationQuotation {
+    /// The attribute `IDRef`.
+    pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -2870,19 +2578,12 @@ pub struct PrjInfo {
     pub up_frac_dig: Option<Decimal>,
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
-    /// The element `Communication`.
-    pub communication: Vec<Communication>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `PrjInfoQD`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PrjInfoQD {
     /// The element `RefPrjName`.
     pub ref_prj_name: Option<String>,
     /// The element `RefPrjID`.
     pub ref_prj_id: Option<String>,
+    /// The element `Communication`.
+    pub communication: Vec<Communication>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -2940,38 +2641,18 @@ pub struct Property {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct QDetermItem {
     /// The element `QTakeoff`.
-    pub q_takeoff: Option<Box<QTakeoff>>,
+    pub q_takeoff: Option<Box<QDetermItemQTakeoff>>,
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `QTakeoff`.
+/// The GAEB type `QDetermItemQTakeoff`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct QTakeoff {
+pub struct QDetermItemQTakeoff {
     /// The attribute `Row`.
     pub row: Option<String>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `QU`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct QU {
-    /// The attribute `ISO`.
-    pub iso: Option<String>,
-    /// The text content.
-    pub value: Option<String>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// The GAEB type `Qty`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Qty {
-    /// The text content.
-    pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -3016,7 +2697,7 @@ pub struct QtyDetermInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct QtyDetermination {
     /// The element `PrjInfo`.
-    pub prj_info: Option<Box<PrjInfoQD>>,
+    pub prj_info: Option<Box<PrjInfo>>,
     /// The element `QtyDetermInfo`.
     pub qty_determ_info: Option<Box<QtyDetermInfo>>,
     /// The element `DP`.
@@ -3026,7 +2707,7 @@ pub struct QtyDetermination {
     /// The element `CTR`.
     pub ctr: Option<Box<CTR>>,
     /// The element `BoQ`.
-    pub boq: Option<Box<BoQQD>>,
+    pub boq: Option<Box<BoQ>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
 }
@@ -3047,10 +2728,8 @@ pub struct QtySplit {
 /// The GAEB type `Quotation`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Quotation {
-    /// The attribute `IDRef`.
-    pub id_ref: Option<String>,
     /// The element `Kind`.
-    pub kind: Option<Box<Kind>>,
+    pub kind: Option<Box<QuotationKind>>,
     /// The element `PriceFrom`.
     pub price_from: Option<Decimal>,
     /// The element `PriceTo`.
@@ -3067,8 +2746,13 @@ pub struct Quotation {
     pub uw: Option<String>,
     /// The element `WeightPart`.
     pub weight_part: Vec<WeightPart>,
-    /// The element `WeigthPart`.
-    pub weigth_part: Vec<WeightPart>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `QuotationKind`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct QuotationKind {
     /// The attribute `ID`.
     pub id: Option<String>,
     /// The element as written, when it does not fit its XSD.
@@ -3161,21 +2845,17 @@ pub struct RefItems {
 #[derive(Clone, Debug, PartialEq)]
 pub enum RefItemsMember {
     /// The element `Customer`.
-    Customer(Box<Customer>),
+    Customer(Box<RefItemsCustomer>),
     /// The element `CustomerSubNo`.
     CustomerSubNo(String),
     /// The element `CustomerCtlgAssign`.
     CustomerCtlgAssign(Box<CtlgAssign>),
     /// The element `Supplier`.
-    Supplier(Box<Supplier>),
+    Supplier(Box<RefItemsSupplier>),
     /// The element `SupplierSubNo`.
     SupplierSubNo(String),
     /// The element `SupplierCtlgAssign`.
     SupplierCtlgAssign(Box<CtlgAssign>),
-    /// The element `Costumer`.
-    Costumer(String),
-    /// The element `CostumerSubNo`.
-    CostumerSubNo(String),
 }
 
 impl RefItemsMember {
@@ -3189,10 +2869,26 @@ impl RefItemsMember {
             Self::Supplier(_) => "Supplier",
             Self::SupplierSubNo(_) => "SupplierSubNo",
             Self::SupplierCtlgAssign(_) => "SupplierCtlgAssign",
-            Self::Costumer(_) => "Costumer",
-            Self::CostumerSubNo(_) => "CostumerSubNo",
         }
     }
+}
+
+/// The GAEB type `RefItemsCustomer`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RefItemsCustomer {
+    /// The text content.
+    pub value: Option<String>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
+}
+
+/// The GAEB type `RefItemsSupplier`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RefItemsSupplier {
+    /// The text content.
+    pub value: Option<String>,
+    /// The element as written, when it does not fit its XSD.
+    pub kept: Option<Kept>,
 }
 
 /// The GAEB type `RefLotGrp`.
@@ -3353,15 +3049,6 @@ pub struct SubDescr {
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `Supplier`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Supplier {
-    /// The text content.
-    pub value: Option<String>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `SupplierInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SupplierInfo {
@@ -3443,33 +3130,6 @@ pub struct Table {
     pub kept: Option<Kept>,
 }
 
-/// The GAEB type `tableTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TableTC {
-    /// The attribute `align`.
-    pub align: Option<String>,
-    /// The attribute `border`.
-    pub border: Option<Decimal>,
-    /// The attribute `cellpadding`.
-    pub cellpadding: Option<String>,
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `frame`.
-    pub frame: Option<String>,
-    /// The attribute `height`.
-    pub height: Option<String>,
-    /// The attribute `org`.
-    pub org: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The attribute `width`.
-    pub width: Option<String>,
-    /// The element `tr`.
-    pub tr: Vec<TrTC>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
 /// The GAEB type `td`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Td {
@@ -3508,67 +3168,11 @@ pub enum TdMember {
     Ol(Box<Ol>),
     /// The element `ul`.
     Ul(Box<Ul>),
-}
-
-impl TdMember {
-    /// The element name.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::P(_) => "p",
-            Self::Div(_) => "div",
-            Self::Span(_) => "span",
-            Self::Br(_) => "br",
-            Self::Table(_) => "table",
-            Self::Ol(_) => "ol",
-            Self::Ul(_) => "ul",
-        }
-    }
-}
-
-/// The GAEB type `tdTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TdTC {
-    /// The attribute `align`.
-    pub align: Option<String>,
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `colspan`.
-    pub colspan: Option<Decimal>,
-    /// The attribute `rowspan`.
-    pub rowspan: Option<Decimal>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The attribute `valign`.
-    pub valign: Option<String>,
-    /// The child elements of the repeated group, in document order.
-    pub items: Vec<TdTCMember>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// A child element of the repeated group of `tdTC`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum TdTCMember {
-    /// The element `p`.
-    P(Box<PTC>),
-    /// The element `div`.
-    Div(Box<DivTC>),
-    /// The element `span`.
-    Span(Box<Span>),
-    /// The element `br`.
-    Br(String),
-    /// The element `table`.
-    Table(Box<TableTC>),
-    /// The element `ol`.
-    Ol(Box<OlTC>),
-    /// The element `ul`.
-    Ul(Box<UlTC>),
     /// The element `TextComplement`.
     TextComplement(Box<TextComplement>),
 }
 
-impl TdTCMember {
+impl TdMember {
     /// The element name.
     #[must_use]
     pub fn name(&self) -> &'static str {
@@ -3751,43 +3355,6 @@ impl TrMember {
     }
 }
 
-/// The GAEB type `trTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TrTC {
-    /// The attribute `align`.
-    pub align: Option<String>,
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The attribute `valign`.
-    pub valign: Option<String>,
-    /// The child elements of the repeated group, in document order.
-    pub items: Vec<TrTCMember>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
-}
-
-/// A child element of the repeated group of `trTC`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum TrTCMember {
-    /// The element `th`.
-    Th(Box<Th>),
-    /// The element `td`.
-    Td(Box<TdTC>),
-}
-
-impl TrTCMember {
-    /// The element name.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Th(_) => "th",
-            Self::Td(_) => "td",
-        }
-    }
-}
-
 /// The GAEB type `ul`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ul {
@@ -3822,19 +3389,6 @@ impl UlMember {
             Self::Ol(_) => "ol",
         }
     }
-}
-
-/// The GAEB type `ulTC`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct UlTC {
-    /// The attribute `class`.
-    pub class: Option<String>,
-    /// The attribute `style`.
-    pub style: Option<String>,
-    /// The element `li`.
-    pub li: Vec<LiTC>,
-    /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
 }
 
 /// The GAEB type `UserValue`.
@@ -3918,15 +3472,6 @@ impl WgChangeMember {
     }
 }
 
-impl Customer {
-    /// The text alone, for an XSD where the element has no attributes.
-    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
-        to.enter(name, 0);
-        to.leave();
-        self.value.clone()
-    }
-}
-
 impl LblUpComp {
     /// The text alone, for an XSD where the element has no attributes.
     pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
@@ -3937,7 +3482,7 @@ impl LblUpComp {
     }
 }
 
-impl QU {
+impl OrderItemQU {
     /// The text alone, for an XSD where the element has no attributes.
     pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
         to.enter(name, 0);
@@ -3947,7 +3492,7 @@ impl QU {
     }
 }
 
-impl Qty {
+impl OrderItemQty {
     /// The text alone, for an XSD where the element has no attributes.
     pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<Decimal> {
         to.enter(name, 0);
@@ -3956,7 +3501,16 @@ impl Qty {
     }
 }
 
-impl Supplier {
+impl RefItemsCustomer {
+    /// The text alone, for an XSD where the element has no attributes.
+    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
+        to.enter(name, 0);
+        to.leave();
+        self.value.clone()
+    }
+}
+
+impl RefItemsSupplier {
     /// The text alone, for an XSD where the element has no attributes.
     pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
         to.enter(name, 0);

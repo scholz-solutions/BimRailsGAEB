@@ -202,6 +202,7 @@ impl V1 {
                         v.items.push(V1Member::Image(y));
                     }
                 }
+                central::FTextMember::TextComplement(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -212,6 +213,7 @@ impl V1 {
 /// A variant of `FText`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
+    pub(crate) style: Option<String>,
     pub(crate) text_width: Option<String>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
@@ -221,18 +223,21 @@ pub(crate) struct V2 {
 pub(crate) enum V2Member {
     P(Box<super::p::V2>),
     Div(Box<super::div::V2>),
-    Span(Box<super::span::V2>),
+    Span(Box<super::span::V1>),
     Ul(Box<super::ul::V2>),
     Ol(Box<super::ol::V2>),
     Table(Box<super::table::V2>),
     Br(String),
     Page(String),
     Image(Box<super::image::V1>),
+    TextComplement(Box<super::text_complement::V1>),
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:p |div |span |(?:ul )+|(?:ol )+|(?:table )+|br |page |Image ))*$")
-        .expect("generated grammar")
+    Regex::new(
+        "^(?:(?:p |div |span |(?:ul )+|(?:ol )+|(?:table )+|br |page |Image |TextComplement ))*$",
+    )
+    .expect("generated grammar")
 });
 
 impl V2 {
@@ -241,6 +246,7 @@ impl V2 {
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
+                (None, "style") => v.style = Some(a.value().to_owned()),
                 (None, "textWidth") => v.text_width = Some(a.value().to_owned()),
                 (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
             }
@@ -255,7 +261,7 @@ impl V2 {
                     .extend(Some(Box::new(super::div::V2::read(r, c))).map(V2Member::Div)),
                 "span" => v
                     .items
-                    .extend(Some(Box::new(super::span::V2::read(r, c))).map(V2Member::Span)),
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V2Member::Span)),
                 "ul" => v
                     .items
                     .extend(Some(Box::new(super::ul::V2::read(r, c))).map(V2Member::Ul)),
@@ -270,6 +276,10 @@ impl V2 {
                 "Image" => v
                     .items
                     .extend(Some(Box::new(super::image::V1::read(r, c))).map(V2Member::Image)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V1::read(r, c)))
+                        .map(V2Member::TextComplement),
+                ),
                 _ => r.unexpected(c),
             }
         }
@@ -282,6 +292,7 @@ impl V2 {
             return;
         }
         w.start(name);
+        w.attribute("style", self.style.as_deref());
         w.attribute("textWidth", self.text_width.as_deref());
         for m in &self.items {
             match m {
@@ -294,12 +305,14 @@ impl V2 {
                 V2Member::Br(x) => w.text_element("br", x),
                 V2Member::Page(x) => w.text_element("page", x),
                 V2Member::Image(x) => x.write(w, "Image"),
+                V2Member::TextComplement(x) => x.write(w, "TextComplement"),
             }
         }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::FText {
         let mut c = central::FText {
+            style: self.style,
             text_width: self.text_width,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
             ..Default::default()
@@ -329,6 +342,9 @@ impl V2 {
                 V2Member::Image(x) => c
                     .items
                     .push(central::FTextMember::Image(Box::new((*x).into_central(s)))),
+                V2Member::TextComplement(x) => c.items.push(central::FTextMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
             }
         }
         c
@@ -341,8 +357,8 @@ impl V2 {
             };
         }
         let mut v = Self::default();
+        v.style.clone_from(&c.style);
         v.text_width.clone_from(&c.text_width);
-        to.lose_attribute(c.style.is_some(), "style");
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
             let name = m.name();
@@ -361,7 +377,7 @@ impl V2 {
                     }
                 }
                 central::FTextMember::Span(x) => {
-                    if let Some(y) = Some(super::span::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
                         v.items.push(V2Member::Span(y));
                     }
                 }
@@ -395,6 +411,907 @@ impl V2 {
                         v.items.push(V2Member::Image(y));
                     }
                 }
+                central::FTextMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V2Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `FText`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) style: Option<String>,
+    pub(crate) text_width: Option<String>,
+    pub(crate) items: Vec<V3Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V3Member {
+    P(Box<super::p::V3>),
+    Div(Box<super::div::V3>),
+    Ul(Box<super::ul::V3>),
+    Ol(Box<super::ol::V3>),
+    Table(Box<super::table::V3>),
+    TextComplement(Box<super::text_complement::V2>),
+}
+
+static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |(?:ul )+|(?:ol )+|(?:table )+|TextComplement ))*$")
+        .expect("generated grammar")
+});
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "textWidth") => v.text_width = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V3::read(r, c))).map(V3Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V3::read(r, c))).map(V3Member::Div)),
+                "ul" => v
+                    .items
+                    .extend(Some(Box::new(super::ul::V3::read(r, c))).map(V3Member::Ul)),
+                "ol" => v
+                    .items
+                    .extend(Some(Box::new(super::ol::V3::read(r, c))).map(V3Member::Ol)),
+                "table" => v
+                    .items
+                    .extend(Some(Box::new(super::table::V3::read(r, c))).map(V3Member::Table)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V2::read(r, c)))
+                        .map(V3Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("style", self.style.as_deref());
+        w.attribute("textWidth", self.text_width.as_deref());
+        for m in &self.items {
+            match m {
+                V3Member::P(x) => x.write(w, "p"),
+                V3Member::Div(x) => x.write(w, "div"),
+                V3Member::Ul(x) => x.write(w, "ul"),
+                V3Member::Ol(x) => x.write(w, "ol"),
+                V3Member::Table(x) => x.write(w, "table"),
+                V3Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::FText {
+        let mut c = central::FText {
+            style: self.style,
+            text_width: self.text_width,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V3Member::P(x) => c
+                    .items
+                    .push(central::FTextMember::P(Box::new((*x).into_central(s)))),
+                V3Member::Div(x) => c
+                    .items
+                    .push(central::FTextMember::Div(Box::new((*x).into_central(s)))),
+                V3Member::Ul(x) => c
+                    .items
+                    .push(central::FTextMember::Ul(Box::new((*x).into_central(s)))),
+                V3Member::Ol(x) => c
+                    .items
+                    .push(central::FTextMember::Ol(Box::new((*x).into_central(s)))),
+                V3Member::Table(x) => c
+                    .items
+                    .push(central::FTextMember::Table(Box::new((*x).into_central(s)))),
+                V3Member::TextComplement(x) => c.items.push(central::FTextMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::FText, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.style.clone_from(&c.style);
+        v.text_width.clone_from(&c.text_width);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::FTextMember::P(x) => {
+                    if let Some(y) = Some(super::p::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::P(y));
+                    }
+                }
+                central::FTextMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Div(y));
+                    }
+                }
+                central::FTextMember::Span(_) => to.lose_here(),
+                central::FTextMember::Ul(x) => {
+                    if let Some(y) = Some(super::ul::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Ul(y));
+                    }
+                }
+                central::FTextMember::Ol(x) => {
+                    if let Some(y) = Some(super::ol::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Ol(y));
+                    }
+                }
+                central::FTextMember::Table(x) => {
+                    if let Some(y) = Some(super::table::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Table(y));
+                    }
+                }
+                central::FTextMember::Br(_) => to.lose_here(),
+                central::FTextMember::Page(_) => to.lose_here(),
+                central::FTextMember::Image(_) => to.lose_here(),
+                central::FTextMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V2::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V3Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `FText`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V4 {
+    pub(crate) style: Option<String>,
+    pub(crate) text_width: Option<String>,
+    pub(crate) items: Vec<V4Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V4Member {
+    P(Box<super::p::V4>),
+    Div(Box<super::div::V1>),
+    Span(Box<super::span::V1>),
+    Br(String),
+    TextComplement(Box<super::text_complement::V1>),
+}
+
+static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |span |br |TextComplement ))*$").expect("generated grammar")
+});
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "textWidth") => v.text_width = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V4::read(r, c))).map(V4Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V1::read(r, c))).map(V4Member::Div)),
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V4Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V4Member::Br)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V1::read(r, c)))
+                        .map(V4Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("style", self.style.as_deref());
+        w.attribute("textWidth", self.text_width.as_deref());
+        for m in &self.items {
+            match m {
+                V4Member::P(x) => x.write(w, "p"),
+                V4Member::Div(x) => x.write(w, "div"),
+                V4Member::Span(x) => x.write(w, "span"),
+                V4Member::Br(x) => w.text_element("br", x),
+                V4Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::FText {
+        let mut c = central::FText {
+            style: self.style,
+            text_width: self.text_width,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V4Member::P(x) => c
+                    .items
+                    .push(central::FTextMember::P(Box::new((*x).into_central(s)))),
+                V4Member::Div(x) => c
+                    .items
+                    .push(central::FTextMember::Div(Box::new((*x).into_central(s)))),
+                V4Member::Span(x) => c
+                    .items
+                    .push(central::FTextMember::Span(Box::new((*x).into_central(s)))),
+                V4Member::Br(x) => c.items.push(central::FTextMember::Br(x)),
+                V4Member::TextComplement(x) => c.items.push(central::FTextMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::FText, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.style.clone_from(&c.style);
+        v.text_width.clone_from(&c.text_width);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::FTextMember::P(x) => {
+                    if let Some(y) = Some(super::p::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::P(y));
+                    }
+                }
+                central::FTextMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Div(y));
+                    }
+                }
+                central::FTextMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Span(y));
+                    }
+                }
+                central::FTextMember::Ul(_) => to.lose_here(),
+                central::FTextMember::Ol(_) => to.lose_here(),
+                central::FTextMember::Table(_) => to.lose_here(),
+                central::FTextMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V4Member::Br(y));
+                    }
+                }
+                central::FTextMember::Page(_) => to.lose_here(),
+                central::FTextMember::Image(_) => to.lose_here(),
+                central::FTextMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V4Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `FText`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
+    pub(crate) style: Option<String>,
+    pub(crate) text_width: Option<String>,
+    pub(crate) items: Vec<V5Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V5Member {
+    P(Box<super::p::V5>),
+    Div(Box<super::div::V4>),
+    Span(Box<super::span::V1>),
+    Ul(Box<super::ul::V4>),
+    Ol(Box<super::ol::V4>),
+    Table(Box<super::table::V4>),
+    Br(String),
+    Page(String),
+    Image(Box<super::image::V1>),
+    TextComplement(Box<super::text_complement::V3>),
+}
+
+static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        "^(?:(?:p |div |span |(?:ul )+|(?:ol )+|(?:table )+|br |page |Image |TextComplement ))*$",
+    )
+    .expect("generated grammar")
+});
+
+impl V5 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "textWidth") => v.text_width = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V5::read(r, c))).map(V5Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V4::read(r, c))).map(V5Member::Div)),
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V5Member::Span)),
+                "ul" => v
+                    .items
+                    .extend(Some(Box::new(super::ul::V4::read(r, c))).map(V5Member::Ul)),
+                "ol" => v
+                    .items
+                    .extend(Some(Box::new(super::ol::V4::read(r, c))).map(V5Member::Ol)),
+                "table" => v
+                    .items
+                    .extend(Some(Box::new(super::table::V4::read(r, c))).map(V5Member::Table)),
+                "br" => v.items.extend(r.text(c).map(V5Member::Br)),
+                "page" => v.items.extend(r.text(c).map(V5Member::Page)),
+                "Image" => v
+                    .items
+                    .extend(Some(Box::new(super::image::V1::read(r, c))).map(V5Member::Image)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V3::read(r, c)))
+                        .map(V5Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_5);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("style", self.style.as_deref());
+        w.attribute("textWidth", self.text_width.as_deref());
+        for m in &self.items {
+            match m {
+                V5Member::P(x) => x.write(w, "p"),
+                V5Member::Div(x) => x.write(w, "div"),
+                V5Member::Span(x) => x.write(w, "span"),
+                V5Member::Ul(x) => x.write(w, "ul"),
+                V5Member::Ol(x) => x.write(w, "ol"),
+                V5Member::Table(x) => x.write(w, "table"),
+                V5Member::Br(x) => w.text_element("br", x),
+                V5Member::Page(x) => w.text_element("page", x),
+                V5Member::Image(x) => x.write(w, "Image"),
+                V5Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::FText {
+        let mut c = central::FText {
+            style: self.style,
+            text_width: self.text_width,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V5Member::P(x) => c
+                    .items
+                    .push(central::FTextMember::P(Box::new((*x).into_central(s)))),
+                V5Member::Div(x) => c
+                    .items
+                    .push(central::FTextMember::Div(Box::new((*x).into_central(s)))),
+                V5Member::Span(x) => c
+                    .items
+                    .push(central::FTextMember::Span(Box::new((*x).into_central(s)))),
+                V5Member::Ul(x) => c
+                    .items
+                    .push(central::FTextMember::Ul(Box::new((*x).into_central(s)))),
+                V5Member::Ol(x) => c
+                    .items
+                    .push(central::FTextMember::Ol(Box::new((*x).into_central(s)))),
+                V5Member::Table(x) => c
+                    .items
+                    .push(central::FTextMember::Table(Box::new((*x).into_central(s)))),
+                V5Member::Br(x) => c.items.push(central::FTextMember::Br(x)),
+                V5Member::Page(x) => c.items.push(central::FTextMember::Page(x)),
+                V5Member::Image(x) => c
+                    .items
+                    .push(central::FTextMember::Image(Box::new((*x).into_central(s)))),
+                V5Member::TextComplement(x) => c.items.push(central::FTextMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::FText, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.style.clone_from(&c.style);
+        v.text_width.clone_from(&c.text_width);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::FTextMember::P(x) => {
+                    if let Some(y) = Some(super::p::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::P(y));
+                    }
+                }
+                central::FTextMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Div(y));
+                    }
+                }
+                central::FTextMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Span(y));
+                    }
+                }
+                central::FTextMember::Ul(x) => {
+                    if let Some(y) = Some(super::ul::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Ul(y));
+                    }
+                }
+                central::FTextMember::Ol(x) => {
+                    if let Some(y) = Some(super::ol::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Ol(y));
+                    }
+                }
+                central::FTextMember::Table(x) => {
+                    if let Some(y) = Some(super::table::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Table(y));
+                    }
+                }
+                central::FTextMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V5Member::Br(y));
+                    }
+                }
+                central::FTextMember::Page(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V5Member::Page(y));
+                    }
+                }
+                central::FTextMember::Image(x) => {
+                    if let Some(y) = Some(super::image::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Image(y));
+                    }
+                }
+                central::FTextMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V3::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V5Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `FText`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V6 {
+    pub(crate) style: Option<String>,
+    pub(crate) text_width: Option<String>,
+    pub(crate) items: Vec<V6Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V6Member {
+    P(Box<super::p::V4>),
+    Div(Box<super::div::V1>),
+    Span(Box<super::span::V1>),
+    Br(String),
+    TextComplement(Box<super::text_complement::V3>),
+}
+
+static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |span |br |TextComplement ))*$").expect("generated grammar")
+});
+
+impl V6 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "textWidth") => v.text_width = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V4::read(r, c))).map(V6Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V1::read(r, c))).map(V6Member::Div)),
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V6Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V6Member::Br)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V3::read(r, c)))
+                        .map(V6Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_6);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("style", self.style.as_deref());
+        w.attribute("textWidth", self.text_width.as_deref());
+        for m in &self.items {
+            match m {
+                V6Member::P(x) => x.write(w, "p"),
+                V6Member::Div(x) => x.write(w, "div"),
+                V6Member::Span(x) => x.write(w, "span"),
+                V6Member::Br(x) => w.text_element("br", x),
+                V6Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::FText {
+        let mut c = central::FText {
+            style: self.style,
+            text_width: self.text_width,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V6Member::P(x) => c
+                    .items
+                    .push(central::FTextMember::P(Box::new((*x).into_central(s)))),
+                V6Member::Div(x) => c
+                    .items
+                    .push(central::FTextMember::Div(Box::new((*x).into_central(s)))),
+                V6Member::Span(x) => c
+                    .items
+                    .push(central::FTextMember::Span(Box::new((*x).into_central(s)))),
+                V6Member::Br(x) => c.items.push(central::FTextMember::Br(x)),
+                V6Member::TextComplement(x) => c.items.push(central::FTextMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::FText, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.style.clone_from(&c.style);
+        v.text_width.clone_from(&c.text_width);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::FTextMember::P(x) => {
+                    if let Some(y) = Some(super::p::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V6Member::P(y));
+                    }
+                }
+                central::FTextMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V6Member::Div(y));
+                    }
+                }
+                central::FTextMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V6Member::Span(y));
+                    }
+                }
+                central::FTextMember::Ul(_) => to.lose_here(),
+                central::FTextMember::Ol(_) => to.lose_here(),
+                central::FTextMember::Table(_) => to.lose_here(),
+                central::FTextMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V6Member::Br(y));
+                    }
+                }
+                central::FTextMember::Page(_) => to.lose_here(),
+                central::FTextMember::Image(_) => to.lose_here(),
+                central::FTextMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V3::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V6Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `FText`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V7 {
+    pub(crate) text_width: Option<String>,
+    pub(crate) items: Vec<V7Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V7Member {
+    P(Box<super::p::V6>),
+    Div(Box<super::div::V5>),
+    Span(Box<super::span::V2>),
+    Ul(Box<super::ul::V5>),
+    Ol(Box<super::ol::V5>),
+    Table(Box<super::table::V5>),
+    Br(String),
+    Page(String),
+    Image(Box<super::image::V1>),
+}
+
+static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |span |(?:ul )+|(?:ol )+|(?:table )+|br |page |Image ))*$")
+        .expect("generated grammar")
+});
+
+impl V7 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "textWidth") => v.text_width = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V6::read(r, c))).map(V7Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V5::read(r, c))).map(V7Member::Div)),
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V2::read(r, c))).map(V7Member::Span)),
+                "ul" => v
+                    .items
+                    .extend(Some(Box::new(super::ul::V5::read(r, c))).map(V7Member::Ul)),
+                "ol" => v
+                    .items
+                    .extend(Some(Box::new(super::ol::V5::read(r, c))).map(V7Member::Ol)),
+                "table" => v
+                    .items
+                    .extend(Some(Box::new(super::table::V5::read(r, c))).map(V7Member::Table)),
+                "br" => v.items.extend(r.text(c).map(V7Member::Br)),
+                "page" => v.items.extend(r.text(c).map(V7Member::Page)),
+                "Image" => v
+                    .items
+                    .extend(Some(Box::new(super::image::V1::read(r, c))).map(V7Member::Image)),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_7);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("textWidth", self.text_width.as_deref());
+        for m in &self.items {
+            match m {
+                V7Member::P(x) => x.write(w, "p"),
+                V7Member::Div(x) => x.write(w, "div"),
+                V7Member::Span(x) => x.write(w, "span"),
+                V7Member::Ul(x) => x.write(w, "ul"),
+                V7Member::Ol(x) => x.write(w, "ol"),
+                V7Member::Table(x) => x.write(w, "table"),
+                V7Member::Br(x) => w.text_element("br", x),
+                V7Member::Page(x) => w.text_element("page", x),
+                V7Member::Image(x) => x.write(w, "Image"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::FText {
+        let mut c = central::FText {
+            text_width: self.text_width,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V7Member::P(x) => c
+                    .items
+                    .push(central::FTextMember::P(Box::new((*x).into_central(s)))),
+                V7Member::Div(x) => c
+                    .items
+                    .push(central::FTextMember::Div(Box::new((*x).into_central(s)))),
+                V7Member::Span(x) => c
+                    .items
+                    .push(central::FTextMember::Span(Box::new((*x).into_central(s)))),
+                V7Member::Ul(x) => c
+                    .items
+                    .push(central::FTextMember::Ul(Box::new((*x).into_central(s)))),
+                V7Member::Ol(x) => c
+                    .items
+                    .push(central::FTextMember::Ol(Box::new((*x).into_central(s)))),
+                V7Member::Table(x) => c
+                    .items
+                    .push(central::FTextMember::Table(Box::new((*x).into_central(s)))),
+                V7Member::Br(x) => c.items.push(central::FTextMember::Br(x)),
+                V7Member::Page(x) => c.items.push(central::FTextMember::Page(x)),
+                V7Member::Image(x) => c
+                    .items
+                    .push(central::FTextMember::Image(Box::new((*x).into_central(s)))),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::FText, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.text_width.clone_from(&c.text_width);
+        to.lose_attribute(c.style.is_some(), "style");
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::FTextMember::P(x) => {
+                    if let Some(y) = Some(super::p::V6::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::P(y));
+                    }
+                }
+                central::FTextMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::Div(y));
+                    }
+                }
+                central::FTextMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::Span(y));
+                    }
+                }
+                central::FTextMember::Ul(x) => {
+                    if let Some(y) = Some(super::ul::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::Ul(y));
+                    }
+                }
+                central::FTextMember::Ol(x) => {
+                    if let Some(y) = Some(super::ol::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::Ol(y));
+                    }
+                }
+                central::FTextMember::Table(x) => {
+                    if let Some(y) = Some(super::table::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::Table(y));
+                    }
+                }
+                central::FTextMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V7Member::Br(y));
+                    }
+                }
+                central::FTextMember::Page(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V7Member::Page(y));
+                    }
+                }
+                central::FTextMember::Image(x) => {
+                    if let Some(y) = Some(super::image::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V7Member::Image(y));
+                    }
+                }
+                central::FTextMember::TextComplement(_) => to.lose_here(),
             }
             to.leave();
         }

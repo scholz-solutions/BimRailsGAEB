@@ -266,7 +266,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -297,7 +297,7 @@ impl V2 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -419,7 +419,7 @@ impl V2 {
         to.lose_all(usize::from(c.up_comp6.is_some()), "UPComp6");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -438,7 +438,7 @@ impl V2 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V3 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V3>>,
+    pub(crate) description: Option<Box<super::description::V5>>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) up: Option<Decimal>,
     pub(crate) up_comp1: Option<Decimal>,
@@ -470,7 +470,7 @@ impl V3 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V3::read(r, c)));
+                    let x = Some(Box::new(super::description::V5::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Qty" => {
@@ -602,7 +602,7 @@ impl V3 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V3::from_central(x, to)).map(Box::new)
+            Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
         v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
         v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
@@ -620,7 +620,7 @@ impl V3 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V4 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -658,7 +658,7 @@ impl V4 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -843,7 +843,7 @@ impl V4 {
         let mut v = Self::default();
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -869,7 +869,7 @@ impl V4 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V5 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -907,7 +907,7 @@ impl V5 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -1092,7 +1092,7 @@ impl V5 {
         let mut v = Self::default();
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -1118,7 +1118,7 @@ impl V5 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V6 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V6>>,
+    pub(crate) description: Option<Box<super::description::V9>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -1155,7 +1155,7 @@ impl V6 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V6::read(r, c)));
+                    let x = Some(Box::new(super::description::V9::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -1332,7 +1332,7 @@ impl V6 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V6::from_central(x, to)).map(Box::new)
+            Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -1355,7 +1355,7 @@ impl V6 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V7 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -1385,7 +1385,7 @@ impl V7 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -1499,7 +1499,7 @@ impl V7 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -1515,7 +1515,7 @@ impl V7 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V8 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V8>>,
+    pub(crate) description: Option<Box<super::description::V11>>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) up: Option<Decimal>,
     pub(crate) up_comp1: Option<Decimal>,
@@ -1547,7 +1547,7 @@ impl V8 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V8::read(r, c)));
+                    let x = Some(Box::new(super::description::V11::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Qty" => {
@@ -1679,7 +1679,7 @@ impl V8 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V8::from_central(x, to)).map(Box::new)
+            Some(super::description::V11::from_central(x, to)).map(Box::new)
         });
         v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
         v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
@@ -1697,7 +1697,7 @@ impl V8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V9 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -1734,7 +1734,7 @@ impl V9 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -1911,7 +1911,7 @@ impl V9 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -1934,7 +1934,7 @@ impl V9 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V10 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -1971,7 +1971,7 @@ impl V10 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -2148,7 +2148,7 @@ impl V10 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -2171,7 +2171,7 @@ impl V10 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V11 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V10>>,
+    pub(crate) description: Option<Box<super::description::V13>>,
     pub(crate) qty_spec: Option<String>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
@@ -2208,7 +2208,7 @@ impl V11 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V10::read(r, c)));
+                    let x = Some(Box::new(super::description::V13::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "QtySpec" => {
@@ -2385,7 +2385,7 @@ impl V11 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V10::from_central(x, to)).map(Box::new)
+            Some(super::description::V13::from_central(x, to)).map(Box::new)
         });
         v.qty_spec = to.one("QtySpec", c.qty_spec.as_ref(), |x, _| Some(x.clone()));
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
@@ -2408,7 +2408,7 @@ impl V11 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V12 {
     pub(crate) sub_d_no: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V11>>,
+    pub(crate) description: Option<Box<super::description::V14>>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) qu: Option<String>,
     pub(crate) up: Option<Decimal>,
@@ -2441,7 +2441,7 @@ impl V12 {
                     r.set(&mut v.sub_d_no, x, "SubDNo");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V11::read(r, c)));
+                    let x = Some(Box::new(super::description::V14::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Qty" => {
@@ -2582,7 +2582,7 @@ impl V12 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.sub_d_no = to.one("SubDNo", c.sub_d_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V11::from_central(x, to)).map(Box::new)
+            Some(super::description::V14::from_central(x, to)).map(Box::new)
         });
         v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
         v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));

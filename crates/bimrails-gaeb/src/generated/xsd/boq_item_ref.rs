@@ -109,7 +109,7 @@ pub(crate) struct V2 {
     pub(crate) id_ref: Option<String>,
     pub(crate) type_: Option<String>,
     pub(crate) portion: Option<Decimal>,
-    pub(crate) add_item: Option<Box<super::item::V31>>,
+    pub(crate) add_item: Option<Box<super::item::V33>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -135,7 +135,7 @@ impl V2 {
                     r.set(&mut v.portion, x, "Portion");
                 }
                 "AddItem" => {
-                    let x = Some(Box::new(super::item::V31::read(r, c)));
+                    let x = Some(Box::new(super::item::V33::read(r, c)));
                     r.set(&mut v.add_item, x, "AddItem");
                 }
                 _ => r.unexpected(c),
@@ -187,7 +187,7 @@ impl V2 {
         v.type_.clone_from(&c.type_);
         v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
         v.add_item = to.one("AddItem", c.add_item.as_ref(), |x, to| {
-            Some(super::item::V31::from_central(x, to)).map(Box::new)
+            Some(super::item::V33::from_central(x, to)).map(Box::new)
         });
         v
     }

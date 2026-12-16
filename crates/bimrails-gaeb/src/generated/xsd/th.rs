@@ -208,11 +208,11 @@ pub(crate) struct V2 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V2Member {
-    P(Box<super::p::V2>),
-    Div(Box<super::div::V2>),
+    P(Box<super::p::V6>),
+    Div(Box<super::div::V5>),
     Span(Box<super::span::V2>),
     Br(String),
-    Table(Box<super::table::V2>),
+    Table(Box<super::table::V5>),
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -235,17 +235,17 @@ impl V2 {
             match &*r.key(c) {
                 "p" => v
                     .items
-                    .extend(Some(Box::new(super::p::V2::read(r, c))).map(V2Member::P)),
+                    .extend(Some(Box::new(super::p::V6::read(r, c))).map(V2Member::P)),
                 "div" => v
                     .items
-                    .extend(Some(Box::new(super::div::V2::read(r, c))).map(V2Member::Div)),
+                    .extend(Some(Box::new(super::div::V5::read(r, c))).map(V2Member::Div)),
                 "span" => v
                     .items
                     .extend(Some(Box::new(super::span::V2::read(r, c))).map(V2Member::Span)),
                 "br" => v.items.extend(r.text(c).map(V2Member::Br)),
                 "table" => v
                     .items
-                    .extend(Some(Box::new(super::table::V2::read(r, c))).map(V2Member::Table)),
+                    .extend(Some(Box::new(super::table::V5::read(r, c))).map(V2Member::Table)),
                 _ => r.unexpected(c),
             }
         }
@@ -319,12 +319,12 @@ impl V2 {
             to.enter(name, *index);
             match m {
                 central::ThMember::P(x) => {
-                    if let Some(y) = Some(super::p::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::p::V6::from_central(x, to)).map(Box::new) {
                         v.items.push(V2Member::P(y));
                     }
                 }
                 central::ThMember::Div(x) => {
-                    if let Some(y) = Some(super::div::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::div::V5::from_central(x, to)).map(Box::new) {
                         v.items.push(V2Member::Div(y));
                     }
                 }
@@ -339,7 +339,7 @@ impl V2 {
                     }
                 }
                 central::ThMember::Table(x) => {
-                    if let Some(y) = Some(super::table::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::table::V5::from_central(x, to)).map(Box::new) {
                         v.items.push(V2Member::Table(y));
                     }
                 }

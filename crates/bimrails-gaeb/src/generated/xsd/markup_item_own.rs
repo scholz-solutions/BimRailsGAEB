@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) ref_item: Vec<super::ref_item::V1>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -51,7 +51,7 @@ impl V1 {
                     r.set(&mut v.markup, x, "Markup");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CtlgAssign" => v
@@ -124,7 +124,7 @@ impl V1 {
         });
         v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
@@ -140,7 +140,7 @@ pub(crate) struct V2 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V4>>,
+    pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -168,7 +168,7 @@ impl V2 {
                     r.set(&mut v.markup, x, "Markup");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V4::read(r, c)));
+                    let x = Some(Box::new(super::description::V7::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CtlgAssign" => v
@@ -233,7 +233,7 @@ impl V2 {
         to.lose_all(c.ref_item.len(), "RefItem");
         v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V4::from_central(x, to)).map(Box::new)
+            Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
@@ -249,7 +249,7 @@ pub(crate) struct V3 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) ref_item: Vec<super::ref_item::V1>,
-    pub(crate) description: Option<Box<super::description::V5>>,
+    pub(crate) description: Option<Box<super::description::V8>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -272,7 +272,7 @@ impl V3 {
             match &*r.key(c) {
                 "RefItem" => v.ref_item.extend(Some(super::ref_item::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V5::read(r, c)));
+                    let x = Some(Box::new(super::description::V8::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -331,7 +331,7 @@ impl V3 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V5::from_central(x, to)).map(Box::new)
+            Some(super::description::V8::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -345,7 +345,7 @@ pub(crate) struct V4 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) ref_item: Vec<super::ref_item::V1>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
 }
@@ -375,7 +375,7 @@ impl V4 {
                     r.set(&mut v.markup, x, "Markup");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CtlgAssign" => v
@@ -448,7 +448,7 @@ impl V4 {
         });
         v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
@@ -464,7 +464,7 @@ pub(crate) struct V5 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
 }
@@ -492,7 +492,7 @@ impl V5 {
                     r.set(&mut v.markup, x, "Markup");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    let x = Some(Box::new(super::description::V12::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CtlgAssign" => v
@@ -557,7 +557,7 @@ impl V5 {
         to.lose_all(c.ref_item.len(), "RefItem");
         v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V9::from_central(x, to)).map(Box::new)
+            Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))

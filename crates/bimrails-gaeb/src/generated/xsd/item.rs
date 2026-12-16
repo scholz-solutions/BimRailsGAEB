@@ -1522,7 +1522,7 @@ pub(crate) struct V3 {
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) vat: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V2>,
     pub(crate) product: Option<Box<super::product::V1>>,
@@ -1636,7 +1636,7 @@ impl V3 {
                     r.set(&mut v.vat, x, "VAT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "SumDescr" => {
@@ -1931,7 +1931,7 @@ impl V3 {
         });
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
         v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
@@ -1966,7 +1966,7 @@ pub(crate) struct V4 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V3>>,
+    pub(crate) description: Option<Box<super::description::V5>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sub_descr: Vec<super::sub_descr::V3>,
     pub(crate) product: Option<Box<super::product::V1>>,
@@ -2045,7 +2045,7 @@ impl V4 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V3::read(r, c)));
+                    let x = Some(Box::new(super::description::V5::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -2261,7 +2261,7 @@ impl V4 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V3::from_central(x, to)).map(Box::new)
+            Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -2317,7 +2317,7 @@ pub(crate) struct V5 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V4>,
@@ -2469,7 +2469,7 @@ impl V5 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -2835,7 +2835,7 @@ impl V5 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -2901,7 +2901,7 @@ pub(crate) struct V6 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V4>,
@@ -3077,7 +3077,7 @@ impl V6 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -3481,7 +3481,7 @@ impl V6 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -3555,7 +3555,7 @@ pub(crate) struct V7 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V4>,
@@ -3763,7 +3763,7 @@ impl V7 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -4214,7 +4214,7 @@ impl V7 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -4239,6 +4239,159 @@ impl V7 {
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V8 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_index: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:QtyDeterm )?(?:CtlgAssign )*)$").expect("generated grammar")
+});
+
+impl V8 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoIndex") => v.r_no_index = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determ::V1::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_8);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoIndex", self.r_no_index.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Item {
+        let mut c = central::Item {
+            id: self.id,
+            r_no_index: self.r_no_index,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_index.clone_from(&c.r_no_index);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.aln_group_no.is_some()), "ALNGroupNo");
+        to.lose_all(usize::from(c.aln_ser_no.is_some()), "ALNSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.provis.is_some()), "Provis");
+        to.lose_all(usize::from(c.provis_accpt.is_some()), "ProvisAccpt");
+        to.lose_all(usize::from(c.lump_sum_item.is_some()), "LumpSumItem");
+        to.lose_all(usize::from(c.not_appl.is_some()), "NotAppl");
+        to.lose_all(usize::from(c.hour_it.is_some()), "HourIt");
+        to.lose_all(usize::from(c.key_it.is_some()), "KeyIt");
+        to.lose_all(usize::from(c.up_bkdn.is_some()), "UPBkdn");
+        to.lose_all(usize::from(c.markup_it.is_some()), "MarkupIt");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.ref_descr.is_some()), "RefDescr");
+        to.lose_all(usize::from(c.ref_r_no.is_some()), "RefRNo");
+        to.lose_all(usize::from(c.ref_perf_no.is_some()), "RefPerfNo");
+        to.lose_all(usize::from(c.hold_out_type.is_some()), "HoldOutType");
+        to.lose_all(usize::from(c.use_dur.is_some()), "UseDur");
+        to.lose_all(usize::from(c.use_dur_lbl_time.is_some()), "UseDurLblTime");
+        to.lose_all(c.ref_base_item.len(), "RefBaseItem");
+        to.lose_all(usize::from(c.qty_tbd.is_some()), "QtyTBD");
+        to.lose_all(usize::from(c.qty.is_some()), "Qty");
+        to.lose_all(c.qty_split.len(), "QtySplit");
+        to.lose_all(usize::from(c.pred_qty.is_some()), "PredQty");
+        to.lose_all(usize::from(c.bill_qty.is_some()), "BillQty");
+        to.lose_all(usize::from(c.qu.is_some()), "QU");
+        to.lose_all(usize::from(c.up.is_some()), "UP");
+        to.lose_all(usize::from(c.up110.is_some()), "UP110");
+        to.lose_all(usize::from(c.up_comp1.is_some()), "UPComp1");
+        to.lose_all(usize::from(c.up_comp2.is_some()), "UPComp2");
+        to.lose_all(usize::from(c.up_comp3.is_some()), "UPComp3");
+        to.lose_all(usize::from(c.up_comp4.is_some()), "UPComp4");
+        to.lose_all(usize::from(c.up_comp5.is_some()), "UPComp5");
+        to.lose_all(usize::from(c.up_comp6.is_some()), "UPComp6");
+        to.lose_all(usize::from(c.discount_pcnt.is_some()), "DiscountPcnt");
+        to.lose_all(usize::from(c.up_from.is_some()), "UPFrom");
+        to.lose_all(usize::from(c.up_avg.is_some()), "UPAvg");
+        to.lose_all(usize::from(c.up_to.is_some()), "UPTo");
+        to.lose_all(usize::from(c.up_wg_from.is_some()), "UPWgFrom");
+        to.lose_all(usize::from(c.up_wg_avg.is_some()), "UPWgAvg");
+        to.lose_all(usize::from(c.up_wg_to.is_some()), "UPWgTo");
+        to.lose_all(usize::from(c.it.is_some()), "IT");
+        to.lose_all(usize::from(c.vat.is_some()), "VAT");
+        to.lose_all(usize::from(c.price_info.is_some()), "PriceInfo");
+        to.lose_all(usize::from(c.time_qu.is_some()), "TimeQu");
+        to.lose_all(usize::from(c.description.is_some()), "Description");
+        to.lose_all(c.bid_comm.len(), "BidComm");
+        to.lose_all(usize::from(c.sum_descr.is_some()), "SumDescr");
+        to.lose_all(c.sub_descr.len(), "SubDescr");
+        to.lose_all(usize::from(c.product.is_some()), "Product");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(c.cost_approach.len(), "CostApproach");
+        to.lose_all(usize::from(c.not_offered.is_some()), "NotOffered");
+        to.lose_all(c.check_note.len(), "CheckNote");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `Item`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V9 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -4276,7 +4429,7 @@ pub(crate) struct V8 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V5>,
     pub(crate) product: Option<Box<super::product::V1>>,
@@ -4285,11 +4438,11 @@ pub(crate) struct V8 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:BillQty )QU (?:CtlgAssign )*(?:(?:UP (?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?IT (?:VAT )?(?:PriceInfo )?(?:TimeQu )?Description (?:(?:(?:SumDescr )?(?:SubDescr )*))?(?:Product )?(?:CheckNote )*(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V8 {
+impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4438,7 +4591,7 @@ impl V8 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "SumDescr" => {
@@ -4458,7 +4611,7 @@ impl V8 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_8);
+        v.kept = r.close(n, &GRAMMAR_9);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4807,7 +4960,7 @@ impl V8 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
         v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
@@ -4828,24 +4981,24 @@ impl V8 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V9 {
+pub(crate) struct V10 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) up: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V4>>,
+    pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:QU (?:CtlgAssign )*(?:UP )Description (?:BidUpDownReq ))$")
         .expect("generated grammar")
 });
 
-impl V9 {
+impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4871,7 +5024,7 @@ impl V9 {
                     r.set(&mut v.up, x, "UP");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V4::read(r, c)));
+                    let x = Some(Box::new(super::description::V7::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownReq" => {
@@ -4881,7 +5034,7 @@ impl V9 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_9);
+        v.kept = r.close(n, &GRAMMAR_10);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5006,7 +5159,7 @@ impl V9 {
         });
         v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V4::from_central(x, to)).map(Box::new)
+            Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
@@ -5017,7 +5170,7 @@ impl V9 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V10 {
+pub(crate) struct V11 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -5025,10 +5178,10 @@ pub(crate) struct V10 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_10: LazyLock<Regex> =
+static GRAMMAR_11: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:BidUpDownPct ))$").expect("generated grammar"));
 
-impl V10 {
+impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5049,7 +5202,7 @@ impl V10 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_10);
+        v.kept = r.close(n, &GRAMMAR_11);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5157,19 +5310,19 @@ impl V10 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V11 {
+pub(crate) struct V12 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) qty: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V5>>,
+    pub(crate) description: Option<Box<super::description::V8>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_11: LazyLock<Regex> =
+static GRAMMAR_12: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:(?:Qty ))Description )$").expect("generated grammar"));
 
-impl V11 {
+impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5188,13 +5341,13 @@ impl V11 {
                     r.set(&mut v.qty, x, "Qty");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V5::read(r, c)));
+                    let x = Some(Box::new(super::description::V8::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_11);
+        v.kept = r.close(n, &GRAMMAR_12);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5300,7 +5453,7 @@ impl V11 {
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
         v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V5::from_central(x, to)).map(Box::new)
+            Some(super::description::V8::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -5308,24 +5461,24 @@ impl V11 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V12 {
+pub(crate) struct V13 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) up: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V4>>,
+    pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:QU (?:CtlgAssign )*(?:UP )Description (?:(?:BidUpDownPct ))?)$")
         .expect("generated grammar")
 });
 
-impl V12 {
+impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5351,7 +5504,7 @@ impl V12 {
                     r.set(&mut v.up, x, "UP");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V4::read(r, c)));
+                    let x = Some(Box::new(super::description::V7::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownPct" => {
@@ -5361,7 +5514,7 @@ impl V12 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_12);
+        v.kept = r.close(n, &GRAMMAR_13);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5486,769 +5639,10 @@ impl V12 {
         });
         v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V4::from_central(x, to)).map(Box::new)
+            Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
-        });
-        v
-    }
-}
-
-/// A variant of `Item`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V13 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_index: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) aln_group_no: Option<Decimal>,
-    pub(crate) aln_ser_no: Option<Decimal>,
-    pub(crate) accepted: Option<String>,
-    pub(crate) provis: Option<String>,
-    pub(crate) provis_accpt: Option<String>,
-    pub(crate) lump_sum_item: Option<String>,
-    pub(crate) not_appl: Option<String>,
-    pub(crate) hour_it: Option<String>,
-    pub(crate) key_it: Option<String>,
-    pub(crate) up_bkdn: Option<String>,
-    pub(crate) markup_it: Option<String>,
-    pub(crate) co_no: Option<Decimal>,
-    pub(crate) co_status: Option<String>,
-    pub(crate) ref_descr: Option<String>,
-    pub(crate) ref_r_no: Option<Box<super::ref_item::V1>>,
-    pub(crate) ref_perf_no: Option<Box<super::ref_item::V1>>,
-    pub(crate) hold_out_type: Option<String>,
-    pub(crate) use_dur: Option<Decimal>,
-    pub(crate) use_dur_lbl_time: Option<String>,
-    pub(crate) ref_base_item: Vec<super::ref_item::V1>,
-    pub(crate) qty_tbd: Option<String>,
-    pub(crate) qty: Option<Decimal>,
-    pub(crate) qty_split: Vec<super::qty_split::V1>,
-    pub(crate) pred_qty: Option<Decimal>,
-    pub(crate) bill_qty: Option<Decimal>,
-    pub(crate) qu: Option<String>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) up: Option<Decimal>,
-    pub(crate) up110: Option<Decimal>,
-    pub(crate) up_comp1: Option<Decimal>,
-    pub(crate) up_comp2: Option<Decimal>,
-    pub(crate) up_comp3: Option<Decimal>,
-    pub(crate) up_comp4: Option<Decimal>,
-    pub(crate) up_comp5: Option<Decimal>,
-    pub(crate) up_comp6: Option<Decimal>,
-    pub(crate) discount_pcnt: Option<Decimal>,
-    pub(crate) up_from: Option<Decimal>,
-    pub(crate) up_avg: Option<Decimal>,
-    pub(crate) up_to: Option<Decimal>,
-    pub(crate) up_wg_from: Option<Decimal>,
-    pub(crate) up_wg_avg: Option<Decimal>,
-    pub(crate) up_wg_to: Option<Decimal>,
-    pub(crate) it: Option<Decimal>,
-    pub(crate) vat: Option<Decimal>,
-    pub(crate) price_info: Option<String>,
-    pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V1>>,
-    pub(crate) bid_comm: Vec<super::ml_text::V1>,
-    pub(crate) sum_descr: Option<String>,
-    pub(crate) sub_descr: Vec<super::sub_descr::V1>,
-    pub(crate) product: Option<Box<super::product::V2>>,
-    pub(crate) alter_bid_status: Option<String>,
-    pub(crate) cost_approach: Vec<super::cost_approach::V1>,
-    pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:CostApproach )*(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
-});
-
-impl V13 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoIndex") => v.r_no_index = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "ALNGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.aln_group_no, x, "ALNGroupNo");
-                }
-                "ALNSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.aln_ser_no, x, "ALNSerNo");
-                }
-                "Accepted" => {
-                    let x = r.text(c);
-                    r.set(&mut v.accepted, x, "Accepted");
-                }
-                "Provis" => {
-                    let x = r.text(c);
-                    r.set(&mut v.provis, x, "Provis");
-                }
-                "ProvisAccpt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.provis_accpt, x, "ProvisAccpt");
-                }
-                "LumpSumItem" => {
-                    let x = r.text(c);
-                    r.set(&mut v.lump_sum_item, x, "LumpSumItem");
-                }
-                "NotAppl" => {
-                    let x = r.text(c);
-                    r.set(&mut v.not_appl, x, "NotAppl");
-                }
-                "HourIt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.hour_it, x, "HourIt");
-                }
-                "KeyIt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.key_it, x, "KeyIt");
-                }
-                "UPBkdn" => {
-                    let x = r.text(c);
-                    r.set(&mut v.up_bkdn, x, "UPBkdn");
-                }
-                "MarkupIt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.markup_it, x, "MarkupIt");
-                }
-                "CONo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.co_no, x, "CONo");
-                }
-                "COStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.co_status, x, "COStatus");
-                }
-                "RefDescr" => {
-                    let x = r.text(c);
-                    r.set(&mut v.ref_descr, x, "RefDescr");
-                }
-                "RefRNo" => {
-                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
-                    r.set(&mut v.ref_r_no, x, "RefRNo");
-                }
-                "RefPerfNo" => {
-                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
-                    r.set(&mut v.ref_perf_no, x, "RefPerfNo");
-                }
-                "HoldOutType" => {
-                    let x = r.text(c);
-                    r.set(&mut v.hold_out_type, x, "HoldOutType");
-                }
-                "UseDur" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.use_dur, x, "UseDur");
-                }
-                "UseDurLblTime" => {
-                    let x = r.text(c);
-                    r.set(&mut v.use_dur_lbl_time, x, "UseDurLblTime");
-                }
-                "RefBaseItem" => v
-                    .ref_base_item
-                    .extend(Some(super::ref_item::V1::read(r, c))),
-                "QtyTBD" => {
-                    let x = r.text(c);
-                    r.set(&mut v.qty_tbd, x, "QtyTBD");
-                }
-                "Qty" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.qty, x, "Qty");
-                }
-                "QtySplit" => v.qty_split.extend(Some(super::qty_split::V1::read(r, c))),
-                "PredQty" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.pred_qty, x, "PredQty");
-                }
-                "BillQty" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.bill_qty, x, "BillQty");
-                }
-                "QU" => {
-                    let x = r.text(c);
-                    r.set(&mut v.qu, x, "QU");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
-                "UP" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up, x, "UP");
-                }
-                "UP110" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up110, x, "UP110");
-                }
-                "UPComp1" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp1, x, "UPComp1");
-                }
-                "UPComp2" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp2, x, "UPComp2");
-                }
-                "UPComp3" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp3, x, "UPComp3");
-                }
-                "UPComp4" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp4, x, "UPComp4");
-                }
-                "UPComp5" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp5, x, "UPComp5");
-                }
-                "UPComp6" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp6, x, "UPComp6");
-                }
-                "DiscountPcnt" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.discount_pcnt, x, "DiscountPcnt");
-                }
-                "UPFrom" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_from, x, "UPFrom");
-                }
-                "UPAvg" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_avg, x, "UPAvg");
-                }
-                "UPTo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_to, x, "UPTo");
-                }
-                "UPWgFrom" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_wg_from, x, "UPWgFrom");
-                }
-                "UPWgAvg" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_wg_avg, x, "UPWgAvg");
-                }
-                "UPWgTo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_wg_to, x, "UPWgTo");
-                }
-                "IT" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.it, x, "IT");
-                }
-                "VAT" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.vat, x, "VAT");
-                }
-                "PriceInfo" => {
-                    let x = r.text(c);
-                    r.set(&mut v.price_info, x, "PriceInfo");
-                }
-                "TimeQu" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.time_qu, x, "TimeQu");
-                }
-                "Description" => {
-                    let x = Some(Box::new(super::description::V1::read(r, c)));
-                    r.set(&mut v.description, x, "Description");
-                }
-                "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
-                "SumDescr" => {
-                    let x = r.text(c);
-                    r.set(&mut v.sum_descr, x, "SumDescr");
-                }
-                "SubDescr" => v.sub_descr.extend(Some(super::sub_descr::V1::read(r, c))),
-                "Product" => {
-                    let x = Some(Box::new(super::product::V2::read(r, c)));
-                    r.set(&mut v.product, x, "Product");
-                }
-                "AlterBidStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
-                }
-                "CostApproach" => v
-                    .cost_approach
-                    .extend(Some(super::cost_approach::V1::read(r, c))),
-                "QtyDeterm" => {
-                    let x = Some(Box::new(super::qty_determ::V1::read(r, c)));
-                    r.set(&mut v.qty_determ, x, "QtyDeterm");
-                }
-                "Sustainability" => {
-                    let x = Some(Box::new(super::sustainability::V1::read(r, c)));
-                    r.set(&mut v.sustainability, x, "Sustainability");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_13);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoIndex", self.r_no_index.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.aln_group_no {
-            w.decimal_element("ALNGroupNo", x);
-        }
-        if let Some(x) = &self.aln_ser_no {
-            w.decimal_element("ALNSerNo", x);
-        }
-        if let Some(x) = &self.accepted {
-            w.text_element("Accepted", x);
-        }
-        if let Some(x) = &self.provis {
-            w.text_element("Provis", x);
-        }
-        if let Some(x) = &self.provis_accpt {
-            w.text_element("ProvisAccpt", x);
-        }
-        if let Some(x) = &self.lump_sum_item {
-            w.text_element("LumpSumItem", x);
-        }
-        if let Some(x) = &self.not_appl {
-            w.text_element("NotAppl", x);
-        }
-        if let Some(x) = &self.hour_it {
-            w.text_element("HourIt", x);
-        }
-        if let Some(x) = &self.key_it {
-            w.text_element("KeyIt", x);
-        }
-        if let Some(x) = &self.up_bkdn {
-            w.text_element("UPBkdn", x);
-        }
-        if let Some(x) = &self.markup_it {
-            w.text_element("MarkupIt", x);
-        }
-        if let Some(x) = &self.co_no {
-            w.decimal_element("CONo", x);
-        }
-        if let Some(x) = &self.co_status {
-            w.text_element("COStatus", x);
-        }
-        if let Some(x) = &self.ref_descr {
-            w.text_element("RefDescr", x);
-        }
-        if let Some(x) = &self.ref_r_no {
-            x.write(w, "RefRNo");
-        }
-        if let Some(x) = &self.ref_perf_no {
-            x.write(w, "RefPerfNo");
-        }
-        if let Some(x) = &self.hold_out_type {
-            w.text_element("HoldOutType", x);
-        }
-        if let Some(x) = &self.use_dur {
-            w.decimal_element("UseDur", x);
-        }
-        if let Some(x) = &self.use_dur_lbl_time {
-            w.text_element("UseDurLblTime", x);
-        }
-        for x in &self.ref_base_item {
-            x.write(w, "RefBaseItem");
-        }
-        if let Some(x) = &self.qty_tbd {
-            w.text_element("QtyTBD", x);
-        }
-        if let Some(x) = &self.qty {
-            w.decimal_element("Qty", x);
-        }
-        for x in &self.qty_split {
-            x.write(w, "QtySplit");
-        }
-        if let Some(x) = &self.pred_qty {
-            w.decimal_element("PredQty", x);
-        }
-        if let Some(x) = &self.bill_qty {
-            w.decimal_element("BillQty", x);
-        }
-        if let Some(x) = &self.qu {
-            w.text_element("QU", x);
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.up {
-            w.decimal_element("UP", x);
-        }
-        if let Some(x) = &self.up110 {
-            w.decimal_element("UP110", x);
-        }
-        if let Some(x) = &self.up_comp1 {
-            w.decimal_element("UPComp1", x);
-        }
-        if let Some(x) = &self.up_comp2 {
-            w.decimal_element("UPComp2", x);
-        }
-        if let Some(x) = &self.up_comp3 {
-            w.decimal_element("UPComp3", x);
-        }
-        if let Some(x) = &self.up_comp4 {
-            w.decimal_element("UPComp4", x);
-        }
-        if let Some(x) = &self.up_comp5 {
-            w.decimal_element("UPComp5", x);
-        }
-        if let Some(x) = &self.up_comp6 {
-            w.decimal_element("UPComp6", x);
-        }
-        if let Some(x) = &self.discount_pcnt {
-            w.decimal_element("DiscountPcnt", x);
-        }
-        if let Some(x) = &self.up_from {
-            w.decimal_element("UPFrom", x);
-        }
-        if let Some(x) = &self.up_avg {
-            w.decimal_element("UPAvg", x);
-        }
-        if let Some(x) = &self.up_to {
-            w.decimal_element("UPTo", x);
-        }
-        if let Some(x) = &self.up_wg_from {
-            w.decimal_element("UPWgFrom", x);
-        }
-        if let Some(x) = &self.up_wg_avg {
-            w.decimal_element("UPWgAvg", x);
-        }
-        if let Some(x) = &self.up_wg_to {
-            w.decimal_element("UPWgTo", x);
-        }
-        if let Some(x) = &self.it {
-            w.decimal_element("IT", x);
-        }
-        if let Some(x) = &self.vat {
-            w.decimal_element("VAT", x);
-        }
-        if let Some(x) = &self.price_info {
-            w.text_element("PriceInfo", x);
-        }
-        if let Some(x) = &self.time_qu {
-            w.decimal_element("TimeQu", x);
-        }
-        if let Some(x) = &self.description {
-            x.write(w, "Description");
-        }
-        for x in &self.bid_comm {
-            x.write(w, "BidComm");
-        }
-        if let Some(x) = &self.sum_descr {
-            w.text_element("SumDescr", x);
-        }
-        for x in &self.sub_descr {
-            x.write(w, "SubDescr");
-        }
-        if let Some(x) = &self.product {
-            x.write(w, "Product");
-        }
-        if let Some(x) = &self.alter_bid_status {
-            w.text_element("AlterBidStatus", x);
-        }
-        for x in &self.cost_approach {
-            x.write(w, "CostApproach");
-        }
-        if let Some(x) = &self.qty_determ {
-            x.write(w, "QtyDeterm");
-        }
-        if let Some(x) = &self.sustainability {
-            x.write(w, "Sustainability");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::Item {
-        let mut c = central::Item {
-            id: self.id,
-            r_no_index: self.r_no_index,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.aln_group_no {
-            c.aln_group_no = Some(x);
-        }
-        if let Some(x) = self.aln_ser_no {
-            c.aln_ser_no = Some(x);
-        }
-        if let Some(x) = self.accepted {
-            c.accepted = Some(x);
-        }
-        if let Some(x) = self.provis {
-            c.provis = Some(x);
-        }
-        if let Some(x) = self.provis_accpt {
-            c.provis_accpt = Some(x);
-        }
-        if let Some(x) = self.lump_sum_item {
-            c.lump_sum_item = Some(x);
-        }
-        if let Some(x) = self.not_appl {
-            c.not_appl = Some(x);
-        }
-        if let Some(x) = self.hour_it {
-            c.hour_it = Some(x);
-        }
-        if let Some(x) = self.key_it {
-            c.key_it = Some(x);
-        }
-        if let Some(x) = self.up_bkdn {
-            c.up_bkdn = Some(x);
-        }
-        if let Some(x) = self.markup_it {
-            c.markup_it = Some(x);
-        }
-        if let Some(x) = self.co_no {
-            c.co_no = Some(x);
-        }
-        if let Some(x) = self.co_status {
-            c.co_status = Some(x);
-        }
-        if let Some(x) = self.ref_descr {
-            c.ref_descr = Some(x);
-        }
-        if let Some(x) = self.ref_r_no {
-            c.ref_r_no = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.ref_perf_no {
-            c.ref_perf_no = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.hold_out_type {
-            c.hold_out_type = Some(x);
-        }
-        if let Some(x) = self.use_dur {
-            c.use_dur = Some(x);
-        }
-        if let Some(x) = self.use_dur_lbl_time {
-            c.use_dur_lbl_time = Some(x);
-        }
-        for x in self.ref_base_item {
-            c.ref_base_item.push(x.into_central(s));
-        }
-        if let Some(x) = self.qty_tbd {
-            c.qty_tbd = Some(x);
-        }
-        if let Some(x) = self.qty {
-            c.qty = Some(x);
-        }
-        for x in self.qty_split {
-            c.qty_split.push(x.into_central(s));
-        }
-        if let Some(x) = self.pred_qty {
-            c.pred_qty = Some(x);
-        }
-        if let Some(x) = self.bill_qty {
-            c.bill_qty = Some(x);
-        }
-        if let Some(x) = self.qu {
-            c.qu = Some(x);
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.up {
-            c.up = Some(x);
-        }
-        if let Some(x) = self.up110 {
-            c.up110 = Some(x);
-        }
-        if let Some(x) = self.up_comp1 {
-            c.up_comp1 = Some(x);
-        }
-        if let Some(x) = self.up_comp2 {
-            c.up_comp2 = Some(x);
-        }
-        if let Some(x) = self.up_comp3 {
-            c.up_comp3 = Some(x);
-        }
-        if let Some(x) = self.up_comp4 {
-            c.up_comp4 = Some(x);
-        }
-        if let Some(x) = self.up_comp5 {
-            c.up_comp5 = Some(x);
-        }
-        if let Some(x) = self.up_comp6 {
-            c.up_comp6 = Some(x);
-        }
-        if let Some(x) = self.discount_pcnt {
-            c.discount_pcnt = Some(x);
-        }
-        if let Some(x) = self.up_from {
-            c.up_from = Some(x);
-        }
-        if let Some(x) = self.up_avg {
-            c.up_avg = Some(x);
-        }
-        if let Some(x) = self.up_to {
-            c.up_to = Some(x);
-        }
-        if let Some(x) = self.up_wg_from {
-            c.up_wg_from = Some(x);
-        }
-        if let Some(x) = self.up_wg_avg {
-            c.up_wg_avg = Some(x);
-        }
-        if let Some(x) = self.up_wg_to {
-            c.up_wg_to = Some(x);
-        }
-        if let Some(x) = self.it {
-            c.it = Some(x);
-        }
-        if let Some(x) = self.vat {
-            c.vat = Some(x);
-        }
-        if let Some(x) = self.price_info {
-            c.price_info = Some(x);
-        }
-        if let Some(x) = self.time_qu {
-            c.time_qu = Some(x);
-        }
-        if let Some(x) = self.description {
-            c.description = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.bid_comm {
-            c.bid_comm.push(x.into_central(s));
-        }
-        if let Some(x) = self.sum_descr {
-            c.sum_descr = Some(x);
-        }
-        for x in self.sub_descr {
-            c.sub_descr.push(x.into_central(s));
-        }
-        if let Some(x) = self.product {
-            c.product = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alter_bid_status {
-            c.alter_bid_status = Some(x);
-        }
-        for x in self.cost_approach {
-            c.cost_approach.push(x.into_central(s));
-        }
-        if let Some(x) = self.qty_determ {
-            c.qty_determ = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.sustainability {
-            c.sustainability = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_index.clone_from(&c.r_no_index);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(usize::from(c.not_offered.is_some()), "NotOffered");
-        to.lose_all(c.check_note.len(), "CheckNote");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.aln_group_no = to.one("ALNGroupNo", c.aln_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.aln_ser_no = to.one("ALNSerNo", c.aln_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.accepted = to.one("Accepted", c.accepted.as_ref(), |x, _| Some(x.clone()));
-        v.provis = to.one("Provis", c.provis.as_ref(), |x, _| Some(x.clone()));
-        v.provis_accpt = to.one("ProvisAccpt", c.provis_accpt.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.lump_sum_item = to.one("LumpSumItem", c.lump_sum_item.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.not_appl = to.one("NotAppl", c.not_appl.as_ref(), |x, _| Some(x.clone()));
-        v.hour_it = to.one("HourIt", c.hour_it.as_ref(), |x, _| Some(x.clone()));
-        v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
-        v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
-        v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
-        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
-        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
-        v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
-            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
-        });
-        v.ref_perf_no = to.one("RefPerfNo", c.ref_perf_no.as_ref(), |x, to| {
-            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
-        });
-        v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
-        v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
-            Some(super::ref_item::V1::from_central(x, to))
-        });
-        v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
-            Some(super::qty_split::V1::from_central(x, to))
-        });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V1::from_central(x, to))
-        });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
-        v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V1::from_central(x, to)).map(Box::new)
-        });
-        v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
-            Some(super::ml_text::V1::from_central(x, to))
-        });
-        v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
-        v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
-            Some(super::sub_descr::V1::from_central(x, to))
-        });
-        v.product = to.one("Product", c.product.as_ref(), |x, to| {
-            Some(super::product::V2::from_central(x, to)).map(Box::new)
-        });
-        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.cost_approach = to.many("CostApproach", &c.cost_approach, |x, to| {
-            Some(super::cost_approach::V1::from_central(x, to))
-        });
-        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
-            Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
-        });
-        v.sustainability = to.one("Sustainability", c.sustainability.as_ref(), |x, to| {
-            Some(super::sustainability::V1::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -6312,13 +5706,14 @@ pub(crate) struct V14 {
     pub(crate) sub_descr: Vec<super::sub_descr::V1>,
     pub(crate) product: Option<Box<super::product::V2>>,
     pub(crate) alter_bid_status: Option<String>,
+    pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
+    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:CostApproach )*(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
 });
 
 impl V14 {
@@ -6532,6 +5927,9 @@ impl V14 {
                     let x = r.text(c);
                     r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
                 }
+                "CostApproach" => v
+                    .cost_approach
+                    .extend(Some(super::cost_approach::V1::read(r, c))),
                 "QtyDeterm" => {
                     let x = Some(Box::new(super::qty_determ::V1::read(r, c)));
                     r.set(&mut v.qty_determ, x, "QtyDeterm");
@@ -6544,6 +5942,761 @@ impl V14 {
             }
         }
         v.kept = r.close(n, &GRAMMAR_14);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoIndex", self.r_no_index.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.aln_group_no {
+            w.decimal_element("ALNGroupNo", x);
+        }
+        if let Some(x) = &self.aln_ser_no {
+            w.decimal_element("ALNSerNo", x);
+        }
+        if let Some(x) = &self.accepted {
+            w.text_element("Accepted", x);
+        }
+        if let Some(x) = &self.provis {
+            w.text_element("Provis", x);
+        }
+        if let Some(x) = &self.provis_accpt {
+            w.text_element("ProvisAccpt", x);
+        }
+        if let Some(x) = &self.lump_sum_item {
+            w.text_element("LumpSumItem", x);
+        }
+        if let Some(x) = &self.not_appl {
+            w.text_element("NotAppl", x);
+        }
+        if let Some(x) = &self.hour_it {
+            w.text_element("HourIt", x);
+        }
+        if let Some(x) = &self.key_it {
+            w.text_element("KeyIt", x);
+        }
+        if let Some(x) = &self.up_bkdn {
+            w.text_element("UPBkdn", x);
+        }
+        if let Some(x) = &self.markup_it {
+            w.text_element("MarkupIt", x);
+        }
+        if let Some(x) = &self.co_no {
+            w.decimal_element("CONo", x);
+        }
+        if let Some(x) = &self.co_status {
+            w.text_element("COStatus", x);
+        }
+        if let Some(x) = &self.ref_descr {
+            w.text_element("RefDescr", x);
+        }
+        if let Some(x) = &self.ref_r_no {
+            x.write(w, "RefRNo");
+        }
+        if let Some(x) = &self.ref_perf_no {
+            x.write(w, "RefPerfNo");
+        }
+        if let Some(x) = &self.hold_out_type {
+            w.text_element("HoldOutType", x);
+        }
+        if let Some(x) = &self.use_dur {
+            w.decimal_element("UseDur", x);
+        }
+        if let Some(x) = &self.use_dur_lbl_time {
+            w.text_element("UseDurLblTime", x);
+        }
+        for x in &self.ref_base_item {
+            x.write(w, "RefBaseItem");
+        }
+        if let Some(x) = &self.qty_tbd {
+            w.text_element("QtyTBD", x);
+        }
+        if let Some(x) = &self.qty {
+            w.decimal_element("Qty", x);
+        }
+        for x in &self.qty_split {
+            x.write(w, "QtySplit");
+        }
+        if let Some(x) = &self.pred_qty {
+            w.decimal_element("PredQty", x);
+        }
+        if let Some(x) = &self.bill_qty {
+            w.decimal_element("BillQty", x);
+        }
+        if let Some(x) = &self.qu {
+            w.text_element("QU", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.up {
+            w.decimal_element("UP", x);
+        }
+        if let Some(x) = &self.up110 {
+            w.decimal_element("UP110", x);
+        }
+        if let Some(x) = &self.up_comp1 {
+            w.decimal_element("UPComp1", x);
+        }
+        if let Some(x) = &self.up_comp2 {
+            w.decimal_element("UPComp2", x);
+        }
+        if let Some(x) = &self.up_comp3 {
+            w.decimal_element("UPComp3", x);
+        }
+        if let Some(x) = &self.up_comp4 {
+            w.decimal_element("UPComp4", x);
+        }
+        if let Some(x) = &self.up_comp5 {
+            w.decimal_element("UPComp5", x);
+        }
+        if let Some(x) = &self.up_comp6 {
+            w.decimal_element("UPComp6", x);
+        }
+        if let Some(x) = &self.discount_pcnt {
+            w.decimal_element("DiscountPcnt", x);
+        }
+        if let Some(x) = &self.up_from {
+            w.decimal_element("UPFrom", x);
+        }
+        if let Some(x) = &self.up_avg {
+            w.decimal_element("UPAvg", x);
+        }
+        if let Some(x) = &self.up_to {
+            w.decimal_element("UPTo", x);
+        }
+        if let Some(x) = &self.up_wg_from {
+            w.decimal_element("UPWgFrom", x);
+        }
+        if let Some(x) = &self.up_wg_avg {
+            w.decimal_element("UPWgAvg", x);
+        }
+        if let Some(x) = &self.up_wg_to {
+            w.decimal_element("UPWgTo", x);
+        }
+        if let Some(x) = &self.it {
+            w.decimal_element("IT", x);
+        }
+        if let Some(x) = &self.vat {
+            w.decimal_element("VAT", x);
+        }
+        if let Some(x) = &self.price_info {
+            w.text_element("PriceInfo", x);
+        }
+        if let Some(x) = &self.time_qu {
+            w.decimal_element("TimeQu", x);
+        }
+        if let Some(x) = &self.description {
+            x.write(w, "Description");
+        }
+        for x in &self.bid_comm {
+            x.write(w, "BidComm");
+        }
+        if let Some(x) = &self.sum_descr {
+            w.text_element("SumDescr", x);
+        }
+        for x in &self.sub_descr {
+            x.write(w, "SubDescr");
+        }
+        if let Some(x) = &self.product {
+            x.write(w, "Product");
+        }
+        if let Some(x) = &self.alter_bid_status {
+            w.text_element("AlterBidStatus", x);
+        }
+        for x in &self.cost_approach {
+            x.write(w, "CostApproach");
+        }
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
+        }
+        if let Some(x) = &self.sustainability {
+            x.write(w, "Sustainability");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Item {
+        let mut c = central::Item {
+            id: self.id,
+            r_no_index: self.r_no_index,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.aln_group_no {
+            c.aln_group_no = Some(x);
+        }
+        if let Some(x) = self.aln_ser_no {
+            c.aln_ser_no = Some(x);
+        }
+        if let Some(x) = self.accepted {
+            c.accepted = Some(x);
+        }
+        if let Some(x) = self.provis {
+            c.provis = Some(x);
+        }
+        if let Some(x) = self.provis_accpt {
+            c.provis_accpt = Some(x);
+        }
+        if let Some(x) = self.lump_sum_item {
+            c.lump_sum_item = Some(x);
+        }
+        if let Some(x) = self.not_appl {
+            c.not_appl = Some(x);
+        }
+        if let Some(x) = self.hour_it {
+            c.hour_it = Some(x);
+        }
+        if let Some(x) = self.key_it {
+            c.key_it = Some(x);
+        }
+        if let Some(x) = self.up_bkdn {
+            c.up_bkdn = Some(x);
+        }
+        if let Some(x) = self.markup_it {
+            c.markup_it = Some(x);
+        }
+        if let Some(x) = self.co_no {
+            c.co_no = Some(x);
+        }
+        if let Some(x) = self.co_status {
+            c.co_status = Some(x);
+        }
+        if let Some(x) = self.ref_descr {
+            c.ref_descr = Some(x);
+        }
+        if let Some(x) = self.ref_r_no {
+            c.ref_r_no = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.ref_perf_no {
+            c.ref_perf_no = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.hold_out_type {
+            c.hold_out_type = Some(x);
+        }
+        if let Some(x) = self.use_dur {
+            c.use_dur = Some(x);
+        }
+        if let Some(x) = self.use_dur_lbl_time {
+            c.use_dur_lbl_time = Some(x);
+        }
+        for x in self.ref_base_item {
+            c.ref_base_item.push(x.into_central(s));
+        }
+        if let Some(x) = self.qty_tbd {
+            c.qty_tbd = Some(x);
+        }
+        if let Some(x) = self.qty {
+            c.qty = Some(x);
+        }
+        for x in self.qty_split {
+            c.qty_split.push(x.into_central(s));
+        }
+        if let Some(x) = self.pred_qty {
+            c.pred_qty = Some(x);
+        }
+        if let Some(x) = self.bill_qty {
+            c.bill_qty = Some(x);
+        }
+        if let Some(x) = self.qu {
+            c.qu = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.up {
+            c.up = Some(x);
+        }
+        if let Some(x) = self.up110 {
+            c.up110 = Some(x);
+        }
+        if let Some(x) = self.up_comp1 {
+            c.up_comp1 = Some(x);
+        }
+        if let Some(x) = self.up_comp2 {
+            c.up_comp2 = Some(x);
+        }
+        if let Some(x) = self.up_comp3 {
+            c.up_comp3 = Some(x);
+        }
+        if let Some(x) = self.up_comp4 {
+            c.up_comp4 = Some(x);
+        }
+        if let Some(x) = self.up_comp5 {
+            c.up_comp5 = Some(x);
+        }
+        if let Some(x) = self.up_comp6 {
+            c.up_comp6 = Some(x);
+        }
+        if let Some(x) = self.discount_pcnt {
+            c.discount_pcnt = Some(x);
+        }
+        if let Some(x) = self.up_from {
+            c.up_from = Some(x);
+        }
+        if let Some(x) = self.up_avg {
+            c.up_avg = Some(x);
+        }
+        if let Some(x) = self.up_to {
+            c.up_to = Some(x);
+        }
+        if let Some(x) = self.up_wg_from {
+            c.up_wg_from = Some(x);
+        }
+        if let Some(x) = self.up_wg_avg {
+            c.up_wg_avg = Some(x);
+        }
+        if let Some(x) = self.up_wg_to {
+            c.up_wg_to = Some(x);
+        }
+        if let Some(x) = self.it {
+            c.it = Some(x);
+        }
+        if let Some(x) = self.vat {
+            c.vat = Some(x);
+        }
+        if let Some(x) = self.price_info {
+            c.price_info = Some(x);
+        }
+        if let Some(x) = self.time_qu {
+            c.time_qu = Some(x);
+        }
+        if let Some(x) = self.description {
+            c.description = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.bid_comm {
+            c.bid_comm.push(x.into_central(s));
+        }
+        if let Some(x) = self.sum_descr {
+            c.sum_descr = Some(x);
+        }
+        for x in self.sub_descr {
+            c.sub_descr.push(x.into_central(s));
+        }
+        if let Some(x) = self.product {
+            c.product = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alter_bid_status {
+            c.alter_bid_status = Some(x);
+        }
+        for x in self.cost_approach {
+            c.cost_approach.push(x.into_central(s));
+        }
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.sustainability {
+            c.sustainability = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_index.clone_from(&c.r_no_index);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.not_offered.is_some()), "NotOffered");
+        to.lose_all(c.check_note.len(), "CheckNote");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.aln_group_no = to.one("ALNGroupNo", c.aln_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.aln_ser_no = to.one("ALNSerNo", c.aln_ser_no.as_ref(), |x, _| Some(x.clone()));
+        v.accepted = to.one("Accepted", c.accepted.as_ref(), |x, _| Some(x.clone()));
+        v.provis = to.one("Provis", c.provis.as_ref(), |x, _| Some(x.clone()));
+        v.provis_accpt = to.one("ProvisAccpt", c.provis_accpt.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.lump_sum_item = to.one("LumpSumItem", c.lump_sum_item.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.not_appl = to.one("NotAppl", c.not_appl.as_ref(), |x, _| Some(x.clone()));
+        v.hour_it = to.one("HourIt", c.hour_it.as_ref(), |x, _| Some(x.clone()));
+        v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
+        v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
+        v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
+        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
+        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
+            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
+        });
+        v.ref_perf_no = to.one("RefPerfNo", c.ref_perf_no.as_ref(), |x, to| {
+            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
+        });
+        v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
+            Some(super::ref_item::V1::from_central(x, to))
+        });
+        v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
+            Some(super::qty_split::V1::from_central(x, to))
+        });
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
+        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.description = to.one("Description", c.description.as_ref(), |x, to| {
+            Some(super::description::V1::from_central(x, to)).map(Box::new)
+        });
+        v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
+            Some(super::ml_text::V1::from_central(x, to))
+        });
+        v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
+        v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
+            Some(super::sub_descr::V1::from_central(x, to))
+        });
+        v.product = to.one("Product", c.product.as_ref(), |x, to| {
+            Some(super::product::V2::from_central(x, to)).map(Box::new)
+        });
+        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.cost_approach = to.many("CostApproach", &c.cost_approach, |x, to| {
+            Some(super::cost_approach::V1::from_central(x, to))
+        });
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
+        });
+        v.sustainability = to.one("Sustainability", c.sustainability.as_ref(), |x, to| {
+            Some(super::sustainability::V1::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `Item`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V15 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_index: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) aln_group_no: Option<Decimal>,
+    pub(crate) aln_ser_no: Option<Decimal>,
+    pub(crate) accepted: Option<String>,
+    pub(crate) provis: Option<String>,
+    pub(crate) provis_accpt: Option<String>,
+    pub(crate) lump_sum_item: Option<String>,
+    pub(crate) not_appl: Option<String>,
+    pub(crate) hour_it: Option<String>,
+    pub(crate) key_it: Option<String>,
+    pub(crate) up_bkdn: Option<String>,
+    pub(crate) markup_it: Option<String>,
+    pub(crate) co_no: Option<Decimal>,
+    pub(crate) co_status: Option<String>,
+    pub(crate) ref_descr: Option<String>,
+    pub(crate) ref_r_no: Option<Box<super::ref_item::V1>>,
+    pub(crate) ref_perf_no: Option<Box<super::ref_item::V1>>,
+    pub(crate) hold_out_type: Option<String>,
+    pub(crate) use_dur: Option<Decimal>,
+    pub(crate) use_dur_lbl_time: Option<String>,
+    pub(crate) ref_base_item: Vec<super::ref_item::V1>,
+    pub(crate) qty_tbd: Option<String>,
+    pub(crate) qty: Option<Decimal>,
+    pub(crate) qty_split: Vec<super::qty_split::V1>,
+    pub(crate) pred_qty: Option<Decimal>,
+    pub(crate) bill_qty: Option<Decimal>,
+    pub(crate) qu: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) up: Option<Decimal>,
+    pub(crate) up110: Option<Decimal>,
+    pub(crate) up_comp1: Option<Decimal>,
+    pub(crate) up_comp2: Option<Decimal>,
+    pub(crate) up_comp3: Option<Decimal>,
+    pub(crate) up_comp4: Option<Decimal>,
+    pub(crate) up_comp5: Option<Decimal>,
+    pub(crate) up_comp6: Option<Decimal>,
+    pub(crate) discount_pcnt: Option<Decimal>,
+    pub(crate) up_from: Option<Decimal>,
+    pub(crate) up_avg: Option<Decimal>,
+    pub(crate) up_to: Option<Decimal>,
+    pub(crate) up_wg_from: Option<Decimal>,
+    pub(crate) up_wg_avg: Option<Decimal>,
+    pub(crate) up_wg_to: Option<Decimal>,
+    pub(crate) it: Option<Decimal>,
+    pub(crate) vat: Option<Decimal>,
+    pub(crate) price_info: Option<String>,
+    pub(crate) time_qu: Option<Decimal>,
+    pub(crate) description: Option<Box<super::description::V1>>,
+    pub(crate) bid_comm: Vec<super::ml_text::V1>,
+    pub(crate) sum_descr: Option<String>,
+    pub(crate) sub_descr: Vec<super::sub_descr::V1>,
+    pub(crate) product: Option<Box<super::product::V2>>,
+    pub(crate) alter_bid_status: Option<String>,
+    pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
+    pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
+});
+
+impl V15 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoIndex") => v.r_no_index = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "ALNGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.aln_group_no, x, "ALNGroupNo");
+                }
+                "ALNSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.aln_ser_no, x, "ALNSerNo");
+                }
+                "Accepted" => {
+                    let x = r.text(c);
+                    r.set(&mut v.accepted, x, "Accepted");
+                }
+                "Provis" => {
+                    let x = r.text(c);
+                    r.set(&mut v.provis, x, "Provis");
+                }
+                "ProvisAccpt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.provis_accpt, x, "ProvisAccpt");
+                }
+                "LumpSumItem" => {
+                    let x = r.text(c);
+                    r.set(&mut v.lump_sum_item, x, "LumpSumItem");
+                }
+                "NotAppl" => {
+                    let x = r.text(c);
+                    r.set(&mut v.not_appl, x, "NotAppl");
+                }
+                "HourIt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.hour_it, x, "HourIt");
+                }
+                "KeyIt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.key_it, x, "KeyIt");
+                }
+                "UPBkdn" => {
+                    let x = r.text(c);
+                    r.set(&mut v.up_bkdn, x, "UPBkdn");
+                }
+                "MarkupIt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.markup_it, x, "MarkupIt");
+                }
+                "CONo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.co_no, x, "CONo");
+                }
+                "COStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.co_status, x, "COStatus");
+                }
+                "RefDescr" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_descr, x, "RefDescr");
+                }
+                "RefRNo" => {
+                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
+                    r.set(&mut v.ref_r_no, x, "RefRNo");
+                }
+                "RefPerfNo" => {
+                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
+                    r.set(&mut v.ref_perf_no, x, "RefPerfNo");
+                }
+                "HoldOutType" => {
+                    let x = r.text(c);
+                    r.set(&mut v.hold_out_type, x, "HoldOutType");
+                }
+                "UseDur" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.use_dur, x, "UseDur");
+                }
+                "UseDurLblTime" => {
+                    let x = r.text(c);
+                    r.set(&mut v.use_dur_lbl_time, x, "UseDurLblTime");
+                }
+                "RefBaseItem" => v
+                    .ref_base_item
+                    .extend(Some(super::ref_item::V1::read(r, c))),
+                "QtyTBD" => {
+                    let x = r.text(c);
+                    r.set(&mut v.qty_tbd, x, "QtyTBD");
+                }
+                "Qty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.qty, x, "Qty");
+                }
+                "QtySplit" => v.qty_split.extend(Some(super::qty_split::V1::read(r, c))),
+                "PredQty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.pred_qty, x, "PredQty");
+                }
+                "BillQty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.bill_qty, x, "BillQty");
+                }
+                "QU" => {
+                    let x = r.text(c);
+                    r.set(&mut v.qu, x, "QU");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                "UP" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up, x, "UP");
+                }
+                "UP110" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up110, x, "UP110");
+                }
+                "UPComp1" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp1, x, "UPComp1");
+                }
+                "UPComp2" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp2, x, "UPComp2");
+                }
+                "UPComp3" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp3, x, "UPComp3");
+                }
+                "UPComp4" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp4, x, "UPComp4");
+                }
+                "UPComp5" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp5, x, "UPComp5");
+                }
+                "UPComp6" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp6, x, "UPComp6");
+                }
+                "DiscountPcnt" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.discount_pcnt, x, "DiscountPcnt");
+                }
+                "UPFrom" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_from, x, "UPFrom");
+                }
+                "UPAvg" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_avg, x, "UPAvg");
+                }
+                "UPTo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_to, x, "UPTo");
+                }
+                "UPWgFrom" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_wg_from, x, "UPWgFrom");
+                }
+                "UPWgAvg" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_wg_avg, x, "UPWgAvg");
+                }
+                "UPWgTo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_wg_to, x, "UPWgTo");
+                }
+                "IT" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.it, x, "IT");
+                }
+                "VAT" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.vat, x, "VAT");
+                }
+                "PriceInfo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.price_info, x, "PriceInfo");
+                }
+                "TimeQu" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.time_qu, x, "TimeQu");
+                }
+                "Description" => {
+                    let x = Some(Box::new(super::description::V1::read(r, c)));
+                    r.set(&mut v.description, x, "Description");
+                }
+                "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
+                "SumDescr" => {
+                    let x = r.text(c);
+                    r.set(&mut v.sum_descr, x, "SumDescr");
+                }
+                "SubDescr" => v.sub_descr.extend(Some(super::sub_descr::V1::read(r, c))),
+                "Product" => {
+                    let x = Some(Box::new(super::product::V2::read(r, c)));
+                    r.set(&mut v.product, x, "Product");
+                }
+                "AlterBidStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
+                }
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determ::V1::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
+                }
+                "Sustainability" => {
+                    let x = Some(Box::new(super::sustainability::V1::read(r, c)));
+                    r.set(&mut v.sustainability, x, "Sustainability");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_15);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -7003,7 +7156,7 @@ impl V14 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V15 {
+pub(crate) struct V16 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -7030,7 +7183,7 @@ pub(crate) struct V15 {
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) vat: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V2>,
     pub(crate) product: Option<Box<super::product::V2>>,
@@ -7039,11 +7192,11 @@ pub(crate) struct V15 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo ))?(?:Provis )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD )|(?:Qty (?:QtySplit )*)))?QU (?:CtlgAssign )*(?:VAT )?(?:Description )?(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
 });
 
-impl V15 {
+impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -7145,7 +7298,7 @@ impl V15 {
                     r.set(&mut v.vat, x, "VAT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "SumDescr" => {
@@ -7168,7 +7321,7 @@ impl V15 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_15);
+        v.kept = r.close(n, &GRAMMAR_16);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -7449,7 +7602,7 @@ impl V15 {
         });
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
         v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
@@ -7470,7 +7623,7 @@ impl V15 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V16 {
+pub(crate) struct V17 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -7487,7 +7640,7 @@ pub(crate) struct V16 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V3>>,
+    pub(crate) description: Option<Box<super::description::V5>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sub_descr: Vec<super::sub_descr::V3>,
     pub(crate) product: Option<Box<super::product::V2>>,
@@ -7496,11 +7649,11 @@ pub(crate) struct V16 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:NotOffered )?(?:(?:(?:Qty )))?(?:(?:UP (?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:(?:SubDescr )*))?(?:Product )?(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
 });
 
-impl V16 {
+impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -7567,7 +7720,7 @@ impl V16 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V3::read(r, c)));
+                    let x = Some(Box::new(super::description::V5::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -7587,7 +7740,7 @@ impl V16 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_16);
+        v.kept = r.close(n, &GRAMMAR_17);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -7792,7 +7945,7 @@ impl V16 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V3::from_central(x, to)).map(Box::new)
+            Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -7815,7 +7968,7 @@ impl V16 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V17 {
+pub(crate) struct V18 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -7851,7 +8004,7 @@ pub(crate) struct V17 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V4>,
@@ -7862,11 +8015,11 @@ pub(crate) struct V17 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo ))?(?:Provis )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:Qty (?:QtySplit )*)))?QU (?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
 });
 
-impl V17 {
+impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -8004,7 +8157,7 @@ impl V17 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -8032,7 +8185,7 @@ impl V17 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_17);
+        v.kept = r.close(n, &GRAMMAR_18);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -8379,7 +8532,7 @@ impl V17 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -8406,7 +8559,7 @@ impl V17 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V18 {
+pub(crate) struct V19 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -8448,7 +8601,7 @@ pub(crate) struct V18 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V4>,
@@ -8459,11 +8612,11 @@ pub(crate) struct V18 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?(?:Sustainability )?)$").expect("generated grammar")
 });
 
-impl V18 {
+impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -8625,7 +8778,7 @@ impl V18 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -8653,7 +8806,7 @@ impl V18 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_18);
+        v.kept = r.close(n, &GRAMMAR_19);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -9038,7 +9191,7 @@ impl V18 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -9058,752 +9211,6 @@ impl V18 {
         });
         v.sustainability = to.one("Sustainability", c.sustainability.as_ref(), |x, to| {
             Some(super::sustainability::V1::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `Item`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V19 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_index: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) aln_group_no: Option<Decimal>,
-    pub(crate) aln_ser_no: Option<Decimal>,
-    pub(crate) accepted: Option<String>,
-    pub(crate) provis: Option<String>,
-    pub(crate) provis_accpt: Option<String>,
-    pub(crate) lump_sum_item: Option<String>,
-    pub(crate) not_appl: Option<String>,
-    pub(crate) hour_it: Option<String>,
-    pub(crate) key_it: Option<String>,
-    pub(crate) up_bkdn: Option<String>,
-    pub(crate) markup_it: Option<String>,
-    pub(crate) co_no: Option<Decimal>,
-    pub(crate) co_status: Option<String>,
-    pub(crate) ref_descr: Option<String>,
-    pub(crate) ref_r_no: Option<Box<super::ref_item::V1>>,
-    pub(crate) ref_perf_no: Option<Box<super::ref_item::V1>>,
-    pub(crate) hold_out_type: Option<String>,
-    pub(crate) use_dur: Option<Decimal>,
-    pub(crate) use_dur_lbl_time: Option<String>,
-    pub(crate) ref_base_item: Vec<super::ref_item::V1>,
-    pub(crate) qty_tbd: Option<String>,
-    pub(crate) qty: Option<Decimal>,
-    pub(crate) qty_split: Vec<super::qty_split::V2>,
-    pub(crate) pred_qty: Option<Decimal>,
-    pub(crate) bill_qty: Option<Decimal>,
-    pub(crate) qu: Option<String>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) up: Option<Decimal>,
-    pub(crate) up110: Option<Decimal>,
-    pub(crate) up_comp1: Option<Decimal>,
-    pub(crate) up_comp2: Option<Decimal>,
-    pub(crate) up_comp3: Option<Decimal>,
-    pub(crate) up_comp4: Option<Decimal>,
-    pub(crate) up_comp5: Option<Decimal>,
-    pub(crate) up_comp6: Option<Decimal>,
-    pub(crate) discount_pcnt: Option<Decimal>,
-    pub(crate) up_from: Option<Decimal>,
-    pub(crate) up_avg: Option<Decimal>,
-    pub(crate) up_to: Option<Decimal>,
-    pub(crate) up_wg_from: Option<Decimal>,
-    pub(crate) up_wg_avg: Option<Decimal>,
-    pub(crate) up_wg_to: Option<Decimal>,
-    pub(crate) it: Option<Decimal>,
-    pub(crate) vat: Option<Decimal>,
-    pub(crate) price_info: Option<String>,
-    pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V6>>,
-    pub(crate) bid_comm: Vec<super::ml_text::V1>,
-    pub(crate) sum_descr: Option<String>,
-    pub(crate) sub_descr: Vec<super::sub_descr::V6>,
-    pub(crate) product: Option<Box<super::product::V3>>,
-    pub(crate) alter_bid_status: Option<String>,
-    pub(crate) cost_approach: Vec<super::cost_approach::V1>,
-    pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:CostApproach )*(?:QtyDeterm )?)$").expect("generated grammar")
-});
-
-impl V19 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoIndex") => v.r_no_index = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "ALNGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.aln_group_no, x, "ALNGroupNo");
-                }
-                "ALNSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.aln_ser_no, x, "ALNSerNo");
-                }
-                "Accepted" => {
-                    let x = r.text(c);
-                    r.set(&mut v.accepted, x, "Accepted");
-                }
-                "Provis" => {
-                    let x = r.text(c);
-                    r.set(&mut v.provis, x, "Provis");
-                }
-                "ProvisAccpt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.provis_accpt, x, "ProvisAccpt");
-                }
-                "LumpSumItem" => {
-                    let x = r.text(c);
-                    r.set(&mut v.lump_sum_item, x, "LumpSumItem");
-                }
-                "NotAppl" => {
-                    let x = r.text(c);
-                    r.set(&mut v.not_appl, x, "NotAppl");
-                }
-                "HourIt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.hour_it, x, "HourIt");
-                }
-                "KeyIt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.key_it, x, "KeyIt");
-                }
-                "UPBkdn" => {
-                    let x = r.text(c);
-                    r.set(&mut v.up_bkdn, x, "UPBkdn");
-                }
-                "MarkupIt" => {
-                    let x = r.text(c);
-                    r.set(&mut v.markup_it, x, "MarkupIt");
-                }
-                "CONo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.co_no, x, "CONo");
-                }
-                "COStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.co_status, x, "COStatus");
-                }
-                "RefDescr" => {
-                    let x = r.text(c);
-                    r.set(&mut v.ref_descr, x, "RefDescr");
-                }
-                "RefRNo" => {
-                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
-                    r.set(&mut v.ref_r_no, x, "RefRNo");
-                }
-                "RefPerfNo" => {
-                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
-                    r.set(&mut v.ref_perf_no, x, "RefPerfNo");
-                }
-                "HoldOutType" => {
-                    let x = r.text(c);
-                    r.set(&mut v.hold_out_type, x, "HoldOutType");
-                }
-                "UseDur" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.use_dur, x, "UseDur");
-                }
-                "UseDurLblTime" => {
-                    let x = r.text(c);
-                    r.set(&mut v.use_dur_lbl_time, x, "UseDurLblTime");
-                }
-                "RefBaseItem" => v
-                    .ref_base_item
-                    .extend(Some(super::ref_item::V1::read(r, c))),
-                "QtyTBD" => {
-                    let x = r.text(c);
-                    r.set(&mut v.qty_tbd, x, "QtyTBD");
-                }
-                "Qty" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.qty, x, "Qty");
-                }
-                "QtySplit" => v.qty_split.extend(Some(super::qty_split::V2::read(r, c))),
-                "PredQty" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.pred_qty, x, "PredQty");
-                }
-                "BillQty" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.bill_qty, x, "BillQty");
-                }
-                "QU" => {
-                    let x = r.text(c);
-                    r.set(&mut v.qu, x, "QU");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
-                "UP" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up, x, "UP");
-                }
-                "UP110" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up110, x, "UP110");
-                }
-                "UPComp1" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp1, x, "UPComp1");
-                }
-                "UPComp2" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp2, x, "UPComp2");
-                }
-                "UPComp3" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp3, x, "UPComp3");
-                }
-                "UPComp4" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp4, x, "UPComp4");
-                }
-                "UPComp5" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp5, x, "UPComp5");
-                }
-                "UPComp6" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_comp6, x, "UPComp6");
-                }
-                "DiscountPcnt" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.discount_pcnt, x, "DiscountPcnt");
-                }
-                "UPFrom" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_from, x, "UPFrom");
-                }
-                "UPAvg" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_avg, x, "UPAvg");
-                }
-                "UPTo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_to, x, "UPTo");
-                }
-                "UPWgFrom" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_wg_from, x, "UPWgFrom");
-                }
-                "UPWgAvg" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_wg_avg, x, "UPWgAvg");
-                }
-                "UPWgTo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.up_wg_to, x, "UPWgTo");
-                }
-                "IT" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.it, x, "IT");
-                }
-                "VAT" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.vat, x, "VAT");
-                }
-                "PriceInfo" => {
-                    let x = r.text(c);
-                    r.set(&mut v.price_info, x, "PriceInfo");
-                }
-                "TimeQu" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.time_qu, x, "TimeQu");
-                }
-                "Description" => {
-                    let x = Some(Box::new(super::description::V6::read(r, c)));
-                    r.set(&mut v.description, x, "Description");
-                }
-                "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
-                "SumDescr" => {
-                    let x = r.text(c);
-                    r.set(&mut v.sum_descr, x, "SumDescr");
-                }
-                "SubDescr" => v.sub_descr.extend(Some(super::sub_descr::V6::read(r, c))),
-                "Product" => {
-                    let x = Some(Box::new(super::product::V3::read(r, c)));
-                    r.set(&mut v.product, x, "Product");
-                }
-                "AlterBidStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
-                }
-                "CostApproach" => v
-                    .cost_approach
-                    .extend(Some(super::cost_approach::V1::read(r, c))),
-                "QtyDeterm" => {
-                    let x = Some(Box::new(super::qty_determ::V2::read(r, c)));
-                    r.set(&mut v.qty_determ, x, "QtyDeterm");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_19);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoIndex", self.r_no_index.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.aln_group_no {
-            w.decimal_element("ALNGroupNo", x);
-        }
-        if let Some(x) = &self.aln_ser_no {
-            w.decimal_element("ALNSerNo", x);
-        }
-        if let Some(x) = &self.accepted {
-            w.text_element("Accepted", x);
-        }
-        if let Some(x) = &self.provis {
-            w.text_element("Provis", x);
-        }
-        if let Some(x) = &self.provis_accpt {
-            w.text_element("ProvisAccpt", x);
-        }
-        if let Some(x) = &self.lump_sum_item {
-            w.text_element("LumpSumItem", x);
-        }
-        if let Some(x) = &self.not_appl {
-            w.text_element("NotAppl", x);
-        }
-        if let Some(x) = &self.hour_it {
-            w.text_element("HourIt", x);
-        }
-        if let Some(x) = &self.key_it {
-            w.text_element("KeyIt", x);
-        }
-        if let Some(x) = &self.up_bkdn {
-            w.text_element("UPBkdn", x);
-        }
-        if let Some(x) = &self.markup_it {
-            w.text_element("MarkupIt", x);
-        }
-        if let Some(x) = &self.co_no {
-            w.decimal_element("CONo", x);
-        }
-        if let Some(x) = &self.co_status {
-            w.text_element("COStatus", x);
-        }
-        if let Some(x) = &self.ref_descr {
-            w.text_element("RefDescr", x);
-        }
-        if let Some(x) = &self.ref_r_no {
-            x.write(w, "RefRNo");
-        }
-        if let Some(x) = &self.ref_perf_no {
-            x.write(w, "RefPerfNo");
-        }
-        if let Some(x) = &self.hold_out_type {
-            w.text_element("HoldOutType", x);
-        }
-        if let Some(x) = &self.use_dur {
-            w.decimal_element("UseDur", x);
-        }
-        if let Some(x) = &self.use_dur_lbl_time {
-            w.text_element("UseDurLblTime", x);
-        }
-        for x in &self.ref_base_item {
-            x.write(w, "RefBaseItem");
-        }
-        if let Some(x) = &self.qty_tbd {
-            w.text_element("QtyTBD", x);
-        }
-        if let Some(x) = &self.qty {
-            w.decimal_element("Qty", x);
-        }
-        for x in &self.qty_split {
-            x.write(w, "QtySplit");
-        }
-        if let Some(x) = &self.pred_qty {
-            w.decimal_element("PredQty", x);
-        }
-        if let Some(x) = &self.bill_qty {
-            w.decimal_element("BillQty", x);
-        }
-        if let Some(x) = &self.qu {
-            w.text_element("QU", x);
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.up {
-            w.decimal_element("UP", x);
-        }
-        if let Some(x) = &self.up110 {
-            w.decimal_element("UP110", x);
-        }
-        if let Some(x) = &self.up_comp1 {
-            w.decimal_element("UPComp1", x);
-        }
-        if let Some(x) = &self.up_comp2 {
-            w.decimal_element("UPComp2", x);
-        }
-        if let Some(x) = &self.up_comp3 {
-            w.decimal_element("UPComp3", x);
-        }
-        if let Some(x) = &self.up_comp4 {
-            w.decimal_element("UPComp4", x);
-        }
-        if let Some(x) = &self.up_comp5 {
-            w.decimal_element("UPComp5", x);
-        }
-        if let Some(x) = &self.up_comp6 {
-            w.decimal_element("UPComp6", x);
-        }
-        if let Some(x) = &self.discount_pcnt {
-            w.decimal_element("DiscountPcnt", x);
-        }
-        if let Some(x) = &self.up_from {
-            w.decimal_element("UPFrom", x);
-        }
-        if let Some(x) = &self.up_avg {
-            w.decimal_element("UPAvg", x);
-        }
-        if let Some(x) = &self.up_to {
-            w.decimal_element("UPTo", x);
-        }
-        if let Some(x) = &self.up_wg_from {
-            w.decimal_element("UPWgFrom", x);
-        }
-        if let Some(x) = &self.up_wg_avg {
-            w.decimal_element("UPWgAvg", x);
-        }
-        if let Some(x) = &self.up_wg_to {
-            w.decimal_element("UPWgTo", x);
-        }
-        if let Some(x) = &self.it {
-            w.decimal_element("IT", x);
-        }
-        if let Some(x) = &self.vat {
-            w.decimal_element("VAT", x);
-        }
-        if let Some(x) = &self.price_info {
-            w.text_element("PriceInfo", x);
-        }
-        if let Some(x) = &self.time_qu {
-            w.decimal_element("TimeQu", x);
-        }
-        if let Some(x) = &self.description {
-            x.write(w, "Description");
-        }
-        for x in &self.bid_comm {
-            x.write(w, "BidComm");
-        }
-        if let Some(x) = &self.sum_descr {
-            w.text_element("SumDescr", x);
-        }
-        for x in &self.sub_descr {
-            x.write(w, "SubDescr");
-        }
-        if let Some(x) = &self.product {
-            x.write(w, "Product");
-        }
-        if let Some(x) = &self.alter_bid_status {
-            w.text_element("AlterBidStatus", x);
-        }
-        for x in &self.cost_approach {
-            x.write(w, "CostApproach");
-        }
-        if let Some(x) = &self.qty_determ {
-            x.write(w, "QtyDeterm");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::Item {
-        let mut c = central::Item {
-            id: self.id,
-            r_no_index: self.r_no_index,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.aln_group_no {
-            c.aln_group_no = Some(x);
-        }
-        if let Some(x) = self.aln_ser_no {
-            c.aln_ser_no = Some(x);
-        }
-        if let Some(x) = self.accepted {
-            c.accepted = Some(x);
-        }
-        if let Some(x) = self.provis {
-            c.provis = Some(x);
-        }
-        if let Some(x) = self.provis_accpt {
-            c.provis_accpt = Some(x);
-        }
-        if let Some(x) = self.lump_sum_item {
-            c.lump_sum_item = Some(x);
-        }
-        if let Some(x) = self.not_appl {
-            c.not_appl = Some(x);
-        }
-        if let Some(x) = self.hour_it {
-            c.hour_it = Some(x);
-        }
-        if let Some(x) = self.key_it {
-            c.key_it = Some(x);
-        }
-        if let Some(x) = self.up_bkdn {
-            c.up_bkdn = Some(x);
-        }
-        if let Some(x) = self.markup_it {
-            c.markup_it = Some(x);
-        }
-        if let Some(x) = self.co_no {
-            c.co_no = Some(x);
-        }
-        if let Some(x) = self.co_status {
-            c.co_status = Some(x);
-        }
-        if let Some(x) = self.ref_descr {
-            c.ref_descr = Some(x);
-        }
-        if let Some(x) = self.ref_r_no {
-            c.ref_r_no = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.ref_perf_no {
-            c.ref_perf_no = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.hold_out_type {
-            c.hold_out_type = Some(x);
-        }
-        if let Some(x) = self.use_dur {
-            c.use_dur = Some(x);
-        }
-        if let Some(x) = self.use_dur_lbl_time {
-            c.use_dur_lbl_time = Some(x);
-        }
-        for x in self.ref_base_item {
-            c.ref_base_item.push(x.into_central(s));
-        }
-        if let Some(x) = self.qty_tbd {
-            c.qty_tbd = Some(x);
-        }
-        if let Some(x) = self.qty {
-            c.qty = Some(x);
-        }
-        for x in self.qty_split {
-            c.qty_split.push(x.into_central(s));
-        }
-        if let Some(x) = self.pred_qty {
-            c.pred_qty = Some(x);
-        }
-        if let Some(x) = self.bill_qty {
-            c.bill_qty = Some(x);
-        }
-        if let Some(x) = self.qu {
-            c.qu = Some(x);
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.up {
-            c.up = Some(x);
-        }
-        if let Some(x) = self.up110 {
-            c.up110 = Some(x);
-        }
-        if let Some(x) = self.up_comp1 {
-            c.up_comp1 = Some(x);
-        }
-        if let Some(x) = self.up_comp2 {
-            c.up_comp2 = Some(x);
-        }
-        if let Some(x) = self.up_comp3 {
-            c.up_comp3 = Some(x);
-        }
-        if let Some(x) = self.up_comp4 {
-            c.up_comp4 = Some(x);
-        }
-        if let Some(x) = self.up_comp5 {
-            c.up_comp5 = Some(x);
-        }
-        if let Some(x) = self.up_comp6 {
-            c.up_comp6 = Some(x);
-        }
-        if let Some(x) = self.discount_pcnt {
-            c.discount_pcnt = Some(x);
-        }
-        if let Some(x) = self.up_from {
-            c.up_from = Some(x);
-        }
-        if let Some(x) = self.up_avg {
-            c.up_avg = Some(x);
-        }
-        if let Some(x) = self.up_to {
-            c.up_to = Some(x);
-        }
-        if let Some(x) = self.up_wg_from {
-            c.up_wg_from = Some(x);
-        }
-        if let Some(x) = self.up_wg_avg {
-            c.up_wg_avg = Some(x);
-        }
-        if let Some(x) = self.up_wg_to {
-            c.up_wg_to = Some(x);
-        }
-        if let Some(x) = self.it {
-            c.it = Some(x);
-        }
-        if let Some(x) = self.vat {
-            c.vat = Some(x);
-        }
-        if let Some(x) = self.price_info {
-            c.price_info = Some(x);
-        }
-        if let Some(x) = self.time_qu {
-            c.time_qu = Some(x);
-        }
-        if let Some(x) = self.description {
-            c.description = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.bid_comm {
-            c.bid_comm.push(x.into_central(s));
-        }
-        if let Some(x) = self.sum_descr {
-            c.sum_descr = Some(x);
-        }
-        for x in self.sub_descr {
-            c.sub_descr.push(x.into_central(s));
-        }
-        if let Some(x) = self.product {
-            c.product = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alter_bid_status {
-            c.alter_bid_status = Some(x);
-        }
-        for x in self.cost_approach {
-            c.cost_approach.push(x.into_central(s));
-        }
-        if let Some(x) = self.qty_determ {
-            c.qty_determ = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_index.clone_from(&c.r_no_index);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(usize::from(c.not_offered.is_some()), "NotOffered");
-        to.lose_all(c.check_note.len(), "CheckNote");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.aln_group_no = to.one("ALNGroupNo", c.aln_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.aln_ser_no = to.one("ALNSerNo", c.aln_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.accepted = to.one("Accepted", c.accepted.as_ref(), |x, _| Some(x.clone()));
-        v.provis = to.one("Provis", c.provis.as_ref(), |x, _| Some(x.clone()));
-        v.provis_accpt = to.one("ProvisAccpt", c.provis_accpt.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.lump_sum_item = to.one("LumpSumItem", c.lump_sum_item.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.not_appl = to.one("NotAppl", c.not_appl.as_ref(), |x, _| Some(x.clone()));
-        v.hour_it = to.one("HourIt", c.hour_it.as_ref(), |x, _| Some(x.clone()));
-        v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
-        v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
-        v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
-        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
-        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
-        v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
-            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
-        });
-        v.ref_perf_no = to.one("RefPerfNo", c.ref_perf_no.as_ref(), |x, to| {
-            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
-        });
-        v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
-        v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
-            Some(super::ref_item::V1::from_central(x, to))
-        });
-        v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
-            Some(super::qty_split::V2::from_central(x, to))
-        });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V2::from_central(x, to))
-        });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
-        v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V6::from_central(x, to)).map(Box::new)
-        });
-        v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
-            Some(super::ml_text::V1::from_central(x, to))
-        });
-        v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
-        v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
-            Some(super::sub_descr::V6::from_central(x, to))
-        });
-        v.product = to.one("Product", c.product.as_ref(), |x, to| {
-            Some(super::product::V3::from_central(x, to)).map(Box::new)
-        });
-        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.cost_approach = to.many("CostApproach", &c.cost_approach, |x, to| {
-            Some(super::cost_approach::V1::from_central(x, to))
-        });
-        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
-            Some(super::qty_determ::V2::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -9861,18 +9268,19 @@ pub(crate) struct V20 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V6>>,
+    pub(crate) description: Option<Box<super::description::V9>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V6>,
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) alter_bid_status: Option<String>,
+    pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?)$").expect("generated grammar")
+    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:CostApproach )*(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
 impl V20 {
@@ -10069,7 +9477,752 @@ impl V20 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V6::read(r, c)));
+                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    r.set(&mut v.description, x, "Description");
+                }
+                "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
+                "SumDescr" => {
+                    let x = r.text(c);
+                    r.set(&mut v.sum_descr, x, "SumDescr");
+                }
+                "SubDescr" => v.sub_descr.extend(Some(super::sub_descr::V6::read(r, c))),
+                "Product" => {
+                    let x = Some(Box::new(super::product::V3::read(r, c)));
+                    r.set(&mut v.product, x, "Product");
+                }
+                "AlterBidStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
+                }
+                "CostApproach" => v
+                    .cost_approach
+                    .extend(Some(super::cost_approach::V1::read(r, c))),
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determ::V2::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_20);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoIndex", self.r_no_index.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.aln_group_no {
+            w.decimal_element("ALNGroupNo", x);
+        }
+        if let Some(x) = &self.aln_ser_no {
+            w.decimal_element("ALNSerNo", x);
+        }
+        if let Some(x) = &self.accepted {
+            w.text_element("Accepted", x);
+        }
+        if let Some(x) = &self.provis {
+            w.text_element("Provis", x);
+        }
+        if let Some(x) = &self.provis_accpt {
+            w.text_element("ProvisAccpt", x);
+        }
+        if let Some(x) = &self.lump_sum_item {
+            w.text_element("LumpSumItem", x);
+        }
+        if let Some(x) = &self.not_appl {
+            w.text_element("NotAppl", x);
+        }
+        if let Some(x) = &self.hour_it {
+            w.text_element("HourIt", x);
+        }
+        if let Some(x) = &self.key_it {
+            w.text_element("KeyIt", x);
+        }
+        if let Some(x) = &self.up_bkdn {
+            w.text_element("UPBkdn", x);
+        }
+        if let Some(x) = &self.markup_it {
+            w.text_element("MarkupIt", x);
+        }
+        if let Some(x) = &self.co_no {
+            w.decimal_element("CONo", x);
+        }
+        if let Some(x) = &self.co_status {
+            w.text_element("COStatus", x);
+        }
+        if let Some(x) = &self.ref_descr {
+            w.text_element("RefDescr", x);
+        }
+        if let Some(x) = &self.ref_r_no {
+            x.write(w, "RefRNo");
+        }
+        if let Some(x) = &self.ref_perf_no {
+            x.write(w, "RefPerfNo");
+        }
+        if let Some(x) = &self.hold_out_type {
+            w.text_element("HoldOutType", x);
+        }
+        if let Some(x) = &self.use_dur {
+            w.decimal_element("UseDur", x);
+        }
+        if let Some(x) = &self.use_dur_lbl_time {
+            w.text_element("UseDurLblTime", x);
+        }
+        for x in &self.ref_base_item {
+            x.write(w, "RefBaseItem");
+        }
+        if let Some(x) = &self.qty_tbd {
+            w.text_element("QtyTBD", x);
+        }
+        if let Some(x) = &self.qty {
+            w.decimal_element("Qty", x);
+        }
+        for x in &self.qty_split {
+            x.write(w, "QtySplit");
+        }
+        if let Some(x) = &self.pred_qty {
+            w.decimal_element("PredQty", x);
+        }
+        if let Some(x) = &self.bill_qty {
+            w.decimal_element("BillQty", x);
+        }
+        if let Some(x) = &self.qu {
+            w.text_element("QU", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.up {
+            w.decimal_element("UP", x);
+        }
+        if let Some(x) = &self.up110 {
+            w.decimal_element("UP110", x);
+        }
+        if let Some(x) = &self.up_comp1 {
+            w.decimal_element("UPComp1", x);
+        }
+        if let Some(x) = &self.up_comp2 {
+            w.decimal_element("UPComp2", x);
+        }
+        if let Some(x) = &self.up_comp3 {
+            w.decimal_element("UPComp3", x);
+        }
+        if let Some(x) = &self.up_comp4 {
+            w.decimal_element("UPComp4", x);
+        }
+        if let Some(x) = &self.up_comp5 {
+            w.decimal_element("UPComp5", x);
+        }
+        if let Some(x) = &self.up_comp6 {
+            w.decimal_element("UPComp6", x);
+        }
+        if let Some(x) = &self.discount_pcnt {
+            w.decimal_element("DiscountPcnt", x);
+        }
+        if let Some(x) = &self.up_from {
+            w.decimal_element("UPFrom", x);
+        }
+        if let Some(x) = &self.up_avg {
+            w.decimal_element("UPAvg", x);
+        }
+        if let Some(x) = &self.up_to {
+            w.decimal_element("UPTo", x);
+        }
+        if let Some(x) = &self.up_wg_from {
+            w.decimal_element("UPWgFrom", x);
+        }
+        if let Some(x) = &self.up_wg_avg {
+            w.decimal_element("UPWgAvg", x);
+        }
+        if let Some(x) = &self.up_wg_to {
+            w.decimal_element("UPWgTo", x);
+        }
+        if let Some(x) = &self.it {
+            w.decimal_element("IT", x);
+        }
+        if let Some(x) = &self.vat {
+            w.decimal_element("VAT", x);
+        }
+        if let Some(x) = &self.price_info {
+            w.text_element("PriceInfo", x);
+        }
+        if let Some(x) = &self.time_qu {
+            w.decimal_element("TimeQu", x);
+        }
+        if let Some(x) = &self.description {
+            x.write(w, "Description");
+        }
+        for x in &self.bid_comm {
+            x.write(w, "BidComm");
+        }
+        if let Some(x) = &self.sum_descr {
+            w.text_element("SumDescr", x);
+        }
+        for x in &self.sub_descr {
+            x.write(w, "SubDescr");
+        }
+        if let Some(x) = &self.product {
+            x.write(w, "Product");
+        }
+        if let Some(x) = &self.alter_bid_status {
+            w.text_element("AlterBidStatus", x);
+        }
+        for x in &self.cost_approach {
+            x.write(w, "CostApproach");
+        }
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Item {
+        let mut c = central::Item {
+            id: self.id,
+            r_no_index: self.r_no_index,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.aln_group_no {
+            c.aln_group_no = Some(x);
+        }
+        if let Some(x) = self.aln_ser_no {
+            c.aln_ser_no = Some(x);
+        }
+        if let Some(x) = self.accepted {
+            c.accepted = Some(x);
+        }
+        if let Some(x) = self.provis {
+            c.provis = Some(x);
+        }
+        if let Some(x) = self.provis_accpt {
+            c.provis_accpt = Some(x);
+        }
+        if let Some(x) = self.lump_sum_item {
+            c.lump_sum_item = Some(x);
+        }
+        if let Some(x) = self.not_appl {
+            c.not_appl = Some(x);
+        }
+        if let Some(x) = self.hour_it {
+            c.hour_it = Some(x);
+        }
+        if let Some(x) = self.key_it {
+            c.key_it = Some(x);
+        }
+        if let Some(x) = self.up_bkdn {
+            c.up_bkdn = Some(x);
+        }
+        if let Some(x) = self.markup_it {
+            c.markup_it = Some(x);
+        }
+        if let Some(x) = self.co_no {
+            c.co_no = Some(x);
+        }
+        if let Some(x) = self.co_status {
+            c.co_status = Some(x);
+        }
+        if let Some(x) = self.ref_descr {
+            c.ref_descr = Some(x);
+        }
+        if let Some(x) = self.ref_r_no {
+            c.ref_r_no = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.ref_perf_no {
+            c.ref_perf_no = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.hold_out_type {
+            c.hold_out_type = Some(x);
+        }
+        if let Some(x) = self.use_dur {
+            c.use_dur = Some(x);
+        }
+        if let Some(x) = self.use_dur_lbl_time {
+            c.use_dur_lbl_time = Some(x);
+        }
+        for x in self.ref_base_item {
+            c.ref_base_item.push(x.into_central(s));
+        }
+        if let Some(x) = self.qty_tbd {
+            c.qty_tbd = Some(x);
+        }
+        if let Some(x) = self.qty {
+            c.qty = Some(x);
+        }
+        for x in self.qty_split {
+            c.qty_split.push(x.into_central(s));
+        }
+        if let Some(x) = self.pred_qty {
+            c.pred_qty = Some(x);
+        }
+        if let Some(x) = self.bill_qty {
+            c.bill_qty = Some(x);
+        }
+        if let Some(x) = self.qu {
+            c.qu = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.up {
+            c.up = Some(x);
+        }
+        if let Some(x) = self.up110 {
+            c.up110 = Some(x);
+        }
+        if let Some(x) = self.up_comp1 {
+            c.up_comp1 = Some(x);
+        }
+        if let Some(x) = self.up_comp2 {
+            c.up_comp2 = Some(x);
+        }
+        if let Some(x) = self.up_comp3 {
+            c.up_comp3 = Some(x);
+        }
+        if let Some(x) = self.up_comp4 {
+            c.up_comp4 = Some(x);
+        }
+        if let Some(x) = self.up_comp5 {
+            c.up_comp5 = Some(x);
+        }
+        if let Some(x) = self.up_comp6 {
+            c.up_comp6 = Some(x);
+        }
+        if let Some(x) = self.discount_pcnt {
+            c.discount_pcnt = Some(x);
+        }
+        if let Some(x) = self.up_from {
+            c.up_from = Some(x);
+        }
+        if let Some(x) = self.up_avg {
+            c.up_avg = Some(x);
+        }
+        if let Some(x) = self.up_to {
+            c.up_to = Some(x);
+        }
+        if let Some(x) = self.up_wg_from {
+            c.up_wg_from = Some(x);
+        }
+        if let Some(x) = self.up_wg_avg {
+            c.up_wg_avg = Some(x);
+        }
+        if let Some(x) = self.up_wg_to {
+            c.up_wg_to = Some(x);
+        }
+        if let Some(x) = self.it {
+            c.it = Some(x);
+        }
+        if let Some(x) = self.vat {
+            c.vat = Some(x);
+        }
+        if let Some(x) = self.price_info {
+            c.price_info = Some(x);
+        }
+        if let Some(x) = self.time_qu {
+            c.time_qu = Some(x);
+        }
+        if let Some(x) = self.description {
+            c.description = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.bid_comm {
+            c.bid_comm.push(x.into_central(s));
+        }
+        if let Some(x) = self.sum_descr {
+            c.sum_descr = Some(x);
+        }
+        for x in self.sub_descr {
+            c.sub_descr.push(x.into_central(s));
+        }
+        if let Some(x) = self.product {
+            c.product = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alter_bid_status {
+            c.alter_bid_status = Some(x);
+        }
+        for x in self.cost_approach {
+            c.cost_approach.push(x.into_central(s));
+        }
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_index.clone_from(&c.r_no_index);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.not_offered.is_some()), "NotOffered");
+        to.lose_all(c.check_note.len(), "CheckNote");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
+        v.aln_group_no = to.one("ALNGroupNo", c.aln_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.aln_ser_no = to.one("ALNSerNo", c.aln_ser_no.as_ref(), |x, _| Some(x.clone()));
+        v.accepted = to.one("Accepted", c.accepted.as_ref(), |x, _| Some(x.clone()));
+        v.provis = to.one("Provis", c.provis.as_ref(), |x, _| Some(x.clone()));
+        v.provis_accpt = to.one("ProvisAccpt", c.provis_accpt.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.lump_sum_item = to.one("LumpSumItem", c.lump_sum_item.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.not_appl = to.one("NotAppl", c.not_appl.as_ref(), |x, _| Some(x.clone()));
+        v.hour_it = to.one("HourIt", c.hour_it.as_ref(), |x, _| Some(x.clone()));
+        v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
+        v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
+        v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
+        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
+        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
+            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
+        });
+        v.ref_perf_no = to.one("RefPerfNo", c.ref_perf_no.as_ref(), |x, to| {
+            Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
+        });
+        v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
+            Some(super::ref_item::V1::from_central(x, to))
+        });
+        v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
+            Some(super::qty_split::V2::from_central(x, to))
+        });
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V2::from_central(x, to))
+        });
+        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
+        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.description = to.one("Description", c.description.as_ref(), |x, to| {
+            Some(super::description::V9::from_central(x, to)).map(Box::new)
+        });
+        v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
+            Some(super::ml_text::V1::from_central(x, to))
+        });
+        v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
+        v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
+            Some(super::sub_descr::V6::from_central(x, to))
+        });
+        v.product = to.one("Product", c.product.as_ref(), |x, to| {
+            Some(super::product::V3::from_central(x, to)).map(Box::new)
+        });
+        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.cost_approach = to.many("CostApproach", &c.cost_approach, |x, to| {
+            Some(super::cost_approach::V1::from_central(x, to))
+        });
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determ::V2::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `Item`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V21 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_index: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) aln_group_no: Option<Decimal>,
+    pub(crate) aln_ser_no: Option<Decimal>,
+    pub(crate) accepted: Option<String>,
+    pub(crate) provis: Option<String>,
+    pub(crate) provis_accpt: Option<String>,
+    pub(crate) lump_sum_item: Option<String>,
+    pub(crate) not_appl: Option<String>,
+    pub(crate) hour_it: Option<String>,
+    pub(crate) key_it: Option<String>,
+    pub(crate) up_bkdn: Option<String>,
+    pub(crate) markup_it: Option<String>,
+    pub(crate) co_no: Option<Decimal>,
+    pub(crate) co_status: Option<String>,
+    pub(crate) ref_descr: Option<String>,
+    pub(crate) ref_r_no: Option<Box<super::ref_item::V1>>,
+    pub(crate) ref_perf_no: Option<Box<super::ref_item::V1>>,
+    pub(crate) hold_out_type: Option<String>,
+    pub(crate) use_dur: Option<Decimal>,
+    pub(crate) use_dur_lbl_time: Option<String>,
+    pub(crate) ref_base_item: Vec<super::ref_item::V1>,
+    pub(crate) qty_tbd: Option<String>,
+    pub(crate) qty: Option<Decimal>,
+    pub(crate) qty_split: Vec<super::qty_split::V2>,
+    pub(crate) pred_qty: Option<Decimal>,
+    pub(crate) bill_qty: Option<Decimal>,
+    pub(crate) qu: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) up: Option<Decimal>,
+    pub(crate) up110: Option<Decimal>,
+    pub(crate) up_comp1: Option<Decimal>,
+    pub(crate) up_comp2: Option<Decimal>,
+    pub(crate) up_comp3: Option<Decimal>,
+    pub(crate) up_comp4: Option<Decimal>,
+    pub(crate) up_comp5: Option<Decimal>,
+    pub(crate) up_comp6: Option<Decimal>,
+    pub(crate) discount_pcnt: Option<Decimal>,
+    pub(crate) up_from: Option<Decimal>,
+    pub(crate) up_avg: Option<Decimal>,
+    pub(crate) up_to: Option<Decimal>,
+    pub(crate) up_wg_from: Option<Decimal>,
+    pub(crate) up_wg_avg: Option<Decimal>,
+    pub(crate) up_wg_to: Option<Decimal>,
+    pub(crate) it: Option<Decimal>,
+    pub(crate) vat: Option<Decimal>,
+    pub(crate) price_info: Option<String>,
+    pub(crate) time_qu: Option<Decimal>,
+    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) bid_comm: Vec<super::ml_text::V1>,
+    pub(crate) sum_descr: Option<String>,
+    pub(crate) sub_descr: Vec<super::sub_descr::V6>,
+    pub(crate) product: Option<Box<super::product::V3>>,
+    pub(crate) alter_bid_status: Option<String>,
+    pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?)$").expect("generated grammar")
+});
+
+impl V21 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoIndex") => v.r_no_index = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "ALNGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.aln_group_no, x, "ALNGroupNo");
+                }
+                "ALNSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.aln_ser_no, x, "ALNSerNo");
+                }
+                "Accepted" => {
+                    let x = r.text(c);
+                    r.set(&mut v.accepted, x, "Accepted");
+                }
+                "Provis" => {
+                    let x = r.text(c);
+                    r.set(&mut v.provis, x, "Provis");
+                }
+                "ProvisAccpt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.provis_accpt, x, "ProvisAccpt");
+                }
+                "LumpSumItem" => {
+                    let x = r.text(c);
+                    r.set(&mut v.lump_sum_item, x, "LumpSumItem");
+                }
+                "NotAppl" => {
+                    let x = r.text(c);
+                    r.set(&mut v.not_appl, x, "NotAppl");
+                }
+                "HourIt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.hour_it, x, "HourIt");
+                }
+                "KeyIt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.key_it, x, "KeyIt");
+                }
+                "UPBkdn" => {
+                    let x = r.text(c);
+                    r.set(&mut v.up_bkdn, x, "UPBkdn");
+                }
+                "MarkupIt" => {
+                    let x = r.text(c);
+                    r.set(&mut v.markup_it, x, "MarkupIt");
+                }
+                "CONo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.co_no, x, "CONo");
+                }
+                "COStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.co_status, x, "COStatus");
+                }
+                "RefDescr" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_descr, x, "RefDescr");
+                }
+                "RefRNo" => {
+                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
+                    r.set(&mut v.ref_r_no, x, "RefRNo");
+                }
+                "RefPerfNo" => {
+                    let x = Some(Box::new(super::ref_item::V1::read(r, c)));
+                    r.set(&mut v.ref_perf_no, x, "RefPerfNo");
+                }
+                "HoldOutType" => {
+                    let x = r.text(c);
+                    r.set(&mut v.hold_out_type, x, "HoldOutType");
+                }
+                "UseDur" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.use_dur, x, "UseDur");
+                }
+                "UseDurLblTime" => {
+                    let x = r.text(c);
+                    r.set(&mut v.use_dur_lbl_time, x, "UseDurLblTime");
+                }
+                "RefBaseItem" => v
+                    .ref_base_item
+                    .extend(Some(super::ref_item::V1::read(r, c))),
+                "QtyTBD" => {
+                    let x = r.text(c);
+                    r.set(&mut v.qty_tbd, x, "QtyTBD");
+                }
+                "Qty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.qty, x, "Qty");
+                }
+                "QtySplit" => v.qty_split.extend(Some(super::qty_split::V2::read(r, c))),
+                "PredQty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.pred_qty, x, "PredQty");
+                }
+                "BillQty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.bill_qty, x, "BillQty");
+                }
+                "QU" => {
+                    let x = r.text(c);
+                    r.set(&mut v.qu, x, "QU");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                "UP" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up, x, "UP");
+                }
+                "UP110" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up110, x, "UP110");
+                }
+                "UPComp1" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp1, x, "UPComp1");
+                }
+                "UPComp2" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp2, x, "UPComp2");
+                }
+                "UPComp3" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp3, x, "UPComp3");
+                }
+                "UPComp4" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp4, x, "UPComp4");
+                }
+                "UPComp5" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp5, x, "UPComp5");
+                }
+                "UPComp6" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_comp6, x, "UPComp6");
+                }
+                "DiscountPcnt" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.discount_pcnt, x, "DiscountPcnt");
+                }
+                "UPFrom" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_from, x, "UPFrom");
+                }
+                "UPAvg" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_avg, x, "UPAvg");
+                }
+                "UPTo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_to, x, "UPTo");
+                }
+                "UPWgFrom" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_wg_from, x, "UPWgFrom");
+                }
+                "UPWgAvg" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_wg_avg, x, "UPWgAvg");
+                }
+                "UPWgTo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.up_wg_to, x, "UPWgTo");
+                }
+                "IT" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.it, x, "IT");
+                }
+                "VAT" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.vat, x, "VAT");
+                }
+                "PriceInfo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.price_info, x, "PriceInfo");
+                }
+                "TimeQu" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.time_qu, x, "TimeQu");
+                }
+                "Description" => {
+                    let x = Some(Box::new(super::description::V9::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -10093,7 +10246,7 @@ impl V20 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_20);
+        v.kept = r.close(n, &GRAMMAR_21);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -10521,7 +10674,7 @@ impl V20 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V6::from_central(x, to)).map(Box::new)
+            Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -10545,7 +10698,7 @@ impl V20 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V21 {
+pub(crate) struct V22 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -10572,7 +10725,7 @@ pub(crate) struct V21 {
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) vat: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V7>,
     pub(crate) product: Option<Box<super::product::V3>>,
@@ -10580,11 +10733,11 @@ pub(crate) struct V21 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo ))?(?:Provis )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD )|(?:Qty (?:QtySplit )*)))?QU (?:CtlgAssign )*(?:VAT )?(?:Description )?(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V21 {
+impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -10686,7 +10839,7 @@ impl V21 {
                     r.set(&mut v.vat, x, "VAT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "SumDescr" => {
@@ -10705,7 +10858,7 @@ impl V21 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_21);
+        v.kept = r.close(n, &GRAMMAR_22);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -10981,7 +11134,7 @@ impl V21 {
         });
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
         v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
@@ -10999,7 +11152,7 @@ impl V21 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V22 {
+pub(crate) struct V23 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -11016,7 +11169,7 @@ pub(crate) struct V22 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V8>>,
+    pub(crate) description: Option<Box<super::description::V11>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sub_descr: Vec<super::sub_descr::V8>,
     pub(crate) product: Option<Box<super::product::V3>>,
@@ -11024,11 +11177,11 @@ pub(crate) struct V22 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:NotOffered )?(?:(?:(?:Qty )))?(?:(?:UP (?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:(?:SubDescr )*))?(?:Product )?(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V22 {
+impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -11095,7 +11248,7 @@ impl V22 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V8::read(r, c)));
+                    let x = Some(Box::new(super::description::V11::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -11111,7 +11264,7 @@ impl V22 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_22);
+        v.kept = r.close(n, &GRAMMAR_23);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -11311,7 +11464,7 @@ impl V22 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V8::from_central(x, to)).map(Box::new)
+            Some(super::description::V11::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -11331,7 +11484,7 @@ impl V22 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V23 {
+pub(crate) struct V24 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -11367,7 +11520,7 @@ pub(crate) struct V23 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V9>,
@@ -11377,11 +11530,11 @@ pub(crate) struct V23 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo ))?(?:Provis )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:Qty (?:QtySplit )*)))?QU (?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V23 {
+impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -11519,7 +11672,7 @@ impl V23 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -11543,7 +11696,7 @@ impl V23 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_23);
+        v.kept = r.close(n, &GRAMMAR_24);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -11885,7 +12038,7 @@ impl V23 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -11909,7 +12062,7 @@ impl V23 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V24 {
+pub(crate) struct V25 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -11951,7 +12104,7 @@ pub(crate) struct V24 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V9>,
@@ -11961,11 +12114,11 @@ pub(crate) struct V24 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V24 {
+impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -12127,7 +12280,7 @@ impl V24 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -12151,7 +12304,7 @@ impl V24 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_24);
+        v.kept = r.close(n, &GRAMMAR_25);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -12531,7 +12684,7 @@ impl V24 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -12555,7 +12708,7 @@ impl V24 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V25 {
+pub(crate) struct V26 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -12605,7 +12758,7 @@ pub(crate) struct V25 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V9>,
@@ -12615,11 +12768,11 @@ pub(crate) struct V25 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:CostApproach )*)$").expect("generated grammar")
 });
 
-impl V25 {
+impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -12813,7 +12966,7 @@ impl V25 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -12836,7 +12989,7 @@ impl V25 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_25);
+        v.kept = r.close(n, &GRAMMAR_26);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -13264,7 +13417,7 @@ impl V25 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -13288,7 +13441,147 @@ impl V25 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V26 {
+pub(crate) struct V27 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_index: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_27: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:QtyDeterm )?)$").expect("generated grammar"));
+
+impl V27 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoIndex") => v.r_no_index = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determ::V2::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_27);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoIndex", self.r_no_index.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Item {
+        let mut c = central::Item {
+            id: self.id,
+            r_no_index: self.r_no_index,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_index.clone_from(&c.r_no_index);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.aln_group_no.is_some()), "ALNGroupNo");
+        to.lose_all(usize::from(c.aln_ser_no.is_some()), "ALNSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.provis.is_some()), "Provis");
+        to.lose_all(usize::from(c.provis_accpt.is_some()), "ProvisAccpt");
+        to.lose_all(usize::from(c.lump_sum_item.is_some()), "LumpSumItem");
+        to.lose_all(usize::from(c.not_appl.is_some()), "NotAppl");
+        to.lose_all(usize::from(c.hour_it.is_some()), "HourIt");
+        to.lose_all(usize::from(c.key_it.is_some()), "KeyIt");
+        to.lose_all(usize::from(c.up_bkdn.is_some()), "UPBkdn");
+        to.lose_all(usize::from(c.markup_it.is_some()), "MarkupIt");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.ref_descr.is_some()), "RefDescr");
+        to.lose_all(usize::from(c.ref_r_no.is_some()), "RefRNo");
+        to.lose_all(usize::from(c.ref_perf_no.is_some()), "RefPerfNo");
+        to.lose_all(usize::from(c.hold_out_type.is_some()), "HoldOutType");
+        to.lose_all(usize::from(c.use_dur.is_some()), "UseDur");
+        to.lose_all(usize::from(c.use_dur_lbl_time.is_some()), "UseDurLblTime");
+        to.lose_all(c.ref_base_item.len(), "RefBaseItem");
+        to.lose_all(usize::from(c.qty_tbd.is_some()), "QtyTBD");
+        to.lose_all(usize::from(c.qty.is_some()), "Qty");
+        to.lose_all(c.qty_split.len(), "QtySplit");
+        to.lose_all(usize::from(c.pred_qty.is_some()), "PredQty");
+        to.lose_all(usize::from(c.bill_qty.is_some()), "BillQty");
+        to.lose_all(usize::from(c.qu.is_some()), "QU");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.up.is_some()), "UP");
+        to.lose_all(usize::from(c.up110.is_some()), "UP110");
+        to.lose_all(usize::from(c.up_comp1.is_some()), "UPComp1");
+        to.lose_all(usize::from(c.up_comp2.is_some()), "UPComp2");
+        to.lose_all(usize::from(c.up_comp3.is_some()), "UPComp3");
+        to.lose_all(usize::from(c.up_comp4.is_some()), "UPComp4");
+        to.lose_all(usize::from(c.up_comp5.is_some()), "UPComp5");
+        to.lose_all(usize::from(c.up_comp6.is_some()), "UPComp6");
+        to.lose_all(usize::from(c.discount_pcnt.is_some()), "DiscountPcnt");
+        to.lose_all(usize::from(c.up_from.is_some()), "UPFrom");
+        to.lose_all(usize::from(c.up_avg.is_some()), "UPAvg");
+        to.lose_all(usize::from(c.up_to.is_some()), "UPTo");
+        to.lose_all(usize::from(c.up_wg_from.is_some()), "UPWgFrom");
+        to.lose_all(usize::from(c.up_wg_avg.is_some()), "UPWgAvg");
+        to.lose_all(usize::from(c.up_wg_to.is_some()), "UPWgTo");
+        to.lose_all(usize::from(c.it.is_some()), "IT");
+        to.lose_all(usize::from(c.vat.is_some()), "VAT");
+        to.lose_all(usize::from(c.price_info.is_some()), "PriceInfo");
+        to.lose_all(usize::from(c.time_qu.is_some()), "TimeQu");
+        to.lose_all(usize::from(c.description.is_some()), "Description");
+        to.lose_all(c.bid_comm.len(), "BidComm");
+        to.lose_all(usize::from(c.sum_descr.is_some()), "SumDescr");
+        to.lose_all(c.sub_descr.len(), "SubDescr");
+        to.lose_all(usize::from(c.product.is_some()), "Product");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(c.cost_approach.len(), "CostApproach");
+        to.lose_all(usize::from(c.not_offered.is_some()), "NotOffered");
+        to.lose_all(c.check_note.len(), "CheckNote");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determ::V2::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `Item`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V28 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -13326,7 +13619,7 @@ pub(crate) struct V26 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V10>,
     pub(crate) product: Option<Box<super::product::V3>>,
@@ -13335,11 +13628,11 @@ pub(crate) struct V26 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:BillQty )QU (?:CtlgAssign )*(?:(?:UP (?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?IT (?:VAT )?(?:PriceInfo )?(?:TimeQu )?Description (?:(?:(?:SumDescr )?(?:SubDescr )*))?(?:Product )?(?:CheckNote )*(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V26 {
+impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -13488,7 +13781,7 @@ impl V26 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "SumDescr" => {
@@ -13508,7 +13801,7 @@ impl V26 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_26);
+        v.kept = r.close(n, &GRAMMAR_28);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -13857,7 +14150,7 @@ impl V26 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
         v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {
@@ -13878,24 +14171,24 @@ impl V26 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V27 {
+pub(crate) struct V29 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) up: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:QU (?:CtlgAssign )*(?:UP )Description (?:BidUpDownReq ))$")
         .expect("generated grammar")
 });
 
-impl V27 {
+impl V29 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -13921,7 +14214,7 @@ impl V27 {
                     r.set(&mut v.up, x, "UP");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    let x = Some(Box::new(super::description::V12::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownReq" => {
@@ -13931,7 +14224,7 @@ impl V27 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_27);
+        v.kept = r.close(n, &GRAMMAR_29);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -14056,7 +14349,7 @@ impl V27 {
         });
         v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V9::from_central(x, to)).map(Box::new)
+            Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
@@ -14067,24 +14360,24 @@ impl V27 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V28 {
+pub(crate) struct V30 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) qu: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) up: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:QU (?:CtlgAssign )*(?:UP )Description (?:(?:BidUpDownPct ))?)$")
         .expect("generated grammar")
 });
 
-impl V28 {
+impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -14110,7 +14403,7 @@ impl V28 {
                     r.set(&mut v.up, x, "UP");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    let x = Some(Box::new(super::description::V12::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownPct" => {
@@ -14120,7 +14413,7 @@ impl V28 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_28);
+        v.kept = r.close(n, &GRAMMAR_30);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -14245,7 +14538,7 @@ impl V28 {
         });
         v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V9::from_central(x, to)).map(Box::new)
+            Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
@@ -14256,7 +14549,7 @@ impl V28 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V29 {
+pub(crate) struct V31 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -14302,7 +14595,7 @@ pub(crate) struct V29 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V10>>,
+    pub(crate) description: Option<Box<super::description::V13>>,
     pub(crate) bid_comm: Vec<super::ml_text::V2>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V11>,
@@ -14311,11 +14604,11 @@ pub(crate) struct V29 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
-impl V29 {
+impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -14494,7 +14787,7 @@ impl V29 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V10::read(r, c)));
+                    let x = Some(Box::new(super::description::V13::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V2::read(r, c))),
@@ -14514,7 +14807,7 @@ impl V29 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_29);
+        v.kept = r.close(n, &GRAMMAR_31);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -14907,7 +15200,7 @@ impl V29 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V10::from_central(x, to)).map(Box::new)
+            Some(super::description::V13::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V2::from_central(x, to))
@@ -14928,7 +15221,7 @@ impl V29 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V30 {
+pub(crate) struct V32 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -14945,18 +15238,18 @@ pub(crate) struct V30 {
     pub(crate) it: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V11>>,
+    pub(crate) description: Option<Box<super::description::V14>>,
     pub(crate) bid_comm: Vec<super::ml_text::V2>,
     pub(crate) sub_descr: Vec<super::sub_descr::V12>,
     pub(crate) product: Option<Box<super::product::V4>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:(?:(?:(?:Qty )?))?))?(?:QU )?(?:(?:UP (?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:IT )?(?:VAT )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:(?:SubDescr )*))?(?:Product )?)$").expect("generated grammar")
 });
 
-impl V30 {
+impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -15023,7 +15316,7 @@ impl V30 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V11::read(r, c)));
+                    let x = Some(Box::new(super::description::V14::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V2::read(r, c))),
@@ -15035,7 +15328,7 @@ impl V30 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_30);
+        v.kept = r.close(n, &GRAMMAR_32);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -15230,7 +15523,7 @@ impl V30 {
         v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V11::from_central(x, to)).map(Box::new)
+            Some(super::description::V14::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V2::from_central(x, to))
@@ -15247,7 +15540,7 @@ impl V30 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V31 {
+pub(crate) struct V33 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -15297,7 +15590,7 @@ pub(crate) struct V31 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V4>,
@@ -15308,11 +15601,11 @@ pub(crate) struct V31 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:NotAppl )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:(?:(?:QtyTBD (?:Qty )?)|(?:Qty (?:QtySplit )*)))?(?:(?:PredQty |BillQty ))?(?:QU )?(?:CtlgAssign )*(?:(?:UP (?:UP110 )?(?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?(?:UPFrom )?(?:UPAvg )?(?:UPTo )?(?:UPWgFrom )?(?:UPWgAvg )?(?:UPWgTo )?(?:IT )?(?:VAT )?(?:PriceInfo )?(?:TimeQu )?(?:Description )?(?:BidComm )*(?:(?:SumDescr (?:SubDescr )*))?(?:Product )?(?:AlterBidStatus )?(?:CostApproach )*(?:Sustainability )?)$").expect("generated grammar")
 });
 
-impl V31 {
+impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -15506,7 +15799,7 @@ impl V31 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -15533,7 +15826,7 @@ impl V31 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_31);
+        v.kept = r.close(n, &GRAMMAR_33);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -15966,7 +16259,7 @@ impl V31 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -15993,7 +16286,7 @@ impl V31 {
 
 /// A variant of `Item`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V32 {
+pub(crate) struct V34 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
@@ -16031,7 +16324,7 @@ pub(crate) struct V32 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) price_info: Option<String>,
     pub(crate) time_qu: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) sum_descr: Option<String>,
     pub(crate) sub_descr: Vec<super::sub_descr::V5>,
     pub(crate) product: Option<Box<super::product::V2>>,
@@ -16040,11 +16333,11 @@ pub(crate) struct V32 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:ALNGroupNo ALNSerNo (?:Accepted )?))?(?:Provis )?(?:ProvisAccpt )?(?:LumpSumItem )?(?:HourIt )?(?:KeyIt )?(?:UPBkdn )?(?:MarkupIt )?(?:(?:CONo COStatus ))?(?:RefDescr )?(?:(?:RefRNo |RefPerfNo ))?(?:(?:HoldOutType UseDur UseDurLblTime (?:RefBaseItem )*))?(?:BillQty )QU (?:CtlgAssign )*(?:(?:UP (?:UPComp1 )?(?:UPComp2 )?(?:UPComp3 )?(?:UPComp4 )?(?:UPComp5 )?(?:UPComp6 )?(?:DiscountPcnt )?))?IT (?:VAT )?(?:PriceInfo )?(?:TimeQu )?Description (?:(?:(?:SumDescr )?(?:SubDescr )*))?(?:Product )?(?:CheckNote )*(?:QtyDeterm )?)$").expect("generated grammar")
 });
 
-impl V32 {
+impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -16193,7 +16486,7 @@ impl V32 {
                     r.set(&mut v.time_qu, x, "TimeQu");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "SumDescr" => {
@@ -16213,7 +16506,7 @@ impl V32 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_32);
+        v.kept = r.close(n, &GRAMMAR_34);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -16562,7 +16855,7 @@ impl V32 {
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
         v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.sum_descr = to.one("SumDescr", c.sum_descr.as_ref(), |x, _| Some(x.clone()));
         v.sub_descr = to.many("SubDescr", &c.sub_descr, |x, to| {

@@ -147,7 +147,6 @@ impl V1 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(usize::from(c.costumer_info.is_some()), "CostumerInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.order_info = to.one("OrderInfo", c.order_info.as_ref(), |x, to| {
             Some(super::order_info::V1::from_central(x, to)).map(Box::new)
@@ -311,7 +310,6 @@ impl V2 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(usize::from(c.costumer_info.is_some()), "CostumerInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.order_info = to.one("OrderInfo", c.order_info.as_ref(), |x, to| {
             Some(super::order_info::V2::from_central(x, to)).map(Box::new)
@@ -475,7 +473,6 @@ impl V3 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(usize::from(c.costumer_info.is_some()), "CostumerInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.order_info = to.one("OrderInfo", c.order_info.as_ref(), |x, to| {
             Some(super::order_info::V1::from_central(x, to)).map(Box::new)
@@ -510,7 +507,7 @@ pub(crate) struct V4 {
     pub(crate) dp: Option<String>,
     pub(crate) order_info: Option<Box<super::order_info::V3>>,
     pub(crate) supplier_info: Option<Box<super::supplier_info::V4>>,
-    pub(crate) costumer_info: Option<Box<super::customer_info::V4>>,
+    pub(crate) customer_info: Option<Box<super::customer_info::V4>>,
     pub(crate) delivery_place_info: Option<Box<super::delivery_place_info::V4>>,
     pub(crate) planner_info: Option<Box<super::planner_info::V4>>,
     pub(crate) invoice_info: Option<Box<super::invoice_info::V2>>,
@@ -547,7 +544,7 @@ impl V4 {
                 }
                 "CostumerInfo" => {
                     let x = Some(Box::new(super::customer_info::V4::read(r, c)));
-                    r.set(&mut v.costumer_info, x, "CostumerInfo");
+                    r.set(&mut v.customer_info, x, "CostumerInfo");
                 }
                 "DeliveryPlaceInfo" => {
                     let x = Some(Box::new(super::delivery_place_info::V4::read(r, c)));
@@ -583,7 +580,7 @@ impl V4 {
         if let Some(x) = &self.supplier_info {
             x.write(w, "SupplierInfo");
         }
-        if let Some(x) = &self.costumer_info {
+        if let Some(x) = &self.customer_info {
             x.write(w, "CostumerInfo");
         }
         if let Some(x) = &self.delivery_place_info {
@@ -614,8 +611,8 @@ impl V4 {
         if let Some(x) = self.supplier_info {
             c.supplier_info = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.costumer_info {
-            c.costumer_info = Some(Box::new((*x).into_central(s)));
+        if let Some(x) = self.customer_info {
+            c.customer_info = Some(Box::new((*x).into_central(s)));
         }
         if let Some(x) = self.delivery_place_info {
             c.delivery_place_info = Some(Box::new((*x).into_central(s)));
@@ -639,7 +636,6 @@ impl V4 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(usize::from(c.customer_info.is_some()), "CustomerInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.order_info = to.one("OrderInfo", c.order_info.as_ref(), |x, to| {
             Some(super::order_info::V3::from_central(x, to)).map(Box::new)
@@ -647,7 +643,7 @@ impl V4 {
         v.supplier_info = to.one("SupplierInfo", c.supplier_info.as_ref(), |x, to| {
             Some(super::supplier_info::V4::from_central(x, to)).map(Box::new)
         });
-        v.costumer_info = to.one("CostumerInfo", c.costumer_info.as_ref(), |x, to| {
+        v.customer_info = to.one("CostumerInfo", c.customer_info.as_ref(), |x, to| {
             Some(super::customer_info::V4::from_central(x, to)).map(Box::new)
         });
         v.delivery_place_info = to.one(

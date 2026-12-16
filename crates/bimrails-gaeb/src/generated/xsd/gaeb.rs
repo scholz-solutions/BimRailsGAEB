@@ -104,6 +104,7 @@ impl V1 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -215,6 +216,7 @@ impl V2 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -326,6 +328,7 @@ impl V3 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -429,6 +432,7 @@ impl V4 {
         let mut v = Self::default();
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -537,6 +541,7 @@ impl V5 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -648,6 +653,7 @@ impl V6 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -759,6 +765,7 @@ impl V7 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -870,6 +877,7 @@ impl V8 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -981,6 +989,7 @@ impl V9 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -1004,15 +1013,12 @@ impl V9 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V10 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
-    pub(crate) invoice: Option<Box<super::invoice::V1>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) qty_determ: Option<Box<super::qty_determination::V1>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Invoice (?:AddText )*)$").expect("generated grammar")
-});
+static GRAMMAR_10: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo QtyDeterm )$").expect("generated grammar"));
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1029,15 +1035,10 @@ impl V10 {
                     let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determination::V1::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
                 }
-                "Invoice" => {
-                    let x = Some(Box::new(super::invoice::V1::read(r, c)));
-                    r.set(&mut v.invoice, x, "Invoice");
-                }
-                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1053,14 +1054,8 @@ impl V10 {
         if let Some(x) = &self.gaeb_info {
             x.write(w, "GAEBInfo");
         }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
-        if let Some(x) = &self.invoice {
-            x.write(w, "Invoice");
-        }
-        for x in &self.add_text {
-            x.write(w, "AddText");
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
         }
         w.end(name);
     }
@@ -1072,14 +1067,8 @@ impl V10 {
         if let Some(x) = self.gaeb_info {
             c.gaeb_info = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.invoice {
-            c.invoice = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
         }
         c
     }
@@ -1091,21 +1080,18 @@ impl V10 {
             };
         }
         let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
-        });
-        v.invoice = to.one("Invoice", c.invoice.as_ref(), |x, to| {
-            Some(super::invoice::V1::from_central(x, to)).map(Box::new)
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V1::from_central(x, to))
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determination::V1::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -1115,8 +1101,8 @@ impl V10 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V11 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
-    pub(crate) invoice: Option<Box<super::invoice::V2>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
+    pub(crate) invoice: Option<Box<super::invoice::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -1141,11 +1127,11 @@ impl V11 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Invoice" => {
-                    let x = Some(Box::new(super::invoice::V2::read(r, c)));
+                    let x = Some(Box::new(super::invoice::V1::read(r, c)));
                     r.set(&mut v.invoice, x, "Invoice");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -1204,16 +1190,17 @@ impl V11 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.award.is_some()), "Award");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
         });
         v.invoice = to.one("Invoice", c.invoice.as_ref(), |x, to| {
-            Some(super::invoice::V2::from_central(x, to)).map(Box::new)
+            Some(super::invoice::V1::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -1225,13 +1212,16 @@ impl V11 {
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V12 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V9>>,
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
+    pub(crate) invoice: Option<Box<super::invoice::V2>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_12: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
+static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Invoice (?:AddText )*)$").expect("generated grammar")
+});
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1245,13 +1235,18 @@ impl V12 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V9::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
                 }
+                "Invoice" => {
+                    let x = Some(Box::new(super::invoice::V2::read(r, c)));
+                    r.set(&mut v.invoice, x, "Invoice");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1267,8 +1262,14 @@ impl V12 {
         if let Some(x) = &self.gaeb_info {
             x.write(w, "GAEBInfo");
         }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.invoice {
+            x.write(w, "Invoice");
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
         }
         w.end(name);
     }
@@ -1280,8 +1281,14 @@ impl V12 {
         if let Some(x) = self.gaeb_info {
             c.gaeb_info = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.invoice {
+            c.invoice = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
         }
         c
     }
@@ -1293,17 +1300,22 @@ impl V12 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
-        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.award.is_some()), "Award");
         to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V9::from_central(x, to)).map(Box::new)
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+        });
+        v.invoice = to.one("Invoice", c.invoice.as_ref(), |x, to| {
+            Some(super::invoice::V2::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V1::from_central(x, to))
         });
         v
     }
@@ -1313,7 +1325,7 @@ impl V12 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V13 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V10>>,
+    pub(crate) award: Option<Box<super::award::V9>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1336,7 +1348,7 @@ impl V13 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V10::read(r, c)));
+                    let x = Some(Box::new(super::award::V9::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 _ => r.unexpected(c),
@@ -1383,6 +1395,7 @@ impl V13 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -1390,7 +1403,7 @@ impl V13 {
             Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V10::from_central(x, to)).map(Box::new)
+            Some(super::award::V9::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -1400,7 +1413,7 @@ impl V13 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V14 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V11>>,
+    pub(crate) award: Option<Box<super::award::V10>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1423,7 +1436,7 @@ impl V14 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V11::read(r, c)));
+                    let x = Some(Box::new(super::award::V10::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 _ => r.unexpected(c),
@@ -1470,6 +1483,7 @@ impl V14 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -1477,7 +1491,7 @@ impl V14 {
             Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V11::from_central(x, to)).map(Box::new)
+            Some(super::award::V10::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -1487,7 +1501,7 @@ impl V14 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V15 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V12>>,
+    pub(crate) award: Option<Box<super::award::V11>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1510,7 +1524,7 @@ impl V15 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V12::read(r, c)));
+                    let x = Some(Box::new(super::award::V11::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 _ => r.unexpected(c),
@@ -1557,6 +1571,7 @@ impl V15 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -1564,7 +1579,7 @@ impl V15 {
             Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V12::from_central(x, to)).map(Box::new)
+            Some(super::award::V11::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -1573,16 +1588,13 @@ impl V15 {
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V16 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
-    pub(crate) award: Option<Box<super::award::V13>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V12>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
-});
+static GRAMMAR_16: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1596,18 +1608,13 @@ impl V16 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V1::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
-                }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V13::read(r, c)));
+                    let x = Some(Box::new(super::award::V12::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
-                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1623,14 +1630,8 @@ impl V16 {
         if let Some(x) = &self.gaeb_info {
             x.write(w, "GAEBInfo");
         }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
         if let Some(x) = &self.award {
             x.write(w, "Award");
-        }
-        for x in &self.add_text {
-            x.write(w, "AddText");
         }
         w.end(name);
     }
@@ -1642,14 +1643,8 @@ impl V16 {
         if let Some(x) = self.gaeb_info {
             c.gaeb_info = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
         if let Some(x) = self.award {
             c.award = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
         }
         c
     }
@@ -1661,21 +1656,18 @@ impl V16 {
             };
         }
         let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
-        });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
+            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V13::from_central(x, to)).map(Box::new)
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V1::from_central(x, to))
+            Some(super::award::V12::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -1686,7 +1678,7 @@ impl V16 {
 pub(crate) struct V17 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
-    pub(crate) award: Option<Box<super::award::V14>>,
+    pub(crate) award: Option<Box<super::award::V13>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -1715,7 +1707,7 @@ impl V17 {
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V14::read(r, c)));
+                    let x = Some(Box::new(super::award::V13::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -1773,6 +1765,7 @@ impl V17 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -1783,7 +1776,7 @@ impl V17 {
             Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V14::from_central(x, to)).map(Box::new)
+            Some(super::award::V13::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -1797,7 +1790,7 @@ impl V17 {
 pub(crate) struct V18 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
-    pub(crate) award: Option<Box<super::award::V15>>,
+    pub(crate) award: Option<Box<super::award::V14>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -1826,7 +1819,7 @@ impl V18 {
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V15::read(r, c)));
+                    let x = Some(Box::new(super::award::V14::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -1884,6 +1877,7 @@ impl V18 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -1894,7 +1888,7 @@ impl V18 {
             Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V15::from_central(x, to)).map(Box::new)
+            Some(super::award::V14::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -1907,13 +1901,15 @@ impl V18 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V19 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V16>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
+    pub(crate) award: Option<Box<super::award::V15>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_19: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award )$").expect("generated grammar"));
+static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
+});
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1931,120 +1927,18 @@ impl V19 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V2::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V1::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V16::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_19);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
-        });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V2::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V16::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V20 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V3>>,
-    pub(crate) award: Option<Box<super::award::V17>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
-});
-
-impl V20 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V3::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V17::read(r, c)));
+                    let x = Some(Box::new(super::award::V15::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_20);
+        v.kept = r.close(n, &GRAMMAR_19);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -2095,6 +1989,7 @@ impl V20 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2102,10 +1997,10 @@ impl V20 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V3::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V17::from_central(x, to)).map(Box::new)
+            Some(super::award::V15::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -2116,10 +2011,111 @@ impl V20 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V20 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V16>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_20: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award )$").expect("generated grammar"));
+
+impl V20 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V2::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V16::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_20);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V2::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V16::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V21 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
-    pub(crate) award: Option<Box<super::award::V18>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V3>>,
+    pub(crate) award: Option<Box<super::award::V17>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2144,11 +2140,11 @@ impl V21 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V1::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V3::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V18::read(r, c)));
+                    let x = Some(Box::new(super::award::V17::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -2206,6 +2202,7 @@ impl V21 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2213,10 +2210,10 @@ impl V21 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V3::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V18::from_central(x, to)).map(Box::new)
+            Some(super::award::V17::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -2230,7 +2227,7 @@ impl V21 {
 pub(crate) struct V22 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
-    pub(crate) award: Option<Box<super::award::V19>>,
+    pub(crate) award: Option<Box<super::award::V18>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2259,7 +2256,7 @@ impl V22 {
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V19::read(r, c)));
+                    let x = Some(Box::new(super::award::V18::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -2317,6 +2314,7 @@ impl V22 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2327,7 +2325,7 @@ impl V22 {
             Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V19::from_central(x, to)).map(Box::new)
+            Some(super::award::V18::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -2340,8 +2338,8 @@ impl V22 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V23 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) award: Option<Box<super::award::V20>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
+    pub(crate) award: Option<Box<super::award::V19>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2366,11 +2364,11 @@ impl V23 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V1::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V20::read(r, c)));
+                    let x = Some(Box::new(super::award::V19::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -2428,6 +2426,7 @@ impl V23 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2435,10 +2434,10 @@ impl V23 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V20::from_central(x, to)).map(Box::new)
+            Some(super::award::V19::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -2451,15 +2450,12 @@ impl V23 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V24 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) award: Option<Box<super::award::V21>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) qty_determ: Option<Box<super::qty_determination::V2>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
-});
+static GRAMMAR_24: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo QtyDeterm )$").expect("generated grammar"));
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -2476,15 +2472,10 @@ impl V24 {
                     let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determination::V2::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
                 }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V21::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2500,14 +2491,8 @@ impl V24 {
         if let Some(x) = &self.gaeb_info {
             x.write(w, "GAEBInfo");
         }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        for x in &self.add_text {
-            x.write(w, "AddText");
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
         }
         w.end(name);
     }
@@ -2519,14 +2504,8 @@ impl V24 {
         if let Some(x) = self.gaeb_info {
             c.gaeb_info = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
         }
         c
     }
@@ -2538,6 +2517,9 @@ impl V24 {
             };
         }
         let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
@@ -2545,14 +2527,8 @@ impl V24 {
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V21::from_central(x, to)).map(Box::new)
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V1::from_central(x, to))
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determination::V2::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -2562,8 +2538,8 @@ impl V24 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V25 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) award: Option<Box<super::award::V22>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
+    pub(crate) award: Option<Box<super::award::V20>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2588,11 +2564,11 @@ impl V25 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V6::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V22::read(r, c)));
+                    let x = Some(Box::new(super::award::V20::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -2650,6 +2626,7 @@ impl V25 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2657,10 +2634,10 @@ impl V25 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V22::from_central(x, to)).map(Box::new)
+            Some(super::award::V20::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -2674,12 +2651,14 @@ impl V25 {
 pub(crate) struct V26 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
-    pub(crate) award: Option<Box<super::award::V23>>,
+    pub(crate) award: Option<Box<super::award::V21>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_26: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award )$").expect("generated grammar"));
+static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
+});
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -2701,9 +2680,10 @@ impl V26 {
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V23::read(r, c)));
+                    let x = Some(Box::new(super::award::V21::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
+                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2725,6 +2705,9 @@ impl V26 {
         if let Some(x) = &self.award {
             x.write(w, "Award");
         }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
@@ -2741,6 +2724,9 @@ impl V26 {
         if let Some(x) = self.award {
             c.award = Some(Box::new((*x).into_central(s)));
         }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
@@ -2751,8 +2737,8 @@ impl V26 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2763,7 +2749,10 @@ impl V26 {
             Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V23::from_central(x, to)).map(Box::new)
+            Some(super::award::V21::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V1::from_central(x, to))
         });
         v
     }
@@ -2773,8 +2762,8 @@ impl V26 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V27 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V7>>,
-    pub(crate) award: Option<Box<super::award::V24>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
+    pub(crate) award: Option<Box<super::award::V22>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2799,11 +2788,11 @@ impl V27 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V7::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V6::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V24::read(r, c)));
+                    let x = Some(Box::new(super::award::V22::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -2861,6 +2850,7 @@ impl V27 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2868,10 +2858,10 @@ impl V27 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V7::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V24::from_central(x, to)).map(Box::new)
+            Some(super::award::V22::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -2884,15 +2874,13 @@ impl V27 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V28 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) award: Option<Box<super::award::V25>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V7>>,
+    pub(crate) award: Option<Box<super::award::V23>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
-});
+static GRAMMAR_28: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award )$").expect("generated grammar"));
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -2910,14 +2898,13 @@ impl V28 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V7::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V25::read(r, c)));
+                    let x = Some(Box::new(super::award::V23::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
-                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2939,9 +2926,6 @@ impl V28 {
         if let Some(x) = &self.award {
             x.write(w, "Award");
         }
-        for x in &self.add_text {
-            x.write(w, "AddText");
-        }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
@@ -2958,9 +2942,6 @@ impl V28 {
         if let Some(x) = self.award {
             c.award = Some(Box::new((*x).into_central(s)));
         }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
-        }
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
@@ -2971,7 +2952,9 @@ impl V28 {
             };
         }
         let mut v = Self::default();
+        to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -2979,13 +2962,10 @@ impl V28 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V7::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V25::from_central(x, to)).map(Box::new)
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V1::from_central(x, to))
+            Some(super::award::V23::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -2995,8 +2975,8 @@ impl V28 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V29 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) award: Option<Box<super::award::V26>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V8>>,
+    pub(crate) award: Option<Box<super::award::V24>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -3021,11 +3001,11 @@ impl V29 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V8::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V26::read(r, c)));
+                    let x = Some(Box::new(super::award::V24::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -3083,6 +3063,7 @@ impl V29 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -3090,10 +3071,10 @@ impl V29 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V8::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V26::from_central(x, to)).map(Box::new)
+            Some(super::award::V24::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -3106,14 +3087,14 @@ impl V29 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V30 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) order: Option<Box<super::order::V2>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
+    pub(crate) award: Option<Box<super::award::V25>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*)$").expect("generated grammar")
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
 });
 
 impl V30 {
@@ -3132,12 +3113,12 @@ impl V30 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V6::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
-                "Order" => {
-                    let x = Some(Box::new(super::order::V2::read(r, c)));
-                    r.set(&mut v.order, x, "Order");
+                "Award" => {
+                    let x = Some(Box::new(super::award::V25::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
@@ -3158,8 +3139,8 @@ impl V30 {
         if let Some(x) = &self.prj_info {
             x.write(w, "PrjInfo");
         }
-        if let Some(x) = &self.order {
-            x.write(w, "Order");
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
         }
         for x in &self.add_text {
             x.write(w, "AddText");
@@ -3177,8 +3158,8 @@ impl V30 {
         if let Some(x) = self.prj_info {
             c.prj_info = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.order {
-            c.order = Some(Box::new((*x).into_central(s)));
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
         }
         for x in self.add_text {
             c.add_text.push(x.into_central(s));
@@ -3193,7 +3174,8 @@ impl V30 {
             };
         }
         let mut v = Self::default();
-        to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -3201,10 +3183,10 @@ impl V30 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
         });
-        v.order = to.one("Order", c.order.as_ref(), |x, to| {
-            Some(super::order::V2::from_central(x, to)).map(Box::new)
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V25::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -3217,8 +3199,8 @@ impl V30 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V31 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
-    pub(crate) award: Option<Box<super::award::V27>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
+    pub(crate) award: Option<Box<super::award::V26>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -3243,11 +3225,11 @@ impl V31 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V6::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V27::read(r, c)));
+                    let x = Some(Box::new(super::award::V26::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
@@ -3305,6 +3287,7 @@ impl V31 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -3312,10 +3295,10 @@ impl V31 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V27::from_central(x, to)).map(Box::new)
+            Some(super::award::V26::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -3328,14 +3311,14 @@ impl V31 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V32 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V8>>,
-    pub(crate) invoice: Option<Box<super::invoice::V3>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
+    pub(crate) order: Option<Box<super::order::V2>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?(?:Invoice )?(?:AddText )*)$").expect("generated grammar")
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*)$").expect("generated grammar")
 });
 
 impl V32 {
@@ -3354,7 +3337,319 @@ impl V32 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V8::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V6::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Order" => {
+                    let x = Some(Box::new(super::order::V2::read(r, c)));
+                    r.set(&mut v.order, x, "Order");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_32);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.order {
+            x.write(w, "Order");
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.order {
+            c.order = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
+        });
+        v.order = to.one("Order", c.order.as_ref(), |x, to| {
+            Some(super::order::V2::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V33 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V6>>,
+    pub(crate) award: Option<Box<super::award::V27>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
+});
+
+impl V33 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V6::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V27::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_33);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V6::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V27::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V34 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) qty_determ: Option<Box<super::qty_determination::V3>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_34: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo QtyDeterm )$").expect("generated grammar"));
+
+impl V34 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determination::V3::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_34);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determination::V3::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V35 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V9>>,
+    pub(crate) invoice: Option<Box<super::invoice::V3>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?(?:Invoice )?(?:AddText )*)$").expect("generated grammar")
+});
+
+impl V35 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V9::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Invoice" => {
@@ -3365,7 +3660,7 @@ impl V32 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_32);
+        v.kept = r.close(n, &GRAMMAR_35);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -3417,13 +3712,14 @@ impl V32 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.award.is_some()), "Award");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V8::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V9::from_central(x, to)).map(Box::new)
         });
         v.invoice = to.one("Invoice", c.invoice.as_ref(), |x, to| {
             Some(super::invoice::V3::from_central(x, to)).map(Box::new)
@@ -3437,270 +3733,9 @@ impl V32 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V33 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V28>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_33: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
-
-impl V33 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V28::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_33);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V28::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V34 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V29>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_34: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
-
-impl V34 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V29::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_34);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V29::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V35 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V30>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_35: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
-
-impl V35 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V30::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_35);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V30::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V36 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V31>>,
+    pub(crate) award: Option<Box<super::award::V28>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -3723,7 +3758,7 @@ impl V36 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V31::read(r, c)));
+                    let x = Some(Box::new(super::award::V28::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 _ => r.unexpected(c),
@@ -3770,6 +3805,271 @@ impl V36 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V28::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V37 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V29>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_37: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
+
+impl V37 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V29::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_37);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V29::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V38 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V30>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_38: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
+
+impl V38 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V30::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_38);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V30::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V39 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V31>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_39: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
+
+impl V39 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V31::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_39);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -3785,7 +4085,7 @@ impl V36 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V37 {
+pub(crate) struct V40 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
     pub(crate) order: Option<Box<super::order::V3>>,
@@ -3793,11 +4093,11 @@ pub(crate) struct V37 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_40: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*)$").expect("generated grammar")
 });
 
-impl V37 {
+impl V40 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -3824,7 +4124,7 @@ impl V37 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_37);
+        v.kept = r.close(n, &GRAMMAR_40);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -3875,6 +4175,7 @@ impl V37 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -3896,152 +4197,21 @@ impl V37 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V38 {
+pub(crate) struct V41 {
     pub(crate) xml_space: Option<String>,
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V9>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V10>>,
     pub(crate) award: Option<Box<super::award::V32>>,
     pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) signature: Vec<Xml>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_38: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_41: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*(?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
 });
 
-impl V38 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (Some("http://www.w3.org/XML/1998/namespace"), "space") => {
-                    v.xml_space = Some(a.value().to_owned())
-                }
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V9::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V32::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                "AddText" => v.add_text.extend(Some(super::add_text::V2::read(r, c))),
-                "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
-                    v.signature.extend(Some(Xml::of(c)))
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_38);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute_in(
-            "http://www.w3.org/XML/1998/namespace",
-            "xml",
-            "space",
-            self.xml_space.as_deref(),
-        );
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        for x in &self.add_text {
-            x.write(w, "AddText");
-        }
-        for x in &self.signature {
-            w.xml(x);
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            xml_space: self.xml_space,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
-        }
-        for x in self.signature {
-            c.signature.push(x);
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.xml_space.clone_from(&c.xml_space);
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
-        });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V9::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V32::from_central(x, to)).map(Box::new)
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V2::from_central(x, to))
-        });
-        v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V39 {
-    pub(crate) xml_space: Option<String>,
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V10>>,
-    pub(crate) award: Option<Box<super::award::V33>>,
-    pub(crate) signature: Vec<Xml>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_39: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
-});
-
-impl V39 {
+impl V41 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4064,242 +4234,8 @@ impl V39 {
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V33::read(r, c)));
+                    let x = Some(Box::new(super::award::V32::read(r, c)));
                     r.set(&mut v.award, x, "Award");
-                }
-                "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
-                    v.signature.extend(Some(Xml::of(c)))
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_39);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute_in(
-            "http://www.w3.org/XML/1998/namespace",
-            "xml",
-            "space",
-            self.xml_space.as_deref(),
-        );
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        for x in &self.signature {
-            w.xml(x);
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            xml_space: self.xml_space,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.signature {
-            c.signature.push(x);
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.xml_space.clone_from(&c.xml_space);
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
-        });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V10::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V33::from_central(x, to)).map(Box::new)
-        });
-        v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V40 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
-    pub(crate) award: Option<Box<super::award::V34>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_40: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
-});
-
-impl V40 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V1::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V34::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_40);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.prj_info {
-            x.write(w, "PrjInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        for x in &self.add_text {
-            x.write(w, "AddText");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.prj_info {
-            c.prj_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
-        });
-        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V34::from_central(x, to)).map(Box::new)
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V1::from_central(x, to))
-        });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V41 {
-    pub(crate) xml_space: Option<String>,
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V9>>,
-    pub(crate) order: Option<Box<super::order::V4>>,
-    pub(crate) add_text: Vec<super::add_text::V2>,
-    pub(crate) signature: Vec<Xml>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_41: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*(?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
-});
-
-impl V41 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (Some("http://www.w3.org/XML/1998/namespace"), "space") => {
-                    v.xml_space = Some(a.value().to_owned())
-                }
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V9::read(r, c)));
-                    r.set(&mut v.prj_info, x, "PrjInfo");
-                }
-                "Order" => {
-                    let x = Some(Box::new(super::order::V4::read(r, c)));
-                    r.set(&mut v.order, x, "Order");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V2::read(r, c))),
                 "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
@@ -4329,6 +4265,374 @@ impl V41 {
         if let Some(x) = &self.prj_info {
             x.write(w, "PrjInfo");
         }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        for x in &self.signature {
+            w.xml(x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            xml_space: self.xml_space,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        for x in self.signature {
+            c.signature.push(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.xml_space.clone_from(&c.xml_space);
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V10::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V32::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V2::from_central(x, to))
+        });
+        v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V42 {
+    pub(crate) xml_space: Option<String>,
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V11>>,
+    pub(crate) award: Option<Box<super::award::V33>>,
+    pub(crate) signature: Vec<Xml>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_42: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
+});
+
+impl V42 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (Some("http://www.w3.org/XML/1998/namespace"), "space") => {
+                    v.xml_space = Some(a.value().to_owned())
+                }
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V11::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V33::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
+                    v.signature.extend(Some(Xml::of(c)))
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_42);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute_in(
+            "http://www.w3.org/XML/1998/namespace",
+            "xml",
+            "space",
+            self.xml_space.as_deref(),
+        );
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        for x in &self.signature {
+            w.xml(x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            xml_space: self.xml_space,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.signature {
+            c.signature.push(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.xml_space.clone_from(&c.xml_space);
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V11::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V33::from_central(x, to)).map(Box::new)
+        });
+        v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V43 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
+    pub(crate) award: Option<Box<super::award::V34>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_43: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
+});
+
+impl V43 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V1::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V34::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_43);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V34::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V44 {
+    pub(crate) xml_space: Option<String>,
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V10>>,
+    pub(crate) order: Option<Box<super::order::V4>>,
+    pub(crate) add_text: Vec<super::add_text::V2>,
+    pub(crate) signature: Vec<Xml>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_44: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*(?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
+});
+
+impl V44 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (Some("http://www.w3.org/XML/1998/namespace"), "space") => {
+                    v.xml_space = Some(a.value().to_owned())
+                }
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V10::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Order" => {
+                    let x = Some(Box::new(super::order::V4::read(r, c)));
+                    r.set(&mut v.order, x, "Order");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V2::read(r, c))),
+                "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
+                    v.signature.extend(Some(Xml::of(c)))
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_44);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute_in(
+            "http://www.w3.org/XML/1998/namespace",
+            "xml",
+            "space",
+            self.xml_space.as_deref(),
+        );
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
         if let Some(x) = &self.order {
             x.write(w, "Order");
         }
@@ -4373,12 +4677,13 @@ impl V41 {
         let mut v = Self::default();
         v.xml_space.clone_from(&c.xml_space);
         to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V9::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V10::from_central(x, to)).map(Box::new)
         });
         v.order = to.one("Order", c.order.as_ref(), |x, to| {
             Some(super::order::V4::from_central(x, to)).map(Box::new)
@@ -4393,19 +4698,107 @@ impl V41 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V42 {
+pub(crate) struct V45 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
+    pub(crate) qty_determ: Option<Box<super::qty_determination::V4>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_45: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo QtyDeterm )$").expect("generated grammar"));
+
+impl V45 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "QtyDeterm" => {
+                    let x = Some(Box::new(super::qty_determination::V4::read(r, c)));
+                    r.set(&mut v.qty_determ, x, "QtyDeterm");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_45);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.qty_determ {
+            x.write(w, "QtyDeterm");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.qty_determ {
+            c.qty_determ = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(usize::from(c.award.is_some()), "Award");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
+            Some(super::qty_determination::V4::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V46 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
     pub(crate) invoice: Option<Box<super::invoice::V4>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_42: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_46: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:GAEBInfo (?:PrjInfo )?Invoice (?:AddText )*)$").expect("generated grammar")
 });
 
-impl V42 {
+impl V46 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4421,7 +4814,7 @@ impl V42 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Invoice" => {
@@ -4432,7 +4825,7 @@ impl V42 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_42);
+        v.kept = r.close(n, &GRAMMAR_46);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4484,13 +4877,14 @@ impl V42 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.award.is_some()), "Award");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
         });
         v.invoice = to.one("Invoice", c.invoice.as_ref(), |x, to| {
             Some(super::invoice::V4::from_central(x, to)).map(Box::new)
@@ -4504,19 +4898,19 @@ impl V42 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V43 {
+pub(crate) struct V47 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
     pub(crate) invoice: Option<Box<super::invoice::V5>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_43: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_47: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:GAEBInfo (?:PrjInfo )?Invoice (?:AddText )*)$").expect("generated grammar")
 });
 
-impl V43 {
+impl V47 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4532,7 +4926,7 @@ impl V43 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V5::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Invoice" => {
@@ -4543,7 +4937,7 @@ impl V43 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_43);
+        v.kept = r.close(n, &GRAMMAR_47);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4595,13 +4989,14 @@ impl V43 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.award.is_some()), "Award");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
         v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V5::from_central(x, to)).map(Box::new)
         });
         v.invoice = to.one("Invoice", c.invoice.as_ref(), |x, to| {
             Some(super::invoice::V5::from_central(x, to)).map(Box::new)
@@ -4615,16 +5010,16 @@ impl V43 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V44 {
+pub(crate) struct V48 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V35>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_44: LazyLock<Regex> =
+static GRAMMAR_48: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
 
-impl V44 {
+impl V48 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4646,7 +5041,7 @@ impl V44 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_44);
+        v.kept = r.close(n, &GRAMMAR_48);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4687,6 +5082,7 @@ impl V44 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -4702,16 +5098,16 @@ impl V44 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V45 {
+pub(crate) struct V49 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V36>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_45: LazyLock<Regex> =
+static GRAMMAR_49: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
 
-impl V45 {
+impl V49 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4733,7 +5129,7 @@ impl V45 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_45);
+        v.kept = r.close(n, &GRAMMAR_49);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4774,6 +5170,7 @@ impl V45 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -4789,16 +5186,16 @@ impl V45 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V46 {
+pub(crate) struct V50 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V37>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_46: LazyLock<Regex> =
+static GRAMMAR_50: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
 
-impl V46 {
+impl V50 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4820,7 +5217,7 @@ impl V46 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_46);
+        v.kept = r.close(n, &GRAMMAR_50);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4861,6 +5258,7 @@ impl V46 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");
@@ -4876,16 +5274,16 @@ impl V46 {
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V47 {
+pub(crate) struct V51 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V38>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_47: LazyLock<Regex> =
+static GRAMMAR_51: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
 
-impl V47 {
+impl V51 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4907,7 +5305,7 @@ impl V47 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_47);
+        v.kept = r.close(n, &GRAMMAR_51);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4948,6 +5346,7 @@ impl V47 {
         to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
         to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
         to.lose_attribute(c.xml_space.is_some(), "space");
         to.lose_all(c.signature.len(), "Signature");

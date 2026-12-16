@@ -100,23 +100,278 @@ impl V1 {
 /// A variant of `ul`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
+    pub(crate) class: Option<String>,
     pub(crate) style: Option<String>,
-    pub(crate) items: Vec<V2Member>,
+    pub(crate) li: Vec<super::li::V2>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_2: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:li )+)$").expect("generated grammar"));
+
+impl V2 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "li" => v.li.extend(Some(super::li::V2::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_2);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        for x in &self.li {
+            x.write(w, "li");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Ul {
+        let mut c = central::Ul {
+            class: self.class,
+            style: self.style,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.li {
+            c.items
+                .push(central::UlMember::Li(Box::new(x.into_central(s))));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Ul, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::UlMember::Li(x) => v.li.extend(Some(super::li::V2::from_central(x, to))),
+                central::UlMember::Ul(_) => to.lose_here(),
+                central::UlMember::Ol(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `ul`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) class: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) li: Vec<super::li::V3>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_3: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:li )+)$").expect("generated grammar"));
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "li" => v.li.extend(Some(super::li::V3::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        for x in &self.li {
+            x.write(w, "li");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Ul {
+        let mut c = central::Ul {
+            class: self.class,
+            style: self.style,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.li {
+            c.items
+                .push(central::UlMember::Li(Box::new(x.into_central(s))));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Ul, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::UlMember::Li(x) => v.li.extend(Some(super::li::V3::from_central(x, to))),
+                central::UlMember::Ul(_) => to.lose_here(),
+                central::UlMember::Ol(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `ul`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V4 {
+    pub(crate) class: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) li: Vec<super::li::V4>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_4: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:li )+)$").expect("generated grammar"));
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "li" => v.li.extend(Some(super::li::V4::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        for x in &self.li {
+            x.write(w, "li");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Ul {
+        let mut c = central::Ul {
+            class: self.class,
+            style: self.style,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.li {
+            c.items
+                .push(central::UlMember::Li(Box::new(x.into_central(s))));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Ul, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::UlMember::Li(x) => v.li.extend(Some(super::li::V4::from_central(x, to))),
+                central::UlMember::Ul(_) => to.lose_here(),
+                central::UlMember::Ol(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `ul`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
+    pub(crate) style: Option<String>,
+    pub(crate) items: Vec<V5Member>,
     pub(crate) kept: Option<Xml>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V2Member {
-    Li(Box<super::li::V2>),
-    Ul(Box<super::ul::V2>),
-    Ol(Box<super::ol::V2>),
+pub(crate) enum V5Member {
+    Li(Box<super::li::V5>),
+    Ul(Box<super::ul::V5>),
+    Ol(Box<super::ol::V5>),
 }
 
-static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:li )+|(?:ul )*|(?:ol )*))*$").expect("generated grammar")
 });
 
-impl V2 {
+impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -130,17 +385,17 @@ impl V2 {
             match &*r.key(c) {
                 "li" => v
                     .items
-                    .extend(Some(Box::new(super::li::V2::read(r, c))).map(V2Member::Li)),
+                    .extend(Some(Box::new(super::li::V5::read(r, c))).map(V5Member::Li)),
                 "ul" => v
                     .items
-                    .extend(Some(Box::new(super::ul::V2::read(r, c))).map(V2Member::Ul)),
+                    .extend(Some(Box::new(super::ul::V5::read(r, c))).map(V5Member::Ul)),
                 "ol" => v
                     .items
-                    .extend(Some(Box::new(super::ol::V2::read(r, c))).map(V2Member::Ol)),
+                    .extend(Some(Box::new(super::ol::V5::read(r, c))).map(V5Member::Ol)),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_2);
+        v.kept = r.close(n, &GRAMMAR_5);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -152,9 +407,9 @@ impl V2 {
         w.attribute("style", self.style.as_deref());
         for m in &self.items {
             match m {
-                V2Member::Li(x) => x.write(w, "li"),
-                V2Member::Ul(x) => x.write(w, "ul"),
-                V2Member::Ol(x) => x.write(w, "ol"),
+                V5Member::Li(x) => x.write(w, "li"),
+                V5Member::Ul(x) => x.write(w, "ul"),
+                V5Member::Ol(x) => x.write(w, "ol"),
             }
         }
         w.end(name);
@@ -167,13 +422,13 @@ impl V2 {
         };
         for m in self.items {
             match m {
-                V2Member::Li(x) => c
+                V5Member::Li(x) => c
                     .items
                     .push(central::UlMember::Li(Box::new((*x).into_central(s)))),
-                V2Member::Ul(x) => c
+                V5Member::Ul(x) => c
                     .items
                     .push(central::UlMember::Ul(Box::new((*x).into_central(s)))),
-                V2Member::Ol(x) => c
+                V5Member::Ol(x) => c
                     .items
                     .push(central::UlMember::Ol(Box::new((*x).into_central(s)))),
             }
@@ -198,18 +453,18 @@ impl V2 {
             to.enter(name, *index);
             match m {
                 central::UlMember::Li(x) => {
-                    if let Some(y) = Some(super::li::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Li(y));
+                    if let Some(y) = Some(super::li::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Li(y));
                     }
                 }
                 central::UlMember::Ul(x) => {
-                    if let Some(y) = Some(super::ul::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Ul(y));
+                    if let Some(y) = Some(super::ul::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Ul(y));
                     }
                 }
                 central::UlMember::Ol(x) => {
-                    if let Some(y) = Some(super::ol::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Ol(y));
+                    if let Some(y) = Some(super::ol::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Ol(y));
                     }
                 }
             }

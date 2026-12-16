@@ -20,7 +20,7 @@ pub(crate) struct V1 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
@@ -50,7 +50,7 @@ impl V1 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownPct" => {
@@ -124,7 +124,7 @@ impl V1 {
         v.r_no_part.clone_from(&c.r_no_part);
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
@@ -143,7 +143,7 @@ pub(crate) struct V2 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V4>>,
+    pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -171,7 +171,7 @@ impl V2 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V4::read(r, c)));
+                    let x = Some(Box::new(super::description::V7::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CtlgAssign" => v
@@ -236,7 +236,7 @@ impl V2 {
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V4::from_central(x, to)).map(Box::new)
+            Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
@@ -337,7 +337,7 @@ pub(crate) struct V4 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V5>>,
+    pub(crate) description: Option<Box<super::description::V8>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -363,7 +363,7 @@ impl V4 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V5::read(r, c)));
+                    let x = Some(Box::new(super::description::V8::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -420,7 +420,7 @@ impl V4 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V5::from_central(x, to)).map(Box::new)
+            Some(super::description::V8::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -433,7 +433,7 @@ pub(crate) struct V5 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V4>>,
+    pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
@@ -462,7 +462,7 @@ impl V5 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V4::read(r, c)));
+                    let x = Some(Box::new(super::description::V7::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownPct" => {
@@ -536,7 +536,7 @@ impl V5 {
         v.r_no_part.clone_from(&c.r_no_part);
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V4::from_central(x, to)).map(Box::new)
+            Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
@@ -555,7 +555,7 @@ pub(crate) struct V6 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
@@ -583,7 +583,7 @@ impl V6 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownPct" => {
@@ -649,7 +649,7 @@ impl V6 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
@@ -665,7 +665,7 @@ pub(crate) struct V7 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -691,7 +691,7 @@ impl V7 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    let x = Some(Box::new(super::description::V12::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -748,7 +748,7 @@ impl V7 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V9::from_central(x, to)).map(Box::new)
+            Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -761,7 +761,7 @@ pub(crate) struct V8 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) pred_it: Option<Decimal>,
-    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
@@ -789,7 +789,7 @@ impl V8 {
                     r.set(&mut v.pred_it, x, "PredIT");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    let x = Some(Box::new(super::description::V12::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidUpDownPct" => {
@@ -855,7 +855,7 @@ impl V8 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.pred_it = to.one("PredIT", c.pred_it.as_ref(), |x, _| Some(x.clone()));
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V9::from_central(x, to)).map(Box::new)
+            Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())

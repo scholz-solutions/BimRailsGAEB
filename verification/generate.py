@@ -18,8 +18,9 @@ from profiles import Entry
 T = TypeVar("T")
 Options = tuple[str, ...] | st.SearchStrategy[str]
 Pick = Callable[[Options], str]
-# An xsi:type replacement and whether it is written into the instance.
-Overrides = dict[Component, tuple[Component, bool]]
+# The member of a union type that a declaration's value is drawn from.
+# GAEB has no polymorphic fields, so documents never carry xsi:type.
+Overrides = dict[Component, Component]
 
 
 def present(value: T | None) -> T:
@@ -155,13 +156,9 @@ class Builder:
     def alternate(
         self, decl: Component, ancestors: tuple[Component, ...]
     ) -> ET._Element:
-        t, dynamic = self.overrides[decl]
-        sample = reach.as_type(decl, t)
+        sample = reach.as_type(decl, self.overrides[decl])
         plan = branches.plans(branches.paths(sample))[0]
-        result = branches.node(self, plan, (sample,), ancestors)
-        if dynamic:
-            result.set(reach.XSI_TYPE, t.local_name)
-        return result
+        return branches.node(self, plan, (sample,), ancestors)
 
     def element(self, decl: Component) -> ET._Element:
         node = ET.Element(decl.name, nsmap={None: self.ns})
@@ -171,7 +168,7 @@ class Builder:
         return node
 
 
-def plans(schema: xmlschema.XMLSchema10, entry: Component) -> Iterator[Sample]:
+def plans(entry: Component) -> Iterator[Sample]:
     paths = list(branches.paths(entry))
     complete = branches.plans(paths)
     for plan in complete:
@@ -182,10 +179,4 @@ def plans(schema: xmlschema.XMLSchema10, entry: Component) -> Iterator[Sample]:
         for member in getattr(decl.type, "member_types", ()):
             if member.enumeration and member not in seen:
                 seen.add(member)
-                yield branches.plans([path])[0], {decl: (member, False)}
-    _, attrs = reach.declarations(entry)
-    for decl, t in reach.alternatives(schema, by_decl.keys(), attrs):
-        yield (
-            next(plan for plan in complete if by_decl[decl] in plan),
-            {decl: (t, True)},
-        )
+                yield branches.plans([path])[0], {decl: member}

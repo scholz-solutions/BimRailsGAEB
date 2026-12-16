@@ -1,0 +1,52 @@
+# What codegen/rust.py cannot read from the XSDs. Data only: the generator
+# applies these names and generates everything else from the XSDs.
+
+# XSD types that are one GAEB type under different names. The central model
+# holds the union of their fields; what a target XSD lacks is a loss.
+[types]
+# Formatted text with text complements (TC) and without.
+FTextTC = "FText"
+divTC = "div"
+liTC = "li"
+olTC = "ol"
+pTC = "p"
+tableTC = "table"
+tdTC = "td"
+trTC = "tr"
+ulTC = "ul"
+# The description of a performance description adds to an item description.
+PerfDescription = "Description"
+# The quantity determination documents (X31) restrict the general types.
+BoQBodyQD = "BoQBody"
+BoQCtgyQD = "BoQCtgy"
+BoQQD = "BoQ"
+GAEBInfoQD = "GAEBInfo"
+GAEBQD = "GAEB"
+ItemQD = "Item"
+ItemlistQD = "Itemlist"
+PrjInfoQD = "PrjInfo"
+# Types that some versions define in place and others by name. A type
+# defined in place is named after its parent and element.
+BoQTextTextComplement = "TextComplement"
+CashDiscountCashDiscDays = "CashDiscDays"
+DescriptionStLNo = "StLNo"
+QtyDeterminationQtyDetermInfo = "QtyDetermInfo"
+
+# Elements and attributes (with @) that a version names differently, by the
+# type that holds them.
+[names.RefItems]
+Costumer = "Customer"
+CostumerSubNo = "CustomerSubNo"
+
+[names.Order]
+CostumerInfo = "CustomerInfo"
+
+[names.OrderItem]
+CustumerArtNo = "CustomerArtNo"
+
+[names.Quotation]
+WeigthPart = "WeightPart"
+
+# GAEB 3.1 types this reference to a quotation as xs:ID; 3.2 corrects it.
+[names.PriceModificationQuotation]
+"@ID" = "IDRef"

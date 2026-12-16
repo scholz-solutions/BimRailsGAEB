@@ -130,7 +130,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
@@ -153,7 +153,7 @@ impl V2 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CONo" => {
@@ -215,7 +215,7 @@ impl V2 {
         v.id.clone_from(&c.id);
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
@@ -229,7 +229,7 @@ impl V2 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V3 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V3>>,
+    pub(crate) description: Option<Box<super::description::V5>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -249,7 +249,7 @@ impl V3 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V3::read(r, c)));
+                    let x = Some(Box::new(super::description::V5::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -294,7 +294,7 @@ impl V3 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V3::from_central(x, to)).map(Box::new)
+            Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -304,7 +304,7 @@ impl V3 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V4 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
@@ -327,7 +327,7 @@ impl V4 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "AlterBidStatus" => {
@@ -389,7 +389,7 @@ impl V4 {
         v.id.clone_from(&c.id);
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
@@ -405,7 +405,7 @@ impl V4 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V5 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
@@ -430,7 +430,7 @@ impl V5 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CONo" => {
@@ -501,7 +501,7 @@ impl V5 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -518,7 +518,7 @@ impl V5 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V6 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V4>>,
+    pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -539,7 +539,7 @@ impl V6 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V4::read(r, c)));
+                    let x = Some(Box::new(super::description::V7::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CtlgAssign" => v
@@ -592,7 +592,7 @@ impl V6 {
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V4::from_central(x, to)).map(Box::new)
+            Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
@@ -605,7 +605,7 @@ impl V6 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V7 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V6>>,
+    pub(crate) description: Option<Box<super::description::V9>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -628,7 +628,7 @@ impl V7 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V6::read(r, c)));
+                    let x = Some(Box::new(super::description::V9::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CONo" => {
@@ -691,7 +691,7 @@ impl V7 {
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V6::from_central(x, to)).map(Box::new)
+            Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -705,7 +705,7 @@ impl V7 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V8 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
@@ -726,7 +726,7 @@ impl V8 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CONo" => {
@@ -780,7 +780,7 @@ impl V8 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v
@@ -791,7 +791,7 @@ impl V8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V9 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V8>>,
+    pub(crate) description: Option<Box<super::description::V11>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -811,7 +811,7 @@ impl V9 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V8::read(r, c)));
+                    let x = Some(Box::new(super::description::V11::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -856,7 +856,7 @@ impl V9 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V8::from_central(x, to)).map(Box::new)
+            Some(super::description::V11::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -866,7 +866,7 @@ impl V9 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V10 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
@@ -888,7 +888,7 @@ impl V10 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "AlterBidStatus" => {
@@ -942,7 +942,7 @@ impl V10 {
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
@@ -955,7 +955,7 @@ impl V10 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V11 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V7>>,
+    pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -978,7 +978,7 @@ impl V11 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V7::read(r, c)));
+                    let x = Some(Box::new(super::description::V10::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CONo" => {
@@ -1041,7 +1041,7 @@ impl V11 {
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V7::from_central(x, to)).map(Box::new)
+            Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -1055,7 +1055,7 @@ impl V11 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V12 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V9>>,
+    pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1075,7 +1075,7 @@ impl V12 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V9::read(r, c)));
+                    let x = Some(Box::new(super::description::V12::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -1120,7 +1120,7 @@ impl V12 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V9::from_central(x, to)).map(Box::new)
+            Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -1130,7 +1130,7 @@ impl V12 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V13 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V10>>,
+    pub(crate) description: Option<Box<super::description::V13>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -1153,7 +1153,7 @@ impl V13 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V10::read(r, c)));
+                    let x = Some(Box::new(super::description::V13::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "CONo" => {
@@ -1216,7 +1216,7 @@ impl V13 {
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V10::from_central(x, to)).map(Box::new)
+            Some(super::description::V13::from_central(x, to)).map(Box::new)
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -1230,7 +1230,7 @@ impl V13 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V14 {
     pub(crate) id: Option<String>,
-    pub(crate) description: Option<Box<super::description::V11>>,
+    pub(crate) description: Option<Box<super::description::V14>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1250,7 +1250,7 @@ impl V14 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Description" => {
-                    let x = Some(Box::new(super::description::V11::read(r, c)));
+                    let x = Some(Box::new(super::description::V14::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 _ => r.unexpected(c),
@@ -1295,7 +1295,7 @@ impl V14 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V11::from_central(x, to)).map(Box::new)
+            Some(super::description::V14::from_central(x, to)).map(Box::new)
         });
         v
     }

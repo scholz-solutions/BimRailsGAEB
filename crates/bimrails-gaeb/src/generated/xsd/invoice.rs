@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) requester: Vec<super::requester::V1>,
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) boq: Option<Box<super::boq::V9>>,
+    pub(crate) boq: Option<Box<super::boq::V10>>,
     pub(crate) invoice_header: Option<Box<super::invoice_header::V1>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V1>>,
     pub(crate) items: Vec<V1Member>,
@@ -64,7 +64,7 @@ impl V1 {
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq::V9::read(r, c)));
+                    let x = Some(Box::new(super::boq::V10::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "InvoiceHeader" => {
@@ -204,7 +204,7 @@ impl V1 {
             Some(super::add_text::V1::from_central(x, to))
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq::V9::from_central(x, to)).map(Box::new)
+            Some(super::boq::V10::from_central(x, to)).map(Box::new)
         });
         v.invoice_header = to.one("InvoiceHeader", c.invoice_header.as_ref(), |x, to| {
             Some(super::invoice_header::V1::from_central(x, to)).map(Box::new)
@@ -245,7 +245,7 @@ pub(crate) struct V2 {
     pub(crate) requester: Vec<super::requester::V1>,
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) boq: Option<Box<super::boq::V9>>,
+    pub(crate) boq: Option<Box<super::boq::V10>>,
     pub(crate) invoice_header: Option<Box<super::invoice_header::V2>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V1>>,
     pub(crate) invoice_recipient: Option<Box<super::invoice_recipient::V1>>,
@@ -298,7 +298,7 @@ impl V2 {
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq::V9::read(r, c)));
+                    let x = Some(Box::new(super::boq::V10::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "InvoiceHeader" => {
@@ -517,7 +517,7 @@ impl V2 {
             Some(super::add_text::V1::from_central(x, to))
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq::V9::from_central(x, to)).map(Box::new)
+            Some(super::boq::V10::from_central(x, to)).map(Box::new)
         });
         v.invoice_header = to.one("InvoiceHeader", c.invoice_header.as_ref(), |x, to| {
             Some(super::invoice_header::V2::from_central(x, to)).map(Box::new)
@@ -584,7 +584,7 @@ pub(crate) struct V3 {
     pub(crate) requester: Vec<super::requester::V3>,
     pub(crate) ctr: Option<Box<super::ctr::V8>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) boq: Option<Box<super::boq::V29>>,
+    pub(crate) boq: Option<Box<super::boq::V32>>,
     pub(crate) invoice_header: Option<Box<super::invoice_header::V2>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V2>>,
     pub(crate) invoice_recipient: Option<Box<super::invoice_recipient::V2>>,
@@ -637,7 +637,7 @@ impl V3 {
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq::V29::read(r, c)));
+                    let x = Some(Box::new(super::boq::V32::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "InvoiceHeader" => {
@@ -856,7 +856,7 @@ impl V3 {
             Some(super::add_text::V1::from_central(x, to))
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq::V29::from_central(x, to)).map(Box::new)
+            Some(super::boq::V32::from_central(x, to)).map(Box::new)
         });
         v.invoice_header = to.one("InvoiceHeader", c.invoice_header.as_ref(), |x, to| {
             Some(super::invoice_header::V2::from_central(x, to)).map(Box::new)
@@ -923,7 +923,7 @@ pub(crate) struct V4 {
     pub(crate) requester: Vec<super::requester::V2>,
     pub(crate) ctr: Option<Box<super::ctr::V5>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) boq: Option<Box<super::boq::V35>>,
+    pub(crate) boq: Option<Box<super::boq::V38>>,
     pub(crate) invoice_header: Option<Box<super::invoice_header::V1>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V3>>,
     pub(crate) items: Vec<V4Member>,
@@ -966,7 +966,7 @@ impl V4 {
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq::V35::read(r, c)));
+                    let x = Some(Box::new(super::boq::V38::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "InvoiceHeader" => {
@@ -1106,7 +1106,7 @@ impl V4 {
             Some(super::add_text::V1::from_central(x, to))
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq::V35::from_central(x, to)).map(Box::new)
+            Some(super::boq::V38::from_central(x, to)).map(Box::new)
         });
         v.invoice_header = to.one("InvoiceHeader", c.invoice_header.as_ref(), |x, to| {
             Some(super::invoice_header::V1::from_central(x, to)).map(Box::new)
@@ -1147,7 +1147,7 @@ pub(crate) struct V5 {
     pub(crate) requester: Vec<super::requester::V2>,
     pub(crate) ctr: Option<Box<super::ctr::V5>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) boq: Option<Box<super::boq::V35>>,
+    pub(crate) boq: Option<Box<super::boq::V38>>,
     pub(crate) invoice_header: Option<Box<super::invoice_header::V2>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V3>>,
     pub(crate) invoice_recipient: Option<Box<super::invoice_recipient::V3>>,
@@ -1200,7 +1200,7 @@ impl V5 {
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq::V35::read(r, c)));
+                    let x = Some(Box::new(super::boq::V38::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "InvoiceHeader" => {
@@ -1419,7 +1419,7 @@ impl V5 {
             Some(super::add_text::V1::from_central(x, to))
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq::V35::from_central(x, to)).map(Box::new)
+            Some(super::boq::V38::from_central(x, to)).map(Box::new)
         });
         v.invoice_header = to.one("InvoiceHeader", c.invoice_header.as_ref(), |x, to| {
             Some(super::invoice_header::V2::from_central(x, to)).map(Box::new)

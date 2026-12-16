@@ -1582,22 +1582,124 @@ impl V8 {
 pub(crate) struct V9 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_9: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:CtlgAssign )*(?:BoQBody )?)$").expect("generated grammar"));
+
+impl V9 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V9::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_9);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.lbl_tx.is_some()), "LblTx");
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
+        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(usize::from(c.totals.is_some()), "Totals");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V9::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V10 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
     pub(crate) cpv_code: Vec<super::cpv_code::V1>,
     pub(crate) alnb_group_no: Option<Decimal>,
     pub(crate) alnb_ser_no: Option<Decimal>,
     pub(crate) accepted: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V10>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:CtlgAssign )*(?:BoQBody )?Totals )$").expect("generated grammar")
 });
 
-impl V9 {
+impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1631,7 +1733,7 @@ impl V9 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V9::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V10::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -1641,7 +1743,7 @@ impl V9 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_9);
+        v.kept = r.close(n, &GRAMMAR_10);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1742,7 +1844,7 @@ impl V9 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V9::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V10::from_central(x, to)).map(Box::new)
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
@@ -1753,22 +1855,22 @@ impl V9 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V10 {
+pub(crate) struct V11 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V10>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V11>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CtlgAssign )*(?:BoQBody )?(?:BidUpDownReq ))$")
         .expect("generated grammar")
 });
 
-impl V10 {
+impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1789,7 +1891,7 @@ impl V10 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V10::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V11::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "BidUpDownReq" => {
@@ -1799,7 +1901,7 @@ impl V10 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_10);
+        v.kept = r.close(n, &GRAMMAR_11);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1872,7 +1974,7 @@ impl V10 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V10::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V11::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
@@ -1883,19 +1985,19 @@ impl V10 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V11 {
+pub(crate) struct V12 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V11>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V12>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:BoQBody )?(?:(?:BidUpDownPct ))?)$").expect("generated grammar")
 });
 
-impl V11 {
+impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1909,7 +2011,7 @@ impl V11 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V11::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V12::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "BidUpDownPct" => {
@@ -1919,7 +2021,7 @@ impl V11 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_11);
+        v.kept = r.close(n, &GRAMMAR_12);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1976,7 +2078,7 @@ impl V11 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V11::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V12::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
@@ -1987,17 +2089,17 @@ impl V11 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V12 {
+pub(crate) struct V13 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V12>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V13>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_12: LazyLock<Regex> =
+static GRAMMAR_13: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:BoQBody )?)$").expect("generated grammar"));
 
-impl V12 {
+impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -2011,13 +2113,13 @@ impl V12 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V12::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V13::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_12);
+        v.kept = r.close(n, &GRAMMAR_13);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -2069,137 +2171,7 @@ impl V12 {
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V12::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V13 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V13>>,
-    pub(crate) bid_up_down_pct: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CtlgAssign )*(?:BoQBody )?(?:(?:BidUpDownPct ))?)$")
-        .expect("generated grammar")
-});
-
-impl V13 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "LblTx" => {
-                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
-                    r.set(&mut v.lbl_tx, x, "LblTx");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V13::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                "BidUpDownPct" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.bid_up_down_pct, x, "BidUpDownPct");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_13);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.lbl_tx {
-            x.write(w, "LblTx");
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        if let Some(x) = &self.bid_up_down_pct {
-            w.decimal_element("BidUpDownPct", x);
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.lbl_tx {
-            c.lbl_tx = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.bid_up_down_pct {
-            c.bid_up_down_pct = Some(x);
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(c.cpv_code.len(), "CPVCode");
-        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
-        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
-        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
-        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
-        to.lose_all(usize::from(c.totals.is_some()), "Totals");
-        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
-            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V1::from_central(x, to))
-        });
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V13::from_central(x, to)).map(Box::new)
-        });
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
         });
         v
     }
@@ -2211,22 +2183,15 @@ pub(crate) struct V14 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
-    pub(crate) cpv_code: Vec<super::cpv_code::V1>,
-    pub(crate) co_no: Option<Decimal>,
-    pub(crate) co_status: Option<String>,
-    pub(crate) alnb_group_no: Option<Decimal>,
-    pub(crate) alnb_ser_no: Option<Decimal>,
-    pub(crate) accepted: Option<String>,
-    pub(crate) not_appl_boq: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V14>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) alter_bid_status: Option<String>,
+    pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
+    Regex::new("^(?:LblTx (?:CtlgAssign )*(?:BoQBody )?(?:(?:BidUpDownPct ))?)$")
+        .expect("generated grammar")
 });
 
 impl V14 {
@@ -2246,31 +2211,6 @@ impl V14 {
                     let x = Some(Box::new(super::ml_text::V1::read(r, c)));
                     r.set(&mut v.lbl_tx, x, "LblTx");
                 }
-                "CPVCode" => v.cpv_code.extend(Some(super::cpv_code::V1::read(r, c))),
-                "CONo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.co_no, x, "CONo");
-                }
-                "COStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.co_status, x, "COStatus");
-                }
-                "ALNBGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
-                }
-                "ALNBSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
-                }
-                "Accepted" => {
-                    let x = r.text(c);
-                    r.set(&mut v.accepted, x, "Accepted");
-                }
-                "NotApplBoQ" => {
-                    let x = r.text(c);
-                    r.set(&mut v.not_appl_boq, x, "NotApplBoQ");
-                }
                 "CtlgAssign" => v
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
@@ -2278,13 +2218,9 @@ impl V14 {
                     let x = Some(Box::new(super::boq_body::V14::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "Totals" => {
-                    let x = Some(Box::new(super::totals::V1::read(r, c)));
-                    r.set(&mut v.totals, x, "Totals");
-                }
-                "AlterBidStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
+                "BidUpDownPct" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.bid_up_down_pct, x, "BidUpDownPct");
                 }
                 _ => r.unexpected(c),
             }
@@ -2303,38 +2239,14 @@ impl V14 {
         if let Some(x) = &self.lbl_tx {
             x.write(w, "LblTx");
         }
-        for x in &self.cpv_code {
-            x.write(w, "CPVCode");
-        }
-        if let Some(x) = &self.co_no {
-            w.decimal_element("CONo", x);
-        }
-        if let Some(x) = &self.co_status {
-            w.text_element("COStatus", x);
-        }
-        if let Some(x) = &self.alnb_group_no {
-            w.decimal_element("ALNBGroupNo", x);
-        }
-        if let Some(x) = &self.alnb_ser_no {
-            w.decimal_element("ALNBSerNo", x);
-        }
-        if let Some(x) = &self.accepted {
-            w.text_element("Accepted", x);
-        }
-        if let Some(x) = &self.not_appl_boq {
-            w.text_element("NotApplBoQ", x);
-        }
         for x in &self.ctlg_assign {
             x.write(w, "CtlgAssign");
         }
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
         }
-        if let Some(x) = &self.totals {
-            x.write(w, "Totals");
-        }
-        if let Some(x) = &self.alter_bid_status {
-            w.text_element("AlterBidStatus", x);
+        if let Some(x) = &self.bid_up_down_pct {
+            w.decimal_element("BidUpDownPct", x);
         }
         w.end(name);
     }
@@ -2348,38 +2260,14 @@ impl V14 {
         if let Some(x) = self.lbl_tx {
             c.lbl_tx = Some(Box::new((*x).into_central(s)));
         }
-        for x in self.cpv_code {
-            c.cpv_code.push(x.into_central(s));
-        }
-        if let Some(x) = self.co_no {
-            c.co_no = Some(x);
-        }
-        if let Some(x) = self.co_status {
-            c.co_status = Some(x);
-        }
-        if let Some(x) = self.alnb_group_no {
-            c.alnb_group_no = Some(x);
-        }
-        if let Some(x) = self.alnb_ser_no {
-            c.alnb_ser_no = Some(x);
-        }
-        if let Some(x) = self.accepted {
-            c.accepted = Some(x);
-        }
-        if let Some(x) = self.not_appl_boq {
-            c.not_appl_boq = Some(x);
-        }
         for x in self.ctlg_assign {
             c.ctlg_assign.push(x.into_central(s));
         }
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
         }
-        if let Some(x) = self.totals {
-            c.totals = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alter_bid_status {
-            c.alter_bid_status = Some(x);
+        if let Some(x) = self.bid_up_down_pct {
+            c.bid_up_down_pct = Some(x);
         }
         c
     }
@@ -2393,23 +2281,18 @@ impl V14 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
+        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(usize::from(c.totals.is_some()), "Totals");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
-            Some(super::cpv_code::V1::from_central(x, to))
-        });
-        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
-        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.accepted = to.one("Accepted", c.accepted.as_ref(), |x, _| Some(x.clone()));
-        v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
-            Some(x.clone())
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
@@ -2417,10 +2300,7 @@ impl V14 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V14::from_central(x, to)).map(Box::new)
         });
-        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
-            Some(super::totals::V1::from_central(x, to)).map(Box::new)
-        });
-        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
         });
         v
@@ -2660,474 +2540,20 @@ pub(crate) struct V16 {
     pub(crate) co_status: Option<String>,
     pub(crate) alnb_group_no: Option<Decimal>,
     pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) accepted: Option<String>,
     pub(crate) not_appl_boq: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V16>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo ))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?)$").expect("generated grammar")
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
 impl V16 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "LblTx" => {
-                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
-                    r.set(&mut v.lbl_tx, x, "LblTx");
-                }
-                "CPVCode" => v.cpv_code.extend(Some(super::cpv_code::V1::read(r, c))),
-                "CONo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.co_no, x, "CONo");
-                }
-                "COStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.co_status, x, "COStatus");
-                }
-                "ALNBGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
-                }
-                "ALNBSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
-                }
-                "NotApplBoQ" => {
-                    let x = r.text(c);
-                    r.set(&mut v.not_appl_boq, x, "NotApplBoQ");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V16::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_16);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.lbl_tx {
-            x.write(w, "LblTx");
-        }
-        for x in &self.cpv_code {
-            x.write(w, "CPVCode");
-        }
-        if let Some(x) = &self.co_no {
-            w.decimal_element("CONo", x);
-        }
-        if let Some(x) = &self.co_status {
-            w.text_element("COStatus", x);
-        }
-        if let Some(x) = &self.alnb_group_no {
-            w.decimal_element("ALNBGroupNo", x);
-        }
-        if let Some(x) = &self.alnb_ser_no {
-            w.decimal_element("ALNBSerNo", x);
-        }
-        if let Some(x) = &self.not_appl_boq {
-            w.text_element("NotApplBoQ", x);
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.lbl_tx {
-            c.lbl_tx = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.cpv_code {
-            c.cpv_code.push(x.into_central(s));
-        }
-        if let Some(x) = self.co_no {
-            c.co_no = Some(x);
-        }
-        if let Some(x) = self.co_status {
-            c.co_status = Some(x);
-        }
-        if let Some(x) = self.alnb_group_no {
-            c.alnb_group_no = Some(x);
-        }
-        if let Some(x) = self.alnb_ser_no {
-            c.alnb_ser_no = Some(x);
-        }
-        if let Some(x) = self.not_appl_boq {
-            c.not_appl_boq = Some(x);
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.totals.is_some()), "Totals");
-        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
-            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
-            Some(super::cpv_code::V1::from_central(x, to))
-        });
-        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
-        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V1::from_central(x, to))
-        });
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V16::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V17 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V17>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_17: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:(?:BoQBody )?Totals )$").expect("generated grammar"));
-
-impl V17 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V17::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                "Totals" => {
-                    let x = Some(Box::new(super::totals::V1::read(r, c)));
-                    r.set(&mut v.totals, x, "Totals");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_17);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        if let Some(x) = &self.totals {
-            x.write(w, "Totals");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.totals {
-            c.totals = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(usize::from(c.lbl_tx.is_some()), "LblTx");
-        to.lose_all(c.cpv_code.len(), "CPVCode");
-        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
-        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
-        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
-        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
-        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V17::from_central(x, to)).map(Box::new)
-        });
-        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
-            Some(super::totals::V1::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V18 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
-    pub(crate) alnb_group_no: Option<Decimal>,
-    pub(crate) alnb_ser_no: Option<Decimal>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V18>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:(?:ALNBGroupNo ALNBSerNo ))?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
-});
-
-impl V18 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "LblTx" => {
-                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
-                    r.set(&mut v.lbl_tx, x, "LblTx");
-                }
-                "ALNBGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
-                }
-                "ALNBSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V18::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                "Totals" => {
-                    let x = Some(Box::new(super::totals::V1::read(r, c)));
-                    r.set(&mut v.totals, x, "Totals");
-                }
-                "AlterBidStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_18);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.lbl_tx {
-            x.write(w, "LblTx");
-        }
-        if let Some(x) = &self.alnb_group_no {
-            w.decimal_element("ALNBGroupNo", x);
-        }
-        if let Some(x) = &self.alnb_ser_no {
-            w.decimal_element("ALNBSerNo", x);
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        if let Some(x) = &self.totals {
-            x.write(w, "Totals");
-        }
-        if let Some(x) = &self.alter_bid_status {
-            w.text_element("AlterBidStatus", x);
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.lbl_tx {
-            c.lbl_tx = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alnb_group_no {
-            c.alnb_group_no = Some(x);
-        }
-        if let Some(x) = self.alnb_ser_no {
-            c.alnb_ser_no = Some(x);
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.totals {
-            c.totals = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alter_bid_status {
-            c.alter_bid_status = Some(x);
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(c.cpv_code.len(), "CPVCode");
-        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
-        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
-            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V1::from_central(x, to))
-        });
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V18::from_central(x, to)).map(Box::new)
-        });
-        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
-            Some(super::totals::V1::from_central(x, to)).map(Box::new)
-        });
-        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V19 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
-    pub(crate) cpv_code: Vec<super::cpv_code::V1>,
-    pub(crate) co_no: Option<Decimal>,
-    pub(crate) co_status: Option<String>,
-    pub(crate) alnb_group_no: Option<Decimal>,
-    pub(crate) alnb_ser_no: Option<Decimal>,
-    pub(crate) accepted: Option<String>,
-    pub(crate) not_appl_boq: Option<String>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V19>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?Totals (?:AlterBidStatus )?)$").expect("generated grammar")
-});
-
-impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -3173,7 +2599,7 @@ impl V19 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V19::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V16::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -3187,7 +2613,7 @@ impl V19 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_19);
+        v.kept = r.close(n, &GRAMMAR_16);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -3309,6 +2735,460 @@ impl V19 {
         v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
             Some(x.clone())
         });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V16::from_central(x, to)).map(Box::new)
+        });
+        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
+            Some(super::totals::V1::from_central(x, to)).map(Box::new)
+        });
+        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V17 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
+    pub(crate) cpv_code: Vec<super::cpv_code::V1>,
+    pub(crate) co_no: Option<Decimal>,
+    pub(crate) co_status: Option<String>,
+    pub(crate) alnb_group_no: Option<Decimal>,
+    pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) not_appl_boq: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V17>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo ))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?)$").expect("generated grammar")
+});
+
+impl V17 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "LblTx" => {
+                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
+                    r.set(&mut v.lbl_tx, x, "LblTx");
+                }
+                "CPVCode" => v.cpv_code.extend(Some(super::cpv_code::V1::read(r, c))),
+                "CONo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.co_no, x, "CONo");
+                }
+                "COStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.co_status, x, "COStatus");
+                }
+                "ALNBGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
+                }
+                "ALNBSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
+                }
+                "NotApplBoQ" => {
+                    let x = r.text(c);
+                    r.set(&mut v.not_appl_boq, x, "NotApplBoQ");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V17::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_17);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.lbl_tx {
+            x.write(w, "LblTx");
+        }
+        for x in &self.cpv_code {
+            x.write(w, "CPVCode");
+        }
+        if let Some(x) = &self.co_no {
+            w.decimal_element("CONo", x);
+        }
+        if let Some(x) = &self.co_status {
+            w.text_element("COStatus", x);
+        }
+        if let Some(x) = &self.alnb_group_no {
+            w.decimal_element("ALNBGroupNo", x);
+        }
+        if let Some(x) = &self.alnb_ser_no {
+            w.decimal_element("ALNBSerNo", x);
+        }
+        if let Some(x) = &self.not_appl_boq {
+            w.text_element("NotApplBoQ", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.lbl_tx {
+            c.lbl_tx = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.cpv_code {
+            c.cpv_code.push(x.into_central(s));
+        }
+        if let Some(x) = self.co_no {
+            c.co_no = Some(x);
+        }
+        if let Some(x) = self.co_status {
+            c.co_status = Some(x);
+        }
+        if let Some(x) = self.alnb_group_no {
+            c.alnb_group_no = Some(x);
+        }
+        if let Some(x) = self.alnb_ser_no {
+            c.alnb_ser_no = Some(x);
+        }
+        if let Some(x) = self.not_appl_boq {
+            c.not_appl_boq = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.totals.is_some()), "Totals");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
+            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
+            Some(super::cpv_code::V1::from_central(x, to))
+        });
+        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
+        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
+        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
+        v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V17::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V18 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V18>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_18: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:BoQBody )?Totals )$").expect("generated grammar"));
+
+impl V18 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V18::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "Totals" => {
+                    let x = Some(Box::new(super::totals::V1::read(r, c)));
+                    r.set(&mut v.totals, x, "Totals");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_18);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        if let Some(x) = &self.totals {
+            x.write(w, "Totals");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.totals {
+            c.totals = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.lbl_tx.is_some()), "LblTx");
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
+        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V18::from_central(x, to)).map(Box::new)
+        });
+        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
+            Some(super::totals::V1::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V19 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
+    pub(crate) alnb_group_no: Option<Decimal>,
+    pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V19>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) alter_bid_status: Option<String>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:LblTx (?:(?:ALNBGroupNo ALNBSerNo ))?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
+});
+
+impl V19 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "LblTx" => {
+                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
+                    r.set(&mut v.lbl_tx, x, "LblTx");
+                }
+                "ALNBGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
+                }
+                "ALNBSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V19::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "Totals" => {
+                    let x = Some(Box::new(super::totals::V1::read(r, c)));
+                    r.set(&mut v.totals, x, "Totals");
+                }
+                "AlterBidStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_19);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.lbl_tx {
+            x.write(w, "LblTx");
+        }
+        if let Some(x) = &self.alnb_group_no {
+            w.decimal_element("ALNBGroupNo", x);
+        }
+        if let Some(x) = &self.alnb_ser_no {
+            w.decimal_element("ALNBSerNo", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        if let Some(x) = &self.totals {
+            x.write(w, "Totals");
+        }
+        if let Some(x) = &self.alter_bid_status {
+            w.text_element("AlterBidStatus", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.lbl_tx {
+            c.lbl_tx = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alnb_group_no {
+            c.alnb_group_no = Some(x);
+        }
+        if let Some(x) = self.alnb_ser_no {
+            c.alnb_ser_no = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.totals {
+            c.totals = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alter_bid_status {
+            c.alter_bid_status = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
+            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -3560,7 +3440,7 @@ pub(crate) struct V21 {
     pub(crate) alnb_ser_no: Option<Decimal>,
     pub(crate) accepted: Option<String>,
     pub(crate) not_appl_boq: Option<String>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V21>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
@@ -3568,7 +3448,7 @@ pub(crate) struct V21 {
 }
 
 static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?Totals (?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
 impl V21 {
@@ -3615,7 +3495,7 @@ impl V21 {
                 }
                 "CtlgAssign" => v
                     .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "BoQBody" => {
                     let x = Some(Box::new(super::boq_body::V21::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
@@ -3754,7 +3634,7 @@ impl V21 {
             Some(x.clone())
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V2::from_central(x, to))
+            Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V21::from_central(x, to)).map(Box::new)
@@ -4002,474 +3882,20 @@ pub(crate) struct V23 {
     pub(crate) co_status: Option<String>,
     pub(crate) alnb_group_no: Option<Decimal>,
     pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) accepted: Option<String>,
     pub(crate) not_appl_boq: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) boq_body: Option<Box<super::boq_body::V23>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo ))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?)$").expect("generated grammar")
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
 impl V23 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "LblTx" => {
-                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
-                    r.set(&mut v.lbl_tx, x, "LblTx");
-                }
-                "CPVCode" => v.cpv_code.extend(Some(super::cpv_code::V1::read(r, c))),
-                "CONo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.co_no, x, "CONo");
-                }
-                "COStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.co_status, x, "COStatus");
-                }
-                "ALNBGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
-                }
-                "ALNBSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
-                }
-                "NotApplBoQ" => {
-                    let x = r.text(c);
-                    r.set(&mut v.not_appl_boq, x, "NotApplBoQ");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V23::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_23);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.lbl_tx {
-            x.write(w, "LblTx");
-        }
-        for x in &self.cpv_code {
-            x.write(w, "CPVCode");
-        }
-        if let Some(x) = &self.co_no {
-            w.decimal_element("CONo", x);
-        }
-        if let Some(x) = &self.co_status {
-            w.text_element("COStatus", x);
-        }
-        if let Some(x) = &self.alnb_group_no {
-            w.decimal_element("ALNBGroupNo", x);
-        }
-        if let Some(x) = &self.alnb_ser_no {
-            w.decimal_element("ALNBSerNo", x);
-        }
-        if let Some(x) = &self.not_appl_boq {
-            w.text_element("NotApplBoQ", x);
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.lbl_tx {
-            c.lbl_tx = Some(Box::new((*x).into_central(s)));
-        }
-        for x in self.cpv_code {
-            c.cpv_code.push(x.into_central(s));
-        }
-        if let Some(x) = self.co_no {
-            c.co_no = Some(x);
-        }
-        if let Some(x) = self.co_status {
-            c.co_status = Some(x);
-        }
-        if let Some(x) = self.alnb_group_no {
-            c.alnb_group_no = Some(x);
-        }
-        if let Some(x) = self.alnb_ser_no {
-            c.alnb_ser_no = Some(x);
-        }
-        if let Some(x) = self.not_appl_boq {
-            c.not_appl_boq = Some(x);
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.totals.is_some()), "Totals");
-        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
-            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
-            Some(super::cpv_code::V1::from_central(x, to))
-        });
-        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
-        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V2::from_central(x, to))
-        });
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V23::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V24 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V24>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_24: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:(?:BoQBody )?Totals )$").expect("generated grammar"));
-
-impl V24 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V24::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                "Totals" => {
-                    let x = Some(Box::new(super::totals::V1::read(r, c)));
-                    r.set(&mut v.totals, x, "Totals");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_24);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        if let Some(x) = &self.totals {
-            x.write(w, "Totals");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.totals {
-            c.totals = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(usize::from(c.lbl_tx.is_some()), "LblTx");
-        to.lose_all(c.cpv_code.len(), "CPVCode");
-        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
-        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
-        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
-        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
-        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V24::from_central(x, to)).map(Box::new)
-        });
-        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
-            Some(super::totals::V1::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V25 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
-    pub(crate) alnb_group_no: Option<Decimal>,
-    pub(crate) alnb_ser_no: Option<Decimal>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V25>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:(?:ALNBGroupNo ALNBSerNo ))?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
-});
-
-impl V25 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "LblTx" => {
-                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
-                    r.set(&mut v.lbl_tx, x, "LblTx");
-                }
-                "ALNBGroupNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
-                }
-                "ALNBSerNo" => {
-                    let x = r.text_decimal(c);
-                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
-                }
-                "CtlgAssign" => v
-                    .ctlg_assign
-                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V25::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                "Totals" => {
-                    let x = Some(Box::new(super::totals::V1::read(r, c)));
-                    r.set(&mut v.totals, x, "Totals");
-                }
-                "AlterBidStatus" => {
-                    let x = r.text(c);
-                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_25);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        w.attribute("RNoPart", self.r_no_part.as_deref());
-        if let Some(x) = &self.lbl_tx {
-            x.write(w, "LblTx");
-        }
-        if let Some(x) = &self.alnb_group_no {
-            w.decimal_element("ALNBGroupNo", x);
-        }
-        if let Some(x) = &self.alnb_ser_no {
-            w.decimal_element("ALNBSerNo", x);
-        }
-        for x in &self.ctlg_assign {
-            x.write(w, "CtlgAssign");
-        }
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        if let Some(x) = &self.totals {
-            x.write(w, "Totals");
-        }
-        if let Some(x) = &self.alter_bid_status {
-            w.text_element("AlterBidStatus", x);
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
-        let mut c = central::BoQCtgy {
-            id: self.id,
-            r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.lbl_tx {
-            c.lbl_tx = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alnb_group_no {
-            c.alnb_group_no = Some(x);
-        }
-        if let Some(x) = self.alnb_ser_no {
-            c.alnb_ser_no = Some(x);
-        }
-        for x in self.ctlg_assign {
-            c.ctlg_assign.push(x.into_central(s));
-        }
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.totals {
-            c.totals = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.alter_bid_status {
-            c.alter_bid_status = Some(x);
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        v.r_no_part.clone_from(&c.r_no_part);
-        to.lose_all(c.cpv_code.len(), "CPVCode");
-        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
-        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
-        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
-        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
-        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
-        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
-        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
-            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
-        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
-            Some(super::ctlg_assign::V2::from_central(x, to))
-        });
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V25::from_central(x, to)).map(Box::new)
-        });
-        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
-            Some(super::totals::V1::from_central(x, to)).map(Box::new)
-        });
-        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v
-    }
-}
-
-/// A variant of `BoQCtgy`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V26 {
-    pub(crate) id: Option<String>,
-    pub(crate) r_no_part: Option<String>,
-    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
-    pub(crate) cpv_code: Vec<super::cpv_code::V1>,
-    pub(crate) co_no: Option<Decimal>,
-    pub(crate) co_status: Option<String>,
-    pub(crate) alnb_group_no: Option<Decimal>,
-    pub(crate) alnb_ser_no: Option<Decimal>,
-    pub(crate) accepted: Option<String>,
-    pub(crate) not_appl_boq: Option<String>,
-    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V26>>,
-    pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?Totals (?:AlterBidStatus )?)$").expect("generated grammar")
-});
-
-impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -4515,7 +3941,7 @@ impl V26 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V2::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V26::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V23::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -4529,7 +3955,7 @@ impl V26 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_26);
+        v.kept = r.close(n, &GRAMMAR_23);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4651,6 +4077,460 @@ impl V26 {
         v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
             Some(x.clone())
         });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V2::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V23::from_central(x, to)).map(Box::new)
+        });
+        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
+            Some(super::totals::V1::from_central(x, to)).map(Box::new)
+        });
+        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V24 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
+    pub(crate) cpv_code: Vec<super::cpv_code::V1>,
+    pub(crate) co_no: Option<Decimal>,
+    pub(crate) co_status: Option<String>,
+    pub(crate) alnb_group_no: Option<Decimal>,
+    pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) not_appl_boq: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V24>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo ))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?)$").expect("generated grammar")
+});
+
+impl V24 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "LblTx" => {
+                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
+                    r.set(&mut v.lbl_tx, x, "LblTx");
+                }
+                "CPVCode" => v.cpv_code.extend(Some(super::cpv_code::V1::read(r, c))),
+                "CONo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.co_no, x, "CONo");
+                }
+                "COStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.co_status, x, "COStatus");
+                }
+                "ALNBGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
+                }
+                "ALNBSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
+                }
+                "NotApplBoQ" => {
+                    let x = r.text(c);
+                    r.set(&mut v.not_appl_boq, x, "NotApplBoQ");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V24::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_24);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.lbl_tx {
+            x.write(w, "LblTx");
+        }
+        for x in &self.cpv_code {
+            x.write(w, "CPVCode");
+        }
+        if let Some(x) = &self.co_no {
+            w.decimal_element("CONo", x);
+        }
+        if let Some(x) = &self.co_status {
+            w.text_element("COStatus", x);
+        }
+        if let Some(x) = &self.alnb_group_no {
+            w.decimal_element("ALNBGroupNo", x);
+        }
+        if let Some(x) = &self.alnb_ser_no {
+            w.decimal_element("ALNBSerNo", x);
+        }
+        if let Some(x) = &self.not_appl_boq {
+            w.text_element("NotApplBoQ", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.lbl_tx {
+            c.lbl_tx = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.cpv_code {
+            c.cpv_code.push(x.into_central(s));
+        }
+        if let Some(x) = self.co_no {
+            c.co_no = Some(x);
+        }
+        if let Some(x) = self.co_status {
+            c.co_status = Some(x);
+        }
+        if let Some(x) = self.alnb_group_no {
+            c.alnb_group_no = Some(x);
+        }
+        if let Some(x) = self.alnb_ser_no {
+            c.alnb_ser_no = Some(x);
+        }
+        if let Some(x) = self.not_appl_boq {
+            c.not_appl_boq = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.totals.is_some()), "Totals");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
+            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
+            Some(super::cpv_code::V1::from_central(x, to))
+        });
+        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
+        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
+        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
+        v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V2::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V24::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V25 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V25>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_25: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:BoQBody )?Totals )$").expect("generated grammar"));
+
+impl V25 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V25::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "Totals" => {
+                    let x = Some(Box::new(super::totals::V1::read(r, c)));
+                    r.set(&mut v.totals, x, "Totals");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_25);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        if let Some(x) = &self.totals {
+            x.write(w, "Totals");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.totals {
+            c.totals = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.lbl_tx.is_some()), "LblTx");
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
+        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V25::from_central(x, to)).map(Box::new)
+        });
+        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
+            Some(super::totals::V1::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V26 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
+    pub(crate) alnb_group_no: Option<Decimal>,
+    pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V26>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) alter_bid_status: Option<String>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:LblTx (?:(?:ALNBGroupNo ALNBSerNo ))?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
+});
+
+impl V26 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "LblTx" => {
+                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
+                    r.set(&mut v.lbl_tx, x, "LblTx");
+                }
+                "ALNBGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
+                }
+                "ALNBSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V26::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "Totals" => {
+                    let x = Some(Box::new(super::totals::V1::read(r, c)));
+                    r.set(&mut v.totals, x, "Totals");
+                }
+                "AlterBidStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_26);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.lbl_tx {
+            x.write(w, "LblTx");
+        }
+        if let Some(x) = &self.alnb_group_no {
+            w.decimal_element("ALNBGroupNo", x);
+        }
+        if let Some(x) = &self.alnb_ser_no {
+            w.decimal_element("ALNBSerNo", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        if let Some(x) = &self.totals {
+            x.write(w, "Totals");
+        }
+        if let Some(x) = &self.alter_bid_status {
+            w.text_element("AlterBidStatus", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.lbl_tx {
+            c.lbl_tx = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alnb_group_no {
+            c.alnb_group_no = Some(x);
+        }
+        if let Some(x) = self.alnb_ser_no {
+            c.alnb_ser_no = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.totals {
+            c.totals = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alter_bid_status {
+            c.alter_bid_status = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
+            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -4910,7 +4790,7 @@ pub(crate) struct V28 {
 }
 
 static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?Totals (?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
 impl V28 {
@@ -5118,20 +4998,344 @@ pub(crate) struct V29 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
     pub(crate) cpv_code: Vec<super::cpv_code::V1>,
+    pub(crate) co_no: Option<Decimal>,
+    pub(crate) co_status: Option<String>,
     pub(crate) alnb_group_no: Option<Decimal>,
     pub(crate) alnb_ser_no: Option<Decimal>,
     pub(crate) accepted: Option<String>,
+    pub(crate) not_appl_boq: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) boq_body: Option<Box<super::boq_body::V29>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:CtlgAssign )*(?:BoQBody )?Totals )$").expect("generated grammar")
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
 impl V29 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "LblTx" => {
+                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
+                    r.set(&mut v.lbl_tx, x, "LblTx");
+                }
+                "CPVCode" => v.cpv_code.extend(Some(super::cpv_code::V1::read(r, c))),
+                "CONo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.co_no, x, "CONo");
+                }
+                "COStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.co_status, x, "COStatus");
+                }
+                "ALNBGroupNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_group_no, x, "ALNBGroupNo");
+                }
+                "ALNBSerNo" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.alnb_ser_no, x, "ALNBSerNo");
+                }
+                "Accepted" => {
+                    let x = r.text(c);
+                    r.set(&mut v.accepted, x, "Accepted");
+                }
+                "NotApplBoQ" => {
+                    let x = r.text(c);
+                    r.set(&mut v.not_appl_boq, x, "NotApplBoQ");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V29::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "Totals" => {
+                    let x = Some(Box::new(super::totals::V1::read(r, c)));
+                    r.set(&mut v.totals, x, "Totals");
+                }
+                "AlterBidStatus" => {
+                    let x = r.text(c);
+                    r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_29);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        if let Some(x) = &self.lbl_tx {
+            x.write(w, "LblTx");
+        }
+        for x in &self.cpv_code {
+            x.write(w, "CPVCode");
+        }
+        if let Some(x) = &self.co_no {
+            w.decimal_element("CONo", x);
+        }
+        if let Some(x) = &self.co_status {
+            w.text_element("COStatus", x);
+        }
+        if let Some(x) = &self.alnb_group_no {
+            w.decimal_element("ALNBGroupNo", x);
+        }
+        if let Some(x) = &self.alnb_ser_no {
+            w.decimal_element("ALNBSerNo", x);
+        }
+        if let Some(x) = &self.accepted {
+            w.text_element("Accepted", x);
+        }
+        if let Some(x) = &self.not_appl_boq {
+            w.text_element("NotApplBoQ", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        if let Some(x) = &self.totals {
+            x.write(w, "Totals");
+        }
+        if let Some(x) = &self.alter_bid_status {
+            w.text_element("AlterBidStatus", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.lbl_tx {
+            c.lbl_tx = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.cpv_code {
+            c.cpv_code.push(x.into_central(s));
+        }
+        if let Some(x) = self.co_no {
+            c.co_no = Some(x);
+        }
+        if let Some(x) = self.co_status {
+            c.co_status = Some(x);
+        }
+        if let Some(x) = self.alnb_group_no {
+            c.alnb_group_no = Some(x);
+        }
+        if let Some(x) = self.alnb_ser_no {
+            c.alnb_ser_no = Some(x);
+        }
+        if let Some(x) = self.accepted {
+            c.accepted = Some(x);
+        }
+        if let Some(x) = self.not_appl_boq {
+            c.not_appl_boq = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.totals {
+            c.totals = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.alter_bid_status {
+            c.alter_bid_status = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.lbl_tx = to.one("LblTx", c.lbl_tx.as_ref(), |x, to| {
+            Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
+            Some(super::cpv_code::V1::from_central(x, to))
+        });
+        v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
+        v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
+        v.alnb_group_no = to.one("ALNBGroupNo", c.alnb_group_no.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.alnb_ser_no = to.one("ALNBSerNo", c.alnb_ser_no.as_ref(), |x, _| Some(x.clone()));
+        v.accepted = to.one("Accepted", c.accepted.as_ref(), |x, _| Some(x.clone()));
+        v.not_appl_boq = to.one("NotApplBoQ", c.not_appl_boq.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V2::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V29::from_central(x, to)).map(Box::new)
+        });
+        v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
+            Some(super::totals::V1::from_central(x, to)).map(Box::new)
+        });
+        v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V30 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V30>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_30: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:CtlgAssign )*(?:BoQBody )?)$").expect("generated grammar"));
+
+impl V30 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (None, "RNoPart") => v.r_no_part = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V30::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_30);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        w.attribute("RNoPart", self.r_no_part.as_deref());
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQCtgy {
+        let mut c = central::BoQCtgy {
+            id: self.id,
+            r_no_part: self.r_no_part,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.r_no_part.clone_from(&c.r_no_part);
+        to.lose_all(usize::from(c.lbl_tx.is_some()), "LblTx");
+        to.lose_all(c.cpv_code.len(), "CPVCode");
+        to.lose_all(usize::from(c.co_no.is_some()), "CONo");
+        to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
+        to.lose_all(usize::from(c.alnb_group_no.is_some()), "ALNBGroupNo");
+        to.lose_all(usize::from(c.alnb_ser_no.is_some()), "ALNBSerNo");
+        to.lose_all(usize::from(c.accepted.is_some()), "Accepted");
+        to.lose_all(usize::from(c.not_appl_boq.is_some()), "NotApplBoQ");
+        to.lose_all(usize::from(c.totals.is_some()), "Totals");
+        to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
+        to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
+        to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V2::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V30::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQCtgy`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V31 {
+    pub(crate) id: Option<String>,
+    pub(crate) r_no_part: Option<String>,
+    pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
+    pub(crate) cpv_code: Vec<super::cpv_code::V1>,
+    pub(crate) alnb_group_no: Option<Decimal>,
+    pub(crate) alnb_ser_no: Option<Decimal>,
+    pub(crate) accepted: Option<String>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V31>>,
+    pub(crate) totals: Option<Box<super::totals::V1>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:CtlgAssign )*(?:BoQBody )?Totals )$").expect("generated grammar")
+});
+
+impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5165,7 +5369,7 @@ impl V29 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V2::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V29::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V31::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -5175,7 +5379,7 @@ impl V29 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_29);
+        v.kept = r.close(n, &GRAMMAR_31);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5276,7 +5480,7 @@ impl V29 {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V29::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V31::from_central(x, to)).map(Box::new)
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
@@ -5287,22 +5491,22 @@ impl V29 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V30 {
+pub(crate) struct V32 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V30>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V32>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CtlgAssign )*(?:BoQBody )?(?:BidUpDownReq ))$")
         .expect("generated grammar")
 });
 
-impl V30 {
+impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5323,7 +5527,7 @@ impl V30 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V2::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V30::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V32::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "BidUpDownReq" => {
@@ -5333,7 +5537,7 @@ impl V30 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_30);
+        v.kept = r.close(n, &GRAMMAR_32);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5406,7 +5610,7 @@ impl V30 {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V30::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V32::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
@@ -5417,22 +5621,22 @@ impl V30 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V31 {
+pub(crate) struct V33 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V31>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V33>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CtlgAssign )*(?:BoQBody )?(?:(?:BidUpDownPct ))?)$")
         .expect("generated grammar")
 });
 
-impl V31 {
+impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5453,7 +5657,7 @@ impl V31 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V2::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V31::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V33::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "BidUpDownPct" => {
@@ -5463,7 +5667,7 @@ impl V31 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_31);
+        v.kept = r.close(n, &GRAMMAR_33);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5536,7 +5740,7 @@ impl V31 {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V31::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V33::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
             Some(x.clone())
@@ -5547,7 +5751,7 @@ impl V31 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V32 {
+pub(crate) struct V34 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V2>>,
@@ -5559,17 +5763,17 @@ pub(crate) struct V32 {
     pub(crate) accepted: Option<String>,
     pub(crate) not_appl_boq: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V32>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V34>>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
-impl V32 {
+impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5615,7 +5819,7 @@ impl V32 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V2::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V32::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V34::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -5629,7 +5833,7 @@ impl V32 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_32);
+        v.kept = r.close(n, &GRAMMAR_34);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5755,7 +5959,7 @@ impl V32 {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V32::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V34::from_central(x, to)).map(Box::new)
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V2::from_central(x, to)).map(Box::new)
@@ -5769,18 +5973,18 @@ impl V32 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V33 {
+pub(crate) struct V35 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V33>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V35>>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_33: LazyLock<Regex> =
+static GRAMMAR_35: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:BoQBody )?Totals )$").expect("generated grammar"));
 
-impl V33 {
+impl V35 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5794,7 +5998,7 @@ impl V33 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V33::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V35::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -5804,7 +6008,7 @@ impl V33 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_33);
+        v.kept = r.close(n, &GRAMMAR_35);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5861,7 +6065,7 @@ impl V33 {
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V33::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V35::from_central(x, to)).map(Box::new)
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V2::from_central(x, to)).map(Box::new)
@@ -5872,7 +6076,7 @@ impl V33 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V34 {
+pub(crate) struct V36 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
@@ -5884,17 +6088,17 @@ pub(crate) struct V34 {
     pub(crate) accepted: Option<String>,
     pub(crate) not_appl_boq: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V34>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V36>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:CONo COStatus ))?(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:NotApplBoQ )?(?:CtlgAssign )*(?:BoQBody )?(?:Totals )?(?:AlterBidStatus )?)$").expect("generated grammar")
 });
 
-impl V34 {
+impl V36 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -5940,7 +6144,7 @@ impl V34 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V34::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V36::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -5954,7 +6158,7 @@ impl V34 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_34);
+        v.kept = r.close(n, &GRAMMAR_36);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6080,7 +6284,7 @@ impl V34 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V34::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V36::from_central(x, to)).map(Box::new)
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
@@ -6094,7 +6298,7 @@ impl V34 {
 
 /// A variant of `BoQCtgy`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V35 {
+pub(crate) struct V37 {
     pub(crate) id: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) lbl_tx: Option<Box<super::ml_text::V1>>,
@@ -6103,16 +6307,16 @@ pub(crate) struct V35 {
     pub(crate) alnb_ser_no: Option<Decimal>,
     pub(crate) accepted: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V35>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V37>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:LblTx (?:CPVCode )*(?:(?:ALNBGroupNo ALNBSerNo (?:Accepted )?))?(?:CtlgAssign )*(?:BoQBody )?Totals )$").expect("generated grammar")
 });
 
-impl V35 {
+impl V37 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -6146,7 +6350,7 @@ impl V35 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V35::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V37::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "Totals" => {
@@ -6156,7 +6360,7 @@ impl V35 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_35);
+        v.kept = r.close(n, &GRAMMAR_37);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6257,7 +6461,7 @@ impl V35 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V35::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V37::from_central(x, to)).map(Box::new)
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)

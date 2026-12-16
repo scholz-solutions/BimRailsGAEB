@@ -72,8 +72,13 @@ same in several XSDs becomes one Rust type. A type that differs between XSDs
 becomes one Rust type per variant, and the central model holds the union of
 their fields. Most variants differ only because a phase leaves out child
 elements, so the conversions to and from the central model only copy fields
-and are generated too. Where the same child element has a different type in
-different XSDs, the generator emits a function without a body. Its body is
+and are generated too. Some GAEB types carry another name in some XSDs, such as
+the quantity determination types with the suffix QD or a misspelled element
+in 3.1. The XSDs cannot say that two names mean the same thing, so
+`codegen/hints.toml` lists these names, as data and nothing else, and the
+generator treats them as one type or one field. Where the same child element
+has a different type in different XSDs, the generator emits a function
+without a body. Its body is
 written by hand in `model/`, and the crate does not compile until it exists.
 Content that has no way into the target XSD is reported as a loss.
 
@@ -86,7 +91,9 @@ without the XSDs, which are not in the repository. The merge queue runs
 A file can be well-formed XML and still break its XSD, for example with a
 foreign element, child elements in an order the XSD does not allow or a
 missing required element. Such a part is kept as unchanged XML at the nearest
-model object that fits, and a warning names it. It cannot be edited. Written
+model object that fits, and a warning names it. It cannot be edited. GAEB
+derives no type from another, so an `xsi:type` attribute, which in XML
+selects a derived type, is an error, and its element is kept the same way. Written
 in the same XSD it comes out unchanged; written in another XSD it is listed as
 a loss.
 
@@ -161,8 +168,7 @@ here.
 
 The hand-written part of the central model: the fields whose XSD types
 differ, the bodies of the open functions from `generated/`, the parts kept
-as written and the record of what a target XSD cannot hold. Version 3.1 has
-a structure of its own and is connected almost entirely here.
+as written and the record of what a target XSD cannot hold.
 
 ### `crates/bimrails-gaeb/src/xml`
 
@@ -258,10 +264,10 @@ during document operations, so other Python threads keep running.
 ### `codegen`
 
 Development only, not shipped. `fetch.py` downloads the official XSDs listed
-with their checksums in `schemas.tsv`, `profiles.py`
-assigns each XSD its version and phase, and `rust.py` generates `crates/bimrails-gaeb/src/generated`
-and, with `--check`, fails when the committed code differs from what it would
-generate.
+with their checksums in `schemas.tsv`, `profiles.py` assigns each XSD its
+version and phase, and `rust.py` generates `crates/bimrails-gaeb/src/generated`
+from the XSDs and the names in `hints.toml`. With `--check` it fails when the
+committed code differs from what it would generate.
 
 ### `verification`
 

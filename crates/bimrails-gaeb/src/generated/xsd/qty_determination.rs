@@ -15,12 +15,12 @@ use std::sync::LazyLock;
 /// A variant of `QtyDetermination`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V1 {
-    pub(crate) prj_info: Option<Box<super::prj_info_qd::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V2>>,
     pub(crate) dp: Option<String>,
     pub(crate) own: Option<Box<super::own::V1>>,
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
-    pub(crate) boq: Option<Box<super::boq_qd::V1>>,
+    pub(crate) boq: Option<Box<super::boq::V9>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -41,7 +41,7 @@ impl V1 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info_qd::V1::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "QtyDetermInfo" => {
@@ -61,7 +61,7 @@ impl V1 {
                     r.set(&mut v.ctr, x, "CTR");
                 }
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq_qd::V1::read(r, c)));
+                    let x = Some(Box::new(super::boq::V9::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 _ => r.unexpected(c),
@@ -130,7 +130,7 @@ impl V1 {
         }
         let mut v = Self::default();
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info_qd::V1::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
         });
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V2::from_central(x, to)).map(Box::new)
@@ -143,7 +143,7 @@ impl V1 {
             Some(super::ctr::V1::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq_qd::V1::from_central(x, to)).map(Box::new)
+            Some(super::boq::V9::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -152,12 +152,12 @@ impl V1 {
 /// A variant of `QtyDetermination`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
-    pub(crate) prj_info: Option<Box<super::prj_info_qd::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V2>>,
     pub(crate) dp: Option<String>,
     pub(crate) own: Option<Box<super::own::V1>>,
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
-    pub(crate) boq: Option<Box<super::boq_qd::V2>>,
+    pub(crate) boq: Option<Box<super::boq::V22>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -178,7 +178,7 @@ impl V2 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info_qd::V1::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "QtyDetermInfo" => {
@@ -198,7 +198,7 @@ impl V2 {
                     r.set(&mut v.ctr, x, "CTR");
                 }
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq_qd::V2::read(r, c)));
+                    let x = Some(Box::new(super::boq::V22::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 _ => r.unexpected(c),
@@ -267,7 +267,7 @@ impl V2 {
         }
         let mut v = Self::default();
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info_qd::V1::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
         });
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V2::from_central(x, to)).map(Box::new)
@@ -280,7 +280,7 @@ impl V2 {
             Some(super::ctr::V1::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq_qd::V2::from_central(x, to)).map(Box::new)
+            Some(super::boq::V22::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -293,7 +293,7 @@ pub(crate) struct V3 {
     pub(crate) dp: Option<String>,
     pub(crate) own: Option<Box<super::own::V9>>,
     pub(crate) ctr: Option<Box<super::ctr::V8>>,
-    pub(crate) boq: Option<Box<super::boq_qd::V3>>,
+    pub(crate) boq: Option<Box<super::boq::V31>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -329,7 +329,7 @@ impl V3 {
                     r.set(&mut v.ctr, x, "CTR");
                 }
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq_qd::V3::read(r, c)));
+                    let x = Some(Box::new(super::boq::V31::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 _ => r.unexpected(c),
@@ -403,7 +403,7 @@ impl V3 {
             Some(super::ctr::V8::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq_qd::V3::from_central(x, to)).map(Box::new)
+            Some(super::boq::V31::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -412,12 +412,12 @@ impl V3 {
 /// A variant of `QtyDetermination`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V4 {
-    pub(crate) prj_info: Option<Box<super::prj_info_qd::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V4>>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V5>>,
     pub(crate) dp: Option<String>,
     pub(crate) own: Option<Box<super::own::V7>>,
     pub(crate) ctr: Option<Box<super::ctr::V5>>,
-    pub(crate) boq: Option<Box<super::boq_qd::V1>>,
+    pub(crate) boq: Option<Box<super::boq::V9>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -438,7 +438,7 @@ impl V4 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info_qd::V1::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V4::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "QtyDetermInfo" => {
@@ -458,7 +458,7 @@ impl V4 {
                     r.set(&mut v.ctr, x, "CTR");
                 }
                 "BoQ" => {
-                    let x = Some(Box::new(super::boq_qd::V1::read(r, c)));
+                    let x = Some(Box::new(super::boq::V9::read(r, c)));
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 _ => r.unexpected(c),
@@ -527,7 +527,7 @@ impl V4 {
         }
         let mut v = Self::default();
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info_qd::V1::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V4::from_central(x, to)).map(Box::new)
         });
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V5::from_central(x, to)).map(Box::new)
@@ -540,7 +540,7 @@ impl V4 {
             Some(super::ctr::V5::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
-            Some(super::boq_qd::V1::from_central(x, to)).map(Box::new)
+            Some(super::boq::V9::from_central(x, to)).map(Box::new)
         });
         v
     }

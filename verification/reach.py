@@ -3,7 +3,6 @@
 import os
 from collections import deque
 from collections.abc import Iterable, Iterator
-from collections.abc import Set as AbstractSet
 from copy import copy
 from pathlib import Path
 from urllib.parse import quote
@@ -63,32 +62,6 @@ def types(t: Type, text: str | None = None) -> Iterator[Type]:
         t = t.base_type
 
 
-XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
-
-
-def alternatives(
-    schema: xmlschema.XMLSchema10,
-    elements: AbstractSet[Declaration],
-    attrs: AbstractSet[Declaration],
-) -> Iterator[tuple[Declaration, Type]]:
-    named = set(schema.types.values())
-    static = {t for d in elements | attrs for t in types(d.type)}
-    origins: dict[Type, Declaration] = {}
-    for decl in elements:
-        if decl.fixed is None:
-            origins.setdefault(decl.type, decl)
-    any_types = [b for b in origins if b.name == schema.maps.any_type.name]
-    for t in sorted(named - static, key=lambda t: t.name or ""):
-        for base in (*types(t), *any_types):
-            if (
-                base in origins
-                and t.is_derived(base)
-                and not t.is_blocked(origins[base])
-            ):
-                yield origins[base], t
-                break
-
-
 def observe(
     schema: xmlschema.XMLSchema10, documents: Iterable[bytes]
 ) -> tuple[set[Declaration], set[Type]]:
@@ -97,8 +70,7 @@ def observe(
 
     def visit(node: Component, decl: Declaration) -> bool:
         hits.add(decl)
-        explicit = node.get(XSI_TYPE)
-        t = schema.types[explicit] if explicit else decl.type
+        t = decl.type
         used.update(types(t, node.text or ""))
         attrs = getattr(t, "attributes", {})
         for name, value in node.attrib.items():
@@ -125,18 +97,10 @@ def as_type(decl: Declaration, t: Type) -> Declaration:
 
 def components(
     schema: xmlschema.XMLSchema10,
-) -> tuple[set[Declaration], set[Declaration], set[Type], set[Type]]:
+) -> tuple[set[Declaration], set[Declaration], set[Type]]:
     elements, attrs = declarations(schema.elements["GAEB"])
     static = {t for d in elements | attrs for t in types(d.type)}
-    dynamic: set[Type] = set()
-    for decl, t in list(alternatives(schema, elements, attrs)):
-        dynamic.add(t)
-        if t.is_complex():
-            sample = as_type(decl, t)
-            children, extra = declarations(sample)
-            elements.update(children - {sample})
-            attrs.update(extra)
-    return elements, attrs, static, dynamic
+    return elements, attrs, static
 
 
 def wrapper(source: Path, target: Path, namespace: str, names: list[str]) -> None:

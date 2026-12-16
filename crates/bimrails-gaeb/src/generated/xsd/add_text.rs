@@ -98,7 +98,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) outline_add_text: Option<Box<super::ml_text::V2>>,
-    pub(crate) detail_add_text: Option<Box<super::f_text::V2>>,
+    pub(crate) detail_add_text: Option<Box<super::f_text::V7>>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -122,7 +122,7 @@ impl V2 {
                     r.set(&mut v.outline_add_text, x, "OutlineAddText");
                 }
                 "DetailAddText" => {
-                    let x = Some(Box::new(super::f_text::V2::read(r, c)));
+                    let x = Some(Box::new(super::f_text::V7::read(r, c)));
                     r.set(&mut v.detail_add_text, x, "DetailAddText");
                 }
                 _ => r.unexpected(c),
@@ -170,7 +170,7 @@ impl V2 {
             Some(super::ml_text::V2::from_central(x, to)).map(Box::new)
         });
         v.detail_add_text = to.one("DetailAddText", c.detail_add_text.as_ref(), |x, to| {
-            Some(super::f_text::V2::from_central(x, to)).map(Box::new)
+            Some(super::f_text::V7::from_central(x, to)).map(Box::new)
         });
         v
     }

@@ -96,7 +96,7 @@ def detail_pool(row: Entry) -> tuple[bytes, ...]:
     entry = model.elements["GAEB"]
     return tuple(
         ET.tostring(render(row, entry, sample, violations.first))
-        for sample in plans(model, entry)
+        for sample in plans(entry)
     )
 
 

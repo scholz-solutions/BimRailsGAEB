@@ -126,7 +126,7 @@ def generated(row: Entry) -> list[bytes]:
     entry = model.elements["GAEB"]
     return [
         normalized(ET.tostring(render(row, entry, sample, violations.first)))
-        for sample in plans(model, entry)
+        for sample in plans(entry)
     ]
 
 

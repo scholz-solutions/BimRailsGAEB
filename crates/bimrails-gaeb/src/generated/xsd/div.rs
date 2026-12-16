@@ -113,6 +113,7 @@ impl V1 {
                         v.items.push(V1Member::Br(y));
                     }
                 }
+                central::DivMember::TextComplement(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -123,6 +124,7 @@ impl V1 {
 /// A variant of `div`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
+    pub(crate) class: Option<String>,
     pub(crate) style: Option<String>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
@@ -130,14 +132,367 @@ pub(crate) struct V2 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V2Member {
+    Span(Box<super::span::V1>),
+    Br(String),
+    TextComplement(Box<super::text_complement::V1>),
+}
+
+static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:span |br |TextComplement ))*$").expect("generated grammar")
+});
+
+impl V2 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V2Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V2Member::Br)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V1::read(r, c)))
+                        .map(V2Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_2);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        for m in &self.items {
+            match m {
+                V2Member::Span(x) => x.write(w, "span"),
+                V2Member::Br(x) => w.text_element("br", x),
+                V2Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Div {
+        let mut c = central::Div {
+            class: self.class,
+            style: self.style,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V2Member::Span(x) => c
+                    .items
+                    .push(central::DivMember::Span(Box::new((*x).into_central(s)))),
+                V2Member::Br(x) => c.items.push(central::DivMember::Br(x)),
+                V2Member::TextComplement(x) => c.items.push(central::DivMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Div, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::DivMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Span(y));
+                    }
+                }
+                central::DivMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V2Member::Br(y));
+                    }
+                }
+                central::DivMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V2Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `div`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) class: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) items: Vec<V3Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V3Member {
+    TextComplement(Box<super::text_complement::V2>),
+}
+
+static GRAMMAR_3: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:TextComplement ))*$").expect("generated grammar"));
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V2::read(r, c)))
+                        .map(V3Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        for m in &self.items {
+            match m {
+                V3Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Div {
+        let mut c = central::Div {
+            class: self.class,
+            style: self.style,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V3Member::TextComplement(x) => c.items.push(central::DivMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Div, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::DivMember::Span(_) => to.lose_here(),
+                central::DivMember::Br(_) => to.lose_here(),
+                central::DivMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V2::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V3Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `div`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V4 {
+    pub(crate) class: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) items: Vec<V4Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V4Member {
+    Span(Box<super::span::V1>),
+    Br(String),
+    TextComplement(Box<super::text_complement::V3>),
+}
+
+static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:span |br |TextComplement ))*$").expect("generated grammar")
+});
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V4Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V4Member::Br)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V3::read(r, c)))
+                        .map(V4Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        for m in &self.items {
+            match m {
+                V4Member::Span(x) => x.write(w, "span"),
+                V4Member::Br(x) => w.text_element("br", x),
+                V4Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Div {
+        let mut c = central::Div {
+            class: self.class,
+            style: self.style,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V4Member::Span(x) => c
+                    .items
+                    .push(central::DivMember::Span(Box::new((*x).into_central(s)))),
+                V4Member::Br(x) => c.items.push(central::DivMember::Br(x)),
+                V4Member::TextComplement(x) => c.items.push(central::DivMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Div, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::DivMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Span(y));
+                    }
+                }
+                central::DivMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V4Member::Br(y));
+                    }
+                }
+                central::DivMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V3::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V4Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `div`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
+    pub(crate) style: Option<String>,
+    pub(crate) items: Vec<V5Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V5Member {
     Span(Box<super::span::V2>),
     Br(String),
 }
 
-static GRAMMAR_2: LazyLock<Regex> =
+static GRAMMAR_5: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:span |br ))*$").expect("generated grammar"));
 
-impl V2 {
+impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -151,12 +506,12 @@ impl V2 {
             match &*r.key(c) {
                 "span" => v
                     .items
-                    .extend(Some(Box::new(super::span::V2::read(r, c))).map(V2Member::Span)),
-                "br" => v.items.extend(r.text(c).map(V2Member::Br)),
+                    .extend(Some(Box::new(super::span::V2::read(r, c))).map(V5Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V5Member::Br)),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_2);
+        v.kept = r.close(n, &GRAMMAR_5);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -168,8 +523,8 @@ impl V2 {
         w.attribute("style", self.style.as_deref());
         for m in &self.items {
             match m {
-                V2Member::Span(x) => x.write(w, "span"),
-                V2Member::Br(x) => w.text_element("br", x),
+                V5Member::Span(x) => x.write(w, "span"),
+                V5Member::Br(x) => w.text_element("br", x),
             }
         }
         w.end(name);
@@ -182,10 +537,10 @@ impl V2 {
         };
         for m in self.items {
             match m {
-                V2Member::Span(x) => c
+                V5Member::Span(x) => c
                     .items
                     .push(central::DivMember::Span(Box::new((*x).into_central(s)))),
-                V2Member::Br(x) => c.items.push(central::DivMember::Br(x)),
+                V5Member::Br(x) => c.items.push(central::DivMember::Br(x)),
             }
         }
         c
@@ -209,14 +564,15 @@ impl V2 {
             match m {
                 central::DivMember::Span(x) => {
                     if let Some(y) = Some(super::span::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Span(y));
+                        v.items.push(V5Member::Span(y));
                     }
                 }
                 central::DivMember::Br(x) => {
                     if let Some(y) = Some(x.clone()) {
-                        v.items.push(V2Member::Br(y));
+                        v.items.push(V5Member::Br(y));
                     }
                 }
+                central::DivMember::TextComplement(_) => to.lose_here(),
             }
             to.leave();
         }

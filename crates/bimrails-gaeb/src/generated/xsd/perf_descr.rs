@@ -2,10 +2,8 @@
 //! The variants of the GAEB type `PerfDescr` in the XSDs.
 
 use super::super::central;
-use super::super::open::Open as _;
 use super::super::schemas::Xsd;
 use crate::Decimal;
-use crate::model::Hand;
 use crate::model::Kept;
 use crate::model::To;
 use crate::xml::Reader;
@@ -21,7 +19,7 @@ pub(crate) struct V1 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::perf_description::V1>,
+    pub(crate) description: Vec<super::description::V2>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
@@ -57,7 +55,7 @@ impl V1 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::perf_description::V1::read(r, c))),
+                    .extend(Some(super::description::V2::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -115,10 +113,7 @@ impl V1 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_perf_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -143,8 +138,7 @@ impl V1 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_perf_description_out(x, to)
-                .map(|y| super::perf_description::V1::from_central(&y, to))
+            Some(super::description::V2::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -163,7 +157,7 @@ pub(crate) struct V2 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::perf_description::V2>,
+    pub(crate) description: Vec<super::description::V4>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
@@ -196,7 +190,7 @@ impl V2 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::perf_description::V2::read(r, c))),
+                    .extend(Some(super::description::V4::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -247,10 +241,7 @@ impl V2 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_perf_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -273,8 +264,7 @@ impl V2 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_perf_description_out(x, to)
-                .map(|y| super::perf_description::V2::from_central(&y, to))
+            Some(super::description::V4::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
@@ -289,7 +279,7 @@ impl V2 {
 pub(crate) struct V3 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
-    pub(crate) description: Vec<super::perf_description::V3>,
+    pub(crate) description: Vec<super::description::V6>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -314,7 +304,7 @@ impl V3 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::perf_description::V3::read(r, c))),
+                    .extend(Some(super::description::V6::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -346,10 +336,7 @@ impl V3 {
             c.perf_no = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_perf_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         c
     }
@@ -368,8 +355,7 @@ impl V3 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_perf_description_out(x, to)
-                .map(|y| super::perf_description::V3::from_central(&y, to))
+            Some(super::description::V6::from_central(x, to))
         });
         v
     }
@@ -381,7 +367,7 @@ pub(crate) struct V4 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::perf_description::V2>,
+    pub(crate) description: Vec<super::description::V4>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
@@ -414,7 +400,7 @@ impl V4 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::perf_description::V2::read(r, c))),
+                    .extend(Some(super::description::V4::read(r, c))),
                 "AlterBidStatus" => {
                     let x = r.text(c);
                     r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
@@ -465,10 +451,7 @@ impl V4 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_perf_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.alter_bid_status {
             c.alter_bid_status = Some(x);
@@ -491,8 +474,7 @@ impl V4 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_perf_description_out(x, to)
-                .map(|y| super::perf_description::V2::from_central(&y, to))
+            Some(super::description::V4::from_central(x, to))
         });
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
@@ -510,7 +492,7 @@ pub(crate) struct V5 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::perf_description::V2>,
+    pub(crate) description: Vec<super::description::V4>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
@@ -546,7 +528,7 @@ impl V5 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::perf_description::V2::read(r, c))),
+                    .extend(Some(super::description::V4::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -604,10 +586,7 @@ impl V5 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_perf_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -632,8 +611,7 @@ impl V5 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_perf_description_out(x, to)
-                .map(|y| super::perf_description::V2::from_central(&y, to))
+            Some(super::description::V4::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -652,7 +630,7 @@ pub(crate) struct V6 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::description::V6>,
+    pub(crate) description: Vec<super::description::V9>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -685,7 +663,7 @@ impl V6 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V6::read(r, c))),
+                    .extend(Some(super::description::V9::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -737,10 +715,7 @@ impl V6 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -763,8 +738,7 @@ impl V6 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V6::from_central(&y, to))
+            Some(super::description::V9::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -780,7 +754,7 @@ pub(crate) struct V7 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::description::V7>,
+    pub(crate) description: Vec<super::description::V10>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
@@ -811,7 +785,7 @@ impl V7 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V7::read(r, c))),
+                    .extend(Some(super::description::V10::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -856,10 +830,7 @@ impl V7 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -880,8 +851,7 @@ impl V7 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V7::from_central(&y, to))
+            Some(super::description::V10::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v
@@ -893,7 +863,7 @@ impl V7 {
 pub(crate) struct V8 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
-    pub(crate) description: Vec<super::description::V8>,
+    pub(crate) description: Vec<super::description::V11>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -918,7 +888,7 @@ impl V8 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V8::read(r, c))),
+                    .extend(Some(super::description::V11::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -950,10 +920,7 @@ impl V8 {
             c.perf_no = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         c
     }
@@ -972,8 +939,7 @@ impl V8 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V8::from_central(&y, to))
+            Some(super::description::V11::from_central(x, to))
         });
         v
     }
@@ -985,7 +951,7 @@ pub(crate) struct V9 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::description::V7>,
+    pub(crate) description: Vec<super::description::V10>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
@@ -1017,7 +983,7 @@ impl V9 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V7::read(r, c))),
+                    .extend(Some(super::description::V10::read(r, c))),
                 "AlterBidStatus" => {
                     let x = r.text(c);
                     r.set(&mut v.alter_bid_status, x, "AlterBidStatus");
@@ -1062,10 +1028,7 @@ impl V9 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.alter_bid_status {
             c.alter_bid_status = Some(x);
@@ -1086,8 +1049,7 @@ impl V9 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V7::from_central(&y, to))
+            Some(super::description::V10::from_central(x, to))
         });
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
@@ -1102,7 +1064,7 @@ pub(crate) struct V10 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::description::V7>,
+    pub(crate) description: Vec<super::description::V10>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -1135,7 +1097,7 @@ impl V10 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V7::read(r, c))),
+                    .extend(Some(super::description::V10::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -1187,10 +1149,7 @@ impl V10 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -1213,8 +1172,7 @@ impl V10 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V7::from_central(&y, to))
+            Some(super::description::V10::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -1230,7 +1188,7 @@ pub(crate) struct V11 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) perf_lbl: Option<String>,
-    pub(crate) description: Vec<super::description::V10>,
+    pub(crate) description: Vec<super::description::V13>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -1263,7 +1221,7 @@ impl V11 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V10::read(r, c))),
+                    .extend(Some(super::description::V13::read(r, c))),
                 "CONo" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.co_no, x, "CONo");
@@ -1315,10 +1273,7 @@ impl V11 {
             c.perf_lbl = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         if let Some(x) = self.co_no {
             c.co_no = Some(x);
@@ -1341,8 +1296,7 @@ impl V11 {
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V10::from_central(&y, to))
+            Some(super::description::V13::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
@@ -1357,7 +1311,7 @@ impl V11 {
 pub(crate) struct V12 {
     pub(crate) id: Option<String>,
     pub(crate) perf_no: Option<Decimal>,
-    pub(crate) description: Vec<super::description::V11>,
+    pub(crate) description: Vec<super::description::V14>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1382,7 +1336,7 @@ impl V12 {
                 }
                 "Description" => v
                     .description
-                    .extend(Some(super::description::V11::read(r, c))),
+                    .extend(Some(super::description::V14::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1414,10 +1368,7 @@ impl V12 {
             c.perf_no = Some(x);
         }
         for x in self.description {
-            c.description
-                .push(Hand::perf_descr_description_description_in(
-                    x.into_central(s),
-                ));
+            c.description.push(x.into_central(s));
         }
         c
     }
@@ -1436,8 +1387,7 @@ impl V12 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
         v.description = to.many("Description", &c.description, |x, to| {
-            Hand::perf_descr_description_description_out(x, to)
-                .map(|y| super::description::V11::from_central(&y, to))
+            Some(super::description::V14::from_central(x, to))
         });
         v
     }

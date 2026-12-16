@@ -162,7 +162,7 @@ pub(crate) struct V2 {
     pub(crate) co_phase: Option<String>,
     pub(crate) co_status: Option<String>,
     pub(crate) co_init: Option<String>,
-    pub(crate) co_reas: Option<Box<super::f_text::V2>>,
+    pub(crate) co_reas: Option<Box<super::f_text::V7>>,
     pub(crate) ref_boq_co_info: Option<String>,
     pub(crate) co_date: Option<String>,
     pub(crate) kept: Option<Xml>,
@@ -200,7 +200,7 @@ impl V2 {
                     r.set(&mut v.co_init, x, "COInit");
                 }
                 "COReas" => {
-                    let x = Some(Box::new(super::f_text::V2::read(r, c)));
+                    let x = Some(Box::new(super::f_text::V7::read(r, c)));
                     r.set(&mut v.co_reas, x, "COReas");
                 }
                 "RefBoQCOInfo" => {
@@ -287,7 +287,7 @@ impl V2 {
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
         v.co_init = to.one("COInit", c.co_init.as_ref(), |x, _| Some(x.clone()));
         v.co_reas = to.one("COReas", c.co_reas.as_ref(), |x, to| {
-            Some(super::f_text::V2::from_central(x, to)).map(Box::new)
+            Some(super::f_text::V7::from_central(x, to)).map(Box::new)
         });
         v.ref_boq_co_info = to.one("RefBoQCOInfo", c.ref_boq_co_info.as_ref(), |x, _| {
             Some(x.clone())

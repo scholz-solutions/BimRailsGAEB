@@ -2,9 +2,7 @@
 //! The variants of the GAEB type `BoQText` in the XSDs.
 
 use super::super::central;
-use super::super::open::Open as _;
 use super::super::schemas::Xsd;
-use crate::model::Hand;
 use crate::model::Kept;
 use crate::model::To;
 use crate::xml::Reader;
@@ -25,7 +23,7 @@ pub(crate) struct V1 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V1Member {
-    Text(Box<super::f_text_tc::V1>),
+    Text(Box<super::f_text::V2>),
     TextComplement(Box<super::text_complement::V1>),
     Attachment(String),
 }
@@ -53,7 +51,7 @@ impl V1 {
                 }
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text_tc::V1::read(r, c))).map(V1Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V2::read(r, c))).map(V1Member::Text)),
                 "TextComplement" => v.items.extend(
                     Some(Box::new(super::text_complement::V1::read(r, c)))
                         .map(V1Member::TextComplement),
@@ -95,9 +93,9 @@ impl V1 {
         }
         for m in self.items {
             match m {
-                V1Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_tc_in((*x).into_central(s)),
-                ))),
+                V1Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
                 V1Member::TextComplement(x) => {
                     c.items
                         .push(central::BoQTextMember::TextComplement(Box::new(
@@ -129,10 +127,7 @@ impl V1 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_tc_out(x, to)
-                        .map(|y| super::f_text_tc::V1::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V2::from_central(x, to)).map(Box::new) {
                         v.items.push(V1Member::Text(y));
                     }
                 }
@@ -166,7 +161,7 @@ pub(crate) struct V2 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V2Member {
-    Text(Box<super::f_text_tc::V2>),
+    Text(Box<super::f_text::V3>),
     TextComplement(Box<super::text_complement::V2>),
 }
 
@@ -193,7 +188,7 @@ impl V2 {
                 }
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text_tc::V2::read(r, c))).map(V2Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V3::read(r, c))).map(V2Member::Text)),
                 "TextComplement" => v.items.extend(
                     Some(Box::new(super::text_complement::V2::read(r, c)))
                         .map(V2Member::TextComplement),
@@ -233,9 +228,9 @@ impl V2 {
         }
         for m in self.items {
             match m {
-                V2Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_tc_in((*x).into_central(s)),
-                ))),
+                V2Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
                 V2Member::TextComplement(x) => {
                     c.items
                         .push(central::BoQTextMember::TextComplement(Box::new(
@@ -266,10 +261,7 @@ impl V2 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_tc_out(x, to)
-                        .map(|y| super::f_text_tc::V2::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V3::from_central(x, to)).map(Box::new) {
                         v.items.push(V2Member::Text(y));
                     }
                 }
@@ -299,7 +291,7 @@ pub(crate) struct V3 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V3Member {
-    Text(Box<super::f_text_tc::V3>),
+    Text(Box<super::f_text::V4>),
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -324,7 +316,7 @@ impl V3 {
                 }
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text_tc::V3::read(r, c))).map(V3Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V4::read(r, c))).map(V3Member::Text)),
                 _ => r.unexpected(c),
             }
         }
@@ -359,9 +351,9 @@ impl V3 {
         }
         for m in self.items {
             match m {
-                V3Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_tc_in((*x).into_central(s)),
-                ))),
+                V3Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
             }
         }
         c
@@ -386,10 +378,7 @@ impl V3 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_tc_out(x, to)
-                        .map(|y| super::f_text_tc::V3::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V4::from_central(x, to)).map(Box::new) {
                         v.items.push(V3Member::Text(y));
                     }
                 }
@@ -413,7 +402,7 @@ pub(crate) struct V4 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V4Member {
-    Text(Box<super::f_text_tc::V4>),
+    Text(Box<super::f_text::V5>),
     TextComplement(Box<super::text_complement::V3>),
     Attachment(String),
 }
@@ -441,7 +430,7 @@ impl V4 {
                 }
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text_tc::V4::read(r, c))).map(V4Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V5::read(r, c))).map(V4Member::Text)),
                 "TextComplement" => v.items.extend(
                     Some(Box::new(super::text_complement::V3::read(r, c)))
                         .map(V4Member::TextComplement),
@@ -483,9 +472,9 @@ impl V4 {
         }
         for m in self.items {
             match m {
-                V4Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_tc_in((*x).into_central(s)),
-                ))),
+                V4Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
                 V4Member::TextComplement(x) => {
                     c.items
                         .push(central::BoQTextMember::TextComplement(Box::new(
@@ -517,10 +506,7 @@ impl V4 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_tc_out(x, to)
-                        .map(|y| super::f_text_tc::V4::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V5::from_central(x, to)).map(Box::new) {
                         v.items.push(V4Member::Text(y));
                     }
                 }
@@ -641,7 +627,7 @@ pub(crate) struct V6 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V6Member {
-    Text(Box<super::f_text_tc::V5>),
+    Text(Box<super::f_text::V6>),
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -666,7 +652,7 @@ impl V6 {
                 }
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text_tc::V5::read(r, c))).map(V6Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V6::read(r, c))).map(V6Member::Text)),
                 _ => r.unexpected(c),
             }
         }
@@ -701,9 +687,9 @@ impl V6 {
         }
         for m in self.items {
             match m {
-                V6Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_tc_in((*x).into_central(s)),
-                ))),
+                V6Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
             }
         }
         c
@@ -728,10 +714,7 @@ impl V6 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_tc_out(x, to)
-                        .map(|y| super::f_text_tc::V5::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V6::from_central(x, to)).map(Box::new) {
                         v.items.push(V6Member::Text(y));
                     }
                 }
@@ -753,7 +736,7 @@ pub(crate) struct V7 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V7Member {
-    Text(Box<super::f_text::V2>),
+    Text(Box<super::f_text::V7>),
     TextComplement(Box<super::text_complement::V4>),
     Attachment(String),
 }
@@ -776,7 +759,7 @@ impl V7 {
             match &*r.key(c) {
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text::V2::read(r, c))).map(V7Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V7::read(r, c))).map(V7Member::Text)),
                 "TextComplement" => v.items.extend(
                     Some(Box::new(super::text_complement::V4::read(r, c)))
                         .map(V7Member::TextComplement),
@@ -810,9 +793,9 @@ impl V7 {
         };
         for m in self.items {
             match m {
-                V7Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_in((*x).into_central(s)),
-                ))),
+                V7Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
                 V7Member::TextComplement(x) => {
                     c.items
                         .push(central::BoQTextMember::TextComplement(Box::new(
@@ -842,10 +825,7 @@ impl V7 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_out(x, to)
-                        .map(|y| super::f_text::V2::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V7::from_central(x, to)).map(Box::new) {
                         v.items.push(V7Member::Text(y));
                     }
                 }
@@ -976,7 +956,7 @@ pub(crate) struct V9 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V9Member {
-    Text(Box<super::f_text::V2>),
+    Text(Box<super::f_text::V7>),
     TextComplement(Box<super::text_complement::V6>),
     Attachment(String),
 }
@@ -999,7 +979,7 @@ impl V9 {
             match &*r.key(c) {
                 "Text" => v
                     .items
-                    .extend(Some(Box::new(super::f_text::V2::read(r, c))).map(V9Member::Text)),
+                    .extend(Some(Box::new(super::f_text::V7::read(r, c))).map(V9Member::Text)),
                 "TextComplement" => v.items.extend(
                     Some(Box::new(super::text_complement::V6::read(r, c)))
                         .map(V9Member::TextComplement),
@@ -1033,9 +1013,9 @@ impl V9 {
         };
         for m in self.items {
             match m {
-                V9Member::Text(x) => c.items.push(central::BoQTextMember::Text(Box::new(
-                    Hand::boq_text_text_f_text_in((*x).into_central(s)),
-                ))),
+                V9Member::Text(x) => c
+                    .items
+                    .push(central::BoQTextMember::Text(Box::new((*x).into_central(s)))),
                 V9Member::TextComplement(x) => {
                     c.items
                         .push(central::BoQTextMember::TextComplement(Box::new(
@@ -1065,10 +1045,7 @@ impl V9 {
             to.enter(name, *index);
             match m {
                 central::BoQTextMember::Text(x) => {
-                    if let Some(y) = Hand::boq_text_text_f_text_out(x, to)
-                        .map(|y| super::f_text::V2::from_central(&y, to))
-                        .map(Box::new)
-                    {
+                    if let Some(y) = Some(super::f_text::V7::from_central(x, to)).map(Box::new) {
                         v.items.push(V9Member::Text(y));
                     }
                 }

@@ -832,8 +832,13 @@ def priced(name: str) -> Sites:
 
 @case("item.quantity-digits", priced("Qty"), also=("item.total", "item.split-total"))
 def quantity_digits(ctx: Context, qty: Node) -> Node | None:
+    # A lump sum has the quantity one (R070), so any other quantity breaks a
+    # second rule there.
+    parent = qty.getparent()
+    if parent is None or lump(parent):
+        return None
     qty.text = "123456789.000"
-    return qty.getparent()
+    return parent
 
 
 @case("item.price-digits", priced("UP"), also=("item.total", "item.price-components"))

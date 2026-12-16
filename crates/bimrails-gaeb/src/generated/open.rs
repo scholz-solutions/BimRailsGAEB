@@ -10,35 +10,6 @@ use crate::xml::Xml;
 
 /// One function per field and XSD type, in both directions.
 pub(crate) trait Open {
-    /// `BoQText/Text` from the XSD type `FText`.
-    fn boq_text_text_f_text_in(value: central::FText) -> crate::model::BoQTextText;
-    /// `BoQText/Text` for an XSD whose type is `FText`.
-    fn boq_text_text_f_text_out(
-        value: &crate::model::BoQTextText,
-        to: &mut To,
-    ) -> Option<central::FText>;
-    /// `BoQText/Text` from the XSD type `FTextTC`.
-    fn boq_text_text_f_text_tc_in(value: central::FTextTC) -> crate::model::BoQTextText;
-    /// `BoQText/Text` for an XSD whose type is `FTextTC`.
-    fn boq_text_text_f_text_tc_out(
-        value: &crate::model::BoQTextText,
-        to: &mut To,
-    ) -> Option<central::FTextTC>;
-    /// `GAEBQD/GAEBInfo` from the XSD type `GAEBInfo`.
-    fn gaebqd_gaeb_info_gaeb_info_in(value: central::GAEBInfo) -> crate::model::GAEBQDGAEBInfo;
-    /// `GAEBQD/GAEBInfo` for an XSD whose type is `GAEBInfo`.
-    fn gaebqd_gaeb_info_gaeb_info_out(
-        value: &crate::model::GAEBQDGAEBInfo,
-        to: &mut To,
-    ) -> Option<central::GAEBInfo>;
-    /// `GAEBQD/GAEBInfo` from the XSD type `GAEBInfoQD`.
-    fn gaebqd_gaeb_info_gaeb_info_qd_in(value: central::GAEBInfoQD)
-    -> crate::model::GAEBQDGAEBInfo;
-    /// `GAEBQD/GAEBInfo` for an XSD whose type is `GAEBInfoQD`.
-    fn gaebqd_gaeb_info_gaeb_info_qd_out(
-        value: &crate::model::GAEBQDGAEBInfo,
-        to: &mut To,
-    ) -> Option<central::GAEBInfoQD>;
     /// `MastAgrInfo/MastAgrLbl` from the XSD type `MLText`.
     fn mast_agr_info_mast_agr_lbl_ml_text_in(
         value: central::MLText,
@@ -55,24 +26,6 @@ pub(crate) trait Open {
         value: &crate::model::MastAgrInfoMastAgrLbl,
         to: &mut To,
     ) -> Option<String>;
-    /// `PerfDescr/Description` from the XSD type `Description`.
-    fn perf_descr_description_description_in(
-        value: central::Description,
-    ) -> crate::model::PerfDescrDescription;
-    /// `PerfDescr/Description` for an XSD whose type is `Description`.
-    fn perf_descr_description_description_out(
-        value: &crate::model::PerfDescrDescription,
-        to: &mut To,
-    ) -> Option<central::Description>;
-    /// `PerfDescr/Description` from the XSD type `PerfDescription`.
-    fn perf_descr_description_perf_description_in(
-        value: central::PerfDescription,
-    ) -> crate::model::PerfDescrDescription;
-    /// `PerfDescr/Description` for an XSD whose type is `PerfDescription`.
-    fn perf_descr_description_perf_description_out(
-        value: &crate::model::PerfDescrDescription,
-        to: &mut To,
-    ) -> Option<central::PerfDescription>;
     /// `PriceModification/Multiplicator` from the XSD type `number`.
     fn price_modification_multiplicator_number_in(
         value: Decimal,

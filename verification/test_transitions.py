@@ -105,7 +105,7 @@ def schema_inputs(xsd: Path) -> tuple[xmlschema.XMLSchema10, tuple[Sample, ...]]
     # Cached values refer to the previous schema and would keep it alive.
     values.cache_clear()
     model = xmlschema.XMLSchema10(xsd, validation="lax", allow="local")
-    return model, tuple(plans(model, model.elements["GAEB"]))
+    return model, tuple(plans(model.elements["GAEB"]))
 
 
 def draw_source(

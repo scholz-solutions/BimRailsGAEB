@@ -200,6 +200,7 @@ impl V1 {
                         v.items.push(V1Member::Ul(y));
                     }
                 }
+                central::TdMember::TextComplement(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -211,6 +212,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) align: Option<String>,
+    pub(crate) class: Option<String>,
     pub(crate) colspan: Option<Decimal>,
     pub(crate) rowspan: Option<Decimal>,
     pub(crate) style: Option<String>,
@@ -223,13 +225,17 @@ pub(crate) struct V2 {
 pub(crate) enum V2Member {
     P(Box<super::p::V2>),
     Div(Box<super::div::V2>),
-    Span(Box<super::span::V2>),
+    Span(Box<super::span::V1>),
     Br(String),
     Table(Box<super::table::V2>),
+    Ol(Box<super::ol::V2>),
+    Ul(Box<super::ul::V2>),
+    TextComplement(Box<super::text_complement::V1>),
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:p |div |span |br |(?:table )+))*$").expect("generated grammar")
+    Regex::new("^(?:(?:p |div |span |br |(?:table )+|ol |ul |TextComplement ))*$")
+        .expect("generated grammar")
 });
 
 impl V2 {
@@ -239,6 +245,7 @@ impl V2 {
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
                 (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "class") => v.class = Some(a.value().to_owned()),
                 (None, "colspan") => v.colspan = r.decimal(a.value()),
                 (None, "rowspan") => v.rowspan = r.decimal(a.value()),
                 (None, "style") => v.style = Some(a.value().to_owned()),
@@ -256,11 +263,21 @@ impl V2 {
                     .extend(Some(Box::new(super::div::V2::read(r, c))).map(V2Member::Div)),
                 "span" => v
                     .items
-                    .extend(Some(Box::new(super::span::V2::read(r, c))).map(V2Member::Span)),
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V2Member::Span)),
                 "br" => v.items.extend(r.text(c).map(V2Member::Br)),
                 "table" => v
                     .items
                     .extend(Some(Box::new(super::table::V2::read(r, c))).map(V2Member::Table)),
+                "ol" => v
+                    .items
+                    .extend(Some(Box::new(super::ol::V2::read(r, c))).map(V2Member::Ol)),
+                "ul" => v
+                    .items
+                    .extend(Some(Box::new(super::ul::V2::read(r, c))).map(V2Member::Ul)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V1::read(r, c)))
+                        .map(V2Member::TextComplement),
+                ),
                 _ => r.unexpected(c),
             }
         }
@@ -274,6 +291,7 @@ impl V2 {
         }
         w.start(name);
         w.attribute("align", self.align.as_deref());
+        w.attribute("class", self.class.as_deref());
         w.attribute("colspan", self.colspan.as_ref().map(Decimal::lexical));
         w.attribute("rowspan", self.rowspan.as_ref().map(Decimal::lexical));
         w.attribute("style", self.style.as_deref());
@@ -285,6 +303,9 @@ impl V2 {
                 V2Member::Span(x) => x.write(w, "span"),
                 V2Member::Br(x) => w.text_element("br", x),
                 V2Member::Table(x) => x.write(w, "table"),
+                V2Member::Ol(x) => x.write(w, "ol"),
+                V2Member::Ul(x) => x.write(w, "ul"),
+                V2Member::TextComplement(x) => x.write(w, "TextComplement"),
             }
         }
         w.end(name);
@@ -292,6 +313,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Td {
         let mut c = central::Td {
             align: self.align,
+            class: self.class,
             colspan: self.colspan,
             rowspan: self.rowspan,
             style: self.style,
@@ -312,6 +334,597 @@ impl V2 {
                     .push(central::TdMember::Span(Box::new((*x).into_central(s)))),
                 V2Member::Br(x) => c.items.push(central::TdMember::Br(x)),
                 V2Member::Table(x) => c
+                    .items
+                    .push(central::TdMember::Table(Box::new((*x).into_central(s)))),
+                V2Member::Ol(x) => c
+                    .items
+                    .push(central::TdMember::Ol(Box::new((*x).into_central(s)))),
+                V2Member::Ul(x) => c
+                    .items
+                    .push(central::TdMember::Ul(Box::new((*x).into_central(s)))),
+                V2Member::TextComplement(x) => c.items.push(central::TdMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Td, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.align.clone_from(&c.align);
+        v.class.clone_from(&c.class);
+        v.colspan.clone_from(&c.colspan);
+        v.rowspan.clone_from(&c.rowspan);
+        v.style.clone_from(&c.style);
+        v.valign.clone_from(&c.valign);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::TdMember::P(x) => {
+                    if let Some(y) = Some(super::p::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::P(y));
+                    }
+                }
+                central::TdMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Div(y));
+                    }
+                }
+                central::TdMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Span(y));
+                    }
+                }
+                central::TdMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V2Member::Br(y));
+                    }
+                }
+                central::TdMember::Table(x) => {
+                    if let Some(y) = Some(super::table::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Table(y));
+                    }
+                }
+                central::TdMember::Ol(x) => {
+                    if let Some(y) = Some(super::ol::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Ol(y));
+                    }
+                }
+                central::TdMember::Ul(x) => {
+                    if let Some(y) = Some(super::ul::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Ul(y));
+                    }
+                }
+                central::TdMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V2Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `td`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) align: Option<String>,
+    pub(crate) class: Option<String>,
+    pub(crate) colspan: Option<Decimal>,
+    pub(crate) rowspan: Option<Decimal>,
+    pub(crate) style: Option<String>,
+    pub(crate) valign: Option<String>,
+    pub(crate) items: Vec<V3Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V3Member {
+    P(Box<super::p::V3>),
+    Div(Box<super::div::V3>),
+    Table(Box<super::table::V3>),
+    Ol(Box<super::ol::V3>),
+    Ul(Box<super::ul::V3>),
+    TextComplement(Box<super::text_complement::V2>),
+}
+
+static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |(?:table )+|ol |ul |TextComplement ))*$").expect("generated grammar")
+});
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "colspan") => v.colspan = r.decimal(a.value()),
+                (None, "rowspan") => v.rowspan = r.decimal(a.value()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "valign") => v.valign = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V3::read(r, c))).map(V3Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V3::read(r, c))).map(V3Member::Div)),
+                "table" => v
+                    .items
+                    .extend(Some(Box::new(super::table::V3::read(r, c))).map(V3Member::Table)),
+                "ol" => v
+                    .items
+                    .extend(Some(Box::new(super::ol::V3::read(r, c))).map(V3Member::Ol)),
+                "ul" => v
+                    .items
+                    .extend(Some(Box::new(super::ul::V3::read(r, c))).map(V3Member::Ul)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V2::read(r, c)))
+                        .map(V3Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("align", self.align.as_deref());
+        w.attribute("class", self.class.as_deref());
+        w.attribute("colspan", self.colspan.as_ref().map(Decimal::lexical));
+        w.attribute("rowspan", self.rowspan.as_ref().map(Decimal::lexical));
+        w.attribute("style", self.style.as_deref());
+        w.attribute("valign", self.valign.as_deref());
+        for m in &self.items {
+            match m {
+                V3Member::P(x) => x.write(w, "p"),
+                V3Member::Div(x) => x.write(w, "div"),
+                V3Member::Table(x) => x.write(w, "table"),
+                V3Member::Ol(x) => x.write(w, "ol"),
+                V3Member::Ul(x) => x.write(w, "ul"),
+                V3Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Td {
+        let mut c = central::Td {
+            align: self.align,
+            class: self.class,
+            colspan: self.colspan,
+            rowspan: self.rowspan,
+            style: self.style,
+            valign: self.valign,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V3Member::P(x) => c
+                    .items
+                    .push(central::TdMember::P(Box::new((*x).into_central(s)))),
+                V3Member::Div(x) => c
+                    .items
+                    .push(central::TdMember::Div(Box::new((*x).into_central(s)))),
+                V3Member::Table(x) => c
+                    .items
+                    .push(central::TdMember::Table(Box::new((*x).into_central(s)))),
+                V3Member::Ol(x) => c
+                    .items
+                    .push(central::TdMember::Ol(Box::new((*x).into_central(s)))),
+                V3Member::Ul(x) => c
+                    .items
+                    .push(central::TdMember::Ul(Box::new((*x).into_central(s)))),
+                V3Member::TextComplement(x) => c.items.push(central::TdMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Td, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.align.clone_from(&c.align);
+        v.class.clone_from(&c.class);
+        v.colspan.clone_from(&c.colspan);
+        v.rowspan.clone_from(&c.rowspan);
+        v.style.clone_from(&c.style);
+        v.valign.clone_from(&c.valign);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::TdMember::P(x) => {
+                    if let Some(y) = Some(super::p::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::P(y));
+                    }
+                }
+                central::TdMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Div(y));
+                    }
+                }
+                central::TdMember::Span(_) => to.lose_here(),
+                central::TdMember::Br(_) => to.lose_here(),
+                central::TdMember::Table(x) => {
+                    if let Some(y) = Some(super::table::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Table(y));
+                    }
+                }
+                central::TdMember::Ol(x) => {
+                    if let Some(y) = Some(super::ol::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Ol(y));
+                    }
+                }
+                central::TdMember::Ul(x) => {
+                    if let Some(y) = Some(super::ul::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Ul(y));
+                    }
+                }
+                central::TdMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V2::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V3Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `td`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V4 {
+    pub(crate) align: Option<String>,
+    pub(crate) class: Option<String>,
+    pub(crate) colspan: Option<Decimal>,
+    pub(crate) rowspan: Option<Decimal>,
+    pub(crate) style: Option<String>,
+    pub(crate) valign: Option<String>,
+    pub(crate) items: Vec<V4Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V4Member {
+    P(Box<super::p::V5>),
+    Div(Box<super::div::V4>),
+    Span(Box<super::span::V1>),
+    Br(String),
+    Table(Box<super::table::V4>),
+    Ol(Box<super::ol::V4>),
+    Ul(Box<super::ul::V4>),
+    TextComplement(Box<super::text_complement::V3>),
+}
+
+static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |span |br |(?:table )+|ol |ul |TextComplement ))*$")
+        .expect("generated grammar")
+});
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "colspan") => v.colspan = r.decimal(a.value()),
+                (None, "rowspan") => v.rowspan = r.decimal(a.value()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "valign") => v.valign = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V5::read(r, c))).map(V4Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V4::read(r, c))).map(V4Member::Div)),
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V1::read(r, c))).map(V4Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V4Member::Br)),
+                "table" => v
+                    .items
+                    .extend(Some(Box::new(super::table::V4::read(r, c))).map(V4Member::Table)),
+                "ol" => v
+                    .items
+                    .extend(Some(Box::new(super::ol::V4::read(r, c))).map(V4Member::Ol)),
+                "ul" => v
+                    .items
+                    .extend(Some(Box::new(super::ul::V4::read(r, c))).map(V4Member::Ul)),
+                "TextComplement" => v.items.extend(
+                    Some(Box::new(super::text_complement::V3::read(r, c)))
+                        .map(V4Member::TextComplement),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("align", self.align.as_deref());
+        w.attribute("class", self.class.as_deref());
+        w.attribute("colspan", self.colspan.as_ref().map(Decimal::lexical));
+        w.attribute("rowspan", self.rowspan.as_ref().map(Decimal::lexical));
+        w.attribute("style", self.style.as_deref());
+        w.attribute("valign", self.valign.as_deref());
+        for m in &self.items {
+            match m {
+                V4Member::P(x) => x.write(w, "p"),
+                V4Member::Div(x) => x.write(w, "div"),
+                V4Member::Span(x) => x.write(w, "span"),
+                V4Member::Br(x) => w.text_element("br", x),
+                V4Member::Table(x) => x.write(w, "table"),
+                V4Member::Ol(x) => x.write(w, "ol"),
+                V4Member::Ul(x) => x.write(w, "ul"),
+                V4Member::TextComplement(x) => x.write(w, "TextComplement"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Td {
+        let mut c = central::Td {
+            align: self.align,
+            class: self.class,
+            colspan: self.colspan,
+            rowspan: self.rowspan,
+            style: self.style,
+            valign: self.valign,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V4Member::P(x) => c
+                    .items
+                    .push(central::TdMember::P(Box::new((*x).into_central(s)))),
+                V4Member::Div(x) => c
+                    .items
+                    .push(central::TdMember::Div(Box::new((*x).into_central(s)))),
+                V4Member::Span(x) => c
+                    .items
+                    .push(central::TdMember::Span(Box::new((*x).into_central(s)))),
+                V4Member::Br(x) => c.items.push(central::TdMember::Br(x)),
+                V4Member::Table(x) => c
+                    .items
+                    .push(central::TdMember::Table(Box::new((*x).into_central(s)))),
+                V4Member::Ol(x) => c
+                    .items
+                    .push(central::TdMember::Ol(Box::new((*x).into_central(s)))),
+                V4Member::Ul(x) => c
+                    .items
+                    .push(central::TdMember::Ul(Box::new((*x).into_central(s)))),
+                V4Member::TextComplement(x) => c.items.push(central::TdMember::TextComplement(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Td, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.align.clone_from(&c.align);
+        v.class.clone_from(&c.class);
+        v.colspan.clone_from(&c.colspan);
+        v.rowspan.clone_from(&c.rowspan);
+        v.style.clone_from(&c.style);
+        v.valign.clone_from(&c.valign);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::TdMember::P(x) => {
+                    if let Some(y) = Some(super::p::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::P(y));
+                    }
+                }
+                central::TdMember::Div(x) => {
+                    if let Some(y) = Some(super::div::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Div(y));
+                    }
+                }
+                central::TdMember::Span(x) => {
+                    if let Some(y) = Some(super::span::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Span(y));
+                    }
+                }
+                central::TdMember::Br(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V4Member::Br(y));
+                    }
+                }
+                central::TdMember::Table(x) => {
+                    if let Some(y) = Some(super::table::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Table(y));
+                    }
+                }
+                central::TdMember::Ol(x) => {
+                    if let Some(y) = Some(super::ol::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Ol(y));
+                    }
+                }
+                central::TdMember::Ul(x) => {
+                    if let Some(y) = Some(super::ul::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Ul(y));
+                    }
+                }
+                central::TdMember::TextComplement(x) => {
+                    if let Some(y) =
+                        Some(super::text_complement::V3::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V4Member::TextComplement(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `td`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
+    pub(crate) align: Option<String>,
+    pub(crate) colspan: Option<Decimal>,
+    pub(crate) rowspan: Option<Decimal>,
+    pub(crate) style: Option<String>,
+    pub(crate) valign: Option<String>,
+    pub(crate) items: Vec<V5Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V5Member {
+    P(Box<super::p::V6>),
+    Div(Box<super::div::V5>),
+    Span(Box<super::span::V2>),
+    Br(String),
+    Table(Box<super::table::V5>),
+}
+
+static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:p |div |span |br |(?:table )+))*$").expect("generated grammar")
+});
+
+impl V5 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "colspan") => v.colspan = r.decimal(a.value()),
+                (None, "rowspan") => v.rowspan = r.decimal(a.value()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "valign") => v.valign = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "p" => v
+                    .items
+                    .extend(Some(Box::new(super::p::V6::read(r, c))).map(V5Member::P)),
+                "div" => v
+                    .items
+                    .extend(Some(Box::new(super::div::V5::read(r, c))).map(V5Member::Div)),
+                "span" => v
+                    .items
+                    .extend(Some(Box::new(super::span::V2::read(r, c))).map(V5Member::Span)),
+                "br" => v.items.extend(r.text(c).map(V5Member::Br)),
+                "table" => v
+                    .items
+                    .extend(Some(Box::new(super::table::V5::read(r, c))).map(V5Member::Table)),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_5);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("align", self.align.as_deref());
+        w.attribute("colspan", self.colspan.as_ref().map(Decimal::lexical));
+        w.attribute("rowspan", self.rowspan.as_ref().map(Decimal::lexical));
+        w.attribute("style", self.style.as_deref());
+        w.attribute("valign", self.valign.as_deref());
+        for m in &self.items {
+            match m {
+                V5Member::P(x) => x.write(w, "p"),
+                V5Member::Div(x) => x.write(w, "div"),
+                V5Member::Span(x) => x.write(w, "span"),
+                V5Member::Br(x) => w.text_element("br", x),
+                V5Member::Table(x) => x.write(w, "table"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Td {
+        let mut c = central::Td {
+            align: self.align,
+            colspan: self.colspan,
+            rowspan: self.rowspan,
+            style: self.style,
+            valign: self.valign,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V5Member::P(x) => c
+                    .items
+                    .push(central::TdMember::P(Box::new((*x).into_central(s)))),
+                V5Member::Div(x) => c
+                    .items
+                    .push(central::TdMember::Div(Box::new((*x).into_central(s)))),
+                V5Member::Span(x) => c
+                    .items
+                    .push(central::TdMember::Span(Box::new((*x).into_central(s)))),
+                V5Member::Br(x) => c.items.push(central::TdMember::Br(x)),
+                V5Member::Table(x) => c
                     .items
                     .push(central::TdMember::Table(Box::new((*x).into_central(s)))),
             }
@@ -340,32 +953,33 @@ impl V2 {
             to.enter(name, *index);
             match m {
                 central::TdMember::P(x) => {
-                    if let Some(y) = Some(super::p::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::P(y));
+                    if let Some(y) = Some(super::p::V6::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::P(y));
                     }
                 }
                 central::TdMember::Div(x) => {
-                    if let Some(y) = Some(super::div::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Div(y));
+                    if let Some(y) = Some(super::div::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Div(y));
                     }
                 }
                 central::TdMember::Span(x) => {
                     if let Some(y) = Some(super::span::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Span(y));
+                        v.items.push(V5Member::Span(y));
                     }
                 }
                 central::TdMember::Br(x) => {
                     if let Some(y) = Some(x.clone()) {
-                        v.items.push(V2Member::Br(y));
+                        v.items.push(V5Member::Br(y));
                     }
                 }
                 central::TdMember::Table(x) => {
-                    if let Some(y) = Some(super::table::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Table(y));
+                    if let Some(y) = Some(super::table::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Table(y));
                     }
                 }
                 central::TdMember::Ol(_) => to.lose_here(),
                 central::TdMember::Ul(_) => to.lose_here(),
+                central::TdMember::TextComplement(_) => to.lose_here(),
             }
             to.leave();
         }

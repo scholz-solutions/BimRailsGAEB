@@ -107,6 +107,17 @@ pub struct Unfit {
     pub path: String,
     /// What does not fit.
     pub message: String,
+    /// Whether GAEB forbids it, rather than only the XSD lacking it.
+    pub error: bool,
+}
+
+/// GAEB has no polymorphic types: no abstract types, no substitution groups,
+/// and every derived type is named where it is used. A type substitution with
+/// `xsi:type` is therefore not part of a GAEB document.
+const NO_TYPE_SUBSTITUTION: &str = "GAEB has no polymorphic types, so xsi:type is not allowed";
+
+fn substitutes_type(node: Node<'_, '_>) -> bool {
+    node.attribute((XSI_NAMESPACE, "type")).is_some()
 }
 
 /// The path of an element: names from the root, with the position among
@@ -139,7 +150,7 @@ pub(crate) fn path(node: Node<'_, '_>) -> String {
 /// Reads elements into the generated types of one XSD.
 pub(crate) struct Reader {
     namespace: String,
-    open: Vec<Option<String>>,
+    open: Vec<Option<(String, bool)>>,
     /// The parts that do not fit, in document order.
     pub(crate) unfit: Vec<Unfit>,
     /// `xsi` attributes of the root element.
@@ -169,13 +180,25 @@ impl Reader {
 
     fn fail(&mut self, message: String) {
         if let Some(slot @ None) = self.open.last_mut() {
-            *slot = Some(message);
+            *slot = Some((message, false));
+        }
+    }
+
+    // An error replaces a message about the XSD: it is the reason to report.
+    fn forbid(&mut self, message: &str) {
+        if let Some(slot) = self.open.last_mut()
+            && !slot.as_ref().is_some_and(|(_, error)| *error)
+        {
+            *slot = Some((message.to_owned(), true));
         }
     }
 
     /// Start reading an element of a complex type.
     pub(crate) fn open(&mut self, node: Node<'_, '_>) {
         self.open.push(None);
+        if substitutes_type(node) {
+            self.forbid(NO_TYPE_SUBSTITUTION);
+        }
         for child in node.children() {
             if let Some(pi) = child.pi() {
                 self.fail(format!("processing instruction <?{}?>", pi.target));
@@ -202,8 +225,11 @@ impl Reader {
         ns: Option<&str>,
         value: &str,
     ) {
-        if ns == Some(XSI_NAMESPACE) && node.parent().is_some_and(|p| p.is_root()) {
+        let location = matches!(name, "schemaLocation" | "noNamespaceSchemaLocation");
+        if ns == Some(XSI_NAMESPACE) && location && node.parent().is_some_and(|p| p.is_root()) {
             self.root_xsi.push((name.to_owned(), value.to_owned()));
+        } else if ns == Some(XSI_NAMESPACE) && name == "type" {
+            // Reported by `open`.
         } else {
             self.fail(format!("attribute {name} is not in the XSD"));
         }
@@ -244,10 +270,11 @@ impl Reader {
 
     /// Finish an element without child elements.
     pub(crate) fn close_simple(&mut self, node: Node<'_, '_>) -> Option<Xml> {
-        let message = self.open.pop().flatten()?;
+        let (message, error) = self.open.pop().flatten()?;
         self.unfit.push(Unfit {
             path: path(node),
             message,
+            error,
         });
         Some(Xml::of(node))
     }
@@ -280,6 +307,10 @@ impl Reader {
 
     /// A child element whose XSD type is simple text.
     pub(crate) fn text(&mut self, node: Node<'_, '_>) -> Option<String> {
+        if substitutes_type(node) {
+            self.forbid(NO_TYPE_SUBSTITUTION);
+            return None;
+        }
         if node.attributes().len() > 0 || node.children().any(|c| c.pi().is_some()) {
             self.fail(format!(
                 "element {} has more than text",
@@ -290,7 +321,7 @@ impl Reader {
         self.open.push(None);
         let text = self.content(node);
         let failed = self.open.pop().flatten();
-        if let Some(message) = failed {
+        if let Some((message, _)) = failed {
             self.fail(message);
             return None;
         }

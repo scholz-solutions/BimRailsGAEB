@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -66,7 +66,7 @@ impl V1 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -252,7 +252,7 @@ impl V1 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -287,7 +287,7 @@ pub(crate) struct V2 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -337,7 +337,7 @@ impl V2 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -537,7 +537,7 @@ impl V2 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -574,7 +574,7 @@ pub(crate) struct V3 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -620,7 +620,7 @@ impl V3 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -814,7 +814,7 @@ impl V3 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -852,7 +852,7 @@ pub(crate) struct V4 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -902,7 +902,7 @@ impl V4 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -1102,7 +1102,7 @@ impl V4 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -1139,7 +1139,7 @@ pub(crate) struct V5 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -1184,7 +1184,7 @@ impl V5 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -1370,7 +1370,7 @@ impl V5 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -1405,7 +1405,7 @@ pub(crate) struct V6 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -1455,7 +1455,7 @@ impl V6 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -1655,7 +1655,7 @@ impl V6 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -1692,7 +1692,7 @@ pub(crate) struct V7 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -1738,7 +1738,7 @@ impl V7 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -1932,7 +1932,7 @@ impl V7 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
@@ -1970,7 +1970,7 @@ pub(crate) struct V8 {
     pub(crate) descr: Option<Box<super::ml_text::V1>>,
     pub(crate) cat_id: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) description: Option<Box<super::description::V2>>,
+    pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) remark: Option<Box<super::ml_text::V1>>,
     pub(crate) property: Vec<super::property::V1>,
     pub(crate) bill_element: Option<String>,
@@ -2020,7 +2020,7 @@ impl V8 {
                     .ctlg_assign
                     .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 "Description" => {
-                    let x = Some(Box::new(super::description::V2::read(r, c)));
+                    let x = Some(Box::new(super::description::V3::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "Remark" => {
@@ -2220,7 +2220,7 @@ impl V8 {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V2::from_central(x, to)).map(Box::new)
+            Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
         v.remark = to.one("Remark", c.remark.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)

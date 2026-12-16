@@ -180,6 +180,8 @@ impl V1 {
             };
         }
         let mut v = Self::default();
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.prj_id = to.one("PrjID", c.prj_id.as_ref(), |x, _| Some(x.clone()));
@@ -297,6 +299,8 @@ impl V2 {
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.prj_id = to.one("PrjID", c.prj_id.as_ref(), |x, _| Some(x.clone()));
@@ -452,6 +456,8 @@ impl V3 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.alter_bid_perm.is_some()), "AlterBidPerm");
         to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.prj_id = to.one("PrjID", c.prj_id.as_ref(), |x, _| Some(x.clone()));
@@ -477,6 +483,98 @@ impl V3 {
 /// A variant of `PrjInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V4 {
+    pub(crate) ref_prj_name: Option<String>,
+    pub(crate) ref_prj_id: Option<String>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:RefPrjName )?(?:RefPrjID )?)$").expect("generated grammar")
+});
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "RefPrjName" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_prj_name, x, "RefPrjName");
+                }
+                "RefPrjID" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_prj_id, x, "RefPrjID");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.ref_prj_name {
+            w.text_element("RefPrjName", x);
+        }
+        if let Some(x) = &self.ref_prj_id {
+            w.text_element("RefPrjID", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::PrjInfo {
+        let mut c = central::PrjInfo {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.ref_prj_name {
+            c.ref_prj_name = Some(x);
+        }
+        if let Some(x) = self.ref_prj_id {
+            c.ref_prj_id = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::PrjInfo, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.name_prj.is_some()), "NamePrj");
+        to.lose_all(usize::from(c.prj_id.is_some()), "PrjID");
+        to.lose_all(usize::from(c.lbl_prj.is_some()), "LblPrj");
+        to.lose_all(usize::from(c.descrip.is_some()), "Descrip");
+        to.lose_all(usize::from(c.cur.is_some()), "Cur");
+        to.lose_all(usize::from(c.cur_lbl.is_some()), "CurLbl");
+        to.lose_all(usize::from(c.bid_comm_perm.is_some()), "BidCommPerm");
+        to.lose_all(usize::from(c.alter_bid_perm.is_some()), "AlterBidPerm");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(c.communication.len(), "Communication");
+        v.ref_prj_name = to.one("RefPrjName", c.ref_prj_name.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ref_prj_id = to.one("RefPrjID", c.ref_prj_id.as_ref(), |x, _| Some(x.clone()));
+        v
+    }
+}
+
+/// A variant of `PrjInfo`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
     pub(crate) name_prj: Option<String>,
     pub(crate) prj_id: Option<String>,
     pub(crate) lbl_prj: Option<String>,
@@ -489,11 +587,11 @@ pub(crate) struct V4 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:NamePrj )?(?:PrjID )?(?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:AddText )*(?:UPFracDig )?(?:CtlgAssign )*)$").expect("generated grammar")
 });
 
-impl V4 {
+impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -539,7 +637,7 @@ impl V4 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_4);
+        v.kept = r.close(n, &GRAMMAR_5);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -621,6 +719,8 @@ impl V4 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.bid_comm_perm.is_some()), "BidCommPerm");
         to.lose_all(usize::from(c.alter_bid_perm.is_some()), "AlterBidPerm");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.prj_id = to.one("PrjID", c.prj_id.as_ref(), |x, _| Some(x.clone()));
@@ -643,7 +743,7 @@ impl V4 {
 
 /// A variant of `PrjInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V5 {
+pub(crate) struct V6 {
     pub(crate) name_prj: Option<String>,
     pub(crate) lbl_prj: Option<String>,
     pub(crate) descrip: Option<Box<super::f_text::V1>>,
@@ -656,11 +756,11 @@ pub(crate) struct V5 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:NamePrj )?(?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:BidCommPerm )?(?:AlterBidPerm )?(?:AddText )*(?:UPFracDig )?)$").expect("generated grammar")
 });
 
-impl V5 {
+impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -707,7 +807,7 @@ impl V5 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_5);
+        v.kept = r.close(n, &GRAMMAR_6);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -789,6 +889,8 @@ impl V5 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.prj_id.is_some()), "PrjID");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
@@ -813,16 +915,16 @@ impl V5 {
 
 /// A variant of `PrjInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V6 {
+pub(crate) struct V7 {
     pub(crate) name_prj: Option<String>,
     pub(crate) lbl_prj: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_6: LazyLock<Regex> =
+static GRAMMAR_7: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:NamePrj (?:LblPrj )?)$").expect("generated grammar"));
 
-impl V6 {
+impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -844,7 +946,7 @@ impl V6 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_6);
+        v.kept = r.close(n, &GRAMMAR_7);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -891,155 +993,11 @@ impl V6 {
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
-        v
-    }
-}
-
-/// A variant of `PrjInfo`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V7 {
-    pub(crate) name_prj: Option<String>,
-    pub(crate) lbl_prj: Option<String>,
-    pub(crate) descrip: Option<Box<super::f_text::V1>>,
-    pub(crate) cur: Option<String>,
-    pub(crate) cur_lbl: Option<String>,
-    pub(crate) bid_comm_perm: Option<String>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:NamePrj )?(?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:BidCommPerm )?(?:AddText )*)$").expect("generated grammar")
-});
-
-impl V7 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "NamePrj" => {
-                    let x = r.text(c);
-                    r.set(&mut v.name_prj, x, "NamePrj");
-                }
-                "LblPrj" => {
-                    let x = r.text(c);
-                    r.set(&mut v.lbl_prj, x, "LblPrj");
-                }
-                "Descrip" => {
-                    let x = Some(Box::new(super::f_text::V1::read(r, c)));
-                    r.set(&mut v.descrip, x, "Descrip");
-                }
-                "Cur" => {
-                    let x = r.text(c);
-                    r.set(&mut v.cur, x, "Cur");
-                }
-                "CurLbl" => {
-                    let x = r.text(c);
-                    r.set(&mut v.cur_lbl, x, "CurLbl");
-                }
-                "BidCommPerm" => {
-                    let x = r.text(c);
-                    r.set(&mut v.bid_comm_perm, x, "BidCommPerm");
-                }
-                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_7);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.name_prj {
-            w.text_element("NamePrj", x);
-        }
-        if let Some(x) = &self.lbl_prj {
-            w.text_element("LblPrj", x);
-        }
-        if let Some(x) = &self.descrip {
-            x.write(w, "Descrip");
-        }
-        if let Some(x) = &self.cur {
-            w.text_element("Cur", x);
-        }
-        if let Some(x) = &self.cur_lbl {
-            w.text_element("CurLbl", x);
-        }
-        if let Some(x) = &self.bid_comm_perm {
-            w.text_element("BidCommPerm", x);
-        }
-        for x in &self.add_text {
-            x.write(w, "AddText");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::PrjInfo {
-        let mut c = central::PrjInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.name_prj {
-            c.name_prj = Some(x);
-        }
-        if let Some(x) = self.lbl_prj {
-            c.lbl_prj = Some(x);
-        }
-        if let Some(x) = self.descrip {
-            c.descrip = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.cur {
-            c.cur = Some(x);
-        }
-        if let Some(x) = self.cur_lbl {
-            c.cur_lbl = Some(x);
-        }
-        if let Some(x) = self.bid_comm_perm {
-            c.bid_comm_perm = Some(x);
-        }
-        for x in self.add_text {
-            c.add_text.push(x.into_central(s));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::PrjInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_id.is_some()), "PrjID");
-        to.lose_all(usize::from(c.alter_bid_perm.is_some()), "AlterBidPerm");
-        to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
-        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        to.lose_all(c.communication.len(), "Communication");
-        v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
-        v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
-            Some(super::f_text::V1::from_central(x, to)).map(Box::new)
-        });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
-        v.bid_comm_perm = to.one("BidCommPerm", c.bid_comm_perm.as_ref(), |x, _| {
-            Some(x.clone())
-        });
-        v.add_text = to.many("AddText", &c.add_text, |x, to| {
-            Some(super::add_text::V1::from_central(x, to))
-        });
         v
     }
 }
@@ -1052,13 +1010,13 @@ pub(crate) struct V8 {
     pub(crate) descrip: Option<Box<super::f_text::V1>>,
     pub(crate) cur: Option<String>,
     pub(crate) cur_lbl: Option<String>,
+    pub(crate) bid_comm_perm: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) up_frac_dig: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:NamePrj )?(?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:AddText )*(?:UPFracDig )?)$").expect("generated grammar")
+    Regex::new("^(?:(?:NamePrj )?(?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:BidCommPerm )?(?:AddText )*)$").expect("generated grammar")
 });
 
 impl V8 {
@@ -1092,6 +1050,154 @@ impl V8 {
                     let x = r.text(c);
                     r.set(&mut v.cur_lbl, x, "CurLbl");
                 }
+                "BidCommPerm" => {
+                    let x = r.text(c);
+                    r.set(&mut v.bid_comm_perm, x, "BidCommPerm");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_8);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.name_prj {
+            w.text_element("NamePrj", x);
+        }
+        if let Some(x) = &self.lbl_prj {
+            w.text_element("LblPrj", x);
+        }
+        if let Some(x) = &self.descrip {
+            x.write(w, "Descrip");
+        }
+        if let Some(x) = &self.cur {
+            w.text_element("Cur", x);
+        }
+        if let Some(x) = &self.cur_lbl {
+            w.text_element("CurLbl", x);
+        }
+        if let Some(x) = &self.bid_comm_perm {
+            w.text_element("BidCommPerm", x);
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::PrjInfo {
+        let mut c = central::PrjInfo {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.name_prj {
+            c.name_prj = Some(x);
+        }
+        if let Some(x) = self.lbl_prj {
+            c.lbl_prj = Some(x);
+        }
+        if let Some(x) = self.descrip {
+            c.descrip = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.cur {
+            c.cur = Some(x);
+        }
+        if let Some(x) = self.cur_lbl {
+            c.cur_lbl = Some(x);
+        }
+        if let Some(x) = self.bid_comm_perm {
+            c.bid_comm_perm = Some(x);
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::PrjInfo, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_id.is_some()), "PrjID");
+        to.lose_all(usize::from(c.alter_bid_perm.is_some()), "AlterBidPerm");
+        to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
+        to.lose_all(c.communication.len(), "Communication");
+        v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
+        v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
+            Some(super::f_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.bid_comm_perm = to.one("BidCommPerm", c.bid_comm_perm.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `PrjInfo`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V9 {
+    pub(crate) name_prj: Option<String>,
+    pub(crate) lbl_prj: Option<String>,
+    pub(crate) descrip: Option<Box<super::f_text::V1>>,
+    pub(crate) cur: Option<String>,
+    pub(crate) cur_lbl: Option<String>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) up_frac_dig: Option<Decimal>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:NamePrj )?(?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:AddText )*(?:UPFracDig )?)$").expect("generated grammar")
+});
+
+impl V9 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "NamePrj" => {
+                    let x = r.text(c);
+                    r.set(&mut v.name_prj, x, "NamePrj");
+                }
+                "LblPrj" => {
+                    let x = r.text(c);
+                    r.set(&mut v.lbl_prj, x, "LblPrj");
+                }
+                "Descrip" => {
+                    let x = Some(Box::new(super::f_text::V1::read(r, c)));
+                    r.set(&mut v.descrip, x, "Descrip");
+                }
+                "Cur" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cur, x, "Cur");
+                }
+                "CurLbl" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cur_lbl, x, "CurLbl");
+                }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 "UPFracDig" => {
                     let x = r.text_decimal(c);
@@ -1100,7 +1206,7 @@ impl V8 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_8);
+        v.kept = r.close(n, &GRAMMAR_9);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1172,6 +1278,8 @@ impl V8 {
         to.lose_all(usize::from(c.bid_comm_perm.is_some()), "BidCommPerm");
         to.lose_all(usize::from(c.alter_bid_perm.is_some()), "AlterBidPerm");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         to.lose_all(c.communication.len(), "Communication");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
@@ -1190,10 +1298,10 @@ impl V8 {
 
 /// A variant of `PrjInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V9 {
+pub(crate) struct V10 {
     pub(crate) name_prj: Option<String>,
     pub(crate) lbl_prj: Option<String>,
-    pub(crate) descrip: Option<Box<super::f_text::V2>>,
+    pub(crate) descrip: Option<Box<super::f_text::V7>>,
     pub(crate) cur: Option<String>,
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_comm_perm: Option<String>,
@@ -1204,11 +1312,11 @@ pub(crate) struct V9 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:NamePrj (?:LblPrj )?(?:Descrip )?(?:(?:Cur (?:CurLbl )?))?(?:BidCommPerm )?(?:AlterBidPerm )?(?:Communication )*(?:AddText )*(?:UPFracDig )?)$").expect("generated grammar")
 });
 
-impl V9 {
+impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1228,7 +1336,7 @@ impl V9 {
                     r.set(&mut v.lbl_prj, x, "LblPrj");
                 }
                 "Descrip" => {
-                    let x = Some(Box::new(super::f_text::V2::read(r, c)));
+                    let x = Some(Box::new(super::f_text::V7::read(r, c)));
                     r.set(&mut v.descrip, x, "Descrip");
                 }
                 "Cur" => {
@@ -1258,7 +1366,7 @@ impl V9 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_9);
+        v.kept = r.close(n, &GRAMMAR_10);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1346,10 +1454,12 @@ impl V9 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.prj_id.is_some()), "PrjID");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
-            Some(super::f_text::V2::from_central(x, to)).map(Box::new)
+            Some(super::f_text::V7::from_central(x, to)).map(Box::new)
         });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
         v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
@@ -1372,18 +1482,18 @@ impl V9 {
 
 /// A variant of `PrjInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V10 {
+pub(crate) struct V11 {
     pub(crate) name_prj: Option<String>,
     pub(crate) lbl_prj: Option<String>,
     pub(crate) communication: Vec<super::communication::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:NamePrj (?:LblPrj )?(?:Communication )*)$").expect("generated grammar")
 });
 
-impl V10 {
+impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1408,7 +1518,7 @@ impl V10 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_10);
+        v.kept = r.close(n, &GRAMMAR_11);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1461,6 +1571,8 @@ impl V10 {
         to.lose_all(c.add_text.len(), "AddText");
         to.lose_all(usize::from(c.up_frac_dig.is_some()), "UPFracDig");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ref_prj_name.is_some()), "RefPrjName");
+        to.lose_all(usize::from(c.ref_prj_id.is_some()), "RefPrjID");
         v.name_prj = to.one("NamePrj", c.name_prj.as_ref(), |x, _| Some(x.clone()));
         v.lbl_prj = to.one("LblPrj", c.lbl_prj.as_ref(), |x, _| Some(x.clone()));
         v.communication = to.many("Communication", &c.communication, |x, to| {

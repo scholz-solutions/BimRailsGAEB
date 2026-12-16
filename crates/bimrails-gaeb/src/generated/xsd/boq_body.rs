@@ -1071,22 +1071,13 @@ impl V8 {
 /// A variant of `BoQBody`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V9 {
+    pub(crate) boq_ctgy: Vec<super::boq_ctgy::V9>,
     pub(crate) itemlist: Option<Box<super::itemlist::V9>>,
-    pub(crate) items: Vec<V9Member>,
     pub(crate) kept: Option<Xml>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V9Member {
-    Remark(Box<super::remark::V2>),
-    PerfDescr(Box<super::perf_descr::V2>),
-    BoQCtgy(Box<super::boq_ctgy::V9>),
-}
-
-static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
-        .expect("generated grammar")
-});
+static GRAMMAR_9: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:(?:BoQCtgy )+|Itemlist ))?$").expect("generated grammar"));
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1099,19 +1090,11 @@ impl V9 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
+                "BoQCtgy" => v.boq_ctgy.extend(Some(super::boq_ctgy::V9::read(r, c))),
                 "Itemlist" => {
                     let x = Some(Box::new(super::itemlist::V9::read(r, c)));
                     r.set(&mut v.itemlist, x, "Itemlist");
                 }
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V9Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V9Member::PerfDescr),
-                ),
-                "BoQCtgy" => v
-                    .items
-                    .extend(Some(Box::new(super::boq_ctgy::V9::read(r, c))).map(V9Member::BoQCtgy)),
                 _ => r.unexpected(c),
             }
         }
@@ -1124,12 +1107,8 @@ impl V9 {
             return;
         }
         w.start(name);
-        for m in &self.items {
-            match m {
-                V9Member::Remark(x) => x.write(w, "Remark"),
-                V9Member::PerfDescr(x) => x.write(w, "PerfDescr"),
-                V9Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
-            }
+        for x in &self.boq_ctgy {
+            x.write(w, "BoQCtgy");
         }
         if let Some(x) = &self.itemlist {
             x.write(w, "Itemlist");
@@ -1141,18 +1120,9 @@ impl V9 {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
             ..Default::default()
         };
-        for m in self.items {
-            match m {
-                V9Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V9Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
-                V9Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
-                    (*x).into_central(s),
-                ))),
-            }
+        for x in self.boq_ctgy {
+            c.items
+                .push(central::BoQBodyMember::BoQCtgy(Box::new(x.into_central(s))));
         }
         if let Some(x) = self.itemlist {
             c.itemlist = Some(Box::new((*x).into_central(s)));
@@ -1177,22 +1147,11 @@ impl V9 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V9Member::Remark(y));
-                    }
-                }
-                central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V9Member::PerfDescr(y));
-                    }
-                }
-                central::BoQBodyMember::BoQCtgy(x) => {
-                    if let Some(y) = Some(super::boq_ctgy::V9::from_central(x, to)).map(Box::new) {
-                        v.items.push(V9Member::BoQCtgy(y));
-                    }
-                }
+                central::BoQBodyMember::Remark(_) => to.lose_here(),
+                central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
+                central::BoQBodyMember::BoQCtgy(x) => v
+                    .boq_ctgy
+                    .extend(Some(super::boq_ctgy::V9::from_central(x, to))),
             }
             to.leave();
         }
@@ -1210,12 +1169,14 @@ pub(crate) struct V10 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V10Member {
-    Remark(Box<super::remark::V6>),
+    Remark(Box<super::remark::V2>),
+    PerfDescr(Box<super::perf_descr::V2>),
     BoQCtgy(Box<super::boq_ctgy::V10>),
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
+        .expect("generated grammar")
 });
 
 impl V10 {
@@ -1235,7 +1196,10 @@ impl V10 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V10Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V10Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V10Member::PerfDescr),
+                ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V10::read(r, c))).map(V10Member::BoQCtgy),
                 ),
@@ -1254,6 +1218,7 @@ impl V10 {
         for m in &self.items {
             match m {
                 V10Member::Remark(x) => x.write(w, "Remark"),
+                V10Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V10Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -1272,6 +1237,9 @@ impl V10 {
                 V10Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
+                V10Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
                 V10Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -1301,11 +1269,16 @@ impl V10 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
                         v.items.push(V10Member::Remark(y));
                     }
                 }
-                central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
+                central::BoQBodyMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V10Member::PerfDescr(y));
+                    }
+                }
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V10::from_central(x, to)).map(Box::new) {
                         v.items.push(V10Member::BoQCtgy(y));
@@ -1328,11 +1301,12 @@ pub(crate) struct V11 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V11Member {
+    Remark(Box<super::remark::V6>),
     BoQCtgy(Box<super::boq_ctgy::V11>),
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
 });
 
 impl V11 {
@@ -1350,6 +1324,9 @@ impl V11 {
                     let x = Some(Box::new(super::itemlist::V11::read(r, c)));
                     r.set(&mut v.itemlist, x, "Itemlist");
                 }
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V11Member::Remark)),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V11::read(r, c))).map(V11Member::BoQCtgy),
                 ),
@@ -1367,6 +1344,7 @@ impl V11 {
         w.start(name);
         for m in &self.items {
             match m {
+                V11Member::Remark(x) => x.write(w, "Remark"),
                 V11Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -1382,6 +1360,9 @@ impl V11 {
         };
         for m in self.items {
             match m {
+                V11Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
                 V11Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -1410,7 +1391,11 @@ impl V11 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::BoQBodyMember::Remark(_) => to.lose_here(),
+                central::BoQBodyMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
+                        v.items.push(V11Member::Remark(y));
+                    }
+                }
                 central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V11::from_central(x, to)).map(Box::new) {
@@ -1540,12 +1525,11 @@ pub(crate) struct V13 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V13Member {
-    Remark(Box<super::remark::V6>),
     BoQCtgy(Box<super::boq_ctgy::V13>),
 }
 
 static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
 });
 
 impl V13 {
@@ -1563,9 +1547,6 @@ impl V13 {
                     let x = Some(Box::new(super::itemlist::V13::read(r, c)));
                     r.set(&mut v.itemlist, x, "Itemlist");
                 }
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V13Member::Remark)),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V13::read(r, c))).map(V13Member::BoQCtgy),
                 ),
@@ -1583,7 +1564,6 @@ impl V13 {
         w.start(name);
         for m in &self.items {
             match m {
-                V13Member::Remark(x) => x.write(w, "Remark"),
                 V13Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -1599,9 +1579,6 @@ impl V13 {
         };
         for m in self.items {
             match m {
-                V13Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
                 V13Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -1630,11 +1607,7 @@ impl V13 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
-                        v.items.push(V13Member::Remark(y));
-                    }
-                }
+                central::BoQBodyMember::Remark(_) => to.lose_here(),
                 central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V13::from_central(x, to)).map(Box::new) {
@@ -1658,14 +1631,12 @@ pub(crate) struct V14 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V14Member {
-    Remark(Box<super::remark::V1>),
-    PerfDescr(Box<super::perf_descr::V1>),
+    Remark(Box<super::remark::V6>),
     BoQCtgy(Box<super::boq_ctgy::V14>),
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
-        .expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
 });
 
 impl V14 {
@@ -1685,10 +1656,7 @@ impl V14 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V1::read(r, c))).map(V14Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V1::read(r, c))).map(V14Member::PerfDescr),
-                ),
+                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V14Member::Remark)),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V14::read(r, c))).map(V14Member::BoQCtgy),
                 ),
@@ -1707,7 +1675,6 @@ impl V14 {
         for m in &self.items {
             match m {
                 V14Member::Remark(x) => x.write(w, "Remark"),
-                V14Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V14Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -1726,9 +1693,6 @@ impl V14 {
                 V14Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V14Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
                 V14Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -1758,16 +1722,11 @@ impl V14 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V1::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
                         v.items.push(V14Member::Remark(y));
                     }
                 }
-                central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V1::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V14Member::PerfDescr(y));
-                    }
-                }
+                central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V14::from_central(x, to)).map(Box::new) {
                         v.items.push(V14Member::BoQCtgy(y));
@@ -1922,8 +1881,8 @@ pub(crate) struct V16 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V16Member {
-    Remark(Box<super::remark::V2>),
-    PerfDescr(Box<super::perf_descr::V2>),
+    Remark(Box<super::remark::V1>),
+    PerfDescr(Box<super::perf_descr::V1>),
     BoQCtgy(Box<super::boq_ctgy::V16>),
 }
 
@@ -1949,9 +1908,9 @@ impl V16 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V16Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V1::read(r, c))).map(V16Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V16Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V1::read(r, c))).map(V16Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V16::read(r, c))).map(V16Member::BoQCtgy),
@@ -2022,12 +1981,12 @@ impl V16 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V1::from_central(x, to)).map(Box::new) {
                         v.items.push(V16Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V1::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V16Member::PerfDescr(y));
                     }
@@ -2054,8 +2013,8 @@ pub(crate) struct V17 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V17Member {
-    Remark(Box<super::remark::V3>),
-    PerfDescr(Box<super::perf_descr::V3>),
+    Remark(Box<super::remark::V2>),
+    PerfDescr(Box<super::perf_descr::V2>),
     BoQCtgy(Box<super::boq_ctgy::V17>),
 }
 
@@ -2081,9 +2040,9 @@ impl V17 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V3::read(r, c))).map(V17Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V17Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V3::read(r, c))).map(V17Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V17Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V17::read(r, c))).map(V17Member::BoQCtgy),
@@ -2154,12 +2113,12 @@ impl V17 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V3::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
                         v.items.push(V17Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V3::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V17Member::PerfDescr(y));
                     }
@@ -2186,8 +2145,8 @@ pub(crate) struct V18 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V18Member {
-    Remark(Box<super::remark::V4>),
-    PerfDescr(Box<super::perf_descr::V4>),
+    Remark(Box<super::remark::V3>),
+    PerfDescr(Box<super::perf_descr::V3>),
     BoQCtgy(Box<super::boq_ctgy::V18>),
 }
 
@@ -2213,9 +2172,9 @@ impl V18 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V4::read(r, c))).map(V18Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V3::read(r, c))).map(V18Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V4::read(r, c))).map(V18Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V3::read(r, c))).map(V18Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V18::read(r, c))).map(V18Member::BoQCtgy),
@@ -2286,12 +2245,12 @@ impl V18 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V4::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V3::from_central(x, to)).map(Box::new) {
                         v.items.push(V18Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V4::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V3::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V18Member::PerfDescr(y));
                     }
@@ -2318,8 +2277,8 @@ pub(crate) struct V19 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V19Member {
-    Remark(Box<super::remark::V5>),
-    PerfDescr(Box<super::perf_descr::V5>),
+    Remark(Box<super::remark::V4>),
+    PerfDescr(Box<super::perf_descr::V4>),
     BoQCtgy(Box<super::boq_ctgy::V19>),
 }
 
@@ -2345,9 +2304,9 @@ impl V19 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V19Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V4::read(r, c))).map(V19Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V19Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V4::read(r, c))).map(V19Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V19::read(r, c))).map(V19Member::BoQCtgy),
@@ -2418,12 +2377,12 @@ impl V19 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V4::from_central(x, to)).map(Box::new) {
                         v.items.push(V19Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V4::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V19Member::PerfDescr(y));
                     }
@@ -2582,8 +2541,8 @@ pub(crate) struct V21 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V21Member {
-    Remark(Box<super::remark::V7>),
-    PerfDescr(Box<super::perf_descr::V6>),
+    Remark(Box<super::remark::V5>),
+    PerfDescr(Box<super::perf_descr::V5>),
     BoQCtgy(Box<super::boq_ctgy::V21>),
 }
 
@@ -2609,9 +2568,9 @@ impl V21 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V7::read(r, c))).map(V21Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V21Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V6::read(r, c))).map(V21Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V21Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V21::read(r, c))).map(V21Member::BoQCtgy),
@@ -2682,12 +2641,12 @@ impl V21 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V7::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
                         v.items.push(V21Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V6::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V21Member::PerfDescr(y));
                     }
@@ -2846,8 +2805,8 @@ pub(crate) struct V23 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V23Member {
-    Remark(Box<super::remark::V8>),
-    PerfDescr(Box<super::perf_descr::V7>),
+    Remark(Box<super::remark::V7>),
+    PerfDescr(Box<super::perf_descr::V6>),
     BoQCtgy(Box<super::boq_ctgy::V23>),
 }
 
@@ -2873,9 +2832,9 @@ impl V23 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V23Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V7::read(r, c))).map(V23Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V23Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V6::read(r, c))).map(V23Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V23::read(r, c))).map(V23Member::BoQCtgy),
@@ -2946,12 +2905,12 @@ impl V23 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V7::from_central(x, to)).map(Box::new) {
                         v.items.push(V23Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V6::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V23Member::PerfDescr(y));
                     }
@@ -2978,8 +2937,8 @@ pub(crate) struct V24 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V24Member {
-    Remark(Box<super::remark::V9>),
-    PerfDescr(Box<super::perf_descr::V8>),
+    Remark(Box<super::remark::V8>),
+    PerfDescr(Box<super::perf_descr::V7>),
     BoQCtgy(Box<super::boq_ctgy::V24>),
 }
 
@@ -3005,9 +2964,9 @@ impl V24 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V9::read(r, c))).map(V24Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V24Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V8::read(r, c))).map(V24Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V24Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V24::read(r, c))).map(V24Member::BoQCtgy),
@@ -3078,12 +3037,12 @@ impl V24 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V9::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
                         v.items.push(V24Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V8::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V24Member::PerfDescr(y));
                     }
@@ -3110,8 +3069,8 @@ pub(crate) struct V25 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V25Member {
-    Remark(Box<super::remark::V10>),
-    PerfDescr(Box<super::perf_descr::V9>),
+    Remark(Box<super::remark::V9>),
+    PerfDescr(Box<super::perf_descr::V8>),
     BoQCtgy(Box<super::boq_ctgy::V25>),
 }
 
@@ -3137,9 +3096,9 @@ impl V25 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V10::read(r, c))).map(V25Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V9::read(r, c))).map(V25Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V9::read(r, c))).map(V25Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V8::read(r, c))).map(V25Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V25::read(r, c))).map(V25Member::BoQCtgy),
@@ -3210,12 +3169,12 @@ impl V25 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V10::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V9::from_central(x, to)).map(Box::new) {
                         v.items.push(V25Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V9::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V8::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V25Member::PerfDescr(y));
                     }
@@ -3242,8 +3201,8 @@ pub(crate) struct V26 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V26Member {
-    Remark(Box<super::remark::V11>),
-    PerfDescr(Box<super::perf_descr::V10>),
+    Remark(Box<super::remark::V10>),
+    PerfDescr(Box<super::perf_descr::V9>),
     BoQCtgy(Box<super::boq_ctgy::V26>),
 }
 
@@ -3269,9 +3228,9 @@ impl V26 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V11::read(r, c))).map(V26Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V10::read(r, c))).map(V26Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V10::read(r, c))).map(V26Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V9::read(r, c))).map(V26Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V26::read(r, c))).map(V26Member::BoQCtgy),
@@ -3342,12 +3301,12 @@ impl V26 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V11::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V10::from_central(x, to)).map(Box::new) {
                         v.items.push(V26Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V10::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V9::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V26Member::PerfDescr(y));
                     }
@@ -3638,8 +3597,8 @@ pub(crate) struct V29 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V29Member {
-    Remark(Box<super::remark::V8>),
-    PerfDescr(Box<super::perf_descr::V7>),
+    Remark(Box<super::remark::V11>),
+    PerfDescr(Box<super::perf_descr::V10>),
     BoQCtgy(Box<super::boq_ctgy::V29>),
 }
 
@@ -3665,9 +3624,9 @@ impl V29 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V29Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V11::read(r, c))).map(V29Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V29Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V10::read(r, c))).map(V29Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V29::read(r, c))).map(V29Member::BoQCtgy),
@@ -3738,12 +3697,12 @@ impl V29 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V11::from_central(x, to)).map(Box::new) {
                         v.items.push(V29Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V10::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V29Member::PerfDescr(y));
                     }
@@ -3763,20 +3722,13 @@ impl V29 {
 /// A variant of `BoQBody`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V30 {
+    pub(crate) boq_ctgy: Vec<super::boq_ctgy::V30>,
     pub(crate) itemlist: Option<Box<super::itemlist::V30>>,
-    pub(crate) items: Vec<V30Member>,
     pub(crate) kept: Option<Xml>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V30Member {
-    Remark(Box<super::remark::V12>),
-    BoQCtgy(Box<super::boq_ctgy::V30>),
-}
-
-static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
-});
+static GRAMMAR_30: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:(?:BoQCtgy )+|Itemlist ))?$").expect("generated grammar"));
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -3789,16 +3741,11 @@ impl V30 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
+                "BoQCtgy" => v.boq_ctgy.extend(Some(super::boq_ctgy::V30::read(r, c))),
                 "Itemlist" => {
                     let x = Some(Box::new(super::itemlist::V30::read(r, c)));
                     r.set(&mut v.itemlist, x, "Itemlist");
                 }
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V30Member::Remark)),
-                "BoQCtgy" => v.items.extend(
-                    Some(Box::new(super::boq_ctgy::V30::read(r, c))).map(V30Member::BoQCtgy),
-                ),
                 _ => r.unexpected(c),
             }
         }
@@ -3811,11 +3758,8 @@ impl V30 {
             return;
         }
         w.start(name);
-        for m in &self.items {
-            match m {
-                V30Member::Remark(x) => x.write(w, "Remark"),
-                V30Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
-            }
+        for x in &self.boq_ctgy {
+            x.write(w, "BoQCtgy");
         }
         if let Some(x) = &self.itemlist {
             x.write(w, "Itemlist");
@@ -3827,15 +3771,9 @@ impl V30 {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
             ..Default::default()
         };
-        for m in self.items {
-            match m {
-                V30Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V30Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
-                    (*x).into_central(s),
-                ))),
-            }
+        for x in self.boq_ctgy {
+            c.items
+                .push(central::BoQBodyMember::BoQCtgy(Box::new(x.into_central(s))));
         }
         if let Some(x) = self.itemlist {
             c.itemlist = Some(Box::new((*x).into_central(s)));
@@ -3860,17 +3798,11 @@ impl V30 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
-                        v.items.push(V30Member::Remark(y));
-                    }
-                }
+                central::BoQBodyMember::Remark(_) => to.lose_here(),
                 central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
-                central::BoQBodyMember::BoQCtgy(x) => {
-                    if let Some(y) = Some(super::boq_ctgy::V30::from_central(x, to)).map(Box::new) {
-                        v.items.push(V30Member::BoQCtgy(y));
-                    }
-                }
+                central::BoQBodyMember::BoQCtgy(x) => v
+                    .boq_ctgy
+                    .extend(Some(super::boq_ctgy::V30::from_central(x, to))),
             }
             to.leave();
         }
@@ -3888,12 +3820,14 @@ pub(crate) struct V31 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V31Member {
-    Remark(Box<super::remark::V12>),
+    Remark(Box<super::remark::V8>),
+    PerfDescr(Box<super::perf_descr::V7>),
     BoQCtgy(Box<super::boq_ctgy::V31>),
 }
 
 static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
+        .expect("generated grammar")
 });
 
 impl V31 {
@@ -3913,7 +3847,10 @@ impl V31 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V31Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V31Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V31Member::PerfDescr),
+                ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V31::read(r, c))).map(V31Member::BoQCtgy),
                 ),
@@ -3932,6 +3869,7 @@ impl V31 {
         for m in &self.items {
             match m {
                 V31Member::Remark(x) => x.write(w, "Remark"),
+                V31Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V31Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -3950,6 +3888,9 @@ impl V31 {
                 V31Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
+                V31Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
                 V31Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -3979,11 +3920,16 @@ impl V31 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
                         v.items.push(V31Member::Remark(y));
                     }
                 }
-                central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
+                central::BoQBodyMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V31Member::PerfDescr(y));
+                    }
+                }
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V31::from_central(x, to)).map(Box::new) {
                         v.items.push(V31Member::BoQCtgy(y));
@@ -4006,14 +3952,12 @@ pub(crate) struct V32 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V32Member {
-    Remark(Box<super::remark::V13>),
-    PerfDescr(Box<super::perf_descr::V11>),
+    Remark(Box<super::remark::V12>),
     BoQCtgy(Box<super::boq_ctgy::V32>),
 }
 
 static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
-        .expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
 });
 
 impl V32 {
@@ -4033,10 +3977,7 @@ impl V32 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V13::read(r, c))).map(V32Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V11::read(r, c))).map(V32Member::PerfDescr),
-                ),
+                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V32Member::Remark)),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V32::read(r, c))).map(V32Member::BoQCtgy),
                 ),
@@ -4055,7 +3996,6 @@ impl V32 {
         for m in &self.items {
             match m {
                 V32Member::Remark(x) => x.write(w, "Remark"),
-                V32Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V32Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -4074,9 +4014,6 @@ impl V32 {
                 V32Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V32Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
                 V32Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -4106,16 +4043,11 @@ impl V32 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V13::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
                         v.items.push(V32Member::Remark(y));
                     }
                 }
-                central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V11::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V32Member::PerfDescr(y));
-                    }
-                }
+                central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V32::from_central(x, to)).map(Box::new) {
                         v.items.push(V32Member::BoQCtgy(y));
@@ -4138,14 +4070,12 @@ pub(crate) struct V33 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V33Member {
-    Remark(Box<super::remark::V14>),
-    PerfDescr(Box<super::perf_descr::V12>),
+    Remark(Box<super::remark::V12>),
     BoQCtgy(Box<super::boq_ctgy::V33>),
 }
 
 static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
-        .expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:Remark |BoQCtgy ))+|Itemlist ))?$").expect("generated grammar")
 });
 
 impl V33 {
@@ -4165,10 +4095,7 @@ impl V33 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V14::read(r, c))).map(V33Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V12::read(r, c))).map(V33Member::PerfDescr),
-                ),
+                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V33Member::Remark)),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V33::read(r, c))).map(V33Member::BoQCtgy),
                 ),
@@ -4187,7 +4114,6 @@ impl V33 {
         for m in &self.items {
             match m {
                 V33Member::Remark(x) => x.write(w, "Remark"),
-                V33Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V33Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
             }
         }
@@ -4206,9 +4132,6 @@ impl V33 {
                 V33Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V33Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
                 V33Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -4238,16 +4161,11 @@ impl V33 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V14::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
                         v.items.push(V33Member::Remark(y));
                     }
                 }
-                central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V12::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V33Member::PerfDescr(y));
-                    }
-                }
+                central::BoQBodyMember::PerfDescr(_) => to.lose_here(),
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V33::from_central(x, to)).map(Box::new) {
                         v.items.push(V33Member::BoQCtgy(y));
@@ -4270,8 +4188,8 @@ pub(crate) struct V34 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V34Member {
-    Remark(Box<super::remark::V5>),
-    PerfDescr(Box<super::perf_descr::V5>),
+    Remark(Box<super::remark::V13>),
+    PerfDescr(Box<super::perf_descr::V11>),
     BoQCtgy(Box<super::boq_ctgy::V34>),
 }
 
@@ -4297,9 +4215,9 @@ impl V34 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V34Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V13::read(r, c))).map(V34Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V34Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V11::read(r, c))).map(V34Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V34::read(r, c))).map(V34Member::BoQCtgy),
@@ -4370,12 +4288,12 @@ impl V34 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V13::from_central(x, to)).map(Box::new) {
                         v.items.push(V34Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V11::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V34Member::PerfDescr(y));
                     }
@@ -4402,8 +4320,8 @@ pub(crate) struct V35 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V35Member {
-    Remark(Box<super::remark::V2>),
-    PerfDescr(Box<super::perf_descr::V2>),
+    Remark(Box<super::remark::V14>),
+    PerfDescr(Box<super::perf_descr::V12>),
     BoQCtgy(Box<super::boq_ctgy::V35>),
 }
 
@@ -4429,9 +4347,9 @@ impl V35 {
                 }
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V35Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V14::read(r, c))).map(V35Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V35Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V12::read(r, c))).map(V35Member::PerfDescr),
                 ),
                 "BoQCtgy" => v.items.extend(
                     Some(Box::new(super::boq_ctgy::V35::read(r, c))).map(V35Member::BoQCtgy),
@@ -4502,12 +4420,12 @@ impl V35 {
             to.enter(name, *index);
             match m {
                 central::BoQBodyMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V14::from_central(x, to)).map(Box::new) {
                         v.items.push(V35Member::Remark(y));
                     }
                 }
                 central::BoQBodyMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V12::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V35Member::PerfDescr(y));
                     }
@@ -4515,6 +4433,270 @@ impl V35 {
                 central::BoQBodyMember::BoQCtgy(x) => {
                     if let Some(y) = Some(super::boq_ctgy::V35::from_central(x, to)).map(Box::new) {
                         v.items.push(V35Member::BoQCtgy(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `BoQBody`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V36 {
+    pub(crate) itemlist: Option<Box<super::itemlist::V36>>,
+    pub(crate) items: Vec<V36Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V36Member {
+    Remark(Box<super::remark::V5>),
+    PerfDescr(Box<super::perf_descr::V5>),
+    BoQCtgy(Box<super::boq_ctgy::V36>),
+}
+
+static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
+        .expect("generated grammar")
+});
+
+impl V36 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Itemlist" => {
+                    let x = Some(Box::new(super::itemlist::V36::read(r, c)));
+                    r.set(&mut v.itemlist, x, "Itemlist");
+                }
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V36Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V36Member::PerfDescr),
+                ),
+                "BoQCtgy" => v.items.extend(
+                    Some(Box::new(super::boq_ctgy::V36::read(r, c))).map(V36Member::BoQCtgy),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_36);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        for m in &self.items {
+            match m {
+                V36Member::Remark(x) => x.write(w, "Remark"),
+                V36Member::PerfDescr(x) => x.write(w, "PerfDescr"),
+                V36Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
+            }
+        }
+        if let Some(x) = &self.itemlist {
+            x.write(w, "Itemlist");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
+        let mut c = central::BoQBody {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V36Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V36Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
+                V36Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
+                    (*x).into_central(s),
+                ))),
+            }
+        }
+        if let Some(x) = self.itemlist {
+            c.itemlist = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.itemlist = to.one("Itemlist", c.itemlist.as_ref(), |x, to| {
+            Some(super::itemlist::V36::from_central(x, to)).map(Box::new)
+        });
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::BoQBodyMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V36Member::Remark(y));
+                    }
+                }
+                central::BoQBodyMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V36Member::PerfDescr(y));
+                    }
+                }
+                central::BoQBodyMember::BoQCtgy(x) => {
+                    if let Some(y) = Some(super::boq_ctgy::V36::from_central(x, to)).map(Box::new) {
+                        v.items.push(V36Member::BoQCtgy(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `BoQBody`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V37 {
+    pub(crate) itemlist: Option<Box<super::itemlist::V37>>,
+    pub(crate) items: Vec<V37Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V37Member {
+    Remark(Box<super::remark::V2>),
+    PerfDescr(Box<super::perf_descr::V2>),
+    BoQCtgy(Box<super::boq_ctgy::V37>),
+}
+
+static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:(?:Remark |PerfDescr |BoQCtgy ))+|Itemlist ))?$")
+        .expect("generated grammar")
+});
+
+impl V37 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Itemlist" => {
+                    let x = Some(Box::new(super::itemlist::V37::read(r, c)));
+                    r.set(&mut v.itemlist, x, "Itemlist");
+                }
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V37Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V37Member::PerfDescr),
+                ),
+                "BoQCtgy" => v.items.extend(
+                    Some(Box::new(super::boq_ctgy::V37::read(r, c))).map(V37Member::BoQCtgy),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_37);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        for m in &self.items {
+            match m {
+                V37Member::Remark(x) => x.write(w, "Remark"),
+                V37Member::PerfDescr(x) => x.write(w, "PerfDescr"),
+                V37Member::BoQCtgy(x) => x.write(w, "BoQCtgy"),
+            }
+        }
+        if let Some(x) = &self.itemlist {
+            x.write(w, "Itemlist");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
+        let mut c = central::BoQBody {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V37Member::Remark(x) => c.items.push(central::BoQBodyMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V37Member::PerfDescr(x) => c.items.push(central::BoQBodyMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
+                V37Member::BoQCtgy(x) => c.items.push(central::BoQBodyMember::BoQCtgy(Box::new(
+                    (*x).into_central(s),
+                ))),
+            }
+        }
+        if let Some(x) = self.itemlist {
+            c.itemlist = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.itemlist = to.one("Itemlist", c.itemlist.as_ref(), |x, to| {
+            Some(super::itemlist::V37::from_central(x, to)).map(Box::new)
+        });
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::BoQBodyMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V37Member::Remark(y));
+                    }
+                }
+                central::BoQBodyMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V37Member::PerfDescr(y));
+                    }
+                }
+                central::BoQBodyMember::BoQCtgy(x) => {
+                    if let Some(y) = Some(super::boq_ctgy::V37::from_central(x, to)).map(Box::new) {
+                        v.items.push(V37Member::BoQCtgy(y));
                     }
                 }
             }

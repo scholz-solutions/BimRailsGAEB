@@ -1087,21 +1087,12 @@ impl V8 {
 /// A variant of `Itemlist`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V9 {
-    pub(crate) items: Vec<V9Member>,
+    pub(crate) item: Vec<super::item::V8>,
     pub(crate) kept: Option<Xml>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V9Member {
-    Remark(Box<super::remark::V2>),
-    PerfDescr(Box<super::perf_descr::V2>),
-    Item(Box<super::item::V8>),
-    MarkupItem(Box<super::markup_item::V8>),
-}
-
-static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
-});
+static GRAMMAR_9: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:Item )*)$").expect("generated grammar"));
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1114,18 +1105,7 @@ impl V9 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V9Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V9Member::PerfDescr),
-                ),
-                "Item" => v
-                    .items
-                    .extend(Some(Box::new(super::item::V8::read(r, c))).map(V9Member::Item)),
-                "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V8::read(r, c))).map(V9Member::MarkupItem),
-                ),
+                "Item" => v.item.extend(Some(super::item::V8::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1138,12 +1118,111 @@ impl V9 {
             return;
         }
         w.start(name);
+        for x in &self.item {
+            x.write(w, "Item");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
+        let mut c = central::Itemlist {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.item {
+            c.items
+                .push(central::ItemlistMember::Item(Box::new(x.into_central(s))));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::ItemlistMember::Remark(_) => to.lose_here(),
+                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
+                central::ItemlistMember::Item(x) => {
+                    v.item.extend(Some(super::item::V8::from_central(x, to)))
+                }
+                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
+                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `Itemlist`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V10 {
+    pub(crate) items: Vec<V10Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V10Member {
+    Remark(Box<super::remark::V2>),
+    PerfDescr(Box<super::perf_descr::V2>),
+    Item(Box<super::item::V9>),
+    MarkupItem(Box<super::markup_item::V8>),
+}
+
+static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+});
+
+impl V10 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V10Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V10Member::PerfDescr),
+                ),
+                "Item" => v
+                    .items
+                    .extend(Some(Box::new(super::item::V9::read(r, c))).map(V10Member::Item)),
+                "MarkupItem" => v.items.extend(
+                    Some(Box::new(super::markup_item::V8::read(r, c))).map(V10Member::MarkupItem),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_10);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
         for m in &self.items {
             match m {
-                V9Member::Remark(x) => x.write(w, "Remark"),
-                V9Member::PerfDescr(x) => x.write(w, "PerfDescr"),
-                V9Member::Item(x) => x.write(w, "Item"),
-                V9Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+                V10Member::Remark(x) => x.write(w, "Remark"),
+                V10Member::PerfDescr(x) => x.write(w, "PerfDescr"),
+                V10Member::Item(x) => x.write(w, "Item"),
+                V10Member::MarkupItem(x) => x.write(w, "MarkupItem"),
             }
         }
         w.end(name);
@@ -1155,16 +1234,16 @@ impl V9 {
         };
         for m in self.items {
             match m {
-                V9Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
+                V10Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V9Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
+                V10Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
                     Box::new((*x).into_central(s)),
                 )),
-                V9Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
+                V10Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
                     (*x).into_central(s),
                 ))),
-                V9Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                V10Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
                     Box::new((*x).into_central(s)),
                 )),
             }
@@ -1188,148 +1267,27 @@ impl V9 {
             match m {
                 central::ItemlistMember::Remark(x) => {
                     if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V9Member::Remark(y));
+                        v.items.push(V10Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
                     if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V9Member::PerfDescr(y));
+                        v.items.push(V10Member::PerfDescr(y));
                     }
                 }
-                central::ItemlistMember::Item(x) => {
-                    if let Some(y) = Some(super::item::V8::from_central(x, to)).map(Box::new) {
-                        v.items.push(V9Member::Item(y));
-                    }
-                }
-                central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V8::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V9Member::MarkupItem(y));
-                    }
-                }
-                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
-            }
-            to.leave();
-        }
-        v
-    }
-}
-
-/// A variant of `Itemlist`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V10 {
-    pub(crate) items: Vec<V10Member>,
-    pub(crate) kept: Option<Xml>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V10Member {
-    Remark(Box<super::remark::V6>),
-    Item(Box<super::item::V9>),
-    MastAgrItems(Box<super::mast_agr_items::V2>),
-}
-
-static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
-});
-
-impl V10 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V10Member::Remark)),
-                "Item" => v
-                    .items
-                    .extend(Some(Box::new(super::item::V9::read(r, c))).map(V10Member::Item)),
-                "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V2::read(r, c)))
-                        .map(V10Member::MastAgrItems),
-                ),
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_10);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        for m in &self.items {
-            match m {
-                V10Member::Remark(x) => x.write(w, "Remark"),
-                V10Member::Item(x) => x.write(w, "Item"),
-                V10Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
-            }
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
-        let mut c = central::Itemlist {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        for m in self.items {
-            match m {
-                V10Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V10Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V10Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
-                    Box::new((*x).into_central(s)),
-                )),
-            }
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        let mut seen = std::collections::HashMap::<&str, usize>::new();
-        for m in &c.items {
-            let name = m.name();
-            let index = seen.entry(name).or_default();
-            *index += 1;
-            to.enter(name, *index);
-            match m {
-                central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
-                        v.items.push(V10Member::Remark(y));
-                    }
-                }
-                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
                 central::ItemlistMember::Item(x) => {
                     if let Some(y) = Some(super::item::V9::from_central(x, to)).map(Box::new) {
                         v.items.push(V10Member::Item(y));
                     }
                 }
-                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
-                central::ItemlistMember::MastAgrItems(x) => {
-                    if let Some(y) =
-                        Some(super::mast_agr_items::V2::from_central(x, to)).map(Box::new)
+                central::ItemlistMember::MarkupItem(x) => {
+                    if let Some(y) = Some(super::markup_item::V8::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V10Member::MastAgrItems(y));
+                        v.items.push(V10Member::MarkupItem(y));
                     }
                 }
+                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -1346,12 +1304,14 @@ pub(crate) struct V11 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V11Member {
+    Remark(Box<super::remark::V6>),
     Item(Box<super::item::V10>),
-    MastAgrItems(Box<super::mast_agr_items::V3>),
+    MastAgrItems(Box<super::mast_agr_items::V2>),
 }
 
-static GRAMMAR_11: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:(?:Item |MastAgrItems ))*$").expect("generated grammar"));
+static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
+});
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1364,11 +1324,14 @@ impl V11 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V11Member::Remark)),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V10::read(r, c))).map(V11Member::Item)),
                 "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V3::read(r, c)))
+                    Some(Box::new(super::mast_agr_items::V2::read(r, c)))
                         .map(V11Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
@@ -1385,6 +1348,7 @@ impl V11 {
         w.start(name);
         for m in &self.items {
             match m {
+                V11Member::Remark(x) => x.write(w, "Remark"),
                 V11Member::Item(x) => x.write(w, "Item"),
                 V11Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
@@ -1398,6 +1362,9 @@ impl V11 {
         };
         for m in self.items {
             match m {
+                V11Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
                 V11Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -1423,7 +1390,11 @@ impl V11 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::ItemlistMember::Remark(_) => to.lose_here(),
+                central::ItemlistMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
+                        v.items.push(V11Member::Remark(y));
+                    }
+                }
                 central::ItemlistMember::PerfDescr(_) => to.lose_here(),
                 central::ItemlistMember::Item(x) => {
                     if let Some(y) = Some(super::item::V10::from_central(x, to)).map(Box::new) {
@@ -1433,7 +1404,7 @@ impl V11 {
                 central::ItemlistMember::MarkupItem(_) => to.lose_here(),
                 central::ItemlistMember::MastAgrItems(x) => {
                     if let Some(y) =
-                        Some(super::mast_agr_items::V3::from_central(x, to)).map(Box::new)
+                        Some(super::mast_agr_items::V2::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V11Member::MastAgrItems(y));
                     }
@@ -1455,7 +1426,7 @@ pub(crate) struct V12 {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V12Member {
     Item(Box<super::item::V11>),
-    MastAgrItems(Box<super::mast_agr_items::V4>),
+    MastAgrItems(Box<super::mast_agr_items::V3>),
 }
 
 static GRAMMAR_12: LazyLock<Regex> =
@@ -1476,7 +1447,7 @@ impl V12 {
                     .items
                     .extend(Some(Box::new(super::item::V11::read(r, c))).map(V12Member::Item)),
                 "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V4::read(r, c)))
+                    Some(Box::new(super::mast_agr_items::V3::read(r, c)))
                         .map(V12Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
@@ -1541,7 +1512,7 @@ impl V12 {
                 central::ItemlistMember::MarkupItem(_) => to.lose_here(),
                 central::ItemlistMember::MastAgrItems(x) => {
                     if let Some(y) =
-                        Some(super::mast_agr_items::V4::from_central(x, to)).map(Box::new)
+                        Some(super::mast_agr_items::V3::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V12Member::MastAgrItems(y));
                     }
@@ -1562,14 +1533,12 @@ pub(crate) struct V13 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V13Member {
-    Remark(Box<super::remark::V6>),
     Item(Box<super::item::V12>),
-    MastAgrItems(Box<super::mast_agr_items::V5>),
+    MastAgrItems(Box<super::mast_agr_items::V4>),
 }
 
-static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
-});
+static GRAMMAR_13: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:Item |MastAgrItems ))*$").expect("generated grammar"));
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1582,14 +1551,11 @@ impl V13 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V13Member::Remark)),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V12::read(r, c))).map(V13Member::Item)),
                 "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V5::read(r, c)))
+                    Some(Box::new(super::mast_agr_items::V4::read(r, c)))
                         .map(V13Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
@@ -1606,7 +1572,6 @@ impl V13 {
         w.start(name);
         for m in &self.items {
             match m {
-                V13Member::Remark(x) => x.write(w, "Remark"),
                 V13Member::Item(x) => x.write(w, "Item"),
                 V13Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
@@ -1620,9 +1585,6 @@ impl V13 {
         };
         for m in self.items {
             match m {
-                V13Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
                 V13Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
                     (*x).into_central(s),
                 ))),
@@ -1648,11 +1610,7 @@ impl V13 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
-                        v.items.push(V13Member::Remark(y));
-                    }
-                }
+                central::ItemlistMember::Remark(_) => to.lose_here(),
                 central::ItemlistMember::PerfDescr(_) => to.lose_here(),
                 central::ItemlistMember::Item(x) => {
                     if let Some(y) = Some(super::item::V12::from_central(x, to)).map(Box::new) {
@@ -1662,7 +1620,7 @@ impl V13 {
                 central::ItemlistMember::MarkupItem(_) => to.lose_here(),
                 central::ItemlistMember::MastAgrItems(x) => {
                     if let Some(y) =
-                        Some(super::mast_agr_items::V5::from_central(x, to)).map(Box::new)
+                        Some(super::mast_agr_items::V4::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V13Member::MastAgrItems(y));
                     }
@@ -1683,14 +1641,13 @@ pub(crate) struct V14 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V14Member {
-    Remark(Box<super::remark::V1>),
-    PerfDescr(Box<super::perf_descr::V1>),
+    Remark(Box<super::remark::V6>),
     Item(Box<super::item::V13>),
-    MarkupItem(Box<super::markup_item::V1>),
+    MastAgrItems(Box<super::mast_agr_items::V5>),
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
 });
 
 impl V14 {
@@ -1706,15 +1663,13 @@ impl V14 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V1::read(r, c))).map(V14Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V1::read(r, c))).map(V14Member::PerfDescr),
-                ),
+                    .extend(Some(Box::new(super::remark::V6::read(r, c))).map(V14Member::Remark)),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V13::read(r, c))).map(V14Member::Item)),
-                "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V1::read(r, c))).map(V14Member::MarkupItem),
+                "MastAgrItems" => v.items.extend(
+                    Some(Box::new(super::mast_agr_items::V5::read(r, c)))
+                        .map(V14Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
             }
@@ -1731,9 +1686,8 @@ impl V14 {
         for m in &self.items {
             match m {
                 V14Member::Remark(x) => x.write(w, "Remark"),
-                V14Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V14Member::Item(x) => x.write(w, "Item"),
-                V14Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+                V14Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
         }
         w.end(name);
@@ -1748,13 +1702,10 @@ impl V14 {
                 V14Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V14Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
                 V14Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
                     (*x).into_central(s),
                 ))),
-                V14Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                V14Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
                     Box::new((*x).into_central(s)),
                 )),
             }
@@ -1777,28 +1728,24 @@ impl V14 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V1::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V6::from_central(x, to)).map(Box::new) {
                         v.items.push(V14Member::Remark(y));
                     }
                 }
-                central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V1::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V14Member::PerfDescr(y));
-                    }
-                }
+                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
                 central::ItemlistMember::Item(x) => {
                     if let Some(y) = Some(super::item::V13::from_central(x, to)).map(Box::new) {
                         v.items.push(V14Member::Item(y));
                     }
                 }
-                central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V1::from_central(x, to)).map(Box::new)
+                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
+                central::ItemlistMember::MastAgrItems(x) => {
+                    if let Some(y) =
+                        Some(super::mast_agr_items::V5::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V14Member::MarkupItem(y));
+                        v.items.push(V14Member::MastAgrItems(y));
                     }
                 }
-                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -1947,10 +1894,10 @@ pub(crate) struct V16 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V16Member {
-    Remark(Box<super::remark::V2>),
-    PerfDescr(Box<super::perf_descr::V2>),
+    Remark(Box<super::remark::V1>),
+    PerfDescr(Box<super::perf_descr::V1>),
     Item(Box<super::item::V15>),
-    MarkupItem(Box<super::markup_item::V2>),
+    MarkupItem(Box<super::markup_item::V1>),
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -1970,15 +1917,15 @@ impl V16 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V16Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V1::read(r, c))).map(V16Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V16Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V1::read(r, c))).map(V16Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V15::read(r, c))).map(V16Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V2::read(r, c))).map(V16Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V1::read(r, c))).map(V16Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2041,12 +1988,12 @@ impl V16 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V1::from_central(x, to)).map(Box::new) {
                         v.items.push(V16Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V1::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V16Member::PerfDescr(y));
                     }
@@ -2057,7 +2004,7 @@ impl V16 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V2::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V1::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V16Member::MarkupItem(y));
                     }
@@ -2079,10 +2026,10 @@ pub(crate) struct V17 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V17Member {
-    Remark(Box<super::remark::V3>),
-    PerfDescr(Box<super::perf_descr::V3>),
+    Remark(Box<super::remark::V2>),
+    PerfDescr(Box<super::perf_descr::V2>),
     Item(Box<super::item::V16>),
-    MarkupItem(Box<super::markup_item::V3>),
+    MarkupItem(Box<super::markup_item::V2>),
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -2102,15 +2049,15 @@ impl V17 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V3::read(r, c))).map(V17Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V17Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V3::read(r, c))).map(V17Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V17Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V16::read(r, c))).map(V17Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V3::read(r, c))).map(V17Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V2::read(r, c))).map(V17Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2173,12 +2120,12 @@ impl V17 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V3::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
                         v.items.push(V17Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V3::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V17Member::PerfDescr(y));
                     }
@@ -2189,7 +2136,7 @@ impl V17 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V3::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V2::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V17Member::MarkupItem(y));
                     }
@@ -2211,10 +2158,10 @@ pub(crate) struct V18 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V18Member {
-    Remark(Box<super::remark::V4>),
-    PerfDescr(Box<super::perf_descr::V4>),
+    Remark(Box<super::remark::V3>),
+    PerfDescr(Box<super::perf_descr::V3>),
     Item(Box<super::item::V17>),
-    MarkupItem(Box<super::markup_item::V4>),
+    MarkupItem(Box<super::markup_item::V3>),
 }
 
 static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
@@ -2234,15 +2181,15 @@ impl V18 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V4::read(r, c))).map(V18Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V3::read(r, c))).map(V18Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V4::read(r, c))).map(V18Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V3::read(r, c))).map(V18Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V17::read(r, c))).map(V18Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V4::read(r, c))).map(V18Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V3::read(r, c))).map(V18Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2305,12 +2252,12 @@ impl V18 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V4::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V3::from_central(x, to)).map(Box::new) {
                         v.items.push(V18Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V4::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V3::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V18Member::PerfDescr(y));
                     }
@@ -2321,7 +2268,7 @@ impl V18 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V4::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V3::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V18Member::MarkupItem(y));
                     }
@@ -2343,10 +2290,10 @@ pub(crate) struct V19 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V19Member {
-    Remark(Box<super::remark::V5>),
-    PerfDescr(Box<super::perf_descr::V5>),
+    Remark(Box<super::remark::V4>),
+    PerfDescr(Box<super::perf_descr::V4>),
     Item(Box<super::item::V18>),
-    MarkupItem(Box<super::markup_item::V5>),
+    MarkupItem(Box<super::markup_item::V4>),
 }
 
 static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
@@ -2366,15 +2313,15 @@ impl V19 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V19Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V4::read(r, c))).map(V19Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V19Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V4::read(r, c))).map(V19Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V18::read(r, c))).map(V19Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V5::read(r, c))).map(V19Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V4::read(r, c))).map(V19Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2437,12 +2384,12 @@ impl V19 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V4::from_central(x, to)).map(Box::new) {
                         v.items.push(V19Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V4::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V19Member::PerfDescr(y));
                     }
@@ -2453,7 +2400,7 @@ impl V19 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V5::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V4::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V19Member::MarkupItem(y));
                     }
@@ -2477,8 +2424,8 @@ pub(crate) struct V20 {
 pub(crate) enum V20Member {
     Remark(Box<super::remark::V5>),
     PerfDescr(Box<super::perf_descr::V5>),
-    Item(Box<super::item::V18>),
-    MarkupItem(Box<super::markup_item::V6>),
+    Item(Box<super::item::V19>),
+    MarkupItem(Box<super::markup_item::V5>),
 }
 
 static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
@@ -2504,9 +2451,9 @@ impl V20 {
                 ),
                 "Item" => v
                     .items
-                    .extend(Some(Box::new(super::item::V18::read(r, c))).map(V20Member::Item)),
+                    .extend(Some(Box::new(super::item::V19::read(r, c))).map(V20Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V6::read(r, c))).map(V20Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V5::read(r, c))).map(V20Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2580,12 +2527,12 @@ impl V20 {
                     }
                 }
                 central::ItemlistMember::Item(x) => {
-                    if let Some(y) = Some(super::item::V18::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::item::V19::from_central(x, to)).map(Box::new) {
                         v.items.push(V20Member::Item(y));
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V6::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V5::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V20Member::MarkupItem(y));
                     }
@@ -2607,10 +2554,10 @@ pub(crate) struct V21 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V21Member {
-    Remark(Box<super::remark::V7>),
-    PerfDescr(Box<super::perf_descr::V6>),
+    Remark(Box<super::remark::V5>),
+    PerfDescr(Box<super::perf_descr::V5>),
     Item(Box<super::item::V19>),
-    MarkupItem(Box<super::markup_item::V9>),
+    MarkupItem(Box<super::markup_item::V6>),
 }
 
 static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
@@ -2630,15 +2577,15 @@ impl V21 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V7::read(r, c))).map(V21Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V21Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V6::read(r, c))).map(V21Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V21Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V19::read(r, c))).map(V21Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V9::read(r, c))).map(V21Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V6::read(r, c))).map(V21Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2701,12 +2648,12 @@ impl V21 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V7::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
                         v.items.push(V21Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V6::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V21Member::PerfDescr(y));
                     }
@@ -2717,7 +2664,7 @@ impl V21 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V9::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V6::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V21Member::MarkupItem(y));
                     }
@@ -2871,10 +2818,10 @@ pub(crate) struct V23 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V23Member {
-    Remark(Box<super::remark::V8>),
-    PerfDescr(Box<super::perf_descr::V7>),
+    Remark(Box<super::remark::V7>),
+    PerfDescr(Box<super::perf_descr::V6>),
     Item(Box<super::item::V21>),
-    MarkupItem(Box<super::markup_item::V10>),
+    MarkupItem(Box<super::markup_item::V9>),
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
@@ -2894,15 +2841,15 @@ impl V23 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V23Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V7::read(r, c))).map(V23Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V23Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V6::read(r, c))).map(V23Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V21::read(r, c))).map(V23Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V10::read(r, c))).map(V23Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V9::read(r, c))).map(V23Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -2965,12 +2912,12 @@ impl V23 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V7::from_central(x, to)).map(Box::new) {
                         v.items.push(V23Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V6::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V23Member::PerfDescr(y));
                     }
@@ -2981,8 +2928,7 @@ impl V23 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) =
-                        Some(super::markup_item::V10::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::markup_item::V9::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V23Member::MarkupItem(y));
                     }
@@ -3004,10 +2950,10 @@ pub(crate) struct V24 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V24Member {
-    Remark(Box<super::remark::V9>),
-    PerfDescr(Box<super::perf_descr::V8>),
+    Remark(Box<super::remark::V8>),
+    PerfDescr(Box<super::perf_descr::V7>),
     Item(Box<super::item::V22>),
-    MarkupItem(Box<super::markup_item::V11>),
+    MarkupItem(Box<super::markup_item::V10>),
 }
 
 static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
@@ -3027,15 +2973,15 @@ impl V24 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V9::read(r, c))).map(V24Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V24Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V8::read(r, c))).map(V24Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V24Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V22::read(r, c))).map(V24Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V11::read(r, c))).map(V24Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V10::read(r, c))).map(V24Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -3098,12 +3044,12 @@ impl V24 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V9::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
                         v.items.push(V24Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V8::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V24Member::PerfDescr(y));
                     }
@@ -3115,7 +3061,7 @@ impl V24 {
                 }
                 central::ItemlistMember::MarkupItem(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V11::from_central(x, to)).map(Box::new)
+                        Some(super::markup_item::V10::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V24Member::MarkupItem(y));
                     }
@@ -3137,10 +3083,10 @@ pub(crate) struct V25 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V25Member {
-    Remark(Box<super::remark::V10>),
-    PerfDescr(Box<super::perf_descr::V9>),
+    Remark(Box<super::remark::V9>),
+    PerfDescr(Box<super::perf_descr::V8>),
     Item(Box<super::item::V23>),
-    MarkupItem(Box<super::markup_item::V12>),
+    MarkupItem(Box<super::markup_item::V11>),
 }
 
 static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
@@ -3160,15 +3106,15 @@ impl V25 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V10::read(r, c))).map(V25Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V9::read(r, c))).map(V25Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V9::read(r, c))).map(V25Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V8::read(r, c))).map(V25Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V23::read(r, c))).map(V25Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V12::read(r, c))).map(V25Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V11::read(r, c))).map(V25Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -3231,12 +3177,12 @@ impl V25 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V10::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V9::from_central(x, to)).map(Box::new) {
                         v.items.push(V25Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V9::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V8::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V25Member::PerfDescr(y));
                     }
@@ -3248,7 +3194,7 @@ impl V25 {
                 }
                 central::ItemlistMember::MarkupItem(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V12::from_central(x, to)).map(Box::new)
+                        Some(super::markup_item::V11::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V25Member::MarkupItem(y));
                     }
@@ -3270,10 +3216,10 @@ pub(crate) struct V26 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V26Member {
-    Remark(Box<super::remark::V11>),
-    PerfDescr(Box<super::perf_descr::V10>),
+    Remark(Box<super::remark::V10>),
+    PerfDescr(Box<super::perf_descr::V9>),
     Item(Box<super::item::V24>),
-    MarkupItem(Box<super::markup_item::V13>),
+    MarkupItem(Box<super::markup_item::V12>),
 }
 
 static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
@@ -3293,15 +3239,15 @@ impl V26 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V11::read(r, c))).map(V26Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V10::read(r, c))).map(V26Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V10::read(r, c))).map(V26Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V9::read(r, c))).map(V26Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V24::read(r, c))).map(V26Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V13::read(r, c))).map(V26Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V12::read(r, c))).map(V26Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -3364,12 +3310,12 @@ impl V26 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V11::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V10::from_central(x, to)).map(Box::new) {
                         v.items.push(V26Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V10::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V9::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V26Member::PerfDescr(y));
                     }
@@ -3381,7 +3327,7 @@ impl V26 {
                 }
                 central::ItemlistMember::MarkupItem(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V13::from_central(x, to)).map(Box::new)
+                        Some(super::markup_item::V12::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V26Member::MarkupItem(y));
                     }
@@ -3405,8 +3351,8 @@ pub(crate) struct V27 {
 pub(crate) enum V27Member {
     Remark(Box<super::remark::V11>),
     PerfDescr(Box<super::perf_descr::V10>),
-    Item(Box<super::item::V24>),
-    MarkupItem(Box<super::markup_item::V14>),
+    Item(Box<super::item::V25>),
+    MarkupItem(Box<super::markup_item::V13>),
 }
 
 static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
@@ -3432,9 +3378,9 @@ impl V27 {
                 ),
                 "Item" => v
                     .items
-                    .extend(Some(Box::new(super::item::V24::read(r, c))).map(V27Member::Item)),
+                    .extend(Some(Box::new(super::item::V25::read(r, c))).map(V27Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V14::read(r, c))).map(V27Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V13::read(r, c))).map(V27Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -3508,13 +3454,13 @@ impl V27 {
                     }
                 }
                 central::ItemlistMember::Item(x) => {
-                    if let Some(y) = Some(super::item::V24::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::item::V25::from_central(x, to)).map(Box::new) {
                         v.items.push(V27Member::Item(y));
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V14::from_central(x, to)).map(Box::new)
+                        Some(super::markup_item::V13::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V27Member::MarkupItem(y));
                     }
@@ -3539,13 +3485,11 @@ pub(crate) enum V28Member {
     Remark(Box<super::remark::V11>),
     PerfDescr(Box<super::perf_descr::V10>),
     Item(Box<super::item::V25>),
-    MarkupItem(Box<super::markup_item::V15>),
-    MastAgrItems(Box<super::mast_agr_items::V6>),
+    MarkupItem(Box<super::markup_item::V14>),
 }
 
 static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem |MastAgrItems ))*$")
-        .expect("generated grammar")
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
 });
 
 impl V28 {
@@ -3569,11 +3513,7 @@ impl V28 {
                     .items
                     .extend(Some(Box::new(super::item::V25::read(r, c))).map(V28Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V15::read(r, c))).map(V28Member::MarkupItem),
-                ),
-                "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V6::read(r, c)))
-                        .map(V28Member::MastAgrItems),
+                    Some(Box::new(super::markup_item::V14::read(r, c))).map(V28Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -3593,7 +3533,6 @@ impl V28 {
                 V28Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V28Member::Item(x) => x.write(w, "Item"),
                 V28Member::MarkupItem(x) => x.write(w, "MarkupItem"),
-                V28Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
         }
         w.end(name);
@@ -3615,9 +3554,6 @@ impl V28 {
                     (*x).into_central(s),
                 ))),
                 V28Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
-                    Box::new((*x).into_central(s)),
-                )),
-                V28Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
                     Box::new((*x).into_central(s)),
                 )),
             }
@@ -3657,18 +3593,12 @@ impl V28 {
                 }
                 central::ItemlistMember::MarkupItem(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V15::from_central(x, to)).map(Box::new)
+                        Some(super::markup_item::V14::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V28Member::MarkupItem(y));
                     }
                 }
-                central::ItemlistMember::MastAgrItems(x) => {
-                    if let Some(y) =
-                        Some(super::mast_agr_items::V6::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V28Member::MastAgrItems(y));
-                    }
-                }
+                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -3685,14 +3615,16 @@ pub(crate) struct V29 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V29Member {
-    Remark(Box<super::remark::V8>),
-    PerfDescr(Box<super::perf_descr::V7>),
+    Remark(Box<super::remark::V11>),
+    PerfDescr(Box<super::perf_descr::V10>),
     Item(Box<super::item::V26>),
-    MarkupItem(Box<super::markup_item::V16>),
+    MarkupItem(Box<super::markup_item::V15>),
+    MastAgrItems(Box<super::mast_agr_items::V6>),
 }
 
 static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem |MastAgrItems ))*$")
+        .expect("generated grammar")
 });
 
 impl V29 {
@@ -3708,15 +3640,19 @@ impl V29 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V29Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V11::read(r, c))).map(V29Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V29Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V10::read(r, c))).map(V29Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V26::read(r, c))).map(V29Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V16::read(r, c))).map(V29Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V15::read(r, c))).map(V29Member::MarkupItem),
+                ),
+                "MastAgrItems" => v.items.extend(
+                    Some(Box::new(super::mast_agr_items::V6::read(r, c)))
+                        .map(V29Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
             }
@@ -3736,6 +3672,7 @@ impl V29 {
                 V29Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V29Member::Item(x) => x.write(w, "Item"),
                 V29Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+                V29Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
         }
         w.end(name);
@@ -3759,6 +3696,227 @@ impl V29 {
                 V29Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
                     Box::new((*x).into_central(s)),
                 )),
+                V29Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::ItemlistMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V11::from_central(x, to)).map(Box::new) {
+                        v.items.push(V29Member::Remark(y));
+                    }
+                }
+                central::ItemlistMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V10::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V29Member::PerfDescr(y));
+                    }
+                }
+                central::ItemlistMember::Item(x) => {
+                    if let Some(y) = Some(super::item::V26::from_central(x, to)).map(Box::new) {
+                        v.items.push(V29Member::Item(y));
+                    }
+                }
+                central::ItemlistMember::MarkupItem(x) => {
+                    if let Some(y) =
+                        Some(super::markup_item::V15::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V29Member::MarkupItem(y));
+                    }
+                }
+                central::ItemlistMember::MastAgrItems(x) => {
+                    if let Some(y) =
+                        Some(super::mast_agr_items::V6::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V29Member::MastAgrItems(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `Itemlist`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V30 {
+    pub(crate) item: Vec<super::item::V27>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_30: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:Item )*)$").expect("generated grammar"));
+
+impl V30 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Item" => v.item.extend(Some(super::item::V27::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_30);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        for x in &self.item {
+            x.write(w, "Item");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
+        let mut c = central::Itemlist {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for x in self.item {
+            c.items
+                .push(central::ItemlistMember::Item(Box::new(x.into_central(s))));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::ItemlistMember::Remark(_) => to.lose_here(),
+                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
+                central::ItemlistMember::Item(x) => {
+                    v.item.extend(Some(super::item::V27::from_central(x, to)))
+                }
+                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
+                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `Itemlist`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V31 {
+    pub(crate) items: Vec<V31Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V31Member {
+    Remark(Box<super::remark::V8>),
+    PerfDescr(Box<super::perf_descr::V7>),
+    Item(Box<super::item::V28>),
+    MarkupItem(Box<super::markup_item::V16>),
+}
+
+static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+});
+
+impl V31 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V8::read(r, c))).map(V31Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V7::read(r, c))).map(V31Member::PerfDescr),
+                ),
+                "Item" => v
+                    .items
+                    .extend(Some(Box::new(super::item::V28::read(r, c))).map(V31Member::Item)),
+                "MarkupItem" => v.items.extend(
+                    Some(Box::new(super::markup_item::V16::read(r, c))).map(V31Member::MarkupItem),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_31);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        for m in &self.items {
+            match m {
+                V31Member::Remark(x) => x.write(w, "Remark"),
+                V31Member::PerfDescr(x) => x.write(w, "PerfDescr"),
+                V31Member::Item(x) => x.write(w, "Item"),
+                V31Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
+        let mut c = central::Itemlist {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V31Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V31Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
+                V31Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V31Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                    Box::new((*x).into_central(s)),
+                )),
             }
         }
         c
@@ -3780,270 +3938,28 @@ impl V29 {
             match m {
                 central::ItemlistMember::Remark(x) => {
                     if let Some(y) = Some(super::remark::V8::from_central(x, to)).map(Box::new) {
-                        v.items.push(V29Member::Remark(y));
+                        v.items.push(V31Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
                     if let Some(y) = Some(super::perf_descr::V7::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V29Member::PerfDescr(y));
+                        v.items.push(V31Member::PerfDescr(y));
                     }
                 }
                 central::ItemlistMember::Item(x) => {
-                    if let Some(y) = Some(super::item::V26::from_central(x, to)).map(Box::new) {
-                        v.items.push(V29Member::Item(y));
+                    if let Some(y) = Some(super::item::V28::from_central(x, to)).map(Box::new) {
+                        v.items.push(V31Member::Item(y));
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
                     if let Some(y) =
                         Some(super::markup_item::V16::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V29Member::MarkupItem(y));
+                        v.items.push(V31Member::MarkupItem(y));
                     }
                 }
                 central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
-            }
-            to.leave();
-        }
-        v
-    }
-}
-
-/// A variant of `Itemlist`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V30 {
-    pub(crate) items: Vec<V30Member>,
-    pub(crate) kept: Option<Xml>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V30Member {
-    Remark(Box<super::remark::V12>),
-    Item(Box<super::item::V27>),
-    MastAgrItems(Box<super::mast_agr_items::V7>),
-}
-
-static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
-});
-
-impl V30 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V30Member::Remark)),
-                "Item" => v
-                    .items
-                    .extend(Some(Box::new(super::item::V27::read(r, c))).map(V30Member::Item)),
-                "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V7::read(r, c)))
-                        .map(V30Member::MastAgrItems),
-                ),
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_30);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        for m in &self.items {
-            match m {
-                V30Member::Remark(x) => x.write(w, "Remark"),
-                V30Member::Item(x) => x.write(w, "Item"),
-                V30Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
-            }
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
-        let mut c = central::Itemlist {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        for m in self.items {
-            match m {
-                V30Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V30Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V30Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
-                    Box::new((*x).into_central(s)),
-                )),
-            }
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        let mut seen = std::collections::HashMap::<&str, usize>::new();
-        for m in &c.items {
-            let name = m.name();
-            let index = seen.entry(name).or_default();
-            *index += 1;
-            to.enter(name, *index);
-            match m {
-                central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
-                        v.items.push(V30Member::Remark(y));
-                    }
-                }
-                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
-                central::ItemlistMember::Item(x) => {
-                    if let Some(y) = Some(super::item::V27::from_central(x, to)).map(Box::new) {
-                        v.items.push(V30Member::Item(y));
-                    }
-                }
-                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
-                central::ItemlistMember::MastAgrItems(x) => {
-                    if let Some(y) =
-                        Some(super::mast_agr_items::V7::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V30Member::MastAgrItems(y));
-                    }
-                }
-            }
-            to.leave();
-        }
-        v
-    }
-}
-
-/// A variant of `Itemlist`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V31 {
-    pub(crate) items: Vec<V31Member>,
-    pub(crate) kept: Option<Xml>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V31Member {
-    Remark(Box<super::remark::V12>),
-    Item(Box<super::item::V28>),
-    MastAgrItems(Box<super::mast_agr_items::V8>),
-}
-
-static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
-});
-
-impl V31 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "Remark" => v
-                    .items
-                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V31Member::Remark)),
-                "Item" => v
-                    .items
-                    .extend(Some(Box::new(super::item::V28::read(r, c))).map(V31Member::Item)),
-                "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V8::read(r, c)))
-                        .map(V31Member::MastAgrItems),
-                ),
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_31);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        for m in &self.items {
-            match m {
-                V31Member::Remark(x) => x.write(w, "Remark"),
-                V31Member::Item(x) => x.write(w, "Item"),
-                V31Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
-            }
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
-        let mut c = central::Itemlist {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        for m in self.items {
-            match m {
-                V31Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V31Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
-                    (*x).into_central(s),
-                ))),
-                V31Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
-                    Box::new((*x).into_central(s)),
-                )),
-            }
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        let mut seen = std::collections::HashMap::<&str, usize>::new();
-        for m in &c.items {
-            let name = m.name();
-            let index = seen.entry(name).or_default();
-            *index += 1;
-            to.enter(name, *index);
-            match m {
-                central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
-                        v.items.push(V31Member::Remark(y));
-                    }
-                }
-                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
-                central::ItemlistMember::Item(x) => {
-                    if let Some(y) = Some(super::item::V28::from_central(x, to)).map(Box::new) {
-                        v.items.push(V31Member::Item(y));
-                    }
-                }
-                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
-                central::ItemlistMember::MastAgrItems(x) => {
-                    if let Some(y) =
-                        Some(super::mast_agr_items::V8::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V31Member::MastAgrItems(y));
-                    }
-                }
             }
             to.leave();
         }
@@ -4060,14 +3976,13 @@ pub(crate) struct V32 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V32Member {
-    Remark(Box<super::remark::V13>),
-    PerfDescr(Box<super::perf_descr::V11>),
+    Remark(Box<super::remark::V12>),
     Item(Box<super::item::V29>),
-    MarkupItem(Box<super::markup_item::V17>),
+    MastAgrItems(Box<super::mast_agr_items::V7>),
 }
 
 static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
 });
 
 impl V32 {
@@ -4083,15 +3998,13 @@ impl V32 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V13::read(r, c))).map(V32Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V11::read(r, c))).map(V32Member::PerfDescr),
-                ),
+                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V32Member::Remark)),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V29::read(r, c))).map(V32Member::Item)),
-                "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V17::read(r, c))).map(V32Member::MarkupItem),
+                "MastAgrItems" => v.items.extend(
+                    Some(Box::new(super::mast_agr_items::V7::read(r, c)))
+                        .map(V32Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
             }
@@ -4108,9 +4021,8 @@ impl V32 {
         for m in &self.items {
             match m {
                 V32Member::Remark(x) => x.write(w, "Remark"),
-                V32Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V32Member::Item(x) => x.write(w, "Item"),
-                V32Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+                V32Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
         }
         w.end(name);
@@ -4125,13 +4037,10 @@ impl V32 {
                 V32Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V32Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
                 V32Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
                     (*x).into_central(s),
                 ))),
-                V32Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                V32Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
                     Box::new((*x).into_central(s)),
                 )),
             }
@@ -4154,29 +4063,24 @@ impl V32 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V13::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
                         v.items.push(V32Member::Remark(y));
                     }
                 }
-                central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V11::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V32Member::PerfDescr(y));
-                    }
-                }
+                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
                 central::ItemlistMember::Item(x) => {
                     if let Some(y) = Some(super::item::V29::from_central(x, to)).map(Box::new) {
                         v.items.push(V32Member::Item(y));
                     }
                 }
-                central::ItemlistMember::MarkupItem(x) => {
+                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
+                central::ItemlistMember::MastAgrItems(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V17::from_central(x, to)).map(Box::new)
+                        Some(super::mast_agr_items::V7::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V32Member::MarkupItem(y));
+                        v.items.push(V32Member::MastAgrItems(y));
                     }
                 }
-                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -4193,14 +4097,13 @@ pub(crate) struct V33 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V33Member {
-    Remark(Box<super::remark::V14>),
-    PerfDescr(Box<super::perf_descr::V12>),
+    Remark(Box<super::remark::V12>),
     Item(Box<super::item::V30>),
-    MarkupItem(Box<super::markup_item::V18>),
+    MastAgrItems(Box<super::mast_agr_items::V8>),
 }
 
 static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+    Regex::new("^(?:(?:Remark |Item |MastAgrItems ))*$").expect("generated grammar")
 });
 
 impl V33 {
@@ -4216,15 +4119,13 @@ impl V33 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V14::read(r, c))).map(V33Member::Remark)),
-                "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V12::read(r, c))).map(V33Member::PerfDescr),
-                ),
+                    .extend(Some(Box::new(super::remark::V12::read(r, c))).map(V33Member::Remark)),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V30::read(r, c))).map(V33Member::Item)),
-                "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V18::read(r, c))).map(V33Member::MarkupItem),
+                "MastAgrItems" => v.items.extend(
+                    Some(Box::new(super::mast_agr_items::V8::read(r, c)))
+                        .map(V33Member::MastAgrItems),
                 ),
                 _ => r.unexpected(c),
             }
@@ -4241,9 +4142,8 @@ impl V33 {
         for m in &self.items {
             match m {
                 V33Member::Remark(x) => x.write(w, "Remark"),
-                V33Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V33Member::Item(x) => x.write(w, "Item"),
-                V33Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+                V33Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
         }
         w.end(name);
@@ -4258,13 +4158,10 @@ impl V33 {
                 V33Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
                     (*x).into_central(s),
                 ))),
-                V33Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
-                    Box::new((*x).into_central(s)),
-                )),
                 V33Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
                     (*x).into_central(s),
                 ))),
-                V33Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                V33Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
                     Box::new((*x).into_central(s)),
                 )),
             }
@@ -4287,29 +4184,24 @@ impl V33 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V14::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V12::from_central(x, to)).map(Box::new) {
                         v.items.push(V33Member::Remark(y));
                     }
                 }
-                central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V12::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V33Member::PerfDescr(y));
-                    }
-                }
+                central::ItemlistMember::PerfDescr(_) => to.lose_here(),
                 central::ItemlistMember::Item(x) => {
                     if let Some(y) = Some(super::item::V30::from_central(x, to)).map(Box::new) {
                         v.items.push(V33Member::Item(y));
                     }
                 }
-                central::ItemlistMember::MarkupItem(x) => {
+                central::ItemlistMember::MarkupItem(_) => to.lose_here(),
+                central::ItemlistMember::MastAgrItems(x) => {
                     if let Some(y) =
-                        Some(super::markup_item::V18::from_central(x, to)).map(Box::new)
+                        Some(super::mast_agr_items::V8::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V33Member::MarkupItem(y));
+                        v.items.push(V33Member::MastAgrItems(y));
                     }
                 }
-                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -4326,16 +4218,14 @@ pub(crate) struct V34 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V34Member {
-    Remark(Box<super::remark::V5>),
-    PerfDescr(Box<super::perf_descr::V5>),
+    Remark(Box<super::remark::V13>),
+    PerfDescr(Box<super::perf_descr::V11>),
     Item(Box<super::item::V31>),
-    MarkupItem(Box<super::markup_item::V7>),
-    MastAgrItems(Box<super::mast_agr_items::V1>),
+    MarkupItem(Box<super::markup_item::V17>),
 }
 
 static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem |MastAgrItems ))*$")
-        .expect("generated grammar")
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
 });
 
 impl V34 {
@@ -4351,19 +4241,15 @@ impl V34 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V34Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V13::read(r, c))).map(V34Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V34Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V11::read(r, c))).map(V34Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V31::read(r, c))).map(V34Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V7::read(r, c))).map(V34Member::MarkupItem),
-                ),
-                "MastAgrItems" => v.items.extend(
-                    Some(Box::new(super::mast_agr_items::V1::read(r, c)))
-                        .map(V34Member::MastAgrItems),
+                    Some(Box::new(super::markup_item::V17::read(r, c))).map(V34Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -4383,7 +4269,6 @@ impl V34 {
                 V34Member::PerfDescr(x) => x.write(w, "PerfDescr"),
                 V34Member::Item(x) => x.write(w, "Item"),
                 V34Member::MarkupItem(x) => x.write(w, "MarkupItem"),
-                V34Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
             }
         }
         w.end(name);
@@ -4407,9 +4292,6 @@ impl V34 {
                 V34Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
                     Box::new((*x).into_central(s)),
                 )),
-                V34Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
-                    Box::new((*x).into_central(s)),
-                )),
             }
         }
         c
@@ -4430,12 +4312,12 @@ impl V34 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V13::from_central(x, to)).map(Box::new) {
                         v.items.push(V34Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V11::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V34Member::PerfDescr(y));
                     }
@@ -4446,18 +4328,13 @@ impl V34 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V7::from_central(x, to)).map(Box::new)
+                    if let Some(y) =
+                        Some(super::markup_item::V17::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V34Member::MarkupItem(y));
                     }
                 }
-                central::ItemlistMember::MastAgrItems(x) => {
-                    if let Some(y) =
-                        Some(super::mast_agr_items::V1::from_central(x, to)).map(Box::new)
-                    {
-                        v.items.push(V34Member::MastAgrItems(y));
-                    }
-                }
+                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -4474,10 +4351,10 @@ pub(crate) struct V35 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V35Member {
-    Remark(Box<super::remark::V2>),
-    PerfDescr(Box<super::perf_descr::V2>),
+    Remark(Box<super::remark::V14>),
+    PerfDescr(Box<super::perf_descr::V12>),
     Item(Box<super::item::V32>),
-    MarkupItem(Box<super::markup_item::V8>),
+    MarkupItem(Box<super::markup_item::V18>),
 }
 
 static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
@@ -4497,15 +4374,15 @@ impl V35 {
             match &*r.key(c) {
                 "Remark" => v
                     .items
-                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V35Member::Remark)),
+                    .extend(Some(Box::new(super::remark::V14::read(r, c))).map(V35Member::Remark)),
                 "PerfDescr" => v.items.extend(
-                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V35Member::PerfDescr),
+                    Some(Box::new(super::perf_descr::V12::read(r, c))).map(V35Member::PerfDescr),
                 ),
                 "Item" => v
                     .items
                     .extend(Some(Box::new(super::item::V32::read(r, c))).map(V35Member::Item)),
                 "MarkupItem" => v.items.extend(
-                    Some(Box::new(super::markup_item::V8::read(r, c))).map(V35Member::MarkupItem),
+                    Some(Box::new(super::markup_item::V18::read(r, c))).map(V35Member::MarkupItem),
                 ),
                 _ => r.unexpected(c),
             }
@@ -4568,12 +4445,12 @@ impl V35 {
             to.enter(name, *index);
             match m {
                 central::ItemlistMember::Remark(x) => {
-                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::remark::V14::from_central(x, to)).map(Box::new) {
                         v.items.push(V35Member::Remark(y));
                     }
                 }
                 central::ItemlistMember::PerfDescr(x) => {
-                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    if let Some(y) = Some(super::perf_descr::V12::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V35Member::PerfDescr(y));
                     }
@@ -4584,9 +4461,290 @@ impl V35 {
                     }
                 }
                 central::ItemlistMember::MarkupItem(x) => {
-                    if let Some(y) = Some(super::markup_item::V8::from_central(x, to)).map(Box::new)
+                    if let Some(y) =
+                        Some(super::markup_item::V18::from_central(x, to)).map(Box::new)
                     {
                         v.items.push(V35Member::MarkupItem(y));
+                    }
+                }
+                central::ItemlistMember::MastAgrItems(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `Itemlist`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V36 {
+    pub(crate) items: Vec<V36Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V36Member {
+    Remark(Box<super::remark::V5>),
+    PerfDescr(Box<super::perf_descr::V5>),
+    Item(Box<super::item::V33>),
+    MarkupItem(Box<super::markup_item::V7>),
+    MastAgrItems(Box<super::mast_agr_items::V1>),
+}
+
+static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem |MastAgrItems ))*$")
+        .expect("generated grammar")
+});
+
+impl V36 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V5::read(r, c))).map(V36Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V5::read(r, c))).map(V36Member::PerfDescr),
+                ),
+                "Item" => v
+                    .items
+                    .extend(Some(Box::new(super::item::V33::read(r, c))).map(V36Member::Item)),
+                "MarkupItem" => v.items.extend(
+                    Some(Box::new(super::markup_item::V7::read(r, c))).map(V36Member::MarkupItem),
+                ),
+                "MastAgrItems" => v.items.extend(
+                    Some(Box::new(super::mast_agr_items::V1::read(r, c)))
+                        .map(V36Member::MastAgrItems),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_36);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        for m in &self.items {
+            match m {
+                V36Member::Remark(x) => x.write(w, "Remark"),
+                V36Member::PerfDescr(x) => x.write(w, "PerfDescr"),
+                V36Member::Item(x) => x.write(w, "Item"),
+                V36Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+                V36Member::MastAgrItems(x) => x.write(w, "MastAgrItems"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
+        let mut c = central::Itemlist {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V36Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V36Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
+                V36Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V36Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                    Box::new((*x).into_central(s)),
+                )),
+                V36Member::MastAgrItems(x) => c.items.push(central::ItemlistMember::MastAgrItems(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::ItemlistMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V36Member::Remark(y));
+                    }
+                }
+                central::ItemlistMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V5::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V36Member::PerfDescr(y));
+                    }
+                }
+                central::ItemlistMember::Item(x) => {
+                    if let Some(y) = Some(super::item::V33::from_central(x, to)).map(Box::new) {
+                        v.items.push(V36Member::Item(y));
+                    }
+                }
+                central::ItemlistMember::MarkupItem(x) => {
+                    if let Some(y) = Some(super::markup_item::V7::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V36Member::MarkupItem(y));
+                    }
+                }
+                central::ItemlistMember::MastAgrItems(x) => {
+                    if let Some(y) =
+                        Some(super::mast_agr_items::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V36Member::MastAgrItems(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `Itemlist`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V37 {
+    pub(crate) items: Vec<V37Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V37Member {
+    Remark(Box<super::remark::V2>),
+    PerfDescr(Box<super::perf_descr::V2>),
+    Item(Box<super::item::V34>),
+    MarkupItem(Box<super::markup_item::V8>),
+}
+
+static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:Remark |PerfDescr |Item |MarkupItem ))*$").expect("generated grammar")
+});
+
+impl V37 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Remark" => v
+                    .items
+                    .extend(Some(Box::new(super::remark::V2::read(r, c))).map(V37Member::Remark)),
+                "PerfDescr" => v.items.extend(
+                    Some(Box::new(super::perf_descr::V2::read(r, c))).map(V37Member::PerfDescr),
+                ),
+                "Item" => v
+                    .items
+                    .extend(Some(Box::new(super::item::V34::read(r, c))).map(V37Member::Item)),
+                "MarkupItem" => v.items.extend(
+                    Some(Box::new(super::markup_item::V8::read(r, c))).map(V37Member::MarkupItem),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_37);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        for m in &self.items {
+            match m {
+                V37Member::Remark(x) => x.write(w, "Remark"),
+                V37Member::PerfDescr(x) => x.write(w, "PerfDescr"),
+                V37Member::Item(x) => x.write(w, "Item"),
+                V37Member::MarkupItem(x) => x.write(w, "MarkupItem"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Itemlist {
+        let mut c = central::Itemlist {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V37Member::Remark(x) => c.items.push(central::ItemlistMember::Remark(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V37Member::PerfDescr(x) => c.items.push(central::ItemlistMember::PerfDescr(
+                    Box::new((*x).into_central(s)),
+                )),
+                V37Member::Item(x) => c.items.push(central::ItemlistMember::Item(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V37Member::MarkupItem(x) => c.items.push(central::ItemlistMember::MarkupItem(
+                    Box::new((*x).into_central(s)),
+                )),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Itemlist, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::ItemlistMember::Remark(x) => {
+                    if let Some(y) = Some(super::remark::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V37Member::Remark(y));
+                    }
+                }
+                central::ItemlistMember::PerfDescr(x) => {
+                    if let Some(y) = Some(super::perf_descr::V2::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V37Member::PerfDescr(y));
+                    }
+                }
+                central::ItemlistMember::Item(x) => {
+                    if let Some(y) = Some(super::item::V34::from_central(x, to)).map(Box::new) {
+                        v.items.push(V37Member::Item(y));
+                    }
+                }
+                central::ItemlistMember::MarkupItem(x) => {
+                    if let Some(y) = Some(super::markup_item::V8::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V37Member::MarkupItem(y));
                     }
                 }
                 central::ItemlistMember::MastAgrItems(_) => to.lose_here(),

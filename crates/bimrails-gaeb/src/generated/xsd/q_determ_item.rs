@@ -15,7 +15,7 @@ use std::sync::LazyLock;
 /// A variant of `QDetermItem`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V1 {
-    pub(crate) q_takeoff: Option<Box<super::q_takeoff::V1>>,
+    pub(crate) q_takeoff: Option<Box<super::q_determ_item_q_takeoff::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
@@ -35,7 +35,7 @@ impl V1 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "QTakeoff" => {
-                    let x = Some(Box::new(super::q_takeoff::V1::read(r, c)));
+                    let x = Some(Box::new(super::q_determ_item_q_takeoff::V1::read(r, c)));
                     r.set(&mut v.q_takeoff, x, "QTakeoff");
                 }
                 "CtlgAssign" => v
@@ -83,7 +83,7 @@ impl V1 {
         }
         let mut v = Self::default();
         v.q_takeoff = to.one("QTakeoff", c.q_takeoff.as_ref(), |x, to| {
-            Some(super::q_takeoff::V1::from_central(x, to)).map(Box::new)
+            Some(super::q_determ_item_q_takeoff::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
@@ -95,7 +95,7 @@ impl V1 {
 /// A variant of `QDetermItem`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
-    pub(crate) q_takeoff: Option<Box<super::q_takeoff::V1>>,
+    pub(crate) q_takeoff: Option<Box<super::q_determ_item_q_takeoff::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
 }
@@ -115,7 +115,7 @@ impl V2 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "QTakeoff" => {
-                    let x = Some(Box::new(super::q_takeoff::V1::read(r, c)));
+                    let x = Some(Box::new(super::q_determ_item_q_takeoff::V1::read(r, c)));
                     r.set(&mut v.q_takeoff, x, "QTakeoff");
                 }
                 "CtlgAssign" => v
@@ -163,7 +163,7 @@ impl V2 {
         }
         let mut v = Self::default();
         v.q_takeoff = to.one("QTakeoff", c.q_takeoff.as_ref(), |x, to| {
-            Some(super::q_takeoff::V1::from_central(x, to)).map(Box::new)
+            Some(super::q_determ_item_q_takeoff::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))

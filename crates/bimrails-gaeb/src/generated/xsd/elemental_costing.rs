@@ -453,7 +453,7 @@ impl V4 {
 pub(crate) struct V5 {
     pub(crate) id: Option<String>,
     pub(crate) dp: Option<String>,
-    pub(crate) boq: Vec<super::boq::V34>,
+    pub(crate) boq: Vec<super::boq::V37>,
     pub(crate) ec_info: Option<Box<super::ec_info::V3>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V5>>,
     pub(crate) kept: Option<Xml>,
@@ -478,7 +478,7 @@ impl V5 {
                     let x = r.text(c);
                     r.set(&mut v.dp, x, "DP");
                 }
-                "BoQ" => v.boq.extend(Some(super::boq::V34::read(r, c))),
+                "BoQ" => v.boq.extend(Some(super::boq::V37::read(r, c))),
                 "ECInfo" => {
                     let x = Some(Box::new(super::ec_info::V3::read(r, c)));
                     r.set(&mut v.ec_info, x, "ECInfo");
@@ -545,7 +545,7 @@ impl V5 {
         v.id.clone_from(&c.id);
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.boq = to.many("BoQ", &c.boq, |x, to| {
-            Some(super::boq::V34::from_central(x, to))
+            Some(super::boq::V37::from_central(x, to))
         });
         v.ec_info = to.one("ECInfo", c.ec_info.as_ref(), |x, to| {
             Some(super::ec_info::V3::from_central(x, to)).map(Box::new)
@@ -562,7 +562,7 @@ impl V5 {
 pub(crate) struct V6 {
     pub(crate) id: Option<String>,
     pub(crate) dp: Option<String>,
-    pub(crate) boq: Vec<super::boq::V34>,
+    pub(crate) boq: Vec<super::boq::V37>,
     pub(crate) ec_info: Option<Box<super::ec_info::V4>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V6>>,
     pub(crate) kept: Option<Xml>,
@@ -587,7 +587,7 @@ impl V6 {
                     let x = r.text(c);
                     r.set(&mut v.dp, x, "DP");
                 }
-                "BoQ" => v.boq.extend(Some(super::boq::V34::read(r, c))),
+                "BoQ" => v.boq.extend(Some(super::boq::V37::read(r, c))),
                 "ECInfo" => {
                     let x = Some(Box::new(super::ec_info::V4::read(r, c)));
                     r.set(&mut v.ec_info, x, "ECInfo");
@@ -654,7 +654,7 @@ impl V6 {
         v.id.clone_from(&c.id);
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.boq = to.many("BoQ", &c.boq, |x, to| {
-            Some(super::boq::V34::from_central(x, to))
+            Some(super::boq::V37::from_central(x, to))
         });
         v.ec_info = to.one("ECInfo", c.ec_info.as_ref(), |x, to| {
             Some(super::ec_info::V4::from_central(x, to)).map(Box::new)
@@ -671,7 +671,7 @@ impl V6 {
 pub(crate) struct V7 {
     pub(crate) id: Option<String>,
     pub(crate) dp: Option<String>,
-    pub(crate) boq: Vec<super::boq::V34>,
+    pub(crate) boq: Vec<super::boq::V37>,
     pub(crate) ec_info: Option<Box<super::ec_info::V3>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V7>>,
     pub(crate) kept: Option<Xml>,
@@ -696,7 +696,7 @@ impl V7 {
                     let x = r.text(c);
                     r.set(&mut v.dp, x, "DP");
                 }
-                "BoQ" => v.boq.extend(Some(super::boq::V34::read(r, c))),
+                "BoQ" => v.boq.extend(Some(super::boq::V37::read(r, c))),
                 "ECInfo" => {
                     let x = Some(Box::new(super::ec_info::V3::read(r, c)));
                     r.set(&mut v.ec_info, x, "ECInfo");
@@ -763,7 +763,7 @@ impl V7 {
         v.id.clone_from(&c.id);
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.boq = to.many("BoQ", &c.boq, |x, to| {
-            Some(super::boq::V34::from_central(x, to))
+            Some(super::boq::V37::from_central(x, to))
         });
         v.ec_info = to.one("ECInfo", c.ec_info.as_ref(), |x, to| {
             Some(super::ec_info::V3::from_central(x, to)).map(Box::new)
@@ -780,7 +780,7 @@ impl V7 {
 pub(crate) struct V8 {
     pub(crate) id: Option<String>,
     pub(crate) dp: Option<String>,
-    pub(crate) boq: Vec<super::boq::V34>,
+    pub(crate) boq: Vec<super::boq::V37>,
     pub(crate) ec_info: Option<Box<super::ec_info::V4>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V8>>,
     pub(crate) kept: Option<Xml>,
@@ -805,7 +805,7 @@ impl V8 {
                     let x = r.text(c);
                     r.set(&mut v.dp, x, "DP");
                 }
-                "BoQ" => v.boq.extend(Some(super::boq::V34::read(r, c))),
+                "BoQ" => v.boq.extend(Some(super::boq::V37::read(r, c))),
                 "ECInfo" => {
                     let x = Some(Box::new(super::ec_info::V4::read(r, c)));
                     r.set(&mut v.ec_info, x, "ECInfo");
@@ -872,7 +872,7 @@ impl V8 {
         v.id.clone_from(&c.id);
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.boq = to.many("BoQ", &c.boq, |x, to| {
-            Some(super::boq::V34::from_central(x, to))
+            Some(super::boq::V37::from_central(x, to))
         });
         v.ec_info = to.one("ECInfo", c.ec_info.as_ref(), |x, to| {
             Some(super::ec_info::V4::from_central(x, to)).map(Box::new)

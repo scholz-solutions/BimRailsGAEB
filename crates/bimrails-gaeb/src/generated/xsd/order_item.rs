@@ -432,13 +432,13 @@ impl V1 {
             c.catalog_no = Some(x);
         }
         if let Some(x) = self.qty {
-            c.qty = Some(Box::new(central::Qty {
+            c.qty = Some(Box::new(central::OrderItemQty {
                 value: Some(x),
                 ..Default::default()
             }));
         }
         if let Some(x) = self.qu {
-            c.qu = Some(Box::new(central::QU {
+            c.qu = Some(Box::new(central::OrderItemQU {
                 value: Some(x),
                 ..Default::default()
             }));
@@ -535,7 +535,6 @@ impl V1 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
-        to.lose_all(usize::from(c.custumer_art_no.is_some()), "CustumerArtNo");
         v.item_chara = to.one("ItemChara", c.item_chara.as_ref(), |x, _| Some(x.clone()));
         v.item_type = to.one("ItemType", c.item_type.as_ref(), |x, _| Some(x.clone()));
         v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, _| Some(x.clone()));
@@ -656,7 +655,7 @@ pub(crate) struct V2 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) qu: Option<String>,
     pub(crate) storage_goods: Option<String>,
-    pub(crate) description: Option<Box<super::description::V6>>,
+    pub(crate) description: Option<Box<super::description::V9>>,
     pub(crate) bid_comm: Vec<super::ml_text::V1>,
     pub(crate) offer_price: Option<Decimal>,
     pub(crate) net_price: Option<Decimal>,
@@ -769,7 +768,7 @@ impl V2 {
                     r.set(&mut v.storage_goods, x, "StorageGoods");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V6::read(r, c)));
+                    let x = Some(Box::new(super::description::V9::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => v.bid_comm.extend(Some(super::ml_text::V1::read(r, c))),
@@ -1047,13 +1046,13 @@ impl V2 {
             c.catalog_no = Some(x);
         }
         if let Some(x) = self.qty {
-            c.qty = Some(Box::new(central::Qty {
+            c.qty = Some(Box::new(central::OrderItemQty {
                 value: Some(x),
                 ..Default::default()
             }));
         }
         if let Some(x) = self.qu {
-            c.qu = Some(Box::new(central::QU {
+            c.qu = Some(Box::new(central::OrderItemQU {
                 value: Some(x),
                 ..Default::default()
             }));
@@ -1148,7 +1147,6 @@ impl V2 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        to.lose_all(usize::from(c.custumer_art_no.is_some()), "CustumerArtNo");
         v.item_chara = to.one("ItemChara", c.item_chara.as_ref(), |x, _| Some(x.clone()));
         v.item_type = to.one("ItemType", c.item_type.as_ref(), |x, _| Some(x.clone()));
         v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, _| Some(x.clone()));
@@ -1181,7 +1179,7 @@ impl V2 {
             Some(x.clone())
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V6::from_central(x, to)).map(Box::new)
+            Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
@@ -1664,13 +1662,13 @@ impl V3 {
             c.catalog_no = Some(x);
         }
         if let Some(x) = self.qty {
-            c.qty = Some(Box::new(central::Qty {
+            c.qty = Some(Box::new(central::OrderItemQty {
                 value: Some(x),
                 ..Default::default()
             }));
         }
         if let Some(x) = self.qu {
-            c.qu = Some(Box::new(central::QU {
+            c.qu = Some(Box::new(central::OrderItemQU {
                 value: Some(x),
                 ..Default::default()
             }));
@@ -1767,7 +1765,6 @@ impl V3 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
-        to.lose_all(usize::from(c.custumer_art_no.is_some()), "CustumerArtNo");
         v.item_chara = to.one("ItemChara", c.item_chara.as_ref(), |x, _| Some(x.clone()));
         v.item_type = to.one("ItemType", c.item_type.as_ref(), |x, _| Some(x.clone()));
         v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, _| Some(x.clone()));
@@ -1881,13 +1878,13 @@ pub(crate) struct V4 {
     pub(crate) art_no: Option<String>,
     pub(crate) supplier_art_no_id: Option<String>,
     pub(crate) supplier_art_no: Option<String>,
-    pub(crate) custumer_art_no: Option<String>,
+    pub(crate) customer_art_no: Option<String>,
     pub(crate) catalog_art_no: Option<String>,
     pub(crate) catalog_no: Option<String>,
-    pub(crate) qty: Option<Box<super::qty::V1>>,
-    pub(crate) qu: Option<Box<super::qu::V1>>,
+    pub(crate) qty: Option<Box<super::order_item_qty::V1>>,
+    pub(crate) qu: Option<Box<super::order_item_qu::V1>>,
     pub(crate) storage_goods: Option<String>,
-    pub(crate) description: Option<Box<super::description::V12>>,
+    pub(crate) description: Option<Box<super::description::V15>>,
     pub(crate) bid_comm: Option<Box<super::ml_text::V2>>,
     pub(crate) offer_price: Option<Decimal>,
     pub(crate) net_price: Option<Decimal>,
@@ -1968,7 +1965,7 @@ impl V4 {
                 }
                 "CustumerArtNo" => {
                     let x = r.text(c);
-                    r.set(&mut v.custumer_art_no, x, "CustumerArtNo");
+                    r.set(&mut v.customer_art_no, x, "CustumerArtNo");
                 }
                 "CatalogArtNo" => {
                     let x = r.text(c);
@@ -1979,11 +1976,11 @@ impl V4 {
                     r.set(&mut v.catalog_no, x, "CatalogNo");
                 }
                 "Qty" => {
-                    let x = Some(Box::new(super::qty::V1::read(r, c)));
+                    let x = Some(Box::new(super::order_item_qty::V1::read(r, c)));
                     r.set(&mut v.qty, x, "Qty");
                 }
                 "QU" => {
-                    let x = Some(Box::new(super::qu::V1::read(r, c)));
+                    let x = Some(Box::new(super::order_item_qu::V1::read(r, c)));
                     r.set(&mut v.qu, x, "QU");
                 }
                 "StorageGoods" => {
@@ -1991,7 +1988,7 @@ impl V4 {
                     r.set(&mut v.storage_goods, x, "StorageGoods");
                 }
                 "Description" => {
-                    let x = Some(Box::new(super::description::V12::read(r, c)));
+                    let x = Some(Box::new(super::description::V15::read(r, c)));
                     r.set(&mut v.description, x, "Description");
                 }
                 "BidComm" => {
@@ -2109,7 +2106,7 @@ impl V4 {
         if let Some(x) = &self.supplier_art_no {
             w.text_element("SupplierArtNo", x);
         }
-        if let Some(x) = &self.custumer_art_no {
+        if let Some(x) = &self.customer_art_no {
             w.text_element("CustumerArtNo", x);
         }
         if let Some(x) = &self.catalog_art_no {
@@ -2225,8 +2222,8 @@ impl V4 {
         if let Some(x) = self.supplier_art_no {
             c.supplier_art_no = Some(x);
         }
-        if let Some(x) = self.custumer_art_no {
-            c.custumer_art_no = Some(x);
+        if let Some(x) = self.customer_art_no {
+            c.customer_art_no = Some(x);
         }
         if let Some(x) = self.catalog_art_no {
             c.catalog_art_no = Some(x);
@@ -2315,7 +2312,6 @@ impl V4 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         to.lose_all(usize::from(c.service.is_some()), "Service");
-        to.lose_all(usize::from(c.customer_art_no.is_some()), "CustomerArtNo");
         to.lose_all(usize::from(c.provision_date.is_some()), "ProvisionDate");
         to.lose_all(usize::from(c.order_pos_no.is_some()), "OrderPosNo");
         to.lose_all(
@@ -2343,7 +2339,7 @@ impl V4 {
         v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.custumer_art_no = to.one("CustumerArtNo", c.custumer_art_no.as_ref(), |x, _| {
+        v.customer_art_no = to.one("CustumerArtNo", c.customer_art_no.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.catalog_art_no = to.one("CatalogArtNo", c.catalog_art_no.as_ref(), |x, _| {
@@ -2351,16 +2347,16 @@ impl V4 {
         });
         v.catalog_no = to.one("CatalogNo", c.catalog_no.as_ref(), |x, _| Some(x.clone()));
         v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
-            Some(super::qty::V1::from_central(x, to)).map(Box::new)
+            Some(super::order_item_qty::V1::from_central(x, to)).map(Box::new)
         });
         v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
-            Some(super::qu::V1::from_central(x, to)).map(Box::new)
+            Some(super::order_item_qu::V1::from_central(x, to)).map(Box::new)
         });
         v.storage_goods = to.one("StorageGoods", c.storage_goods.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
-            Some(super::description::V12::from_central(x, to)).map(Box::new)
+            Some(super::description::V15::from_central(x, to)).map(Box::new)
         });
         v.bid_comm = to.first("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V2::from_central(x, to)).map(Box::new)

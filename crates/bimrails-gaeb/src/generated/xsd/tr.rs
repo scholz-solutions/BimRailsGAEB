@@ -138,6 +138,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) align: Option<String>,
+    pub(crate) class: Option<String>,
     pub(crate) style: Option<String>,
     pub(crate) valign: Option<String>,
     pub(crate) items: Vec<V2Member>,
@@ -146,7 +147,7 @@ pub(crate) struct V2 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V2Member {
-    Th(Box<super::th::V2>),
+    Th(Box<super::th::V1>),
     Td(Box<super::td::V2>),
 }
 
@@ -160,6 +161,7 @@ impl V2 {
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
                 (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "class") => v.class = Some(a.value().to_owned()),
                 (None, "style") => v.style = Some(a.value().to_owned()),
                 (None, "valign") => v.valign = Some(a.value().to_owned()),
                 (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
@@ -169,7 +171,7 @@ impl V2 {
             match &*r.key(c) {
                 "th" => v
                     .items
-                    .extend(Some(Box::new(super::th::V2::read(r, c))).map(V2Member::Th)),
+                    .extend(Some(Box::new(super::th::V1::read(r, c))).map(V2Member::Th)),
                 "td" => v
                     .items
                     .extend(Some(Box::new(super::td::V2::read(r, c))).map(V2Member::Td)),
@@ -186,12 +188,364 @@ impl V2 {
         }
         w.start(name);
         w.attribute("align", self.align.as_deref());
+        w.attribute("class", self.class.as_deref());
         w.attribute("style", self.style.as_deref());
         w.attribute("valign", self.valign.as_deref());
         for m in &self.items {
             match m {
                 V2Member::Th(x) => x.write(w, "th"),
                 V2Member::Td(x) => x.write(w, "td"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Tr {
+        let mut c = central::Tr {
+            align: self.align,
+            class: self.class,
+            style: self.style,
+            valign: self.valign,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V2Member::Th(x) => c
+                    .items
+                    .push(central::TrMember::Th(Box::new((*x).into_central(s)))),
+                V2Member::Td(x) => c
+                    .items
+                    .push(central::TrMember::Td(Box::new((*x).into_central(s)))),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Tr, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.align.clone_from(&c.align);
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        v.valign.clone_from(&c.valign);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::TrMember::Th(x) => {
+                    if let Some(y) = Some(super::th::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Th(y));
+                    }
+                }
+                central::TrMember::Td(x) => {
+                    if let Some(y) = Some(super::td::V2::from_central(x, to)).map(Box::new) {
+                        v.items.push(V2Member::Td(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `tr`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) align: Option<String>,
+    pub(crate) class: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) valign: Option<String>,
+    pub(crate) items: Vec<V3Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V3Member {
+    Td(Box<super::td::V3>),
+}
+
+static GRAMMAR_3: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:(?:td )*))+$").expect("generated grammar"));
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "valign") => v.valign = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "td" => v
+                    .items
+                    .extend(Some(Box::new(super::td::V3::read(r, c))).map(V3Member::Td)),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("align", self.align.as_deref());
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        w.attribute("valign", self.valign.as_deref());
+        for m in &self.items {
+            match m {
+                V3Member::Td(x) => x.write(w, "td"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Tr {
+        let mut c = central::Tr {
+            align: self.align,
+            class: self.class,
+            style: self.style,
+            valign: self.valign,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V3Member::Td(x) => c
+                    .items
+                    .push(central::TrMember::Td(Box::new((*x).into_central(s)))),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Tr, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.align.clone_from(&c.align);
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        v.valign.clone_from(&c.valign);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::TrMember::Th(_) => to.lose_here(),
+                central::TrMember::Td(x) => {
+                    if let Some(y) = Some(super::td::V3::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::Td(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `tr`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V4 {
+    pub(crate) align: Option<String>,
+    pub(crate) class: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) valign: Option<String>,
+    pub(crate) items: Vec<V4Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V4Member {
+    Th(Box<super::th::V1>),
+    Td(Box<super::td::V4>),
+}
+
+static GRAMMAR_4: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:(?:th )*(?:td )*))+$").expect("generated grammar"));
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "class") => v.class = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "valign") => v.valign = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "th" => v
+                    .items
+                    .extend(Some(Box::new(super::th::V1::read(r, c))).map(V4Member::Th)),
+                "td" => v
+                    .items
+                    .extend(Some(Box::new(super::td::V4::read(r, c))).map(V4Member::Td)),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("align", self.align.as_deref());
+        w.attribute("class", self.class.as_deref());
+        w.attribute("style", self.style.as_deref());
+        w.attribute("valign", self.valign.as_deref());
+        for m in &self.items {
+            match m {
+                V4Member::Th(x) => x.write(w, "th"),
+                V4Member::Td(x) => x.write(w, "td"),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Tr {
+        let mut c = central::Tr {
+            align: self.align,
+            class: self.class,
+            style: self.style,
+            valign: self.valign,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        for m in self.items {
+            match m {
+                V4Member::Th(x) => c
+                    .items
+                    .push(central::TrMember::Th(Box::new((*x).into_central(s)))),
+                V4Member::Td(x) => c
+                    .items
+                    .push(central::TrMember::Td(Box::new((*x).into_central(s)))),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Tr, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.align.clone_from(&c.align);
+        v.class.clone_from(&c.class);
+        v.style.clone_from(&c.style);
+        v.valign.clone_from(&c.valign);
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::TrMember::Th(x) => {
+                    if let Some(y) = Some(super::th::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Th(y));
+                    }
+                }
+                central::TrMember::Td(x) => {
+                    if let Some(y) = Some(super::td::V4::from_central(x, to)).map(Box::new) {
+                        v.items.push(V4Member::Td(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        v
+    }
+}
+
+/// A variant of `tr`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
+    pub(crate) align: Option<String>,
+    pub(crate) style: Option<String>,
+    pub(crate) valign: Option<String>,
+    pub(crate) items: Vec<V5Member>,
+    pub(crate) kept: Option<Xml>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V5Member {
+    Th(Box<super::th::V2>),
+    Td(Box<super::td::V5>),
+}
+
+static GRAMMAR_5: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:(?:th )*(?:td )*))+$").expect("generated grammar"));
+
+impl V5 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "align") => v.align = Some(a.value().to_owned()),
+                (None, "style") => v.style = Some(a.value().to_owned()),
+                (None, "valign") => v.valign = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "th" => v
+                    .items
+                    .extend(Some(Box::new(super::th::V2::read(r, c))).map(V5Member::Th)),
+                "td" => v
+                    .items
+                    .extend(Some(Box::new(super::td::V5::read(r, c))).map(V5Member::Td)),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_5);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("align", self.align.as_deref());
+        w.attribute("style", self.style.as_deref());
+        w.attribute("valign", self.valign.as_deref());
+        for m in &self.items {
+            match m {
+                V5Member::Th(x) => x.write(w, "th"),
+                V5Member::Td(x) => x.write(w, "td"),
             }
         }
         w.end(name);
@@ -206,10 +560,10 @@ impl V2 {
         };
         for m in self.items {
             match m {
-                V2Member::Th(x) => c
+                V5Member::Th(x) => c
                     .items
                     .push(central::TrMember::Th(Box::new((*x).into_central(s)))),
-                V2Member::Td(x) => c
+                V5Member::Td(x) => c
                     .items
                     .push(central::TrMember::Td(Box::new((*x).into_central(s)))),
             }
@@ -237,12 +591,12 @@ impl V2 {
             match m {
                 central::TrMember::Th(x) => {
                     if let Some(y) = Some(super::th::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Th(y));
+                        v.items.push(V5Member::Th(y));
                     }
                 }
                 central::TrMember::Td(x) => {
-                    if let Some(y) = Some(super::td::V2::from_central(x, to)).map(Box::new) {
-                        v.items.push(V2Member::Td(y));
+                    if let Some(y) = Some(super::td::V5::from_central(x, to)).map(Box::new) {
+                        v.items.push(V5Member::Td(y));
                     }
                 }
             }

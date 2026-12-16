@@ -336,7 +336,7 @@ def coverage(
 ) -> tuple[set[reach.Declaration], set[reach.Type]]:
     entry = model.elements[root]
     if samples is None:
-        samples = list(plans(model, entry))
+        samples = list(plans(entry))
     documents = []
     for sample in samples:
         raw = ET.tostring(render(row, entry, sample, first))
@@ -358,10 +358,10 @@ def profile(
     samples: list[Sample],
 ) -> tuple[str, str, str, int, int, int, int]:
     seen, used = coverage(oracle, row, model, "GAEB", samples)
-    elements, attrs, static, dynamic = reach.components(model)
+    elements, attrs, static = reach.components(model)
     assert elements | attrs <= seen
     named = set(model.types.values())
-    reachable = named & {b for t in static | dynamic for b in reach.types(t)}
+    reachable = named & {b for t in static for b in reach.types(t)}
     assert reachable <= used, (row, reachable - used)
     extra = sorted(str(t.local_name) for t in named - reachable)
     archive = row.xsd.parent.name

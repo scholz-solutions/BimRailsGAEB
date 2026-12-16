@@ -40,7 +40,7 @@ pub(crate) struct V1 {
     pub(crate) price_modification: Vec<super::price_modification::V1>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) quotation: Vec<super::quotation::V2>,
+    pub(crate) quotation: Vec<super::quotation::V1>,
     pub(crate) special_pay_time: Option<String>,
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) customer_reference_no: Option<String>,
@@ -161,7 +161,7 @@ impl V1 {
                 "CashDiscount" => v
                     .cash_discount
                     .extend(Some(super::cash_discount::V1::read(r, c))),
-                "Quotation" => v.quotation.extend(Some(super::quotation::V2::read(r, c))),
+                "Quotation" => v.quotation.extend(Some(super::quotation::V1::read(r, c))),
                 "SpecialPayTime" => {
                     let x = r.text(c);
                     r.set(&mut v.special_pay_time, x, "SpecialPayTime");
@@ -500,7 +500,7 @@ impl V1 {
             Some(super::cash_discount::V1::from_central(x, to))
         });
         v.quotation = to.many("Quotation", &c.quotation, |x, to| {
-            Some(super::quotation::V2::from_central(x, to))
+            Some(super::quotation::V1::from_central(x, to))
         });
         v.special_pay_time = to.one("SpecialPayTime", c.special_pay_time.as_ref(), |x, _| {
             Some(x.clone())
@@ -565,7 +565,7 @@ pub(crate) struct V2 {
     pub(crate) price_modification: Vec<super::price_modification::V1>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) quotation: Vec<super::quotation::V3>,
+    pub(crate) quotation: Vec<super::quotation::V2>,
     pub(crate) special_pay_time: Option<String>,
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) customer_reference_no: Option<String>,
@@ -685,7 +685,7 @@ impl V2 {
                 "CashDiscount" => v
                     .cash_discount
                     .extend(Some(super::cash_discount::V1::read(r, c))),
-                "Quotation" => v.quotation.extend(Some(super::quotation::V3::read(r, c))),
+                "Quotation" => v.quotation.extend(Some(super::quotation::V2::read(r, c))),
                 "SpecialPayTime" => {
                     let x = r.text(c);
                     r.set(&mut v.special_pay_time, x, "SpecialPayTime");
@@ -1016,7 +1016,7 @@ impl V2 {
             Some(super::cash_discount::V1::from_central(x, to))
         });
         v.quotation = to.many("Quotation", &c.quotation, |x, to| {
-            Some(super::quotation::V3::from_central(x, to))
+            Some(super::quotation::V2::from_central(x, to))
         });
         v.special_pay_time = to.one("SpecialPayTime", c.special_pay_time.as_ref(), |x, _| {
             Some(x.clone())
@@ -1078,7 +1078,7 @@ pub(crate) struct V3 {
     pub(crate) price_modification: Vec<super::price_modification::V2>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) quotation: Vec<super::quotation::V5>,
+    pub(crate) quotation: Vec<super::quotation::V3>,
     pub(crate) special_pay_time: Option<String>,
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) kept: Option<Xml>,
@@ -1191,7 +1191,7 @@ impl V3 {
                 "CashDiscount" => v
                     .cash_discount
                     .extend(Some(super::cash_discount::V1::read(r, c))),
-                "Quotation" => v.quotation.extend(Some(super::quotation::V5::read(r, c))),
+                "Quotation" => v.quotation.extend(Some(super::quotation::V3::read(r, c))),
                 "SpecialPayTime" => {
                     let x = r.text(c);
                     r.set(&mut v.special_pay_time, x, "SpecialPayTime");
@@ -1464,7 +1464,7 @@ impl V3 {
             Some(super::cash_discount::V1::from_central(x, to))
         });
         v.quotation = to.many("Quotation", &c.quotation, |x, to| {
-            Some(super::quotation::V5::from_central(x, to))
+            Some(super::quotation::V3::from_central(x, to))
         });
         v.special_pay_time = to.one("SpecialPayTime", c.special_pay_time.as_ref(), |x, _| {
             Some(x.clone())

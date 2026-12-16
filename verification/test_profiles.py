@@ -126,7 +126,7 @@ def report(root: Path) -> Iterator[IO[str]]:
 def schema_inputs(xsd: Path) -> tuple[xmlschema.XMLSchema10, list[Sample]]:
     values.cache_clear()
     model = xmlschema.XMLSchema10(xsd, validation="lax", allow="local")
-    return model, list(plans(model, model.elements["GAEB"]))
+    return model, list(plans(model.elements["GAEB"]))
 
 
 class Drawn(NamedTuple):

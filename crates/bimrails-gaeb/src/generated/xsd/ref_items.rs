@@ -21,10 +21,10 @@ pub(crate) struct V1 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V1Member {
-    Customer(Box<super::customer::V1>),
+    Customer(Box<super::ref_items_customer::V1>),
     CustomerSubNo(String),
     CustomerCtlgAssign(Box<super::ctlg_assign::V1>),
-    Supplier(Box<super::supplier::V1>),
+    Supplier(Box<super::ref_items_supplier::V1>),
     SupplierSubNo(String),
     SupplierCtlgAssign(Box<super::ctlg_assign::V1>),
 }
@@ -45,7 +45,8 @@ impl V1 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "Customer" => v.items.extend(
-                    Some(Box::new(super::customer::V1::read(r, c))).map(V1Member::Customer),
+                    Some(Box::new(super::ref_items_customer::V1::read(r, c)))
+                        .map(V1Member::Customer),
                 ),
                 "CustomerSubNo" => v.items.extend(r.text(c).map(V1Member::CustomerSubNo)),
                 "CustomerCtlgAssign" => v.items.extend(
@@ -53,7 +54,8 @@ impl V1 {
                         .map(V1Member::CustomerCtlgAssign),
                 ),
                 "Supplier" => v.items.extend(
-                    Some(Box::new(super::supplier::V1::read(r, c))).map(V1Member::Supplier),
+                    Some(Box::new(super::ref_items_supplier::V1::read(r, c)))
+                        .map(V1Member::Supplier),
                 ),
                 "SupplierSubNo" => v.items.extend(r.text(c).map(V1Member::SupplierSubNo)),
                 "SupplierCtlgAssign" => v.items.extend(
@@ -135,7 +137,9 @@ impl V1 {
             to.enter(name, *index);
             match m {
                 central::RefItemsMember::Customer(x) => {
-                    if let Some(y) = Some(super::customer::V1::from_central(x, to)).map(Box::new) {
+                    if let Some(y) =
+                        Some(super::ref_items_customer::V1::from_central(x, to)).map(Box::new)
+                    {
                         v.items.push(V1Member::Customer(y));
                     }
                 }
@@ -151,7 +155,9 @@ impl V1 {
                     }
                 }
                 central::RefItemsMember::Supplier(x) => {
-                    if let Some(y) = Some(super::supplier::V1::from_central(x, to)).map(Box::new) {
+                    if let Some(y) =
+                        Some(super::ref_items_supplier::V1::from_central(x, to)).map(Box::new)
+                    {
                         v.items.push(V1Member::Supplier(y));
                     }
                 }
@@ -166,8 +172,6 @@ impl V1 {
                         v.items.push(V1Member::SupplierCtlgAssign(y));
                     }
                 }
-                central::RefItemsMember::Costumer(_) => to.lose_here(),
-                central::RefItemsMember::CostumerSubNo(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -242,7 +246,7 @@ impl V2 {
         for m in self.items {
             match m {
                 V2Member::Customer(x) => c.items.push(central::RefItemsMember::Customer(Box::new(
-                    central::Customer {
+                    central::RefItemsCustomer {
                         value: Some(x),
                         ..Default::default()
                     },
@@ -251,7 +255,7 @@ impl V2 {
                     c.items.push(central::RefItemsMember::CustomerSubNo(x))
                 }
                 V2Member::Supplier(x) => c.items.push(central::RefItemsMember::Supplier(Box::new(
-                    central::Supplier {
+                    central::RefItemsSupplier {
                         value: Some(x),
                         ..Default::default()
                     },
@@ -300,8 +304,6 @@ impl V2 {
                     }
                 }
                 central::RefItemsMember::SupplierCtlgAssign(_) => to.lose_here(),
-                central::RefItemsMember::Costumer(_) => to.lose_here(),
-                central::RefItemsMember::CostumerSubNo(_) => to.lose_here(),
             }
             to.leave();
         }
@@ -318,8 +320,8 @@ pub(crate) struct V3 {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V3Member {
-    Costumer(String),
-    CostumerSubNo(String),
+    Customer(String),
+    CustomerSubNo(String),
     Supplier(String),
     SupplierSubNo(String),
 }
@@ -342,8 +344,8 @@ impl V3 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
-                "Costumer" => v.items.extend(r.text(c).map(V3Member::Costumer)),
-                "CostumerSubNo" => v.items.extend(r.text(c).map(V3Member::CostumerSubNo)),
+                "Costumer" => v.items.extend(r.text(c).map(V3Member::Customer)),
+                "CostumerSubNo" => v.items.extend(r.text(c).map(V3Member::CustomerSubNo)),
                 "Supplier" => v.items.extend(r.text(c).map(V3Member::Supplier)),
                 "SupplierSubNo" => v.items.extend(r.text(c).map(V3Member::SupplierSubNo)),
                 _ => r.unexpected(c),
@@ -360,8 +362,8 @@ impl V3 {
         w.start(name);
         for m in &self.items {
             match m {
-                V3Member::Costumer(x) => w.text_element("Costumer", x),
-                V3Member::CostumerSubNo(x) => w.text_element("CostumerSubNo", x),
+                V3Member::Customer(x) => w.text_element("Costumer", x),
+                V3Member::CustomerSubNo(x) => w.text_element("CostumerSubNo", x),
                 V3Member::Supplier(x) => w.text_element("Supplier", x),
                 V3Member::SupplierSubNo(x) => w.text_element("SupplierSubNo", x),
             }
@@ -375,12 +377,17 @@ impl V3 {
         };
         for m in self.items {
             match m {
-                V3Member::Costumer(x) => c.items.push(central::RefItemsMember::Costumer(x)),
-                V3Member::CostumerSubNo(x) => {
-                    c.items.push(central::RefItemsMember::CostumerSubNo(x))
+                V3Member::Customer(x) => c.items.push(central::RefItemsMember::Customer(Box::new(
+                    central::RefItemsCustomer {
+                        value: Some(x),
+                        ..Default::default()
+                    },
+                ))),
+                V3Member::CustomerSubNo(x) => {
+                    c.items.push(central::RefItemsMember::CustomerSubNo(x))
                 }
                 V3Member::Supplier(x) => c.items.push(central::RefItemsMember::Supplier(Box::new(
-                    central::Supplier {
+                    central::RefItemsSupplier {
                         value: Some(x),
                         ..Default::default()
                     },
@@ -407,8 +414,16 @@ impl V3 {
             *index += 1;
             to.enter(name, *index);
             match m {
-                central::RefItemsMember::Customer(_) => to.lose_here(),
-                central::RefItemsMember::CustomerSubNo(_) => to.lose_here(),
+                central::RefItemsMember::Customer(x) => {
+                    if let Some(y) = x.value_only("Costumer", to) {
+                        v.items.push(V3Member::Customer(y));
+                    }
+                }
+                central::RefItemsMember::CustomerSubNo(x) => {
+                    if let Some(y) = Some(x.clone()) {
+                        v.items.push(V3Member::CustomerSubNo(y));
+                    }
+                }
                 central::RefItemsMember::CustomerCtlgAssign(_) => to.lose_here(),
                 central::RefItemsMember::Supplier(x) => {
                     if let Some(y) = x.value_only("Supplier", to) {
@@ -421,16 +436,6 @@ impl V3 {
                     }
                 }
                 central::RefItemsMember::SupplierCtlgAssign(_) => to.lose_here(),
-                central::RefItemsMember::Costumer(x) => {
-                    if let Some(y) = Some(x.clone()) {
-                        v.items.push(V3Member::Costumer(y));
-                    }
-                }
-                central::RefItemsMember::CostumerSubNo(x) => {
-                    if let Some(y) = Some(x.clone()) {
-                        v.items.push(V3Member::CostumerSubNo(y));
-                    }
-                }
             }
             to.leave();
         }

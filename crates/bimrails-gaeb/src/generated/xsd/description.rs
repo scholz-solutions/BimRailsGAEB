@@ -133,6 +133,7 @@ impl V1 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -164,12 +165,13 @@ pub(crate) struct V2 {
     pub(crate) wic_no: Option<String>,
     pub(crate) complete_text: Option<Box<super::complete_text::V1>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V1>>,
+    pub(crate) submission_comment: Option<Box<super::ml_text::V1>>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:CompleteText |OutlineText ))$")
-        .expect("generated grammar")
+    Regex::new("^(?:(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:(?:CompleteText |OutlineText ))?(?:SubmissionComment )?)(?:(?:(?:CtlgAssign )*))?)$").expect("generated grammar")
 });
 
 impl V2 {
@@ -204,10 +206,165 @@ impl V2 {
                     let x = Some(Box::new(super::outline_text::V1::read(r, c)));
                     r.set(&mut v.outline_text, x, "OutlineText");
                 }
+                "SubmissionComment" => {
+                    let x = Some(Box::new(super::ml_text::V1::read(r, c)));
+                    r.set(&mut v.submission_comment, x, "SubmissionComment");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
         v.kept = r.close(n, &GRAMMAR_2);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.stlb_bau {
+            x.write(w, "STLBBau");
+        }
+        if let Some(x) = &self.st_l_no {
+            x.write(w, "StLNo");
+        }
+        if let Some(x) = &self.wic_no {
+            w.text_element("WICNo", x);
+        }
+        if let Some(x) = &self.complete_text {
+            x.write(w, "CompleteText");
+        }
+        if let Some(x) = &self.outline_text {
+            x.write(w, "OutlineText");
+        }
+        if let Some(x) = &self.submission_comment {
+            x.write(w, "SubmissionComment");
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Description {
+        let mut c = central::Description {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.stlb_bau {
+            c.stlb_bau = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.st_l_no {
+            c.st_l_no = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.wic_no {
+            c.wic_no = Some(x);
+        }
+        if let Some(x) = self.complete_text {
+            c.complete_text = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.outline_text {
+            c.outline_text = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.submission_comment {
+            c.submission_comment = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Description, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
+            Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
+        });
+        v.st_l_no = to.one("StLNo", c.st_l_no.as_ref(), |x, to| {
+            Some(super::st_l_no::V1::from_central(x, to)).map(Box::new)
+        });
+        v.wic_no = to.one("WICNo", c.wic_no.as_ref(), |x, _| Some(x.clone()));
+        v.complete_text = to.one("CompleteText", c.complete_text.as_ref(), |x, to| {
+            Some(super::complete_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
+            Some(super::outline_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.submission_comment = to.one(
+            "SubmissionComment",
+            c.submission_comment.as_ref(),
+            |x, to| Some(super::ml_text::V1::from_central(x, to)).map(Box::new),
+        );
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `Description`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) id: Option<String>,
+    pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
+    pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
+    pub(crate) wic_no: Option<String>,
+    pub(crate) complete_text: Option<Box<super::complete_text::V1>>,
+    pub(crate) outline_text: Option<Box<super::outline_text::V1>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:CompleteText |OutlineText ))$")
+        .expect("generated grammar")
+});
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "STLBBau" => {
+                    let x = Some(Box::new(super::stlb_bau::V1::read(r, c)));
+                    r.set(&mut v.stlb_bau, x, "STLBBau");
+                }
+                "StLNo" => {
+                    let x = Some(Box::new(super::st_l_no::V1::read(r, c)));
+                    r.set(&mut v.st_l_no, x, "StLNo");
+                }
+                "WICNo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.wic_no, x, "WICNo");
+                }
+                "CompleteText" => {
+                    let x = Some(Box::new(super::complete_text::V1::read(r, c)));
+                    r.set(&mut v.complete_text, x, "CompleteText");
+                }
+                "OutlineText" => {
+                    let x = Some(Box::new(super::outline_text::V1::read(r, c)));
+                    r.set(&mut v.outline_text, x, "OutlineText");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -270,6 +427,7 @@ impl V2 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -289,16 +447,160 @@ impl V2 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V3 {
+pub(crate) struct V4 {
+    pub(crate) id: Option<String>,
+    pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
+    pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
+    pub(crate) wic_no: Option<String>,
+    pub(crate) complete_text: Option<Box<super::complete_text::V1>>,
+    pub(crate) outline_text: Option<Box<super::outline_text::V1>>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:CompleteText |OutlineText ))(?:(?:(?:CtlgAssign )*))?)$").expect("generated grammar")
+});
+
+impl V4 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "STLBBau" => {
+                    let x = Some(Box::new(super::stlb_bau::V1::read(r, c)));
+                    r.set(&mut v.stlb_bau, x, "STLBBau");
+                }
+                "StLNo" => {
+                    let x = Some(Box::new(super::st_l_no::V1::read(r, c)));
+                    r.set(&mut v.st_l_no, x, "StLNo");
+                }
+                "WICNo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.wic_no, x, "WICNo");
+                }
+                "CompleteText" => {
+                    let x = Some(Box::new(super::complete_text::V1::read(r, c)));
+                    r.set(&mut v.complete_text, x, "CompleteText");
+                }
+                "OutlineText" => {
+                    let x = Some(Box::new(super::outline_text::V1::read(r, c)));
+                    r.set(&mut v.outline_text, x, "OutlineText");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_4);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.stlb_bau {
+            x.write(w, "STLBBau");
+        }
+        if let Some(x) = &self.st_l_no {
+            x.write(w, "StLNo");
+        }
+        if let Some(x) = &self.wic_no {
+            w.text_element("WICNo", x);
+        }
+        if let Some(x) = &self.complete_text {
+            x.write(w, "CompleteText");
+        }
+        if let Some(x) = &self.outline_text {
+            x.write(w, "OutlineText");
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Description {
+        let mut c = central::Description {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.stlb_bau {
+            c.stlb_bau = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.st_l_no {
+            c.st_l_no = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.wic_no {
+            c.wic_no = Some(x);
+        }
+        if let Some(x) = self.complete_text {
+            c.complete_text = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.outline_text {
+            c.outline_text = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Description, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        to.lose_all(
+            usize::from(c.submission_comment.is_some()),
+            "SubmissionComment",
+        );
+        v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
+            Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
+        });
+        v.st_l_no = to.one("StLNo", c.st_l_no.as_ref(), |x, to| {
+            Some(super::st_l_no::V1::from_central(x, to)).map(Box::new)
+        });
+        v.wic_no = to.one("WICNo", c.wic_no.as_ref(), |x, _| Some(x.clone()));
+        v.complete_text = to.one("CompleteText", c.complete_text.as_ref(), |x, to| {
+            Some(super::complete_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
+            Some(super::outline_text::V1::from_central(x, to)).map(Box::new)
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `Description`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V5 {
     pub(crate) id: Option<String>,
     pub(crate) complete_text: Option<Box<super::complete_text::V2>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_3: LazyLock<Regex> =
+static GRAMMAR_5: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:CompleteText ))$").expect("generated grammar"));
 
-impl V3 {
+impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -317,7 +619,7 @@ impl V3 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_3);
+        v.kept = r.close(n, &GRAMMAR_5);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -360,6 +662,7 @@ impl V3 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.complete_text = to.one("CompleteText", c.complete_text.as_ref(), |x, to| {
             Some(super::complete_text::V2::from_central(x, to)).map(Box::new)
         });
@@ -369,7 +672,88 @@ impl V3 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V4 {
+pub(crate) struct V6 {
+    pub(crate) id: Option<String>,
+    pub(crate) complete_text: Option<Box<super::complete_text::V2>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_6: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:(?:(?:CompleteText )))$").expect("generated grammar"));
+
+impl V6 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "CompleteText" => {
+                    let x = Some(Box::new(super::complete_text::V2::read(r, c)));
+                    r.set(&mut v.complete_text, x, "CompleteText");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_6);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.complete_text {
+            x.write(w, "CompleteText");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Description {
+        let mut c = central::Description {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.complete_text {
+            c.complete_text = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Description, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.stlb_bau.is_some()), "STLBBau");
+        to.lose_all(usize::from(c.st_l_no.is_some()), "StLNo");
+        to.lose_all(usize::from(c.wic_no.is_some()), "WICNo");
+        to.lose_all(usize::from(c.outline_text.is_some()), "OutlineText");
+        to.lose_all(
+            usize::from(c.submission_comment.is_some()),
+            "SubmissionComment",
+        );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        v.complete_text = to.one("CompleteText", c.complete_text.as_ref(), |x, to| {
+            Some(super::complete_text::V2::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `Description`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V7 {
     pub(crate) id: Option<String>,
     pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
     pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
@@ -377,11 +761,11 @@ pub(crate) struct V4 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:CompleteText ))$").expect("generated grammar")
 });
 
-impl V4 {
+impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -408,7 +792,7 @@ impl V4 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_4);
+        v.kept = r.close(n, &GRAMMAR_7);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -461,6 +845,7 @@ impl V4 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -476,16 +861,16 @@ impl V4 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V5 {
+pub(crate) struct V8 {
     pub(crate) id: Option<String>,
     pub(crate) wic_no: Option<String>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_5: LazyLock<Regex> =
+static GRAMMAR_8: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:WICNo )$").expect("generated grammar"));
 
-impl V5 {
+impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -504,7 +889,7 @@ impl V5 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_5);
+        v.kept = r.close(n, &GRAMMAR_8);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -547,6 +932,7 @@ impl V5 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.wic_no = to.one("WICNo", c.wic_no.as_ref(), |x, _| Some(x.clone()));
         v
     }
@@ -554,7 +940,7 @@ impl V5 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V6 {
+pub(crate) struct V9 {
     pub(crate) id: Option<String>,
     pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
     pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
@@ -565,11 +951,11 @@ pub(crate) struct V6 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:(?:CompleteText |OutlineText ))?(?:SubmissionComment )?)$").expect("generated grammar")
 });
 
-impl V6 {
+impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -608,7 +994,7 @@ impl V6 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_6);
+        v.kept = r.close(n, &GRAMMAR_9);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -673,6 +1059,7 @@ impl V6 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -697,7 +1084,7 @@ impl V6 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V7 {
+pub(crate) struct V10 {
     pub(crate) id: Option<String>,
     pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
     pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
@@ -707,12 +1094,12 @@ pub(crate) struct V7 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:CompleteText |OutlineText ))$")
         .expect("generated grammar")
 });
 
-impl V7 {
+impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -747,7 +1134,7 @@ impl V7 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_7);
+        v.kept = r.close(n, &GRAMMAR_10);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -810,6 +1197,7 @@ impl V7 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -829,16 +1217,16 @@ impl V7 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V8 {
+pub(crate) struct V11 {
     pub(crate) id: Option<String>,
     pub(crate) complete_text: Option<Box<super::complete_text::V5>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_8: LazyLock<Regex> =
+static GRAMMAR_11: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:CompleteText ))$").expect("generated grammar"));
 
-impl V8 {
+impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -857,7 +1245,7 @@ impl V8 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_8);
+        v.kept = r.close(n, &GRAMMAR_11);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -900,6 +1288,7 @@ impl V8 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.complete_text = to.one("CompleteText", c.complete_text.as_ref(), |x, to| {
             Some(super::complete_text::V5::from_central(x, to)).map(Box::new)
         });
@@ -909,7 +1298,7 @@ impl V8 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V9 {
+pub(crate) struct V12 {
     pub(crate) id: Option<String>,
     pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
     pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
@@ -917,11 +1306,11 @@ pub(crate) struct V9 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:CompleteText ))$").expect("generated grammar")
 });
 
-impl V9 {
+impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -948,7 +1337,7 @@ impl V9 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_9);
+        v.kept = r.close(n, &GRAMMAR_12);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1001,6 +1390,7 @@ impl V9 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -1016,7 +1406,7 @@ impl V9 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V10 {
+pub(crate) struct V13 {
     pub(crate) stlb_bau: Option<Box<super::stlb_bau::V1>>,
     pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
     pub(crate) wic_no: Option<String>,
@@ -1025,12 +1415,12 @@ pub(crate) struct V10 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:CompleteText |OutlineText ))$")
         .expect("generated grammar")
 });
 
-impl V10 {
+impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1064,7 +1454,7 @@ impl V10 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_10);
+        v.kept = r.close(n, &GRAMMAR_13);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1125,6 +1515,7 @@ impl V10 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V1::from_central(x, to)).map(Box::new)
         });
@@ -1144,15 +1535,15 @@ impl V10 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V11 {
+pub(crate) struct V14 {
     pub(crate) complete_text: Option<Box<super::complete_text::V8>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_11: LazyLock<Regex> =
+static GRAMMAR_14: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:(?:CompleteText ))$").expect("generated grammar"));
 
-impl V11 {
+impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1170,7 +1561,7 @@ impl V11 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_11);
+        v.kept = r.close(n, &GRAMMAR_14);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1211,6 +1602,7 @@ impl V11 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.complete_text = to.one("CompleteText", c.complete_text.as_ref(), |x, to| {
             Some(super::complete_text::V8::from_central(x, to)).map(Box::new)
         });
@@ -1220,7 +1612,7 @@ impl V11 {
 
 /// A variant of `Description`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V12 {
+pub(crate) struct V15 {
     pub(crate) stlb_bau: Option<Box<super::stlb_bau::V2>>,
     pub(crate) st_l_no: Option<Box<super::st_l_no::V1>>,
     pub(crate) wic_no: Option<String>,
@@ -1229,12 +1621,12 @@ pub(crate) struct V12 {
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:STLBBau |StLNo ))?(?:WICNo )?(?:CompleteText |OutlineText ))$")
         .expect("generated grammar")
 });
 
-impl V12 {
+impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -1268,7 +1660,7 @@ impl V12 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_12);
+        v.kept = r.close(n, &GRAMMAR_15);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1329,6 +1721,7 @@ impl V12 {
             usize::from(c.submission_comment.is_some()),
             "SubmissionComment",
         );
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.stlb_bau = to.one("STLBBau", c.stlb_bau.as_ref(), |x, to| {
             Some(super::stlb_bau::V2::from_central(x, to)).map(Box::new)
         });

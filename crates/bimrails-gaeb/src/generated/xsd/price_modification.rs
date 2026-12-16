@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) sub_qty: Option<Decimal>,
     pub(crate) threshold: Option<Decimal>,
     pub(crate) name: Option<String>,
-    pub(crate) quotation: Option<Box<super::quotation::V1>>,
+    pub(crate) quotation: Option<Box<super::price_modification_quotation::V1>>,
     pub(crate) discount_pcnt: Option<Decimal>,
     pub(crate) discount_abs: Option<Decimal>,
     pub(crate) markup_pcnt: Option<Decimal>,
@@ -63,7 +63,9 @@ impl V1 {
                     r.set(&mut v.name, x, "Name");
                 }
                 "Quotation" => {
-                    let x = Some(Box::new(super::quotation::V1::read(r, c)));
+                    let x = Some(Box::new(super::price_modification_quotation::V1::read(
+                        r, c,
+                    )));
                     r.set(&mut v.quotation, x, "Quotation");
                 }
                 "DiscountPcnt" => {
@@ -182,7 +184,7 @@ impl V1 {
         v.threshold = to.one("Threshold", c.threshold.as_ref(), |x, _| Some(x.clone()));
         v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
         v.quotation = to.one("Quotation", c.quotation.as_ref(), |x, to| {
-            Some(super::quotation::V1::from_central(x, to)).map(Box::new)
+            Some(super::price_modification_quotation::V1::from_central(x, to)).map(Box::new)
         });
         v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
             Some(x.clone())
@@ -206,7 +208,7 @@ pub(crate) struct V2 {
     pub(crate) sub_qty: Option<Decimal>,
     pub(crate) threshold: Option<Decimal>,
     pub(crate) name: Option<String>,
-    pub(crate) quotation: Option<Box<super::quotation::V4>>,
+    pub(crate) quotation: Option<Box<super::price_modification_quotation::V2>>,
     pub(crate) discount_pcnt: Option<Decimal>,
     pub(crate) discount_abs: Option<Decimal>,
     pub(crate) markup_pcnt: Option<Decimal>,
@@ -247,7 +249,9 @@ impl V2 {
                     r.set(&mut v.name, x, "Name");
                 }
                 "Quotation" => {
-                    let x = Some(Box::new(super::quotation::V4::read(r, c)));
+                    let x = Some(Box::new(super::price_modification_quotation::V2::read(
+                        r, c,
+                    )));
                     r.set(&mut v.quotation, x, "Quotation");
                 }
                 "DiscountPcnt" => {
@@ -364,7 +368,7 @@ impl V2 {
         v.threshold = to.one("Threshold", c.threshold.as_ref(), |x, _| Some(x.clone()));
         v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
         v.quotation = to.one("Quotation", c.quotation.as_ref(), |x, to| {
-            Some(super::quotation::V4::from_central(x, to)).map(Box::new)
+            Some(super::price_modification_quotation::V2::from_central(x, to)).map(Box::new)
         });
         v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
             Some(x.clone())

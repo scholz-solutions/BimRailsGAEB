@@ -96,6 +96,12 @@ impl V1 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V1::from_central(x, to)).map(Box::new)
         });
@@ -193,6 +199,12 @@ impl V2 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V2::from_central(x, to)).map(Box::new)
         });
@@ -290,6 +302,12 @@ impl V3 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V3::from_central(x, to)).map(Box::new)
         });
@@ -387,6 +405,12 @@ impl V4 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V4::from_central(x, to)).map(Box::new)
         });
@@ -484,6 +508,12 @@ impl V5 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V5::from_central(x, to)).map(Box::new)
         });
@@ -581,6 +611,12 @@ impl V6 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V2::from_central(x, to)).map(Box::new)
         });
@@ -678,6 +714,12 @@ impl V7 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V2::from_central(x, to)).map(Box::new)
         });
@@ -775,6 +817,12 @@ impl V8 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V6::from_central(x, to)).map(Box::new)
         });
@@ -792,16 +840,166 @@ impl V8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V9 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V7>>,
+    pub(crate) ref_boq_name: Option<String>,
+    pub(crate) ref_boq_id: Option<String>,
+    pub(crate) boq_bkdn: Vec<super::boq_bkdn::V1>,
+    pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
+    pub(crate) ctlg_attachment: Option<Box<super::boq_ctlg_attachment::V1>>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:RefBoQName )?(?:RefBoQID )?(?:BoQBkdn ){1,7}(?:Ctlg )*BoQBody (?:CtlgAssign )*(?:CtlgAttachment )?)$").expect("generated grammar")
+});
+
+impl V9 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "RefBoQName" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_boq_name, x, "RefBoQName");
+                }
+                "RefBoQID" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_boq_id, x, "RefBoQID");
+                }
+                "BoQBkdn" => v.boq_bkdn.extend(Some(super::boq_bkdn::V1::read(r, c))),
+                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V1::read(r, c))),
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V9::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
+                "CtlgAttachment" => {
+                    let x = Some(Box::new(super::boq_ctlg_attachment::V1::read(r, c)));
+                    r.set(&mut v.ctlg_attachment, x, "CtlgAttachment");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_9);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.ref_boq_name {
+            w.text_element("RefBoQName", x);
+        }
+        if let Some(x) = &self.ref_boq_id {
+            w.text_element("RefBoQID", x);
+        }
+        for x in &self.boq_bkdn {
+            x.write(w, "BoQBkdn");
+        }
+        for x in &self.ctlg {
+            x.write(w, "Ctlg");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        if let Some(x) = &self.ctlg_attachment {
+            x.write(w, "CtlgAttachment");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
+        let mut c = central::BoQ {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.ref_boq_name {
+            c.ref_boq_name = Some(x);
+        }
+        if let Some(x) = self.ref_boq_id {
+            c.ref_boq_id = Some(x);
+        }
+        for x in self.boq_bkdn {
+            c.boq_bkdn.push(x.into_central(s));
+        }
+        for x in self.ctlg {
+            c.ctlg.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        if let Some(x) = self.ctlg_attachment {
+            c.ctlg_attachment = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.boq_info.is_some()), "BoQInfo");
+        to.lose_all(c.lot_grp.len(), "LotGrp");
+        v.ref_boq_name = to.one("RefBoQName", c.ref_boq_name.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ref_boq_id = to.one("RefBoQID", c.ref_boq_id.as_ref(), |x, _| Some(x.clone()));
+        v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
+            Some(super::boq_bkdn::V1::from_central(x, to))
+        });
+        v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
+            Some(super::ctlg::V1::from_central(x, to))
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V9::from_central(x, to)).map(Box::new)
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
+        });
+        v.ctlg_attachment = to.one("CtlgAttachment", c.ctlg_attachment.as_ref(), |x, to| {
+            Some(super::boq_ctlg_attachment::V1::from_central(x, to)).map(Box::new)
+        });
+        v
+    }
+}
+
+/// A variant of `BoQ`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V10 {
+    pub(crate) id: Option<String>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V7>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V10>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V4>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_9: LazyLock<Regex> =
+static GRAMMAR_10: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
 
-impl V9 {
+impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -818,14 +1016,14 @@ impl V9 {
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V9::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V10::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V4::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_9);
+        v.kept = r.close(n, &GRAMMAR_10);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -872,11 +1070,17 @@ impl V9 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V7::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V9::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V10::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
             Some(super::lot_grp::V4::from_central(x, to))
@@ -887,96 +1091,9 @@ impl V9 {
 
 /// A variant of `BoQ`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V10 {
-    pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V8>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V10>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_10: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
-
-impl V10 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (None, "ID") => v.id = Some(a.value().to_owned()),
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V8::read(r, c)));
-                    r.set(&mut v.boq_info, x, "BoQInfo");
-                }
-                "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V10::read(r, c)));
-                    r.set(&mut v.boq_body, x, "BoQBody");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_10);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        w.attribute("ID", self.id.as_deref());
-        if let Some(x) = &self.boq_info {
-            x.write(w, "BoQInfo");
-        }
-        if let Some(x) = &self.boq_body {
-            x.write(w, "BoQBody");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
-        let mut c = central::BoQ {
-            id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.boq_info {
-            c.boq_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.boq_body {
-            c.boq_body = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        v.id.clone_from(&c.id);
-        to.lose_all(c.lot_grp.len(), "LotGrp");
-        v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V8::from_central(x, to)).map(Box::new)
-        });
-        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V10::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `BoQ`.
-#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V11 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V9>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V8>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V11>>,
     pub(crate) kept: Option<Xml>,
 }
@@ -997,7 +1114,7 @@ impl V11 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V9::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V8::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
@@ -1049,8 +1166,14 @@ impl V11 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V9::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V8::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V11::from_central(x, to)).map(Box::new)
@@ -1063,7 +1186,7 @@ impl V11 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V12 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V10>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V9>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V12>>,
     pub(crate) kept: Option<Xml>,
 }
@@ -1084,7 +1207,7 @@ impl V12 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V10::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V9::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
@@ -1136,8 +1259,14 @@ impl V12 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V10::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V9::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V12::from_central(x, to)).map(Box::new)
@@ -1150,7 +1279,7 @@ impl V12 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V13 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V8>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V10>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V13>>,
     pub(crate) kept: Option<Xml>,
 }
@@ -1171,7 +1300,7 @@ impl V13 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V8::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V10::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
@@ -1223,8 +1352,14 @@ impl V13 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V8::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V10::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V13::from_central(x, to)).map(Box::new)
@@ -1237,14 +1372,13 @@ impl V13 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V14 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V11>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V8>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V14>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_14: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -1259,14 +1393,13 @@ impl V14 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V11::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V8::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
                     let x = Some(Box::new(super::boq_body::V14::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1286,9 +1419,6 @@ impl V14 {
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
         }
-        for x in &self.lot_grp {
-            x.write(w, "LotGrp");
-        }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
@@ -1303,9 +1433,6 @@ impl V14 {
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
         }
-        for x in self.lot_grp {
-            c.lot_grp.push(x.into_central(s));
-        }
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
@@ -1317,14 +1444,18 @@ impl V14 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V11::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V8::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V14::from_central(x, to)).map(Box::new)
-        });
-        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V1::from_central(x, to))
         });
         v
     }
@@ -1334,7 +1465,7 @@ impl V14 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V15 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V11>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V15>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
     pub(crate) kept: Option<Xml>,
@@ -1356,7 +1487,7 @@ impl V15 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V12::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V11::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
@@ -1414,8 +1545,14 @@ impl V15 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V12::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V11::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V15::from_central(x, to)).map(Box::new)
@@ -1431,9 +1568,9 @@ impl V15 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V16 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V13>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V16>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V2>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1453,14 +1590,14 @@ impl V16 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V13::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V12::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
                     let x = Some(Box::new(super::boq_body::V16::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V2::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1511,14 +1648,20 @@ impl V16 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V13::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V12::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V16::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V2::from_central(x, to))
+            Some(super::lot_grp::V1::from_central(x, to))
         });
         v
     }
@@ -1528,9 +1671,9 @@ impl V16 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V17 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V14>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V13>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V17>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V3>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V2>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1550,14 +1693,14 @@ impl V17 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V14::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V13::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
                     let x = Some(Box::new(super::boq_body::V17::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V3::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V2::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1608,14 +1751,20 @@ impl V17 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V14::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V13::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V17::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V3::from_central(x, to))
+            Some(super::lot_grp::V2::from_central(x, to))
         });
         v
     }
@@ -1625,9 +1774,9 @@ impl V17 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V18 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V15>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V14>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V18>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V1>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V3>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1647,14 +1796,14 @@ impl V18 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V15::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V14::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
                     let x = Some(Box::new(super::boq_body::V18::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V1::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V3::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1705,14 +1854,20 @@ impl V18 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V15::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V14::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V18::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V1::from_central(x, to))
+            Some(super::lot_grp::V3::from_central(x, to))
         });
         v
     }
@@ -1722,7 +1877,7 @@ impl V18 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V19 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V15>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V19>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
     pub(crate) kept: Option<Xml>,
@@ -1744,7 +1899,7 @@ impl V19 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V12::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V15::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
@@ -1802,8 +1957,14 @@ impl V19 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V12::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V15::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V19::from_central(x, to)).map(Box::new)
@@ -1899,6 +2060,12 @@ impl V20 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V12::from_central(x, to)).map(Box::new)
         });
@@ -1916,9 +2083,9 @@ impl V20 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V21 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V16>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V21>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -1938,14 +2105,14 @@ impl V21 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V16::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V12::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
                     let x = Some(Box::new(super::boq_body::V21::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1996,14 +2163,20 @@ impl V21 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V16::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V12::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V21::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V5::from_central(x, to))
+            Some(super::lot_grp::V1::from_central(x, to))
         });
         v
     }
@@ -2013,14 +2186,21 @@ impl V21 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V22 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V22>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
+    pub(crate) ref_boq_name: Option<String>,
+    pub(crate) ref_boq_id: Option<String>,
+    pub(crate) boq_bkdn: Vec<super::boq_bkdn::V1>,
+    pub(crate) ctlg: Vec<super::ctlg::V1>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_22: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        "^(?:(?:RefBoQName )?(?:RefBoQID )?(?:BoQBkdn ){1,7}(?:Ctlg )*BoQBody (?:CtlgAssign )*)$",
+    )
+    .expect("generated grammar")
+});
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -2034,15 +2214,23 @@ impl V22 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
-                "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V17::read(r, c)));
-                    r.set(&mut v.boq_info, x, "BoQInfo");
+                "RefBoQName" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_boq_name, x, "RefBoQName");
                 }
+                "RefBoQID" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ref_boq_id, x, "RefBoQID");
+                }
+                "BoQBkdn" => v.boq_bkdn.extend(Some(super::boq_bkdn::V1::read(r, c))),
+                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V1::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V22::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V9::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2056,14 +2244,23 @@ impl V22 {
         }
         w.start(name);
         w.attribute("ID", self.id.as_deref());
-        if let Some(x) = &self.boq_info {
-            x.write(w, "BoQInfo");
+        if let Some(x) = &self.ref_boq_name {
+            w.text_element("RefBoQName", x);
+        }
+        if let Some(x) = &self.ref_boq_id {
+            w.text_element("RefBoQID", x);
+        }
+        for x in &self.boq_bkdn {
+            x.write(w, "BoQBkdn");
+        }
+        for x in &self.ctlg {
+            x.write(w, "Ctlg");
         }
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
         }
-        for x in &self.lot_grp {
-            x.write(w, "LotGrp");
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
         }
         w.end(name);
     }
@@ -2073,14 +2270,23 @@ impl V22 {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
             ..Default::default()
         };
-        if let Some(x) = self.boq_info {
-            c.boq_info = Some(Box::new((*x).into_central(s)));
+        if let Some(x) = self.ref_boq_name {
+            c.ref_boq_name = Some(x);
+        }
+        if let Some(x) = self.ref_boq_id {
+            c.ref_boq_id = Some(x);
+        }
+        for x in self.boq_bkdn {
+            c.boq_bkdn.push(x.into_central(s));
+        }
+        for x in self.ctlg {
+            c.ctlg.push(x.into_central(s));
         }
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
         }
-        for x in self.lot_grp {
-            c.lot_grp.push(x.into_central(s));
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
         }
         c
     }
@@ -2093,14 +2299,24 @@ impl V22 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
-        v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V17::from_central(x, to)).map(Box::new)
+        to.lose_all(usize::from(c.boq_info.is_some()), "BoQInfo");
+        to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
+        v.ref_boq_name = to.one("RefBoQName", c.ref_boq_name.as_ref(), |x, _| {
+            Some(x.clone())
+        });
+        v.ref_boq_id = to.one("RefBoQID", c.ref_boq_id.as_ref(), |x, _| Some(x.clone()));
+        v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
+            Some(super::boq_bkdn::V1::from_central(x, to))
+        });
+        v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
+            Some(super::ctlg::V1::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V22::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V9::from_central(x, to)).map(Box::new)
         });
-        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V5::from_central(x, to))
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V1::from_central(x, to))
         });
         v
     }
@@ -2110,9 +2326,9 @@ impl V22 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V23 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V18>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V23>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V6>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V16>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V22>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -2132,14 +2348,14 @@ impl V23 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V18::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V16::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V23::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V22::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V6::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2190,14 +2406,20 @@ impl V23 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V18::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V16::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V23::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V22::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V6::from_central(x, to))
+            Some(super::lot_grp::V5::from_central(x, to))
         });
         v
     }
@@ -2207,9 +2429,9 @@ impl V23 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V24 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V19>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V24>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V3>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V23>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -2229,14 +2451,14 @@ impl V24 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V19::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V17::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V24::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V23::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V3::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2287,14 +2509,20 @@ impl V24 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V19::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V17::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V24::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V23::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V3::from_central(x, to))
+            Some(super::lot_grp::V5::from_central(x, to))
         });
         v
     }
@@ -2304,9 +2532,9 @@ impl V24 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V25 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V20>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V25>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V18>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V24>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V6>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -2326,14 +2554,14 @@ impl V25 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V20::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V18::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V25::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V24::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V6::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2384,14 +2612,20 @@ impl V25 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V20::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V18::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V25::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V24::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V5::from_central(x, to))
+            Some(super::lot_grp::V6::from_central(x, to))
         });
         v
     }
@@ -2401,9 +2635,9 @@ impl V25 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V26 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V26>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V19>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V25>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V3>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -2423,14 +2657,14 @@ impl V26 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V17::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V19::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V26::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V25::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V3::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2481,14 +2715,20 @@ impl V26 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V17::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V19::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V26::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V25::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V5::from_central(x, to))
+            Some(super::lot_grp::V3::from_central(x, to))
         });
         v
     }
@@ -2498,8 +2738,8 @@ impl V26 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V27 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V27>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V20>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V26>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2520,11 +2760,11 @@ impl V27 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V17::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V20::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V27::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V26::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
@@ -2578,11 +2818,17 @@ impl V27 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V17::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V20::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V27::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V26::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
             Some(super::lot_grp::V5::from_central(x, to))
@@ -2595,8 +2841,8 @@ impl V27 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V28 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V21>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V28>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V27>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
     pub(crate) kept: Option<Xml>,
 }
@@ -2617,11 +2863,11 @@ impl V28 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V21::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V17::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V28::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V27::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
@@ -2675,11 +2921,17 @@ impl V28 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V21::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V17::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V28::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V27::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
             Some(super::lot_grp::V5::from_central(x, to))
@@ -2692,9 +2944,9 @@ impl V28 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V29 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V22>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V29>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V7>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V28>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -2714,14 +2966,14 @@ impl V29 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V22::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V17::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V29::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V28::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V7::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2772,14 +3024,20 @@ impl V29 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V22::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V17::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V29::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V28::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V7::from_central(x, to))
+            Some(super::lot_grp::V5::from_central(x, to))
         });
         v
     }
@@ -2789,13 +3047,14 @@ impl V29 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V30 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V23>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V30>>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V21>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V29>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V5>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_30: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -2810,13 +3069,14 @@ impl V30 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V23::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V21::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V30::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V29::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V5::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -2836,6 +3096,9 @@ impl V30 {
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
         }
+        for x in &self.lot_grp {
+            x.write(w, "LotGrp");
+        }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
@@ -2850,6 +3113,9 @@ impl V30 {
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
         }
+        for x in self.lot_grp {
+            c.lot_grp.push(x.into_central(s));
+        }
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
@@ -2861,12 +3127,20 @@ impl V30 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
-        to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V23::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V21::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V30::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V29::from_central(x, to)).map(Box::new)
+        });
+        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
+            Some(super::lot_grp::V5::from_central(x, to))
         });
         v
     }
@@ -2876,13 +3150,15 @@ impl V30 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V31 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V23>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V31>>,
+    pub(crate) boq_bkdn: Vec<super::boq_bkdn::V1>,
+    pub(crate) ctlg: Vec<super::ctlg::V2>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V30>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_31: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
+static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:BoQBkdn ){1,7}(?:Ctlg )*BoQBody )$").expect("generated grammar")
+});
 
 impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -2896,12 +3172,10 @@ impl V31 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
-                "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V23::read(r, c)));
-                    r.set(&mut v.boq_info, x, "BoQInfo");
-                }
+                "BoQBkdn" => v.boq_bkdn.extend(Some(super::boq_bkdn::V1::read(r, c))),
+                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V2::read(r, c))),
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V31::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V30::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 _ => r.unexpected(c),
@@ -2917,8 +3191,11 @@ impl V31 {
         }
         w.start(name);
         w.attribute("ID", self.id.as_deref());
-        if let Some(x) = &self.boq_info {
-            x.write(w, "BoQInfo");
+        for x in &self.boq_bkdn {
+            x.write(w, "BoQBkdn");
+        }
+        for x in &self.ctlg {
+            x.write(w, "Ctlg");
         }
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
@@ -2931,8 +3208,11 @@ impl V31 {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
             ..Default::default()
         };
-        if let Some(x) = self.boq_info {
-            c.boq_info = Some(Box::new((*x).into_central(s)));
+        for x in self.boq_bkdn {
+            c.boq_bkdn.push(x.into_central(s));
+        }
+        for x in self.ctlg {
+            c.ctlg.push(x.into_central(s));
         }
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
@@ -2948,12 +3228,20 @@ impl V31 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.boq_info.is_some()), "BoQInfo");
         to.lose_all(c.lot_grp.len(), "LotGrp");
-        v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V23::from_central(x, to)).map(Box::new)
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
+        v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
+            Some(super::boq_bkdn::V1::from_central(x, to))
+        });
+        v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
+            Some(super::ctlg::V2::from_central(x, to))
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V31::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V30::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -2963,9 +3251,9 @@ impl V31 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V32 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V24>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V32>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V8>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V22>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V31>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V7>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -2985,14 +3273,14 @@ impl V32 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V24::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V22::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V32::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V31::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V8::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V7::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -3043,14 +3331,20 @@ impl V32 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V24::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V22::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V32::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V31::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V8::from_central(x, to))
+            Some(super::lot_grp::V7::from_central(x, to))
         });
         v
     }
@@ -3060,14 +3354,13 @@ impl V32 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V33 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V25>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V33>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V8>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V23>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V32>>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_33: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
 
 impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -3082,14 +3375,13 @@ impl V33 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V25::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V23::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V33::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V32::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V8::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -3109,9 +3401,6 @@ impl V33 {
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
         }
-        for x in &self.lot_grp {
-            x.write(w, "LotGrp");
-        }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
@@ -3126,9 +3415,6 @@ impl V33 {
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
         }
-        for x in self.lot_grp {
-            c.lot_grp.push(x.into_central(s));
-        }
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
@@ -3140,14 +3426,18 @@ impl V33 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V25::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V23::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V33::from_central(x, to)).map(Box::new)
-        });
-        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V8::from_central(x, to))
+            Some(super::boq_body::V32::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -3157,14 +3447,13 @@ impl V33 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V34 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V26>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V34>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V1>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V23>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V33>>,
     pub(crate) kept: Option<Xml>,
 }
 
 static GRAMMAR_34: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
 
 impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
@@ -3179,14 +3468,13 @@ impl V34 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V26::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V23::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V34::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V33::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -3206,9 +3494,6 @@ impl V34 {
         if let Some(x) = &self.boq_body {
             x.write(w, "BoQBody");
         }
-        for x in &self.lot_grp {
-            x.write(w, "LotGrp");
-        }
         w.end(name);
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
@@ -3223,9 +3508,6 @@ impl V34 {
         if let Some(x) = self.boq_body {
             c.boq_body = Some(Box::new((*x).into_central(s)));
         }
-        for x in self.lot_grp {
-            c.lot_grp.push(x.into_central(s));
-        }
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
@@ -3237,14 +3519,18 @@ impl V34 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
-            Some(super::boq_info::V26::from_central(x, to)).map(Box::new)
+            Some(super::boq_info::V23::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V34::from_central(x, to)).map(Box::new)
-        });
-        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
-            Some(super::lot_grp::V1::from_central(x, to))
+            Some(super::boq_body::V33::from_central(x, to)).map(Box::new)
         });
         v
     }
@@ -3254,9 +3540,9 @@ impl V34 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V35 {
     pub(crate) id: Option<String>,
-    pub(crate) boq_info: Option<Box<super::boq_info::V27>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V35>>,
-    pub(crate) lot_grp: Vec<super::lot_grp::V4>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V24>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V34>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V8>,
     pub(crate) kept: Option<Xml>,
 }
 
@@ -3276,14 +3562,14 @@ impl V35 {
         for c in r.children(n) {
             match &*r.key(c) {
                 "BoQInfo" => {
-                    let x = Some(Box::new(super::boq_info::V27::read(r, c)));
+                    let x = Some(Box::new(super::boq_info::V24::read(r, c)));
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V35::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V34::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
-                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V4::read(r, c))),
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V8::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -3334,11 +3620,326 @@ impl V35 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
+        v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
+            Some(super::boq_info::V24::from_central(x, to)).map(Box::new)
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V34::from_central(x, to)).map(Box::new)
+        });
+        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
+            Some(super::lot_grp::V8::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `BoQ`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V36 {
+    pub(crate) id: Option<String>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V25>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V35>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V8>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_36: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+
+impl V36 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "BoQInfo" => {
+                    let x = Some(Box::new(super::boq_info::V25::read(r, c)));
+                    r.set(&mut v.boq_info, x, "BoQInfo");
+                }
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V35::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V8::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_36);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.boq_info {
+            x.write(w, "BoQInfo");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        for x in &self.lot_grp {
+            x.write(w, "LotGrp");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
+        let mut c = central::BoQ {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.boq_info {
+            c.boq_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.lot_grp {
+            c.lot_grp.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
+        v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
+            Some(super::boq_info::V25::from_central(x, to)).map(Box::new)
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V35::from_central(x, to)).map(Box::new)
+        });
+        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
+            Some(super::lot_grp::V8::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `BoQ`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V37 {
+    pub(crate) id: Option<String>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V26>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V36>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V1>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_37: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+
+impl V37 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "BoQInfo" => {
+                    let x = Some(Box::new(super::boq_info::V26::read(r, c)));
+                    r.set(&mut v.boq_info, x, "BoQInfo");
+                }
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V36::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_37);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.boq_info {
+            x.write(w, "BoQInfo");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        for x in &self.lot_grp {
+            x.write(w, "LotGrp");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
+        let mut c = central::BoQ {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.boq_info {
+            c.boq_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.lot_grp {
+            c.lot_grp.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
+        v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
+            Some(super::boq_info::V26::from_central(x, to)).map(Box::new)
+        });
+        v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
+            Some(super::boq_body::V36::from_central(x, to)).map(Box::new)
+        });
+        v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
+            Some(super::lot_grp::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `BoQ`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V38 {
+    pub(crate) id: Option<String>,
+    pub(crate) boq_info: Option<Box<super::boq_info::V27>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V37>>,
+    pub(crate) lot_grp: Vec<super::lot_grp::V4>,
+    pub(crate) kept: Option<Xml>,
+}
+
+static GRAMMAR_38: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody (?:LotGrp )*)$").expect("generated grammar"));
+
+impl V38 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self::default();
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (None, "ID") => v.id = Some(a.value().to_owned()),
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "BoQInfo" => {
+                    let x = Some(Box::new(super::boq_info::V27::read(r, c)));
+                    r.set(&mut v.boq_info, x, "BoQInfo");
+                }
+                "BoQBody" => {
+                    let x = Some(Box::new(super::boq_body::V37::read(r, c)));
+                    r.set(&mut v.boq_body, x, "BoQBody");
+                }
+                "LotGrp" => v.lot_grp.extend(Some(super::lot_grp::V4::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_38);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute("ID", self.id.as_deref());
+        if let Some(x) = &self.boq_info {
+            x.write(w, "BoQInfo");
+        }
+        if let Some(x) = &self.boq_body {
+            x.write(w, "BoQBody");
+        }
+        for x in &self.lot_grp {
+            x.write(w, "LotGrp");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
+        let mut c = central::BoQ {
+            id: self.id,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            ..Default::default()
+        };
+        if let Some(x) = self.boq_info {
+            c.boq_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.boq_body {
+            c.boq_body = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.lot_grp {
+            c.lot_grp.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref()) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.id.clone_from(&c.id);
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V27::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V35::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V37::from_central(x, to)).map(Box::new)
         });
         v.lot_grp = to.many("LotGrp", &c.lot_grp, |x, to| {
             Some(super::lot_grp::V4::from_central(x, to))
@@ -3349,17 +3950,17 @@ impl V35 {
 
 /// A variant of `BoQ`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V36 {
+pub(crate) struct V39 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V28>>,
-    pub(crate) boq_body: Option<Box<super::boq_body::V13>>,
+    pub(crate) boq_body: Option<Box<super::boq_body::V14>>,
     pub(crate) kept: Option<Xml>,
 }
 
-static GRAMMAR_36: LazyLock<Regex> =
+static GRAMMAR_39: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:BoQInfo BoQBody )$").expect("generated grammar"));
 
-impl V36 {
+impl V39 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
         let mut v = Self::default();
         r.open(n);
@@ -3376,13 +3977,13 @@ impl V36 {
                     r.set(&mut v.boq_info, x, "BoQInfo");
                 }
                 "BoQBody" => {
-                    let x = Some(Box::new(super::boq_body::V13::read(r, c)));
+                    let x = Some(Box::new(super::boq_body::V14::read(r, c)));
                     r.set(&mut v.boq_body, x, "BoQBody");
                 }
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_36);
+        v.kept = r.close(n, &GRAMMAR_39);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -3424,11 +4025,17 @@ impl V36 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         to.lose_all(c.lot_grp.len(), "LotGrp");
+        to.lose_all(usize::from(c.ref_boq_name.is_some()), "RefBoQName");
+        to.lose_all(usize::from(c.ref_boq_id.is_some()), "RefBoQID");
+        to.lose_all(c.boq_bkdn.len(), "BoQBkdn");
+        to.lose_all(c.ctlg.len(), "Ctlg");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.ctlg_attachment.is_some()), "CtlgAttachment");
         v.boq_info = to.one("BoQInfo", c.boq_info.as_ref(), |x, to| {
             Some(super::boq_info::V28::from_central(x, to)).map(Box::new)
         });
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
-            Some(super::boq_body::V13::from_central(x, to)).map(Box::new)
+            Some(super::boq_body::V14::from_central(x, to)).map(Box::new)
         });
         v
     }

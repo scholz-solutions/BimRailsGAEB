@@ -157,7 +157,7 @@ pub(crate) struct V2 {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum V2Member {
     P(Box<super::p_ml_text::V2>),
-    Div(Box<super::div::V2>),
+    Div(Box<super::div::V5>),
     Span(Box<super::span::V2>),
     Br(String),
 }
@@ -182,7 +182,7 @@ impl V2 {
                     .extend(Some(Box::new(super::p_ml_text::V2::read(r, c))).map(V2Member::P)),
                 "div" => v
                     .items
-                    .extend(Some(Box::new(super::div::V2::read(r, c))).map(V2Member::Div)),
+                    .extend(Some(Box::new(super::div::V5::read(r, c))).map(V2Member::Div)),
                 "span" => v
                     .items
                     .extend(Some(Box::new(super::span::V2::read(r, c))).map(V2Member::Span)),
@@ -255,7 +255,7 @@ impl V2 {
                     }
                 }
                 central::MLTextMember::Div(x) => {
-                    if let Some(y) = Some(super::div::V2::from_central(x, to)).map(Box::new) {
+                    if let Some(y) = Some(super::div::V5::from_central(x, to)).map(Box::new) {
                         v.items.push(V2Member::Div(y));
                     }
                 }

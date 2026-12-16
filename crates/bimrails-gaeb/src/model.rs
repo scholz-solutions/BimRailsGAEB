@@ -112,6 +112,15 @@ impl To {
         }
     }
 
+    /// The text fits, its formatting does not.
+    pub(crate) fn lose_formatting(&mut self) {
+        let here = self.here();
+        self.lose(
+            here,
+            "the target XSD holds plain text, so the formatting is lost",
+        );
+    }
+
     pub(crate) fn lose_here(&mut self) {
         let here = self.here();
         self.lose(here, "the target XSD has no such element here");
@@ -173,128 +182,119 @@ impl To {
     }
 }
 
-/// `BoQText/Text`: formatted text, with text complements in some XSDs.
-#[derive(Clone, Debug, PartialEq)]
-pub enum BoQTextText {
-    /// Without text complements.
-    FText(central::FText),
-    /// With text complements.
-    FTextTc(central::FTextTC),
-}
+/// `MastAgrInfo/MastAgrLbl`, the label of a master agreement: plain text of
+/// at most 60 characters in GAEB 3.1, formatted text in several languages
+/// from 3.2 on. The central model holds the formatted text; plain text is one
+/// unformatted span.
+pub type MastAgrInfoMastAgrLbl = central::MLText;
 
-/// `GAEBQD/GAEBInfo`: the information about the creating software.
-#[derive(Clone, Debug, PartialEq)]
-pub enum GAEBQDGAEBInfo {
-    /// As in all other documents.
-    GaebInfo(central::GAEBInfo),
-    /// As in the quantity determination documents.
-    GaebInfoQd(central::GAEBInfoQD),
-}
-
-/// `MastAgrInfo/MastAgrLbl`: the label of a master agreement.
-#[derive(Clone, Debug, PartialEq)]
-pub enum MastAgrInfoMastAgrLbl {
-    /// Plain text.
-    Text(String),
-    /// Text in several languages.
-    MlText(central::MLText),
-}
-
-/// `PerfDescr/Description`: the description of a performance description.
-#[derive(Clone, Debug, PartialEq)]
-pub enum PerfDescrDescription {
-    /// The description of an item.
-    Description(central::Description),
-    /// The description type of performance descriptions.
-    PerfDescription(central::PerfDescription),
-}
-
-/// `PriceModification/Multiplicator`: a decimal, or any content in GAEB 3.1.
+/// `PriceModification/Multiplicator`: a decimal from GAEB 3.2 on. The 3.1
+/// order XSD leaves its type open, so it may hold any content there.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PriceModificationMultiplicator {
     /// A decimal.
     Number(Decimal),
-    /// Any content.
+    /// Content that is not a decimal, from a GAEB 3.1 order document.
     Xml(Xml),
 }
 
-/// The text of an element without child elements.
+/// The text of an element without attributes or child elements.
 fn plain_text(xml: &Xml) -> Option<&str> {
+    if !xml.attributes.is_empty() {
+        return None;
+    }
     match xml.content.as_slice() {
         [] => Some(""),
-        [Content::Text(t)] if xml.attributes.is_empty() => Some(t),
+        [Content::Text(t)] => Some(t),
         _ => None,
     }
+}
+
+/// The text of a span, and whether it carries no formatting.
+fn span_text(span: &central::Span, out: &mut String) -> bool {
+    out.push_str(span.value.as_deref().unwrap_or_default());
+    span.class.is_none() && span.style.is_none() && span.kept.is_none()
+}
+
+/// The characters of formatted text without its formatting. A line break
+/// becomes a space: GAEB 3.1 holds the label as a normalized string.
+/// Returns whether nothing but the characters was there.
+fn ml_text_plain(text: &central::MLText, out: &mut String) -> bool {
+    let mut plain = text.style.is_none() && text.text_width.is_none() && text.kept.is_none();
+    let mut spans = 0_usize;
+    for member in &text.items {
+        match member {
+            central::MLTextMember::Span(span) => {
+                spans = spans.saturating_add(1);
+                plain &= span_text(span, out);
+            }
+            central::MLTextMember::Br(_) => {
+                out.push(' ');
+                plain = false;
+            }
+            central::MLTextMember::P(p) => {
+                plain = false;
+                for m in &p.items {
+                    match m {
+                        central::PMLTextMember::Span(span) => {
+                            span_text(span, out);
+                        }
+                        central::PMLTextMember::Br(_) => out.push(' '),
+                    }
+                }
+            }
+            central::MLTextMember::Div(div) => {
+                plain = false;
+                for m in &div.items {
+                    match m {
+                        central::DivMember::Span(span) => {
+                            span_text(span, out);
+                        }
+                        central::DivMember::Br(_) => out.push(' '),
+                        central::DivMember::TextComplement(_) => {}
+                    }
+                }
+            }
+        }
+    }
+    plain && spans <= 1
 }
 
 /// The implementations of [`Open`].
 pub(crate) struct Hand;
 
-macro_rules! alternative {
-    ($in:ident, $out:ident, $hand:ident :: $variant:ident, $ty:ty) => {
-        fn $in(value: $ty) -> $hand {
-            $hand::$variant(value)
-        }
-        fn $out(value: &$hand, to: &mut To) -> Option<$ty> {
-            if let $hand::$variant(x) = value {
-                Some(x.clone())
-            } else {
-                to.lose_here();
-                None
-            }
-        }
-    };
-}
-
 impl Open for Hand {
-    alternative!(
-        boq_text_text_f_text_in,
-        boq_text_text_f_text_out,
-        BoQTextText::FText,
-        central::FText
-    );
-    alternative!(
-        boq_text_text_f_text_tc_in,
-        boq_text_text_f_text_tc_out,
-        BoQTextText::FTextTc,
-        central::FTextTC
-    );
-    alternative!(
-        gaebqd_gaeb_info_gaeb_info_in,
-        gaebqd_gaeb_info_gaeb_info_out,
-        GAEBQDGAEBInfo::GaebInfo,
-        central::GAEBInfo
-    );
-    alternative!(
-        gaebqd_gaeb_info_gaeb_info_qd_in,
-        gaebqd_gaeb_info_gaeb_info_qd_out,
-        GAEBQDGAEBInfo::GaebInfoQd,
-        central::GAEBInfoQD
-    );
-    alternative!(
-        mast_agr_info_mast_agr_lbl_ml_text_in,
-        mast_agr_info_mast_agr_lbl_ml_text_out,
-        MastAgrInfoMastAgrLbl::MlText,
-        central::MLText
-    );
-    alternative!(
-        mast_agr_info_mast_agr_lbl_text_in,
-        mast_agr_info_mast_agr_lbl_text_out,
-        MastAgrInfoMastAgrLbl::Text,
-        String
-    );
-    alternative!(
-        perf_descr_description_description_in,
-        perf_descr_description_description_out,
-        PerfDescrDescription::Description,
-        central::Description
-    );
-    alternative!(
-        perf_descr_description_perf_description_in,
-        perf_descr_description_perf_description_out,
-        PerfDescrDescription::PerfDescription,
-        central::PerfDescription
-    );
+    fn mast_agr_info_mast_agr_lbl_ml_text_in(value: central::MLText) -> MastAgrInfoMastAgrLbl {
+        value
+    }
+
+    fn mast_agr_info_mast_agr_lbl_ml_text_out(
+        value: &MastAgrInfoMastAgrLbl,
+        _to: &mut To,
+    ) -> Option<central::MLText> {
+        Some(value.clone())
+    }
+
+    fn mast_agr_info_mast_agr_lbl_text_in(value: String) -> MastAgrInfoMastAgrLbl {
+        central::MLText {
+            items: vec![central::MLTextMember::Span(Box::new(central::Span {
+                value: Some(value),
+                ..central::Span::default()
+            }))],
+            ..central::MLText::default()
+        }
+    }
+
+    fn mast_agr_info_mast_agr_lbl_text_out(
+        value: &MastAgrInfoMastAgrLbl,
+        to: &mut To,
+    ) -> Option<String> {
+        let mut text = String::new();
+        if !ml_text_plain(value, &mut text) {
+            to.lose_formatting();
+        }
+        Some(text)
+    }
 
     fn price_modification_multiplicator_number_in(
         value: Decimal,
@@ -319,7 +319,10 @@ impl Open for Hand {
     }
 
     fn price_modification_multiplicator_xml_in(value: Xml) -> PriceModificationMultiplicator {
-        PriceModificationMultiplicator::Xml(value)
+        match plain_text(&value).and_then(Decimal::parse) {
+            Some(number) => PriceModificationMultiplicator::Number(number),
+            None => PriceModificationMultiplicator::Xml(value),
+        }
     }
 
     fn price_modification_multiplicator_xml_out(
