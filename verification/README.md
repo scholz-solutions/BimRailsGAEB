@@ -16,3 +16,9 @@ does. At the end of a session every property must have reached its
 outcomes: schema-valid inputs, every editor operation accepted at least once,
 a detected duplicate OZ and a localized difference. The reference validator
 must answer each request within `--oracle-timeout` seconds.
+
+`uv run pytest verification/test_scaling.py --scaling` times reading, checking,
+comparing and writing official bills and their 100-fold copies in Rust and
+Python (K14) and writes `target/gaeb-data/scaling.tsv`.
+`verification/mutants.py` judges cargo-mutants mutants of the Rust core with
+this suite; see its docstring and [MUTANTS.md](MUTANTS.md).
