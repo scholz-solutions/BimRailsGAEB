@@ -611,8 +611,14 @@ EXPECTATIONS = {
     ),
     "86": Expectation("GAEB 3.2–3.4 §3.3 X86", COMMON),
     "87": Expectation("GAEB 3.2–3.4 §§3.3, 4.6.3 X87", COMMON),
-    # The published X84Z Beispiel_01 returns only the bidder's answers.
-    "84Z": Expectation("GAEB 3.2–3.4 §5.2", COMMON, reduced=True),
+    # The published X84Z Beispiel_01 returns only the bidder's answers; an
+    # item without a requested up or down bid has none.
+    "84Z": Expectation(
+        "GAEB 3.2–3.4 §5.2",
+        COMMON,
+        drop=lambda n: localname(n) == "Item" and child(n, "BidUpDownReq") == "No",
+        reduced=True,
+    ),
     "86ZR": Expectation("GAEB 3.2–3.4 §5.2", COMMON),
     "86ZE": Expectation(
         "GAEB 3.2–3.4 §5.3: call-off header, items and amounts from the caller;"

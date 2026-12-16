@@ -238,7 +238,8 @@ routes.
   bid leaves it out. The 3.4 sustainability catalogue (CtlgSustainability)
   has no place in the X84; the bidder answers its indicators (§11.1.2).
 - **X84Z and X96.** The X84Z returns only the bidder's answers, as in the
-  published Beispiel_01, and is treated as a reduced document. An X96 does not
+  published Beispiel_01, and is treated as a reduced document. An item with
+  BidUpDownReq `No` has no answer and is left out. An X96 does not
   repeat the supplier's DeliveryChara (LiefKennZ) from the X94.
 - **X86ZE.** Items are listed flat and numbered anew, with the original OZ in
   WICNo, as in the published Zeitvertrag X86ZE Beispiel_01. The breakdown is
