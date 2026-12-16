@@ -425,7 +425,15 @@ def test_model(oracle: Reference, source: Source, data: st.DataObject) -> None:
     if edits.ambiguous_request(doc, tree):
         oracle.record("model", "rejected ambiguous request")
         return
-    model = doc.model()
+    try:
+        model = doc.model()
+    except gaeb.GaebError:
+        # A schema-invalid value may leave no model, e.g. a decimal behind a
+        # no-break space (`gaeb.decimal`). Valid inputs must have one.
+        if fields is not None:
+            raise
+        oracle.record("model", "rejected invalid value")
+        return
     family = source.family
     assert type(model).__name__ == family
     if isinstance(model, gaeb.Award):

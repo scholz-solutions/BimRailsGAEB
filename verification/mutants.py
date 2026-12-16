@@ -9,10 +9,14 @@ in the output directory as they come, so an interrupted run can resume.
 
     uv run python verification/mutants.py --shard 3/40 -- --examples 5
     uv run python verification/mutants.py --in-diff changes.diff
-    uv run python verification/mutants.py --file 'src/decimal.rs' -- -k rules
+    uv run python verification/mutants.py --file 'src/decimal.rs' -- --examples 5
 
-Arguments after `--` go to pytest. The source tree is restored after each
-mutant, also on error or interrupt; run it on a clean checkout.
+Arguments after `--` go to pytest. Every mutant faces the whole property
+suite: a selection (`-k`, `-m`, `--deselect`, `--ignore` or test paths)
+would count mutants as missed that an excluded property detects, so it
+needs `--subset`, and its result is then no detection rate. The source tree
+is restored after each mutant, also on error or interrupt; run it on a
+clean checkout.
 """
 
 import argparse
@@ -130,6 +134,17 @@ def judge(options: argparse.Namespace, mutant: Mutant, log: Path) -> str:
         mutant.file.write_text(original, encoding="utf-8")
 
 
+NARROWING = ("-k", "-m", "--deselect", "--ignore", "--ignore-glob")
+
+
+def narrows(pytest: list[str]) -> bool:
+    """Whether pytest arguments select only part of the property suite."""
+    return any(
+        arg.startswith(NARROWING) or "::" in arg or arg.startswith("verification")
+        for arg in pytest
+    )
+
+
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--shard", help="k/n, as in cargo mutants")
@@ -140,8 +155,16 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--timeout", type=float, default=1800, help="pytest seconds")
     parser.add_argument("--build-timeout", type=float, default=1200)
     parser.add_argument("--skip-baseline", action="store_true")
+    parser.add_argument(
+        "--subset",
+        action="store_true",
+        help="allow pytest arguments that run only part of the property suite",
+    )
     parser.add_argument("pytest", nargs="*", help="pytest arguments after --")
-    return parser.parse_args()
+    options = parser.parse_args()
+    if narrows(options.pytest) and not options.subset:
+        parser.error("pytest arguments select part of the suite; pass --subset")
+    return options
 
 
 def main() -> int:
@@ -176,7 +199,8 @@ def main() -> int:
     viable = counts["caught"] + counts["missed"] + counts["timeout"]
     rate = (counts["caught"] + counts["timeout"]) / viable if viable else 1.0
     print(", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
-    print(f"detected {rate:.1%} of {viable} viable mutants")
+    scope = "a subset of the property suite" if options.subset else "the property suite"
+    print(f"{scope} detected {rate:.1%} of {viable} viable mutants")
     return 0
 
 

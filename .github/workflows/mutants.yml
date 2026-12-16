@@ -23,8 +23,11 @@ concurrency:
 env:
   CARGO_MUTANTS_VERSION: '27.1.0'
   SHARDS: '120'
-  # Examples per property and mutant; the pull request suite uses 10.
-  PYTEST_ARGS: --examples 3 -k 'not test_coverage'
+  # Examples per property and mutant; the pull request suite uses 10. Every
+  # mutant faces the whole suite (mutants.py refuses a selection). With 3
+  # examples the unmutated tree already fails: text.outline finds no
+  # schema-valid mutant and the editor never accepts move_before.
+  PYTEST_ARGS: --examples 5
 
 jobs:
   inputs:
