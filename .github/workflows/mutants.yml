@@ -1,0 +1,151 @@
+name: Mutation testing
+
+# cargo-mutants generates the mutants of the Rust core; the Python property
+# suite judges them (verification/mutants.py). All of them take several
+# hundred CPU hours, so the full run is weekly and split into shards. Pull
+# requests test only the mutants in the lines they change.
+on:
+  schedule:
+    - cron: '23 1 * * 6'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - crates/bimrails-gaeb/src/**
+      - .github/workflows/mutants.yml
+      - verification/mutants.py
+
+permissions: {}
+
+concurrency:
+  group: mutants-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_MUTANTS_VERSION: '27.1.0'
+  SHARDS: '120'
+  # Examples per property and mutant; the pull request suite uses 10.
+  PYTEST_ARGS: --examples 3 -k 'not test_coverage'
+
+jobs:
+  inputs:
+    name: Fetch inputs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      shards: ${{ steps.shards.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          python-version: '3.14'
+          enable-cache: false
+      - run: uv sync --locked --no-install-workspace
+      - name: Fetch pinned inputs once for all shards
+        run: uv run --no-sync python verification/fetch.py target/gaeb-data
+      - id: shards
+        run: echo "list=$(python3 -c "import json; print(json.dumps(list(range($SHARDS))))")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mutants-inputs
+          path: target/gaeb-data/files
+          if-no-files-found: error
+          retention-days: 1
+
+  mutants:
+    name: Shard ${{ matrix.shard }}
+    needs: inputs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # A pull request runs its diff in shard 0 only.
+        shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON(needs.inputs.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-inputs
+          path: target/gaeb-data/files
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Install libxml2 build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev libclang-dev pkg-config
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-mutants@${{ env.CARGO_MUTANTS_VERSION }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          python-version: '3.14'
+          enable-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.405'
+      - run: uv sync --locked --no-install-workspace
+      - name: Select the mutants
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            git diff "$BASE_SHA" HEAD -- crates/bimrails-gaeb/src > target/changes.diff
+            echo "args=--in-diff target/changes.diff" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=--shard $SHARD/$SHARDS" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Judge each mutant with the property suite
+        env:
+          SELECT: ${{ steps.select.outputs.args }}
+        # shellcheck disable=SC2086 # SELECT and PYTEST_ARGS are word lists.
+        run: eval uv run --no-sync python verification/mutants.py $SELECT -- $PYTEST_ARGS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: |
+            target/mutants/outcomes.tsv
+            target/mutants/missed.txt
+          if-no-files-found: warn
+
+  report:
+    name: Undetected mutants
+    needs: mutants
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-[0-9]*
+          path: shards
+      - name: Merge the outcomes of all shards
+        run: |
+          cat shards/*/outcomes.tsv | sort > outcomes.tsv
+          awk -F '\t' '$2 == "missed" { print $1 }' outcomes.tsv > missed.txt
+          {
+            echo "## Mutation testing"
+            cut -f2 outcomes.tsv | sort | uniq -c
+            echo
+            echo "Undetected mutants: $(wc -l < missed.txt)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: undetected-mutants
+          path: |
+            outcomes.tsv
+            missed.txt
+          if-no-files-found: error
