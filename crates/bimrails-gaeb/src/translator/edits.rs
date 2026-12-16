@@ -1,4 +1,4 @@
-//! Applies `BillEdit` operations to positions and categories by splicing the original bytes.
+//! Applies `BillEdit` operations to positions and categories on the document's XML tree.
 //! An edit fails if it breaks the schema or introduces an OZ, element reference
 //! or category tax finding the document did not have before.
 
@@ -8,15 +8,11 @@ use super::{
     error,
     fields::token,
     parse,
-    rewrite::{self, Changes},
+    tree::{Id, Place, Tree},
+    written,
 };
 use crate::{Diagnostic, SchemaValidator, rules::Issue};
-use quick_xml::{Reader, escape::escape, events::Event};
-use std::{
-    borrow::Cow,
-    collections::{HashMap, HashSet},
-    fmt::Write,
-};
+use std::collections::{HashMap, HashSet};
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let id = token(id);
@@ -169,9 +165,9 @@ impl Document {
     fn accept_edit(
         &self,
         schema: Option<&dyn SchemaValidator>,
-        changes: &Changes,
+        tree: &Tree,
     ) -> Result<Self, Diagnostic> {
-        let result = rewrite::apply(self, changes)?;
+        let result = written(tree)?;
         if let Some(schema) = schema
             && let Some(issue) = schema.validate(&result).into_iter().next()
         {
@@ -225,35 +221,19 @@ pub enum BillEdit {
 }
 
 fn renumber(
+    tree: &mut Tree,
     element: Node<'_, '_>,
     number: &str,
     index: Option<&str>,
-    changes: &mut Changes,
 ) -> Result<(), Diagnostic> {
-    let part = element
-        .attribute_node("RNoPart")
-        .ok_or_else(|| error(element, "edit.oz", "missing RNoPart"))?;
-    if part.value() != number {
-        changes.push((part.range_value(), escape(number).into_owned()));
+    if !element.has_attribute("RNoPart") {
+        return Err(error(element, "edit.oz", "missing RNoPart"));
     }
-    match (element.attribute_node("RNoIndex"), index) {
-        (Some(attr), Some(s)) if attr.value() != s => {
-            changes.push((attr.range_value(), escape(s).into_owned()));
-        }
-        (None, Some(s)) => {
-            let end = part.range().end;
-            changes.push((end..end, format!(r#" RNoIndex="{}""#, escape(s))));
-        }
-        (Some(attr), None) => {
-            let mut range = attr.range();
-            if let Some(start) = range.start.checked_sub(1)
-                && element.document().input_text().as_bytes().get(start) == Some(&b' ')
-            {
-                range.start = start;
-            }
-            changes.push((range, String::new()));
-        }
-        _ => {}
+    let id = Tree::node(element);
+    tree.set_attribute(id, "RNoPart", number);
+    match index {
+        Some(index) => tree.set_attribute_after(id, "RNoPart", "RNoIndex", index),
+        None => tree.remove_attribute(id, "RNoIndex"),
     }
     Ok(())
 }
@@ -275,90 +255,60 @@ fn preserves_schema(node: Node<'_, '_>, part: &str, index: Option<&str>) -> bool
     valid(part, 14) && index.is_none_or(|i| node.has_attribute("RNoIndex") && valid(i, 1))
 }
 
-// Namespaces in XML §6. A move can leave inherited bindings behind.
-// A newly created Itemlist or BoQBody already supplies the GAEB default.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "The lexer returns a subslice of this fragment starting at the parsed tag name"
-)]
-fn namespace_insert(
-    text: &str,
-    parent: Node<'_, '_>,
-    origin: Option<Node<'_, '_>>,
-    wrapped: bool,
-) -> (usize, String) {
-    let value = text.trim_start();
-    let Ok(Event::Start(tag) | Event::Empty(tag)) = Reader::from_str(value).read_event() else {
-        return (0, String::new());
-    };
-    let mut bindings = String::new();
-    let mut bind = |prefix: Option<&str>, uri: &str| {
-        let current = if wrapped && prefix.is_none() {
-            parent.tag_name().namespace()
-        } else {
-            parent.lookup_namespace_uri(prefix)
-        };
-        if current.unwrap_or_default() == uri {
-            return;
+/// What an edit puts in place: a new entry or an existing subtree.
+#[derive(Clone, Copy)]
+pub(super) enum Content<'a> {
+    Fragment(&'a str),
+    Moved(Id),
+}
+
+// A fragment is parsed in the namespace scope of its new place; a moved
+// subtree keeps the namespaces it resolved in (Namespaces in XML §6).
+pub(super) fn put(
+    tree: &mut Tree,
+    content: Content<'_>,
+    place: Place,
+    at: Node<'_, '_>,
+) -> Result<(), Diagnostic> {
+    match content {
+        Content::Moved(id) => tree.relocate(id, place),
+        Content::Fragment(text) => {
+            let scope = match place {
+                Place::End(parent) => parent,
+                Place::Before(sibling) | Place::After(sibling) => {
+                    tree.parent(sibling).unwrap_or(sibling)
+                }
+            };
+            let nodes = tree
+                .parse(scope, text)
+                .map_err(|e| error(at, "edit.fragment", &e.0))?;
+            let mut place = place;
+            for node in nodes {
+                tree.attach(node, place);
+                place = Place::After(node);
+            }
         }
-        let name = prefix.map_or_else(|| "xmlns".to_owned(), |p| format!("xmlns:{p}"));
-        if !tag.attributes().flatten().any(|a| a.key.0 == name) {
-            let _ = write!(bindings, r#" {name}="{}""#, escape(uri));
-        }
-    };
-    if let Some(node) = origin {
-        bind(None, node.default_namespace().unwrap_or_default());
-        for ns in node.namespaces().filter(|n| n.name().is_some()) {
-            bind(ns.name(), ns.uri());
-        }
-    } else if tag.name().prefix().is_none() {
-        bind(None, parent.tag_name().namespace().unwrap_or_default());
     }
-    (text.len() - value.len() + 1 + tag.name().0.len(), bindings)
+    Ok(())
 }
 
-fn scoped<'a>(
-    text: &'a str,
-    parent: Node<'_, '_>,
-    origin: Option<Node<'_, '_>>,
-    wrapped: bool,
-) -> Cow<'a, str> {
-    let (at, bindings) = namespace_insert(text, parent, origin, wrapped);
-    if bindings.is_empty() {
-        return Cow::Borrowed(text);
-    }
-    let mut result = text.to_owned();
-    result.insert_str(at, &bindings);
-    Cow::Owned(result)
+// A new GAEB element named for its place, attached there.
+pub(super) fn open(tree: &mut Tree, ns: &str, name: &str, place: Place) -> Id {
+    let scope = match place {
+        Place::End(parent) => parent,
+        Place::Before(s) | Place::After(s) => tree.parent(s).unwrap_or(s),
+    };
+    let element = tree.new_in(scope, ns, name);
+    tree.attach(element, place);
+    element
 }
 
-// X83Z 3.2 tgItemlist, tgMastAgrItems: the wrapper is an unnumbered
-// grouping of siblings. Keep its original qualified name and bindings on both sides.
-fn split_group(group: Node<'_, '_>, text: &str) -> Result<String, Diagnostic> {
-    let raw = super::raw(group);
-    let mut reader = Reader::from_str(raw);
-    reader
-        .read_event()
-        .map_err(|e| error(group, "edit.kind", &e.to_string()))?;
-    let opening = raw
-        .get(..raw.len().saturating_sub(reader.get_ref().len()))
-        .ok_or_else(|| error(group, "edit.kind", "invalid opening tag"))?;
-    let closing = raw
-        .rfind("</")
-        .ok_or_else(|| error(group, "edit.kind", "missing end tag"))?;
-    Ok(format!(
-        "{}{text}{opening}",
-        raw.get(closing..)
-            .ok_or_else(|| error(group, "edit.kind", "invalid closing tag"))?
-    ))
-}
-
-fn placement<'a>(
+fn placement(
+    tree: &mut Tree,
     anchor: Node<'_, '_>,
     required: &str,
-    text: &'a str,
-    origin: Option<Node<'_, '_>>,
-) -> Result<(usize, Cow<'a, str>), Diagnostic> {
+    content: Content<'_>,
+) -> Result<(), Diagnostic> {
     let incompatible = || {
         error(
             anchor,
@@ -366,61 +316,89 @@ fn placement<'a>(
             "incompatible position or category parent",
         )
     };
-    let parent = anchor.parent_element().ok_or_else(incompatible)?;
-    let start = anchor.range().start;
-    match (required, parent.tag_name().name()) {
-        (a, b) if a == b => Ok((start, scoped(text, parent, origin, false))),
+    let ns = anchor.tag_name().namespace().ok_or_else(incompatible)?;
+    let at = Tree::node(anchor);
+    let parent = tree
+        .parent(at)
+        .ok_or_else(|| error(anchor, "edit.conflict", "anchor was removed in this batch"))?;
+    let name = tree.local(parent).ok_or_else(incompatible)?.to_owned();
+    if tree.namespace(parent).as_deref() != Some(ns) {
+        return Err(incompatible());
+    }
+    match (required, name.as_str()) {
+        (a, b) if a == b => put(tree, content, Place::Before(at), anchor),
         ("MastAgrItems", "Itemlist") => {
-            let item = scoped(text, parent, origin, true);
-            Ok((start, Cow::Owned(append::wrap(parent, required, &item))))
+            let group = open(tree, ns, required, Place::Before(at));
+            put(tree, content, Place::End(group), anchor)
         }
+        // X83Z 3.2 tgItemlist, tgMastAgrItems: the wrapper is an unnumbered
+        // grouping of siblings. Split it and keep its name and attributes on both sides.
         ("Itemlist", "MastAgrItems") => {
-            let ns = parent.tag_name().namespace().ok_or_else(incompatible)?;
-            let list = parent
-                .parent_element()
-                .filter(|n| n.has_tag_name((ns, "Itemlist")))
-                .ok_or_else(incompatible)?;
-            let item = scoped(text, list, origin, false);
-            if anchor.prev_sibling_element().is_none() {
-                Ok((parent.range().start, item))
-            } else {
-                Ok((start, Cow::Owned(split_group(parent, &item)?)))
+            let group = parent;
+            if !tree
+                .parent(group)
+                .is_some_and(|list| tree.is(list, ns, "Itemlist"))
+            {
+                return Err(incompatible());
             }
+            if tree.previous_element(at).is_none() {
+                return put(tree, content, Place::Before(group), anchor);
+            }
+            let rest = tree.new_like(group);
+            tree.attach(rest, Place::After(group));
+            let moved: Vec<Id> = std::iter::successors(Some(at), |&n| {
+                tree.children(group).skip_while(|&c| c != n).nth(1)
+            })
+            .collect();
+            for node in moved {
+                tree.detach(node);
+                tree.attach(node, Place::End(rest));
+            }
+            put(tree, content, Place::Before(rest), anchor)
         }
         _ => Err(incompatible()),
     }
 }
 
 fn relocate(
+    tree: &mut Tree,
     node: Node<'_, '_>,
     next: Node<'_, '_>,
     ns: &str,
     append: bool,
-) -> Result<(std::ops::Range<usize>, String), Diagnostic> {
-    let range = node.range();
-    if range.contains(&next.range().start) {
+) -> Result<(), Diagnostic> {
+    if node.range().contains(&next.range().start) {
         return Err(error(
             node,
             "edit.move",
             "destination lies inside the moved subtree",
         ));
     }
-    let text = node
-        .document()
-        .input_text()
-        .get(range)
-        .ok_or_else(|| error(node, "edit.move", "invalid subtree range"))?;
     let kind = node
         .parent_element()
         .ok_or_else(|| error(node, "edit.kind", "missing parent"))?
         .tag_name()
         .name();
+    let content = Content::Moved(Tree::node(node));
     if append {
-        append::addition(append::destination(next, ns)?, kind, text, Some(node))
+        append::addition(tree, append::destination(next, ns)?, kind, content)
     } else {
-        let (at, value) = placement(target(next, ns)?, kind, text, Some(node))?;
-        Ok((at..at, value.into_owned()))
+        placement(tree, target(next, ns)?, kind, content)
     }
+}
+
+// Elements by ID; `None` marks an ID that occurs more than once.
+fn identifiers<'a>(root: Node<'a, 'a>, ns: &str) -> HashMap<&'a str, Option<Node<'a, 'a>>> {
+    let mut ids = HashMap::new();
+    for n in root
+        .descendants()
+        .filter(|n| n.tag_name().namespace() == Some(ns))
+    {
+        if let Some(id) = n.attribute("ID").map(token) {
+            ids.entry(id).and_modify(|v| *v = None).or_insert(Some(n));
+        }
+    }
+    ids
 }
 
 impl Document {
@@ -451,21 +429,13 @@ impl Document {
         let ns = self.editable_namespace()?;
         let xml = parse(self)?;
         let root = xml.root_element();
-        let mut ids = HashMap::new();
-        for n in root
-            .descendants()
-            .filter(|n| n.tag_name().namespace() == Some(ns))
-        {
-            if let Some(id) = n.attribute("ID").map(token) {
-                ids.entry(id).and_modify(|v| *v = None).or_insert(Some(n));
-            }
-        }
+        let ids = identifiers(root, ns);
         let lookup = |id: &str| {
             ids.get(token(id))
                 .ok_or_else(|| error(root, "edit.id", "unknown ID"))?
                 .ok_or_else(|| error(root, "edit.id", "ambiguous ID"))
         };
-        let mut changes = Changes::new();
+        let mut tree = Tree::read(&xml);
         let mut used = HashSet::new();
         let mut change = |id: &str| {
             let node = target(lookup(id)?, ns)?;
@@ -486,14 +456,14 @@ impl Document {
                 Append(parent, entry) => {
                     let parent = append::destination(lookup(parent)?, ns)?;
                     let (text, kind) = entry.for_target(ns, parent, false)?;
-                    changes.push(append::addition(parent, kind, text, None)?);
+                    append::addition(&mut tree, parent, kind, Content::Fragment(text))?;
                 }
                 Renumber { id, number, index } => {
                     let node = change(id)?;
                     validated = validated && preserves_schema(node, number, index.as_deref());
-                    renumber(node, number, index.as_deref(), &mut changes)?;
+                    renumber(&mut tree, node, number, index.as_deref())?;
                 }
-                Remove(id) => changes.push((change(id)?.range(), String::new())),
+                Remove(id) => tree.detach(Tree::node(change(id)?)),
                 Replace(id, entry) | InsertBefore(id, entry) => {
                     let replace = matches!(edit, Replace(..));
                     let node = if replace {
@@ -502,11 +472,10 @@ impl Document {
                         target(lookup(id)?, ns)?
                     };
                     let (text, kind) = entry.for_target(ns, node, replace)?;
-                    let (at, content) = placement(node, kind, text, None)?;
-                    changes.push((
-                        if replace { node.range() } else { at..at },
-                        content.into_owned(),
-                    ));
+                    placement(&mut tree, node, kind, Content::Fragment(text))?;
+                    if replace {
+                        tree.detach(Tree::node(node));
+                    }
                 }
                 MoveTo {
                     id,
@@ -517,14 +486,17 @@ impl Document {
                     anchor_id: next,
                 } => {
                     let node = change(id)?;
-                    let insertion =
-                        relocate(node, lookup(next)?, ns, matches!(edit, MoveTo { .. }))?;
-                    changes.push((node.range(), String::new()));
-                    changes.push(insertion);
+                    relocate(
+                        &mut tree,
+                        node,
+                        lookup(next)?,
+                        ns,
+                        matches!(edit, MoveTo { .. }),
+                    )?;
                 }
             }
         }
-        self.accept_edit((!validated).then_some(schema), &changes)
+        self.accept_edit((!validated).then_some(schema), &tree)
             .map_err(Into::into)
     }
 }

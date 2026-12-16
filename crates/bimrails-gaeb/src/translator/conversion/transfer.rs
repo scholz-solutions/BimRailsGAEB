@@ -34,7 +34,7 @@ pub(super) struct Record<'a> {
     pub(super) name: &'a str,
     pub(super) meaning: Meaning,
     pub(super) value: Option<String>,
-    pub(super) free_quantity: Option<usize>,
+    pub(super) free_quantity: Option<Node<'a, 'a>>,
     pub(super) spelling: Node<'a, 'a>,
     pub(super) declared: Option<Shape>,
     pub(super) shape: Option<Shape>,
@@ -187,9 +187,8 @@ impl Translator {
                 record.children = start..end;
                 // GAEB 3.1 tgSubDescr: QtyTBD=Yes implies a bidder-supplied QtySpec.
                 if self.bill.quantity == super::FreeQuantity::Choice && record.name == "SubDescr" {
-                    record.free_quantity = child(parent, "QtyTBD")
-                        .filter(|n| scalar(*n).as_deref() == Some("Yes"))
-                        .map(|n| n.range().start);
+                    record.free_quantity =
+                        child(parent, "QtyTBD").filter(|n| scalar(*n).as_deref() == Some("Yes"));
                 }
             }
         }

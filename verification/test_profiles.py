@@ -18,6 +18,7 @@ import edits
 import prices
 import pytest
 import xmlschema
+from canonical import canonical, same
 from check import (
     Fields,
     Reference,
@@ -34,7 +35,7 @@ from check import (
     rules,
     schema,
 )
-from foreign import Original, foreign
+from foreign import Original, edition, foreign
 from generate import Options, Sample, collect, plans, values
 from hypothesis import given, reject
 from hypothesis import strategies as st
@@ -194,16 +195,20 @@ def test_coverage(oracle: Reference, root: Path, entry: Entry, report: IO[str]) 
 def test_round_trip(oracle: Reference, source: Source, data: st.DataObject) -> None:
     doc, _, tree = draw_input(oracle, source, data, "round trip")
     raw = doc.to_bytes()
-    if isinstance(source, Original):
-        assert raw == source.path.read_bytes()
-    parser = ET.XMLParser(no_network=True, resolve_entities=False)
-    saved = ET.fromstring(raw, parser)
-    assert ET.canonicalize(tree.getroottree()) == ET.canonicalize(saved.getroottree())
+    assert canonical(ET.tostring(tree.getroottree())) == canonical(raw)
+    # Converting to its own edition writes the document through the XML tree.
+    try:
+        written = doc.convert_release(doc.version, edition(source.xsd))
+    except gaeb.GaebError as exc:
+        assert exc.message, exc
+    else:
+        if not written.losses:
+            assert same(written.document.to_bytes(), raw)
     if doc.family == "Award" and not edits.ambiguous_request(doc, tree):
         model = doc.model()
         assert isinstance(model, gaeb.Award)
         # The editor serializes its own copy of the core buffer.
-        assert model.editor(schema(source.xsd)).document().to_bytes() == raw
+        assert same(model.editor(schema(source.xsd)).document().to_bytes(), raw)
 
 
 @given(st.data())

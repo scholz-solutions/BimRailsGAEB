@@ -16,64 +16,92 @@ edits it, converts it to another version, derives the next phase and compares
 files. All logic is in the Rust crate. Python calls the same code.
 
 The crate is the library that users install, as a Rust crate or as a Python
-wheel. The directory `verification` holds the tests and is not shipped.
+wheel. The directory `verification` holds the tests and `xtask` the code
+generator; neither is shipped.
 
-### Reading: one original, three views
-
-```mermaid
-flowchart LR
-  bytes[original XML bytes] --> translator
-  translator --> models[family models]
-  translator --> obs[observations]
-  translator --> tree[element tree]
-  models --> evaluate[evaluate: amounts, comparisons, input checks]
-  obs --> rules[rules: findings]
-  tree --> convert[version conversion]
-```
-
-`Document::read` keeps the original bytes unchanged. The translator is the
-only component that reads XML, and it derives three views from those bytes.
-Each view serves one purpose, and none is ever written back:
-
-- **Family models** show the business content in the same form for every
-  version: positions, quantities, prices and amounts. They hold only valid
-  content and no XML. Code that evaluates a document uses them, for example to
-  compute totals, compare bids or check a caller's prices before a bid is
-  derived.
-- **Observations** are values the translator records for the rules, with
-  their byte offset in the file. Rules need what the models leave out: invalid
-  values, the raw spelling of numbers and OZ, and the location for each
-  finding. Rules never see XML and do not read a document's family models; they
-share only value types such as `Decimal` and OZ parts with them.
-- **The element tree** (`Exchange`) maps the elements of one version to the
-  next and is used only to convert a document to another version.
-
-### Writing: new bytes, never from the models
+### How a file moves through the library
 
 ```mermaid
 flowchart LR
-  bytes[original XML bytes] -- splice changed ranges --> edit[Editor]
-  bytes -- splice changed ranges --> convert[convert]
-  bytes -- copy GAEB content --> derive[derive]
-  edit --> out[new XML bytes]
-  convert --> out
-  derive --> out
-  out --> doc[new Document]
-  out -- validate --> schema[SchemaValidator]
+  bytes[XML bytes] -- decode, parse --> xsdin[generated model<br/>of the source XSD]
+  xsdin --> central[central model]
+  central -- edit, derive, evaluate, check rules --> central
+  central --> xsdout[generated model<br/>of the target XSD]
+  xsdout -- write --> c14n[Canonical XML 2.0]
 ```
 
-Every change produces new bytes from the original, which are read as a new
-`Document`:
+A file is parsed and read into the model generated for its XSD, the one
+version and phase it declares. That model is then carried over into the
+central model, which looks the same for every version and phase. Everything
+the library does with a document works on the central model: editing,
+deriving the next phase, computing amounts and checking business rules.
+Writing goes the other way: the central model is carried over into the model
+generated for the target XSD, and that model writes Canonical XML 2.0. Saving
+in the same XSD and converting to another version are the same step with a
+different target.
 
-- `Editor` and `convert` replace only the byte ranges they change. Comments,
-  unknown elements and the spelling of numbers stay as they were.
-- `derive` writes the document for the next phase, for example a bid (X84)
-  from a tender (X83). It copies the GAEB content of the source XML and adds
-  the caller's input after checking it against the family model. Content it
-  cannot carry over is reported as a loss.
+### Why Canonical XML 2.0
 
-The family models are not used to write, because a model does not contain
-everything a file contains. Writing from a model would drop the rest.
+Canonical XML 2.0 gives every XML content exactly one spelling: attribute
+order, quoting, escaping and whitespace are fixed, and comments are dropped.
+The library uses its default settings. Because the spelling is fixed, the
+library keeps nothing of how the input was written. It keeps the content in
+the model and writes the canonical spelling from it. A file that already is
+Canonical XML 2.0 therefore comes out byte for byte as it went in. That is
+also how the tests prove that nothing gets lost on the way through the models.
+
+Numbers are the one place where content and spelling meet: `1.50` and `1.5`
+are the same value, but Canonical XML keeps text as it is. The models store
+the written text next to the exact value, so `1.50` is written as `1.50`.
+
+### Generated and hand-written code
+
+```mermaid
+flowchart LR
+  subgraph dev[Development only: not shipped]
+    gaeb[XSDs from gaeb.de] -- download, checksum --> xtask[cargo xtask codegen]
+  end
+  xtask -- writes, committed --> generated[generated/]
+  model[model/: hand-written] -- implements open functions --> generated
+```
+
+The structure of GAEB is not written by hand. `cargo xtask codegen` downloads
+the official XSDs, checks their checksums and generates, for every XSD, the
+Rust types and the code that reads and writes them. It also compares the
+elements of all XSDs. Where an element has the same name and structure in
+every XSD, its part of the central model and the conversion in both
+directions are generated too. Where the XSDs differ, the generator emits a
+function without a body. Its body is written by hand in `model/`, and the
+crate does not compile until it exists. Content that has no way into the
+target XSD is reported as a loss.
+
+The generated code is committed, so the crate builds without the network and
+without the XSDs, which are not in the repository. The merge queue runs
+`cargo xtask codegen --check` and fails if the committed code is out of date.
+
+### Parts that do not fit the XSD
+
+A file can be well-formed XML and still break its XSD, for example with a
+foreign element, child elements in an order the XSD does not allow or a
+missing required element. Such a part is kept as unchanged XML at the nearest
+model object that fits, and a warning names it. It cannot be edited. Written
+in the same XSD it comes out unchanged; written in another XSD it is listed as
+a loss.
+
+A file that is not well-formed XML is not a GAEB problem. The library only
+decodes the bytes (UTF-8, or UTF-16 with a byte order mark) and hands the
+text to the parser. If the parser fails, there is exactly one diagnostic,
+which says that the file is not well-formed XML and passes on the parser's
+message and position. Nothing else runs.
+
+### Locations
+
+Every diagnostic and every loss names its place as a path in the document,
+such as `/GAEB/Award/BoQ/BoQBody/Itemlist/Item[3]/Qty`, and the OZ of the
+position where there is one. A path stays valid after canonical writing and
+exists for edited and derived documents, which have no input bytes. Only the
+single diagnostic for XML that is not well-formed has a line and column,
+because there is no document yet.
 
 ### Library and development
 
@@ -84,6 +112,7 @@ flowchart LR
     python[Python module bimrails_gaeb] -- calls --> rust
   end
   subgraph dev[Development only: not shipped]
+    xtask[xtask code generator] -- generated code --> rust
     verification[verification test suite] -- tests --> python
     oracle[Oracle.cs .NET validator] -- expected verdicts --> verification
   end
@@ -97,16 +126,15 @@ expected results from independent sources such as `Oracle.cs`.
 
 The public API starts at a few types:
 
-- `Document::read` takes bytes and always returns a `Document`. Problems in the
-  file become `Diagnostic`s, each with a code, a message and a location.
-- `Document::model` returns a `Model`, which tells the document's family and
-  gives typed access to its content.
-- `Document::check_rules` returns the rule findings. `convert` changes the
-  version, `derive` writes the document for the next phase, and `differences`
-  compares two documents element by element.
-- `Editor` is a working copy of a document. It inserts, moves, renumbers and
-  removes positions and categories and returns a new `Document` after each
-  accepted change.
+- `Document::read` takes bytes and always returns a `Document` that holds the
+  central model. Problems in the file become `Diagnostic`s, each with a code,
+  a message and a path. `to_bytes` writes Canonical XML 2.0.
+- `Document::model` gives typed access to the central model.
+- `Document::check_rules` returns the rule findings. `convert` writes the
+  document in another version, `derive` produces the document for the next
+  phase, and `differences` compares two documents.
+- `Editor` changes positions and categories in the central model and returns
+  a new `Document` after each accepted change.
 - `SchemaValidator` is the trait for XSD validation. `Schema` implements it
   with libxml2.
 
@@ -116,32 +144,37 @@ Each section names a directory or a group of modules, says what it does and
 what it may not do. An **Architecture Invariant** is a rule the code keeps on
 purpose; breaking it breaks the design, even if the tests still pass.
 
+### `crates/bimrails-gaeb/src/generated`
+
+Code written by `cargo xtask codegen`, never by hand. For every XSD it holds
+the types, the reading and the writing, and for the central model the parts
+that are the same in every XSD, with the conversions in both directions. The
+functions it cannot generate are declared here without a body.
+
+**Architecture Invariant:** files in `generated/` are only changed by running
+the generator. The names, order and occurrence of GAEB elements appear only
+here.
+
+### `crates/bimrails-gaeb/src/model`
+
+The hand-written part of the central model: everything where the XSDs
+differ, and the bodies of the open functions from `generated/`. Version 3.1
+has a structure of its own and is connected almost entirely here.
+
 ### `crates/bimrails-gaeb/src/translator`
 
-The XML layer. It reads bytes into a `Document` and writes bytes back. The
-XML parser roxmltree reports, for every element and attribute, the byte range
-it came from. `edits` (the `Editor`) and `conversion` (version change) write
-by replacing such ranges in the original bytes (`rewrite.rs`), so everything
-else stays as it was. `transition` writes a follow-up phase as a new document
-from the GAEB content of its source and reports what it leaves behind.
+Turns bytes into a `Document` and a `Document` into Canonical XML 2.0. It
+decodes the bytes, lets roxmltree parse them, picks the XSD from the
+namespace, `GAEBInfo/Version` and `DP`, and runs the generated reading. On
+the way out it runs the generated writing and the canonical writer.
 
-The four GAEB versions name and nest some elements differently. Each version
-therefore has one `Translator` value in `version.rs` that records how it
-differs. Which elements may appear where in each version and phase is data in
-`shapes.tsv`, generated from the official XSDs by `verification/shapes.py`.
-
-**Architecture Invariant:** `Document` holds the original bytes and never
-changes. Models and diagnostics are derived from them and never written back.
-Bytes outside an edited range stay identical, so comments, encoding and the
-spelling of numbers survive every edit.
-
-**Architecture Invariant:** only `translator` and `schema` parse XML, and only
-`translator` knows which version a document has.
+**Architecture Invariant:** roxmltree is the only XML parser that reads
+content, and the canonical writer is the only place that writes XML. No other
+module builds XML as text.
 
 ### `award`, `invoice`, `order`, `measurement`, `cost`, `bill`
 
-The family models. A document family is the kind of content a phase carries,
-and each family has one model that looks the same in every version:
+Business logic on the central model, one module per document family:
 
 - `Award`: bills of quantities from tender to contract (X52, X80 to X88).
 - `Invoice`: invoices (X89).
@@ -149,11 +182,12 @@ and each family has one model that looks the same in every version:
 - `QtyDeterm`: quantity takeoffs (X31).
 - `ElementalCosting`: cost estimates by building element (X50, X51).
 
-`bill` holds what the families share: positions (`Item`), the categories that
-group them (`BoQCtgy`) and the ordinal number OZ, which identifies a position
-by its category path and item number.
+`bill` holds what the families share: positions, the categories that group
+them and the ordinal number OZ, which identifies a position by its category
+path and item number.
 
-**Architecture Invariant:** the models contain no XML types.
+**Architecture Invariant:** business logic works on the central model only
+and contains no XML types and no element names.
 
 ### `decimal`, `pricing`
 
@@ -166,8 +200,8 @@ rounds where the Fachdokumentation prescribes.
 Business checks from the Fachdokumentation. Each rule is one row in
 `rules/rules.tsv`: a code, the versions and phases it applies to, and the
 section of the Fachdokumentation it implements. `build.rs` turns the rows into
-Rust constants at build time. The checks themselves are Rust functions that
-look at values the translator recorded while reading.
+Rust constants at build time. The checks themselves are Rust functions on the
+central model.
 
 **Architecture Invariant:** every rule names its section. Rules report
 findings and never change the document.
@@ -175,13 +209,14 @@ findings and never change the document.
 ### `transition`
 
 Which phase may follow which, for example a bid (X84) after a tender (X83).
-Each permitted route is a constant in `transition.rs`. The XML for each route
-is written by one file in `translator/transition/`.
+Each permitted route is a constant in `transition.rs`. A route carries out its
+business steps on the central model, such as adding the bidder's prices and
+totals, and the result is written with the XSD of the target phase.
 
 ### `difference`, `reconcile`
 
-`difference` compares two documents element by element and reports changed
-paths. `reconcile` compares the amounts of two bills or cost documents
+`difference` compares the central models of two documents and reports
+changed paths. `reconcile` compares the amounts of two bills or cost documents
 position by position, matched by OZ.
 
 ### `schema`
@@ -192,10 +227,11 @@ and one module corrects each of them:
 
 - `absent`: removes particles with `maxOccurs="0"`, which libxml2 treats as
   optional.
-- `redefine`: resolves type redefinitions that span three schema files.
+- `redefine`: resolves type redefinitions that span three schema files. The
+  generator uses the same code to read the XSDs.
 - `references`: checks that every `xs:IDREF` names an existing `xs:ID`.
 - `identity`: detects duplicate `xs:ID` values when libxml2 validates as a
-  stream, without a tree.
+  stream, without a libxml2 tree.
 
 **Architecture Invariant:** the core depends only on the trait
 `SchemaValidator`, never on libxml2. Any other validator can take its place.
@@ -209,6 +245,13 @@ checkers.
 **Architecture Invariant:** the bindings convert values and errors and contain
 no business logic. They release the GIL, Python's global interpreter lock,
 during document operations, so other Python threads keep running.
+
+### `xtask`
+
+Development only, not shipped. `cargo xtask codegen` downloads the official
+XSDs listed with their checksums, generates `crates/bimrails-gaeb/src/generated`
+and, with `--check`, fails when the committed code differs from what it would
+generate.
 
 ### `verification`
 
@@ -233,10 +276,14 @@ These topics affect every component:
 - **Untrusted input:** the library loads no DTDs, resolves no URIs and never
   accesses the network. `translator/limits.rs` rejects nesting deeper than 256
   levels and numbers longer than 1024 characters before they cost memory.
+- **Warnings:** parts of a file that do not fit its XSD are reported as
+  warnings, kept unchanged and cannot be edited.
 - **Losses:** a conversion or a derived document can drop content the target
-  cannot hold. `Conversion` and `Derivation` list it as `Loss`, and list fields
-  that a party still has to fill in, such as bid prices, as `open`.
+  XSD cannot hold. `Conversion` and `Derivation` list it as `Loss` with its
+  path, and list fields that a party still has to fill in, such as bid prices,
+  as `open`.
 - **Threads:** the default Cargo feature `parallel` reads large documents on a
   second thread.
-- **Schemas:** the official XSDs are not in the repository. `fetch.py`
-  downloads them and checks their checksums.
+- **Schemas:** the official XSDs are not in the repository. `xtask` downloads
+  them for code generation and `verification/fetch.py` for the tests; both
+  check their checksums.

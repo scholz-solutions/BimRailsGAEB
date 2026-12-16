@@ -1,15 +1,15 @@
-//! Converts a document to another GAEB edition by splicing its original bytes.
+//! Converts a document to another GAEB edition by editing its XML tree.
 //! Content the target cannot express becomes a [`Loss`], and missing target
 //! fields become open diagnostics.
 
 use super::{
     Diagnostic, Document,
     fields::required,
-    parse,
-    rewrite::{self, Edit},
-    scalar,
+    parse, scalar,
     shapes::{Edition, Shape},
+    tree::{Place, Tree},
     version::{CurrencyFormat, FreeQuantity, Translator},
+    written,
 };
 use crate::{Span, Version};
 use roxmltree::Node;
@@ -87,7 +87,11 @@ impl Document {
             .version
             .translator()
             .exchange(self, xml.root_element())?;
-        target.profile.version.translator().write(&exchange, target)
+        target
+            .profile
+            .version
+            .translator()
+            .write(&exchange, Tree::read(&xml), target)
     }
 }
 
@@ -110,14 +114,18 @@ impl Document {
 }
 
 impl Translator {
-    fn write(&self, exchange: &Exchange<'_>, target: Edition) -> Result<Conversion, Diagnostic> {
+    fn write(
+        &self,
+        exchange: &Exchange<'_>,
+        tree: Tree,
+        target: Edition,
+    ) -> Result<Conversion, Diagnostic> {
         let doc = exchange.document;
         let mut plan = Plan {
             doc,
             dialect: self,
             target,
-            edits: vec![],
-            fragments: vec![],
+            tree,
             losses: vec![],
             open: vec![],
         };
@@ -126,22 +134,11 @@ impl Translator {
             exchange.version.0,
             exchange.version.1,
             target.profile.version.as_str(),
-        )?;
-        plan.identity(exchange.date.0, exchange.date.1, target.date)?;
+        );
+        plan.identity(exchange.date.0, exchange.date.1, target.date);
         plan.losses.sort_by_key(|loss| loss.offset);
         plan.open.sort_by_key(|d| (d.line, d.column));
-        let mut edits = plan.edits;
-        edits.extend(plan.fragments.iter().map(|(range, value)| Edit {
-            range: range.clone(),
-            value,
-        }));
-        namespaces::translate(
-            doc,
-            exchange.namespace,
-            target.profile.namespace,
-            &plan.losses,
-            &mut edits,
-        )?;
+        namespaces::translate(&mut plan.tree, exchange.namespace, target.profile.namespace);
         if doc.encoded.is_some() {
             for loss in &mut plan.losses {
                 let end = doc.original_offset(loss.offset.saturating_add(loss.original.len()));
@@ -154,7 +151,7 @@ impl Translator {
             }
         }
         Ok(Conversion {
-            document: rewrite::write(doc, edits)?,
+            document: written(&plan.tree)?,
             losses: plan.losses,
             open: plan.open,
         })
@@ -165,8 +162,7 @@ struct Plan<'a> {
     doc: &'a Document,
     dialect: &'a Translator,
     target: Edition,
-    edits: Vec<Edit<'static>>,
-    fragments: Vec<(Range<usize>, String)>,
+    tree: Tree,
     losses: Vec<Loss>,
     open: Vec<Diagnostic>,
 }
@@ -191,15 +187,12 @@ use transfer::{Exchange, Meaning, Record};
 mod namespaces;
 
 impl Plan<'_> {
-    #[expect(
-        clippy::indexing_slicing,
-        reason = "The range is taken from a node parsed from these same XML bytes"
-    )]
-    fn omit(&mut self, path: String, range: Range<usize>) {
-        self.edits.push(Edit {
-            range: range.clone(),
-            value: "",
-        });
+    fn omit(&mut self, node: Node<'_, '_>) {
+        self.tree.detach(Tree::node(node));
+        self.lost(path(node), node.range());
+    }
+
+    fn lost(&mut self, path: String, range: Range<usize>) {
         self.losses.push(Loss {
             reason: if path == "/GAEB/Order/InvoiceInfo" {
                 "tgInvoiceInfo denotes the recipient address in 3.1 and invoice data in 3.2–3.4"
@@ -212,18 +205,26 @@ impl Plan<'_> {
             },
             path,
             offset: range.start,
-            original: self.doc.xml_bytes()[range].to_vec(),
+            original: self.doc.xml_bytes().get(range).unwrap_or_default().to_vec(),
         });
     }
 
+    // `range` covers the whole attribute specification in the source.
     fn remove_attribute(&mut self, node: Node<'_, '_>, name: &str, mut range: Range<usize>) {
         let data = self.doc.xml_bytes();
+        let written = data
+            .get(range.clone())
+            .and_then(|raw| raw.split(|&b| b == b'=').next())
+            .and_then(|raw| std::str::from_utf8(raw).ok())
+            .unwrap_or_default()
+            .trim_ascii();
+        self.tree.remove_attribute(Tree::node(node), written);
         while let Some(prev) = range.start.checked_sub(1)
             && data.get(prev).is_some_and(u8::is_ascii_whitespace)
         {
             range.start = prev;
         }
-        self.omit(format!("{}/{name}", path(node)), range);
+        self.lost(format!("{}/{name}", path(node)), range);
     }
 
     fn length(&mut self, at: usize, field: &str, limit: usize) {
@@ -262,17 +263,15 @@ impl Plan<'_> {
     // permits zero children. From 3.2 the wrappers are optional.
     fn complement(&mut self, node: Node<'_, '_>, name: &str) {
         let boundary = if name == "ComplCaption" {
-            node.first_element_child().map(|n| n.range().start)
+            node.first_element_child()
+                .map(|n| Place::Before(Tree::node(n)))
         } else {
-            node.last_element_child().map(|n| n.range().end)
+            node.last_element_child()
+                .map(|n| Place::After(Tree::node(n)))
         };
-        if let Some(at) = boundary {
-            let prefix = node
-                .tag_name()
-                .namespace()
-                .and_then(|ns| node.lookup_prefix(ns));
-            let empty = prefix.map_or_else(|| format!("<{name}/>"), |p| format!("<{p}:{name}/>"));
-            self.fragments.push((at..at, empty));
+        if let Some(place) = boundary {
+            let empty = self.tree.new_element(&markup::named_like(node, name));
+            self.tree.attach(empty, place);
         }
     }
 
@@ -298,18 +297,7 @@ impl Plan<'_> {
             {
                 // GAEB 3.2–3.4 tgLblUpComp/tgUpCompType: a legacy
                 // component label carries no classification.
-                let range = node.range();
-                let start = range.start.saturating_add(
-                    crate::translator::raw(node)
-                        .as_bytes()
-                        .iter()
-                        .position(|&b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'))
-                        .unwrap_or_default(),
-                );
-                self.edits.push(Edit {
-                    range: start..start,
-                    value: r#" Type="Unknown""#,
-                });
+                self.tree.set_attribute(Tree::node(node), "Type", "Unknown");
             } else {
                 self.open.push(self.doc.at(
                     node.range().start,
@@ -387,25 +375,21 @@ impl Plan<'_> {
 
     // tgCtlgType: 3.3/3.4 accept user-defined types; 3.1/3.2 only
     // enumerate fixed categories, including "miscellaneous".
-    #[expect(
-        clippy::indexing_slicing,
-        reason = "The scalar range belongs to the source catalogue element in this XML buffer"
-    )]
-    fn catalogue_type(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
-        let start = self.edits.len();
-        rewrite::scalar(self.doc, node, "miscellaneous", &mut self.edits)?;
-        let changes = self.edits.get(start..).unwrap_or_default();
-        if let (Some(first), Some(last)) = (changes.first(), changes.last()) {
-            let range = first.range.start..last.range.end;
-            self.losses.push(Loss {
-                path: path(node),
-                reason: "tgCtlgType does not list this category, classified as miscellaneous"
-                    .into(),
-                offset: range.start,
-                original: self.doc.xml_bytes()[range].to_vec(),
-            });
-        }
-        Ok(())
+    fn catalogue_type(&mut self, node: Node<'_, '_>) {
+        let content = node.first_child().map_or_default(|f| f.range().start)
+            ..node.last_child().map_or_default(|l| l.range().end);
+        self.tree.set_text(Tree::node(node), "miscellaneous");
+        self.losses.push(Loss {
+            path: path(node),
+            reason: "tgCtlgType does not list this category, classified as miscellaneous".into(),
+            offset: content.start,
+            original: self
+                .doc
+                .xml_bytes()
+                .get(content)
+                .unwrap_or_default()
+                .to_vec(),
+        });
     }
 
     fn specialize(&mut self, record: &Record<'_>, mut to: Shape) -> Shape {
@@ -487,10 +471,10 @@ impl Plan<'_> {
                     && to.child(name).is_some()
                     && field.value.as_ref().is_some_and(|s| !s.trim().is_empty())
                 {
-                    self.catalogue_type(child)?;
+                    self.catalogue_type(child);
                     retained.push(name);
                 } else {
-                    self.omit(path(child), child.range());
+                    self.omit(child);
                 }
             }
             self.free_quantity(record.free_quantity, node, &mut retained);

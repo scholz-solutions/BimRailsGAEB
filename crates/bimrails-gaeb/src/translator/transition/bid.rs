@@ -1,4 +1,5 @@
 //! Bidder prices, texts and totals for X83 to X84, shared with the X85 route.
+use super::escape;
 use super::{Node, Writer};
 use crate::{
     BidData, Bidder, Diagnostic,
@@ -6,7 +7,6 @@ use crate::{
     pricing::Adjustment,
     translator::{error, fields::categories},
 };
-use quick_xml::escape::escape;
 use std::fmt::Write;
 
 pub(super) struct Response<'a> {
@@ -85,7 +85,8 @@ impl<'a> Writer<'a> {
                 .push(error(node, "phase.bidder", "missing CTR/Address"));
             return;
         };
-        self.xml.push_str("<CTR><Address>");
+        self.out.open("CTR");
+        self.out.open("Address");
         let address = self.target.root.at("Award/CTR/Address");
         for (tag, value) in [
             ("Name1", &input.name),
@@ -103,7 +104,8 @@ impl<'a> Writer<'a> {
                 ));
             }
         }
-        self.xml.push_str("</Address></CTR>");
+        self.out.close();
+        self.out.close();
     }
 
     pub(super) fn bid_text(&mut self, node: Node<'_, '_>) -> bool {
@@ -114,8 +116,8 @@ impl<'a> Writer<'a> {
                 .any(|n| bid.plan.descriptions.contains_key(&n.range().start)),
             "Description" => {
                 if let Some(texts) = bid.plan.descriptions.get(&node.range().start) {
-                    self.xml
-                        .push_str(&description(texts, node.attribute("ID"), false, false));
+                    self.out
+                        .markup(&description(texts, node.attribute("ID"), false, false));
                 }
                 true
             }
@@ -130,44 +132,44 @@ impl<'a> Writer<'a> {
             .and_then(|b| b.plan.lines.get(&node.range().start))
             .ok_or_else(|| error(node, "phase.item", "missing item projection"))?;
         let offer = &line.offer;
+        let mut xml = String::new();
         if offer.not_offered {
-            super::field(&mut self.xml, "NotOffered", "Yes");
+            super::field(&mut xml, "NotOffered", "Yes");
         }
         if line.free
             && let Some(quantity) = &offer.quantity
         {
-            super::field(&mut self.xml, "Qty", quantity.lexical());
+            super::field(&mut xml, "Qty", quantity.lexical());
         }
-        unit_price(&mut self.xml, offer.unit_price.as_ref(), &line.components);
+        unit_price(&mut xml, offer.unit_price.as_ref(), &line.components);
         if let Some(base) = &line.base {
             super::contract::representable(node, "ITMarkup", base)?;
-            super::field(&mut self.xml, "ITMarkup", &base.to_plain_string());
+            super::field(&mut xml, "ITMarkup", &base.to_plain_string());
         }
         if let Some(percent) = &offer.markup_percent {
-            super::field(&mut self.xml, "Markup", percent.lexical());
+            super::field(&mut xml, "Markup", percent.lexical());
         }
         if let Some(discount) = &line.discount {
-            super::field(&mut self.xml, "DiscountPcnt", discount.lexical());
+            super::field(&mut xml, "DiscountPcnt", discount.lexical());
         }
         if !line.unit_only
             && let Some(amount) = &offer.contribution
         {
             super::contract::representable(node, "IT", &amount.0)?;
-            super::field(&mut self.xml, "IT", &amount.to_plain_string());
+            super::field(&mut xml, "IT", &amount.to_plain_string());
         }
         let id = super::member(node, "Description").and_then(|d| d.attribute("ID"));
         if !line.texts.is_empty() || id.is_some() {
-            self.xml
-                .push_str(&description(&line.texts, id, false, false));
+            xml.push_str(&description(&line.texts, id, false, false));
         }
         if let Some(bid) = &self.bid {
             if let Some(entries) = bid.plan.comments.get(&node.range().start) {
-                self.xml.push_str(&comments(entries));
+                xml.push_str(&comments(entries));
             }
-            subitems(&mut self.xml, node, &bid.plan);
-            self.xml
-                .push_str(&indicators(&bid.plan, node.range().start));
+            subitems(&mut xml, node, &bid.plan);
+            xml.push_str(&indicators(&bid.plan, node.range().start));
         }
+        self.out.markup(&xml);
         Ok(())
     }
 
@@ -176,7 +178,7 @@ impl<'a> Writer<'a> {
         if let Some(bid) = &self.bid
             && let Some(totals) = self.bid_totals(node, &bid.plan, &path)?
         {
-            self.xml.push_str(&totals);
+            self.out.markup(&totals);
         }
         Ok(())
     }
@@ -270,7 +272,7 @@ pub(super) fn comments(entries: &[String]) -> String {
     let mut xml = String::new();
     for entry in entries {
         // XML 1.0 §2.11 normalizes literal CR, including a CR within CRLF.
-        let text = escape(entry).replace('\r', "&#13;");
+        let text = escape(entry);
         let _ = write!(xml, "<BidComm><span>{text}</span></BidComm>");
     }
     xml
@@ -298,7 +300,7 @@ pub(super) fn description(
             body,
             r#"<TextComplement MarkLbl="{}" Kind="Bidder">{caption}<ComplBody><span>{}</span></ComplBody>{tail}</TextComplement>"#,
             super::attribute(label),
-            escape(value).replace('\r', "&#13;")
+            escape(value)
         );
     }
     body.push_str("</DetailTxt></CompleteText></Description>");

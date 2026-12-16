@@ -143,7 +143,6 @@ struct Reference<'a> {
 
 /// Every attribute of `names` in document order, or `None` if the scan fails.
 fn references<'a>(bytes: &[u8], names: &'a [String]) -> Option<Vec<Reference<'a>>> {
-    use quick_xml::{Reader, XmlVersion, events::Event};
     // Most bills hold no reference at all; a name absent from the bytes
     // cannot occur as an attribute either.
     let present: Vec<&'a String> = names
@@ -154,37 +153,24 @@ fn references<'a>(bytes: &[u8], names: &'a [String]) -> Option<Vec<Reference<'a>
     if present.is_empty() {
         return Some(found);
     }
-    // quick-xml counts positions after a byte order mark.
-    let xml = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let mark = bytes.len().checked_sub(xml.len())?;
-    let mut reader = Reader::from_reader(xml);
-    loop {
-        let element = usize::try_from(reader.buffer_position())
-            .ok()?
-            .checked_add(mark)?;
-        let tag = match reader.read_event().ok()? {
-            Event::Start(tag) | Event::Empty(tag) => tag,
-            Event::Eof => return Some(found),
-            _ => continue,
-        };
-        for attribute in tag.attributes().with_checks(false) {
-            let attribute = attribute.ok()?;
-            if attribute.key.prefix().is_some() {
+    let xml = roxmltree::Document::parse(std::str::from_utf8(bytes).ok()?).ok()?;
+    for node in xml.descendants().filter(roxmltree::Node::is_element) {
+        for attribute in node.attributes() {
+            if attribute.namespace().is_some() {
                 continue;
             }
-            let local = attribute.key.local_name();
-            let Some(name) = present.iter().find(|n| n.as_str() == local.into_inner()) else {
+            let Some(name) = present.iter().find(|n| n.as_str() == attribute.name()) else {
                 continue;
             };
-            // XML 1.0 §3.3.3: libxml2 normalizes the value the same way.
-            let value = attribute.normalized_value(XmlVersion::Implicit1_0).ok()?;
+            // XML 1.0 §3.3.3: the parser normalizes the value as libxml2 does.
             found.push(Reference {
                 name: name.as_str(),
-                value: value.into_owned(),
-                element,
+                value: attribute.value().to_owned(),
+                element: node.range().start,
             });
         }
     }
+    Some(found)
 }
 
 /// The tokens of `references` that name an `xs:ID`, looked up in batches.

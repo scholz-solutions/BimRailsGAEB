@@ -2,22 +2,19 @@
 //! GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
 
 use super::{
-    Node,
-    edits::append::wrap,
-    error,
+    Node, error,
     fields::child,
     parse,
-    rewrite::{Changes, apply, replace, whitespace},
+    tree::{Place, Tree},
+    written,
 };
 use crate::{Diagnostic, Document, IssueData, SchemaValidator};
-use quick_xml::escape::escape;
 
 // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2; tgGAEBInfo(QD).
 pub(super) fn header<'a>(
-    doc: &Document,
+    tree: &mut Tree,
     root: Node<'a, 'a>,
     data: &IssueData<'_>,
-    changes: &mut Changes,
 ) -> Result<Node<'a, 'a>, Diagnostic> {
     let info =
         child(root, "GAEBInfo").ok_or_else(|| error(root, "gaeb.missing", "missing GAEBInfo"))?;
@@ -26,7 +23,7 @@ pub(super) fn header<'a>(
     let creation = data
         .date
         .ok_or_else(|| error(issued, "phase.date", "missing creation date"))?;
-    replace(doc, issued, creation.as_str(), changes)?;
+    tree.set_text(Tree::node(issued), creation.as_str());
     if data.program.chars().count() > 60 {
         return Err(error(
             info,
@@ -38,12 +35,14 @@ pub(super) fn header<'a>(
         return Ok(info);
     }
     if let Some(program) = child(info, "ProgSystem") {
-        replace(doc, program, data.program, changes)?;
+        tree.set_text(Tree::node(program), data.program);
     } else {
-        let after = child(info, "Time").unwrap_or(issued);
-        let at = after.range().end;
-        let field = wrap(info, "ProgSystem", &escape(data.program));
-        changes.push((at..at, format!("{}{field}", whitespace(after))));
+        let after = Tree::node(child(info, "Time").unwrap_or(issued));
+        let ns = info.tag_name().namespace().unwrap_or_default();
+        let field = tree.new_in(Tree::node(info), ns, "ProgSystem");
+        let text = tree.new_text(data.program);
+        tree.attach(text, Place::End(field));
+        tree.insert_indented(field, Place::After(after));
     }
     Ok(info)
 }
@@ -68,14 +67,14 @@ impl Document {
             return Err(error(root, "phase.program", "missing ProgSystem").into());
         }
         let issuer = IssueData::try_new(date, program, None)?;
-        let mut changes = Changes::new();
-        let info = header(self, root, &issuer, &mut changes)?;
+        let mut tree = Tree::read(&xml);
+        let info = header(&mut tree, root, &issuer)?;
         for name in ["Time", "ProgName", "Certific"] {
             if let Some(node) = child(info, name) {
-                changes.push((node.range(), String::new()));
+                tree.remove_indented(Tree::node(node));
             }
         }
-        let result = apply(self, &changes)?;
+        let result = written(&tree)?;
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());
         }

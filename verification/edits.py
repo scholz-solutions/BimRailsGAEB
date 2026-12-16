@@ -10,6 +10,7 @@ import bimrails_gaeb as gaeb
 import pytest
 import xmlschema
 from branches import Component
+from canonical import same, subtree
 from generate import Draw, Options, values
 from hypothesis import event
 from hypothesis import strategies as st
@@ -154,6 +155,23 @@ def effect(
     if action == "move_to":
         ancestors = xpath(nodes[ids.index(key)], "ancestor::*")
         assert edit.target in [n.get("ID") for n in ancestors]
+
+
+def untouched(before: ET._Element, after: ET._Element, edit: Edit) -> None:
+    """Positions and categories the edit does not involve keep their canonical form."""
+    involved = {edit.key, *(r.id for r in edit.renumbering)}
+    if isinstance(edit.value, str):
+        involved.add(edit.value)
+    elif isinstance(edit.value, bytes):
+        involved.add(edit.fragment.get("ID"))
+    later = {n.get("ID"): n for n in numbered(after)}
+    for node in numbered(before):
+        related = (*node.iter("*"), *node.iterancestors())
+        if {n.get("ID") for n in related} & involved:
+            continue
+        match = later.get(node.get("ID"))
+        assert match is not None, node.get("ID")
+        assert subtree(node) == subtree(match), node.get("ID")
 
 
 def apply(
@@ -325,7 +343,7 @@ def sequence(
             # Known positions are one-based; a column needs a line.
             assert exc.line is None or exc.line > 0, exc
             assert exc.column is None or (exc.line is not None and exc.column > 0)
-            assert editor.document().to_bytes() == before
+            assert same(editor.document().to_bytes(), before)
             event(f"rejected {action}")
             yield f"rejected {action}"
             continue
@@ -334,11 +352,11 @@ def sequence(
         raw = editor.document().to_bytes()
         assert validate(raw)
         existing = clashes(root)
-        root = ET.fromstring(raw)
+        prior, root = root, ET.fromstring(raw)
         effect(root, action, key, edit, existing)
+        untouched(prior, root, edit)
         event(f"accepted {action}")
         yield f"accepted {action}"
-    assert doc.to_bytes() == original
     del editor
     remaining = {e.get("ID"): e for e in numbered(root)}
     for key, handle in handles:

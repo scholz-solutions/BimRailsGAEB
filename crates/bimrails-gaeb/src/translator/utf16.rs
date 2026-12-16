@@ -1,5 +1,4 @@
 //! Decodes UTF-16 input and maps UTF-8 offsets back to the original bytes.
-//! Edits are encoded in the byte order of the input.
 
 use std::sync::Arc;
 
@@ -16,13 +15,6 @@ impl Order {
                 Self::Big => "UTF-16BE",
                 Self::Little => "UTF-16LE",
             })
-    }
-
-    pub(super) fn append(self, value: &str, output: &mut Vec<u8>) {
-        output.extend(value.encode_utf16().flat_map(match self {
-            Self::Little => u16::to_le_bytes,
-            Self::Big => u16::to_be_bytes,
-        }));
     }
 }
 

@@ -148,7 +148,6 @@ pub(crate) struct ObservedItem {
     pub is_markup: bool,
     pub id: Option<String>,
     pub offset: usize,
-    pub end: usize,
     pub facts: ItemFacts,
     pub total: Option<Box<ReportedTotal>>,
     pub sub_prices: Vec<(usize, ItemFacts)>,

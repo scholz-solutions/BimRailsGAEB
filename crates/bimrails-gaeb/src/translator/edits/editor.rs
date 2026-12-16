@@ -1,12 +1,10 @@
 //! Working copy for bill edits whose element handles follow each committed change.
 
 use super::{
-    BillEdit, BillEntry, Diagnostic, Document, Node, SchemaValidator, namespace_insert, parse,
-    token, unique,
+    BillEdit, BillEntry, Diagnostic, Document, SchemaValidator, Tree, parse, token, unique,
 };
 use std::{
     collections::HashMap,
-    ops::Range,
     sync::{Arc, Mutex, MutexGuard, Weak},
 };
 
@@ -54,18 +52,7 @@ struct Current {
 #[derive(Debug)]
 struct Link {
     kind: String,
-    range: Range<usize>,
-    inherited: (usize, String),
     token: Arc<()>,
-}
-
-fn inherited(node: Node<'_, '_>) -> (usize, String) {
-    // Unprefixed GAEB fragments inherit the destination's namespace on insertion.
-    if node.namespaces().all(|ns| ns.name().is_none()) {
-        return (0, String::new());
-    }
-    let xml = node.document();
-    namespace_insert(crate::translator::raw(node), xml.root(), Some(node), false)
 }
 
 impl crate::Translated<'_, crate::Award> {
@@ -113,12 +100,8 @@ impl<V: SchemaValidator> Editor<V> {
         let xml = parse(&current.doc)?;
         let node = unique(xml.root_element(), id)?;
         let kind = node.tag_name().name().to_owned();
-        let range = node.range();
-        let inherited = inherited(node);
         let link = current.links.entry(id.into()).or_insert_with(|| Link {
             kind,
-            range,
-            inherited,
             token: Arc::new(()),
         });
         Ok(Element {
@@ -211,12 +194,10 @@ impl<V: SchemaValidator> Editor<V> {
                 .filter(|n| n.tag_name().namespace() == Some(ns))
             {
                 if let Some(id) = node.attribute("ID").map(token)
-                    && let Some((key, mut link)) = current.links.remove_entry(id)
+                    && let Some((key, link)) = current.links.remove_entry(id)
                     && Arc::weak_count(&link.token) > 0
                     && link.kind == node.tag_name().name()
                 {
-                    link.range = node.range();
-                    link.inherited = inherited(node);
                     live.insert(key, link);
                 }
             }
@@ -260,26 +241,22 @@ impl Element {
         BillEntry::parse(&self.to_bytes()?, Some((id, number, index))).map_err(Into::into)
     }
 
-    /// UTF-8 XML fragment of the current subtree, suitable for editing.
+    /// UTF-8 XML fragment of the current subtree with the namespace
+    /// declarations it inherits, suitable for editing.
     ///
     /// # Errors
     /// Deleted elements report `edit.deleted`, including after reuse of their ID.
     pub fn to_bytes(&self) -> Result<Vec<u8>, crate::Error> {
         let current = self.owner.current()?;
-        let link = current
+        current
             .links
             .get(&self.id)
             .filter(|link| self.token.ptr_eq(&Arc::downgrade(&link.token)))
             .ok_or_else(|| {
                 Diagnostic::unlocated("edit.deleted", format!("deleted element {}", self.id))
             })?;
-        let (at, bindings) = &link.inherited;
-        let (head, rest) = current
-            .doc
-            .xml_bytes()
-            .get(link.range.clone())
-            .and_then(|raw| raw.split_at_checked(*at))
-            .ok_or_else(|| Diagnostic::unlocated("edit.kind", "invalid element span"))?;
-        Ok([head, bindings.as_bytes(), rest].concat())
+        let xml = parse(&current.doc)?;
+        let node = unique(xml.root_element(), &self.id)?;
+        Ok(Tree::read(&xml).fragment(Tree::node(node)).into_bytes())
     }
 }

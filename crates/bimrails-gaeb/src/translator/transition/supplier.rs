@@ -124,7 +124,7 @@ impl<'a> Writer<'a> {
     }
 
     pub(super) fn order_header(&mut self, node: Node<'_, '_>, shape: Shape) {
-        super::field(&mut self.xml, "DP", self.route.target);
+        self.out.field("DP", self.route.target);
         if member(node, "OrderInfo").is_some() {
             return;
         }
@@ -142,13 +142,13 @@ impl<'a> Writer<'a> {
                 ));
             }
         }
-        self.xml.push_str("<OrderInfo>");
+        self.out.open("OrderInfo");
         for (tag, value) in fields {
             if let Some(value) = value {
-                super::field(&mut self.xml, tag, value);
+                self.out.field(tag, value);
             }
         }
-        self.xml.push_str("</OrderInfo>");
+        self.out.close();
     }
 
     pub(super) fn order_fields<'b>(

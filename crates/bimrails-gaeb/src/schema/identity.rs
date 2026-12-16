@@ -11,11 +11,6 @@
 //! error: whenever a document might violate either rule, or the typing is
 //! unclear, the caller validates on a tree and reports from there, so
 //! diagnostics come from one place.
-use quick_xml::{
-    NsReader, XmlVersion,
-    events::Event,
-    name::{Namespace, ResolveResult},
-};
 use roxmltree::{Document, Node, ParsingOptions};
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
@@ -391,48 +386,37 @@ pub(super) fn accepts(bytes: &[u8], typing: &Typing) -> bool {
 }
 
 fn scan(bytes: &[u8], typing: &Typing) -> Option<bool> {
-    let mut reader = NsReader::from_reader(bytes);
+    let xml = Document::parse(std::str::from_utf8(bytes).ok()?).ok()?;
     let mut ids: HashSet<String> = HashSet::new();
     let mut references: Vec<String> = Vec::new();
-    loop {
-        let (namespace, tag) = match reader.read_resolved_event().ok()? {
-            (namespace, Event::Start(tag) | Event::Empty(tag)) => (namespace, tag),
-            (_, Event::Eof) => break,
-            _ => continue,
-        };
+    for node in xml.descendants().filter(Node::is_element) {
         // Only elements of the target namespace: other namespaces may hold
         // wildcard content that libxml2 does not assess.
-        if namespace != ResolveResult::Bound(Namespace(typing.namespace.as_str())) {
+        if node.tag_name().namespace() != Some(typing.namespace.as_str()) {
             return Some(false);
         }
-        let element = tag.local_name();
-        for attribute in tag.attributes().with_checks(false) {
-            let attribute = attribute.ok()?;
-            if attribute.key.as_namespace_binding().is_some() {
-                continue;
-            }
-            let (space, local) = reader.resolver().resolve_attribute(attribute.key);
-            let local = local.into_inner();
-            match space {
-                ResolveResult::Unbound => {}
+        let element = node.tag_name().name();
+        for attribute in node.attributes() {
+            let local = attribute.name();
+            match attribute.namespace() {
+                None => {}
                 // xsi:type may change the typing; xml:id is an ID in a tree.
-                ResolveResult::Bound(Namespace(XSI)) if local == "type" => return Some(false),
-                ResolveResult::Bound(Namespace(XML)) if local == "id" => return Some(false),
-                ResolveResult::Bound(_) => continue,
-                ResolveResult::Unknown(_) => return Some(false),
+                Some(XSI) if local == "type" => return Some(false),
+                Some(XML) if local == "id" => return Some(false),
+                Some(_) => continue,
             }
             let is_id = typing.ids.iter().any(|n| n == local);
             let is_idref = typing.idrefs.iter().any(|n| n == local);
             if !is_id && !is_idref {
                 continue;
             }
-            // XML 1.0 §3.3.3, as libxml2 normalizes attribute values.
-            let value = attribute.normalized_value(XmlVersion::Implicit1_0).ok()?;
-            if is_id && !identify(typing, element.into_inner(), local, &value, &mut ids) {
+            // The parser normalizes values as XML 1.0 §3.3.3 and libxml2 do.
+            let value = attribute.value();
+            if is_id && !identify(typing, element, local, value, &mut ids) {
                 return Some(false);
             }
             if is_idref {
-                references.push(value.into_owned());
+                references.push(value.to_owned());
             }
         }
     }

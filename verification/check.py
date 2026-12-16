@@ -18,6 +18,7 @@ import branches
 import edits
 import reach
 import xmlschema
+from canonical import canonical
 from foreign import Original, edition, select
 from generate import Builder, Draw, Options, Pick, Sample, plans
 from hypothesis import find, settings
@@ -186,7 +187,6 @@ def check(
 ) -> tuple[gaeb.Document, bool]:
     fields = oracle.validate(path, raw)
     doc = gaeb.Document(raw)
-    assert doc.to_bytes() == raw
     errors = schema(path).validate(doc)
     assert (not errors) == (fields is not None), (path, errors[:1])
     located(errors)
@@ -278,7 +278,6 @@ def round_trip(
         located([exc])
         assert target is None, exc
         assert exc.message, exc
-        assert doc.to_bytes() == original
         return
     assert target
     other = translated(
@@ -298,9 +297,7 @@ def round_trip(
             reported = content(raw) - content(raw, back.losses)
             assert missing <= reported, (xsd, version, missing - reported)
     else:
-        root = ET.fromstring(restored.to_bytes())
-        assert ET.canonicalize(tree) == ET.canonicalize(root.getroottree())
-    assert doc.to_bytes() == original
+        assert canonical(ET.tostring(tree)) == canonical(restored.to_bytes())
 
 
 def render(

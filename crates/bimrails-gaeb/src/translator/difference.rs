@@ -1,5 +1,4 @@
 //! Compares two GAEB documents element by element along indexed paths.
-//! A single plain text change is found from the bytes without building either tree.
 
 use super::{Document, Node, parse};
 use crate::{
@@ -70,90 +69,6 @@ impl Branch for Element<'_> {
     }
 }
 
-// At each depth only earlier siblings and the current element affect XPath indices.
-fn text_path(names: &[&[u8]], levels: &[usize]) -> Option<String> {
-    use std::fmt::Write;
-    let mut path = String::new();
-    let mut start = 0;
-    for &end in levels {
-        let siblings = names.get(start..end)?;
-        let name = siblings.last()?;
-        let index = siblings.iter().filter(|n| *n == name).count();
-        write!(path, "/{}[{index}]", std::str::from_utf8(name).ok()?).ok()?;
-        start = end;
-    }
-    path.push_str("/text()[1]");
-    Some(path)
-}
-
-fn plain(bytes: &[u8]) -> Option<String> {
-    let value = std::str::from_utf8(bytes).ok()?;
-    (!value.trim().is_empty() && !value.contains(['<', '&', '\r'])).then(|| value.to_owned())
-}
-
-fn plain_tail(right: &[u8], start: usize, mismatch: usize, tail: &[u8]) -> Option<String> {
-    let head = right.strip_suffix(tail)?;
-    (head.len() >= mismatch).then_some(())?;
-    plain(head.get(start..)?)
-}
-
-// Both documents are already well-formed. A shared opening tag, one plain text
-// event and byte-identical closing tag through EOF prove there is no other edit.
-fn text_change(source: &Document, right: &[u8]) -> Option<Difference> {
-    use quick_xml::{Reader, events::Event};
-    let left = source.xml_bytes();
-    let mismatch = left.iter().zip(right).position(|(a, b)| a != b)?;
-    let mut reader = Reader::from_reader(left);
-    let mut items = source.content.items().peekable();
-    let mut names = Vec::new();
-    let mut levels = Vec::new();
-    let mut opened = false;
-    loop {
-        let start = left.len().saturating_sub(reader.get_ref().len());
-        let event = reader.read_event().ok()?;
-        let end = left.len().saturating_sub(reader.get_ref().len());
-        if opened && end >= mismatch && matches!(event, Event::Text(_)) {
-            let after = plain_tail(right, start, mismatch, reader.get_ref())?;
-            if !matches!(reader.read_event().ok()?, Event::End(_)) {
-                return None;
-            }
-            return Some(Difference {
-                path: text_path(&names, &levels)?,
-                before: Some(plain(left.get(start..end)?)?),
-                after: Some(after),
-            });
-        }
-        if end > mismatch {
-            return None;
-        }
-        opened = matches!(event, Event::Start(_));
-        match event {
-            Event::Start(tag) | Event::Empty(tag) => {
-                if tag.name().prefix().is_some()
-                    || (!levels.is_empty() && tag.attributes_raw().contains("xmlns"))
-                {
-                    return None;
-                }
-                let name = tag.name().into_inner().as_bytes();
-                names.push(left.get(left.subslice_range(name)?)?);
-                let item = items.next_if(|item| item.offset == start && item.end <= mismatch);
-                if opened {
-                    levels.push(names.len());
-                    // Both item boundaries came from the XML parser. Keep its closing
-                    // tag so the reader still balances nesting and sibling indices.
-                    if let Some(item) = item {
-                        let close = left.get(..item.end)?.iter().rposition(|&b| b == b'<')?;
-                        *reader.get_mut() = left.get(close..)?;
-                    }
-                }
-            }
-            Event::End(_) => names.truncate(levels.pop()?),
-            Event::DocType(_) | Event::Eof => return None,
-            _ => {}
-        }
-    }
-}
-
 impl Document {
     /// Compare attributes, nonblank text and empty elements by indexed path.
     /// Namespace prefixes, indentation, comments and processing instructions are ignored.
@@ -165,11 +80,6 @@ impl Document {
         let b = other.identified()?;
         if self.xml_bytes() == other.xml_bytes() {
             return Ok(vec![]);
-        }
-        if a.namespace == b.namespace
-            && let Some(change) = text_change(self, other.xml_bytes())
-        {
-            return Ok(vec![change]);
         }
         let (left, right) = if self.xml_bytes().len().min(other.xml_bytes().len()) < 256 * 1024 {
             (parse(self)?, parse(other)?)

@@ -160,8 +160,7 @@ impl<'a> Writer<'a> {
             return false;
         }
         if node.is_comment() {
-            self.markup.insert(node.range().start);
-            stack.push(Step::Xml(crate::translator::raw(node).to_owned()));
+            // Comments are not content (Canonical XML 2.0 without comments).
             return true;
         }
         // GAEB 3.4 §7.6 describes this BVBS extension, which is not an

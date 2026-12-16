@@ -1,20 +1,18 @@
-//! Inserts REB takeoff rows into X31 items in address order without reserializing existing rows.
+//! Inserts REB takeoff rows into X31 items in address order.
 
 use crate::{
     Diagnostic, Document, IssueData, SchemaValidator,
     measurement::address,
     translator::{
-        Node,
-        edits::append::{at_end, wrap},
-        error,
+        Node, error,
         fields::child,
         issue::header,
         items, parse,
-        rewrite::{Changes, apply, replace, whitespace},
+        tree::{Id, Place, Tree},
+        written,
     },
 };
-use quick_xml::escape::escape;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 // GAEB 3.4 §7.2.2 and REB-VB 23.003 (2009) §2.2.5 count characters, not UTF-8 bytes.
 fn key(node: Node<'_, '_>, row: &str) -> Result<String, Diagnostic> {
@@ -32,21 +30,19 @@ fn key(node: Node<'_, '_>, row: &str) -> Result<String, Diagnostic> {
         .ok_or_else(|| error(node, "measurement.address", "invalid REB address"))
 }
 
-fn entry(parent: Node<'_, '_>, row: &str) -> String {
-    wrap(
-        parent,
-        "QDetermItem",
-        &format!(r#"<QTakeoff Row="{}"/>"#, escape(row)),
-    )
+// A detached QDetermItem with one QTakeoff row, named for `scope`.
+fn entry(tree: &mut Tree, scope: Id, ns: &str, row: &str) -> Id {
+    let item = tree.new_in(scope, ns, "QDetermItem");
+    let takeoff = tree.new_in(scope, ns, "QTakeoff");
+    tree.set_attribute(takeoff, "Row", row);
+    tree.attach(takeoff, Place::End(item));
+    item
 }
 
-fn insert(
-    item: Node<'_, '_>,
-    additions: &[String],
-    changes: &mut Changes,
-) -> Result<(), Diagnostic> {
+fn insert(tree: &mut Tree, item: Node<'_, '_>, additions: &[String]) -> Result<(), Diagnostic> {
     let qty = child(item, "QtyDeterm");
     let parent = qty.unwrap_or(item);
+    let scope = Tree::node(parent);
     let mut pending = Vec::with_capacity(additions.len());
     for row in additions {
         pending.push((key(item, row)?, row));
@@ -66,48 +62,88 @@ fn insert(
         ordered.push((key(node, row)?, node));
     }
     // REB-VB 23.003 §2.2.5 permits additions out of order. Move whole entries,
-    // including their catalogues, without reserializing any original row.
+    // including their catalogues, into address order.
     ordered.sort_by(|a, b| a.0.cmp(&b.0));
-    for (&slot, (next, node)) in existing.iter().zip(ordered) {
-        let mut before = String::new();
+    let slots: HashSet<Id> = existing.iter().map(|&n| Tree::node(n)).collect();
+    let mut ordered = ordered.into_iter();
+    let children: Vec<Id> = tree.children(scope).collect();
+    let mut sequence = Vec::with_capacity(children.len().saturating_add(additions.len()));
+    let mut last = None;
+    for child in children {
+        if !slots.contains(&child) {
+            // Without entries, new rows follow the quantity.
+            if existing.is_empty() && tree.is(child, ns, "Qty") {
+                last = Some(sequence.len());
+            }
+            sequence.push(child);
+            continue;
+        }
+        let Some((next, node)) = ordered.next() else {
+            break;
+        };
+        let indent = tree.indent(child);
         while let Some((_, row)) = pending.next_if(|(key, _)| key < &next) {
-            before.push_str(&entry(parent, row));
-            before.push_str(whitespace(slot));
+            sequence.push(entry(tree, scope, ns, row));
+            if let Some(space) = &indent {
+                sequence.push(tree.new_text(space));
+            }
         }
-        if !before.is_empty() {
-            let at = slot.range().start;
-            changes.push((at..at, before));
-        }
-        if slot != node {
-            changes.push((slot.range(), crate::translator::raw(node).into()));
-        }
+        last = Some(sequence.len());
+        sequence.push(Tree::node(node));
     }
-    if pending.peek().is_none() {
-        return Ok(());
+    let rest: Vec<&String> = pending.map(|(_, row)| row).collect();
+    if !rest.is_empty() {
+        append(tree, item, qty.is_some(), &mut sequence, last, &rest);
     }
-    let last = existing.last().copied().or_else(|| child(parent, "Qty"));
-    let mut tail = String::new();
-    for (_, row) in pending {
-        if let Some(anchor) = last {
-            tail.push_str(whitespace(anchor));
-        }
-        tail.push_str(&entry(parent, row));
+    let current: Vec<Id> = tree.children(scope).collect();
+    for node in current {
+        tree.detach(node);
     }
-    if let Some(anchor) = last {
-        let at = anchor.range().end;
-        changes.push((at..at, tail));
-    } else if qty.is_some() {
-        changes.push(at_end(parent, tail)?);
-    } else {
-        let block = wrap(item, "QtyDeterm", &tail);
-        if let Some(catalogue) = child(item, "CtlgAssign") {
-            let at = catalogue.range().start;
-            changes.push((at..at, format!("{block}{}", whitespace(catalogue))));
-        } else {
-            changes.push(at_end(item, block)?);
-        }
+    for node in sequence {
+        tree.attach(node, Place::End(scope));
     }
     Ok(())
+}
+
+// Rows after every existing entry: after the last one or the quantity, or in
+// a new QtyDeterm before any catalogue assignment.
+fn append(
+    tree: &mut Tree,
+    item: Node<'_, '_>,
+    determined: bool,
+    sequence: &mut Vec<Id>,
+    last: Option<usize>,
+    rows: &[&String],
+) {
+    let ns = item.tag_name().namespace().unwrap_or_default();
+    let scope = Tree::node(child(item, "QtyDeterm").unwrap_or(item));
+    if let Some(at) = last {
+        let indent = sequence.get(at).and_then(|&n| tree.indent(n));
+        let mut tail = Vec::new();
+        for row in rows {
+            if let Some(space) = &indent {
+                tail.push(tree.new_text(space));
+            }
+            tail.push(entry(tree, scope, ns, row));
+        }
+        let at = at.saturating_add(1).min(sequence.len());
+        sequence.splice(at..at, tail);
+    } else if determined {
+        for row in rows {
+            let node = entry(tree, scope, ns, row);
+            sequence.push(node);
+        }
+    } else {
+        let owner = Tree::node(item);
+        let place =
+            child(item, "CtlgAssign").map_or(Place::End(owner), |c| Place::Before(Tree::node(c)));
+        let block = tree.new_in(owner, ns, "QtyDeterm");
+        tree.insert_indented(block, place);
+        for row in rows {
+            let node = entry(tree, block, ns, row);
+            tree.attach(node, Place::End(block));
+        }
+    }
 }
 
 // GAEB 3.2–3.4 §7.3, REB-VB 23.003 §§2.2.6, 2.4. A reference to a
@@ -153,8 +189,8 @@ impl crate::Translated<'_, crate::QtyDeterm> {
         }
         let xml = parse(self.source)?;
         let root = xml.root_element();
-        let mut changes = Vec::new();
-        header(self.source, root, data, &mut changes)?;
+        let mut tree = Tree::read(&xml);
+        header(&mut tree, root, data)?;
         let mut targets = BTreeMap::new();
         for item in items(root, profile.namespace) {
             let Some(id) = item.attribute("ID") else {
@@ -169,20 +205,20 @@ impl crate::Translated<'_, crate::QtyDeterm> {
                 .get(id.as_str())
                 .ok_or_else(|| error(root, "edit.id", "unknown X31 item ID"))?;
             if !additions.is_empty() {
-                insert(*item, additions, &mut changes)?;
+                insert(&mut tree, *item, additions)?;
             }
         }
-        let mut result = apply(self.source, &changes)?;
+        let mut result = written(&tree)?;
         let totals = changed_totals(self.source, &result, rows)?;
         if !totals.is_empty() {
             for (id, total) in totals {
                 if let Some(&item) = targets.get(id.as_str())
                     && let Some(qty) = child(item, "QtyDeterm").and_then(|node| child(node, "Qty"))
                 {
-                    replace(self.source, qty, &total.to_plain_string(), &mut changes)?;
+                    tree.set_text(Tree::node(qty), &total.to_plain_string());
                 }
             }
-            result = apply(self.source, &changes)?;
+            result = written(&tree)?;
         }
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());

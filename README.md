@@ -14,7 +14,10 @@ if not doc.diagnostics:
     print(doc.version, doc.phase, schema.validate(doc), doc.check_rules())
 ```
 
-`to_bytes()` preserves the input even on errors. Use trusted local schemas
+`to_bytes()` returns the input of a document that was only read, even on
+errors. Edited, converted and derived documents keep all content the change
+does not touch, measured as Canonical XML 2.0 without comments, not byte for
+byte. Use trusted local schemas
 with their companion files. Validation ignores schema hints in the input.
 `convert("3.3")` selects the latest release for that phase. Review `losses` and `open`, then validate the target document.
 X83/X84 subtotals exclude category and bill discounts and VAT.

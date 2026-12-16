@@ -4,21 +4,35 @@ use crate::{
     Diagnostic, Document, IssueData,
     translator::{
         costs::cost_key,
-        edits::append::{at_end, wrap},
         error,
         fields::{position_number, required},
         positions,
-        rewrite::{self, Edit},
         text::label,
+        tree::{Place, Tree},
+        written,
     },
 };
-use std::{
-    collections::{HashMap, HashSet},
-    ops::Range,
-};
+use std::collections::{HashMap, HashSet};
 
 type Element<'a> = Node<'a, 'a>;
-type Changes = Vec<(Range<usize>, String)>;
+
+// Copy writer output to `place`. Its names are unprefixed GAEB names.
+fn graft(tree: &mut Tree, parts: &[Tree], ns: &str, place: Place) {
+    let mut place = place;
+    for part in parts {
+        for node in part.children(part.root()) {
+            let copy = tree.graft(part, node, place);
+            if tree.parent(copy).is_some_and(|p| !tree.is_default(p, ns)) {
+                tree.set_attribute(copy, "xmlns", ns);
+            }
+            place = Place::After(copy);
+        }
+    }
+}
+
+fn written_part(result: Result<Tree, String>) -> Result<Tree, Diagnostic> {
+    result.map_err(|e| Diagnostic::unlocated("phase.write", e))
+}
 
 pub(super) fn missing_bill() -> Diagnostic {
     Diagnostic::unlocated(
@@ -58,16 +72,20 @@ impl crate::Translated<'_, crate::Award> {
         }
         let header = required(root, "GAEBInfo")?;
         writer.header(header)?;
-        let mut changes = vec![(
-            header.range(),
-            wrap(root, "GAEBInfo", &std::mem::take(&mut writer.xml)),
-        )];
+        let mut tree = Tree::read(&xml);
+        let ns = bill.namespace;
+        let info = tree.new_in(Tree::node(root), ns, "GAEBInfo");
+        tree.attach(info, Place::Before(Tree::node(header)));
+        tree.detach(Tree::node(header));
+        let fields = written_part(writer.out.take())?;
+        graft(&mut tree, &[fields], ns, Place::End(info));
+        let changes = &mut tree;
         let left = required(required(root, "Award")?, "BoQ")?;
         let right = required(required(other.root_element(), "Award")?, "BoQ")?;
         writer.types(
             required(left, "BoQInfo")?,
             required(right, "BoQInfo")?,
-            &mut changes,
+            changes,
         )?;
         let mut lines = HashMap::new();
         for line in positions(left, bill.namespace) {
@@ -75,20 +93,13 @@ impl crate::Translated<'_, crate::Award> {
         }
         for item in positions(right, costs.namespace) {
             if let Some(&line) = lines.get(&position_number(item, costs.namespace)?) {
-                writer.approaches(line, item, &mut changes)?;
-                writer.additions(line, item, &mut changes)?;
+                writer.approaches(line, item, changes)?;
+                writer.additions(line, item, changes)?;
             }
         }
-        let edits = changes
-            .iter()
-            .map(|(range, value)| Edit {
-                range: range.clone(),
-                value,
-            })
-            .collect();
         Ok(Derivation {
-            document: rewrite::write(self.source, edits)?,
-            // The import splices the existing X80 and keeps every other byte.
+            document: written(&tree)?,
+            // The import edits the existing X80 and keeps all its other content.
             losses: Vec::new(),
             open: writer.open,
         })
@@ -96,19 +107,15 @@ impl crate::Translated<'_, crate::Award> {
 }
 
 // X80 tgBoQInfo / tgItem place costs before measurement and sustainability data.
-fn append(parent: Element<'_>, xml: String, changes: &mut Changes) -> Result<(), Diagnostic> {
-    if !xml.is_empty() {
-        let after = ["QtyDetermInfo", "QtyDeterm", "Sustainability"]
-            .into_iter()
-            .find_map(|tag| member(parent, tag));
-        if let Some(next) = after {
-            let at = next.range().start;
-            changes.push((at..at, xml));
-        } else {
-            changes.push(at_end(parent, xml)?);
-        }
-    }
-    Ok(())
+fn append(parent: Element<'_>, parts: &[Tree], tree: &mut Tree) {
+    let after = ["QtyDetermInfo", "QtyDeterm", "Sustainability"]
+        .into_iter()
+        .find_map(|tag| member(parent, tag));
+    let place = after.map_or(Place::End(Tree::node(parent)), |next| {
+        Place::Before(Tree::node(next))
+    });
+    let ns = parent.tag_name().namespace().unwrap_or_default();
+    graft(tree, parts, ns, place);
 }
 
 fn gaps(line: Element<'_>) -> impl Iterator<Item = Element<'_>> {
@@ -120,7 +127,7 @@ fn mark(gap: Element<'_>) -> Option<(bool, &str)> {
 }
 
 impl<'a> Writer<'a> {
-    fn fragment(&mut self, parent: Element<'a>, node: Element<'a>) -> Result<String, Diagnostic> {
+    fn fragment(&mut self, node: Element<'a>) -> Result<Tree, Diagnostic> {
         let path: Vec<_> = node.ancestors().filter(Node::is_element).collect();
         let shape = path
             .iter()
@@ -129,22 +136,14 @@ impl<'a> Writer<'a> {
             .try_fold(self.target.root, |s, n| s.child(n.tag_name().name()))
             .ok_or_else(|| error(node, "phase.content", "field unavailable in X80"))?;
         self.write_fragment(node, shape)?;
-        let mut xml = std::mem::take(&mut self.xml);
-        let ns = self.target.profile.namespace;
-        if parent.default_namespace() != Some(ns) {
-            xml.insert_str(
-                node.tag_name().name().len().saturating_add(1),
-                &format!(r#" xmlns="{ns}""#),
-            );
-        }
-        Ok(xml)
+        written_part(self.out.take())
     }
 
     fn types(
         &mut self,
         left: Element<'a>,
         right: Element<'a>,
-        changes: &mut Changes,
+        changes: &mut Tree,
     ) -> Result<(), Diagnostic> {
         let mut types = HashMap::new();
         for kind in nodes(left, "CostType") {
@@ -156,7 +155,7 @@ impl<'a> Writer<'a> {
                 ));
             }
         }
-        let mut xml = String::new();
+        let mut xml = Vec::new();
         for kind in nodes(right, "CostType") {
             if let Some(&original) = types.get(&cost_key(kind)) {
                 if ["CostDescription", "CostTypeUnit", "Markup"]
@@ -170,28 +169,30 @@ impl<'a> Writer<'a> {
                     ));
                 }
             } else {
-                xml.push_str(&self.fragment(left, kind)?);
+                xml.push(self.fragment(kind)?);
             }
         }
-        append(left, xml, changes)
+        append(left, &xml, changes);
+        Ok(())
     }
 
     fn approaches(
         &mut self,
         line: Element<'a>,
         item: Element<'a>,
-        changes: &mut Changes,
+        changes: &mut Tree,
     ) -> Result<(), Diagnostic> {
-        let mut xml = String::new();
+        let mut xml = Vec::new();
         let mut keys = HashSet::new();
         for term in nodes(item, "CostApproach") {
             keys.insert(cost_key(term));
-            xml.push_str(&self.fragment(line, term)?);
+            xml.push(self.fragment(term)?);
         }
         for old in nodes(line, "CostApproach").filter(|n| keys.contains(&cost_key(*n))) {
-            changes.push((old.range(), String::new()));
+            changes.remove_indented(Tree::node(old));
         }
-        append(line, xml, changes)
+        append(line, &xml, changes);
+        Ok(())
     }
 
     // GAEB 3.2 §4.6.15, 3.3/3.4 §4.6.16 and tgTextComplement:
@@ -200,8 +201,9 @@ impl<'a> Writer<'a> {
         &mut self,
         line: Element<'a>,
         item: Element<'a>,
-        changes: &mut Changes,
+        changes: &mut Tree,
     ) -> Result<(), Diagnostic> {
+        let ns = line.tag_name().namespace().unwrap_or_default();
         let mut requests = HashMap::new();
         for gap in gaps(line) {
             requests
@@ -217,20 +219,20 @@ impl<'a> Writer<'a> {
                     "ambiguous bidder addition",
                 ));
             };
-            let mut xml = String::new();
+            let mut xml = Vec::new();
             for tag in ["ComplBodyInt", "ComplBodyDec"] {
                 if let Some(old) = member(gap, tag) {
-                    changes.push((old.range(), String::new()));
+                    changes.detach(Tree::node(old));
                 }
                 if let Some(new) = member(answer, tag) {
-                    xml.push_str(&self.fragment(gap, new)?);
+                    xml.push(self.fragment(new)?);
                 }
             }
-            if let Some(empty) = gap.attribute_node("Empty") {
-                changes.push((empty.range(), String::new()));
-            }
-            xml.push_str(&self.fragment(gap, required(answer, "ComplBody")?)?);
-            changes.push((required(gap, "ComplBody")?.range(), xml));
+            changes.remove_attribute(Tree::node(gap), "Empty");
+            xml.push(self.fragment(required(answer, "ComplBody")?)?);
+            let body = Tree::node(required(gap, "ComplBody")?);
+            graft(changes, &xml, ns, Place::Before(body));
+            changes.detach(body);
         }
         Ok(())
     }

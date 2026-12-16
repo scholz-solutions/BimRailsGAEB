@@ -392,6 +392,24 @@ fn parser_line(line: std::ffi::c_int) -> Option<usize> {
     usize::try_from(line).ok().filter(|&line| line > 0)
 }
 
+// The offset of the `>` or `/>` that ends the start tag of an element. Only
+// whitespace follows the name or the last attribute value (XML 1.0 [40], [44]).
+fn tag_end(bytes: &[u8], node: roxmltree::Node<'_, '_>) -> Option<usize> {
+    let after = node
+        .attributes()
+        .map(|a| a.range_value().end.saturating_add(1))
+        .max()
+        .unwrap_or_else(|| node.range().start.saturating_add(1));
+    let rest = bytes.get(after..)?;
+    let close = rest.iter().position(|&b| b == b'>')?;
+    let end = after.checked_add(close)?;
+    Some(if bytes.get(end.checked_sub(1)?) == Some(&b'/') {
+        end.saturating_sub(1)
+    } else {
+        end
+    })
+}
+
 // libxml2 usually reports only the line, even for an entire LV on one line.
 // XML 1.0 §3.1 permits whitespace after the element name. On error, map
 // distinct start-tag lines in a second parse back to the original offsets.
@@ -399,33 +417,19 @@ fn parser_line(line: std::ffi::c_int) -> Option<usize> {
 // more start tags later lines are unreliable (see `node_line`); those
 // issues keep the line from the first parse, or no location at all.
 fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Diagnostic]) {
-    use quick_xml::{Reader, events::Event};
-    // quick-xml counts positions after a byte order mark.
-    let xml = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let mark = bytes.len().saturating_sub(xml.len());
-    let mut reader = Reader::from_reader(xml);
+    let Some(xml) = std::str::from_utf8(bytes)
+        .ok()
+        .and_then(|text| roxmltree::Document::parse(text).ok())
+    else {
+        return;
+    };
     let coordinates = crate::location::Coordinates::new(bytes);
     let mut positions = std::collections::HashMap::new();
     let mut marked = Vec::with_capacity(bytes.len());
     let mut start = 0;
-    loop {
-        let (tag, closing) = match reader.read_event() {
-            Ok(Event::Start(tag)) => (tag, 1),
-            Ok(Event::Empty(tag)) => (tag, 2),
-            Ok(Event::Eof) => break,
-            Err(_) => return,
-            _ => continue,
-        };
-        let Some(end) = usize::try_from(reader.buffer_position())
-            .ok()
-            .and_then(|end| end.checked_add(mark))
-        else {
-            return;
-        };
-        let Some(at) = end.checked_sub(closing) else {
-            return;
-        };
-        let Some(offset) = at.checked_sub(tag.as_ref().len().saturating_add(1)) else {
+    for node in xml.descendants().filter(roxmltree::Node::is_element) {
+        let offset = node.range().start;
+        let Some(at) = tag_end(bytes, node) else {
             return;
         };
         let Some(part) = bytes.get(start..at) else {
@@ -435,7 +439,7 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
         marked.extend_from_slice(b" \n");
         start = at;
         let line = coordinates
-            .position(bytes, end)
+            .position(bytes, at)
             .0
             .saturating_add(positions.len())
             .saturating_add(1);

@@ -1,4 +1,5 @@
 //! X83 to X85 alternative and difference bids, and their check against the invitation by OZ.
+use super::escape;
 use super::{Derivation, Input, Node, Writer, bid::Response, contract::items, member, parse};
 use crate::{
     AlternativeData, Diagnostic, Document, IssueData,
@@ -8,7 +9,6 @@ use crate::{
     },
     translator::{COMPONENTS, fields::text},
 };
-use quick_xml::escape::escape;
 use std::collections::HashSet;
 
 // GAEB 3.1 §§2.7.4.5, 2.8.2.12 and 3.2 §§4.4.5, 4.6.14 require the
@@ -136,13 +136,16 @@ fn status<'a>(offer: &'a AlternativeData, node: Node<'_, '_>) -> &'a str {
 impl<'a> Writer<'a> {
     pub(super) fn base_offer(&mut self) {
         if let Some(name) = self.alternative.and_then(|a| a.reference_name.as_deref()) {
-            self.xml.push_str("<AddText><OutlineAddText>");
+            self.out.open("AddText");
+            self.out.open("OutlineAddText");
             self.field("span", LABEL);
-            self.xml.push_str("</OutlineAddText><DetailAddText>");
+            self.out.close();
+            self.out.open("DetailAddText");
             if !name.trim().is_empty() {
                 self.field("span", name);
             }
-            self.xml.push_str("</DetailAddText></AddText>");
+            self.out.close();
+            self.out.close();
         }
     }
 
@@ -355,10 +358,7 @@ impl<'a> Writer<'a> {
                 self.generated(
                     n,
                     "ComplBody",
-                    format!(
-                        "<ComplBody><span>{}</span></ComplBody>",
-                        escape(value).replace('\r', "&#13;")
-                    ),
+                    format!("<ComplBody><span>{}</span></ComplBody>", escape(value)),
                 );
                 self.replace(n, "ComplBodyDec", None);
                 self.replace(n, "ComplBodyInt", None);

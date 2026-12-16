@@ -1,6 +1,7 @@
 //! Detached positions and categories, imported from XML or built for a profile.
 
-use super::{Diagnostic, Node, container, error, escape, renumber, token};
+use super::{Diagnostic, Node, Tree, container, error, renumber, token};
+use crate::translator::tree::{escape_attribute, escape_text as escape};
 use crate::{Award, Error, ItemData, Translated, translator::shapes::Shape};
 use std::{fmt::Write, sync::Arc};
 
@@ -46,19 +47,13 @@ impl BillEntry {
         let mut text = src.to_owned();
         let mut id = token(key.value());
         if let Some((new, part, index)) = identity {
-            let mut changes = Vec::new();
-            renumber(root, part, index, &mut changes)?;
+            let mut tree = Tree::read(&xml);
+            renumber(&mut tree, root, part, index)?;
             id = token(new);
             if id != token(key.value()) {
-                changes.push((key.range_value(), escape(id).into_owned()));
+                tree.set_attribute(Tree::node(root), "ID", id);
             }
-            changes.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
-            for (range, value) in changes {
-                if text.get(range.clone()).is_none() {
-                    return Err(error(root, "edit.fragment", "invalid attribute range"));
-                }
-                text.replace_range(range, &value);
-            }
+            text = tree.fragment(Tree::node(root));
         }
         Ok(Self {
             id: id.into(),
@@ -133,7 +128,7 @@ impl Translated<'_, Award> {
                 {
                     return Err(self.entry_error(&format!("invalid {attr} for {name}")));
                 }
-                let _ = write!(xml, r#" {attr}="{}""#, escape(value));
+                let _ = write!(xml, r#" {attr}="{}""#, escape_attribute(value));
             }
         }
         xml.push('>');

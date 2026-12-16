@@ -23,10 +23,45 @@ while (Console.ReadLine() is string line)
     }
     // A document of hundreds of megabytes comes as a path instead of base64
     // (no colon in that alphabet), so it is read as a stream.
-    using Stream input = request[1].StartsWith("file:", StringComparison.Ordinal)
-        ? File.OpenRead(request[1]["file:".Length..])
-        : new MemoryStream(Convert.FromBase64String(request[1]));
-    Console.WriteLine(JsonSerializer.Serialize(Validate(set, input)));
+    Func<Stream> open = request[1].StartsWith("file:", StringComparison.Ordinal)
+        ? () => File.OpenRead(request[1]["file:".Length..])
+        : Bytes(Convert.FromBase64String(request[1]));
+    List<string[]>? fields;
+    using (var input = open()) fields = Validate(set, input);
+    if (fields != null && !Decodable(open)) fields = null;
+    Console.WriteLine(JsonSerializer.Serialize(fields));
+}
+
+static Func<Stream> Bytes(byte[] bytes) => () => new MemoryStream(bytes, writable: false);
+
+// XmlReader never flushes its decoder, so it drops an incomplete multibyte
+// sequence at the end of the input instead of reporting it. XML 1.0 §4.3.3
+// makes any byte sequence that is not legal in the encoding a fatal error, so
+// the whole input is decoded again, strictly and with a final flush.
+static bool Decodable(Func<Stream> open)
+{
+    Encoding declared;
+    using (var head = new XmlTextReader(open()) { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null })
+    {
+        head.Read();
+        declared = head.Encoding ?? Encoding.UTF8;
+    }
+    var decoder = Encoding.GetEncoding(declared.CodePage,
+        EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback).GetDecoder();
+    var buffer = new byte[1 << 16];
+    var chars = new char[declared.GetMaxCharCount(buffer.Length)];
+    using var input = open();
+    try
+    {
+        int read;
+        do
+        {
+            read = input.Read(buffer, 0, buffer.Length);
+            decoder.GetChars(buffer, 0, read, chars, 0, flush: read == 0);
+        } while (read > 0);
+    }
+    catch (DecoderFallbackException) { return false; }
+    return true;
 }
 
 static List<string[]>? Validate(XmlSchemaSet set, Stream raw)

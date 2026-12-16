@@ -1,6 +1,6 @@
 //! X86 or X86ZR framework to X86ZE call-off orders, and their check against the framework.
 use super::{
-    Derivation, Input, Node, Writer, calendar, escape, field, member, parse, scalar,
+    Derivation, Input, Node, Writer, attribute, calendar, field, member, parse, scalar,
     time::{lines, nonempty, project, project_services},
 };
 use crate::{
@@ -142,7 +142,7 @@ fn service(xml: &mut String, item: &Selection<'_>, number: usize, width: usize) 
     let _ = write!(
         xml,
         r#"<{tag} ID="{}" RNoPart="{number:0width$}">"#,
-        escape(item.id)
+        attribute(item.id)
     );
     if let Some(q) = &item.line.quantity {
         field(xml, "Qty", q.lexical());
@@ -151,7 +151,7 @@ fn service(xml: &mut String, item: &Selection<'_>, number: usize, width: usize) 
         field(xml, "PredIT", q.lexical());
     }
     for id in &item.line.references {
-        let _ = write!(xml, r#"<RefItem IDRef="{}"/>"#, escape(id));
+        let _ = write!(xml, r#"<RefItem IDRef="{}"/>"#, attribute(id));
     }
     xml.push_str("<Description>");
     field(xml, "WICNo", &item.original);

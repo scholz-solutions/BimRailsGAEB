@@ -1,6 +1,7 @@
-//! roxmltree retains source ranges for nodes and attribute values. Edits splice
-//! those ranges in the original XML, preserving untouched text and decimal spelling.
-//! libxml2 provides XSD validation but its tree API lacks these byte ranges.
+//! Reads GAEB XML into a `Document` and derives its models and observations.
+//! Reading uses the read-only parse tree of roxmltree, which retains source
+//! ranges for nodes and attribute values to locate diagnostics. Writing goes
+//! through the mutable tree in `tree`, built from the same parse.
 
 use self::decimals::decimal_name;
 use crate::location::Coordinates;
@@ -199,7 +200,7 @@ impl Document {
         self
     }
 
-    /// Return the original bytes including BOM, comments and unknown markup.
+    /// Return the bytes this document was read from, including BOM, comments and unknown markup.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         self.serialized()
@@ -308,6 +309,13 @@ fn source(bytes: &[u8], order: Option<utf16::Order>) -> Result<&str, Diagnostic>
     })?;
     declaration::check(source, order)?;
     Ok(source)
+}
+
+/// Read the document a tree serializes to. The result must still be a GAEB document.
+pub(super) fn written(tree: &tree::Tree) -> Result<Document, Diagnostic> {
+    let result = Document::read(&tree.serialize());
+    result.identified()?;
+    Ok(result)
 }
 
 pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
@@ -728,7 +736,6 @@ fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
         is_markup: node.has_tag_name((ns, "MarkupItem")),
         id: node.attribute("ID").map(str::to_owned),
         offset: node.range().start,
-        end: node.range().end,
         facts,
         total: None,
         sub_prices,
@@ -843,9 +850,9 @@ mod numbering;
 mod order;
 mod parallel;
 mod reconcile;
-mod rewrite;
 mod shapes;
 pub(crate) mod transition;
+pub(crate) mod tree;
 
 #[cfg(test)]
 mod tests {

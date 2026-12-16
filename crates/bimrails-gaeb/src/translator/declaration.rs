@@ -4,7 +4,6 @@
 
 use super::utf16::Order;
 use crate::Diagnostic;
-use quick_xml::events::BytesStart;
 use std::sync::Arc;
 
 // The UTF-8 reader can also decode the ASCII subset of these encodings.
@@ -14,6 +13,21 @@ fn compatible(name: &str, body: &str) -> bool {
             .iter()
             .any(|enc| name.eq_ignore_ascii_case(enc))
             && body.is_ascii())
+}
+
+// XML 1.0 [24]–[25], [80], [32]: `name S? = S? quoted value`, separated by
+// whitespace. Stops at the first malformed pair; roxmltree reports the syntax.
+fn pseudo_attributes(mut rest: &str) -> impl Iterator<Item = (&str, &str)> {
+    std::iter::from_fn(move || {
+        let text = rest.trim_start_matches([' ', '\t', '\n', '\r']);
+        let (name, tail) = text.split_once('=')?;
+        let name = name.trim_end_matches([' ', '\t', '\n', '\r']);
+        let tail = tail.trim_start_matches([' ', '\t', '\n', '\r']);
+        let quote = tail.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let (value, after) = tail.get(1..)?.split_once(quote)?;
+        rest = after;
+        (!name.is_empty()).then_some((name, value))
+    })
 }
 
 // XML 1.0 §§2.8–2.9, 4.3.3. roxmltree checks declaration order but
@@ -29,12 +43,8 @@ pub(super) fn check(source: &str, order: Option<Order>) -> Result<(), Diagnostic
     let Some((decl, body)) = xml.strip_prefix("<?").and_then(|s| s.split_once("?>")) else {
         return Ok(());
     };
-    for attr in BytesStart::from_content(decl, 3).attributes() {
-        let Ok(attr) = attr else {
-            break;
-        };
-        let key = attr.key.0;
-        let (code, message) = match (key, attr.value.as_ref()) {
+    for (key, value) in pseudo_attributes(decl.get(3..).unwrap_or_default()) {
+        let (code, message) = match (key, value) {
             ("version", "1.0") | ("standalone", "yes" | "no") => continue,
             ("encoding", name)
                 if order.map_or_else(|| compatible(name, body), |o| o.matches(name)) =>

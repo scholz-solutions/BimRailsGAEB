@@ -17,6 +17,7 @@ mod supplier;
 mod takeoff;
 mod tender;
 mod time;
+use super::tree::{Builder, escape_attribute, escape_text};
 use super::{
     fields::child as member,
     parse, scalar,
@@ -26,13 +27,12 @@ use crate::{
     AwardData, BidData, Diagnostic, Document, IssueData, Loss, OrderReply, Purchase,
     transition::{self, Strategy, Transition},
 };
-use quick_xml::escape::escape;
 use roxmltree::{Node, NodeType};
 use std::fmt::Write;
 
 /// A document for another exchange phase and outstanding issuer input.
 ///
-/// Most routes write a new UTF-8 document from the source's GAEB content, as
+/// Most routes build a new document from the source's GAEB content, as
 /// [`losses`](Self::losses) reports. Content that a route replaces or omits by
 /// its exchange rules, such as prices in a tender, is not a loss.
 #[derive(Debug, Clone)]
@@ -41,25 +41,23 @@ pub struct Derivation {
     /// New document, independent of its source.
     pub document: Document,
     /// Source content the new document does not carry, in source order:
-    /// comments, processing instructions, elements and attributes outside
-    /// the GAEB namespace or unknown to the target schema, and the spelling
-    /// of the XML declaration, byte order mark, UTF-16 encoding and CDATA
-    /// sections. Entity and character references, quoting and whitespace
-    /// inside tags are spelling that is never reported.
+    /// processing instructions and elements and attributes outside the GAEB
+    /// namespace or unknown to the target schema. Comments and spelling such
+    /// as the encoding, the XML declaration or CDATA sections are not content
+    /// (Canonical XML 2.0 without comments) and are never reported.
     pub losses: Vec<Loss>,
     /// Missing fields, with locations in the source.
     pub open: Vec<Diagnostic>,
 }
 
 /// Escape an attribute value so that a parser reads it back unchanged.
-///
-/// XML 1.0 §3.3.3 normalizes literal tabs and line breaks in attribute
-/// values to spaces, so they are written as character references.
 pub(super) fn attribute(value: &str) -> String {
-    escape(value)
-        .replace('\t', "&#9;")
-        .replace('\n', "&#10;")
-        .replace('\r', "&#13;")
+    escape_attribute(value)
+}
+
+/// Escape character data so that a parser reads it back unchanged.
+pub(super) fn escape(value: &str) -> String {
+    escape_text(value)
 }
 
 fn calendar(value: &str) -> bool {
@@ -269,7 +267,7 @@ impl Document {
             data,
             open: Vec::new(),
             losses: Vec::new(),
-            xml: String::with_capacity(self.as_bytes().len()),
+            out: Builder::new(),
         }
     }
 
@@ -353,8 +351,11 @@ impl Document {
 
 impl Writer<'_> {
     fn finish(mut self) -> Result<Derivation, Diagnostic> {
-        let document = Document::read(self.xml.as_bytes());
-        document.identified()?;
+        let tree = self
+            .out
+            .finish()
+            .map_err(|e| Diagnostic::unlocated("phase.write", e))?;
+        let document = super::written(&tree)?;
         self.losses.sort_by_key(|loss| loss.offset);
         Ok(Derivation {
             document,
@@ -389,24 +390,23 @@ impl Writer<'_> {
             path.push('/');
         }
         let reason = match node.node_type() {
-            NodeType::Comment => "comment is not written",
             NodeType::PI => "processing instruction is not written",
             NodeType::Element => "element outside the GAEB namespace is not written",
-            NodeType::Root | NodeType::Text => return,
+            NodeType::Root | NodeType::Text | NodeType::Comment => return,
         };
         self.lose(node, path, reason);
     }
 
-    // Comments, processing instructions and elements outside the GAEB
-    // namespace are not subject to the exchange rules, so wherever a route
-    // replaces or omits their surroundings they are reported here.
+    // Processing instructions and elements outside the GAEB namespace are
+    // not subject to the exchange rules, so wherever a route replaces or
+    // omits their surroundings they are reported here.
     fn unvisited(&mut self, root: Node<'_, '_>) {
         let ns = root.tag_name().namespace();
         for node in root.descendants() {
             let foreign = match node.node_type() {
-                NodeType::Comment | NodeType::PI => true,
+                NodeType::PI => true,
                 NodeType::Element => node.tag_name().namespace() != ns,
-                NodeType::Root | NodeType::Text => false,
+                NodeType::Root | NodeType::Text | NodeType::Comment => false,
             };
             let inside = node
                 .ancestors()
@@ -423,41 +423,8 @@ impl Writer<'_> {
         }
     }
 
-    // The writer starts at the root element and emits UTF-8 without a BOM or
-    // XML declaration; XML 1.0 §2.8 and §4.3.3 make both optional for UTF-8.
+    // Processing instructions around the root element.
     fn outside(&mut self, root: Node<'_, '_>) {
-        let source = self.source;
-        if let Some(encoded) = &source.encoded {
-            let bom = encoded.raw.get(..2).unwrap_or_default().to_vec();
-            self.losses.push(Loss {
-                path: "/".into(),
-                reason: "UTF-16 input is written as UTF-8 without a byte order mark".into(),
-                offset: 0,
-                original: bom,
-            });
-        }
-        let text = source.xml_bytes();
-        let start = if text.starts_with(b"\xef\xbb\xbf") {
-            self.losses.push(source.loss(
-                "/".into(),
-                "byte order mark is not written".into(),
-                0..3,
-            ));
-            3
-        } else {
-            0
-        };
-        if let Some(rest) = text.get(start..)
-            && let Some([b' ' | b'\t' | b'\n' | b'\r', ..]) = rest.strip_prefix(b"<?xml")
-            && let Some(end) = rest.windows(2).position(|pair| pair == b"?>")
-        {
-            let range = start..start.saturating_add(end).saturating_add(2);
-            self.losses.push(source.loss(
-                "/".into(),
-                "XML declaration is not written".into(),
-                range,
-            ));
-        }
         let outer = root.parent().into_iter().flat_map(|doc| doc.children());
         for node in outer.filter(|n| !n.is_element()) {
             self.foreign(node);
@@ -486,12 +453,12 @@ struct Writer<'a> {
     lists: std::collections::HashMap<Node<'a, 'a>, Vec<Node<'a, 'a>>>,
     open: Vec<Diagnostic>,
     losses: Vec<Loss>,
-    xml: String,
+    out: Builder,
 }
 
 enum Step<'a> {
     Start(Node<'a, 'a>, Shape),
-    End(&'a str),
+    End,
     Field(&'static str, String),
     Totals(Node<'a, 'a>),
     Xml(String),
@@ -503,7 +470,7 @@ fn field(xml: &mut String, name: &str, text: &str) {
 
 impl<'a> Writer<'a> {
     fn field(&mut self, name: &str, text: &str) {
-        field(&mut self.xml, name, text);
+        self.out.field(name, text);
     }
 
     // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
@@ -520,7 +487,7 @@ impl<'a> Writer<'a> {
             );
         }
         if let Some(value) = self.stamp.time.as_deref() {
-            field(&mut self.xml, "Time", value);
+            self.out.field("Time", value);
         }
         if self.data.program.chars().count() > 60 {
             return Err(self.source.at(
@@ -533,7 +500,7 @@ impl<'a> Writer<'a> {
             self.field("ProgSystem", self.data.program);
         }
         if let Some(value) = self.stamp.program.as_deref() {
-            field(&mut self.xml, "ProgName", value);
+            self.out.field("ProgName", value);
         }
         Ok(())
     }
@@ -581,9 +548,9 @@ impl<'a> Writer<'a> {
                 ));
             }
             if info.is_none() {
-                self.xml.push_str("<AwardInfo>");
+                self.out.open("AwardInfo");
                 self.field("BoQID", key);
-                self.xml.push_str("</AwardInfo>");
+                self.out.close();
             }
         } else if key_type.is_some() && original.as_deref().is_none_or(|id| id.trim().is_empty()) {
             self.open.push(self.source.at(
@@ -597,10 +564,9 @@ impl<'a> Writer<'a> {
 
     fn open_tag(&mut self, node: Node<'_, '_>, mut shape: Shape) -> Shape {
         let name = node.tag_name().name();
-        self.xml.push('<');
-        self.xml.push_str(name);
+        self.out.open(name);
         if node.parent_element().is_none() {
-            let _ = write!(self.xml, r#" xmlns="{}""#, self.target.profile.namespace);
+            self.out.attribute("xmlns", self.target.profile.namespace);
         }
         // X94 and X96 restrict tgDP differently. A text field refined to
         // tgDP can retain its value only through its declared base type.
@@ -611,12 +577,8 @@ impl<'a> Writer<'a> {
             && !actual.incompatible(shape, || scalar(node))
         {
             refined = true;
-            let _ = write!(
-                self.xml,
-                r#" xmlns:xsi="{}" xsi:type="{}""#,
-                super::shapes::XSI,
-                escape(local)
-            );
+            self.out.attribute("xmlns:xsi", super::shapes::XSI);
+            self.out.attribute("xsi:type", local);
             shape = actual;
         }
         // GAEB 3.3 tgTextComplement and BVBS X81 mark unanswered bidder fields.
@@ -624,7 +586,7 @@ impl<'a> Writer<'a> {
             && !node.has_attribute("Empty")
             && shape.child("@Empty").is_some()
         {
-            self.xml.push_str(r#" Empty="Yes""#);
+            self.out.attribute("Empty", "Yes");
         }
         for attr in node.attributes() {
             if attr.name() == "Empty" && self.filled_bidder(node) {
@@ -645,13 +607,12 @@ impl<'a> Writer<'a> {
                 }
             };
             if shape.child(&format!("@{field}")).is_some() {
-                let _ = write!(self.xml, r#" {field}="{}""#, attribute(attr.value()));
+                self.out.attribute(&field, attr.value());
             } else {
                 let reason = self.unrepresentable();
                 self.lose_attribute(node, &attr, &field, reason);
             }
         }
-        self.xml.push('>');
         shape
     }
 
@@ -674,7 +635,7 @@ impl<'a> Writer<'a> {
                 Strategy::Invitation { supplement: true }
             )
         {
-            self.xml.push_str(crate::award::supplement::FILED);
+            self.out.markup(crate::award::supplement::FILED);
             return true;
         }
         if let Some(rows) = self.lists.remove(&node) {
@@ -766,14 +727,7 @@ impl<'a> Writer<'a> {
         stack: &mut Vec<Step<'a>>,
     ) -> Result<(), Diagnostic> {
         if node.is_text() {
-            self.xml.push_str(&escape(node.text().unwrap_or_default()));
-            if super::raw(node).contains("<![CDATA[") {
-                self.lose(
-                    node,
-                    super::conversion::path(node),
-                    "CDATA section is written as escaped character data",
-                );
-            }
+            self.out.text(node.text().unwrap_or_default());
             return Ok(());
         }
         let name = node.tag_name().name();
@@ -783,11 +737,11 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         if let Some(tag) = self.route.transfer.family(name) {
-            let _ = write!(self.xml, "<{tag}>");
+            self.out.open(tag);
             if tag == "Invoice" {
                 self.field("DP", self.route.target);
             }
-            stack.push(Step::End(tag));
+            stack.push(Step::End);
             self.contents(node, shape, stack);
             return Ok(());
         }
@@ -807,7 +761,7 @@ impl<'a> Writer<'a> {
             self.base_offer();
         }
         let shape = self.open_tag(node, shape);
-        stack.push(Step::End(name));
+        stack.push(Step::End);
         match name {
             "GAEBInfo" => self.header(node)?,
             "ComplBody" if node.parent_element().is_some_and(|p| self.blank_bidder(p)) => {}
@@ -853,16 +807,14 @@ impl<'a> Writer<'a> {
         while let Some(step) = stack.pop() {
             match step {
                 Step::Field(name, value) => self.field(name, &value),
-                Step::Xml(xml) => self.xml.push_str(&xml),
+                Step::Xml(xml) => self.out.markup(&xml),
                 Step::Start(n, shape) => self.start(
                     self.resolved.get(&n).copied().unwrap_or(n),
                     shape,
                     &mut stack,
                 )?,
                 Step::Totals(node) => self.totals(node)?,
-                Step::End(name) => {
-                    let _ = write!(self.xml, "</{name}>");
-                }
+                Step::End => self.out.close(),
             }
         }
         Ok(())

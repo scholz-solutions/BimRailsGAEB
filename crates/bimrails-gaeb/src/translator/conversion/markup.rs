@@ -1,8 +1,8 @@
-//! In-place markup changes for content models that differ between GAEB 3.1 and 3.2–3.4.
-//! Each one inserts, renames or removes tags without reserializing the element.
+//! Markup changes for content models that differ between GAEB 3.1 and 3.2–3.4.
+//! Each one inserts, renames or removes elements in place.
 
 use super::super::fields::child;
-use super::{Edit, Node, Plan, Shape, path, scalar};
+use super::{Node, Place, Plan, Shape, Tree, path, scalar};
 
 use crate::translator::raw as source;
 
@@ -14,6 +14,11 @@ fn prefix<'a>(node: Node<'_, 'a>) -> &'a str {
         .unwrap_or_default();
     name.strip_suffix(node.tag_name().name())
         .unwrap_or_default()
+}
+
+/// A qualified name for a sibling or child of `node` in its namespace, with its prefix.
+pub(super) fn named_like(node: Node<'_, '_>, local: &str) -> String {
+    format!("{}{local}", prefix(node))
 }
 
 // 3.1 Order tgPriceModification permits an empty Multiplicator.
@@ -67,10 +72,6 @@ fn blank(node: Node<'_, '_>) -> bool {
 impl Plan<'_> {
     // Order tgISOCur, 3.2 Lib change log 2013-04-26: mixed text was
     // introduced alongside @ISO. Only the attribute identifies an ISO code.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "The end of the opening tag was found within the element range"
-    )]
     pub(super) fn order_currency(&mut self, node: Node<'_, '_>) {
         if self.dialect.order.currency != super::CurrencyFormat::IsoOnly {
             return;
@@ -89,47 +90,24 @@ impl Plan<'_> {
             ));
             return;
         }
-        let Some(end) = source(node).rfind("</") else {
-            return;
-        };
-        // A text node can merge adjacent CDATA sections. Even an empty
-        // CDATA section violates the 3.1 empty content model.
+        // Even empty text violates the 3.1 empty content model.
         for text in node.children().filter(Node::is_text) {
-            let next = text
-                .next_sibling()
-                .map_or(node.range().start + end, |n| n.range().start);
-            self.omit(path(node), text.range().start..next);
+            self.tree.detach(Tree::node(text));
+            self.lost(path(node), text.range());
         }
     }
 
     // The 3.1 Order XSD spells these fields differently in tgOrder,
-    // tgOrderItem and tgRefItems. Only replace the local names of the tags.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "The parser supplies both tag names and the closing delimiter is located inside the element"
-    )]
+    // tgOrderItem and tgRefItems. Only the local name changes.
     pub(super) fn order_alias(&mut self, node: Node<'_, '_>, alias: &'static str) {
-        let name = node.tag_name().name();
-        let offset = node.range().start + prefix(node).len();
-        let mut rename = |start| {
-            self.edits.push(Edit {
-                range: start..start + name.len(),
-                value: alias,
-            });
-        };
-        rename(offset + 1);
-        if !source(node).ends_with("/>")
-            && let Some(i) = source(node).rfind("</")
-        {
-            rename(offset + i + 2);
-        }
+        self.tree.rename(Tree::node(node), alias);
     }
 
     // 3.1 tgSubDescr chooses QtySpec or QtyTBD. From 3.2 the
     // bidder must supply the free quantity (QtySpec = Yes).
     pub(super) fn free_quantity(
         &mut self,
-        at: Option<usize>,
+        at: Option<Node<'_, '_>>,
         node: Node<'_, '_>,
         kept: &mut Vec<&str>,
     ) {
@@ -138,19 +116,16 @@ impl Plan<'_> {
             && kept.contains(&"QtyTBD")
             && !kept.contains(&"QtySpec")
         {
-            let p = prefix(node);
-            self.fragments
-                .push((at..at, format!("<{p}QtySpec>Yes</{p}QtySpec>")));
+            let field = self.tree.new_element(&named_like(node, "QtySpec"));
+            let value = self.tree.new_text("Yes");
+            self.tree.attach(value, Place::End(field));
+            self.tree.attach(field, Place::Before(Tree::node(at)));
             kept.push("QtySpec");
         }
     }
 
     // 3.1 tgDescription requires a text choice. AllTxt selects
     // tgCompleteText, whose DetailTxt accepts empty tgBoQText.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "The self-closing delimiter or closing tag was matched inside this element range"
-    )]
     pub(super) fn empty_description(&mut self, node: Node<'_, '_>) -> bool {
         let ns = node.tag_name().namespace().unwrap_or_default();
         if node.tag_name().name() != "Description"
@@ -168,62 +143,46 @@ impl Plan<'_> {
         {
             return false;
         }
-        let p = prefix(node);
-        let mut contents = format!("<{p}CompleteText><{p}DetailTxt/></{p}CompleteText>");
-        let range = node.range();
-        let replacement = if source(node).ends_with("/>") {
-            contents = format!(">{contents}</{p}Description>");
-            range.end - 2..range.end
-        } else if let Some(i) = source(node).rfind("</") {
-            let at = range.start + i;
-            at..at
-        } else {
-            return false;
-        };
-        self.fragments.push((replacement, contents));
+        let text = self.tree.new_element(&named_like(node, "CompleteText"));
+        let detail = self.tree.new_element(&named_like(node, "DetailTxt"));
+        self.tree.attach(detail, Place::End(text));
+        self.tree.attach(text, Place::End(Tree::node(node)));
         true
     }
 
     // 3.1 tgMastAgrInfo/MastAgrLbl is a scalar of at most 60 characters.
     // From 3.2 tgMLText permits a plain span but no direct text.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "The matched opening and closing delimiters fit within the selected element"
-    )]
     pub(super) fn agreement_label(&mut self, node: Node<'_, '_>, to: Shape) {
-        let Some(first) = node.first_child() else {
+        if node.first_child().is_none() {
             return;
-        };
-        let p = prefix(node);
-        if to.child("span").is_some()
-            && node.first_element_child().is_none()
-            && let Some(i) = source(node).rfind("</")
-        {
-            let start = first.range().start;
-            let end = node.range().start + i;
-            self.fragments.push((start..start, format!("<{p}span>")));
-            self.fragments.push((end..end, format!("</{p}span>")));
+        }
+        let label = Tree::node(node);
+        if to.child("span").is_some() && node.first_element_child().is_none() {
+            let span = self.tree.new_element(&named_like(node, "span"));
+            let children: Vec<_> = self.tree.children(label).collect();
+            for child in children {
+                self.tree.detach(child);
+                self.tree.attach(child, Place::End(span));
+            }
+            self.tree.attach(span, Place::End(label));
         } else if to.child("span").is_none()
             && let Some(span) = node.first_element_child()
         {
             let ns = node.tag_name().namespace().unwrap_or_default();
-            let open = format!("<{p}span>");
-            let close = format!("</{p}span>");
             if node.children().count() == 1
                 && span.has_tag_name((ns, "span"))
-                && source(span).starts_with(&open)
-                && source(span).ends_with(&close)
+                && span.attributes().len() == 0
+                && !source(span).contains("xmlns")
+                && span.children().all(|n| n.is_text())
                 && scalar(span).is_some_and(|s| s.chars().count() <= 60)
             {
-                let r = span.range();
-                self.edits.push(Edit {
-                    range: r.start..r.start + open.len(),
-                    value: "",
-                });
-                self.edits.push(Edit {
-                    range: r.end - close.len()..r.end,
-                    value: "",
-                });
+                let wrapper = Tree::node(span);
+                let children: Vec<_> = self.tree.children(wrapper).collect();
+                for child in children {
+                    self.tree.detach(child);
+                    self.tree.attach(child, Place::Before(wrapper));
+                }
+                self.tree.detach(wrapper);
             } else {
                 self.open.push(self.doc.at(
                     node.range().start,
