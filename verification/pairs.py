@@ -270,8 +270,10 @@ class Mutation(NamedTuple):
 
 def unused(node: ET._Element, draw: Draw) -> str:
     """Draw a sibling number of the same length that no sibling uses."""
-    taken = {s.get("RNoPart") for s in node.itersiblings()} | {
-        s.get("RNoPart") for s in node.itersiblings(preceding=True)
+    taken = {
+        node.get("RNoPart"),
+        *(s.get("RNoPart") for s in node.itersiblings()),
+        *(s.get("RNoPart") for s in node.itersiblings(preceding=True)),
     }
     width = len(node.get("RNoPart") or "1")
     digits = st.text("0123456789", min_size=width, max_size=width)
