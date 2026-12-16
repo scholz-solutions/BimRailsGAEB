@@ -68,6 +68,19 @@ fn number(row: &Row) -> String {
 
 // X86ZR and X86ZE tgBoQBkdn/Num require numeric parts. Leading
 // zeroes remain on the wire but do not distinguish services.
+// GAEB 3.2–3.4 §4.2.1: an OZ names one service. WICNo cannot tell
+// apart services of a framework that share one.
+fn ambiguous(source: &Bill) -> HashSet<String> {
+    let mut seen = HashSet::new();
+    source
+        .rows
+        .iter()
+        .filter(|r| r.kind != Kind::Category)
+        .map(|r| numeric(&number(r)))
+        .filter(|n| !seen.insert(n.clone()))
+        .collect()
+}
+
 fn numeric(code: &str) -> String {
     code.split('.')
         .map(|s| {
@@ -135,6 +148,7 @@ impl CallOff {
         open: &mut Vec<Issue>,
     ) -> Result<Vec<Selection<'_>>, Issue> {
         let by_id: HashMap<_, _> = source.rows.iter().map(|r| (r.id.as_str(), r)).collect();
+        let shared = ambiguous(source);
         let problem = |code, detail| Issue::new(source.at, code, detail, SOURCE);
         let mut selected = vec![];
         let mut ids = HashMap::new();
@@ -159,6 +173,12 @@ impl CallOff {
                 return Err(problem("phase.id", "colliding X86ZE ID"));
             }
             let original = number(row);
+            if shared.contains(&numeric(&original)) {
+                return Err(problem(
+                    "phase.reference",
+                    "framework OZ names several services (GAEB 3.2–3.4 §4.2.1)",
+                ));
+            }
             if original.len() > 40
                 || original
                     .split('.')
@@ -227,6 +247,32 @@ impl Entry {
     }
 }
 
+// GAEB 3.2–3.4 §5.3: WICNo names the framework service of the same type.
+fn framework_match(
+    services: &HashMap<String, &Row>,
+    shared: &HashSet<String>,
+    ids: &HashSet<&str>,
+    row: &Row,
+    entry: &Entry,
+) -> Option<Issue> {
+    let (at, wic) = &entry.original;
+    let key = numeric(wic);
+    let unmatched = |detail| Some(Issue::new(*at, "time.reference", detail, SOURCE));
+    if shared.contains(&key) {
+        return unmatched("framework OZ names several services (GAEB 3.2–3.4 §4.2.1)");
+    }
+    match services.get(&key) {
+        Some(line) if line.kind != row.kind => Some(Issue::new(
+            row.at,
+            "time.position",
+            "changed service type",
+            SOURCE,
+        )),
+        Some(line) if line.id == row.id || !ids.contains(row.id.as_str()) => None,
+        _ => unmatched("unmatched framework OZ"),
+    }
+}
+
 pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue> {
     let mut issues = vec![];
     // Unlike X86ZE, the X86 tgOWN permits omission of AwardNo.
@@ -247,7 +293,8 @@ pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue
         .filter(|r| r.kind != Kind::Category)
         .map(|r| (numeric(&number(r)), r))
         .collect();
-    let ids: HashSet<_> = source.rows.iter().map(|r| &r.id).collect();
+    let shared = ambiguous(source);
+    let ids: HashSet<_> = source.rows.iter().map(|r| r.id.as_str()).collect();
     let targets: HashSet<_> = reply
         .rows
         .iter()
@@ -281,22 +328,7 @@ pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue
                 SOURCE,
             ));
         }
-        let (at, wic) = &entry.original;
-        match services.get(&numeric(wic)) {
-            Some(line) if line.kind != row.kind => issues.push(Issue::new(
-                row.at,
-                "time.position",
-                "changed service type",
-                SOURCE,
-            )),
-            Some(line) if line.id == row.id || !ids.contains(&row.id) => {}
-            _ => issues.push(Issue::new(
-                *at,
-                "time.reference",
-                "unmatched framework OZ",
-                SOURCE,
-            )),
-        }
+        issues.extend(framework_match(&services, &shared, &ids, row, entry));
         entry.check(row, &targets, &mut issues);
     }
     issues
