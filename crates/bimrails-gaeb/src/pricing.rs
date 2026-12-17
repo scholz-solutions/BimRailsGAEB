@@ -164,12 +164,67 @@ pub struct ItemAmount {
     pub total: Option<crate::Number>,
 }
 
-pub(crate) struct PriceTerms<'a> {
-    pub unit_price: Option<&'a Decimal>,
-    pub discount: Option<&'a Decimal>,
+/// How the quantity a position is priced with is fixed.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub(crate) enum Measure {
+    /// The bill states the quantity.
+    #[default]
+    Stated,
+    /// The bidder states it (`QtyTBD`).
+    Free,
+    /// A lump sum (`LumpSumItem`): one, where the bill states none.
+    LumpSum,
 }
 
-impl PriceTerms<'_> {
+impl Measure {
+    /// A free quantity is never implied, so it comes first where an item
+    /// declares both.
+    pub(crate) const fn of(free: bool, lump_sum: bool) -> Self {
+        match (free, lump_sum) {
+            (true, _) => Self::Free,
+            (false, true) => Self::LumpSum,
+            (false, false) => Self::Stated,
+        }
+    }
+}
+
+/// What a position states to be priced, borrowed from where it is stated:
+/// an item of a bill, a sub-description, or the values the caller of an
+/// operation supplies in their place. Contradictory combinations are kept
+/// for the rules to report and are never treated as an accepted price.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub(crate) struct PriceTerms<'a> {
+    pub quantity: Option<&'a Decimal>,
+    // tgItem allows both Qty (basis for QtySplit) and BillQty (X89/B).
+    pub billed: Option<&'a Decimal>,
+    pub unit_price: Option<&'a Decimal>,
+    pub components: [Option<&'a Decimal>; 6],
+    pub discount: Option<&'a Decimal>,
+    pub measure: Measure,
+    pub not_offered: bool,
+    pub cancelled: bool,
+}
+
+impl<'a> PriceTerms<'a> {
+    pub(crate) fn priced_quantity(&self) -> Option<&'a Decimal> {
+        self.billed.or(self.quantity)
+    }
+
+    /// The terms, unless the position is declined.
+    pub(crate) fn offered(self) -> Option<Self> {
+        (!self.not_offered).then_some(self)
+    }
+
+    // GAEB 3.1 §2.7.5.1, 3.2–3.4 §4.5.1. A missing lump-sum quantity
+    // implies one for pricing without adding a Qty element to the source.
+    pub(crate) fn implicit_one(&self) -> bool {
+        self.measure == Measure::LumpSum && self.priced_quantity().is_none()
+    }
+
+    pub(crate) fn free_quantity(&self) -> bool {
+        self.measure == Measure::Free
+    }
+
     pub(crate) fn total(
         self,
         quantity: Option<&Decimal>,
@@ -183,22 +238,19 @@ impl PriceTerms<'_> {
         };
         Some(amounts.after_discount.0)
     }
-}
 
-/// GAEB tgItem/NotAppl and the X86 reference bills (BVBS AVA 3.3,
-/// Item CBNEDCGI). A cancelled position contributes zero even if its
-/// historical quantity and price are retained.
-pub(super) fn item_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
-    if item.status.cancelled {
-        return Some(BigDecimal::from(0).with_scale(2));
+    /// GAEB tgItem/NotAppl and the X86 reference bills (BVBS AVA 3.3,
+    /// Item CBNEDCGI). A cancelled position contributes zero even if its
+    /// historical quantity and price are retained.
+    pub(crate) fn item_total(self) -> Option<BigDecimal> {
+        if self.cancelled {
+            return Some(BigDecimal::from(0).with_scale(2));
+        }
+        self.nominal_total()
     }
-    nominal_total(item)
-}
 
-pub(super) fn nominal_total(item: &crate::rules::ItemFacts) -> Option<BigDecimal> {
-    if !item.can_carry_total() {
-        return None;
+    pub(crate) fn nominal_total(self) -> Option<BigDecimal> {
+        self.offered()?
+            .total(self.priced_quantity(), self.implicit_one())
     }
-    item.stated_price()
-        .total(item.priced_quantity(), item.implicit_one())
 }

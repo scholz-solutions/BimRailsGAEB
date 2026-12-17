@@ -19,8 +19,8 @@ use crate::rules::generated as r;
 use crate::{
     Decimal, PositionNumber,
     bill::{Markup, MarkupReference},
-    pricing::Basis,
-    rules::{ItemFacts, MISSING_OFFER, NOT_OFFERED, ObservedItem, RuleContext},
+    pricing::{Basis, PriceTerms},
+    rules::RuleContext,
 };
 use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -204,18 +204,16 @@ impl Layout {
         let mut layout = Self::default();
         for (i, p) in positions.iter().enumerate() {
             layout.surcharges |= p.markup.is_some();
-            if profile.phase == Phase::X84 && !p.item.is_markup {
-                let (rule, code) = if p.item.facts.status.not_offered {
-                    (NOT_OFFERED, &r::BID_NOT_OFFERED)
+            if profile.phase == Phase::X84 && !p.entry.is_markup() {
+                let (rule, code) = if p.terms.not_offered {
+                    (PriceTerms::NOT_OFFERED, &r::BID_NOT_OFFERED)
                 } else {
-                    (MISSING_OFFER, &r::BID_OFFER_MISSING)
+                    (PriceTerms::MISSING_OFFER, &r::BID_OFFER_MISSING)
                 };
-                if rule.rejects(profile, &p.item.facts) {
-                    layout.offer_issues.push(Issue::found(
-                        p.item.offset,
-                        code,
-                        rule.meta.message(),
-                    ));
+                if rule.rejects(profile, &p.terms) {
+                    layout
+                        .offer_issues
+                        .push(Issue::found(p.offset(), code, rule.meta.message()));
                 }
             }
             // 0xfc..=0xff are impossible UTF-8 bytes. Distinct separators
@@ -236,9 +234,8 @@ impl Layout {
                 || p.description.id.is_some()
                 || !p.indicators.is_empty()
                 || !p.subitems.is_empty()
-                || (request
-                    && (p.item.facts.free_quantity || p.required_components.contains(&true)))
-                || (!request && p.item.facts.quantity.is_some())
+                || (request && (p.terms.free_quantity() || p.required_components.contains(&true)))
+                || (!request && p.terms.quantity.is_some())
             {
                 layout.details.insert(i);
             }
@@ -247,7 +244,7 @@ impl Layout {
         if !layout.surcharges {
             let mut ids = HashMap::new();
             for p in positions {
-                let key = (p.unit_only, &p.item.facts);
+                let key = (p.unit_only, p.terms);
                 let next = ids.len();
                 layout.price_ids.push(*ids.entry(key).or_insert(next));
             }
@@ -262,7 +259,9 @@ pub(crate) struct Position<'a> {
     /// The item or markup item in the central model.
     pub entry: crate::bill::entry::Entry<'a>,
     pub number: PositionNumber,
-    pub item: ObservedItem,
+    /// What the position states to be priced. An estimate or an invoice
+    /// puts the values of its caller in their place.
+    pub terms: PriceTerms<'a>,
     pub markup: Option<Markup>,
     pub references: Vec<MarkupReference>,
     pub required_components: [bool; 6],
@@ -272,19 +271,23 @@ pub(crate) struct Position<'a> {
     pub comments: Vec<usize>,
     pub indicators: Vec<sustainability::Entry>,
     pub description: complements::Description,
-    pub subitems: Vec<SubItem>,
+    pub subitems: Vec<SubItem<'a>>,
 }
 
-fn missing_components(required: [bool; 6], input: &ItemFacts) -> bool {
-    !input.status.not_offered
+fn missing_components(required: [bool; 6], input: &PriceTerms<'_>) -> bool {
+    !input.not_offered
         && required
             .into_iter()
-            .enumerate()
-            .any(|(i, needed)| needed && input.components.get(i).is_none_or(Option::is_none))
+            .zip(input.components)
+            .any(|(needed, value)| needed && value.is_none())
 }
 
 impl Position<'_> {
-    fn missing_components(&self, input: &ItemFacts) -> bool {
+    pub(crate) fn offset(&self) -> usize {
+        self.entry.at().start()
+    }
+
+    fn missing_components(&self, input: &PriceTerms<'_>) -> bool {
         missing_components(self.required_components, input)
     }
 }
@@ -297,15 +300,15 @@ const COMPLEMENTS: &str = "GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.
 const QUANTITY: &str = "GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84";
 
 fn check_quantity(
-    request: &ItemFacts,
-    bid: &ItemFacts,
+    request: &PriceTerms<'_>,
+    bid: &PriceTerms<'_>,
     declined: bool,
     at: usize,
     errors: &mut Vec<Issue>,
 ) {
-    let fixed = request.quantity.as_ref().map(Decimal::value);
-    let offered = bid.quantity.as_ref().map(Decimal::value);
-    if request.free_quantity {
+    let fixed = request.quantity.map(Decimal::value);
+    let offered = bid.quantity.map(Decimal::value);
+    if request.free_quantity() {
         if offered.is_none() && !declined {
             errors.push(Issue::found(
                 at,
@@ -324,23 +327,23 @@ fn check_quantity(
 fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Vec<Issue>) {
     if request.markup.is_some() != bid.markup.is_some() {
         errors.push(Issue::found(
-            bid.item.offset,
+            bid.offset(),
             &r::BID_KIND,
             "position kind changed",
         ));
     }
-    if request.missing_components(&bid.item.facts) {
+    if request.missing_components(&bid.terms) {
         errors.push(Issue::found(
-            bid.item.offset,
+            bid.offset(),
             &r::BID_COMPONENTS,
             "requested unit price breakdown incomplete",
         ));
     }
     check_quantity(
-        &request.item.facts,
-        &bid.item.facts,
-        bid.item.facts.status.not_offered,
-        bid.item.offset,
+        &request.terms,
+        &bid.terms,
+        bid.terms.not_offered,
+        bid.offset(),
         errors,
     );
     if !request.subitems.is_empty() || !bid.subitems.is_empty() {
@@ -349,7 +352,7 @@ fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Ve
     sustainability::check(request, bid, errors);
     request
         .description
-        .check(&bid.description, bid.item.offset, x84, errors);
+        .check(&bid.description, bid.offset(), x84, errors);
 }
 
 // GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19: names and structure stay.
@@ -461,7 +464,7 @@ impl Declared {
     fn check(
         &self,
         request: &Position,
-        bid: &ItemFacts,
+        bid: &PriceTerms<'_>,
         offer: &Offer,
         base: Option<&BigDecimal>,
         issues: &mut Vec<Issue>,
@@ -513,7 +516,7 @@ impl IndependentPrices<'_> {
         let unique = self.distinct() == self.len();
         for i in range {
             let line = &self.request.positions[i];
-            let facts = &self.bid.positions[i].item.facts;
+            let facts = &self.bid.positions[i].terms;
             let single;
             let priced = if unique {
                 single = offer(line, facts);
@@ -552,7 +555,7 @@ pub(crate) fn check_bid(
         price_bid(request, bid, |i, offer, base| {
             bid.amounts[i].check(
                 &request.positions[i],
-                &bid.positions[i].item.facts,
+                &bid.positions[i].terms,
                 &offer,
                 base,
                 &mut checked.issues,
@@ -599,7 +602,7 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
     for (i, reply) in bid.positions.iter().enumerate() {
         let Some((index, original)) = remaining.remove(&reply.number) else {
             errors.push(Issue::found(
-                reply.item.offset,
+                reply.offset(),
                 &r::BID_UNEXPECTED,
                 "unexpected or duplicate OZ",
             ));
@@ -607,7 +610,7 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
         };
         if last.is_some_and(|previous| index < previous) {
             errors.push(Issue::found(
-                reply.item.offset,
+                reply.offset(),
                 &r::BID_ORDER,
                 "position order changed",
             ));
@@ -619,8 +622,8 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
         {
             declared.check(
                 original,
-                &reply.item.facts,
-                &offer(original, &reply.item.facts),
+                &reply.terms,
+                &offer(original, &reply.terms),
                 None,
                 errors,
             );
@@ -730,7 +733,12 @@ impl Offer {
     }
 }
 
-fn amount_disagrees(stated: &Decimal, request: &Position, bid: &ItemFacts, offer: &Offer) -> bool {
+fn amount_disagrees(
+    stated: &Decimal,
+    request: &Position,
+    bid: &PriceTerms<'_>,
+    offer: &Offer,
+) -> bool {
     let Some(total) = &offer.contribution else {
         return false;
     };
@@ -739,38 +747,37 @@ fn amount_disagrees(stated: &Decimal, request: &Position, bid: &ItemFacts, offer
     }
     // GAEB 3.1 Muster 2008-001 X83/X84, OZ 1.10.40.10–30, and §§2.7.5.2–3:
     // alternatives may declare the full line price despite a zero contribution.
-    if request.markup.is_none() && (request.unit_only || request.item.facts.status.cancelled) {
+    if request.markup.is_none() && (request.unit_only || request.terms.cancelled) {
         return bid
-            .stated_price()
-            .total(offer.quantity.as_ref(), request.item.facts.implicit_one())
+            .total(offer.quantity.as_ref(), request.terms.implicit_one())
             .is_some_and(|v| &v != stated.value());
     }
     true
 }
 
-fn offer(request: &Position, bid: &ItemFacts) -> Offer {
-    let quantity = if request.item.facts.free_quantity {
-        &bid.quantity
+fn offer(request: &Position, bid: &PriceTerms<'_>) -> Offer {
+    let quantity = if request.terms.free_quantity() {
+        bid.quantity
     } else {
-        &request.item.facts.quantity
+        request.terms.quantity
     };
-    let contribution = if request.item.facts.status.cancelled {
+    let contribution = if request.terms.cancelled {
         Some(BigDecimal::from(0).with_scale(2))
     } else {
-        bid.price_terms().and_then(|terms| {
+        bid.offered().and_then(|terms| {
             if request.unit_only {
                 // GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3. An alternative or a
                 // provisional item without a total contributes zero to the base bid.
                 terms.unit_price.map(|_| BigDecimal::from(0).with_scale(2))
             } else {
-                terms.total(quantity.as_ref(), request.item.facts.implicit_one())
+                terms.total(quantity, request.terms.implicit_one())
             }
         })
     };
     Offer {
-        not_offered: bid.status.not_offered,
-        quantity: quantity.clone(),
-        unit_price: bid.unit_price.clone(),
+        not_offered: bid.not_offered,
+        quantity: quantity.cloned(),
+        unit_price: bid.unit_price.cloned(),
         markup_percent: None,
         contribution: contribution.map(crate::Number),
     }
@@ -779,7 +786,7 @@ fn offer(request: &Position, bid: &ItemFacts) -> Offer {
 fn priced_offer(
     basis: &mut Basis,
     request: &Position,
-    bid: &ItemFacts,
+    bid: &PriceTerms<'_>,
     percentage: Option<&Decimal>,
     listed: Option<&BigDecimal>,
 ) -> Offer {
@@ -789,7 +796,7 @@ fn priced_offer(
             Some(crate::pricing::surcharge(
                 base,
                 percent,
-                bid.price_terms()?.discount,
+                bid.offered()?.discount,
             ))
         });
         return Offer {
@@ -832,7 +839,7 @@ fn price_bid(
 ) {
     if !request.layout.surcharges {
         for (i, (line, reply)) in request.positions.iter().zip(&bid.positions).enumerate() {
-            accept(i, offer(line, &reply.item.facts), None);
+            accept(i, offer(line, &reply.terms), None);
         }
         return;
     }
@@ -841,7 +848,7 @@ fn price_bid(
         .positions
         .iter()
         .zip(&bid.positions)
-        .filter_map(|(req, reply)| Some((req.item.id.as_deref()?, (req, &reply.item.facts))))
+        .filter_map(|(req, reply)| Some((req.entry.id()?, (req, &reply.terms))))
         .collect();
     for (i, (line, response)) in request.positions.iter().zip(&bid.positions).enumerate() {
         let basis: &mut Basis = categories.entry(&line.number.categories).or_default();
@@ -851,7 +858,7 @@ fn price_bid(
         let price = priced_offer(
             basis,
             line,
-            &response.item.facts,
+            &response.terms,
             response.percentage.as_ref(),
             list.as_ref(),
         );

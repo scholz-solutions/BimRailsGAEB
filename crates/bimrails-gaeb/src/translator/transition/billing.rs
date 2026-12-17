@@ -198,7 +198,7 @@ impl Document {
         let unselected = unselected(source);
         let mut bill = self.award_model()?;
         for line in &mut bill.positions {
-            if unselected.contains(&Some(line.item.offset)) {
+            if unselected.contains(&Some(line.offset())) {
                 line.unit_only = true;
             }
         }

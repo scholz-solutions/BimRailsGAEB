@@ -40,17 +40,18 @@ impl AlternativeData {
             .chain(self.bid.comments.keys())
             .chain(self.bid.quantities.keys())
             .chain(self.bid.complements.keys().map(|(id, _)| id))
+            .map(String::as_str)
             .collect();
         let mut selected = HashSet::new();
         for row in &award.positions {
             let descriptions = std::iter::once(&row.description)
                 .chain(row.subitems.iter().map(|s| &s.description));
-            if row.item.id.as_ref().is_some_and(|id| ids.contains(id))
+            if row.entry.id().is_some_and(|id| ids.contains(id))
                 || descriptions
                     .clone()
-                    .any(|d| d.id.as_ref().is_some_and(|id| ids.contains(id)))
+                    .any(|d| d.id.as_ref().is_some_and(|id| ids.contains(id.as_str())))
             {
-                selected.insert(row.item.offset);
+                selected.insert(row.offset());
                 selected.extend(row.subitems.iter().map(|s| s.offset));
                 selected.extend(descriptions.flat_map(|d| d.labels.iter().map(|(_, at)| *at)));
             }
@@ -96,18 +97,13 @@ impl AlternativeData {
         }
         let mut ids = HashSet::new();
         for row in &award.positions {
-            let at = row.item.offset;
-            let id = row
-                .item
-                .id
-                .as_ref()
-                .filter(|id| ids.insert(*id))
-                .ok_or_else(|| {
-                    Issue::new(at, "phase.id", "missing or duplicate item ID", SOURCE)
-                })?;
+            let at = row.offset();
+            let id = row.entry.id().filter(|id| ids.insert(*id)).ok_or_else(|| {
+                Issue::new(at, "phase.id", "missing or duplicate item ID", SOURCE)
+            })?;
             match self.status(id) {
                 "N/A" => {
-                    award.omitted.insert(id.clone());
+                    award.omitted.insert(id.to_owned());
                 }
                 "New" | "Modified" | "Identical" => {}
                 _ => {
@@ -120,7 +116,7 @@ impl AlternativeData {
                 }
             }
         }
-        if self.statuses.keys().any(|key| !ids.contains(key)) {
+        if self.statuses.keys().any(|key| !ids.contains(key.as_str())) {
             return Err(Issue::new(
                 award.offset,
                 "phase.id",
@@ -128,12 +124,9 @@ impl AlternativeData {
                 SOURCE,
             ));
         }
-        award.positions.retain(|p| {
-            p.item
-                .id
-                .as_ref()
-                .is_some_and(|id| !award.omitted.contains(id))
-        });
+        award
+            .positions
+            .retain(|p| p.entry.id().is_some_and(|id| !award.omitted.contains(id)));
         let mut plan = Plan::prepare(&award, &self.bid, profile)?;
         if let Some(name) = &self.reference_name {
             self.difference(name, &award, &mut plan);
@@ -166,7 +159,7 @@ fn check_entry(
     entry: &Entry,
     issues: &mut Vec<Issue>,
 ) {
-    let at = reply.item.offset;
+    let at = reply.offset();
     let issue = |rule, detail| Issue::found(at, rule, detail);
     match (entry.status.as_str(), original) {
         ("New", None) => {}
@@ -183,7 +176,7 @@ fn check_entry(
                     .iter()
                     .any(|s| !s.description.labels.is_empty())
                 || entry.description
-                || reply.item.facts.quantity.is_some()
+                || reply.terms.quantity.is_some()
             {
                 issues.push(issue(
                     &r::ALTERNATIVE_CONTENT,
@@ -193,7 +186,7 @@ fn check_entry(
         }
         ("Identical", Some(source)) => {
             if entry.description
-                || (!source.item.facts.free_quantity && reply.item.facts.quantity.is_some())
+                || (!source.terms.free_quantity() && reply.terms.quantity.is_some())
             {
                 issues.push(issue(
                     &r::ALTERNATIVE_CONTENT,
@@ -252,7 +245,7 @@ pub(crate) fn check(
             check_entry(pending.remove(&reply.number), reply, entry, &mut issues);
         } else {
             issues.push(Issue::found(
-                reply.item.offset,
+                reply.offset(),
                 &r::ALTERNATIVE_DUPLICATE,
                 "duplicate OZ",
             ));

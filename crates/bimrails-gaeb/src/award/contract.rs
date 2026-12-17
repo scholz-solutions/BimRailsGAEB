@@ -5,7 +5,7 @@ use super::{Award, Issue, price_bid};
 use crate::{
     Bidder,
     pricing::{Adjustment, add},
-    rules::contents::{CHANGE, award_status},
+    rules::items::{CHANGE, award_status},
 };
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};

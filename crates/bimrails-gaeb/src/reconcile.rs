@@ -2,7 +2,12 @@
 //! Items match by complete OZ, including all category levels and the
 //! index (GAEB 3.2 §10.2, 3.3–3.4 §10.3.2).
 
-use crate::{Decimal, PositionNumber, rules::ItemFacts};
+use crate::{
+    Decimal, PositionNumber,
+    bill::entry::yes,
+    generated::central,
+    pricing::{Measure, PriceTerms},
+};
 use bigdecimal::{BigDecimal, Zero};
 use std::collections::{HashMap, HashSet};
 
@@ -33,24 +38,49 @@ pub(crate) enum Fault {
     DuplicateRight(usize),
 }
 
+/// What an item states to be priced once an `AddItem` has replaced the
+/// fields it supplies (Lib5x tgBoQItemRef/AddItem).
+pub(crate) fn amended<'a>(item: &'a central::Item, extra: &'a central::Item) -> PriceTerms<'a> {
+    let (old, new) = (item.terms(), extra.terms());
+    let flag = |field: fn(&central::Item) -> &Option<String>| {
+        yes(field(extra).as_ref().or(field(item).as_ref()))
+    };
+    let mut components = old.components;
+    for (slot, value) in components.iter_mut().zip(new.components) {
+        if value.is_some() {
+            *slot = value;
+        }
+    }
+    PriceTerms {
+        quantity: new.quantity.or(old.quantity),
+        billed: new.billed.or(old.billed),
+        unit_price: new.unit_price.or(old.unit_price),
+        components,
+        discount: new.discount.or(old.discount),
+        measure: Measure::of(flag(|i| &i.qty_tbd), flag(|i| &i.lump_sum_item)),
+        not_offered: flag(|i| &i.not_offered),
+        cancelled: flag(|i| &i.not_appl),
+    }
+}
+
 // Lib5x tgBoQItemRef/AddItem replaces only supplied fields. A changed
 // price basis invalidates the original IT when it cannot be recalculated.
-pub(crate) fn accepts_total(item: &ItemFacts, inherited: Option<&ItemFacts>) -> bool {
-    if !item.can_carry_total() {
+pub(crate) fn accepts_total(item: &PriceTerms<'_>, inherited: Option<&PriceTerms<'_>>) -> bool {
+    if item.not_offered {
         return false;
     }
     let Some(base) = inherited else {
         return true;
     };
     base.implicit_one() == item.implicit_one()
-        && base.free_quantity == item.free_quantity
+        && base.free_quantity() == item.free_quantity()
         && [
-            (&base.quantity, &item.quantity),
-            (&base.unit_price, &item.unit_price),
-            (&base.discount, &item.discount),
+            (base.quantity, item.quantity),
+            (base.unit_price, item.unit_price),
+            (base.discount, item.discount),
         ]
         .iter()
-        .all(|(a, b)| a.as_ref().map(Decimal::value) == b.as_ref().map(Decimal::value))
+        .all(|(a, b)| a.map(Decimal::value) == b.map(Decimal::value))
 }
 
 impl Bill {

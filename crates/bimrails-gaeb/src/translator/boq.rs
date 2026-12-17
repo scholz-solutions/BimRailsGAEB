@@ -2,31 +2,15 @@
 //! projections share, such as markup kinds, adjustments and VAT rates.
 
 use super::Source;
-pub(crate) use crate::bill::entry::{Entry, Facts, markup, token, whole, yes};
+pub(crate) use crate::bill::entry::{Entry, alternative, markup, token, whole, yes};
 pub(crate) use crate::bill::section::{
     adjustment, bills, categories, component_labels, id, totals,
 };
 use crate::{
-    At, Decimal, Diagnostic, PositionNumber,
+    At, Diagnostic, PositionNumber,
     generated::central::{self, Element},
     model::{Origin, Trail, walk},
-    rules::ObservedItem,
 };
-
-// GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgAccepted.
-pub(super) fn alternative(accepted: Option<&String>, serial: Option<&Decimal>) -> bool {
-    match accepted.map(String::as_str) {
-        Some("AltAccept") => return false,
-        Some("BasReject") => return true,
-        _ => {}
-    }
-    serial.is_some_and(|s| {
-        matches!(
-            s.lexical().trim(),
-            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-        )
-    })
-}
 
 /// Whether a category is an unselected alternative or not applicable.
 pub(super) fn dropped(category: &central::BoQCtgy) -> bool {
@@ -93,51 +77,6 @@ pub(super) fn position_number(
         item: required_part(entry.part(), entry.at(), src)?,
         index: entry.index().map(token).map(str::to_owned),
     })
-}
-
-/// The observations the item rules read from one position.
-pub(super) fn observed(entry: Entry<'_>, trail: &Trail<'_>) -> ObservedItem {
-    let mut facts = entry.facts();
-    // GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3: a position inside a bill or category
-    // marked with CONo is a supplement position.
-    let supplement = trail.iter().any(|(_, e)| match e {
-        Element::BoQCtgy(c) => c.co_no.is_some(),
-        Element::BoQ(b) => b.boq_info.as_ref().is_some_and(|i| i.co_no.is_some()),
-        _ => false,
-    });
-    if supplement {
-        facts.content.scope = crate::rules::contents::Scope::Supplement;
-    }
-    let mut sub_prices = vec![];
-    if facts.content.lead.parts
-        && let Some(item) = entry.item()
-    {
-        for part in &item.sub_descr {
-            let price = part.facts();
-            if !price.components.is_empty() {
-                sub_prices.push((part.at.start(), price));
-            }
-        }
-    }
-    ObservedItem {
-        is_markup: entry.is_markup(),
-        id: entry.id().map(str::to_owned),
-        offset: entry.at().start(),
-        facts,
-        total: None,
-        sub_prices,
-    }
-}
-
-/// Every position in item lists below an element, with its observations.
-pub(super) fn observe_all(name: &'static str, root: Element<'_>) -> Vec<ObservedItem> {
-    let mut out = Vec::new();
-    walk(name, root, &mut |trail| {
-        if let Some(entry) = Entry::of(trail) {
-            out.push(observed(entry, trail));
-        }
-    });
-    out
 }
 
 /// Every position in item lists below an element, with its trail, in document order.

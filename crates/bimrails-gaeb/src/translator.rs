@@ -3,15 +3,15 @@
 //! limits of numbers come from the parse tree. Writing goes from the central
 //! model through the target XSD into Canonical XML 2.0. The business rules
 //! are in `crate::rules` and read the central model when a document is
-//! checked; of them, the translator keeps what the rules on single positions
-//! read from each position.
+//! checked; next to the model a document keeps only the digits of its
+//! numbers as the file wrote them.
 
 use crate::generated::{central, schemas::Xsd};
 pub(crate) use crate::profile::catalog as profiles;
 use crate::{
     Decimal, Diagnostic, Profile,
     rules::{
-        self, Issue, ObservedItem,
+        self, Issue,
         digits::{self, Width},
     },
 };
@@ -37,51 +37,14 @@ pub struct Field {
     pub number: Decimal,
 }
 
-/// Retain the immutable projection for the lifetime of the input. A partial
-/// document can still expose item observations when a bill is ambiguous.
+/// What a document keeps of its parse tree, since the central model holds
+/// numbers by their value.
 #[derive(Debug, Default)]
-struct Projection {
-    family: Option<Result<family::Family, Diagnostic>>,
-    // An X86 can supply invoice terms even if it has no bill (GAEB §8).
-    other: Vec<ObservedItem>,
+struct Digits {
     // The digits of the numbers as the file wrote them (GAEB §2.1.2).
     widths: Vec<(usize, Width)>,
+    // The numbers that are too long to be read.
     overlong: Vec<usize>,
-}
-
-impl Projection {
-    fn read(model: Option<&central::Root>, src: Source<'_>, profile: Profile) -> Self {
-        let family = family::Family::project(model, profile, src);
-        let other = if family.as_ref().is_ok_and(|f| f.positions().is_some()) {
-            Vec::new()
-        } else {
-            model.map_or_else(Vec::new, |m| {
-                let (name, element) = m.element();
-                boq::observe_all(name, element)
-            })
-        };
-        Self {
-            family: Some(family),
-            other,
-            widths: Vec::new(),
-            overlong: Vec::new(),
-        }
-    }
-
-    fn items(&self) -> impl Iterator<Item = &ObservedItem> {
-        self.positions().filter(|item| !item.is_markup)
-    }
-
-    fn positions(&self) -> impl Iterator<Item = &ObservedItem> + Clone {
-        self.other.iter().chain(
-            self.family
-                .as_ref()
-                .and_then(|f| f.as_ref().ok())
-                .and_then(family::Family::positions)
-                .into_iter()
-                .flatten(),
-        )
-    }
 }
 
 /// A read GAEB file: its central model, written as Canonical XML 2.0 by
@@ -103,7 +66,7 @@ pub struct Document {
     diagnostics: Vec<Diagnostic>,
     warnings: Vec<Diagnostic>,
     decimals: Vec<Field>,
-    content: Arc<Projection>,
+    digits: Arc<Digits>,
     well_formed: bool,
     // Where findings are: the elements of the input, indexed while reading.
     locations: Arc<crate::locations::Locations>,
@@ -143,7 +106,7 @@ impl Document {
             diagnostics: vec![],
             warnings: vec![],
             decimals: vec![],
-            content: Arc::default(),
+            digits: Arc::default(),
             well_formed: false,
             locations: Arc::default(),
         };
@@ -171,8 +134,7 @@ impl Document {
         let name = root.tag_name().name().to_owned();
         let outside = doc.read_model(root);
         if let Some(profile) = doc.profile {
-            (doc.decimals, doc.content) =
-                translate(root, doc.root.as_deref(), Source(&doc.locations), profile);
+            (doc.decimals, doc.digits) = digits(root, profile);
         }
         doc.decimals.shrink_to_fit();
         // The parse tree is as large as everything a document keeps. Writing
@@ -241,7 +203,7 @@ impl Document {
     // Report decimals that `Decimal::parse` refuses for their length. They are
     // absent from `decimals` and the models, so the omission must be visible.
     fn with_limits(mut self) -> Self {
-        for &offset in &self.content.overlong {
+        for &offset in &self.digits.overlong {
             let message = format!(
                 "decimal exceeds {} characters",
                 crate::decimal::MAX_LEXICAL_LENGTH
@@ -777,26 +739,12 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     selected.filter(|_| errors.is_empty()).ok_or(errors)
 }
 
-fn translate(
-    root: Node<'_, '_>,
-    model: Option<&central::Root>,
-    src: Source<'_>,
-    profile: Profile,
-) -> (Vec<Field>, Arc<Projection>) {
-    let decimals = || {
-        let mut widths = Vec::new();
-        let fields = fields(root, profile, &mut widths);
-        (fields, widths, overlong_decimals(root, profile))
-    };
-    let content = || Projection::read(model, src, profile);
-    let ((fields, widths, overlong), mut model) = if root.range().len() < 256 * 1024 {
-        (decimals(), content())
-    } else {
-        parallel::both(decimals, content)
-    };
-    model.widths = widths;
-    model.overlong = overlong;
-    (fields, Arc::new(model))
+// The decimals of a document and what it keeps of their spelling.
+fn digits(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Digits>) {
+    let mut widths = Vec::new();
+    let fields = fields(root, profile, &mut widths);
+    let overlong = overlong_decimals(root, profile);
+    (fields, Arc::new(Digits { widths, overlong }))
 }
 
 // GAEB_DA_XML_Order.xsd 3.1, tgPriceModification: Multiplicator has xs:anyType.
@@ -937,18 +885,21 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
     /// # Errors
     /// Returns an error if the identity is ambiguous or an item lacks its ID.
     pub fn item_amounts(&self) -> Result<Vec<crate::ItemAmount>, crate::Error> {
-        self.source.identified()?;
-        self.source
-            .content
-            .items()
+        let profile = self.source.identified()?;
+        let entries = self.source.central().map_or_else(Vec::new, |root| {
+            crate::bill::section::entries(root, profile.family)
+        });
+        entries
+            .into_iter()
+            .filter_map(crate::bill::entry::Entry::item)
             .map(|item| {
                 let id = item.id.as_ref().ok_or_else(|| {
                     self.source
-                        .at(item.offset, "gaeb.missing", "missing Item ID".into())
+                        .at(item.at.start(), "gaeb.missing", "missing Item ID".into())
                 })?;
                 Ok(crate::ItemAmount {
                     id: id.clone(),
-                    total: crate::pricing::item_total(&item.facts).map(crate::Number),
+                    total: item.terms().item_total().map(crate::Number),
                 })
             })
             .collect()
@@ -1000,10 +951,12 @@ impl Document {
         let subject = rules::Subject {
             root,
             profile,
-            widths: &self.content.widths,
+            totals: rules::generated::ITEM_TOTAL.applies(profile.rules())
+                && self.award_model().is_ok(),
+            widths: &self.digits.widths,
             takeoffs: takeoffs.as_ref(),
         };
-        Ok(self.report(rules::check(&subject, self.content.positions())))
+        Ok(self.report(rules::check(&subject)))
     }
 }
 

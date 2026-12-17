@@ -5,7 +5,7 @@ use super::{Findings, generated};
 use crate::{
     At, Decimal, Profile,
     bill::{
-        entry::{Entry, token, whole},
+        entry::{Entry, token},
         section::{adjustment, categories, totals},
     },
     generated::central::{self, Element, ItemlistMember},
@@ -74,13 +74,8 @@ fn amount_differs(entry: Entry<'_>) -> Option<bool> {
 }
 
 fn position(entry: Entry<'_>, out: &mut Findings) {
-    let (number, status) = match entry {
-        Entry::Item(x) => (x.co_no.as_ref(), x.co_status.as_deref()),
-        Entry::Markup(x) => (x.co_no.as_ref(), x.co_status.as_deref()),
-    };
-    let supplement = whole::<u16>(number).and_then(crate::bill::SupplementNumber::new);
-    if unapproved(supplement, status) {
-        let at = if status.is_some() {
+    if unapproved(entry) {
+        let at = if entry.change().1.is_some() {
             At::child(entry.at(), "COStatus")
         } else {
             At::of(entry.at())

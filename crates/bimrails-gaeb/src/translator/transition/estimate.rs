@@ -38,10 +38,10 @@ impl Document {
         let entries = entries(source);
         let mut edits = derive::Edits::new();
         for (row, amount) in bill.positions.iter().zip(&prices.lines) {
-            let at = crate::model::Origin(Some(row.item.offset));
-            let Some(&entry) = entries.get(&row.item.offset) else {
+            let at = crate::model::Origin(Some(row.offset()));
+            let Some(&entry) = entries.get(&row.offset()) else {
                 return Err(self.at(
-                    crate::At::from(row.item.offset),
+                    crate::At::from(row.offset()),
                     "gaeb.identity",
                     "position missing in the central model".into(),
                 ));
@@ -52,7 +52,7 @@ impl Document {
                 ("Markup", &estimate.markups),
             ] {
                 // A position without ID takes no input; its totals are still stated.
-                if let Some(value) = row.item.id.as_ref().and_then(|id| values.get(id)) {
+                if let Some(value) = row.entry.id().and_then(|id| values.get(id)) {
                     derive::plan(
                         &mut edits,
                         at,

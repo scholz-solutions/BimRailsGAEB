@@ -1,6 +1,7 @@
 //! Selects the X86 supplement positions whose prices a new X83 invitation requests.
 //! `CONo` identifies the supplement of each position (GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3).
-use super::{Issue, ObservedItem};
+use super::Issue;
+use crate::bill::entry::Entry;
 use std::collections::{BTreeSet, HashSet};
 
 pub(crate) const SOURCE: &str = "GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3, tgCONo";
@@ -14,37 +15,37 @@ pub(crate) struct Selection {
 
 // CONo identifies the origin, not the owner's decision to request a fresh bid.
 pub(crate) fn select<'a>(
-    items: impl Iterator<Item = &'a ObservedItem>,
+    items: impl Iterator<Item = Entry<'a>>,
     requested: &BTreeSet<String>,
 ) -> Result<Selection, Issue> {
     let mut selected = Selection::default();
     let mut ids = HashSet::new();
     for item in items {
         let Some(id) = item
-            .id
-            .as_deref()
+            .id()
             .map(str::trim)
             .filter(|id| requested.contains(*id))
         else {
             continue;
         };
+        let at = item.at().start();
         if id.is_empty() || !ids.insert(id) {
             return Err(Issue::new(
-                item.offset,
+                at,
                 "phase.id",
                 "missing or ambiguous item ID",
                 SOURCE,
             ));
         }
-        let Some(number) = item.facts.content.supplement else {
+        let Some(number) = item.supplement() else {
             return Err(Issue::new(
-                item.offset,
+                at,
                 "phase.supplement",
                 "expected a supplement position with CONo 1–998",
                 SOURCE,
             ));
         };
-        selected.positions.insert(item.offset);
+        selected.positions.insert(at);
         selected.numbers.insert(number);
     }
     Ok(selected)

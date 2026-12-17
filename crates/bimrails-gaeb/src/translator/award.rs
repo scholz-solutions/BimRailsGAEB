@@ -4,9 +4,7 @@ mod acceptance;
 pub(in crate::translator) mod confirmation;
 use super::{
     Source,
-    boq::{
-        self, Entry, Facts, category_parts, markup, observed, position_number, token, whole, yes,
-    },
+    boq::{self, Entry, category_parts, markup, position_number, token, whole, yes},
 };
 use crate::{
     At, BidRow, Diagnostic, Document,
@@ -76,24 +74,23 @@ fn sub_number(part: &central::SubDescr, src: Source<'_>) -> Result<u8, Diagnosti
         })
 }
 
-fn subitems(
-    item: &central::Item,
+fn subitems<'a>(
+    item: &'a central::Item,
     labels: [bool; 6],
     src: Source<'_>,
-) -> Result<Vec<SubItem>, Diagnostic> {
+) -> Result<Vec<SubItem<'a>>, Diagnostic> {
     let mut parts = Vec::new();
     for part in &item.sub_descr {
         let number = sub_number(part, src)?;
-        let mut facts = part.facts();
         let breakdown = yes(part.up_bkdn.as_ref());
         // X84 tgSubDescr: UPComp fields are only possible with UP.
         let price_required = part.up_spec.as_deref().map_or(breakdown, |v| v == "Yes");
         parts.push(SubItem {
             offset: part.at.start(),
             number,
-            unit: facts.lump_sum.unit.take(),
+            unit: part.qu.as_deref(),
             description: part.description.as_deref().map_or_default(description),
-            facts,
+            terms: part.terms(),
             price_required,
             required_components: if price_required && breakdown {
                 labels
@@ -215,14 +212,13 @@ fn position<'a>(
         .flat_map(|i| &i.bid_comm)
         .map(|n| n.at.start())
         .collect();
-    let (provis, accepted) = entry.provisional();
     let markup_item = entry.markup();
     Ok(Position {
         entry,
         indicators: Vec::new(),
         subitems: Vec::new(),
         number,
-        item: observed(entry, trail),
+        terms: entry.terms(),
         required_components: [false; 6],
         references: match markup_item {
             Some(m) => references(m, src)?,
@@ -231,11 +227,7 @@ fn position<'a>(
         markup: markup_item.map(|m| markup(m.markup_type.as_deref())),
         marked: entry.item().is_some_and(|i| yes(i.markup_it.as_ref())),
         percentage: markup_item.and_then(|m| m.markup.clone()),
-        unit_only: match accepted.map(String::as_str) {
-            Some("Yes") => false,
-            Some("No") => true,
-            _ => provis.map(String::as_str) == Some("WithoutTotal"),
-        } || boq::alternative(entry.accepted(), entry.serial())
+        unit_only: entry.unit_only()
             || trail.iter().any(|(_, e)| match e {
                 Element::BoQCtgy(c) => {
                     boq::alternative(c.accepted.as_ref(), c.alnb_ser_no.as_ref())
@@ -255,18 +247,8 @@ fn projected_position<'a>(
     src: Source<'_>,
 ) -> Result<Position<'a>, Diagnostic> {
     let mut item = position(trail, entry, src)?;
-    // X84 can omit quantities. Its amounts are checked against X83 by check_bid.
-    if profile.phase != Phase::X84
-        && let Some(amount) = entry.total()
-    {
-        item.item.total = Some(Box::new(crate::rules::ReportedTotal {
-            offset: At::child(entry.at(), "IT"),
-            amount: amount.clone(),
-            unit_only: item.unit_only,
-        }));
-    }
     if let Some(source) = entry.item() {
-        if item.item.facts.content.lead.parts
+        if !source.sub_descr.is_empty()
             && matches!(profile.phase, Phase::X83 | Phase::X84 | Phase::X85)
         {
             item.subitems = subitems(source, labels, src)?;
@@ -335,7 +317,7 @@ fn ambiguous(request: &Award<'_>) -> Option<(usize, &'static str)> {
     for position in &request.positions {
         if !seen.insert(&position.number) {
             return Some((
-                position.item.offset,
+                position.offset(),
                 "ambiguous OZ in request (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
             ));
         }

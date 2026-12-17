@@ -1,43 +1,42 @@
 //! Checks the numbered subdescriptions (`tgSubDescr`) of a bid position against the request.
 //! An X84 may omit subdescriptions that carry no bidder fields.
-use super::{Issue, ItemFacts, NOT_OFFERED, Position, check_quantity, missing_components};
-use crate::rules::generated as r;
+use super::{Issue, Position, check_quantity, missing_components};
+use crate::{pricing::PriceTerms, rules::generated as r};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
-pub(crate) struct SubItem {
+pub(crate) struct SubItem<'a> {
     pub offset: usize,
     pub number: u8,
-    pub facts: ItemFacts,
+    pub terms: PriceTerms<'a>,
     pub price_required: bool,
     pub required_components: [bool; 6],
     pub allowed_components: [bool; 6],
-    pub unit: Option<String>,
+    pub unit: Option<&'a str>,
     pub description: super::complements::Description,
 }
 
-impl SubItem {
-    pub(crate) fn missing_components(&self, input: &ItemFacts) -> bool {
+impl SubItem<'_> {
+    pub(crate) fn missing_components(&self, input: &PriceTerms<'_>) -> bool {
         missing_components(self.required_components, input)
     }
 
     // GAEB 3.2 §11.2.4, 3.3 §11.2.3, 3.4 §12.2.3 Item 4:
     // UPComp can also be volunteered without UPBkdn.
-    pub(crate) fn invalid_components(&self, input: &ItemFacts) -> bool {
-        input.components.len() > self.allowed_components.len()
-            || self.allowed_components.contains(&true)
-                && input
-                    .components
-                    .iter()
-                    .zip(self.allowed_components)
-                    .any(|(value, allowed)| value.is_some() && !allowed)
+    pub(crate) fn invalid_components(&self, input: &PriceTerms<'_>) -> bool {
+        self.allowed_components.contains(&true)
+            && input
+                .components
+                .iter()
+                .zip(self.allowed_components)
+                .any(|(value, allowed)| value.is_some() && !allowed)
     }
 
     fn check(&self, reply: Option<&Self>, bid: &Position, x84: bool, issues: &mut Vec<Issue>) {
-        let empty = ItemFacts::default();
-        let data = reply.map_or(&empty, |part| &part.facts);
-        let at = reply.map_or(bid.item.offset, |part| part.offset);
-        let declined = bid.item.facts.status.not_offered;
+        let empty = PriceTerms::default();
+        let data = reply.map_or(&empty, |part| &part.terms);
+        let at = reply.map_or(bid.offset(), |part| part.offset);
+        let declined = bid.terms.not_offered;
         let absent = super::complements::Description::default();
         self.description.check(
             reply.map_or(&absent, |part| &part.description),
@@ -45,7 +44,7 @@ impl SubItem {
             x84,
             issues,
         );
-        check_quantity(&self.facts, data, declined, at, issues);
+        check_quantity(&self.terms, data, declined, at, issues);
         if reply.is_some_and(|part| part.unit.is_some() && part.unit != self.unit) {
             issues.push(Issue::found(at, &r::BID_UNIT, "subitem unit changed"));
         }
@@ -55,7 +54,7 @@ impl SubItem {
                 issues.push(Issue::found(
                     at,
                     &r::BID_NOT_OFFERED,
-                    NOT_OFFERED.meta.message(),
+                    r::ITEM_NOT_OFFERED.message(),
                 ));
             }
             return;

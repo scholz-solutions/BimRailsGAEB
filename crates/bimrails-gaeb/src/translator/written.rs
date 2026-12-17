@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use super::{Document, Field, Projection, Source};
+use super::{Digits, Document, Field};
 use crate::generated::{central, schemas::Xsd};
 use crate::model::{self, To};
 use crate::xml::{Outside, Record, UNFIT_CHILDREN, Writer};
-use crate::{Decimal, Profile};
+use crate::{Decimal, Profile, rules::digits::Width};
 
 /// A model written with an XSD.
 pub(crate) struct Written {
@@ -82,7 +82,7 @@ struct Parts {
     profile: Profile,
     locations: crate::locations::Locations,
     decimals: Vec<Field>,
-    content: Projection,
+    widths: Vec<(usize, Width)>,
     // The parts that do not fit the XSD.
     warnings: Vec<crate::Diagnostic>,
 }
@@ -128,8 +128,6 @@ impl Parts {
             decimals.push(field);
         }
         let locations = record.index.finish();
-        let mut content = Projection::read(Some(model), Source(&locations), profile);
-        content.widths = widths;
         let warnings = crate::locations::place(
             &locations,
             unfit
@@ -140,7 +138,7 @@ impl Parts {
             profile,
             locations,
             decimals,
-            content,
+            widths,
             warnings,
         })
     }
@@ -167,7 +165,10 @@ impl Parts {
             outside,
             diagnostics: Vec::new(),
             decimals: self.decimals,
-            content: Arc::new(self.content),
+            digits: Arc::new(Digits {
+                widths: self.widths,
+                overlong: Vec::new(),
+            }),
             well_formed: true,
             locations: Arc::new(self.locations),
         }

@@ -190,7 +190,7 @@ fn targets<'a>(award: &'a Award<'_>, x84: bool) -> HashMap<Key<'a>, Option<usize
     let mut keys = HashMap::new();
     let empty = HashSet::new();
     for p in &award.positions {
-        if let Some(id) = &p.item.id {
+        if let Some(id) = p.entry.id() {
             register(&mut keys, id, None, &p.description, &empty);
             if !p.subitems.is_empty() {
                 let main = p.description.labels.iter().map(|(k, _)| label(k)).collect();

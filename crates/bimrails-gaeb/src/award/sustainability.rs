@@ -120,7 +120,7 @@ pub(super) fn prepare(
     let mut pending = data.sustainability.clone();
     let mut answers = HashMap::new();
     for row in award.positions.iter().filter(|p| !p.indicators.is_empty()) {
-        let id = row.item.id.as_deref().unwrap_or_default();
+        let id = row.entry.id().unwrap_or_default();
         let mut keys = HashSet::new();
         let mut values = Vec::new();
         for request in &row.indicators {
@@ -134,7 +134,7 @@ pub(super) fn prepare(
                 values.push(answer);
             }
         }
-        answers.insert(row.item.offset, values);
+        answers.insert(row.offset(), values);
     }
     if let Some(((id, key), _)) = pending.first_key_value() {
         return Err(issue(

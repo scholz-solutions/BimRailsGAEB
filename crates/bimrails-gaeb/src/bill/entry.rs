@@ -1,12 +1,13 @@
-//! A numbered position of a bill and the facts read from it: what the rules,
-//! the price calculation and the operations on a document share.
+//! A numbered position of a bill, an item or a markup item, as a view that
+//! borrows from the central model: what the rules, the price calculation
+//! and the operations on a document read from it.
 
 use crate::{
     Decimal,
-    bill::Markup,
+    bill::{Markup, SupplementNumber},
     generated::central::{self, Element},
     model::{Origin, Trail},
-    rules::{Allocation, ItemFacts},
+    pricing::{Measure, PriceTerms},
 };
 
 // tgRNoPart, tgRNoIndex and xs:ID derive from xs:token and exclude internal whitespace.
@@ -34,115 +35,30 @@ pub(crate) fn markup(kind: Option<&str>) -> Markup {
     }
 }
 
-/// The facts of an item that the rules and the price calculation read.
-pub(crate) trait Facts {
-    /// Apply the fields this element states, in addition to the facts so far.
-    fn apply(&self, facts: &mut ItemFacts);
-
-    fn facts(&self) -> ItemFacts {
-        let mut facts = ItemFacts::default();
-        self.apply(&mut facts);
-        facts
+// GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgAccepted.
+pub(crate) fn alternative(accepted: Option<&String>, serial: Option<&Decimal>) -> bool {
+    match accepted.map(String::as_str) {
+        Some("AltAccept") => return false,
+        Some("BasReject") => return true,
+        _ => {}
     }
-}
-
-fn components(facts: &mut ItemFacts, values: [Option<&Decimal>; 6]) {
-    for (index, value) in values.into_iter().enumerate() {
-        if let Some(value) = value {
-            facts.components.resize_with(6, || None);
-            if let Some(slot) = facts.components.get_mut(index) {
-                *slot = Some(value.clone());
-            }
-        }
-    }
-}
-
-fn supplement(facts: &mut ItemFacts, number: Option<&Decimal>) {
-    if number.is_some() {
-        facts.content.supplement =
-            whole::<u16>(number).and_then(crate::bill::SupplementNumber::new);
-    }
-}
-
-fn change(facts: &mut ItemFacts, status: Option<&String>, alternative: Option<&String>) {
-    if let Some(status) = status {
-        facts.content.change_status = Some(status.clone());
-    }
-    if let Some(status) = alternative {
-        facts.status.full_alternative = matches!(status.as_str(), "New" | "Modified");
-    }
-}
-
-fn flag(field: Option<&String>, value: &str, target: &mut bool) {
-    if let Some(field) = field {
-        *target = field == value;
-    }
-}
-
-fn allocation(split: &central::QtySplit) -> Option<Allocation> {
-    match (&split.qty, &split.qty_pcnt) {
-        (Some(amount), None) => Some(Allocation::Quantity(amount.clone())),
-        (None, Some(amount)) => Some(Allocation::Percent(amount.clone())),
-        _ => None,
-    }
+    serial.is_some_and(|s| {
+        matches!(
+            s.lexical().trim(),
+            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+        )
+    })
 }
 
 // GAEB Lib tgItem. Only the item's own fields are its price; SubDescr has
 // its own fields which must not be added to the main price.
-impl Facts for central::Item {
-    fn apply(&self, facts: &mut ItemFacts) {
-        let content = &mut facts.content;
-        content.quantity_or_exception |=
-            self.qty.is_some() || self.qty_tbd.is_some() || self.lump_sum_item.is_some();
-        content.unit |= self.qu.is_some();
-        content.description |= self.description.is_some();
-        content.lead.declared |= self.sum_descr.is_some();
-        content.lead.parts |= !self.sub_descr.is_empty();
-        content.lead.repetition |= self.ref_r_no.is_some();
-        supplement(facts, self.co_no.as_ref());
-        change(
-            facts,
-            self.co_status.as_ref(),
-            self.alter_bid_status.as_ref(),
-        );
-        if let Some(qty) = &self.qty {
-            facts.observe_quantity(Some(qty.clone()));
-        }
-        if let Some(qty) = &self.bill_qty {
-            facts.observe_billing(Some(qty.clone()));
-        }
-        flag(
-            self.lump_sum_item.as_ref(),
-            "Yes",
-            &mut facts.lump_sum.declared,
-        );
-        if let Some(unit) = &self.qu {
-            facts.lump_sum.unit = Some(unit.clone());
-        }
-        flag(
-            self.provis.as_ref(),
-            "WithoutTotal",
-            &mut facts.lump_sum.without_total,
-        );
-        flag(self.qty_tbd.as_ref(), "Yes", &mut facts.free_quantity);
-        facts
-            .allocations
-            .extend(self.qty_split.iter().map(allocation));
-        flag(
-            self.not_offered.as_ref(),
-            "Yes",
-            &mut facts.status.not_offered,
-        );
-        flag(self.not_appl.as_ref(), "Yes", &mut facts.status.cancelled);
-        if let Some(discount) = &self.discount_pcnt {
-            facts.observe_discount(Some(discount.clone()));
-        }
-        if let Some(price) = &self.up {
-            facts.unit_price = Some(price.clone());
-        }
-        components(
-            facts,
-            [
+impl central::Item {
+    pub(crate) fn terms(&self) -> PriceTerms<'_> {
+        PriceTerms {
+            quantity: self.qty.as_ref(),
+            billed: self.bill_qty.as_ref(),
+            unit_price: self.up.as_ref(),
+            components: [
                 self.up_comp1.as_ref(),
                 self.up_comp2.as_ref(),
                 self.up_comp3.as_ref(),
@@ -150,52 +66,20 @@ impl Facts for central::Item {
                 self.up_comp5.as_ref(),
                 self.up_comp6.as_ref(),
             ],
-        );
-    }
-}
-
-impl Facts for central::MarkupItem {
-    fn apply(&self, facts: &mut ItemFacts) {
-        let content = &mut facts.content;
-        content.description |= self.description.is_some();
-        content.lead.repetition |= self.ref_r_no.is_some();
-        supplement(facts, self.co_no.as_ref());
-        change(
-            facts,
-            self.co_status.as_ref(),
-            self.alter_bid_status.as_ref(),
-        );
-        flag(
-            self.provis.as_ref(),
-            "WithoutTotal",
-            &mut facts.lump_sum.without_total,
-        );
-        flag(self.not_appl.as_ref(), "Yes", &mut facts.status.cancelled);
-        if let Some(discount) = &self.discount_pcnt {
-            facts.observe_discount(Some(discount.clone()));
+            discount: self.discount_pcnt.as_ref(),
+            measure: Measure::of(yes(self.qty_tbd.as_ref()), yes(self.lump_sum_item.as_ref())),
+            not_offered: yes(self.not_offered.as_ref()),
+            cancelled: yes(self.not_appl.as_ref()),
         }
     }
 }
 
-impl Facts for central::SubDescr {
-    fn apply(&self, facts: &mut ItemFacts) {
-        let content = &mut facts.content;
-        content.quantity_or_exception |= self.qty.is_some() || self.qty_tbd.is_some();
-        content.unit |= self.qu.is_some();
-        content.description |= self.description.is_some();
-        if let Some(qty) = &self.qty {
-            facts.observe_quantity(Some(qty.clone()));
-        }
-        if let Some(unit) = &self.qu {
-            facts.lump_sum.unit = Some(unit.clone());
-        }
-        flag(self.qty_tbd.as_ref(), "Yes", &mut facts.free_quantity);
-        if let Some(price) = &self.up {
-            facts.unit_price = Some(price.clone());
-        }
-        components(
-            facts,
-            [
+impl central::SubDescr {
+    pub(crate) fn terms(&self) -> PriceTerms<'_> {
+        PriceTerms {
+            quantity: self.qty.as_ref(),
+            unit_price: self.up.as_ref(),
+            components: [
                 self.up_comp1.as_ref(),
                 self.up_comp2.as_ref(),
                 self.up_comp3.as_ref(),
@@ -203,7 +87,9 @@ impl Facts for central::SubDescr {
                 self.up_comp5.as_ref(),
                 self.up_comp6.as_ref(),
             ],
-        );
+            measure: Measure::of(yes(self.qty_tbd.as_ref()), false),
+            ..PriceTerms::default()
+        }
     }
 }
 
@@ -262,11 +148,43 @@ impl<'a> Entry<'a> {
         }
     }
 
-    pub(crate) fn facts(self) -> ItemFacts {
+    /// What the position states to be priced. A markup item states its
+    /// discount and whether it applies; its percentage is not a unit price.
+    pub(crate) fn terms(self) -> PriceTerms<'a> {
         match self {
-            Self::Item(x) => x.facts(),
-            Self::Markup(x) => x.facts(),
+            Self::Item(x) => x.terms(),
+            Self::Markup(x) => PriceTerms {
+                discount: x.discount_pcnt.as_ref(),
+                cancelled: yes(x.not_appl.as_ref()),
+                ..PriceTerms::default()
+            },
         }
+    }
+
+    // tgItem/CONo and COStatus.
+    pub(crate) fn change(self) -> (Option<&'a Decimal>, Option<&'a str>) {
+        match self {
+            Self::Item(x) => (x.co_no.as_ref(), x.co_status.as_deref()),
+            Self::Markup(x) => (x.co_no.as_ref(), x.co_status.as_deref()),
+        }
+    }
+
+    /// The supplement the position belongs to, by its `CONo`.
+    pub(crate) fn supplement(self) -> Option<SupplementNumber> {
+        whole::<u16>(self.change().0).and_then(SupplementNumber::new)
+    }
+
+    /// Whether the total of the position is left out of the sums of its
+    /// bill by what the position itself states: a provisional position
+    /// without total or an alternative (GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3).
+    pub(crate) fn unit_only(self) -> bool {
+        let (provis, accepted) = self.provisional();
+        let left_out = match accepted.map(String::as_str) {
+            Some("Yes") => false,
+            Some("No") => true,
+            _ => provis.map(String::as_str) == Some("WithoutTotal"),
+        };
+        left_out || alternative(self.accepted(), self.serial())
     }
 
     pub(crate) fn description(self) -> Option<&'a central::Description> {

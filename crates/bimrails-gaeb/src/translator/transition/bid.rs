@@ -21,10 +21,10 @@ pub(super) fn validate_discounts(
         && let Some(row) = award
             .positions
             .iter()
-            .find(|p| p.item.id.as_ref() == Some(id))
+            .find(|p| p.entry.id() == Some(id.as_str()))
     {
         return Err(source.at(
-            row.item.offset,
+            row.offset(),
             "phase.discount",
             format!("DiscountPcnt outside GAEB tgDecimal_{digits}_{scale}"),
         ));
@@ -33,10 +33,10 @@ pub(super) fn validate_discounts(
         && let Some(row) = award
             .positions
             .iter()
-            .find(|p| p.item.id.as_ref() == Some(id))
+            .find(|p| p.entry.id() == Some(id.as_str()))
     {
         return Err(source.at(
-            row.item.offset,
+            row.offset(),
             "phase.markup",
             format!("Markup outside GAEB tgDecimal_{digits}_{scale}"),
         ));

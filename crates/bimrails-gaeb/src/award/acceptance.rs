@@ -162,7 +162,7 @@ impl Findings {
     }
 
     fn supplement(&mut self, source: &Fields, actual: &Fields) {
-        use crate::rules::contents::award_status;
+        use crate::rules::items::award_status;
         let number = |item: &Fields| item.get("CONo")?.trim().parse::<u16>().ok();
         let original = number(source);
         if original != number(actual) {
@@ -514,9 +514,9 @@ pub(crate) fn check(
         line.unit_only =
             entry.fields.get("AlterBidStatus") == Some("N/A") || !(selected && accepted);
         if actual.omitted
-            && let Some(id) = &line.item.id
+            && let Some(id) = line.entry.id()
         {
-            terms.omitted.insert(id.clone());
+            terms.omitted.insert(id.to_owned());
         }
     }
     choices.verify(&mut findings);

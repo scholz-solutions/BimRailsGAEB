@@ -9,9 +9,13 @@ use crate::{
         Award, Position,
         contract::{Prices, price},
     },
-    bill::entry::{Entry, whole, yes},
+    bill::entry::{Entry, yes},
     bill::{MarkupReference, Portion, SupplementNumber},
-    rules::{Finding, Findings, Issue, LUMP_SUM, exceeds_lump_sum, generated},
+    pricing::Measure,
+    rules::{
+        Finding, Findings, Issue, generated,
+        items::{LUMP_SUM, exceeds_lump_sum},
+    },
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -39,20 +43,12 @@ impl Line<'_> {
         crate::At::of(self.entry.at())
     }
 
-    // tgItem/CONo and COStatus.
-    fn change(&self) -> (Option<&Decimal>, Option<&str>) {
-        match self.entry {
-            Entry::Item(x) => (x.co_no.as_ref(), x.co_status.as_deref()),
-            Entry::Markup(x) => (x.co_no.as_ref(), x.co_status.as_deref()),
-        }
-    }
-
     pub(crate) fn supplement(&self) -> Option<SupplementNumber> {
-        whole::<u16>(self.change().0).and_then(SupplementNumber::new)
+        self.entry.supplement()
     }
 
     pub(crate) fn unapproved(&self) -> bool {
-        unapproved(self.supplement(), self.change().1)
+        unapproved(self.entry)
     }
 
     fn active(&self) -> bool {
@@ -140,31 +136,31 @@ impl Statement<'_> {
 const SOURCE: &str = "GAEB 3.2 §§8.4.8–10, 3.3/3.4 §§8.1.3.7–9, 8.2.2.7–9 and X89/B tgItem/BillQty";
 
 // GAEB 3.2 §8.4.9, 3.3/3.4 §§8.1.3.8, 8.2.2.8.
-pub(crate) fn unapproved(number: Option<SupplementNumber>, status: Option<&str>) -> bool {
-    number.is_some() && status != Some("Approved")
+pub(crate) fn unapproved(entry: Entry<'_>) -> bool {
+    entry.supplement().is_some() && entry.change().1 != Some("Approved")
 }
 
 fn excluded(line: &Position) -> bool {
-    let facts = &line.item.facts;
-    let status = &facts.content;
-    line.unit_only
-        || facts.status.cancelled
-        || unapproved(status.supplement, status.change_status.as_deref())
+    line.unit_only || line.terms.cancelled || unapproved(line.entry)
 }
 
 // GAEB 3.2 §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9: markups are billed
 // proportionally, so a contract SubQty covers its share of the billed amount.
 fn proportional(bill: &mut Award) {
-    let ordered: HashMap<String, Option<Decimal>> = bill
+    let ordered: HashMap<&str, Option<&Decimal>> = bill
         .positions
         .iter()
-        .filter_map(|p| Some((p.item.id.clone()?, p.item.facts.quantity.clone())))
+        .filter_map(|p| Some((p.entry.id()?, p.terms.quantity)))
         .collect();
     for reference in bill.positions.iter_mut().flat_map(|p| &mut p.references) {
         if let Some(Portion::Quantity(sub)) = &reference.portion {
             reference.portion = Some(Portion::Share {
                 sub: sub.clone(),
-                contract: ordered.get(&reference.id).cloned().flatten(),
+                contract: ordered
+                    .get(reference.id.as_str())
+                    .copied()
+                    .flatten()
+                    .cloned(),
             });
         }
     }
@@ -175,21 +171,20 @@ pub(crate) struct Billing {
     pub open: Vec<Issue>,
 }
 
-pub(crate) fn prepare(
-    bill: &mut Award,
-    quantities: &BTreeMap<String, Decimal>,
+pub(crate) fn prepare<'a>(
+    bill: &mut Award<'a>,
+    quantities: &'a BTreeMap<String, Decimal>,
 ) -> Result<Billing, Issue> {
     let mut ids = HashSet::new();
     let mut open = Vec::new();
     let mut supplied = 0usize;
     proportional(bill);
     for line in &mut bill.positions {
-        let at = line.item.offset;
+        let at = line.offset();
         let id = line
-            .item
-            .id
-            .as_ref()
-            .filter(|id| ids.insert((*id).clone()))
+            .entry
+            .id()
+            .filter(|id| ids.insert(*id))
             .ok_or_else(|| {
                 Issue::new(
                     at,
@@ -199,7 +194,7 @@ pub(crate) fn prepare(
                 )
             })?;
         if excluded(line) {
-            bill.omitted.insert(id.clone());
+            bill.omitted.insert(id.to_owned());
             continue;
         }
         if line.markup.is_some() {
@@ -210,7 +205,11 @@ pub(crate) fn prepare(
             if !q.fits(11, 3) {
                 return Err(Issue::new(at, "phase.quantity", "invalid BillQty", SOURCE));
             }
-            if line.item.facts.lump_sum.declared && exceeds_lump_sum(q) {
+            let lump_sum = line
+                .entry
+                .item()
+                .is_some_and(|i| yes(i.lump_sum_item.as_ref()));
+            if lump_sum && exceeds_lump_sum(q) {
                 return Err(Issue::new(
                     at,
                     "phase.quantity",
@@ -222,10 +221,11 @@ pub(crate) fn prepare(
         } else {
             open.push(Issue::new(at, "phase.quantity", "missing BillQty", SOURCE));
         }
-        let facts = &mut line.item.facts;
-        facts.quantity = qty.cloned();
+        line.terms.quantity = qty;
         // An implicit contract quantity of one is not an invoice quantity.
-        facts.lump_sum.declared = false;
+        if line.terms.measure == Measure::LumpSum {
+            line.terms.measure = Measure::Stated;
+        }
     }
     if supplied != quantities.len() {
         return Err(Issue::new(
@@ -235,12 +235,8 @@ pub(crate) fn prepare(
             SOURCE,
         ));
     }
-    bill.positions.retain(|p| {
-        p.item
-            .id
-            .as_ref()
-            .is_some_and(|id| !bill.omitted.contains(id))
-    });
+    bill.positions
+        .retain(|p| p.entry.id().is_some_and(|id| !bill.omitted.contains(id)));
     Ok(Billing {
         prices: price(bill, bill),
         open,

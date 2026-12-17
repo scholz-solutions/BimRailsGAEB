@@ -22,15 +22,20 @@ pub struct EstimateData {
 const SOURCE: &str = "GAEB 3.1 §4.3, 3.2–3.4 §§3.3, 5.1 and X82 tgItem/tgMarkupItem";
 
 impl EstimateData {
-    fn apply(&self, id: &str, position: &mut Position, open: &mut Vec<Issue>) -> Result<(), Issue> {
-        let facts = &mut position.item.facts;
+    fn apply<'a>(
+        &'a self,
+        id: &str,
+        position: &mut Position<'a>,
+        open: &mut Vec<Issue>,
+    ) -> Result<(), Issue> {
         let price = self.prices.get(id);
         let qty = self.quantities.get(id);
         let percent = self.markups.get(id);
-        let at = position.item.offset;
+        let at = position.offset();
+        let facts = &mut position.terms;
         if price.is_some() && position.markup.is_some()
             || percent.is_some() && position.markup.is_none()
-            || qty.is_some() && !facts.free_quantity
+            || qty.is_some() && !facts.free_quantity()
         {
             return Err(Issue::new(
                 at,
@@ -39,19 +44,19 @@ impl EstimateData {
                 SOURCE,
             ));
         }
-        if let Some(q) = qty {
-            facts.quantity = Some(q.clone());
+        if qty.is_some() {
+            facts.quantity = qty;
         }
-        if let Some(up) = price {
-            facts.unit_price = Some(up.clone());
+        if price.is_some() {
+            facts.unit_price = price;
         }
         if let Some(rate) = percent {
             position.percentage = Some(rate.clone());
         }
-        if facts.status.cancelled {
+        if facts.cancelled {
             return Ok(());
         }
-        if facts.free_quantity && facts.quantity.is_none() {
+        if facts.free_quantity() && facts.quantity.is_none() {
             open.push(Issue::new(
                 at,
                 "phase.quantity",
@@ -74,24 +79,26 @@ impl EstimateData {
         Ok(())
     }
 
-    pub(crate) fn prepare(&self, bill: &mut Award) -> Result<(Prices, Vec<Issue>), Issue> {
+    pub(crate) fn prepare<'a>(
+        &'a self,
+        bill: &mut Award<'a>,
+    ) -> Result<(Prices, Vec<Issue>), Issue> {
         let mut open = Vec::new();
         let mut ids = HashSet::new();
         for position in &mut bill.positions {
             let id = position
-                .item
-                .id
-                .clone()
-                .filter(|id| !id.is_empty() && ids.insert(id.clone()))
+                .entry
+                .id()
+                .filter(|id| !id.is_empty() && ids.insert(*id))
                 .ok_or_else(|| {
                     Issue::new(
-                        position.item.offset,
+                        position.offset(),
                         "phase.id",
                         "missing or ambiguous item ID",
                         SOURCE,
                     )
                 })?;
-            self.apply(&id, position, &mut open)?;
+            self.apply(id, position, &mut open)?;
         }
         for id in self
             .prices
@@ -99,7 +106,7 @@ impl EstimateData {
             .chain(self.quantities.keys())
             .chain(self.markups.keys())
         {
-            if !ids.contains(id) {
+            if !ids.contains(id.as_str()) {
                 return Err(Issue::new(
                     bill.offset,
                     "phase.id",
@@ -112,7 +119,7 @@ impl EstimateData {
         for (row, line) in bill.positions.iter().zip(&prices.lines) {
             if row.markup.is_some() && line.basis.is_none() {
                 open.push(Issue::new(
-                    row.item.offset,
+                    row.offset(),
                     "phase.basis",
                     "unresolved surcharge base",
                     SOURCE,

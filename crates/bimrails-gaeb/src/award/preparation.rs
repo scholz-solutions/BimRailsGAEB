@@ -3,11 +3,11 @@
 use crate::Phase;
 mod sections;
 mod subitems;
-use super::{Award, Issue, ItemFacts, Offer, Position, contract::Prices, priced_offer};
+use super::{Award, Issue, Offer, Position, contract::Prices, priced_offer};
 use crate::{
     Decimal,
-    pricing::Basis,
-    rules::{PRICE_COMPONENTS, RuleContext},
+    pricing::{Basis, PriceTerms},
+    rules::{RuleContext, generated as r},
 };
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -95,14 +95,18 @@ pub(crate) struct Plan {
 
 const BID: &str = "GAEB 3.1 §4.3 and DA84, 3.2–3.4 §3.3, X84 Item and MarkupItem";
 
-fn declined(
+// The six component slots of a bidder's list.
+fn slots(components: &[Option<Decimal>]) -> [Option<&Decimal>; 6] {
+    std::array::from_fn(|i| components.get(i).and_then(Option::as_ref))
+}
+
+fn declined<'a>(
     position: &Position,
     id: &str,
     data: &BidData,
     profile: RuleContext,
-) -> Result<ItemFacts, Issue> {
-    let mut input = ItemFacts::default();
-    if !super::MISSING_OFFER.applies(profile)
+) -> Result<PriceTerms<'a>, Issue> {
+    if !r::ITEM_OFFER_MISSING.applies(profile)
         || position.markup.is_some()
         || data.prices.contains_key(id)
         || data.components.contains_key(id)
@@ -111,62 +115,71 @@ fn declined(
         || data.quantities.contains_key(id)
     {
         return Err(Issue::new(
-            position.item.offset,
+            position.offset(),
             "phase.input",
             "NotOffered requires an X84 item without price or quantity inputs",
-            super::NOT_OFFERED.meta.source(),
+            r::ITEM_NOT_OFFERED.source(),
         ));
     }
-    input.status.not_offered = true;
-    Ok(input)
+    Ok(PriceTerms {
+        not_offered: true,
+        ..PriceTerms::default()
+    })
 }
 
-fn terms(
+fn terms<'a>(
     position: &Position,
     id: &str,
-    data: &BidData,
+    data: &'a BidData,
     profile: RuleContext,
-) -> Result<ItemFacts, Issue> {
+) -> Result<PriceTerms<'a>, Issue> {
     if data.not_offered.contains(id) {
         return declined(position, id, data, profile);
     }
-    let unit_price = data.prices.get(id).cloned();
-    let quantity = data.quantities.get(id).cloned();
-    let discount = data.discounts.get(id).cloned();
+    let unit_price = data.prices.get(id);
+    let quantity = data.quantities.get(id);
+    let discount = data.discounts.get(id);
     if discount.is_some() && position.markup.is_none() && unit_price.is_none() {
         return Err(Issue::new(
-            position.item.offset,
+            position.offset(),
             "phase.input",
             "DiscountPcnt requires UP in the same item price sequence",
             "GAEB 3.1–3.4 X84/X85 tgItem",
         ));
     }
-    let components = data.components.get(id).cloned().unwrap_or_default();
+    let components = data.components.get(id).map_or(&[][..], Vec::as_slice);
     let bad_kind = position.markup.is_some() && (unit_price.is_some() || !components.is_empty())
         || position.markup.is_none() && data.markups.contains_key(id);
-    if bad_kind || (quantity.is_some() && !position.item.facts.free_quantity) {
+    if bad_kind || (quantity.is_some() && !position.terms.free_quantity()) {
         return Err(Issue::new(
-            position.item.offset,
+            position.offset(),
             "phase.input",
             "bidder input does not match the requested field",
             BID,
         ));
     }
-    let input = ItemFacts::bid(unit_price, quantity, components, discount);
-    if input.components.len() > 6 {
+    let input = PriceTerms {
+        quantity,
+        unit_price,
+        components: slots(components),
+        discount,
+        ..PriceTerms::default()
+    };
+    if components.len() > 6 {
         return Err(Issue::new(
-            position.item.offset,
+            position.offset(),
             "phase.components",
             "at most six unit price components",
             super::BREAKDOWN,
         ));
     }
-    if !position.missing_components(&input) && PRICE_COMPONENTS.rejects(profile, &input) {
+    if !position.missing_components(&input) && PriceTerms::PRICE_COMPONENTS.rejects(profile, &input)
+    {
         return Err(Issue::new(
-            position.item.offset,
+            position.offset(),
             "phase.components",
-            PRICE_COMPONENTS.meta.message(),
-            PRICE_COMPONENTS.meta.source(),
+            r::ITEM_PRICE_COMPONENTS.message(),
+            r::ITEM_PRICE_COMPONENTS.source(),
         ));
     }
     Ok(input)
@@ -174,7 +187,8 @@ fn terms(
 
 struct Quote<'a> {
     position: &'a Position<'a>,
-    input: ItemFacts,
+    input: PriceTerms<'a>,
+    components: &'a [Option<Decimal>],
     percentage: Option<&'a Decimal>,
 }
 
@@ -191,7 +205,7 @@ impl Plan {
                 .get(id.as_str())
                 .and_then(|&i| award.positions.get(i))
                 .ok_or_else(|| issue(award.offset, "unknown bidder comment item"))?;
-            let at = item.item.offset;
+            let at = item.offset();
             if award.comment_permission().is_none() {
                 return Err(issue(at, "bidder comments were not enabled by X83"));
             }
@@ -222,8 +236,8 @@ impl Plan {
             .and_then(|kind| basis.base(kind, listed))
             .cloned();
         let offer = priced_offer(basis, position, input, percentage, listed);
-        let offset = position.item.offset;
-        let free = position.item.facts.free_quantity;
+        let offset = position.offset();
+        let free = position.terms.free_quantity();
         if free && input.quantity.is_none() && !offer.not_offered {
             self.open.push(Issue::new(
                 offset,
@@ -249,10 +263,7 @@ impl Plan {
                     BID,
                 ));
             }
-        } else if !offer.not_offered
-            && input.unit_price.is_none()
-            && !position.item.facts.status.cancelled
-        {
+        } else if !offer.not_offered && input.unit_price.is_none() && !position.terms.cancelled {
             self.open
                 .push(Issue::new(offset, "phase.price", "missing unit price", BID));
         }
@@ -262,10 +273,10 @@ impl Plan {
             Line {
                 offer,
                 base,
-                discount: input.discount.clone(),
+                discount: input.discount.cloned(),
                 free,
                 unit_only: position.unit_only,
-                components: input.components.clone(),
+                components: quote.components.to_vec(),
                 texts,
             },
         );
@@ -335,13 +346,12 @@ impl Plan {
         let mut quotes = Vec::with_capacity(award.positions.len());
         for position in &award.positions {
             let id = position
-                .item
-                .id
-                .as_deref()
+                .entry
+                .id()
                 .filter(|id| ids.insert(*id, quotes.len()).is_none())
                 .ok_or_else(|| {
                     Issue::new(
-                        position.item.offset,
+                        position.offset(),
                         "phase.id",
                         "missing or ambiguous item ID",
                         BID,
@@ -350,6 +360,7 @@ impl Plan {
             quotes.push(Quote {
                 position,
                 input: terms(position, id, data, profile)?,
+                components: data.components.get(id).map_or(&[][..], Vec::as_slice),
                 percentage: data.markups.get(id),
             });
         }
@@ -363,7 +374,7 @@ impl Plan {
             });
             if position.missing_components(&quote.input) {
                 plan.open.push(Issue::new(
-                    position.item.offset,
+                    position.offset(),
                     "phase.components",
                     "missing requested unit price components",
                     super::BREAKDOWN,

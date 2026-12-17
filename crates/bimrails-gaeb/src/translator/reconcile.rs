@@ -4,7 +4,7 @@
 use super::{
     Source,
     award::confirmation::surcharge,
-    boq::{self, Entry, Facts, position_number, token},
+    boq::{self, Entry, position_number, token},
     invoice::family,
 };
 use crate::Phase;
@@ -13,8 +13,8 @@ use crate::{
     cost::normalized_key,
     generated::central::{self, Element as Node, RefGroupMember},
     model::{Trail, walk},
-    reconcile::{Bill, Project, accepts_total, element_total, full_number},
-    rules::ItemFacts,
+    pricing::PriceTerms,
+    reconcile::{Bill, Project, accepts_total, amended, element_total, full_number},
 };
 use std::collections::HashMap;
 
@@ -103,19 +103,19 @@ pub(super) fn priced(
         let extra = entry
             .item()
             .and_then(|item| additions.get(&item.at.start()).copied());
-        let mut facts = entry.facts();
-        if let Some(extra) = extra {
-            extra.apply(&mut facts);
-        }
+        let terms = match (entry, extra) {
+            (Entry::Item(item), Some(extra)) => amended(item, extra),
+            _ => entry.terms(),
+        };
         // GAEB 3.2 §10.2, 3.3/3.4 §§4.5.4, 10.3.2. Lib5x tgMarkupItem
         // permits the discounted IT without the operands for recalculation.
         let total = match entry {
-            Entry::Markup(item) if !facts.status.cancelled => {
+            Entry::Markup(item) if !terms.cancelled => {
                 surcharge(item).or_else(|| item.it.as_ref().map(|total| total.value().clone()))
             }
-            _ => {
-                crate::pricing::item_total(&facts).or_else(|| reported_total(entry, extra, &facts))
-            }
+            _ => terms
+                .item_total()
+                .or_else(|| reported_total(entry, extra, &terms)),
         };
         items.push((number, total, entry.at().start()));
     }
@@ -223,7 +223,7 @@ fn catalog(
 fn reported_total(
     entry: Entry<'_>,
     extra: Option<&central::Item>,
-    item: &ItemFacts,
+    item: &PriceTerms<'_>,
 ) -> Option<bigdecimal::BigDecimal> {
     let stated = match entry {
         Entry::Item(x) => x.it.as_ref(),
@@ -231,7 +231,7 @@ fn reported_total(
     };
     let updated = extra.and_then(|n| n.it.as_ref());
     let field = updated.or(stated)?;
-    let base = (extra.is_some() && updated.is_none()).then(|| entry.facts());
+    let base = (extra.is_some() && updated.is_none()).then(|| entry.terms());
     if !accepts_total(item, base.as_ref()) {
         return None;
     }

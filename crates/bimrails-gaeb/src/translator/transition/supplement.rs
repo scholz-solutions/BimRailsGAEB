@@ -196,7 +196,13 @@ impl Document {
         requested: &BTreeSet<String>,
     ) -> Result<Derivation, Diagnostic> {
         let mut derive = Derive::new(self, route, data)?;
-        let selected = supplement::select(self.content.positions(), requested)
+        let entries = self
+            .central()
+            .zip(self.profile())
+            .map_or_else(Vec::new, |(root, profile)| {
+                crate::bill::section::entries(root, profile.family)
+            });
+        let selected = supplement::select(entries.into_iter(), requested)
             .map_err(|issue| self.diagnostic(issue))?;
         if !selected.covers(requested) {
             return Err(Diagnostic {

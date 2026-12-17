@@ -1,8 +1,9 @@
 //! The sections of a bill of quantities: the bill itself and its categories,
 //! with what several rules and operations read from them.
 
+use super::entry::{Entry, alternative};
 use crate::{
-    generated::central::{self, BoQBodyMember, Element},
+    generated::central::{self, BoQBodyMember, Element, ItemlistMember},
     pricing::Adjustment,
 };
 
@@ -41,6 +42,60 @@ pub(crate) fn categories(
         BoQBodyMember::BoQCtgy(c) => Some(&**c),
         _ => None,
     })
+}
+
+/// What the bill and the categories above a position state for it.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Above {
+    // GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3: a position inside a bill or category
+    // marked with CONo is a supplement position.
+    pub supplement: bool,
+    // GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2: a category above is an alternative
+    // that is not chosen.
+    pub alternative: bool,
+}
+
+/// Visit every position of a bill in document order.
+pub(crate) fn positions<'a>(bill: &'a central::BoQ, visit: &mut dyn FnMut(Entry<'a>, Above)) {
+    fn below<'a>(
+        body: &'a central::BoQBody,
+        above: Above,
+        visit: &mut dyn FnMut(Entry<'a>, Above),
+    ) {
+        for member in body.itemlist.iter().flat_map(|list| &list.items) {
+            match member {
+                ItemlistMember::Item(item) => visit(Entry::Item(item), above),
+                ItemlistMember::MarkupItem(item) => visit(Entry::Markup(item), above),
+                _ => {}
+            }
+        }
+        for category in categories(body) {
+            let above = Above {
+                supplement: above.supplement || category.co_no.is_some(),
+                alternative: above.alternative
+                    || alternative(category.accepted.as_ref(), category.alnb_ser_no.as_ref()),
+            };
+            if let Some(inner) = &category.boq_body {
+                below(inner, above, visit);
+            }
+        }
+    }
+    let above = Above {
+        supplement: bill.boq_info.as_ref().is_some_and(|i| i.co_no.is_some()),
+        alternative: false,
+    };
+    if let Some(inner) = &bill.boq_body {
+        below(inner, above, visit);
+    }
+}
+
+/// The positions of the bills of a document, in document order.
+pub(crate) fn entries(root: &central::Root, family: crate::Family) -> Vec<Entry<'_>> {
+    let mut found = Vec::new();
+    for bill in bills(root, family) {
+        positions(bill, &mut |entry, _| found.push(entry));
+    }
+    found
 }
 
 /// The one adjustment of tgTotals, or `Err` if it states several.

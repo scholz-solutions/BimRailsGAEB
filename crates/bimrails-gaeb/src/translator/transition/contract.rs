@@ -601,8 +601,7 @@ impl Document {
             if let Some(base) = &line.basis {
                 work.amount(*item, *reply, "ITMarkup", Some(base))?;
             }
-            if line.total.is_none() && !position.unit_only && !position.item.facts.status.cancelled
-            {
+            if line.total.is_none() && !position.unit_only && !position.terms.cancelled {
                 let missing = work.error(item.at, "phase.price", "missing offered amount");
                 work.open.push(missing);
             }

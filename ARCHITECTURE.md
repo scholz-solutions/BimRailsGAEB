@@ -219,9 +219,9 @@ the way out it runs the generated writing and the canonical writer. Only the
 identity of a file and the length limits of its numbers are read from the
 parse tree; every other fact comes from the central model. `written` builds
 the document of a model that was written with an XSD, without parsing the
-text again. Next to the central model a document keeps the positions of its
-bill as the family modules and the rules on single positions read them, and
-the digits of its numbers as the file wrote them.
+text again. Next to the central model a document keeps only the digits of
+its numbers as the file wrote them, because the model holds a number by its
+value.
 
 The operations on a document live here too. `edits` changes positions and
 categories in a copy of the central model, `conversion` writes the model with
@@ -250,7 +250,10 @@ Business logic on the central model, one module per document family:
 
 `bill` holds what the families share: positions, the sections that group
 them (the bill and its categories, with their totals) and the ordinal number
-OZ, which identifies a position by its category path and item number. A request that uses an OZ twice is still read, checked and
+OZ, which identifies a position by its category path and item number. A
+position is a view that borrows an item or a markup item from the central
+model; what it states to be priced, such as quantity, unit price and
+discount, is borrowed from it in turn when a rule or a calculation asks. A request that uses an OZ twice is still read, checked and
 can be renumbered; only a bid, an alternative or a contract that answers it
 is refused, because these name the positions of the request by OZ.
 
@@ -270,10 +273,12 @@ Business checks from the Fachdokumentation. Each rule is one row in
 section of the Fachdokumentation it implements. `build.rs` turns the rows into
 Rust constants at build time.
 
-The rules are grouped by what they judge, one module per group: `numbering`
-the OZ mask and the numbers it governs, `structure` the layout of a bill and
-its references, `text` the additions and styles of descriptions, and `costs`,
-`invoice`, `order`, `takeoff` and `sustainability` their part of a document.
+The rules are grouped by what they judge, one module per group: `items`
+the quantity, unit, price, total and content of single positions,
+`numbering` the OZ mask and the numbers it governs, `structure` the layout of
+a bill and its references, `text` the additions and styles of descriptions,
+and `costs`, `invoice`, `order`, `takeoff` and `sustainability` their part of
+a document.
 Each module has a function `check` that walks the central model once when
 `Document::check_rules` runs, and nothing of the walk is kept. A rule has one
 of two forms. Where several rules judge the same subject, each is a row of a
@@ -294,9 +299,8 @@ flowchart LR
   check --> findings[findings]
 ```
 
-The rules on single positions (quantity, unit, price, total) and on the
-digits of numbers do not walk the model: they are tables over what the
-translator read from each position and from the file.
+Only the rules on the digits of numbers do not walk the model: they are a
+table over the digits the translator noted when it read the file.
 
 The checks across two documents (`check_bid`, `check_award`,
 `check_order` and the others) are rows of the same table; their phases name
@@ -405,8 +409,8 @@ These topics affect every component:
   path, and list fields that a party still has to fill in, such as bid prices,
   as `open`.
 - **Threads:** the library starts no thread unless the Cargo feature
-  `parallel` is enabled; then it reads large documents on a second thread. The
-  Python package enables it.
+  `parallel` is enabled; then it compares two documents and checks the prices
+  of a large bid on a second thread. The Python package enables it.
 - **Schemas:** the official XSDs are not in the repository. `codegen/fetch.py`
   downloads them and checks their checksums, for code generation and for the
   tests.

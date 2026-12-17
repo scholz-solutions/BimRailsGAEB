@@ -1,6 +1,6 @@
 //! Validates bidder prices, quantities and components for numbered subdescriptions of a bid.
 //! GAEB 3.1 §§2.7.4.2, 2.8.2.8, 3.2–3.4 §4.4.2 and `tgSubDescr`.
-use super::{Award, BidData, Decimal, Issue, ItemFacts, PRICE_COMPONENTS, Plan, RuleContext};
+use super::{Award, BidData, Decimal, Issue, Plan, PriceTerms, RuleContext, r, slots};
 use crate::Phase;
 use crate::{award::SubItem, rules::digits::integer_digits};
 use std::collections::HashMap;
@@ -20,10 +20,10 @@ pub struct SubBid {
 }
 
 impl SubBid {
-    fn check(&self, part: &SubItem, profile: RuleContext) -> Result<ItemFacts, Issue> {
+    fn check(&self, part: &SubItem, profile: RuleContext) -> Result<PriceTerms<'_>, Issue> {
         let issue = |code, text| Issue::new(part.offset, code, text, SOURCE);
         if self.price.is_some() && !part.price_required
-            || self.quantity.is_some() && !part.facts.free_quantity
+            || self.quantity.is_some() && !part.terms.free_quantity()
         {
             return Err(issue("phase.input", "subdescription field not requested"));
         }
@@ -45,13 +45,14 @@ impl SubBid {
                 "GAEB 3.1–3.4 §2.1.2 and tgSubDescr",
             ));
         }
-        let input = ItemFacts::bid(
-            self.price.clone(),
-            self.quantity.clone(),
-            self.components.clone(),
-            None,
-        );
-        if part.invalid_components(&input)
+        let input = PriceTerms {
+            quantity: self.quantity.as_ref(),
+            unit_price: self.price.as_ref(),
+            components: slots(&self.components),
+            ..PriceTerms::default()
+        };
+        if self.components.len() > 6
+            || part.invalid_components(&input)
             || self.price.is_none() && self.components.iter().any(Option::is_some)
         {
             return Err(issue(
@@ -59,12 +60,13 @@ impl SubBid {
                 "invalid subdescription component slots or absent UP",
             ));
         }
-        if !part.missing_components(&input) && PRICE_COMPONENTS.rejects(profile, &input) {
+        if !part.missing_components(&input) && PriceTerms::PRICE_COMPONENTS.rejects(profile, &input)
+        {
             return Err(Issue::new(
                 part.offset,
                 "phase.components",
-                PRICE_COMPONENTS.meta.message(),
-                PRICE_COMPONENTS.meta.source(),
+                r::ITEM_PRICE_COMPONENTS.message(),
+                r::ITEM_PRICE_COMPONENTS.source(),
             ));
         }
         Ok(input)
@@ -87,7 +89,7 @@ impl Plan {
         if part.price_required && input.unit_price.is_none() {
             missing("phase.price", "missing subdescription unit price");
         }
-        if part.facts.free_quantity && input.quantity.is_none() {
+        if part.terms.free_quantity() && input.quantity.is_none() {
             missing("phase.quantity", "missing subdescription quantity");
         }
         if part.missing_components(&input) {
@@ -118,7 +120,7 @@ impl Plan {
             if row.subitems.is_empty() {
                 continue;
             }
-            let id = row.item.id.as_deref().unwrap_or_default();
+            let id = row.entry.id().unwrap_or_default();
             let declined = data.not_offered.contains(id);
             for part in &row.subitems {
                 let input = values.remove(&(id, part.number));
@@ -129,7 +131,7 @@ impl Plan {
                         part.offset,
                         "phase.input",
                         "subdescription of a declined position",
-                        super::super::NOT_OFFERED.meta.source(),
+                        r::ITEM_NOT_OFFERED.source(),
                     ));
                 }
                 let description = &part.description;

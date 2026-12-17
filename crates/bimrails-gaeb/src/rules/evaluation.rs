@@ -1,67 +1,19 @@
-//! Applies the business rules to one document: the rules on single positions
-//! to what the translator read from each, every other group to the central
-//! model. `registry` lists every rule these checks apply.
+//! Applies the business rules to one document, one group after the other.
+//! `registry` lists every rule these checks apply.
 use super::{
-    BusinessRule, Findings, ITEM_RULES, ITEM_TOTAL, Issue, ObservedItem, PRICE_COMPONENTS, Rule,
-    contents, costs,
+    BusinessRule, Findings, Issue, costs,
     digits::{self, Width},
-    invoice, numbering, order, structure, sustainability, takeoff, text,
+    invoice, items, numbering, order, structure, sustainability, takeoff, text,
 };
-use crate::{At, Profile, generated::central, measurement::QtyDeterm};
+use crate::{Profile, generated::central, measurement::QtyDeterm};
 
-impl Findings {
-    fn active<T>(&self, rules: &'static [Rule<T>]) -> Vec<&'static Rule<T>> {
-        rules.iter().filter(|r| r.applies(self.context)).collect()
-    }
-
-    // One pass over the positions: a bill of a hundred thousand items does
-    // not fit in the CPU cache, and each further pass would read it again.
-    // Issues keep the order of one pass per rule group.
-    fn items<'a>(&mut self, positions: impl Iterator<Item = &'a ObservedItem>) {
-        let context = self.context;
-        let item_rules = self.active(ITEM_RULES);
-        let total_rules = self.active(std::slice::from_ref(&ITEM_TOTAL));
-        let price_rules = self.active(std::slice::from_ref(&PRICE_COMPONENTS));
-        let full_rules = self.active(contents::RULES);
-        let change_rules = self.active(contents::CHANGE_RULES);
-        let mut found: [Vec<Issue>; 5] = Default::default();
-        let [items, totals, prices, full, changes] = &mut found;
-        for position in positions {
-            let facts = &position.facts;
-            violations(&change_rules, position.offset, &facts.content, changes);
-            if position.is_markup {
-                continue;
-            }
-            violations(&item_rules, position.offset, facts, items);
-            if let Some(stated) = &position.total {
-                violations(&total_rules, stated.offset, position, totals);
-            }
-            for (offset, sub) in &position.sub_prices {
-                violations(&price_rules, *offset, sub, prices);
-            }
-            if facts.full_required(context) {
-                violations(&full_rules, position.offset, &facts.content, full);
-            }
-        }
-        self.issues.extend(found.into_iter().flatten());
-    }
-}
-
-fn violations<T>(
-    rules: &[&Rule<T>],
-    offset: impl Into<At> + Copy,
-    facts: &T,
-    issues: &mut Vec<Issue>,
-) {
-    for rule in rules.iter().filter(|r| (r.violated)(facts)) {
-        issues.push(Issue::of(offset, rule.meta));
-    }
-}
-
-/// What a document states apart from its positions, for [`check`].
+/// A document and what its central model does not say, for [`check`].
 pub(crate) struct Subject<'a> {
     pub root: Option<&'a central::Root>,
     pub profile: Profile,
+    /// Whether the calculations of the family can read the bill, so that
+    /// the totals of its items are compared with their prices.
+    pub totals: bool,
     /// The digits of the numbers, as the file wrote them.
     pub widths: &'a [(usize, Width)],
     /// The takeoffs embedded in the bill, where their totals are checked.
@@ -69,14 +21,11 @@ pub(crate) struct Subject<'a> {
 }
 
 /// Every violation in one document, one group of rules after the other.
-pub(crate) fn check<'a>(
-    subject: &Subject<'_>,
-    positions: impl Iterator<Item = &'a ObservedItem>,
-) -> Vec<Issue> {
+pub(crate) fn check(subject: &Subject<'_>) -> Vec<Issue> {
     let profile = subject.profile;
     let mut run = Findings::new(profile.rules());
-    run.items(positions);
     if let Some(root) = subject.root {
+        items::check(root, profile, subject.totals, &mut run);
         numbering::check(root, profile, &mut run);
         costs::check(root, profile, &mut run);
         invoice::check(root, profile, &mut run);

@@ -4,7 +4,7 @@ use super::{Position, priced_offer};
 use crate::{
     Decimal, ItemAmount,
     bill::{MarkupReference, Portion},
-    pricing::{Adjustment, Basis},
+    pricing::{Adjustment, Basis, PriceTerms},
 };
 use bigdecimal::{BigDecimal, RoundingMode, Signed, Zero};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -45,7 +45,7 @@ pub(crate) struct Contract<'a> {
 pub(super) fn referenced<'a, 'b: 'a>(
     lines: &[MarkupReference],
     omitted: &HashSet<String>,
-    lookup: impl Fn(&str) -> Option<(&'a Position<'b>, &'a super::ItemFacts)>,
+    lookup: impl Fn(&str) -> Option<(&'a Position<'b>, &'a PriceTerms<'b>)>,
 ) -> Option<BigDecimal> {
     if lines.is_empty() {
         return None;
@@ -62,13 +62,13 @@ pub(super) fn referenced<'a, 'b: 'a>(
             if line.markup.is_some() {
                 return None;
             }
-            if line.item.facts.status.cancelled || line.unit_only || facts.status.not_offered {
+            if line.terms.cancelled || line.unit_only || facts.not_offered {
                 return Some(BigDecimal::from(0));
             }
             let amount = super::offer(line, facts).contribution.map(|n| n.0);
             match &reference.portion {
                 None => amount,
-                Some(Portion::Quantity(qty)) => facts.price_terms()?.total(Some(qty), false),
+                Some(Portion::Quantity(qty)) => facts.offered()?.total(Some(qty), false),
                 Some(Portion::Share { sub, contract }) => {
                     share_of(&amount?, sub, contract.as_ref()?)
                 }
@@ -231,7 +231,7 @@ impl Contract<'_> {
             .sections
             .iter()
             .flat_map(|s| &s.lines)
-            .filter_map(|line| Some((line.position.item.id.as_deref()?, &line.position)))
+            .filter_map(|line| Some((line.position.entry.id()?, &line.position)))
             .collect();
         let mut totals: Vec<_> = self.sections.iter().map(|_| Amounts::default()).collect();
         for (index, section) in self.sections.iter().enumerate().rev() {
@@ -240,20 +240,20 @@ impl Contract<'_> {
             for line in &section.lines {
                 let p = &line.position;
                 let list = referenced(&p.references, &self.omitted, |id| {
-                    items.get(id).map(|&item| (item, &item.item.facts))
+                    items.get(id).map(|&item| (item, &item.terms))
                 });
                 let value = priced_offer(
                     &mut basis,
                     p,
-                    &p.item.facts,
+                    &p.terms,
                     p.percentage.as_ref(),
                     list.as_ref(),
                 )
                 .contribution
                 .map(|n| n.0);
                 // BVBS AVA 3.3 §4.5: the XML retains nominal prices even for unselected alternatives.
-                if !p.unit_only && !p.item.facts.status.cancelled {
-                    record(p.item.id.as_deref()?, value.as_ref());
+                if !p.unit_only && !p.terms.cancelled {
+                    record(p.entry.id()?, value.as_ref());
                 }
                 if let Some(value) = value {
                     subtotal.add(line.vat.as_ref().or(section.vat.as_ref()), &value);
