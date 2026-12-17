@@ -2,11 +2,16 @@
 //! GAEB 3.2 §10.2, 3.3/3.4 §10.3.2.
 use super::{Findings, Rule, generated};
 use crate::{
-    At, PositionNumber, Profile,
-    bill::{entry::Entry, section::bills},
+    At, Diagnostic, PositionNumber, Profile,
+    bill::{
+        entry::{self, Entry, position_number},
+        section::bills,
+    },
     cost::cost_key,
     generated::central::{self, Element},
+    locations::Source,
     model::walk,
+    rules::text::label,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -87,6 +92,87 @@ pub(crate) struct Line<'a> {
 pub(crate) struct Bill<'a> {
     pub currency: Option<(crate::At, String)>,
     pub lines: Vec<Line<'a>>,
+}
+
+// GAEB 3.2–3.4 tgTextComplement: the bidder additions a position asks for, by label.
+fn complements(entry: Entry<'_>) -> Vec<(At, (bool, &str))> {
+    let (name, element) = match entry {
+        Entry::Item(x) => ("Item", Element::Item(x)),
+        Entry::Markup(x) => ("MarkupItem", Element::MarkupItem(x)),
+    };
+    let mut out = Vec::new();
+    walk(name, element, &mut |trail| {
+        if let Some(&(_, Element::TextComplement(gap))) = trail.last()
+            && gap.kind.as_deref() == Some("Bidder")
+            && let Some(mark) = &gap.mark_lbl
+        {
+            out.push((At::of(gap.at), label(mark.lexical())));
+        }
+    });
+    out
+}
+
+impl<'a> Bill<'a> {
+    /// The single bill of an award document or an elemental costing.
+    pub(crate) fn read(
+        root: &'a central::Root,
+        profile: Profile,
+        src: Source<'_>,
+    ) -> Result<Self, Diagnostic> {
+        let (_, top) = root.element();
+        let group = root.family(profile.family).ok_or_else(|| {
+            src.error(
+                At::of(top.at()),
+                "gaeb.missing",
+                &format!("missing {}", profile.family.as_str()),
+            )
+        })?;
+        let currency =
+            |info: Option<&'a String>, at| info.map(|cur| (At::child(at, "Cur"), cur.clone()));
+        let (currency, bills, at) = match group {
+            Element::Award(x) if profile.family == crate::Family::Award => (
+                x.award_info
+                    .as_deref()
+                    .and_then(|i| currency(i.cur.as_ref(), i.at)),
+                x.boq.as_deref().map_or(&[][..], std::slice::from_ref),
+                x.at,
+            ),
+            Element::ElementalCosting(x) => (
+                x.ec_info
+                    .as_deref()
+                    .and_then(|i| currency(i.cur.as_ref(), i.at)),
+                x.boq.as_slice(),
+                x.at,
+            ),
+            _ => {
+                return Err(src.error(
+                    At::of(group.at()),
+                    "gaeb.phase",
+                    "expected a bill of quantities",
+                ));
+            }
+        };
+        let bill = match bills {
+            [] => return Err(src.error(At::of(at), "gaeb.missing", "missing BoQ")),
+            [bill] => bill,
+            [_, extra, ..] => {
+                return Err(src.error(At::of(extra.at), "bill.ambiguous", "expected one bill"));
+            }
+        };
+        let mut lines = vec![];
+        for (trail, entry) in entry::entries("BoQ", Element::BoQ(bill)) {
+            lines.push(Line {
+                number: position_number(&trail, entry, src)?,
+                offset: At::of(entry.at()),
+                surcharge: entry.is_markup(),
+                approaches: entry.item().map_or_else(Vec::new, |item| {
+                    item.cost_approach.iter().map(|n| At::of(n.at)).collect()
+                }),
+                complements: complements(entry),
+            });
+        }
+        Ok(Self { currency, lines })
+    }
 }
 
 impl Bill<'_> {

@@ -1,185 +1,15 @@
-//! Reads the cost approaches of X50, X51, X52 and X80 from the central model, and the bill and
-//! the calculation that `check_calculation` compares. The rules are in `crate::rules::costs`.
+//! Lists the cost approaches of X50, X51, X52 and X80 and checks an X52
+//! calculation against its bill. The rules are in `crate::rules::costs`.
 
-use super::{Source, invoice::family};
-use crate::Phase;
-use crate::bill::{
-    entry::{self, Entry, position_number},
-    section::bills,
-};
 use crate::{
-    At, CostApproach, Decimal, Diagnostic, Document, Profile,
-    cost::cost_key,
-    generated::central::{self, Element},
-    model::walk,
+    CostApproach, Diagnostic, Document, Phase,
+    bill::section::bills,
+    cost::approaches,
     rules::{
         self, Findings,
-        costs::{Bill, Line, PHASES, definitions},
-        text::label,
+        costs::{Bill, PHASES},
     },
 };
-use std::{borrow::Cow, collections::HashMap};
-
-fn blank(value: &str) -> bool {
-    value.trim().is_empty()
-}
-
-// The items of a bill, in document order.
-fn items(bill: &central::BoQ) -> impl Iterator<Item = &central::Item> {
-    entry::entries("BoQ", Element::BoQ(bill))
-        .into_iter()
-        .filter_map(|(_, entry)| entry.item())
-}
-
-// GAEB 3.2–3.4 tgTextComplement: the bidder additions a position asks for, by label.
-fn complements(entry: Entry<'_>) -> Vec<(At, (bool, &str))> {
-    let (name, element) = match entry {
-        Entry::Item(x) => ("Item", Element::Item(x)),
-        Entry::Markup(x) => ("MarkupItem", Element::MarkupItem(x)),
-    };
-    let mut out = Vec::new();
-    walk(name, element, &mut |trail| {
-        if let Some(&(_, Element::TextComplement(gap))) = trail.last()
-            && gap.kind.as_deref() == Some("Bidder")
-            && let Some(mark) = &gap.mark_lbl
-        {
-            out.push((At::of(gap.at), label(mark.lexical())));
-        }
-    });
-    out
-}
-
-fn calculation_bill<'a>(
-    root: &'a central::Root,
-    profile: Profile,
-    src: Source<'_>,
-) -> Result<Bill<'a>, Diagnostic> {
-    let (_, top) = root.element();
-    let group = family(root, profile.family.as_str()).ok_or_else(|| {
-        src.error(
-            At::of(top.at()),
-            "gaeb.missing",
-            &format!("missing {}", profile.family.as_str()),
-        )
-    })?;
-    let currency =
-        |info: Option<&'a String>, at| info.map(|cur| (At::child(at, "Cur"), cur.clone()));
-    let (currency, bills, at) = match group {
-        Element::Award(x) if profile.family == crate::Family::Award => (
-            x.award_info
-                .as_deref()
-                .and_then(|i| currency(i.cur.as_ref(), i.at)),
-            x.boq.as_deref().map_or(&[][..], std::slice::from_ref),
-            x.at,
-        ),
-        Element::ElementalCosting(x) => (
-            x.ec_info
-                .as_deref()
-                .and_then(|i| currency(i.cur.as_ref(), i.at)),
-            x.boq.as_slice(),
-            x.at,
-        ),
-        _ => {
-            return Err(src.error(
-                At::of(group.at()),
-                "gaeb.phase",
-                "expected a bill of quantities",
-            ));
-        }
-    };
-    let bill = match bills {
-        [] => return Err(src.error(At::of(at), "gaeb.missing", "missing BoQ")),
-        [bill] => bill,
-        [_, extra, ..] => {
-            return Err(src.error(At::of(extra.at), "bill.ambiguous", "expected one bill"));
-        }
-    };
-    let mut lines = vec![];
-    for (trail, entry) in entry::entries("BoQ", Element::BoQ(bill)) {
-        lines.push(Line {
-            number: position_number(&trail, entry, src)?,
-            offset: At::of(entry.at()),
-            surcharge: entry.is_markup(),
-            approaches: entry.item().map_or_else(Vec::new, |item| {
-                item.cost_approach.iter().map(|n| At::of(n.at)).collect()
-            }),
-            complements: complements(entry),
-        });
-    }
-    Ok(Bill { currency, lines })
-}
-
-fn units(bill: &central::BoQ) -> HashMap<Cow<'_, str>, Option<String>> {
-    let mut units = HashMap::new();
-    for kind in definitions(bill) {
-        if let Some(key) = cost_key(kind.key.as_deref()) {
-            units
-                .entry(key)
-                .and_modify(|unit| *unit = None)
-                .or_insert_with(|| kind.cost_type_unit.clone());
-        }
-    }
-    units
-}
-
-fn approach(
-    item: &central::Item,
-    node: &central::CostApproach,
-    catalog: &HashMap<Cow<'_, str>, Option<String>>,
-    src: Source<'_>,
-) -> Result<CostApproach, Diagnostic> {
-    let id = item
-        .id
-        .as_deref()
-        .ok_or_else(|| src.error(At::of(item.at), "gaeb.missing", "missing Item/@ID"))?;
-    let normalized = cost_key(node.key.as_deref())
-        .ok_or_else(|| src.error(At::of(node.at), "gaeb.missing", "missing CostApproach/@Key"))?;
-    let key = normalized.as_ref();
-    // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Keys are local to the containing BoQ.
-    // A blank unit is no unit transferred, so the cost type's unit applies.
-    let unit = node
-        .cost_approach_qu
-        .clone()
-        .filter(|s| !blank(s))
-        .or_else(|| catalog.get(key)?.clone())
-        .filter(|s| !blank(s))
-        .ok_or_else(|| {
-            src.error(
-                At::of(node.at),
-                "cost.unit",
-                "missing or ambiguous unit (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2)",
-            )
-        })?;
-    let number = |value: Option<&Decimal>, name| match value {
-        Some(v) if !v.fits(13, 3) => Err(src.error(
-            At::child(node.at, name),
-            "gaeb.number",
-            "expected tgDecimal_13_3",
-        )),
-        _ => Ok(value.cloned()),
-    };
-    let quantity = number(node.cost_approach_qty.as_ref(), "CostApproachQty")?;
-    let performance = number(node.performance.as_ref(), "Performance")?;
-    let value = number(node.value_.as_ref(), "Value")?;
-    Ok(CostApproach {
-        item_id: id.to_owned(),
-        key: normalized.into_owned(),
-        unit,
-        unit_cost: crate::cost::unit_cost(quantity.as_ref(), performance.as_ref(), value.as_ref())
-            .map(crate::Number),
-        quantity,
-        performance,
-        value,
-    })
-}
-
-fn approaches(bill: &central::BoQ, src: Source<'_>) -> Vec<Result<CostApproach, Diagnostic>> {
-    let catalog = units(bill);
-    items(bill)
-        .flat_map(|item| item.cost_approach.iter().map(move |node| (item, node)))
-        .map(|(item, node)| approach(item, node, &catalog, src))
-        .collect()
-}
 
 impl<T: crate::CostSource> crate::Translated<'_, T> {
     /// Check X52 cost types, cost approaches and bidder additions against this bill.
@@ -200,8 +30,8 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
         let left = self.source.central().ok_or_else(missing)?;
         let right = calculation.central().ok_or_else(missing)?;
         let mut found = Findings::new(target.rules());
-        calculation_bill(left, source, self.source.source())?.compare(
-            &calculation_bill(right, target, calculation.source())?,
+        Bill::read(left, source, self.source.source())?.compare(
+            &Bill::read(right, target, calculation.source())?,
             &mut found,
         );
         rules::costs::check(right, target, &mut found);

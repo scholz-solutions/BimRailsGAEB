@@ -1,8 +1,13 @@
 //! Gives typed access to the family of a document as `Model` and `Translated`,
 //! borrowed from its central model.
 
-use super::{Document, invoice, measurements, order};
-use crate::{Diagnostic, Model, Profile, award::Award, generated::central, invoice::Statement};
+use super::{Document, measurements};
+use crate::{
+    Diagnostic, Model, Profile,
+    award::Award,
+    generated::central,
+    invoice::{self, Statement},
+};
 
 // What the family of a document needs to be read: its bill with numbered
 // positions, the lines of an invoice, the terms of an order or the takeoffs.
@@ -19,8 +24,8 @@ fn readable(
                 .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
             crate::award::read::bill(gaeb, profile, src).map(drop)
         }
-        crate::Family::Invoice => invoice::project(root, profile, src).map(drop),
-        crate::Family::Order => order::read(root, src),
+        crate::Family::Invoice => invoice::read(root, profile, src).map(drop),
+        crate::Family::Order => crate::order::validate(root, src),
         crate::Family::QtyDeterm => measurements::project(root, profile, src).map(drop),
         crate::Family::ElementalCosting => elemental(root).map(drop).ok_or_else(|| {
             let (_, top) = root.element();
@@ -35,7 +40,7 @@ fn readable(
 
 // The QtyDeterm element of an X31.
 fn takeoff(root: &central::Root) -> Option<&central::QtyDetermination> {
-    match super::invoice::family(root, "QtyDeterm")? {
+    match root.family(crate::Family::QtyDeterm)? {
         central::Element::QtyDetermination(x) => Some(x),
         _ => None,
     }
@@ -43,7 +48,7 @@ fn takeoff(root: &central::Root) -> Option<&central::QtyDetermination> {
 
 // The ElementalCosting element of a GAEB_Cost document.
 fn elemental(root: &central::Root) -> Option<&central::ElementalCosting> {
-    match super::invoice::family(root, "ElementalCosting")? {
+    match root.family(crate::Family::ElementalCosting)? {
         central::Element::ElementalCosting(x) => Some(x),
         _ => None,
     }
@@ -129,7 +134,7 @@ impl Document {
 
     // The lines of an X86 contract or an X89/X89B invoice.
     pub(super) fn invoice_model(&self) -> Result<Statement<'_>, Diagnostic> {
-        invoice::project(self.root()?, self.identified()?, self.source())
+        invoice::read(self.root()?, self.identified()?, self.source())
     }
 }
 

@@ -1,44 +1,8 @@
-//! Reads X93, X94, X96 and X97 orders from the central model and checks
-//! request against reply.
+//! Lists the lines of X93, X94, X96 and X97 orders and checks request
+//! against reply.
 
-use crate::Phase;
 mod delivery;
-use super::Source;
-use crate::{
-    At, Decimal, Diagnostic, Document,
-    generated::central::{self, Element},
-    order::delivery::terms,
-};
-
-/// Rejects an order whose quantities or numeric terms are not numbers.
-pub(super) fn read(root: &central::Root, src: Source<'_>) -> Result<(), Diagnostic> {
-    let Some(order) = root.gaeb().and_then(|g| g.order.as_deref()) else {
-        return Ok(());
-    };
-    let terms = |element| {
-        terms(element).map(drop).map_err(|at| {
-            src.error(
-                at,
-                "order.terms",
-                "invalid numerical term (GAEB tgOrderItem)",
-            )
-        })
-    };
-    for item in &order.order_item {
-        if let Some(n) = item.qty.as_ref().filter(|n| n.value.is_none()) {
-            return Err(src.error(
-                At::of(n.at),
-                "order.quantity",
-                "invalid quantity (GAEB tgOrderItem/Qty)",
-            ));
-        }
-        terms(Element::OrderItem(item))?;
-    }
-    if let Some(info) = order.order_info.as_deref() {
-        terms(Element::OrderInfo(info))?;
-    }
-    Ok(())
-}
+use crate::{At, Decimal, Diagnostic, Document, Phase, generated::central};
 
 /// The order of an order document, if it has one.
 pub(super) fn order(doc: &Document) -> Result<Option<&central::Order>, Diagnostic> {

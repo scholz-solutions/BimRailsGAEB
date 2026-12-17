@@ -237,7 +237,8 @@ impl Document {
         let source = self
             .central()
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
-        let group = super::super::invoice::family(source, family)
+        let group = source
+            .family(profile.family)
             .ok_or_else(|| missing(Origin::default(), family))?;
         let (_, bill) = crate::measurement::bill(source, profile.family)
             .ok_or_else(|| missing(group.at(), "BoQ"))?;

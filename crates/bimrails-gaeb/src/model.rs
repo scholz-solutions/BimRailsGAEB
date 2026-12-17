@@ -901,4 +901,22 @@ impl central::Root {
             Self::GAEBCost(_) => None,
         }
     }
+
+    /// The element of a document family, the direct child of the root.
+    pub(crate) fn family(&self, family: crate::Family) -> Option<central::Element<'_>> {
+        use central::Element;
+        match (self, family) {
+            (Self::GAEB(x), crate::Family::Award) => x.award.as_deref().map(Element::Award),
+            (Self::GAEB(x), crate::Family::Invoice) => x.invoice.as_deref().map(Element::Invoice),
+            (Self::GAEB(x), crate::Family::Order) => x.order.as_deref().map(Element::Order),
+            (Self::GAEB(x), crate::Family::QtyDeterm) => {
+                x.qty_determ.as_deref().map(Element::QtyDetermination)
+            }
+            (Self::GAEBCost(x), crate::Family::ElementalCosting) => x
+                .elemental_costing
+                .as_deref()
+                .map(Element::ElementalCosting),
+            _ => None,
+        }
+    }
 }

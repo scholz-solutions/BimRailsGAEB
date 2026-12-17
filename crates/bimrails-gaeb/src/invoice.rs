@@ -4,13 +4,16 @@
 mod markup;
 
 use crate::{
-    Decimal, PositionNumber,
+    At, Decimal, Diagnostic, Phase, PositionNumber, Profile,
     award::{
         Award, Position,
         contract::{Prices, price},
+        read::references,
     },
-    bill::entry::{Entry, yes},
+    bill::entry::{self, Entry, position_number, yes},
     bill::{MarkupReference, Portion, SupplementNumber},
+    generated::central::{self, Element},
+    locations::Source,
     pricing::Measure,
     rules::{
         Finding, Findings, Issue, generated,
@@ -80,6 +83,51 @@ impl Line<'_> {
             &generated::INVOICE_CONTRACT_AMOUNT,
         ))
     }
+}
+
+/// The positions of an X86 contract or an X89/X89B invoice.
+pub(crate) fn read<'a>(
+    root: &'a central::Root,
+    profile: Profile,
+    src: Source<'_>,
+) -> Result<Statement<'a>, Diagnostic> {
+    let family = root.family(profile.family).ok_or_else(|| {
+        let (_, element) = root.element();
+        src.error(
+            At::of(element.at()),
+            "gaeb.missing",
+            &format!("missing {}", profile.family.as_str()),
+        )
+    })?;
+    let contract = profile.phase == Phase::X86;
+    let mut lines = vec![];
+    for (trail, entry) in entry::entries("family", family) {
+        let cancelled = match entry {
+            Entry::Item(x) => yes(x.not_appl.as_ref()),
+            Entry::Markup(x) => yes(x.not_appl.as_ref()),
+        } || trail
+            .iter()
+            .any(|(_, e)| matches!(e, Element::BoQCtgy(c) if yes(c.not_appl_boq.as_ref())));
+        lines.push(Line {
+            number: position_number(&trail, entry, src)?,
+            cancelled,
+            references: match entry {
+                Entry::Markup(x) if contract => references(x, src)?,
+                _ => Vec::new(),
+            },
+            entry,
+        });
+    }
+    let has_bill = match family {
+        Element::Award(a) => a.boq.is_some(),
+        Element::Invoice(i) => i.boq.is_some(),
+        _ => false,
+    };
+    Ok(Statement {
+        at: At::of(family.at()),
+        bill: has_bill,
+        lines,
+    })
 }
 
 impl Statement<'_> {

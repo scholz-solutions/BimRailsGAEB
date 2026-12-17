@@ -6,9 +6,39 @@ pub(crate) mod inquiry;
 pub(crate) mod purchase;
 pub(crate) mod reply;
 use crate::rules::generated as r;
-use crate::{At, generated::central as c};
+use crate::{At, Diagnostic, generated::central as c, locations::Source};
 use reply::Exchange;
 use std::collections::HashMap;
+
+/// Rejects an order whose quantities or numeric terms are not numbers.
+pub(crate) fn validate(root: &c::Root, src: Source<'_>) -> Result<(), Diagnostic> {
+    let Some(order) = root.gaeb().and_then(|g| g.order.as_deref()) else {
+        return Ok(());
+    };
+    let terms = |element| {
+        delivery::terms(element).map(drop).map_err(|at| {
+            src.error(
+                at,
+                "order.terms",
+                "invalid numerical term (GAEB tgOrderItem)",
+            )
+        })
+    };
+    for item in &order.order_item {
+        if let Some(n) = item.qty.as_ref().filter(|n| n.value.is_none()) {
+            return Err(src.error(
+                At::of(n.at),
+                "order.quantity",
+                "invalid quantity (GAEB tgOrderItem/Qty)",
+            ));
+        }
+        terms(c::Element::OrderItem(item))?;
+    }
+    if let Some(info) = order.order_info.as_deref() {
+        terms(c::Element::OrderInfo(info))?;
+    }
+    Ok(())
+}
 
 /// A customer position of a supplier line: the number and its sub number.
 type Customer<'a> = (&'a str, Option<&'a str>);

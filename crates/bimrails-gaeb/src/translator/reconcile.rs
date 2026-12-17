@@ -1,7 +1,7 @@
 //! Reads priced bills and cost elements to match items across bills and cost documents.
 //! Embedded X50 and X51 bills apply `AddItem` overrides from GAEB 3.3/3.4 Lib5x.
 
-use super::{Source, award::confirmation::surcharge, invoice::family};
+use super::{Source, award::confirmation::surcharge};
 use crate::Phase;
 use crate::bill::entry::{self, Entry, position_number, token};
 use crate::{
@@ -274,7 +274,7 @@ fn costing(doc: &Document, profile: Profile) -> Option<&central::ElementalCostin
     if profile.family != crate::Family::ElementalCosting {
         return None;
     }
-    match family(doc.central()?, "ElementalCosting")? {
+    match doc.central()?.family(profile.family)? {
         Node::ElementalCosting(x) => Some(x),
         _ => None,
     }
@@ -312,7 +312,7 @@ fn input<'a>(
             &format!("missing {}", profile.family.as_str()),
         )
     };
-    let group = family(root, profile.family.as_str()).ok_or_else(missing)?;
+    let group = root.family(profile.family).ok_or_else(missing)?;
     let Node::Award(award) = group else {
         return Err(src.error(
             At::of(group.at()),
