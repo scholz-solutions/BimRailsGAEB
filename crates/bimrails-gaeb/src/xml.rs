@@ -12,10 +12,87 @@ use std::fmt::Write as _;
 use regex::Regex;
 use roxmltree::Node;
 
-use crate::Decimal;
+use crate::{Decimal, Diagnostic};
 
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
 const XSI_NAMESPACE: &str = "http://www.w3.org/2001/XMLSchema-instance";
+
+/// Decode a file as XML 1.0 §4.3.3 requires of every processor: UTF-8, with
+/// or without a byte order mark, or UTF-16 with one. An encoding declaration
+/// must name the encoding found; any other encoding is rejected.
+pub(crate) fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, Diagnostic> {
+    let (text, found) = match bytes {
+        [0xFE, 0xFF, rest @ ..] => (utf16(rest, u16::from_be_bytes)?, "UTF-16"),
+        [0xFF, 0xFE, rest @ ..] => (utf16(rest, u16::from_le_bytes)?, "UTF-16"),
+        _ => {
+            let rest = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+            let text = std::str::from_utf8(rest).map_err(|e| {
+                let valid = rest.get(..e.valid_up_to()).unwrap_or_default();
+                not_encoded(&String::from_utf8_lossy(valid), &e.to_string())
+            })?;
+            (Cow::Borrowed(text), "UTF-8")
+        }
+    };
+    match declared_encoding(&text) {
+        Some(name) if !name.eq_ignore_ascii_case(found) => Err(not_encoded(
+            "",
+            &format!("the XML declaration names {name}, but the file is {found}"),
+        )),
+        _ => Ok(text),
+    }
+}
+
+fn utf16(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> Result<Cow<'static, str>, Diagnostic> {
+    let (pairs, odd) = bytes.as_chunks::<2>();
+    let mut text = String::with_capacity(bytes.len() / 2);
+    for c in char::decode_utf16(pairs.iter().map(|&pair| unit(pair))) {
+        match c {
+            Ok(c) => text.push(c),
+            Err(e) => return Err(not_encoded(&text, &e.to_string())),
+        }
+    }
+    if odd.is_empty() {
+        Ok(Cow::Owned(text))
+    } else {
+        Err(not_encoded(&text, "UTF-16 ends in half a code unit"))
+    }
+}
+
+// Not a GAEB problem: the position follows the text decoded before the fault.
+fn not_encoded(before: &str, message: &str) -> Diagnostic {
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let line = count(before.split('\n').count());
+    let column = count(
+        before
+            .rsplit('\n')
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .count(),
+    );
+    Diagnostic::new(
+        "xml.encoding",
+        format!("not well-formed XML, not a GAEB error: {message}"),
+        line,
+        column.saturating_add(1),
+    )
+}
+
+// The encoding pseudo-attribute of the XML declaration (XML 1.0 [23], [80]).
+fn declared_encoding(text: &str) -> Option<&str> {
+    let declaration = text
+        .strip_prefix("<?xml")
+        .filter(|rest| rest.starts_with([' ', '\t', '\r', '\n']))?
+        .split_once("?>")?
+        .0;
+    let rest = declaration.split_once("encoding")?.1;
+    let rest = rest
+        .trim_start_matches([' ', '\t', '\r', '\n'])
+        .strip_prefix('=')?;
+    let rest = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+    let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    rest.get(1..)?.split(quote).next()
+}
 
 /// An element kept as written, because its XSD type does not describe it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -357,7 +434,7 @@ fn escape_text(out: &mut String, value: &str) {
     }
 }
 
-fn escape_attribute(out: &mut String, value: &str) {
+pub(crate) fn escape_attribute(out: &mut String, value: &str) {
     for c in value.chars() {
         match c {
             '&' => out.push_str("&amp;"),

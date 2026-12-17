@@ -2,7 +2,7 @@
 //! The central model: every GAEB type with the union of its fields over all XSDs.
 
 use crate::Decimal;
-use crate::model::Kept;
+use crate::model::{Kept, Origin};
 use crate::xml::Xml;
 
 /// The root element of a document, by the XSD type of its entry element.
@@ -23,6 +23,8 @@ pub struct AddText {
     pub detail_add_text: Option<Box<FText>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Address`.
@@ -62,6 +64,8 @@ pub struct Address {
     pub bank: Vec<Bank>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Article`.
@@ -81,6 +85,8 @@ pub struct Article {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Award`.
@@ -108,6 +114,8 @@ pub struct Award {
     pub items: Vec<AwardMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `Award`.
@@ -187,6 +195,8 @@ pub struct AwardInfo {
     pub mast_agr_info: Option<Box<MastAgrInfo>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Bank`.
@@ -204,6 +214,8 @@ pub struct Bank {
     pub iban: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQ`.
@@ -231,6 +243,8 @@ pub struct BoQ {
     pub ctlg_attachment: Option<Box<BoQCtlgAttachment>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQBkdn`.
@@ -248,6 +262,8 @@ pub struct BoQBkdn {
     pub alignment: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQBody`.
@@ -259,6 +275,8 @@ pub struct BoQBody {
     pub items: Vec<BoQBodyMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `BoQBody`.
@@ -321,6 +339,8 @@ pub struct BoQCtgy {
     pub bid_up_down_pct: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQCtgyRef`.
@@ -334,6 +354,8 @@ pub struct BoQCtgyRef {
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQCtlgAttachment`.
@@ -343,6 +365,8 @@ pub struct BoQCtlgAttachment {
     pub attachment: Vec<BoQCtlgAttachmentAttachment>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQCtlgAttachmentAttachment`.
@@ -360,6 +384,8 @@ pub struct BoQCtlgAttachmentAttachment {
     pub data: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQInfo`.
@@ -411,6 +437,8 @@ pub struct BoQInfo {
     pub ctlg_sustainability: Vec<CtlgSustainability>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQItemRef`.
@@ -426,6 +454,8 @@ pub struct BoQItemRef {
     pub add_item: Option<Box<Item>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `BoQText`.
@@ -439,6 +469,8 @@ pub struct BoQText {
     pub items: Vec<BoQTextMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `BoQText`.
@@ -483,6 +515,8 @@ pub struct COInfo {
     pub co_date: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CPVCode`.
@@ -494,6 +528,8 @@ pub struct CPVCode {
     pub cpv_text: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CTR`.
@@ -525,6 +561,8 @@ pub struct CTR {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CashDiscDays`.
@@ -536,6 +574,8 @@ pub struct CashDiscDays {
     pub type_of_days: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CashDiscount`.
@@ -549,6 +589,8 @@ pub struct CashDiscount {
     pub discount_pcnt: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CategoryElement`.
@@ -574,6 +616,8 @@ pub struct CategoryElement {
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CategoryElementRef`.
@@ -587,6 +631,8 @@ pub struct CategoryElementRef {
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CheckNote`.
@@ -600,6 +646,8 @@ pub struct CheckNote {
     pub annotation: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CnstSite`.
@@ -615,6 +663,8 @@ pub struct CnstSite {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Communication`.
@@ -626,6 +676,8 @@ pub struct Communication {
     pub response: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ComplBodyDec`.
@@ -635,6 +687,8 @@ pub struct ComplBodyDec {
     pub value_attr: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ComplBodyInt`.
@@ -644,6 +698,8 @@ pub struct ComplBodyInt {
     pub value_attr: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CompleteText`.
@@ -659,6 +715,8 @@ pub struct CompleteText {
     pub outline_text: Option<Box<OutlineText>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ConsortiumMember`.
@@ -672,6 +730,8 @@ pub struct ConsortiumMember {
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ConsortiumMemberRef`.
@@ -681,6 +741,8 @@ pub struct ConsortiumMemberRef {
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ContrValCode`.
@@ -692,6 +754,8 @@ pub struct ContrValCode {
     pub number: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CostApproach`.
@@ -709,6 +773,8 @@ pub struct CostApproach {
     pub value_: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CostElement`.
@@ -756,6 +822,8 @@ pub struct CostElement {
     pub cost_element: Vec<CostElement>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CostElementRef`.
@@ -769,6 +837,8 @@ pub struct CostElementRef {
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CostType`.
@@ -784,6 +854,8 @@ pub struct CostType {
     pub markup: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Ctlg`.
@@ -799,6 +871,8 @@ pub struct Ctlg {
     pub ctlg_assign_type: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CtlgAssign`.
@@ -812,6 +886,8 @@ pub struct CtlgAssign {
     pub quantity: Option<Box<CtlgAssignQuantity>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CtlgAssignQuantity`.
@@ -823,6 +899,8 @@ pub struct CtlgAssignQuantity {
     pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CtlgSustainability`.
@@ -834,6 +912,8 @@ pub struct CtlgSustainability {
     pub indicator_info: Option<Box<SustainabilityIndicatorInfo>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `CustomerInfo`.
@@ -845,6 +925,8 @@ pub struct CustomerInfo {
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `DateOfInformation`.
@@ -856,6 +938,8 @@ pub struct DateOfInformation {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `DeliveryPlaceInfo`.
@@ -867,6 +951,8 @@ pub struct DeliveryPlaceInfo {
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Description`.
@@ -890,6 +976,8 @@ pub struct Description {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Dimension`.
@@ -905,6 +993,8 @@ pub struct Dimension {
     pub length: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `DimensionElement`.
@@ -934,6 +1024,8 @@ pub struct DimensionElement {
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `DimensionElementRef`.
@@ -947,6 +1039,8 @@ pub struct DimensionElementRef {
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `div`.
@@ -960,6 +1054,8 @@ pub struct Div {
     pub items: Vec<DivMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `div`.
@@ -1000,6 +1096,8 @@ pub struct ECBkdn {
     pub alignment: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ECBody`.
@@ -1009,6 +1107,8 @@ pub struct ECBody {
     pub items: Vec<ECBodyMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `ECBody`.
@@ -1060,6 +1160,8 @@ pub struct ECCtgy {
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ECInfo`.
@@ -1097,6 +1199,8 @@ pub struct ECInfo {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ElementalCosting`.
@@ -1114,6 +1218,8 @@ pub struct ElementalCosting {
     pub ec_body: Option<Box<ECBody>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `FText`.
@@ -1127,6 +1233,8 @@ pub struct FText {
     pub items: Vec<FTextMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `FText`.
@@ -1196,6 +1304,8 @@ pub struct GAEB {
     pub signature: Vec<Xml>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `GAEB_Cost`.
@@ -1211,6 +1321,8 @@ pub struct GAEBCost {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `GAEBInfo`.
@@ -1232,6 +1344,8 @@ pub struct GAEBInfo {
     pub certific: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `HourItem`.
@@ -1261,6 +1375,8 @@ pub struct HourItem {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ISOCur`.
@@ -1272,6 +1388,8 @@ pub struct ISOCur {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Image`.
@@ -1297,6 +1415,8 @@ pub struct Image {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `IndivAgrInfo`.
@@ -1310,6 +1430,8 @@ pub struct IndivAgrInfo {
     pub cnst_site_loc: Option<Box<MLText>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `InsAs`.
@@ -1323,6 +1445,8 @@ pub struct InsAs {
     pub ins_as_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Invoice`.
@@ -1368,6 +1492,8 @@ pub struct Invoice {
     pub items: Vec<InvoiceMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `Invoice`.
@@ -1399,6 +1525,8 @@ pub struct InvoiceCreator {
     pub tax_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `InvoiceHeader`.
@@ -1424,6 +1552,8 @@ pub struct InvoiceHeader {
     pub sequential_no: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `InvoiceInfo`.
@@ -1455,6 +1585,8 @@ pub struct InvoiceInfo {
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `InvoiceMadeOut`.
@@ -1472,6 +1604,8 @@ pub struct InvoiceMadeOut {
     pub invoice_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `InvoiceRecipient`.
@@ -1483,6 +1617,8 @@ pub struct InvoiceRecipient {
     pub tax_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `InvoiceShare`.
@@ -1500,6 +1636,8 @@ pub struct InvoiceShare {
     pub counter_claim: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Item`.
@@ -1631,6 +1769,8 @@ pub struct Item {
     pub sustainability: Option<Box<Sustainability>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Itemlist`.
@@ -1640,6 +1780,8 @@ pub struct Itemlist {
     pub items: Vec<ItemlistMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `Itemlist`.
@@ -1680,6 +1822,8 @@ pub struct LblUpComp {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `li`.
@@ -1693,6 +1837,8 @@ pub struct Li {
     pub items: Vec<LiMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `li`.
@@ -1739,6 +1885,8 @@ pub struct LifeCycleStage {
     pub value_attr: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `LotGrp`.
@@ -1756,6 +1904,8 @@ pub struct LotGrp {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MLText`.
@@ -1769,6 +1919,8 @@ pub struct MLText {
     pub items: Vec<MLTextMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `MLText`.
@@ -1814,6 +1966,8 @@ pub struct MaintInfo {
     pub deadline: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MarkupItem`.
@@ -1873,6 +2027,8 @@ pub struct MarkupItem {
     pub check_note: Vec<CheckNote>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MarkupItemCTR`.
@@ -1894,6 +2050,8 @@ pub struct MarkupItemCTR {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MarkupItemOWN`.
@@ -1915,6 +2073,8 @@ pub struct MarkupItemOWN {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MarkupSubQty`.
@@ -1926,6 +2086,8 @@ pub struct MarkupSubQty {
     pub sub_qty: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MastAgrInfo`.
@@ -1965,6 +2127,8 @@ pub struct MastAgrInfo {
     pub cost_responsible: Option<Box<MLText>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MastAgrItems`.
@@ -1974,6 +2138,8 @@ pub struct MastAgrItems {
     pub items: Vec<MastAgrItemsMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `MastAgrItems`.
@@ -2021,6 +2187,8 @@ pub struct MaterialItem {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `MetalResources`.
@@ -2042,6 +2210,8 @@ pub struct MetalResources {
     pub cur_del_quotation: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `NotifSite`.
@@ -2057,6 +2227,8 @@ pub struct NotifSite {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OWN`.
@@ -2078,6 +2250,8 @@ pub struct OWN {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ol`.
@@ -2093,6 +2267,8 @@ pub struct Ol {
     pub items: Vec<OlMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `ol`.
@@ -2139,6 +2315,8 @@ pub struct Order {
     pub order_item: Vec<OrderItem>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OrderInfo`.
@@ -2216,6 +2394,8 @@ pub struct OrderInfo {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OrderItem`.
@@ -2311,6 +2491,8 @@ pub struct OrderItem {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OrderItemQU`.
@@ -2322,6 +2504,8 @@ pub struct OrderItemQU {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OrderItemQty`.
@@ -2331,6 +2515,8 @@ pub struct OrderItemQty {
     pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OrderTotals`.
@@ -2342,6 +2528,8 @@ pub struct OrderTotals {
     pub item_total: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `OutlTxt`.
@@ -2355,6 +2543,8 @@ pub struct OutlTxt {
     pub items: Vec<OutlTxtMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `OutlTxt`.
@@ -2386,6 +2576,8 @@ pub struct OutlineText {
     pub outl_txt: Option<Box<OutlTxt>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `p`.
@@ -2399,6 +2591,8 @@ pub struct P {
     pub items: Vec<PMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `p`.
@@ -2438,6 +2632,8 @@ pub struct PMLText {
     pub items: Vec<PMLTextMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `pMLText`.
@@ -2483,6 +2679,8 @@ pub struct PaymentMade {
     pub payment_note: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `PerfDescr`.
@@ -2504,6 +2702,8 @@ pub struct PerfDescr {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `PlannerInfo`.
@@ -2515,6 +2715,8 @@ pub struct PlannerInfo {
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `PriceModification`.
@@ -2542,6 +2744,8 @@ pub struct PriceModification {
     pub multiplicator: Option<Box<crate::model::PriceModificationMultiplicator>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `PriceModificationQuotation`.
@@ -2551,6 +2755,8 @@ pub struct PriceModificationQuotation {
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `PrjInfo`.
@@ -2586,6 +2792,8 @@ pub struct PrjInfo {
     pub communication: Vec<Communication>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Product`.
@@ -2599,6 +2807,8 @@ pub struct Product {
     pub article: Vec<Article>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `ProjectBoQItemRef`.
@@ -2612,6 +2822,8 @@ pub struct ProjectBoQItemRef {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Property`.
@@ -2635,6 +2847,8 @@ pub struct Property {
     pub cad_id: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QDetermItem`.
@@ -2646,6 +2860,8 @@ pub struct QDetermItem {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QDetermItemQTakeoff`.
@@ -2655,6 +2871,8 @@ pub struct QDetermItemQTakeoff {
     pub row: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QtyDeterm`.
@@ -2666,6 +2884,8 @@ pub struct QtyDeterm {
     pub q_determ_item: Vec<QDetermItem>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QtyDetermInfo`.
@@ -2691,6 +2911,8 @@ pub struct QtyDetermInfo {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QtyDetermination`.
@@ -2710,6 +2932,8 @@ pub struct QtyDetermination {
     pub boq: Option<Box<BoQ>>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QtySplit`.
@@ -2723,6 +2947,8 @@ pub struct QtySplit {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Quotation`.
@@ -2748,6 +2974,8 @@ pub struct Quotation {
     pub weight_part: Vec<WeightPart>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `QuotationKind`.
@@ -2757,6 +2985,8 @@ pub struct QuotationKind {
     pub id: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `RefBoQ`.
@@ -2766,6 +2996,8 @@ pub struct RefBoQ {
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `RefBoQCtgy`.
@@ -2775,6 +3007,8 @@ pub struct RefBoQCtgy {
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `RefGroup`.
@@ -2786,6 +3020,8 @@ pub struct RefGroup {
     pub items: Vec<RefGroupMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `RefGroup`.
@@ -2830,6 +3066,8 @@ pub struct RefItem {
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `RefItems`.
@@ -2839,6 +3077,8 @@ pub struct RefItems {
     pub items: Vec<RefItemsMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `RefItems`.
@@ -2880,6 +3120,8 @@ pub struct RefItemsCustomer {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `RefItemsSupplier`.
@@ -2889,6 +3131,8 @@ pub struct RefItemsSupplier {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `RefLotGrp`.
@@ -2898,6 +3142,8 @@ pub struct RefLotGrp {
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Remark`.
@@ -2915,6 +3161,8 @@ pub struct Remark {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Requester`.
@@ -2930,6 +3178,8 @@ pub struct Requester {
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `STLBBau`.
@@ -2941,6 +3191,8 @@ pub struct STLBBau {
     pub stlb_bau_id: Vec<STLBBauID>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `STLBBauCtlg`.
@@ -2958,6 +3210,8 @@ pub struct STLBBauCtlg {
     pub cost_grp: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `STLBBauID`.
@@ -2973,6 +3227,8 @@ pub struct STLBBauID {
     pub outl_text_part: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `span`.
@@ -2986,6 +3242,8 @@ pub struct Span {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `StLNo`.
@@ -2997,6 +3255,8 @@ pub struct StLNo {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Style`.
@@ -3008,6 +3268,8 @@ pub struct Style {
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `SubDescr`.
@@ -3047,6 +3309,8 @@ pub struct SubDescr {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `SupplierInfo`.
@@ -3062,6 +3326,8 @@ pub struct SupplierInfo {
     pub reg_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Sustainability`.
@@ -3071,6 +3337,8 @@ pub struct Sustainability {
     pub indicator: Vec<SustainabilityIndicator>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `SustainabilityIndicator`.
@@ -3092,6 +3360,8 @@ pub struct SustainabilityIndicator {
     pub stage: Vec<LifeCycleStage>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `SustainabilityIndicatorInfo`.
@@ -3101,6 +3371,8 @@ pub struct SustainabilityIndicatorInfo {
     pub desc: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `table`.
@@ -3128,6 +3400,8 @@ pub struct Table {
     pub tr: Vec<Tr>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `td`.
@@ -3149,6 +3423,8 @@ pub struct Td {
     pub items: Vec<TdMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `td`.
@@ -3216,6 +3492,8 @@ pub struct TextComplement {
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `th`.
@@ -3233,6 +3511,8 @@ pub struct Th {
     pub items: Vec<ThMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `th`.
@@ -3287,6 +3567,8 @@ pub struct TotalNetUpComp {
     pub up_comp6: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `Totals`.
@@ -3316,6 +3598,8 @@ pub struct Totals {
     pub total_gross: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `tr`.
@@ -3333,6 +3617,8 @@ pub struct Tr {
     pub items: Vec<TrMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `tr`.
@@ -3366,6 +3652,8 @@ pub struct Ul {
     pub items: Vec<UlMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `ul`.
@@ -3400,6 +3688,8 @@ pub struct UserValue {
     pub value_: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `VATPart`.
@@ -3413,6 +3703,8 @@ pub struct VATPart {
     pub vat_amount: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `WeightPart`.
@@ -3428,6 +3720,8 @@ pub struct WeightPart {
     pub unit_base: Option<String>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// The GAEB type `WgChange`.
@@ -3441,6 +3735,8 @@ pub struct WgChange {
     pub items: Vec<WgChangeMember>,
     /// The element as written, when it does not fit its XSD.
     pub kept: Option<Kept>,
+    /// Where the element was read from.
+    pub at: Origin,
 }
 
 /// A child element of the repeated group of `WgChange`.
@@ -3471,6 +3767,17351 @@ impl WgChangeMember {
         }
     }
 }
+
+/// An element of the central model, of any GAEB type.
+#[derive(Clone, Copy, Debug)]
+pub enum Element<'a> {
+    /// The GAEB type `AddText`.
+    AddText(&'a AddText),
+    /// The GAEB type `Address`.
+    Address(&'a Address),
+    /// The GAEB type `Article`.
+    Article(&'a Article),
+    /// The GAEB type `Award`.
+    Award(&'a Award),
+    /// The GAEB type `AwardInfo`.
+    AwardInfo(&'a AwardInfo),
+    /// The GAEB type `Bank`.
+    Bank(&'a Bank),
+    /// The GAEB type `BoQ`.
+    BoQ(&'a BoQ),
+    /// The GAEB type `BoQBkdn`.
+    BoQBkdn(&'a BoQBkdn),
+    /// The GAEB type `BoQBody`.
+    BoQBody(&'a BoQBody),
+    /// The GAEB type `BoQCtgy`.
+    BoQCtgy(&'a BoQCtgy),
+    /// The GAEB type `BoQCtgyRef`.
+    BoQCtgyRef(&'a BoQCtgyRef),
+    /// The GAEB type `BoQCtlgAttachment`.
+    BoQCtlgAttachment(&'a BoQCtlgAttachment),
+    /// The GAEB type `BoQCtlgAttachmentAttachment`.
+    BoQCtlgAttachmentAttachment(&'a BoQCtlgAttachmentAttachment),
+    /// The GAEB type `BoQInfo`.
+    BoQInfo(&'a BoQInfo),
+    /// The GAEB type `BoQItemRef`.
+    BoQItemRef(&'a BoQItemRef),
+    /// The GAEB type `BoQText`.
+    BoQText(&'a BoQText),
+    /// The GAEB type `COInfo`.
+    COInfo(&'a COInfo),
+    /// The GAEB type `CPVCode`.
+    CPVCode(&'a CPVCode),
+    /// The GAEB type `CTR`.
+    CTR(&'a CTR),
+    /// The GAEB type `CashDiscDays`.
+    CashDiscDays(&'a CashDiscDays),
+    /// The GAEB type `CashDiscount`.
+    CashDiscount(&'a CashDiscount),
+    /// The GAEB type `CategoryElement`.
+    CategoryElement(&'a CategoryElement),
+    /// The GAEB type `CategoryElementRef`.
+    CategoryElementRef(&'a CategoryElementRef),
+    /// The GAEB type `CheckNote`.
+    CheckNote(&'a CheckNote),
+    /// The GAEB type `CnstSite`.
+    CnstSite(&'a CnstSite),
+    /// The GAEB type `Communication`.
+    Communication(&'a Communication),
+    /// The GAEB type `ComplBodyDec`.
+    ComplBodyDec(&'a ComplBodyDec),
+    /// The GAEB type `ComplBodyInt`.
+    ComplBodyInt(&'a ComplBodyInt),
+    /// The GAEB type `CompleteText`.
+    CompleteText(&'a CompleteText),
+    /// The GAEB type `ConsortiumMember`.
+    ConsortiumMember(&'a ConsortiumMember),
+    /// The GAEB type `ConsortiumMemberRef`.
+    ConsortiumMemberRef(&'a ConsortiumMemberRef),
+    /// The GAEB type `ContrValCode`.
+    ContrValCode(&'a ContrValCode),
+    /// The GAEB type `CostApproach`.
+    CostApproach(&'a CostApproach),
+    /// The GAEB type `CostElement`.
+    CostElement(&'a CostElement),
+    /// The GAEB type `CostElementRef`.
+    CostElementRef(&'a CostElementRef),
+    /// The GAEB type `CostType`.
+    CostType(&'a CostType),
+    /// The GAEB type `Ctlg`.
+    Ctlg(&'a Ctlg),
+    /// The GAEB type `CtlgAssign`.
+    CtlgAssign(&'a CtlgAssign),
+    /// The GAEB type `CtlgAssignQuantity`.
+    CtlgAssignQuantity(&'a CtlgAssignQuantity),
+    /// The GAEB type `CtlgSustainability`.
+    CtlgSustainability(&'a CtlgSustainability),
+    /// The GAEB type `CustomerInfo`.
+    CustomerInfo(&'a CustomerInfo),
+    /// The GAEB type `DateOfInformation`.
+    DateOfInformation(&'a DateOfInformation),
+    /// The GAEB type `DeliveryPlaceInfo`.
+    DeliveryPlaceInfo(&'a DeliveryPlaceInfo),
+    /// The GAEB type `Description`.
+    Description(&'a Description),
+    /// The GAEB type `Dimension`.
+    Dimension(&'a Dimension),
+    /// The GAEB type `DimensionElement`.
+    DimensionElement(&'a DimensionElement),
+    /// The GAEB type `DimensionElementRef`.
+    DimensionElementRef(&'a DimensionElementRef),
+    /// The GAEB type `div`.
+    Div(&'a Div),
+    /// The GAEB type `ECBkdn`.
+    ECBkdn(&'a ECBkdn),
+    /// The GAEB type `ECBody`.
+    ECBody(&'a ECBody),
+    /// The GAEB type `ECCtgy`.
+    ECCtgy(&'a ECCtgy),
+    /// The GAEB type `ECInfo`.
+    ECInfo(&'a ECInfo),
+    /// The GAEB type `ElementalCosting`.
+    ElementalCosting(&'a ElementalCosting),
+    /// The GAEB type `FText`.
+    FText(&'a FText),
+    /// The GAEB type `GAEB`.
+    GAEB(&'a GAEB),
+    /// The GAEB type `GAEB_Cost`.
+    GAEBCost(&'a GAEBCost),
+    /// The GAEB type `GAEBInfo`.
+    GAEBInfo(&'a GAEBInfo),
+    /// The GAEB type `HourItem`.
+    HourItem(&'a HourItem),
+    /// The GAEB type `ISOCur`.
+    ISOCur(&'a ISOCur),
+    /// The GAEB type `Image`.
+    Image(&'a Image),
+    /// The GAEB type `IndivAgrInfo`.
+    IndivAgrInfo(&'a IndivAgrInfo),
+    /// The GAEB type `InsAs`.
+    InsAs(&'a InsAs),
+    /// The GAEB type `Invoice`.
+    Invoice(&'a Invoice),
+    /// The GAEB type `InvoiceCreator`.
+    InvoiceCreator(&'a InvoiceCreator),
+    /// The GAEB type `InvoiceHeader`.
+    InvoiceHeader(&'a InvoiceHeader),
+    /// The GAEB type `InvoiceInfo`.
+    InvoiceInfo(&'a InvoiceInfo),
+    /// The GAEB type `InvoiceMadeOut`.
+    InvoiceMadeOut(&'a InvoiceMadeOut),
+    /// The GAEB type `InvoiceRecipient`.
+    InvoiceRecipient(&'a InvoiceRecipient),
+    /// The GAEB type `InvoiceShare`.
+    InvoiceShare(&'a InvoiceShare),
+    /// The GAEB type `Item`.
+    Item(&'a Item),
+    /// The GAEB type `Itemlist`.
+    Itemlist(&'a Itemlist),
+    /// The GAEB type `LblUpComp`.
+    LblUpComp(&'a LblUpComp),
+    /// The GAEB type `li`.
+    Li(&'a Li),
+    /// The GAEB type `LifeCycleStage`.
+    LifeCycleStage(&'a LifeCycleStage),
+    /// The GAEB type `LotGrp`.
+    LotGrp(&'a LotGrp),
+    /// The GAEB type `MLText`.
+    MLText(&'a MLText),
+    /// The GAEB type `MaintInfo`.
+    MaintInfo(&'a MaintInfo),
+    /// The GAEB type `MarkupItem`.
+    MarkupItem(&'a MarkupItem),
+    /// The GAEB type `MarkupItemCTR`.
+    MarkupItemCTR(&'a MarkupItemCTR),
+    /// The GAEB type `MarkupItemOWN`.
+    MarkupItemOWN(&'a MarkupItemOWN),
+    /// The GAEB type `MarkupSubQty`.
+    MarkupSubQty(&'a MarkupSubQty),
+    /// The GAEB type `MastAgrInfo`.
+    MastAgrInfo(&'a MastAgrInfo),
+    /// The GAEB type `MastAgrItems`.
+    MastAgrItems(&'a MastAgrItems),
+    /// The GAEB type `MaterialItem`.
+    MaterialItem(&'a MaterialItem),
+    /// The GAEB type `MetalResources`.
+    MetalResources(&'a MetalResources),
+    /// The GAEB type `NotifSite`.
+    NotifSite(&'a NotifSite),
+    /// The GAEB type `OWN`.
+    OWN(&'a OWN),
+    /// The GAEB type `ol`.
+    Ol(&'a Ol),
+    /// The GAEB type `Order`.
+    Order(&'a Order),
+    /// The GAEB type `OrderInfo`.
+    OrderInfo(&'a OrderInfo),
+    /// The GAEB type `OrderItem`.
+    OrderItem(&'a OrderItem),
+    /// The GAEB type `OrderItemQU`.
+    OrderItemQU(&'a OrderItemQU),
+    /// The GAEB type `OrderItemQty`.
+    OrderItemQty(&'a OrderItemQty),
+    /// The GAEB type `OrderTotals`.
+    OrderTotals(&'a OrderTotals),
+    /// The GAEB type `OutlTxt`.
+    OutlTxt(&'a OutlTxt),
+    /// The GAEB type `OutlineText`.
+    OutlineText(&'a OutlineText),
+    /// The GAEB type `p`.
+    P(&'a P),
+    /// The GAEB type `pMLText`.
+    PMLText(&'a PMLText),
+    /// The GAEB type `PaymentMade`.
+    PaymentMade(&'a PaymentMade),
+    /// The GAEB type `PerfDescr`.
+    PerfDescr(&'a PerfDescr),
+    /// The GAEB type `PlannerInfo`.
+    PlannerInfo(&'a PlannerInfo),
+    /// The GAEB type `PriceModification`.
+    PriceModification(&'a PriceModification),
+    /// The GAEB type `PriceModificationQuotation`.
+    PriceModificationQuotation(&'a PriceModificationQuotation),
+    /// The GAEB type `PrjInfo`.
+    PrjInfo(&'a PrjInfo),
+    /// The GAEB type `Product`.
+    Product(&'a Product),
+    /// The GAEB type `ProjectBoQItemRef`.
+    ProjectBoQItemRef(&'a ProjectBoQItemRef),
+    /// The GAEB type `Property`.
+    Property(&'a Property),
+    /// The GAEB type `QDetermItem`.
+    QDetermItem(&'a QDetermItem),
+    /// The GAEB type `QDetermItemQTakeoff`.
+    QDetermItemQTakeoff(&'a QDetermItemQTakeoff),
+    /// The GAEB type `QtyDeterm`.
+    QtyDeterm(&'a QtyDeterm),
+    /// The GAEB type `QtyDetermInfo`.
+    QtyDetermInfo(&'a QtyDetermInfo),
+    /// The GAEB type `QtyDetermination`.
+    QtyDetermination(&'a QtyDetermination),
+    /// The GAEB type `QtySplit`.
+    QtySplit(&'a QtySplit),
+    /// The GAEB type `Quotation`.
+    Quotation(&'a Quotation),
+    /// The GAEB type `QuotationKind`.
+    QuotationKind(&'a QuotationKind),
+    /// The GAEB type `RefBoQ`.
+    RefBoQ(&'a RefBoQ),
+    /// The GAEB type `RefBoQCtgy`.
+    RefBoQCtgy(&'a RefBoQCtgy),
+    /// The GAEB type `RefGroup`.
+    RefGroup(&'a RefGroup),
+    /// The GAEB type `RefItem`.
+    RefItem(&'a RefItem),
+    /// The GAEB type `RefItems`.
+    RefItems(&'a RefItems),
+    /// The GAEB type `RefItemsCustomer`.
+    RefItemsCustomer(&'a RefItemsCustomer),
+    /// The GAEB type `RefItemsSupplier`.
+    RefItemsSupplier(&'a RefItemsSupplier),
+    /// The GAEB type `RefLotGrp`.
+    RefLotGrp(&'a RefLotGrp),
+    /// The GAEB type `Remark`.
+    Remark(&'a Remark),
+    /// The GAEB type `Requester`.
+    Requester(&'a Requester),
+    /// The GAEB type `STLBBau`.
+    STLBBau(&'a STLBBau),
+    /// The GAEB type `STLBBauCtlg`.
+    STLBBauCtlg(&'a STLBBauCtlg),
+    /// The GAEB type `STLBBauID`.
+    STLBBauID(&'a STLBBauID),
+    /// The GAEB type `span`.
+    Span(&'a Span),
+    /// The GAEB type `StLNo`.
+    StLNo(&'a StLNo),
+    /// The GAEB type `Style`.
+    Style(&'a Style),
+    /// The GAEB type `SubDescr`.
+    SubDescr(&'a SubDescr),
+    /// The GAEB type `SupplierInfo`.
+    SupplierInfo(&'a SupplierInfo),
+    /// The GAEB type `Sustainability`.
+    Sustainability(&'a Sustainability),
+    /// The GAEB type `SustainabilityIndicator`.
+    SustainabilityIndicator(&'a SustainabilityIndicator),
+    /// The GAEB type `SustainabilityIndicatorInfo`.
+    SustainabilityIndicatorInfo(&'a SustainabilityIndicatorInfo),
+    /// The GAEB type `table`.
+    Table(&'a Table),
+    /// The GAEB type `td`.
+    Td(&'a Td),
+    /// The GAEB type `TextComplement`.
+    TextComplement(&'a TextComplement),
+    /// The GAEB type `th`.
+    Th(&'a Th),
+    /// The GAEB type `TotalNetUpComp`.
+    TotalNetUpComp(&'a TotalNetUpComp),
+    /// The GAEB type `Totals`.
+    Totals(&'a Totals),
+    /// The GAEB type `tr`.
+    Tr(&'a Tr),
+    /// The GAEB type `ul`.
+    Ul(&'a Ul),
+    /// The GAEB type `UserValue`.
+    UserValue(&'a UserValue),
+    /// The GAEB type `VATPart`.
+    VATPart(&'a VATPart),
+    /// The GAEB type `WeightPart`.
+    WeightPart(&'a WeightPart),
+    /// The GAEB type `WgChange`.
+    WgChange(&'a WgChange),
+}
+
+impl<'a> Element<'a> {
+    /// Where the element was read from.
+    #[must_use]
+    pub const fn at(self) -> Origin {
+        match self {
+            Self::AddText(x) => x.at,
+            Self::Address(x) => x.at,
+            Self::Article(x) => x.at,
+            Self::Award(x) => x.at,
+            Self::AwardInfo(x) => x.at,
+            Self::Bank(x) => x.at,
+            Self::BoQ(x) => x.at,
+            Self::BoQBkdn(x) => x.at,
+            Self::BoQBody(x) => x.at,
+            Self::BoQCtgy(x) => x.at,
+            Self::BoQCtgyRef(x) => x.at,
+            Self::BoQCtlgAttachment(x) => x.at,
+            Self::BoQCtlgAttachmentAttachment(x) => x.at,
+            Self::BoQInfo(x) => x.at,
+            Self::BoQItemRef(x) => x.at,
+            Self::BoQText(x) => x.at,
+            Self::COInfo(x) => x.at,
+            Self::CPVCode(x) => x.at,
+            Self::CTR(x) => x.at,
+            Self::CashDiscDays(x) => x.at,
+            Self::CashDiscount(x) => x.at,
+            Self::CategoryElement(x) => x.at,
+            Self::CategoryElementRef(x) => x.at,
+            Self::CheckNote(x) => x.at,
+            Self::CnstSite(x) => x.at,
+            Self::Communication(x) => x.at,
+            Self::ComplBodyDec(x) => x.at,
+            Self::ComplBodyInt(x) => x.at,
+            Self::CompleteText(x) => x.at,
+            Self::ConsortiumMember(x) => x.at,
+            Self::ConsortiumMemberRef(x) => x.at,
+            Self::ContrValCode(x) => x.at,
+            Self::CostApproach(x) => x.at,
+            Self::CostElement(x) => x.at,
+            Self::CostElementRef(x) => x.at,
+            Self::CostType(x) => x.at,
+            Self::Ctlg(x) => x.at,
+            Self::CtlgAssign(x) => x.at,
+            Self::CtlgAssignQuantity(x) => x.at,
+            Self::CtlgSustainability(x) => x.at,
+            Self::CustomerInfo(x) => x.at,
+            Self::DateOfInformation(x) => x.at,
+            Self::DeliveryPlaceInfo(x) => x.at,
+            Self::Description(x) => x.at,
+            Self::Dimension(x) => x.at,
+            Self::DimensionElement(x) => x.at,
+            Self::DimensionElementRef(x) => x.at,
+            Self::Div(x) => x.at,
+            Self::ECBkdn(x) => x.at,
+            Self::ECBody(x) => x.at,
+            Self::ECCtgy(x) => x.at,
+            Self::ECInfo(x) => x.at,
+            Self::ElementalCosting(x) => x.at,
+            Self::FText(x) => x.at,
+            Self::GAEB(x) => x.at,
+            Self::GAEBCost(x) => x.at,
+            Self::GAEBInfo(x) => x.at,
+            Self::HourItem(x) => x.at,
+            Self::ISOCur(x) => x.at,
+            Self::Image(x) => x.at,
+            Self::IndivAgrInfo(x) => x.at,
+            Self::InsAs(x) => x.at,
+            Self::Invoice(x) => x.at,
+            Self::InvoiceCreator(x) => x.at,
+            Self::InvoiceHeader(x) => x.at,
+            Self::InvoiceInfo(x) => x.at,
+            Self::InvoiceMadeOut(x) => x.at,
+            Self::InvoiceRecipient(x) => x.at,
+            Self::InvoiceShare(x) => x.at,
+            Self::Item(x) => x.at,
+            Self::Itemlist(x) => x.at,
+            Self::LblUpComp(x) => x.at,
+            Self::Li(x) => x.at,
+            Self::LifeCycleStage(x) => x.at,
+            Self::LotGrp(x) => x.at,
+            Self::MLText(x) => x.at,
+            Self::MaintInfo(x) => x.at,
+            Self::MarkupItem(x) => x.at,
+            Self::MarkupItemCTR(x) => x.at,
+            Self::MarkupItemOWN(x) => x.at,
+            Self::MarkupSubQty(x) => x.at,
+            Self::MastAgrInfo(x) => x.at,
+            Self::MastAgrItems(x) => x.at,
+            Self::MaterialItem(x) => x.at,
+            Self::MetalResources(x) => x.at,
+            Self::NotifSite(x) => x.at,
+            Self::OWN(x) => x.at,
+            Self::Ol(x) => x.at,
+            Self::Order(x) => x.at,
+            Self::OrderInfo(x) => x.at,
+            Self::OrderItem(x) => x.at,
+            Self::OrderItemQU(x) => x.at,
+            Self::OrderItemQty(x) => x.at,
+            Self::OrderTotals(x) => x.at,
+            Self::OutlTxt(x) => x.at,
+            Self::OutlineText(x) => x.at,
+            Self::P(x) => x.at,
+            Self::PMLText(x) => x.at,
+            Self::PaymentMade(x) => x.at,
+            Self::PerfDescr(x) => x.at,
+            Self::PlannerInfo(x) => x.at,
+            Self::PriceModification(x) => x.at,
+            Self::PriceModificationQuotation(x) => x.at,
+            Self::PrjInfo(x) => x.at,
+            Self::Product(x) => x.at,
+            Self::ProjectBoQItemRef(x) => x.at,
+            Self::Property(x) => x.at,
+            Self::QDetermItem(x) => x.at,
+            Self::QDetermItemQTakeoff(x) => x.at,
+            Self::QtyDeterm(x) => x.at,
+            Self::QtyDetermInfo(x) => x.at,
+            Self::QtyDetermination(x) => x.at,
+            Self::QtySplit(x) => x.at,
+            Self::Quotation(x) => x.at,
+            Self::QuotationKind(x) => x.at,
+            Self::RefBoQ(x) => x.at,
+            Self::RefBoQCtgy(x) => x.at,
+            Self::RefGroup(x) => x.at,
+            Self::RefItem(x) => x.at,
+            Self::RefItems(x) => x.at,
+            Self::RefItemsCustomer(x) => x.at,
+            Self::RefItemsSupplier(x) => x.at,
+            Self::RefLotGrp(x) => x.at,
+            Self::Remark(x) => x.at,
+            Self::Requester(x) => x.at,
+            Self::STLBBau(x) => x.at,
+            Self::STLBBauCtlg(x) => x.at,
+            Self::STLBBauID(x) => x.at,
+            Self::Span(x) => x.at,
+            Self::StLNo(x) => x.at,
+            Self::Style(x) => x.at,
+            Self::SubDescr(x) => x.at,
+            Self::SupplierInfo(x) => x.at,
+            Self::Sustainability(x) => x.at,
+            Self::SustainabilityIndicator(x) => x.at,
+            Self::SustainabilityIndicatorInfo(x) => x.at,
+            Self::Table(x) => x.at,
+            Self::Td(x) => x.at,
+            Self::TextComplement(x) => x.at,
+            Self::Th(x) => x.at,
+            Self::TotalNetUpComp(x) => x.at,
+            Self::Totals(x) => x.at,
+            Self::Tr(x) => x.at,
+            Self::Ul(x) => x.at,
+            Self::UserValue(x) => x.at,
+            Self::VATPart(x) => x.at,
+            Self::WeightPart(x) => x.at,
+            Self::WgChange(x) => x.at,
+        }
+    }
+
+    /// The element as written, if it did not fit its XSD.
+    #[must_use]
+    pub const fn kept(self) -> Option<&'a Kept> {
+        match self {
+            Self::AddText(x) => x.kept.as_ref(),
+            Self::Address(x) => x.kept.as_ref(),
+            Self::Article(x) => x.kept.as_ref(),
+            Self::Award(x) => x.kept.as_ref(),
+            Self::AwardInfo(x) => x.kept.as_ref(),
+            Self::Bank(x) => x.kept.as_ref(),
+            Self::BoQ(x) => x.kept.as_ref(),
+            Self::BoQBkdn(x) => x.kept.as_ref(),
+            Self::BoQBody(x) => x.kept.as_ref(),
+            Self::BoQCtgy(x) => x.kept.as_ref(),
+            Self::BoQCtgyRef(x) => x.kept.as_ref(),
+            Self::BoQCtlgAttachment(x) => x.kept.as_ref(),
+            Self::BoQCtlgAttachmentAttachment(x) => x.kept.as_ref(),
+            Self::BoQInfo(x) => x.kept.as_ref(),
+            Self::BoQItemRef(x) => x.kept.as_ref(),
+            Self::BoQText(x) => x.kept.as_ref(),
+            Self::COInfo(x) => x.kept.as_ref(),
+            Self::CPVCode(x) => x.kept.as_ref(),
+            Self::CTR(x) => x.kept.as_ref(),
+            Self::CashDiscDays(x) => x.kept.as_ref(),
+            Self::CashDiscount(x) => x.kept.as_ref(),
+            Self::CategoryElement(x) => x.kept.as_ref(),
+            Self::CategoryElementRef(x) => x.kept.as_ref(),
+            Self::CheckNote(x) => x.kept.as_ref(),
+            Self::CnstSite(x) => x.kept.as_ref(),
+            Self::Communication(x) => x.kept.as_ref(),
+            Self::ComplBodyDec(x) => x.kept.as_ref(),
+            Self::ComplBodyInt(x) => x.kept.as_ref(),
+            Self::CompleteText(x) => x.kept.as_ref(),
+            Self::ConsortiumMember(x) => x.kept.as_ref(),
+            Self::ConsortiumMemberRef(x) => x.kept.as_ref(),
+            Self::ContrValCode(x) => x.kept.as_ref(),
+            Self::CostApproach(x) => x.kept.as_ref(),
+            Self::CostElement(x) => x.kept.as_ref(),
+            Self::CostElementRef(x) => x.kept.as_ref(),
+            Self::CostType(x) => x.kept.as_ref(),
+            Self::Ctlg(x) => x.kept.as_ref(),
+            Self::CtlgAssign(x) => x.kept.as_ref(),
+            Self::CtlgAssignQuantity(x) => x.kept.as_ref(),
+            Self::CtlgSustainability(x) => x.kept.as_ref(),
+            Self::CustomerInfo(x) => x.kept.as_ref(),
+            Self::DateOfInformation(x) => x.kept.as_ref(),
+            Self::DeliveryPlaceInfo(x) => x.kept.as_ref(),
+            Self::Description(x) => x.kept.as_ref(),
+            Self::Dimension(x) => x.kept.as_ref(),
+            Self::DimensionElement(x) => x.kept.as_ref(),
+            Self::DimensionElementRef(x) => x.kept.as_ref(),
+            Self::Div(x) => x.kept.as_ref(),
+            Self::ECBkdn(x) => x.kept.as_ref(),
+            Self::ECBody(x) => x.kept.as_ref(),
+            Self::ECCtgy(x) => x.kept.as_ref(),
+            Self::ECInfo(x) => x.kept.as_ref(),
+            Self::ElementalCosting(x) => x.kept.as_ref(),
+            Self::FText(x) => x.kept.as_ref(),
+            Self::GAEB(x) => x.kept.as_ref(),
+            Self::GAEBCost(x) => x.kept.as_ref(),
+            Self::GAEBInfo(x) => x.kept.as_ref(),
+            Self::HourItem(x) => x.kept.as_ref(),
+            Self::ISOCur(x) => x.kept.as_ref(),
+            Self::Image(x) => x.kept.as_ref(),
+            Self::IndivAgrInfo(x) => x.kept.as_ref(),
+            Self::InsAs(x) => x.kept.as_ref(),
+            Self::Invoice(x) => x.kept.as_ref(),
+            Self::InvoiceCreator(x) => x.kept.as_ref(),
+            Self::InvoiceHeader(x) => x.kept.as_ref(),
+            Self::InvoiceInfo(x) => x.kept.as_ref(),
+            Self::InvoiceMadeOut(x) => x.kept.as_ref(),
+            Self::InvoiceRecipient(x) => x.kept.as_ref(),
+            Self::InvoiceShare(x) => x.kept.as_ref(),
+            Self::Item(x) => x.kept.as_ref(),
+            Self::Itemlist(x) => x.kept.as_ref(),
+            Self::LblUpComp(x) => x.kept.as_ref(),
+            Self::Li(x) => x.kept.as_ref(),
+            Self::LifeCycleStage(x) => x.kept.as_ref(),
+            Self::LotGrp(x) => x.kept.as_ref(),
+            Self::MLText(x) => x.kept.as_ref(),
+            Self::MaintInfo(x) => x.kept.as_ref(),
+            Self::MarkupItem(x) => x.kept.as_ref(),
+            Self::MarkupItemCTR(x) => x.kept.as_ref(),
+            Self::MarkupItemOWN(x) => x.kept.as_ref(),
+            Self::MarkupSubQty(x) => x.kept.as_ref(),
+            Self::MastAgrInfo(x) => x.kept.as_ref(),
+            Self::MastAgrItems(x) => x.kept.as_ref(),
+            Self::MaterialItem(x) => x.kept.as_ref(),
+            Self::MetalResources(x) => x.kept.as_ref(),
+            Self::NotifSite(x) => x.kept.as_ref(),
+            Self::OWN(x) => x.kept.as_ref(),
+            Self::Ol(x) => x.kept.as_ref(),
+            Self::Order(x) => x.kept.as_ref(),
+            Self::OrderInfo(x) => x.kept.as_ref(),
+            Self::OrderItem(x) => x.kept.as_ref(),
+            Self::OrderItemQU(x) => x.kept.as_ref(),
+            Self::OrderItemQty(x) => x.kept.as_ref(),
+            Self::OrderTotals(x) => x.kept.as_ref(),
+            Self::OutlTxt(x) => x.kept.as_ref(),
+            Self::OutlineText(x) => x.kept.as_ref(),
+            Self::P(x) => x.kept.as_ref(),
+            Self::PMLText(x) => x.kept.as_ref(),
+            Self::PaymentMade(x) => x.kept.as_ref(),
+            Self::PerfDescr(x) => x.kept.as_ref(),
+            Self::PlannerInfo(x) => x.kept.as_ref(),
+            Self::PriceModification(x) => x.kept.as_ref(),
+            Self::PriceModificationQuotation(x) => x.kept.as_ref(),
+            Self::PrjInfo(x) => x.kept.as_ref(),
+            Self::Product(x) => x.kept.as_ref(),
+            Self::ProjectBoQItemRef(x) => x.kept.as_ref(),
+            Self::Property(x) => x.kept.as_ref(),
+            Self::QDetermItem(x) => x.kept.as_ref(),
+            Self::QDetermItemQTakeoff(x) => x.kept.as_ref(),
+            Self::QtyDeterm(x) => x.kept.as_ref(),
+            Self::QtyDetermInfo(x) => x.kept.as_ref(),
+            Self::QtyDetermination(x) => x.kept.as_ref(),
+            Self::QtySplit(x) => x.kept.as_ref(),
+            Self::Quotation(x) => x.kept.as_ref(),
+            Self::QuotationKind(x) => x.kept.as_ref(),
+            Self::RefBoQ(x) => x.kept.as_ref(),
+            Self::RefBoQCtgy(x) => x.kept.as_ref(),
+            Self::RefGroup(x) => x.kept.as_ref(),
+            Self::RefItem(x) => x.kept.as_ref(),
+            Self::RefItems(x) => x.kept.as_ref(),
+            Self::RefItemsCustomer(x) => x.kept.as_ref(),
+            Self::RefItemsSupplier(x) => x.kept.as_ref(),
+            Self::RefLotGrp(x) => x.kept.as_ref(),
+            Self::Remark(x) => x.kept.as_ref(),
+            Self::Requester(x) => x.kept.as_ref(),
+            Self::STLBBau(x) => x.kept.as_ref(),
+            Self::STLBBauCtlg(x) => x.kept.as_ref(),
+            Self::STLBBauID(x) => x.kept.as_ref(),
+            Self::Span(x) => x.kept.as_ref(),
+            Self::StLNo(x) => x.kept.as_ref(),
+            Self::Style(x) => x.kept.as_ref(),
+            Self::SubDescr(x) => x.kept.as_ref(),
+            Self::SupplierInfo(x) => x.kept.as_ref(),
+            Self::Sustainability(x) => x.kept.as_ref(),
+            Self::SustainabilityIndicator(x) => x.kept.as_ref(),
+            Self::SustainabilityIndicatorInfo(x) => x.kept.as_ref(),
+            Self::Table(x) => x.kept.as_ref(),
+            Self::Td(x) => x.kept.as_ref(),
+            Self::TextComplement(x) => x.kept.as_ref(),
+            Self::Th(x) => x.kept.as_ref(),
+            Self::TotalNetUpComp(x) => x.kept.as_ref(),
+            Self::Totals(x) => x.kept.as_ref(),
+            Self::Tr(x) => x.kept.as_ref(),
+            Self::Ul(x) => x.kept.as_ref(),
+            Self::UserValue(x) => x.kept.as_ref(),
+            Self::VATPart(x) => x.kept.as_ref(),
+            Self::WeightPart(x) => x.kept.as_ref(),
+            Self::WgChange(x) => x.kept.as_ref(),
+        }
+    }
+
+    /// Call `f` with the text of the element's simple content, named `""`,
+    /// and the name and text of each child element with simple content.
+    pub fn values(self, f: &mut dyn FnMut(&'static str, &'a str)) {
+        match self {
+            Self::AddText(_) => {}
+            Self::Address(x) => {
+                if let Some(y) = &x.name1 {
+                    f("Name1", y);
+                }
+                if let Some(y) = &x.name2 {
+                    f("Name2", y);
+                }
+                if let Some(y) = &x.name3 {
+                    f("Name3", y);
+                }
+                if let Some(y) = &x.name4 {
+                    f("Name4", y);
+                }
+                if let Some(y) = &x.street {
+                    f("Street", y);
+                }
+                if let Some(y) = &x.p_code {
+                    f("PCode", y);
+                }
+                if let Some(y) = &x.city {
+                    f("City", y);
+                }
+                if let Some(y) = &x.country {
+                    f("Country", y);
+                }
+                if let Some(y) = &x.iln {
+                    f("ILN", y);
+                }
+                if let Some(y) = &x.contact {
+                    f("Contact", y);
+                }
+                if let Some(y) = &x.phone {
+                    f("Phone", y);
+                }
+                if let Some(y) = &x.fax {
+                    f("Fax", y);
+                }
+                if let Some(y) = &x.email {
+                    f("Email", y);
+                }
+                if let Some(y) = &x.vatid {
+                    f("VATID", y);
+                }
+            }
+            Self::Article(x) => {
+                if let Some(y) = &x.brand {
+                    f("Brand", y);
+                }
+                if let Some(y) = &x.art_no {
+                    f("ArtNo", y);
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+            }
+            Self::Award(x) => {
+                if let Some(y) = &x.dp {
+                    f("DP", y);
+                }
+            }
+            Self::AwardInfo(x) => {
+                if let Some(y) = &x.boq_id {
+                    f("BoQID", y);
+                }
+                if let Some(y) = &x.cat {
+                    f("Cat", y);
+                }
+                if let Some(y) = &x.special_type {
+                    f("SpecialType", y);
+                }
+                if let Some(y) = &x.cur {
+                    f("Cur", y);
+                }
+                if let Some(y) = &x.cur_lbl {
+                    f("CurLbl", y);
+                }
+                if let Some(y) = &x.bid_date {
+                    f("BidDate", y);
+                }
+                if let Some(y) = &x.open_date {
+                    f("OpenDate", y);
+                }
+                if let Some(y) = &x.open_time {
+                    f("OpenTime", y);
+                }
+                if let Some(y) = &x.eval_end {
+                    f("EvalEnd", y);
+                }
+                if let Some(y) = &x.subm_loc {
+                    f("SubmLoc", y);
+                }
+                if let Some(y) = &x.cnst_start {
+                    f("CnstStart", y);
+                }
+                if let Some(y) = &x.cnst_end {
+                    f("CnstEnd", y);
+                }
+                if let Some(y) = &x.contr_no {
+                    f("ContrNo", y);
+                }
+                if let Some(y) = &x.contr_date {
+                    f("ContrDate", y);
+                }
+                if let Some(y) = &x.accept_type {
+                    f("AcceptType", y);
+                }
+                if let Some(y) = &x.accept_date {
+                    f("AcceptDate", y);
+                }
+                if let Some(y) = &x.warr_dur {
+                    f("WarrDur", y.lexical());
+                }
+                if let Some(y) = &x.warr_unit {
+                    f("WarrUnit", y);
+                }
+                if let Some(y) = &x.warr_end {
+                    f("WarrEnd", y);
+                }
+                if let Some(y) = &x.perform_pcnt {
+                    f("PerformPcnt", y.lexical());
+                }
+                if let Some(y) = &x.warrant_pcnt {
+                    f("WarrantPcnt", y.lexical());
+                }
+            }
+            Self::Bank(x) => {
+                if let Some(y) = &x.lbl_bank {
+                    f("LblBank", y);
+                }
+                if let Some(y) = &x.br_no {
+                    f("BRNo", y);
+                }
+                if let Some(y) = &x.acct_no {
+                    f("AcctNo", y);
+                }
+                if let Some(y) = &x.bic {
+                    f("BIC", y);
+                }
+                if let Some(y) = &x.iban {
+                    f("IBAN", y);
+                }
+            }
+            Self::BoQ(x) => {
+                if let Some(y) = &x.ref_boq_name {
+                    f("RefBoQName", y);
+                }
+                if let Some(y) = &x.ref_boq_id {
+                    f("RefBoQID", y);
+                }
+            }
+            Self::BoQBkdn(x) => {
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+                if let Some(y) = &x.lbl_boq_bkdn {
+                    f("LblBoQBkdn", y);
+                }
+                if let Some(y) = &x.length {
+                    f("Length", y.lexical());
+                }
+                if let Some(y) = &x.num {
+                    f("Num", y);
+                }
+                if let Some(y) = &x.alignment {
+                    f("Alignment", y);
+                }
+            }
+            Self::BoQBody(_) => {}
+            Self::BoQCtgy(x) => {
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.co_status {
+                    f("COStatus", y);
+                }
+                if let Some(y) = &x.alnb_group_no {
+                    f("ALNBGroupNo", y.lexical());
+                }
+                if let Some(y) = &x.alnb_ser_no {
+                    f("ALNBSerNo", y.lexical());
+                }
+                if let Some(y) = &x.accepted {
+                    f("Accepted", y);
+                }
+                if let Some(y) = &x.not_appl_boq {
+                    f("NotApplBoQ", y);
+                }
+                if let Some(y) = &x.alter_bid_status {
+                    f("AlterBidStatus", y);
+                }
+                if let Some(y) = &x.bid_up_down_req {
+                    f("BidUpDownReq", y);
+                }
+                if let Some(y) = &x.bid_up_down_pct {
+                    f("BidUpDownPct", y.lexical());
+                }
+            }
+            Self::BoQCtgyRef(x) => {
+                if let Some(y) = &x.portion {
+                    f("Portion", y.lexical());
+                }
+            }
+            Self::BoQCtlgAttachment(_) => {}
+            Self::BoQCtlgAttachmentAttachment(x) => {
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.text {
+                    f("Text", y);
+                }
+                if let Some(y) = &x.descrip {
+                    f("Descrip", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+                if let Some(y) = &x.data {
+                    f("Data", y);
+                }
+            }
+            Self::BoQInfo(x) => {
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.lbl_boq {
+                    f("LblBoQ", y);
+                }
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.co_status {
+                    f("COStatus", y);
+                }
+                if let Some(y) = &x.date {
+                    f("Date", y);
+                }
+                if let Some(y) = &x.outl_compl {
+                    f("OutlCompl", y);
+                }
+                if let Some(y) = &x.no_up_comps {
+                    f("NoUPComps", y);
+                }
+                if let Some(y) = &x.lbl_time {
+                    f("LblTime", y);
+                }
+            }
+            Self::BoQItemRef(x) => {
+                if let Some(y) = &x.portion {
+                    f("Portion", y.lexical());
+                }
+            }
+            Self::BoQText(x) => {
+                for m in &x.items {
+                    match m {
+                        BoQTextMember::Attachment(y) => f("attachment", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::COInfo(x) => {
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.co_phase {
+                    f("COPhase", y);
+                }
+                if let Some(y) = &x.co_status {
+                    f("COStatus", y);
+                }
+                if let Some(y) = &x.co_init {
+                    f("COInit", y);
+                }
+                if let Some(y) = &x.ref_boq_co_info {
+                    f("RefBoQCOInfo", y);
+                }
+                if let Some(y) = &x.co_date {
+                    f("CODate", y);
+                }
+            }
+            Self::CPVCode(x) => {
+                if let Some(y) = &x.cpv_no {
+                    f("CPVNo", y);
+                }
+                if let Some(y) = &x.cpv_text {
+                    f("CPVText", y);
+                }
+            }
+            Self::CTR(x) => {
+                if let Some(y) = &x.dp_no {
+                    f("DPNo", y);
+                }
+                if let Some(y) = &x.award_no {
+                    f("AwardNo", y);
+                }
+                if let Some(y) = &x.accts_pay_no {
+                    f("AcctsPayNo", y);
+                }
+                if let Some(y) = &x.bidder_no {
+                    f("BidderNo", y);
+                }
+                if let Some(y) = &x.cntry_type {
+                    f("CntryType", y);
+                }
+                if let Some(y) = &x.cntry_name {
+                    f("CntryName", y);
+                }
+                if let Some(y) = &x.sector_type {
+                    f("SectorType", y);
+                }
+                if let Some(y) = &x.pref_bid_type {
+                    f("PrefBidType", y);
+                }
+                if let Some(y) = &x.sc_type {
+                    f("SCType", y);
+                }
+            }
+            Self::CashDiscDays(_) => {}
+            Self::CashDiscount(x) => {
+                if let Some(y) = &x.cash_disc_date {
+                    f("CashDiscDate", y);
+                }
+                if let Some(y) = &x.discount_pcnt {
+                    f("DiscountPcnt", y.lexical());
+                }
+            }
+            Self::CategoryElement(x) => {
+                if let Some(y) = &x.cat_id {
+                    f("CatID", y);
+                }
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+                if let Some(y) = &x.ele_no {
+                    f("EleNo", y);
+                }
+            }
+            Self::CategoryElementRef(x) => {
+                if let Some(y) = &x.portion {
+                    f("Portion", y.lexical());
+                }
+            }
+            Self::CheckNote(x) => {
+                if let Some(y) = &x.state {
+                    f("State", y);
+                }
+                if let Some(y) = &x.check_date {
+                    f("CheckDate", y);
+                }
+                if let Some(y) = &x.annotation {
+                    f("Annotation", y);
+                }
+            }
+            Self::CnstSite(x) => {
+                if let Some(y) = &x.cnst_site_id_no {
+                    f("CnstSiteIDNo", y);
+                }
+                if let Some(y) = &x.cnst_site_name {
+                    f("CnstSiteName", y);
+                }
+            }
+            Self::Communication(x) => {
+                if let Some(y) = &x.question {
+                    f("Question", y);
+                }
+                if let Some(y) = &x.response {
+                    f("Response", y);
+                }
+            }
+            Self::ComplBodyDec(_) => {}
+            Self::ComplBodyInt(_) => {}
+            Self::CompleteText(x) => {
+                if let Some(y) = &x.compl_tsa {
+                    f("ComplTSA", y);
+                }
+                if let Some(y) = &x.compl_tsb {
+                    f("ComplTSB", y);
+                }
+            }
+            Self::ConsortiumMember(x) => {
+                if let Some(y) = &x.description {
+                    f("Description", y);
+                }
+            }
+            Self::ConsortiumMemberRef(_) => {}
+            Self::ContrValCode(x) => {
+                if let Some(y) = &x.percent {
+                    f("Percent", y.lexical());
+                }
+                if let Some(y) = &x.number {
+                    f("Number", y.lexical());
+                }
+            }
+            Self::CostApproach(x) => {
+                if let Some(y) = &x.cost_approach_qty {
+                    f("CostApproachQty", y.lexical());
+                }
+                if let Some(y) = &x.cost_approach_qu {
+                    f("CostApproachQU", y);
+                }
+                if let Some(y) = &x.performance {
+                    f("Performance", y.lexical());
+                }
+                if let Some(y) = &x.value_ {
+                    f("Value", y.lexical());
+                }
+            }
+            Self::CostElement(x) => {
+                if let Some(y) = &x.cat_id {
+                    f("CatID", y);
+                }
+                if let Some(y) = &x.bill_element {
+                    f("BillElement", y);
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+                if let Some(y) = &x.up {
+                    f("UP", y.lexical());
+                }
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+                if let Some(y) = &x.it {
+                    f("IT", y.lexical());
+                }
+                if let Some(y) = &x.up_from {
+                    f("UPFrom", y.lexical());
+                }
+                if let Some(y) = &x.up_avg {
+                    f("UPAvg", y.lexical());
+                }
+                if let Some(y) = &x.up_to {
+                    f("UPTo", y.lexical());
+                }
+                if let Some(y) = &x.ele_no {
+                    f("EleNo", y);
+                }
+            }
+            Self::CostElementRef(x) => {
+                if let Some(y) = &x.portion {
+                    f("Portion", y.lexical());
+                }
+            }
+            Self::CostType(x) => {
+                if let Some(y) = &x.cost_type_unit {
+                    f("CostTypeUnit", y);
+                }
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+            }
+            Self::Ctlg(x) => {
+                if let Some(y) = &x.ctlg_id {
+                    f("CtlgID", y);
+                }
+                if let Some(y) = &x.ctlg_type {
+                    f("CtlgType", y);
+                }
+                if let Some(y) = &x.ctlg_name {
+                    f("CtlgName", y);
+                }
+                if let Some(y) = &x.ctlg_assign_type {
+                    f("CtlgAssignType", y);
+                }
+            }
+            Self::CtlgAssign(x) => {
+                if let Some(y) = &x.ctlg_id {
+                    f("CtlgID", y);
+                }
+                if let Some(y) = &x.ctlg_code {
+                    f("CtlgCode", y);
+                }
+            }
+            Self::CtlgAssignQuantity(x) => {
+                if let Some(y) = &x.value {
+                    f("", y.lexical());
+                }
+            }
+            Self::CtlgSustainability(_) => {}
+            Self::CustomerInfo(x) => {
+                if let Some(y) = &x.id_no {
+                    f("IDNo", y);
+                }
+            }
+            Self::DateOfInformation(x) => {
+                if let Some(y) = &x.date {
+                    f("Date", y);
+                }
+            }
+            Self::DeliveryPlaceInfo(x) => {
+                if let Some(y) = &x.id_no {
+                    f("IDNo", y);
+                }
+            }
+            Self::Description(x) => {
+                if let Some(y) = &x.wic_no {
+                    f("WICNo", y);
+                }
+            }
+            Self::Dimension(x) => {
+                if let Some(y) = &x.um {
+                    f("UM", y);
+                }
+                if let Some(y) = &x.height {
+                    f("Height", y.lexical());
+                }
+                if let Some(y) = &x.width {
+                    f("Width", y.lexical());
+                }
+                if let Some(y) = &x.length {
+                    f("Length", y.lexical());
+                }
+            }
+            Self::DimensionElement(x) => {
+                if let Some(y) = &x.cat_id {
+                    f("CatID", y);
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+                if let Some(y) = &x.ele_no {
+                    f("EleNo", y);
+                }
+            }
+            Self::DimensionElementRef(x) => {
+                if let Some(y) = &x.portion {
+                    f("Portion", y.lexical());
+                }
+            }
+            Self::Div(x) => {
+                for m in &x.items {
+                    match m {
+                        DivMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::ECBkdn(x) => {
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+                if let Some(y) = &x.lbl_outline {
+                    f("LblOutline", y);
+                }
+                if let Some(y) = &x.length {
+                    f("Length", y.lexical());
+                }
+                if let Some(y) = &x.num {
+                    f("Num", y);
+                }
+                if let Some(y) = &x.alignment {
+                    f("Alignment", y);
+                }
+            }
+            Self::ECBody(_) => {}
+            Self::ECCtgy(x) => {
+                if let Some(y) = &x.portion {
+                    f("Portion", y.lexical());
+                }
+                if let Some(y) = &x.ele_no {
+                    f("EleNo", y);
+                }
+            }
+            Self::ECInfo(x) => {
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.lbl_ec {
+                    f("LblEC", y);
+                }
+                if let Some(y) = &x.ec_type {
+                    f("ECType", y);
+                }
+                if let Some(y) = &x.ec_method {
+                    f("ECMethod", y);
+                }
+                if let Some(y) = &x.date {
+                    f("Date", y);
+                }
+                if let Some(y) = &x.cur {
+                    f("Cur", y);
+                }
+                if let Some(y) = &x.cur_lbl {
+                    f("CurLbl", y);
+                }
+                if let Some(y) = &x.date_of_price {
+                    f("DateOfPrice", y);
+                }
+            }
+            Self::ElementalCosting(x) => {
+                if let Some(y) = &x.dp {
+                    f("DP", y);
+                }
+            }
+            Self::FText(x) => {
+                for m in &x.items {
+                    match m {
+                        FTextMember::Br(y) => f("br", y),
+                        FTextMember::Page(y) => f("page", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::GAEB(_) => {}
+            Self::GAEBCost(_) => {}
+            Self::GAEBInfo(x) => {
+                if let Some(y) = &x.version {
+                    f("Version", y);
+                }
+                if let Some(y) = &x.vers_date {
+                    f("VersDate", y);
+                }
+                if let Some(y) = &x.date {
+                    f("Date", y);
+                }
+                if let Some(y) = &x.time {
+                    f("Time", y);
+                }
+                if let Some(y) = &x.prog_system {
+                    f("ProgSystem", y);
+                }
+                if let Some(y) = &x.prog_name {
+                    f("ProgName", y);
+                }
+                if let Some(y) = &x.certific {
+                    f("Certific", y);
+                }
+            }
+            Self::HourItem(x) => {
+                if let Some(y) = &x.markup_it {
+                    f("MarkupIt", y);
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+                if let Some(y) = &x.pred_qty {
+                    f("PredQty", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+                if let Some(y) = &x.up {
+                    f("UP", y.lexical());
+                }
+                if let Some(y) = &x.it {
+                    f("IT", y.lexical());
+                }
+            }
+            Self::ISOCur(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::Image(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::IndivAgrInfo(x) => {
+                if let Some(y) = &x.info_person {
+                    f("InfoPerson", y);
+                }
+                if let Some(y) = &x.attest_person {
+                    f("AttestPerson", y);
+                }
+            }
+            Self::InsAs(x) => {
+                if let Some(y) = &x.ins_as_name {
+                    f("InsAsName", y);
+                }
+                if let Some(y) = &x.ins_as_date {
+                    f("InsAsDate", y);
+                }
+                if let Some(y) = &x.ins_as_no {
+                    f("InsAsNo", y);
+                }
+            }
+            Self::Invoice(x) => {
+                if let Some(y) = &x.dp {
+                    f("DP", y);
+                }
+                if let Some(y) = &x.budget_dept {
+                    f("BudgetDept", y);
+                }
+                if let Some(y) = &x.booking_no {
+                    f("BookingNo", y);
+                }
+                if let Some(y) = &x.quantity_determination_remark {
+                    f("QuantityDeterminationRemark", y);
+                }
+                if let Some(y) = &x.total_gross {
+                    f("TotalGross", y.lexical());
+                }
+            }
+            Self::InvoiceCreator(x) => {
+                if let Some(y) = &x.tax_no {
+                    f("TaxNo", y);
+                }
+            }
+            Self::InvoiceHeader(x) => {
+                if let Some(y) = &x.ref_invoice_no {
+                    f("RefInvoiceNo", y);
+                }
+                if let Some(y) = &x.service_provision_start_date {
+                    f("ServiceProvisionStartDate", y);
+                }
+                if let Some(y) = &x.service_provision_end_date {
+                    f("ServiceProvisionEndDate", y);
+                }
+                if let Some(y) = &x.invoice_no {
+                    f("InvoiceNo", y);
+                }
+                if let Some(y) = &x.invoice_date {
+                    f("InvoiceDate", y);
+                }
+                if let Some(y) = &x.invoice_type {
+                    f("InvoiceType", y);
+                }
+                if let Some(y) = &x.credit_note {
+                    f("CreditNote", y);
+                }
+                if let Some(y) = &x.settlement_type {
+                    f("SettlementType", y);
+                }
+                if let Some(y) = &x.sequential_no {
+                    f("SequentialNo", y.lexical());
+                }
+            }
+            Self::InvoiceInfo(x) => {
+                if let Some(y) = &x.invoice_no {
+                    f("InvoiceNo", y);
+                }
+                if let Some(y) = &x.invoice_date {
+                    f("InvoiceDate", y);
+                }
+                if let Some(y) = &x.cur_lbl {
+                    f("CurLbl", y);
+                }
+                if let Some(y) = &x.standard_text {
+                    f("StandardText", y);
+                }
+                if let Some(y) = &x.valuta_date {
+                    f("ValutaDate", y);
+                }
+                if let Some(y) = &x.invoice_totals_gross {
+                    f("InvoiceTotalsGross", y.lexical());
+                }
+                if let Some(y) = &x.id_no {
+                    f("IDNo", y);
+                }
+            }
+            Self::InvoiceMadeOut(x) => {
+                if let Some(y) = &x.total_vat {
+                    f("TotalVAT", y.lexical());
+                }
+                if let Some(y) = &x.total {
+                    f("Total", y.lexical());
+                }
+                if let Some(y) = &x.invoice_date {
+                    f("InvoiceDate", y);
+                }
+                if let Some(y) = &x.invoice_type {
+                    f("InvoiceType", y);
+                }
+                if let Some(y) = &x.invoice_no {
+                    f("InvoiceNo", y);
+                }
+            }
+            Self::InvoiceRecipient(x) => {
+                if let Some(y) = &x.tax_no {
+                    f("TaxNo", y);
+                }
+            }
+            Self::InvoiceShare(x) => {
+                if let Some(y) = &x.invoice_share_type {
+                    f("InvoiceShareType", y);
+                }
+                if let Some(y) = &x.description {
+                    f("Description", y);
+                }
+                if let Some(y) = &x.total {
+                    f("Total", y.lexical());
+                }
+                if let Some(y) = &x.percent {
+                    f("Percent", y.lexical());
+                }
+                if let Some(y) = &x.counter_claim {
+                    f("CounterClaim", y);
+                }
+            }
+            Self::Item(x) => {
+                if let Some(y) = &x.aln_group_no {
+                    f("ALNGroupNo", y.lexical());
+                }
+                if let Some(y) = &x.aln_ser_no {
+                    f("ALNSerNo", y.lexical());
+                }
+                if let Some(y) = &x.accepted {
+                    f("Accepted", y);
+                }
+                if let Some(y) = &x.provis {
+                    f("Provis", y);
+                }
+                if let Some(y) = &x.provis_accpt {
+                    f("ProvisAccpt", y);
+                }
+                if let Some(y) = &x.lump_sum_item {
+                    f("LumpSumItem", y);
+                }
+                if let Some(y) = &x.not_appl {
+                    f("NotAppl", y);
+                }
+                if let Some(y) = &x.hour_it {
+                    f("HourIt", y);
+                }
+                if let Some(y) = &x.key_it {
+                    f("KeyIt", y);
+                }
+                if let Some(y) = &x.up_bkdn {
+                    f("UPBkdn", y);
+                }
+                if let Some(y) = &x.markup_it {
+                    f("MarkupIt", y);
+                }
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.co_status {
+                    f("COStatus", y);
+                }
+                if let Some(y) = &x.ref_descr {
+                    f("RefDescr", y);
+                }
+                if let Some(y) = &x.hold_out_type {
+                    f("HoldOutType", y);
+                }
+                if let Some(y) = &x.use_dur {
+                    f("UseDur", y.lexical());
+                }
+                if let Some(y) = &x.use_dur_lbl_time {
+                    f("UseDurLblTime", y);
+                }
+                if let Some(y) = &x.qty_tbd {
+                    f("QtyTBD", y);
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+                if let Some(y) = &x.pred_qty {
+                    f("PredQty", y.lexical());
+                }
+                if let Some(y) = &x.bill_qty {
+                    f("BillQty", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+                if let Some(y) = &x.up {
+                    f("UP", y.lexical());
+                }
+                if let Some(y) = &x.up110 {
+                    f("UP110", y.lexical());
+                }
+                if let Some(y) = &x.up_comp1 {
+                    f("UPComp1", y.lexical());
+                }
+                if let Some(y) = &x.up_comp2 {
+                    f("UPComp2", y.lexical());
+                }
+                if let Some(y) = &x.up_comp3 {
+                    f("UPComp3", y.lexical());
+                }
+                if let Some(y) = &x.up_comp4 {
+                    f("UPComp4", y.lexical());
+                }
+                if let Some(y) = &x.up_comp5 {
+                    f("UPComp5", y.lexical());
+                }
+                if let Some(y) = &x.up_comp6 {
+                    f("UPComp6", y.lexical());
+                }
+                if let Some(y) = &x.discount_pcnt {
+                    f("DiscountPcnt", y.lexical());
+                }
+                if let Some(y) = &x.up_from {
+                    f("UPFrom", y.lexical());
+                }
+                if let Some(y) = &x.up_avg {
+                    f("UPAvg", y.lexical());
+                }
+                if let Some(y) = &x.up_to {
+                    f("UPTo", y.lexical());
+                }
+                if let Some(y) = &x.up_wg_from {
+                    f("UPWgFrom", y.lexical());
+                }
+                if let Some(y) = &x.up_wg_avg {
+                    f("UPWgAvg", y.lexical());
+                }
+                if let Some(y) = &x.up_wg_to {
+                    f("UPWgTo", y.lexical());
+                }
+                if let Some(y) = &x.it {
+                    f("IT", y.lexical());
+                }
+                if let Some(y) = &x.vat {
+                    f("VAT", y.lexical());
+                }
+                if let Some(y) = &x.price_info {
+                    f("PriceInfo", y);
+                }
+                if let Some(y) = &x.time_qu {
+                    f("TimeQu", y.lexical());
+                }
+                if let Some(y) = &x.sum_descr {
+                    f("SumDescr", y);
+                }
+                if let Some(y) = &x.alter_bid_status {
+                    f("AlterBidStatus", y);
+                }
+                if let Some(y) = &x.not_offered {
+                    f("NotOffered", y);
+                }
+                if let Some(y) = &x.bid_up_down_req {
+                    f("BidUpDownReq", y);
+                }
+                if let Some(y) = &x.bid_up_down_pct {
+                    f("BidUpDownPct", y.lexical());
+                }
+            }
+            Self::Itemlist(_) => {}
+            Self::LblUpComp(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::Li(x) => {
+                for m in &x.items {
+                    match m {
+                        LiMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::LifeCycleStage(_) => {}
+            Self::LotGrp(x) => {
+                if let Some(y) = &x.lot_gr_no {
+                    f("LotGrNo", y);
+                }
+            }
+            Self::MLText(x) => {
+                for m in &x.items {
+                    match m {
+                        MLTextMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::MaintInfo(x) => {
+                if let Some(y) = &x.maint_type {
+                    f("MaintType", y);
+                }
+                if let Some(y) = &x.process_type {
+                    f("ProcessType", y);
+                }
+                if let Some(y) = &x.contr_trans_date {
+                    f("ContrTransDate", y);
+                }
+                if let Some(y) = &x.contr_trans_time {
+                    f("ContrTransTime", y);
+                }
+                if let Some(y) = &x.contr_law {
+                    f("ContrLaw", y);
+                }
+                if let Some(y) = &x.deadline {
+                    f("Deadline", y);
+                }
+            }
+            Self::MarkupItem(x) => {
+                if let Some(y) = &x.aln_group_no {
+                    f("ALNGroupNo", y.lexical());
+                }
+                if let Some(y) = &x.aln_ser_no {
+                    f("ALNSerNo", y.lexical());
+                }
+                if let Some(y) = &x.accepted {
+                    f("Accepted", y);
+                }
+                if let Some(y) = &x.provis {
+                    f("Provis", y);
+                }
+                if let Some(y) = &x.provis_accpt {
+                    f("ProvisAccpt", y);
+                }
+                if let Some(y) = &x.not_appl {
+                    f("NotAppl", y);
+                }
+                if let Some(y) = &x.hour_it {
+                    f("HourIt", y);
+                }
+                if let Some(y) = &x.key_it {
+                    f("KeyIt", y);
+                }
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.co_status {
+                    f("COStatus", y);
+                }
+                if let Some(y) = &x.ref_descr {
+                    f("RefDescr", y);
+                }
+                if let Some(y) = &x.markup_type {
+                    f("MarkupType", y);
+                }
+                if let Some(y) = &x.it_markup {
+                    f("ITMarkup", y.lexical());
+                }
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+                if let Some(y) = &x.discount_pcnt {
+                    f("DiscountPcnt", y.lexical());
+                }
+                if let Some(y) = &x.it {
+                    f("IT", y.lexical());
+                }
+                if let Some(y) = &x.alter_bid_status {
+                    f("AlterBidStatus", y);
+                }
+            }
+            Self::MarkupItemCTR(x) => {
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+            }
+            Self::MarkupItemOWN(x) => {
+                if let Some(y) = &x.markup {
+                    f("Markup", y.lexical());
+                }
+            }
+            Self::MarkupSubQty(x) => {
+                if let Some(y) = &x.sub_qty {
+                    f("SubQty", y.lexical());
+                }
+            }
+            Self::MastAgrInfo(x) => {
+                if let Some(y) = &x.bid_up_down {
+                    f("BidUpDown", y);
+                }
+                if let Some(y) = &x.mast_agr_no {
+                    f("MastAgrNo", y);
+                }
+                if let Some(y) = &x.mast_agr_beg {
+                    f("MastAgrBeg", y);
+                }
+                if let Some(y) = &x.mast_agr_dur {
+                    f("MastAgrDur", y.lexical());
+                }
+                if let Some(y) = &x.mast_agr_end {
+                    f("MastAgrEnd", y);
+                }
+                if let Some(y) = &x.mast_agr_date {
+                    f("MastAgrDate", y);
+                }
+                if let Some(y) = &x.mast_agr_vers {
+                    f("MastAgrVers", y);
+                }
+                if let Some(y) = &x.tot_contr_val {
+                    f("TotContrVal", y.lexical());
+                }
+                if let Some(y) = &x.min_contr_val {
+                    f("MinContrVal", y.lexical());
+                }
+                if let Some(y) = &x.min_contr_awd {
+                    f("MinContrAwd", y.lexical());
+                }
+                if let Some(y) = &x.max_contr_val {
+                    f("MaxContrVal", y.lexical());
+                }
+            }
+            Self::MastAgrItems(_) => {}
+            Self::MaterialItem(x) => {
+                if let Some(y) = &x.pred_it {
+                    f("PredIT", y.lexical());
+                }
+                if let Some(y) = &x.bid_up_down_pct {
+                    f("BidUpDownPct", y.lexical());
+                }
+            }
+            Self::MetalResources(x) => {
+                if let Some(y) = &x.resource {
+                    f("Resource", y);
+                }
+                if let Some(y) = &x.weigth_part_value {
+                    f("WeigthPartValue", y.lexical());
+                }
+                if let Some(y) = &x.wpu {
+                    f("WPU", y);
+                }
+                if let Some(y) = &x.base_value {
+                    f("BaseValue", y.lexical());
+                }
+                if let Some(y) = &x.bu {
+                    f("BU", y);
+                }
+                if let Some(y) = &x.base_del_quotation {
+                    f("BaseDELQuotation", y.lexical());
+                }
+                if let Some(y) = &x.cur_del_quotation {
+                    f("CurDELQuotation", y.lexical());
+                }
+            }
+            Self::NotifSite(x) => {
+                if let Some(y) = &x.notif_site_id_no {
+                    f("NotifSiteIDNo", y);
+                }
+                if let Some(y) = &x.notif_site_name {
+                    f("NotifSiteName", y);
+                }
+            }
+            Self::OWN(x) => {
+                if let Some(y) = &x.dp_no {
+                    f("DPNo", y);
+                }
+                if let Some(y) = &x.award_no {
+                    f("AwardNo", y);
+                }
+                if let Some(y) = &x.acct_rec_no {
+                    f("AcctRecNo", y);
+                }
+                if let Some(y) = &x.cntry_type {
+                    f("CntryType", y);
+                }
+                if let Some(y) = &x.cntry_name {
+                    f("CntryName", y);
+                }
+            }
+            Self::Ol(_) => {}
+            Self::Order(x) => {
+                if let Some(y) = &x.dp {
+                    f("DP", y);
+                }
+            }
+            Self::OrderInfo(x) => {
+                if let Some(y) = &x.inquiry {
+                    f("Inquiry", y);
+                }
+                if let Some(y) = &x.call_order {
+                    f("CallOrder", y);
+                }
+                if let Some(y) = &x.rep_order {
+                    f("RepOrder", y);
+                }
+                if let Some(y) = &x.inquiry_no {
+                    f("InquiryNo", y);
+                }
+                if let Some(y) = &x.offer_no {
+                    f("OfferNo", y);
+                }
+                if let Some(y) = &x.part_no {
+                    f("PartNo", y);
+                }
+                if let Some(y) = &x.order_conf_no {
+                    f("OrderConfNo", y);
+                }
+                if let Some(y) = &x.tender_date {
+                    f("TenderDate", y);
+                }
+                if let Some(y) = &x.delivery_type {
+                    f("DeliveryType", y);
+                }
+                if let Some(y) = &x.delivery_week {
+                    f("DeliveryWeek", y.lexical());
+                }
+                if let Some(y) = &x.delivery_date {
+                    f("DeliveryDate", y);
+                }
+                if let Some(y) = &x.delivery_time {
+                    f("DeliveryTime", y);
+                }
+                if let Some(y) = &x.fixed_price_date {
+                    f("FixedPriceDate", y);
+                }
+                if let Some(y) = &x.mode_of_shipment {
+                    f("ModeOfShipment", y);
+                }
+                if let Some(y) = &x.cur_lbl {
+                    f("CurLbl", y);
+                }
+                if let Some(y) = &x.offer_fixed_price_date {
+                    f("OfferFixedPriceDate", y);
+                }
+                if let Some(y) = &x.offer_fixed_price_week {
+                    f("OfferFixedPriceWeek", y.lexical());
+                }
+                if let Some(y) = &x.vat {
+                    f("VAT", y.lexical());
+                }
+                if let Some(y) = &x.special_pay_time {
+                    f("SpecialPayTime", y);
+                }
+                if let Some(y) = &x.customer_reference_no {
+                    f("CustomerReferenceNo", y);
+                }
+                if let Some(y) = &x.supplier_reference_no {
+                    f("SupplierReferenceNo", y);
+                }
+                if let Some(y) = &x.delivery_no {
+                    f("DeliveryNo", y);
+                }
+                if let Some(y) = &x.delivery_note_voucher_date {
+                    f("DeliveryNoteVoucherDate", y);
+                }
+                if let Some(y) = &x.total_weight {
+                    f("TotalWeight", y.lexical());
+                }
+                if let Some(y) = &x.uw {
+                    f("UW", y);
+                }
+                if let Some(y) = &x.provision_date {
+                    f("ProvisionDate", y);
+                }
+            }
+            Self::OrderItem(x) => {
+                if let Some(y) = &x.item_chara {
+                    f("ItemChara", y);
+                }
+                if let Some(y) = &x.item_type {
+                    f("ItemType", y);
+                }
+                if let Some(y) = &x.rep_order {
+                    f("RepOrder", y);
+                }
+                if let Some(y) = &x.delivery_chara {
+                    f("DeliveryChara", y);
+                }
+                if let Some(y) = &x.service {
+                    f("Service", y);
+                }
+                if let Some(y) = &x.ean {
+                    f("EAN", y.lexical());
+                }
+                if let Some(y) = &x.art_no_id {
+                    f("ArtNoID", y);
+                }
+                if let Some(y) = &x.art_no {
+                    f("ArtNo", y);
+                }
+                if let Some(y) = &x.supplier_art_no_id {
+                    f("SupplierArtNoID", y);
+                }
+                if let Some(y) = &x.supplier_art_no {
+                    f("SupplierArtNo", y);
+                }
+                if let Some(y) = &x.customer_art_no {
+                    f("CustomerArtNo", y);
+                }
+                if let Some(y) = &x.catalog_art_no {
+                    f("CatalogArtNo", y);
+                }
+                if let Some(y) = &x.catalog_no {
+                    f("CatalogNo", y);
+                }
+                if let Some(y) = &x.storage_goods {
+                    f("StorageGoods", y);
+                }
+                if let Some(y) = &x.offer_price {
+                    f("OfferPrice", y.lexical());
+                }
+                if let Some(y) = &x.net_price {
+                    f("NetPrice", y.lexical());
+                }
+                if let Some(y) = &x.price_basis {
+                    f("PriceBasis", y.lexical());
+                }
+                if let Some(y) = &x.aqu {
+                    f("AQU", y);
+                }
+                if let Some(y) = &x.mode_of_shipment {
+                    f("ModeOfShipment", y);
+                }
+                if let Some(y) = &x.kind_of_date {
+                    f("KindOfDate", y);
+                }
+                if let Some(y) = &x.delivery_date {
+                    f("DeliveryDate", y);
+                }
+                if let Some(y) = &x.delivery_time {
+                    f("DeliveryTime", y);
+                }
+                if let Some(y) = &x.delivery_week {
+                    f("DeliveryWeek", y.lexical());
+                }
+                if let Some(y) = &x.price_chara {
+                    f("PriceChara", y);
+                }
+                if let Some(y) = &x.vat {
+                    f("VAT", y.lexical());
+                }
+                if let Some(y) = &x.provision_date {
+                    f("ProvisionDate", y);
+                }
+                if let Some(y) = &x.weight {
+                    f("Weight", y.lexical());
+                }
+                if let Some(y) = &x.uw {
+                    f("UW", y);
+                }
+                if let Some(y) = &x.techn_clarification {
+                    f("TechnClarification", y);
+                }
+                if let Some(y) = &x.order_pos_no {
+                    f("OrderPosNo", y);
+                }
+                if let Some(y) = &x.country_of_origin {
+                    f("CountryOfOrigin", y);
+                }
+                if let Some(y) = &x.discountable {
+                    f("Discountable", y);
+                }
+            }
+            Self::OrderItemQU(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::OrderItemQty(x) => {
+                if let Some(y) = &x.value {
+                    f("", y.lexical());
+                }
+            }
+            Self::OrderTotals(x) => {
+                if let Some(y) = &x.vat_rate {
+                    f("VATRate", y.lexical());
+                }
+                if let Some(y) = &x.item_total {
+                    f("ItemTotal", y.lexical());
+                }
+            }
+            Self::OutlTxt(_) => {}
+            Self::OutlineText(x) => {
+                if let Some(y) = &x.outl_tsa {
+                    f("OutlTSA", y);
+                }
+            }
+            Self::P(x) => {
+                for m in &x.items {
+                    match m {
+                        PMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::PMLText(x) => {
+                for m in &x.items {
+                    match m {
+                        PMLTextMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::PaymentMade(x) => {
+                if let Some(y) = &x.total_vat {
+                    f("TotalVAT", y.lexical());
+                }
+                if let Some(y) = &x.discount_amt {
+                    f("DiscountAmt", y.lexical());
+                }
+                if let Some(y) = &x.discount_vat_amt {
+                    f("DiscountVATAmt", y.lexical());
+                }
+                if let Some(y) = &x.total {
+                    f("Total", y.lexical());
+                }
+                if let Some(y) = &x.payment_date {
+                    f("PaymentDate", y);
+                }
+                if let Some(y) = &x.invoice_type {
+                    f("InvoiceType", y);
+                }
+                if let Some(y) = &x.invoice_no {
+                    f("InvoiceNo", y);
+                }
+                if let Some(y) = &x.payment_no {
+                    f("PaymentNo", y);
+                }
+                if let Some(y) = &x.payment_note {
+                    f("PaymentNote", y);
+                }
+            }
+            Self::PerfDescr(x) => {
+                if let Some(y) = &x.perf_no {
+                    f("PerfNo", y.lexical());
+                }
+                if let Some(y) = &x.perf_lbl {
+                    f("PerfLbl", y);
+                }
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.alter_bid_status {
+                    f("AlterBidStatus", y);
+                }
+            }
+            Self::PlannerInfo(x) => {
+                if let Some(y) = &x.id_no {
+                    f("IDNo", y);
+                }
+            }
+            Self::PriceModification(x) => {
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+                if let Some(y) = &x.sub_qty {
+                    f("SubQty", y.lexical());
+                }
+                if let Some(y) = &x.threshold {
+                    f("Threshold", y.lexical());
+                }
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.discount_pcnt {
+                    f("DiscountPcnt", y.lexical());
+                }
+                if let Some(y) = &x.discount_abs {
+                    f("DiscountAbs", y.lexical());
+                }
+                if let Some(y) = &x.markup_pcnt {
+                    f("MarkupPcnt", y.lexical());
+                }
+                if let Some(y) = &x.markup_abs {
+                    f("MarkupAbs", y.lexical());
+                }
+            }
+            Self::PriceModificationQuotation(_) => {}
+            Self::PrjInfo(x) => {
+                if let Some(y) = &x.name_prj {
+                    f("NamePrj", y);
+                }
+                if let Some(y) = &x.prj_id {
+                    f("PrjID", y);
+                }
+                if let Some(y) = &x.lbl_prj {
+                    f("LblPrj", y);
+                }
+                if let Some(y) = &x.cur {
+                    f("Cur", y);
+                }
+                if let Some(y) = &x.cur_lbl {
+                    f("CurLbl", y);
+                }
+                if let Some(y) = &x.bid_comm_perm {
+                    f("BidCommPerm", y);
+                }
+                if let Some(y) = &x.alter_bid_perm {
+                    f("AlterBidPerm", y);
+                }
+                if let Some(y) = &x.up_frac_dig {
+                    f("UPFracDig", y.lexical());
+                }
+                if let Some(y) = &x.ref_prj_name {
+                    f("RefPrjName", y);
+                }
+                if let Some(y) = &x.ref_prj_id {
+                    f("RefPrjID", y);
+                }
+            }
+            Self::Product(_) => {}
+            Self::ProjectBoQItemRef(x) => {
+                if let Some(y) = &x.boq_name {
+                    f("BoQName", y);
+                }
+                if let Some(y) = &x.boq_item_r_no {
+                    f("BoQItemRNo", y);
+                }
+            }
+            Self::Property(x) => {
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.arithmetic_quantity_approach {
+                    f("ArithmeticQuantityApproach", y);
+                }
+                if let Some(y) = &x.value_quantity_approach {
+                    f("ValueQuantityApproach", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+                if let Some(y) = &x.cad_id {
+                    f("CAD_ID", y);
+                }
+            }
+            Self::QDetermItem(_) => {}
+            Self::QDetermItemQTakeoff(_) => {}
+            Self::QtyDeterm(x) => {
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+            }
+            Self::QtyDetermInfo(x) => {
+                if let Some(y) = &x.method_description {
+                    f("MethodDescription", y);
+                }
+                if let Some(y) = &x.ord_descr {
+                    f("OrdDescr", y);
+                }
+                if let Some(y) = &x.proj_descr {
+                    f("ProjDescr", y);
+                }
+                if let Some(y) = &x.service_provision_start_date {
+                    f("ServiceProvisionStartDate", y);
+                }
+                if let Some(y) = &x.service_provision_end_date {
+                    f("ServiceProvisionEndDate", y);
+                }
+            }
+            Self::QtyDetermination(x) => {
+                if let Some(y) = &x.dp {
+                    f("DP", y);
+                }
+            }
+            Self::QtySplit(x) => {
+                if let Some(y) = &x.qty_pcnt {
+                    f("QtyPcnt", y.lexical());
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+            }
+            Self::Quotation(x) => {
+                if let Some(y) = &x.price_from {
+                    f("PriceFrom", y.lexical());
+                }
+                if let Some(y) = &x.price_to {
+                    f("PriceTo", y.lexical());
+                }
+                if let Some(y) = &x.cur_lbl {
+                    f("CurLbl", y);
+                }
+                if let Some(y) = &x.conversion_rate {
+                    f("ConversionRate", y.lexical());
+                }
+                if let Some(y) = &x.weight {
+                    f("Weight", y.lexical());
+                }
+                if let Some(y) = &x.uw {
+                    f("UW", y);
+                }
+            }
+            Self::QuotationKind(_) => {}
+            Self::RefBoQ(_) => {}
+            Self::RefBoQCtgy(_) => {}
+            Self::RefGroup(x) => {
+                if let Some(y) = &x.title {
+                    f("Title", y);
+                }
+            }
+            Self::RefItem(_) => {}
+            Self::RefItems(x) => {
+                for m in &x.items {
+                    match m {
+                        RefItemsMember::CustomerSubNo(y) => f("CustomerSubNo", y),
+                        RefItemsMember::SupplierSubNo(y) => f("SupplierSubNo", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::RefItemsCustomer(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::RefItemsSupplier(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::RefLotGrp(_) => {}
+            Self::Remark(x) => {
+                if let Some(y) = &x.co_no {
+                    f("CONo", y.lexical());
+                }
+                if let Some(y) = &x.alter_bid_status {
+                    f("AlterBidStatus", y);
+                }
+            }
+            Self::Requester(x) => {
+                if let Some(y) = &x.request_id_no {
+                    f("RequestIDNo", y);
+                }
+                if let Some(y) = &x.request_name {
+                    f("RequestName", y);
+                }
+            }
+            Self::STLBBau(_) => {}
+            Self::STLBBauCtlg(x) => {
+                if let Some(y) = &x.ctlg_name {
+                    f("CtlgName", y);
+                }
+                if let Some(y) = &x.vers_date {
+                    f("VersDate", y);
+                }
+                if let Some(y) = &x.w_ctg {
+                    f("WCtg", y);
+                }
+                if let Some(y) = &x.group {
+                    f("Group", y.lexical());
+                }
+                if let Some(y) = &x.cost_grp {
+                    f("CostGrp", y);
+                }
+            }
+            Self::STLBBauID(x) => {
+                if let Some(y) = &x.art_chr_ident {
+                    f("ArtChrIdent", y.lexical());
+                }
+                if let Some(y) = &x.art_ch_idx {
+                    f("ArtChIdx", y.lexical());
+                }
+                if let Some(y) = &x.ch_v_ident {
+                    f("ChVIdent", y.lexical());
+                }
+                if let Some(y) = &x.outl_text_part {
+                    f("OutlTextPart", y);
+                }
+            }
+            Self::Span(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::StLNo(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::Style(x) => {
+                if let Some(y) = &x.value {
+                    f("", y);
+                }
+            }
+            Self::SubDescr(x) => {
+                if let Some(y) = &x.sub_d_no {
+                    f("SubDNo", y.lexical());
+                }
+                if let Some(y) = &x.qty_spec {
+                    f("QtySpec", y);
+                }
+                if let Some(y) = &x.qty_tbd {
+                    f("QtyTBD", y);
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", y.lexical());
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", y);
+                }
+                if let Some(y) = &x.up_spec {
+                    f("UPSpec", y);
+                }
+                if let Some(y) = &x.up_bkdn {
+                    f("UPBkdn", y);
+                }
+                if let Some(y) = &x.up {
+                    f("UP", y.lexical());
+                }
+                if let Some(y) = &x.up_comp1 {
+                    f("UPComp1", y.lexical());
+                }
+                if let Some(y) = &x.up_comp2 {
+                    f("UPComp2", y.lexical());
+                }
+                if let Some(y) = &x.up_comp3 {
+                    f("UPComp3", y.lexical());
+                }
+                if let Some(y) = &x.up_comp4 {
+                    f("UPComp4", y.lexical());
+                }
+                if let Some(y) = &x.up_comp5 {
+                    f("UPComp5", y.lexical());
+                }
+                if let Some(y) = &x.up_comp6 {
+                    f("UPComp6", y.lexical());
+                }
+            }
+            Self::SupplierInfo(x) => {
+                if let Some(y) = &x.id_no {
+                    f("IDNo", y);
+                }
+                if let Some(y) = &x.tax_no {
+                    f("TaxNo", y);
+                }
+                if let Some(y) = &x.reg_no {
+                    f("RegNo", y);
+                }
+            }
+            Self::Sustainability(_) => {}
+            Self::SustainabilityIndicator(x) => {
+                if let Some(y) = &x.source {
+                    f("Source", y);
+                }
+                if let Some(y) = &x.comment {
+                    f("Comment", y);
+                }
+            }
+            Self::SustainabilityIndicatorInfo(x) => {
+                if let Some(y) = &x.desc {
+                    f("Desc", y);
+                }
+            }
+            Self::Table(_) => {}
+            Self::Td(x) => {
+                for m in &x.items {
+                    match m {
+                        TdMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::TextComplement(_) => {}
+            Self::Th(x) => {
+                for m in &x.items {
+                    match m {
+                        ThMember::Br(y) => f("br", y),
+                        _ => {}
+                    }
+                }
+            }
+            Self::TotalNetUpComp(x) => {
+                if let Some(y) = &x.up_comp1 {
+                    f("UpComp1", y.lexical());
+                }
+                if let Some(y) = &x.up_comp2 {
+                    f("UpComp2", y.lexical());
+                }
+                if let Some(y) = &x.up_comp3 {
+                    f("UpComp3", y.lexical());
+                }
+                if let Some(y) = &x.up_comp4 {
+                    f("UpComp4", y.lexical());
+                }
+                if let Some(y) = &x.up_comp5 {
+                    f("UpComp5", y.lexical());
+                }
+                if let Some(y) = &x.up_comp6 {
+                    f("UpComp6", y.lexical());
+                }
+            }
+            Self::Totals(x) => {
+                if let Some(y) = &x.total {
+                    f("Total", y.lexical());
+                }
+                if let Some(y) = &x.discount_pcnt {
+                    f("DiscountPcnt", y.lexical());
+                }
+                if let Some(y) = &x.discount_amt {
+                    f("DiscountAmt", y.lexical());
+                }
+                if let Some(y) = &x.tot_after_disc {
+                    f("TotAfterDisc", y.lexical());
+                }
+                if let Some(y) = &x.total_lsum {
+                    f("TotalLSUM", y.lexical());
+                }
+                if let Some(y) = &x.vat {
+                    f("VAT", y.lexical());
+                }
+                if let Some(y) = &x.total_net {
+                    f("TotalNet", y.lexical());
+                }
+                if let Some(y) = &x.vat_amount {
+                    f("VATAmount", y.lexical());
+                }
+                if let Some(y) = &x.total_gross {
+                    f("TotalGross", y.lexical());
+                }
+            }
+            Self::Tr(_) => {}
+            Self::Ul(_) => {}
+            Self::UserValue(x) => {
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.value_ {
+                    f("Value", y);
+                }
+            }
+            Self::VATPart(x) => {
+                if let Some(y) = &x.total_net_part {
+                    f("TotalNetPart", y.lexical());
+                }
+                if let Some(y) = &x.vat_amount {
+                    f("VATAmount", y.lexical());
+                }
+            }
+            Self::WeightPart(x) => {
+                if let Some(y) = &x.weight {
+                    f("Weight", y.lexical());
+                }
+                if let Some(y) = &x.uw {
+                    f("UW", y);
+                }
+                if let Some(y) = &x.base {
+                    f("Base", y.lexical());
+                }
+                if let Some(y) = &x.unit_base {
+                    f("UnitBase", y);
+                }
+            }
+            Self::WgChange(x) => {
+                if let Some(y) = &x.lbl_ref_wage {
+                    f("LblRefWage", y);
+                }
+                if let Some(y) = &x.red_price_comp {
+                    f("RedPriceComp", y.lexical());
+                }
+                for m in &x.items {
+                    match m {
+                        WgChangeMember::WgChangeRate(y) => f("WgChangeRate", y.lexical()),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    /// Call `f` with the name and value of each attribute, in the order of the XSD.
+    pub fn attributes(self, f: &mut dyn FnMut(&'static str, &'a str)) {
+        match self {
+            Self::AddText(_) => {}
+            Self::Address(_) => {}
+            Self::Article(_) => {}
+            Self::Award(_) => {}
+            Self::AwardInfo(_) => {}
+            Self::Bank(_) => {}
+            Self::BoQ(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::BoQBkdn(_) => {}
+            Self::BoQBody(_) => {}
+            Self::BoQCtgy(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::BoQCtgyRef(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::BoQCtlgAttachment(_) => {}
+            Self::BoQCtlgAttachmentAttachment(_) => {}
+            Self::BoQInfo(_) => {}
+            Self::BoQItemRef(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::BoQText(x) => {
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::COInfo(_) => {}
+            Self::CPVCode(_) => {}
+            Self::CTR(_) => {}
+            Self::CashDiscDays(x) => {
+                if let Some(y) = &x.days {
+                    f("Days", y.lexical());
+                }
+                if let Some(y) = &x.type_of_days {
+                    f("TypeOfDays", y);
+                }
+            }
+            Self::CashDiscount(_) => {}
+            Self::CategoryElement(x) => {
+                if let Some(y) = &x.ele_part {
+                    f("ElePart", y);
+                }
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::CategoryElementRef(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::CheckNote(_) => {}
+            Self::CnstSite(_) => {}
+            Self::Communication(_) => {}
+            Self::ComplBodyDec(x) => {
+                if let Some(y) = &x.value_attr {
+                    f("Value", y.lexical());
+                }
+            }
+            Self::ComplBodyInt(x) => {
+                if let Some(y) = &x.value_attr {
+                    f("Value", y.lexical());
+                }
+            }
+            Self::CompleteText(_) => {}
+            Self::ConsortiumMember(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::ConsortiumMemberRef(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+            }
+            Self::ContrValCode(_) => {}
+            Self::CostApproach(x) => {
+                if let Some(y) = &x.key {
+                    f("Key", y);
+                }
+            }
+            Self::CostElement(x) => {
+                if let Some(y) = &x.ele_part {
+                    f("ElePart", y);
+                }
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::CostElementRef(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::CostType(x) => {
+                if let Some(y) = &x.key {
+                    f("Key", y);
+                }
+            }
+            Self::Ctlg(_) => {}
+            Self::CtlgAssign(_) => {}
+            Self::CtlgAssignQuantity(x) => {
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::CtlgSustainability(x) => {
+                if let Some(y) = &x.key {
+                    f("Key", y);
+                }
+            }
+            Self::CustomerInfo(_) => {}
+            Self::DateOfInformation(_) => {}
+            Self::DeliveryPlaceInfo(_) => {}
+            Self::Description(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::Dimension(_) => {}
+            Self::DimensionElement(x) => {
+                if let Some(y) = &x.ele_part {
+                    f("ElePart", y);
+                }
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::DimensionElementRef(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::Div(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::ECBkdn(_) => {}
+            Self::ECBody(_) => {}
+            Self::ECCtgy(x) => {
+                if let Some(y) = &x.ele_part {
+                    f("ElePart", y);
+                }
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::ECInfo(_) => {}
+            Self::ElementalCosting(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::FText(x) => {
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+                if let Some(y) = &x.text_width {
+                    f("textWidth", y);
+                }
+            }
+            Self::GAEB(x) => {
+                if let Some(y) = &x.xml_space {
+                    f("space", y);
+                }
+            }
+            Self::GAEBCost(_) => {}
+            Self::GAEBInfo(_) => {}
+            Self::HourItem(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_index {
+                    f("RNoIndex", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::ISOCur(x) => {
+                if let Some(y) = &x.iso {
+                    f("ISO", y);
+                }
+            }
+            Self::Image(x) => {
+                if let Some(y) = &x.encoding {
+                    f("Encoding", y);
+                }
+                if let Some(y) = &x.name {
+                    f("Name", y);
+                }
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+                if let Some(y) = &x.align {
+                    f("align", y);
+                }
+                if let Some(y) = &x.border {
+                    f("border", y.lexical());
+                }
+                if let Some(y) = &x.hspace {
+                    f("hspace", y);
+                }
+                if let Some(y) = &x.vspace {
+                    f("vspace", y);
+                }
+                if let Some(y) = &x.width {
+                    f("width", y);
+                }
+            }
+            Self::IndivAgrInfo(_) => {}
+            Self::InsAs(_) => {}
+            Self::Invoice(_) => {}
+            Self::InvoiceCreator(_) => {}
+            Self::InvoiceHeader(_) => {}
+            Self::InvoiceInfo(_) => {}
+            Self::InvoiceMadeOut(_) => {}
+            Self::InvoiceRecipient(_) => {}
+            Self::InvoiceShare(_) => {}
+            Self::Item(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_index {
+                    f("RNoIndex", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::Itemlist(_) => {}
+            Self::LblUpComp(x) => {
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::Li(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::LifeCycleStage(x) => {
+                if let Some(y) = &x.key {
+                    f("Key", y);
+                }
+                if let Some(y) = &x.value_attr {
+                    f("Value", y);
+                }
+            }
+            Self::LotGrp(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::MLText(x) => {
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+                if let Some(y) = &x.text_width {
+                    f("textWidth", y);
+                }
+            }
+            Self::MaintInfo(_) => {}
+            Self::MarkupItem(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_index {
+                    f("RNoIndex", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::MarkupItemCTR(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_index {
+                    f("RNoIndex", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::MarkupItemOWN(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_index {
+                    f("RNoIndex", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::MarkupSubQty(_) => {}
+            Self::MastAgrInfo(_) => {}
+            Self::MastAgrItems(_) => {}
+            Self::MaterialItem(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.r_no_index {
+                    f("RNoIndex", y);
+                }
+                if let Some(y) = &x.r_no_part {
+                    f("RNoPart", y);
+                }
+            }
+            Self::MetalResources(_) => {}
+            Self::NotifSite(_) => {}
+            Self::OWN(_) => {}
+            Self::Ol(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.start {
+                    f("start", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::Order(_) => {}
+            Self::OrderInfo(_) => {}
+            Self::OrderItem(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::OrderItemQU(x) => {
+                if let Some(y) = &x.iso {
+                    f("ISO", y);
+                }
+            }
+            Self::OrderItemQty(_) => {}
+            Self::OrderTotals(_) => {}
+            Self::OutlTxt(x) => {
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::OutlineText(_) => {}
+            Self::P(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::PMLText(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::PaymentMade(_) => {}
+            Self::PerfDescr(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::PlannerInfo(_) => {}
+            Self::PriceModification(_) => {}
+            Self::PriceModificationQuotation(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+            }
+            Self::PrjInfo(_) => {}
+            Self::Product(_) => {}
+            Self::ProjectBoQItemRef(_) => {}
+            Self::Property(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::QDetermItem(_) => {}
+            Self::QDetermItemQTakeoff(x) => {
+                if let Some(y) = &x.row {
+                    f("Row", y);
+                }
+            }
+            Self::QtyDeterm(_) => {}
+            Self::QtyDetermInfo(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::QtyDetermination(_) => {}
+            Self::QtySplit(_) => {}
+            Self::Quotation(_) => {}
+            Self::QuotationKind(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::RefBoQ(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+            }
+            Self::RefBoQCtgy(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+            }
+            Self::RefGroup(_) => {}
+            Self::RefItem(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+            }
+            Self::RefItems(_) => {}
+            Self::RefItemsCustomer(_) => {}
+            Self::RefItemsSupplier(_) => {}
+            Self::RefLotGrp(x) => {
+                if let Some(y) = &x.id_ref {
+                    f("IDRef", y);
+                }
+            }
+            Self::Remark(x) => {
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+            }
+            Self::Requester(_) => {}
+            Self::STLBBau(_) => {}
+            Self::STLBBauCtlg(_) => {}
+            Self::STLBBauID(_) => {}
+            Self::Span(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::StLNo(x) => {
+                if let Some(y) = &x.type_ {
+                    f("Type", y);
+                }
+            }
+            Self::Style(x) => {
+                if let Some(y) = &x.type_ {
+                    f("type", y);
+                }
+            }
+            Self::SubDescr(_) => {}
+            Self::SupplierInfo(_) => {}
+            Self::Sustainability(_) => {}
+            Self::SustainabilityIndicator(x) => {
+                if let Some(y) = &x.conversion_factor {
+                    f("ConversionFactor", y);
+                }
+                if let Some(y) = &x.key {
+                    f("Key", y);
+                }
+                if let Some(y) = &x.uo_m {
+                    f("UoM", y);
+                }
+                if let Some(y) = &x.value_attr {
+                    f("Value", y);
+                }
+            }
+            Self::SustainabilityIndicatorInfo(_) => {}
+            Self::Table(x) => {
+                if let Some(y) = &x.align {
+                    f("align", y);
+                }
+                if let Some(y) = &x.border {
+                    f("border", y.lexical());
+                }
+                if let Some(y) = &x.cellpadding {
+                    f("cellpadding", y);
+                }
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.frame {
+                    f("frame", y);
+                }
+                if let Some(y) = &x.height {
+                    f("height", y);
+                }
+                if let Some(y) = &x.org {
+                    f("org", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+                if let Some(y) = &x.width {
+                    f("width", y);
+                }
+            }
+            Self::Td(x) => {
+                if let Some(y) = &x.align {
+                    f("align", y);
+                }
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.colspan {
+                    f("colspan", y.lexical());
+                }
+                if let Some(y) = &x.rowspan {
+                    f("rowspan", y.lexical());
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+                if let Some(y) = &x.valign {
+                    f("valign", y);
+                }
+            }
+            Self::TextComplement(x) => {
+                if let Some(y) = &x.art_chr_ident {
+                    f("ArtChrIdent", y.lexical());
+                }
+                if let Some(y) = &x.empty {
+                    f("Empty", y);
+                }
+                if let Some(y) = &x.id {
+                    f("ID", y);
+                }
+                if let Some(y) = &x.kind {
+                    f("Kind", y);
+                }
+                if let Some(y) = &x.mark_lbl {
+                    f("MarkLbl", y.lexical());
+                }
+            }
+            Self::Th(x) => {
+                if let Some(y) = &x.align {
+                    f("align", y);
+                }
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+                if let Some(y) = &x.valign {
+                    f("valign", y);
+                }
+            }
+            Self::TotalNetUpComp(_) => {}
+            Self::Totals(_) => {}
+            Self::Tr(x) => {
+                if let Some(y) = &x.align {
+                    f("align", y);
+                }
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+                if let Some(y) = &x.valign {
+                    f("valign", y);
+                }
+            }
+            Self::Ul(x) => {
+                if let Some(y) = &x.class {
+                    f("class", y);
+                }
+                if let Some(y) = &x.style {
+                    f("style", y);
+                }
+            }
+            Self::UserValue(_) => {}
+            Self::VATPart(x) => {
+                if let Some(y) = &x.vat_pcnt {
+                    f("VATPcnt", y.lexical());
+                }
+            }
+            Self::WeightPart(_) => {}
+            Self::WgChange(_) => {}
+        }
+    }
+
+    /// Call `f` with the name and value of each child element of a GAEB
+    /// type, in the order of the XSD.
+    pub fn children(self, f: &mut dyn FnMut(&'static str, Self)) {
+        match self {
+            Self::AddText(x) => {
+                if let Some(y) = &x.outline_add_text {
+                    f("OutlineAddText", Self::MLText(y));
+                }
+                if let Some(y) = &x.detail_add_text {
+                    f("DetailAddText", Self::FText(y));
+                }
+            }
+            Self::Address(x) => {
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                for y in &x.bank {
+                    f("Bank", Self::Bank(y));
+                }
+            }
+            Self::Article(x) => {
+                if let Some(y) = &x.art_outline {
+                    f("ArtOutline", Self::MLText(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::Award(x) => {
+                if let Some(y) = &x.award_info {
+                    f("AwardInfo", Self::AwardInfo(y));
+                }
+                if let Some(y) = &x.own {
+                    f("OWN", Self::OWN(y));
+                }
+                for y in &x.requester {
+                    f("Requester", Self::Requester(y));
+                }
+                if let Some(y) = &x.ctr {
+                    f("CTR", Self::CTR(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                if let Some(y) = &x.boq {
+                    f("BoQ", Self::BoQ(y));
+                }
+                if let Some(y) = &x.wg_change {
+                    f("WgChange", Self::WgChange(y));
+                }
+                for m in &x.items {
+                    match m {
+                        AwardMember::CnstSite(y) => f("CnstSite", Self::CnstSite(y)),
+                        AwardMember::NotifSite(y) => f("NotifSite", Self::NotifSite(y)),
+                    }
+                }
+                if let Some(y) = &x.indiv_agr_info {
+                    f("IndivAgrInfo", Self::IndivAgrInfo(y));
+                }
+            }
+            Self::AwardInfo(x) => {
+                for y in &x.co_info {
+                    f("COInfo", Self::COInfo(y));
+                }
+                if let Some(y) = &x.maint_info {
+                    f("MaintInfo", Self::MaintInfo(y));
+                }
+                for y in &x.cash_discount {
+                    f("CashDiscount", Self::CashDiscount(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.mast_agr_info {
+                    f("MastAgrInfo", Self::MastAgrInfo(y));
+                }
+            }
+            Self::Bank(_) => {}
+            Self::BoQ(x) => {
+                if let Some(y) = &x.boq_info {
+                    f("BoQInfo", Self::BoQInfo(y));
+                }
+                if let Some(y) = &x.boq_body {
+                    f("BoQBody", Self::BoQBody(y));
+                }
+                for y in &x.lot_grp {
+                    f("LotGrp", Self::LotGrp(y));
+                }
+                for y in &x.boq_bkdn {
+                    f("BoQBkdn", Self::BoQBkdn(y));
+                }
+                for y in &x.ctlg {
+                    f("Ctlg", Self::Ctlg(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.ctlg_attachment {
+                    f("CtlgAttachment", Self::BoQCtlgAttachment(y));
+                }
+            }
+            Self::BoQBkdn(_) => {}
+            Self::BoQBody(x) => {
+                if let Some(y) = &x.itemlist {
+                    f("Itemlist", Self::Itemlist(y));
+                }
+                for m in &x.items {
+                    match m {
+                        BoQBodyMember::Remark(y) => f("Remark", Self::Remark(y)),
+                        BoQBodyMember::PerfDescr(y) => f("PerfDescr", Self::PerfDescr(y)),
+                        BoQBodyMember::BoQCtgy(y) => f("BoQCtgy", Self::BoQCtgy(y)),
+                    }
+                }
+            }
+            Self::BoQCtgy(x) => {
+                if let Some(y) = &x.lbl_tx {
+                    f("LblTx", Self::MLText(y));
+                }
+                for y in &x.cpv_code {
+                    f("CPVCode", Self::CPVCode(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.boq_body {
+                    f("BoQBody", Self::BoQBody(y));
+                }
+                if let Some(y) = &x.totals {
+                    f("Totals", Self::Totals(y));
+                }
+            }
+            Self::BoQCtgyRef(_) => {}
+            Self::BoQCtlgAttachment(x) => {
+                for y in &x.attachment {
+                    f("Attachment", Self::BoQCtlgAttachmentAttachment(y));
+                }
+            }
+            Self::BoQCtlgAttachmentAttachment(_) => {}
+            Self::BoQInfo(x) => {
+                for y in &x.cpv_code {
+                    f("CPVCode", Self::CPVCode(y));
+                }
+                for y in &x.boq_bkdn {
+                    f("BoQBkdn", Self::BoQBkdn(y));
+                }
+                if let Some(y) = &x.lbl_up_comp1 {
+                    f("LblUPComp1", Self::LblUpComp(y));
+                }
+                if let Some(y) = &x.lbl_up_comp2 {
+                    f("LblUPComp2", Self::LblUpComp(y));
+                }
+                if let Some(y) = &x.lbl_up_comp3 {
+                    f("LblUPComp3", Self::LblUpComp(y));
+                }
+                if let Some(y) = &x.lbl_up_comp4 {
+                    f("LblUPComp4", Self::LblUpComp(y));
+                }
+                if let Some(y) = &x.lbl_up_comp5 {
+                    f("LblUPComp5", Self::LblUpComp(y));
+                }
+                if let Some(y) = &x.lbl_up_comp6 {
+                    f("LblUPComp6", Self::LblUpComp(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.totals {
+                    f("Totals", Self::Totals(y));
+                }
+                for y in &x.ctlg {
+                    f("Ctlg", Self::Ctlg(y));
+                }
+                for y in &x.cost_type {
+                    f("CostType", Self::CostType(y));
+                }
+                if let Some(y) = &x.qty_determ_info {
+                    f("QtyDetermInfo", Self::QtyDetermInfo(y));
+                }
+                for y in &x.ctlg_sustainability {
+                    f("CtlgSustainability", Self::CtlgSustainability(y));
+                }
+            }
+            Self::BoQItemRef(x) => {
+                if let Some(y) = &x.add_item {
+                    f("AddItem", Self::Item(y));
+                }
+            }
+            Self::BoQText(x) => {
+                if let Some(y) = &x.style_ {
+                    f("Style", Self::Style(y));
+                }
+                for m in &x.items {
+                    match m {
+                        BoQTextMember::Text(y) => f("Text", Self::FText(y)),
+                        BoQTextMember::TextComplement(y) => {
+                            f("TextComplement", Self::TextComplement(y))
+                        }
+                        BoQTextMember::Attachment(_) => {}
+                    }
+                }
+            }
+            Self::COInfo(x) => {
+                if let Some(y) = &x.co_reas {
+                    f("COReas", Self::FText(y));
+                }
+            }
+            Self::CPVCode(_) => {}
+            Self::CTR(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+                if let Some(y) = &x.ins_as {
+                    f("InsAs", Self::InsAs(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::CashDiscDays(_) => {}
+            Self::CashDiscount(x) => {
+                if let Some(y) = &x.cash_disc_days {
+                    f("CashDiscDays", Self::CashDiscDays(y));
+                }
+            }
+            Self::CategoryElement(x) => {
+                if let Some(y) = &x.descr {
+                    f("Descr", Self::MLText(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.remark {
+                    f("Remark", Self::MLText(y));
+                }
+                for y in &x.property {
+                    f("Property", Self::Property(y));
+                }
+            }
+            Self::CategoryElementRef(_) => {}
+            Self::CheckNote(_) => {}
+            Self::CnstSite(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::Communication(_) => {}
+            Self::ComplBodyDec(_) => {}
+            Self::ComplBodyInt(_) => {}
+            Self::CompleteText(x) => {
+                if let Some(y) = &x.detail_txt {
+                    f("DetailTxt", Self::BoQText(y));
+                }
+                if let Some(y) = &x.outline_text {
+                    f("OutlineText", Self::OutlineText(y));
+                }
+            }
+            Self::ConsortiumMember(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::ConsortiumMemberRef(_) => {}
+            Self::ContrValCode(_) => {}
+            Self::CostApproach(_) => {}
+            Self::CostElement(x) => {
+                if let Some(y) = &x.descr {
+                    f("Descr", Self::MLText(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                if let Some(y) = &x.remark {
+                    f("Remark", Self::MLText(y));
+                }
+                for y in &x.property {
+                    f("Property", Self::Property(y));
+                }
+                for y in &x.ref_group {
+                    f("RefGroup", Self::RefGroup(y));
+                }
+                for y in &x.cost_element {
+                    f("CostElement", Self::CostElement(y));
+                }
+            }
+            Self::CostElementRef(_) => {}
+            Self::CostType(x) => {
+                if let Some(y) = &x.cost_description {
+                    f("CostDescription", Self::PMLText(y));
+                }
+            }
+            Self::Ctlg(_) => {}
+            Self::CtlgAssign(x) => {
+                if let Some(y) = &x.quantity {
+                    f("Quantity", Self::CtlgAssignQuantity(y));
+                }
+            }
+            Self::CtlgAssignQuantity(_) => {}
+            Self::CtlgSustainability(x) => {
+                if let Some(y) = &x.indicator_info {
+                    f("IndicatorInfo", Self::SustainabilityIndicatorInfo(y));
+                }
+            }
+            Self::CustomerInfo(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::DateOfInformation(x) => {
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::DeliveryPlaceInfo(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::Description(x) => {
+                if let Some(y) = &x.stlb_bau {
+                    f("STLBBau", Self::STLBBau(y));
+                }
+                if let Some(y) = &x.st_l_no {
+                    f("StLNo", Self::StLNo(y));
+                }
+                if let Some(y) = &x.complete_text {
+                    f("CompleteText", Self::CompleteText(y));
+                }
+                if let Some(y) = &x.outline_text {
+                    f("OutlineText", Self::OutlineText(y));
+                }
+                if let Some(y) = &x.submission_comment {
+                    f("SubmissionComment", Self::MLText(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::Dimension(_) => {}
+            Self::DimensionElement(x) => {
+                if let Some(y) = &x.descr {
+                    f("Descr", Self::MLText(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.remark {
+                    f("Remark", Self::MLText(y));
+                }
+                for y in &x.property {
+                    f("Property", Self::Property(y));
+                }
+            }
+            Self::DimensionElementRef(_) => {}
+            Self::Div(x) => {
+                for m in &x.items {
+                    match m {
+                        DivMember::Span(y) => f("span", Self::Span(y)),
+                        DivMember::Br(_) => {}
+                        DivMember::TextComplement(y) => {
+                            f("TextComplement", Self::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::ECBkdn(_) => {}
+            Self::ECBody(x) => {
+                for m in &x.items {
+                    match m {
+                        ECBodyMember::ECCtgy(y) => f("ECCtgy", Self::ECCtgy(y)),
+                        ECBodyMember::CostElement(y) => f("CostElement", Self::CostElement(y)),
+                        ECBodyMember::DimensionElement(y) => {
+                            f("DimensionElement", Self::DimensionElement(y))
+                        }
+                        ECBodyMember::CategoryElement(y) => {
+                            f("CategoryElement", Self::CategoryElement(y))
+                        }
+                    }
+                }
+            }
+            Self::ECCtgy(x) => {
+                if let Some(y) = &x.descr {
+                    f("Descr", Self::MLText(y));
+                }
+                if let Some(y) = &x.ec_body {
+                    f("ECBody", Self::ECBody(y));
+                }
+                for y in &x.property {
+                    f("Property", Self::Property(y));
+                }
+                if let Some(y) = &x.totals {
+                    f("Totals", Self::Totals(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::ECInfo(x) => {
+                if let Some(y) = &x.date_of_information {
+                    f("DateOfInformation", Self::DateOfInformation(y));
+                }
+                for y in &x.ec_bkdn {
+                    f("ECBkdn", Self::ECBkdn(y));
+                }
+                for y in &x.ctlg {
+                    f("Ctlg", Self::Ctlg(y));
+                }
+                for y in &x.consortium_member {
+                    f("ConsortiumMember", Self::ConsortiumMember(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.totals {
+                    f("Totals", Self::Totals(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::ElementalCosting(x) => {
+                for y in &x.boq {
+                    f("BoQ", Self::BoQ(y));
+                }
+                if let Some(y) = &x.ec_info {
+                    f("ECInfo", Self::ECInfo(y));
+                }
+                if let Some(y) = &x.ec_body {
+                    f("ECBody", Self::ECBody(y));
+                }
+            }
+            Self::FText(x) => {
+                for m in &x.items {
+                    match m {
+                        FTextMember::P(y) => f("p", Self::P(y)),
+                        FTextMember::Div(y) => f("div", Self::Div(y)),
+                        FTextMember::Span(y) => f("span", Self::Span(y)),
+                        FTextMember::Ul(y) => f("ul", Self::Ul(y)),
+                        FTextMember::Ol(y) => f("ol", Self::Ol(y)),
+                        FTextMember::Table(y) => f("table", Self::Table(y)),
+                        FTextMember::Br(_) => {}
+                        FTextMember::Page(_) => {}
+                        FTextMember::Image(y) => f("Image", Self::Image(y)),
+                        FTextMember::TextComplement(y) => {
+                            f("TextComplement", Self::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::GAEB(x) => {
+                if let Some(y) = &x.gaeb_info {
+                    f("GAEBInfo", Self::GAEBInfo(y));
+                }
+                if let Some(y) = &x.prj_info {
+                    f("PrjInfo", Self::PrjInfo(y));
+                }
+                if let Some(y) = &x.award {
+                    f("Award", Self::Award(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                if let Some(y) = &x.order {
+                    f("Order", Self::Order(y));
+                }
+                if let Some(y) = &x.qty_determ {
+                    f("QtyDeterm", Self::QtyDetermination(y));
+                }
+                if let Some(y) = &x.invoice {
+                    f("Invoice", Self::Invoice(y));
+                }
+            }
+            Self::GAEBCost(x) => {
+                if let Some(y) = &x.gaeb_info {
+                    f("GAEBInfo", Self::GAEBInfo(y));
+                }
+                if let Some(y) = &x.prj_info {
+                    f("PrjInfo", Self::PrjInfo(y));
+                }
+                if let Some(y) = &x.elemental_costing {
+                    f("ElementalCosting", Self::ElementalCosting(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::GAEBInfo(_) => {}
+            Self::HourItem(x) => {
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::ISOCur(_) => {}
+            Self::Image(_) => {}
+            Self::IndivAgrInfo(x) => {
+                if let Some(y) = &x.cnst_site_loc {
+                    f("CnstSiteLoc", Self::MLText(y));
+                }
+            }
+            Self::InsAs(_) => {}
+            Self::Invoice(x) => {
+                if let Some(y) = &x.own {
+                    f("OWN", Self::OWN(y));
+                }
+                for y in &x.requester {
+                    f("Requester", Self::Requester(y));
+                }
+                if let Some(y) = &x.ctr {
+                    f("CTR", Self::CTR(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                if let Some(y) = &x.boq {
+                    f("BoQ", Self::BoQ(y));
+                }
+                if let Some(y) = &x.invoice_header {
+                    f("InvoiceHeader", Self::InvoiceHeader(y));
+                }
+                if let Some(y) = &x.invoice_creator {
+                    f("InvoiceCreator", Self::InvoiceCreator(y));
+                }
+                for m in &x.items {
+                    match m {
+                        InvoiceMember::CnstSite(y) => f("CnstSite", Self::CnstSite(y)),
+                        InvoiceMember::NotifSite(y) => f("NotifSite", Self::NotifSite(y)),
+                    }
+                }
+                if let Some(y) = &x.invoice_recipient {
+                    f("InvoiceRecipient", Self::InvoiceRecipient(y));
+                }
+                for y in &x.check_note {
+                    f("CheckNote", Self::CheckNote(y));
+                }
+                for y in &x.invoice_share {
+                    f("InvoiceShare", Self::InvoiceShare(y));
+                }
+                for y in &x.terms {
+                    f("Terms", Self::CashDiscount(y));
+                }
+                for y in &x.payment_made {
+                    f("PaymentMade", Self::PaymentMade(y));
+                }
+                for y in &x.invoice_made_out {
+                    f("InvoiceMadeOut", Self::InvoiceMadeOut(y));
+                }
+            }
+            Self::InvoiceCreator(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::InvoiceHeader(_) => {}
+            Self::InvoiceInfo(x) => {
+                if let Some(y) = &x.cur {
+                    f("Cur", Self::ISOCur(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                for y in &x.totals {
+                    f("Totals", Self::OrderTotals(y));
+                }
+                for y in &x.cash_discount {
+                    f("CashDiscount", Self::CashDiscount(y));
+                }
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::InvoiceMadeOut(_) => {}
+            Self::InvoiceRecipient(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::InvoiceShare(_) => {}
+            Self::Item(x) => {
+                if let Some(y) = &x.ref_r_no {
+                    f("RefRNo", Self::RefItem(y));
+                }
+                if let Some(y) = &x.ref_perf_no {
+                    f("RefPerfNo", Self::RefItem(y));
+                }
+                for y in &x.ref_base_item {
+                    f("RefBaseItem", Self::RefItem(y));
+                }
+                for y in &x.qty_split {
+                    f("QtySplit", Self::QtySplit(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.bid_comm {
+                    f("BidComm", Self::MLText(y));
+                }
+                for y in &x.sub_descr {
+                    f("SubDescr", Self::SubDescr(y));
+                }
+                if let Some(y) = &x.product {
+                    f("Product", Self::Product(y));
+                }
+                for y in &x.cost_approach {
+                    f("CostApproach", Self::CostApproach(y));
+                }
+                if let Some(y) = &x.qty_determ {
+                    f("QtyDeterm", Self::QtyDeterm(y));
+                }
+                for y in &x.check_note {
+                    f("CheckNote", Self::CheckNote(y));
+                }
+                if let Some(y) = &x.sustainability {
+                    f("Sustainability", Self::Sustainability(y));
+                }
+            }
+            Self::Itemlist(x) => {
+                for m in &x.items {
+                    match m {
+                        ItemlistMember::Remark(y) => f("Remark", Self::Remark(y)),
+                        ItemlistMember::PerfDescr(y) => f("PerfDescr", Self::PerfDescr(y)),
+                        ItemlistMember::Item(y) => f("Item", Self::Item(y)),
+                        ItemlistMember::MarkupItem(y) => f("MarkupItem", Self::MarkupItem(y)),
+                        ItemlistMember::MastAgrItems(y) => f("MastAgrItems", Self::MastAgrItems(y)),
+                    }
+                }
+            }
+            Self::LblUpComp(_) => {}
+            Self::Li(x) => {
+                for m in &x.items {
+                    match m {
+                        LiMember::P(y) => f("p", Self::P(y)),
+                        LiMember::Div(y) => f("div", Self::Div(y)),
+                        LiMember::Span(y) => f("span", Self::Span(y)),
+                        LiMember::Br(_) => {}
+                        LiMember::Ul(y) => f("ul", Self::Ul(y)),
+                        LiMember::Ol(y) => f("ol", Self::Ol(y)),
+                        LiMember::TextComplement(y) => f("TextComplement", Self::TextComplement(y)),
+                    }
+                }
+            }
+            Self::LifeCycleStage(_) => {}
+            Self::LotGrp(x) => {
+                for y in &x.ref_lot_no {
+                    f("RefLotNo", Self::RefBoQCtgy(y));
+                }
+                if let Some(y) = &x.totals {
+                    f("Totals", Self::Totals(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::MLText(x) => {
+                for m in &x.items {
+                    match m {
+                        MLTextMember::P(y) => f("p", Self::PMLText(y)),
+                        MLTextMember::Div(y) => f("div", Self::Div(y)),
+                        MLTextMember::Span(y) => f("span", Self::Span(y)),
+                        MLTextMember::Br(_) => {}
+                    }
+                }
+            }
+            Self::MaintInfo(_) => {}
+            Self::MarkupItem(x) => {
+                if let Some(y) = &x.ref_r_no {
+                    f("RefRNo", Self::RefItem(y));
+                }
+                if let Some(y) = &x.ref_perf_no {
+                    f("RefPerfNo", Self::RefItem(y));
+                }
+                for y in &x.markup_sub_qty {
+                    f("MarkupSubQty", Self::MarkupSubQty(y));
+                }
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                for y in &x.check_note {
+                    f("CheckNote", Self::CheckNote(y));
+                }
+            }
+            Self::MarkupItemCTR(x) => {
+                for y in &x.ref_item {
+                    f("RefItem", Self::RefItem(y));
+                }
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::MarkupItemOWN(x) => {
+                for y in &x.ref_item {
+                    f("RefItem", Self::RefItem(y));
+                }
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::MarkupSubQty(x) => {
+                if let Some(y) = &x.ref_item {
+                    f("RefItem", Self::RefItem(y));
+                }
+            }
+            Self::MastAgrInfo(x) => {
+                if let Some(y) = &x.descrip {
+                    f("Descrip", Self::FText(y));
+                }
+                if let Some(y) = &x.contr_val_code {
+                    f("ContrValCode", Self::ContrValCode(y));
+                }
+                if let Some(y) = &x.award_agency_adr {
+                    f("AwardAgencyAdr", Self::Address(y));
+                }
+                if let Some(y) = &x.cost_responsible {
+                    f("CostResponsible", Self::MLText(y));
+                }
+            }
+            Self::MastAgrItems(x) => {
+                for m in &x.items {
+                    match m {
+                        MastAgrItemsMember::HourItem(y) => f("HourItem", Self::HourItem(y)),
+                        MastAgrItemsMember::MaterialItem(y) => {
+                            f("MaterialItem", Self::MaterialItem(y))
+                        }
+                        MastAgrItemsMember::MarkupItemOWN(y) => {
+                            f("MarkupItemOWN", Self::MarkupItemOWN(y))
+                        }
+                        MastAgrItemsMember::MarkupItemCTR(y) => {
+                            f("MarkupItemCTR", Self::MarkupItemCTR(y))
+                        }
+                    }
+                }
+            }
+            Self::MaterialItem(x) => {
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::MetalResources(_) => {}
+            Self::NotifSite(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::OWN(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::Ol(x) => {
+                for m in &x.items {
+                    match m {
+                        OlMember::Li(y) => f("li", Self::Li(y)),
+                        OlMember::Ul(y) => f("ul", Self::Ul(y)),
+                        OlMember::Ol(y) => f("ol", Self::Ol(y)),
+                    }
+                }
+            }
+            Self::Order(x) => {
+                if let Some(y) = &x.order_info {
+                    f("OrderInfo", Self::OrderInfo(y));
+                }
+                if let Some(y) = &x.supplier_info {
+                    f("SupplierInfo", Self::SupplierInfo(y));
+                }
+                if let Some(y) = &x.customer_info {
+                    f("CustomerInfo", Self::CustomerInfo(y));
+                }
+                if let Some(y) = &x.delivery_place_info {
+                    f("DeliveryPlaceInfo", Self::DeliveryPlaceInfo(y));
+                }
+                if let Some(y) = &x.planner_info {
+                    f("PlannerInfo", Self::PlannerInfo(y));
+                }
+                if let Some(y) = &x.invoice_info {
+                    f("InvoiceInfo", Self::InvoiceInfo(y));
+                }
+                for y in &x.order_item {
+                    f("OrderItem", Self::OrderItem(y));
+                }
+            }
+            Self::OrderInfo(x) => {
+                if let Some(y) = &x.cur {
+                    f("Cur", Self::ISOCur(y));
+                }
+                if let Some(y) = &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                for y in &x.customer_boq_bkdn {
+                    f("CustomerBoQBkdn", Self::BoQBkdn(y));
+                }
+                for y in &x.supplier_boq_bkdn {
+                    f("SupplierBoQBkdn", Self::BoQBkdn(y));
+                }
+                for y in &x.price_modification {
+                    f("PriceModification", Self::PriceModification(y));
+                }
+                for y in &x.cash_discount {
+                    f("CashDiscount", Self::CashDiscount(y));
+                }
+                for y in &x.quotation {
+                    f("Quotation", Self::Quotation(y));
+                }
+                for y in &x.ctlg {
+                    f("Ctlg", Self::Ctlg(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::OrderItem(x) => {
+                if let Some(y) = &x.ref_items {
+                    f("RefItems", Self::RefItems(y));
+                }
+                if let Some(y) = &x.qty {
+                    f("Qty", Self::OrderItemQty(y));
+                }
+                if let Some(y) = &x.qu {
+                    f("QU", Self::OrderItemQU(y));
+                }
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.bid_comm {
+                    f("BidComm", Self::MLText(y));
+                }
+                for y in &x.address {
+                    f("Address", Self::Address(y));
+                }
+                for y in &x.price_modification {
+                    f("PriceModification", Self::PriceModification(y));
+                }
+                for y in &x.user_value {
+                    f("UserValue", Self::UserValue(y));
+                }
+                if let Some(y) = &x.dimension {
+                    f("Dimension", Self::Dimension(y));
+                }
+                for y in &x.metal_resources {
+                    f("MetalResources", Self::MetalResources(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::OrderItemQU(_) => {}
+            Self::OrderItemQty(_) => {}
+            Self::OrderTotals(_) => {}
+            Self::OutlTxt(x) => {
+                if let Some(y) = &x.style_ {
+                    f("Style", Self::Style(y));
+                }
+                for m in &x.items {
+                    match m {
+                        OutlTxtMember::TextOutlTxt(y) => f("TextOutlTxt", Self::MLText(y)),
+                        OutlTxtMember::TextComplement(y) => {
+                            f("TextComplement", Self::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::OutlineText(x) => {
+                if let Some(y) = &x.outl_txt {
+                    f("OutlTxt", Self::OutlTxt(y));
+                }
+            }
+            Self::P(x) => {
+                for m in &x.items {
+                    match m {
+                        PMember::Span(y) => f("span", Self::Span(y)),
+                        PMember::Br(_) => {}
+                        PMember::Image(y) => f("image", Self::Image(y)),
+                        PMember::TextComplement(y) => f("TextComplement", Self::TextComplement(y)),
+                    }
+                }
+            }
+            Self::PMLText(x) => {
+                for m in &x.items {
+                    match m {
+                        PMLTextMember::Span(y) => f("span", Self::Span(y)),
+                        PMLTextMember::Br(_) => {}
+                    }
+                }
+            }
+            Self::PaymentMade(_) => {}
+            Self::PerfDescr(x) => {
+                for y in &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::PlannerInfo(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::PriceModification(x) => {
+                if let Some(y) = &x.quotation {
+                    f("Quotation", Self::PriceModificationQuotation(y));
+                }
+            }
+            Self::PriceModificationQuotation(_) => {}
+            Self::PrjInfo(x) => {
+                if let Some(y) = &x.descrip {
+                    f("Descrip", Self::FText(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+                for y in &x.communication {
+                    f("Communication", Self::Communication(y));
+                }
+            }
+            Self::Product(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+                for y in &x.article {
+                    f("Article", Self::Article(y));
+                }
+            }
+            Self::ProjectBoQItemRef(x) => {
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::Property(x) => {
+                if let Some(y) = &x.lbl_prop {
+                    f("LblProp", Self::MLText(y));
+                }
+            }
+            Self::QDetermItem(x) => {
+                if let Some(y) = &x.q_takeoff {
+                    f("QTakeoff", Self::QDetermItemQTakeoff(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::QDetermItemQTakeoff(_) => {}
+            Self::QtyDeterm(x) => {
+                for y in &x.q_determ_item {
+                    f("QDetermItem", Self::QDetermItem(y));
+                }
+            }
+            Self::QtyDetermInfo(x) => {
+                if let Some(y) = &x.creator {
+                    f("Creator", Self::Address(y));
+                }
+                if let Some(y) = &x.profiler {
+                    f("Profiler", Self::Address(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::QtyDetermination(x) => {
+                if let Some(y) = &x.prj_info {
+                    f("PrjInfo", Self::PrjInfo(y));
+                }
+                if let Some(y) = &x.qty_determ_info {
+                    f("QtyDetermInfo", Self::QtyDetermInfo(y));
+                }
+                if let Some(y) = &x.own {
+                    f("OWN", Self::OWN(y));
+                }
+                if let Some(y) = &x.ctr {
+                    f("CTR", Self::CTR(y));
+                }
+                if let Some(y) = &x.boq {
+                    f("BoQ", Self::BoQ(y));
+                }
+            }
+            Self::QtySplit(x) => {
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::Quotation(x) => {
+                if let Some(y) = &x.kind {
+                    f("Kind", Self::QuotationKind(y));
+                }
+                if let Some(y) = &x.cur {
+                    f("Cur", Self::ISOCur(y));
+                }
+                for y in &x.weight_part {
+                    f("WeightPart", Self::WeightPart(y));
+                }
+            }
+            Self::QuotationKind(_) => {}
+            Self::RefBoQ(_) => {}
+            Self::RefBoQCtgy(_) => {}
+            Self::RefGroup(x) => {
+                for m in &x.items {
+                    match m {
+                        RefGroupMember::BoQItemRef(y) => f("BoQItemRef", Self::BoQItemRef(y)),
+                        RefGroupMember::BoQCtgyRef(y) => f("BoQCtgyRef", Self::BoQCtgyRef(y)),
+                        RefGroupMember::CostElementRef(y) => {
+                            f("CostElementRef", Self::CostElementRef(y))
+                        }
+                        RefGroupMember::CategoryElementRef(y) => {
+                            f("CategoryElementRef", Self::CategoryElementRef(y))
+                        }
+                        RefGroupMember::DimensionElementRef(y) => {
+                            f("DimensionElementRef", Self::DimensionElementRef(y))
+                        }
+                        RefGroupMember::ConsortiumMemberRef(y) => {
+                            f("ConsortiumMemberRef", Self::ConsortiumMemberRef(y))
+                        }
+                        RefGroupMember::ProjectBoQItemRef(y) => {
+                            f("ProjectBoQItemRef", Self::ProjectBoQItemRef(y))
+                        }
+                    }
+                }
+            }
+            Self::RefItem(_) => {}
+            Self::RefItems(x) => {
+                for m in &x.items {
+                    match m {
+                        RefItemsMember::Customer(y) => f("Customer", Self::RefItemsCustomer(y)),
+                        RefItemsMember::CustomerSubNo(_) => {}
+                        RefItemsMember::CustomerCtlgAssign(y) => {
+                            f("CustomerCtlgAssign", Self::CtlgAssign(y))
+                        }
+                        RefItemsMember::Supplier(y) => f("Supplier", Self::RefItemsSupplier(y)),
+                        RefItemsMember::SupplierSubNo(_) => {}
+                        RefItemsMember::SupplierCtlgAssign(y) => {
+                            f("SupplierCtlgAssign", Self::CtlgAssign(y))
+                        }
+                    }
+                }
+            }
+            Self::RefItemsCustomer(_) => {}
+            Self::RefItemsSupplier(_) => {}
+            Self::RefLotGrp(_) => {}
+            Self::Remark(x) => {
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::Requester(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+                for y in &x.add_text {
+                    f("AddText", Self::AddText(y));
+                }
+            }
+            Self::STLBBau(x) => {
+                if let Some(y) = &x.stlb_bau_ctlg {
+                    f("STLBBauCtlg", Self::STLBBauCtlg(y));
+                }
+                for y in &x.stlb_bau_id {
+                    f("STLBBauID", Self::STLBBauID(y));
+                }
+            }
+            Self::STLBBauCtlg(_) => {}
+            Self::STLBBauID(_) => {}
+            Self::Span(_) => {}
+            Self::StLNo(_) => {}
+            Self::Style(_) => {}
+            Self::SubDescr(x) => {
+                if let Some(y) = &x.description {
+                    f("Description", Self::Description(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::SupplierInfo(x) => {
+                if let Some(y) = &x.address {
+                    f("Address", Self::Address(y));
+                }
+            }
+            Self::Sustainability(x) => {
+                for y in &x.indicator {
+                    f("Indicator", Self::SustainabilityIndicator(y));
+                }
+            }
+            Self::SustainabilityIndicator(x) => {
+                for y in &x.stage {
+                    f("Stage", Self::LifeCycleStage(y));
+                }
+            }
+            Self::SustainabilityIndicatorInfo(_) => {}
+            Self::Table(x) => {
+                for y in &x.tr {
+                    f("tr", Self::Tr(y));
+                }
+            }
+            Self::Td(x) => {
+                for m in &x.items {
+                    match m {
+                        TdMember::P(y) => f("p", Self::P(y)),
+                        TdMember::Div(y) => f("div", Self::Div(y)),
+                        TdMember::Span(y) => f("span", Self::Span(y)),
+                        TdMember::Br(_) => {}
+                        TdMember::Table(y) => f("table", Self::Table(y)),
+                        TdMember::Ol(y) => f("ol", Self::Ol(y)),
+                        TdMember::Ul(y) => f("ul", Self::Ul(y)),
+                        TdMember::TextComplement(y) => f("TextComplement", Self::TextComplement(y)),
+                    }
+                }
+            }
+            Self::TextComplement(x) => {
+                if let Some(y) = &x.compl_caption {
+                    f("ComplCaption", Self::MLText(y));
+                }
+                if let Some(y) = &x.compl_body_dec {
+                    f("ComplBodyDec", Self::ComplBodyDec(y));
+                }
+                if let Some(y) = &x.compl_body_int {
+                    f("ComplBodyInt", Self::ComplBodyInt(y));
+                }
+                if let Some(y) = &x.compl_body {
+                    f("ComplBody", Self::MLText(y));
+                }
+                if let Some(y) = &x.compl_tail {
+                    f("ComplTail", Self::MLText(y));
+                }
+                for y in &x.ctlg_assign {
+                    f("CtlgAssign", Self::CtlgAssign(y));
+                }
+            }
+            Self::Th(x) => {
+                for m in &x.items {
+                    match m {
+                        ThMember::P(y) => f("p", Self::P(y)),
+                        ThMember::Div(y) => f("div", Self::Div(y)),
+                        ThMember::Span(y) => f("span", Self::Span(y)),
+                        ThMember::Br(_) => {}
+                        ThMember::Table(y) => f("table", Self::Table(y)),
+                        ThMember::Ul(y) => f("ul", Self::Ul(y)),
+                        ThMember::Ol(y) => f("ol", Self::Ol(y)),
+                    }
+                }
+            }
+            Self::TotalNetUpComp(_) => {}
+            Self::Totals(x) => {
+                if let Some(y) = &x.total_net_up_comp {
+                    f("TotalNetUpComp", Self::TotalNetUpComp(y));
+                }
+                for y in &x.vat_part {
+                    f("VATPart", Self::VATPart(y));
+                }
+            }
+            Self::Tr(x) => {
+                for m in &x.items {
+                    match m {
+                        TrMember::Th(y) => f("th", Self::Th(y)),
+                        TrMember::Td(y) => f("td", Self::Td(y)),
+                    }
+                }
+            }
+            Self::Ul(x) => {
+                for m in &x.items {
+                    match m {
+                        UlMember::Li(y) => f("li", Self::Li(y)),
+                        UlMember::Ul(y) => f("ul", Self::Ul(y)),
+                        UlMember::Ol(y) => f("ol", Self::Ol(y)),
+                    }
+                }
+            }
+            Self::UserValue(_) => {}
+            Self::VATPart(_) => {}
+            Self::WeightPart(_) => {}
+            Self::WgChange(x) => {
+                for m in &x.items {
+                    match m {
+                        WgChangeMember::RefBoQ(y) => f("RefBoQ", Self::RefBoQ(y)),
+                        WgChangeMember::RefLotNo(y) => f("RefLotNo", Self::RefBoQCtgy(y)),
+                        WgChangeMember::RefLotGrNo(y) => f("RefLotGrNo", Self::RefLotGrp(y)),
+                        WgChangeMember::RefItem(y) => f("RefItem", Self::RefItem(y)),
+                        WgChangeMember::WgChangeRate(_) => {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// An element of the central model that can be changed.
+#[derive(Debug)]
+pub enum ElementMut<'a> {
+    /// The GAEB type `AddText`.
+    AddText(&'a mut AddText),
+    /// The GAEB type `Address`.
+    Address(&'a mut Address),
+    /// The GAEB type `Article`.
+    Article(&'a mut Article),
+    /// The GAEB type `Award`.
+    Award(&'a mut Award),
+    /// The GAEB type `AwardInfo`.
+    AwardInfo(&'a mut AwardInfo),
+    /// The GAEB type `Bank`.
+    Bank(&'a mut Bank),
+    /// The GAEB type `BoQ`.
+    BoQ(&'a mut BoQ),
+    /// The GAEB type `BoQBkdn`.
+    BoQBkdn(&'a mut BoQBkdn),
+    /// The GAEB type `BoQBody`.
+    BoQBody(&'a mut BoQBody),
+    /// The GAEB type `BoQCtgy`.
+    BoQCtgy(&'a mut BoQCtgy),
+    /// The GAEB type `BoQCtgyRef`.
+    BoQCtgyRef(&'a mut BoQCtgyRef),
+    /// The GAEB type `BoQCtlgAttachment`.
+    BoQCtlgAttachment(&'a mut BoQCtlgAttachment),
+    /// The GAEB type `BoQCtlgAttachmentAttachment`.
+    BoQCtlgAttachmentAttachment(&'a mut BoQCtlgAttachmentAttachment),
+    /// The GAEB type `BoQInfo`.
+    BoQInfo(&'a mut BoQInfo),
+    /// The GAEB type `BoQItemRef`.
+    BoQItemRef(&'a mut BoQItemRef),
+    /// The GAEB type `BoQText`.
+    BoQText(&'a mut BoQText),
+    /// The GAEB type `COInfo`.
+    COInfo(&'a mut COInfo),
+    /// The GAEB type `CPVCode`.
+    CPVCode(&'a mut CPVCode),
+    /// The GAEB type `CTR`.
+    CTR(&'a mut CTR),
+    /// The GAEB type `CashDiscDays`.
+    CashDiscDays(&'a mut CashDiscDays),
+    /// The GAEB type `CashDiscount`.
+    CashDiscount(&'a mut CashDiscount),
+    /// The GAEB type `CategoryElement`.
+    CategoryElement(&'a mut CategoryElement),
+    /// The GAEB type `CategoryElementRef`.
+    CategoryElementRef(&'a mut CategoryElementRef),
+    /// The GAEB type `CheckNote`.
+    CheckNote(&'a mut CheckNote),
+    /// The GAEB type `CnstSite`.
+    CnstSite(&'a mut CnstSite),
+    /// The GAEB type `Communication`.
+    Communication(&'a mut Communication),
+    /// The GAEB type `ComplBodyDec`.
+    ComplBodyDec(&'a mut ComplBodyDec),
+    /// The GAEB type `ComplBodyInt`.
+    ComplBodyInt(&'a mut ComplBodyInt),
+    /// The GAEB type `CompleteText`.
+    CompleteText(&'a mut CompleteText),
+    /// The GAEB type `ConsortiumMember`.
+    ConsortiumMember(&'a mut ConsortiumMember),
+    /// The GAEB type `ConsortiumMemberRef`.
+    ConsortiumMemberRef(&'a mut ConsortiumMemberRef),
+    /// The GAEB type `ContrValCode`.
+    ContrValCode(&'a mut ContrValCode),
+    /// The GAEB type `CostApproach`.
+    CostApproach(&'a mut CostApproach),
+    /// The GAEB type `CostElement`.
+    CostElement(&'a mut CostElement),
+    /// The GAEB type `CostElementRef`.
+    CostElementRef(&'a mut CostElementRef),
+    /// The GAEB type `CostType`.
+    CostType(&'a mut CostType),
+    /// The GAEB type `Ctlg`.
+    Ctlg(&'a mut Ctlg),
+    /// The GAEB type `CtlgAssign`.
+    CtlgAssign(&'a mut CtlgAssign),
+    /// The GAEB type `CtlgAssignQuantity`.
+    CtlgAssignQuantity(&'a mut CtlgAssignQuantity),
+    /// The GAEB type `CtlgSustainability`.
+    CtlgSustainability(&'a mut CtlgSustainability),
+    /// The GAEB type `CustomerInfo`.
+    CustomerInfo(&'a mut CustomerInfo),
+    /// The GAEB type `DateOfInformation`.
+    DateOfInformation(&'a mut DateOfInformation),
+    /// The GAEB type `DeliveryPlaceInfo`.
+    DeliveryPlaceInfo(&'a mut DeliveryPlaceInfo),
+    /// The GAEB type `Description`.
+    Description(&'a mut Description),
+    /// The GAEB type `Dimension`.
+    Dimension(&'a mut Dimension),
+    /// The GAEB type `DimensionElement`.
+    DimensionElement(&'a mut DimensionElement),
+    /// The GAEB type `DimensionElementRef`.
+    DimensionElementRef(&'a mut DimensionElementRef),
+    /// The GAEB type `div`.
+    Div(&'a mut Div),
+    /// The GAEB type `ECBkdn`.
+    ECBkdn(&'a mut ECBkdn),
+    /// The GAEB type `ECBody`.
+    ECBody(&'a mut ECBody),
+    /// The GAEB type `ECCtgy`.
+    ECCtgy(&'a mut ECCtgy),
+    /// The GAEB type `ECInfo`.
+    ECInfo(&'a mut ECInfo),
+    /// The GAEB type `ElementalCosting`.
+    ElementalCosting(&'a mut ElementalCosting),
+    /// The GAEB type `FText`.
+    FText(&'a mut FText),
+    /// The GAEB type `GAEB`.
+    GAEB(&'a mut GAEB),
+    /// The GAEB type `GAEB_Cost`.
+    GAEBCost(&'a mut GAEBCost),
+    /// The GAEB type `GAEBInfo`.
+    GAEBInfo(&'a mut GAEBInfo),
+    /// The GAEB type `HourItem`.
+    HourItem(&'a mut HourItem),
+    /// The GAEB type `ISOCur`.
+    ISOCur(&'a mut ISOCur),
+    /// The GAEB type `Image`.
+    Image(&'a mut Image),
+    /// The GAEB type `IndivAgrInfo`.
+    IndivAgrInfo(&'a mut IndivAgrInfo),
+    /// The GAEB type `InsAs`.
+    InsAs(&'a mut InsAs),
+    /// The GAEB type `Invoice`.
+    Invoice(&'a mut Invoice),
+    /// The GAEB type `InvoiceCreator`.
+    InvoiceCreator(&'a mut InvoiceCreator),
+    /// The GAEB type `InvoiceHeader`.
+    InvoiceHeader(&'a mut InvoiceHeader),
+    /// The GAEB type `InvoiceInfo`.
+    InvoiceInfo(&'a mut InvoiceInfo),
+    /// The GAEB type `InvoiceMadeOut`.
+    InvoiceMadeOut(&'a mut InvoiceMadeOut),
+    /// The GAEB type `InvoiceRecipient`.
+    InvoiceRecipient(&'a mut InvoiceRecipient),
+    /// The GAEB type `InvoiceShare`.
+    InvoiceShare(&'a mut InvoiceShare),
+    /// The GAEB type `Item`.
+    Item(&'a mut Item),
+    /// The GAEB type `Itemlist`.
+    Itemlist(&'a mut Itemlist),
+    /// The GAEB type `LblUpComp`.
+    LblUpComp(&'a mut LblUpComp),
+    /// The GAEB type `li`.
+    Li(&'a mut Li),
+    /// The GAEB type `LifeCycleStage`.
+    LifeCycleStage(&'a mut LifeCycleStage),
+    /// The GAEB type `LotGrp`.
+    LotGrp(&'a mut LotGrp),
+    /// The GAEB type `MLText`.
+    MLText(&'a mut MLText),
+    /// The GAEB type `MaintInfo`.
+    MaintInfo(&'a mut MaintInfo),
+    /// The GAEB type `MarkupItem`.
+    MarkupItem(&'a mut MarkupItem),
+    /// The GAEB type `MarkupItemCTR`.
+    MarkupItemCTR(&'a mut MarkupItemCTR),
+    /// The GAEB type `MarkupItemOWN`.
+    MarkupItemOWN(&'a mut MarkupItemOWN),
+    /// The GAEB type `MarkupSubQty`.
+    MarkupSubQty(&'a mut MarkupSubQty),
+    /// The GAEB type `MastAgrInfo`.
+    MastAgrInfo(&'a mut MastAgrInfo),
+    /// The GAEB type `MastAgrItems`.
+    MastAgrItems(&'a mut MastAgrItems),
+    /// The GAEB type `MaterialItem`.
+    MaterialItem(&'a mut MaterialItem),
+    /// The GAEB type `MetalResources`.
+    MetalResources(&'a mut MetalResources),
+    /// The GAEB type `NotifSite`.
+    NotifSite(&'a mut NotifSite),
+    /// The GAEB type `OWN`.
+    OWN(&'a mut OWN),
+    /// The GAEB type `ol`.
+    Ol(&'a mut Ol),
+    /// The GAEB type `Order`.
+    Order(&'a mut Order),
+    /// The GAEB type `OrderInfo`.
+    OrderInfo(&'a mut OrderInfo),
+    /// The GAEB type `OrderItem`.
+    OrderItem(&'a mut OrderItem),
+    /// The GAEB type `OrderItemQU`.
+    OrderItemQU(&'a mut OrderItemQU),
+    /// The GAEB type `OrderItemQty`.
+    OrderItemQty(&'a mut OrderItemQty),
+    /// The GAEB type `OrderTotals`.
+    OrderTotals(&'a mut OrderTotals),
+    /// The GAEB type `OutlTxt`.
+    OutlTxt(&'a mut OutlTxt),
+    /// The GAEB type `OutlineText`.
+    OutlineText(&'a mut OutlineText),
+    /// The GAEB type `p`.
+    P(&'a mut P),
+    /// The GAEB type `pMLText`.
+    PMLText(&'a mut PMLText),
+    /// The GAEB type `PaymentMade`.
+    PaymentMade(&'a mut PaymentMade),
+    /// The GAEB type `PerfDescr`.
+    PerfDescr(&'a mut PerfDescr),
+    /// The GAEB type `PlannerInfo`.
+    PlannerInfo(&'a mut PlannerInfo),
+    /// The GAEB type `PriceModification`.
+    PriceModification(&'a mut PriceModification),
+    /// The GAEB type `PriceModificationQuotation`.
+    PriceModificationQuotation(&'a mut PriceModificationQuotation),
+    /// The GAEB type `PrjInfo`.
+    PrjInfo(&'a mut PrjInfo),
+    /// The GAEB type `Product`.
+    Product(&'a mut Product),
+    /// The GAEB type `ProjectBoQItemRef`.
+    ProjectBoQItemRef(&'a mut ProjectBoQItemRef),
+    /// The GAEB type `Property`.
+    Property(&'a mut Property),
+    /// The GAEB type `QDetermItem`.
+    QDetermItem(&'a mut QDetermItem),
+    /// The GAEB type `QDetermItemQTakeoff`.
+    QDetermItemQTakeoff(&'a mut QDetermItemQTakeoff),
+    /// The GAEB type `QtyDeterm`.
+    QtyDeterm(&'a mut QtyDeterm),
+    /// The GAEB type `QtyDetermInfo`.
+    QtyDetermInfo(&'a mut QtyDetermInfo),
+    /// The GAEB type `QtyDetermination`.
+    QtyDetermination(&'a mut QtyDetermination),
+    /// The GAEB type `QtySplit`.
+    QtySplit(&'a mut QtySplit),
+    /// The GAEB type `Quotation`.
+    Quotation(&'a mut Quotation),
+    /// The GAEB type `QuotationKind`.
+    QuotationKind(&'a mut QuotationKind),
+    /// The GAEB type `RefBoQ`.
+    RefBoQ(&'a mut RefBoQ),
+    /// The GAEB type `RefBoQCtgy`.
+    RefBoQCtgy(&'a mut RefBoQCtgy),
+    /// The GAEB type `RefGroup`.
+    RefGroup(&'a mut RefGroup),
+    /// The GAEB type `RefItem`.
+    RefItem(&'a mut RefItem),
+    /// The GAEB type `RefItems`.
+    RefItems(&'a mut RefItems),
+    /// The GAEB type `RefItemsCustomer`.
+    RefItemsCustomer(&'a mut RefItemsCustomer),
+    /// The GAEB type `RefItemsSupplier`.
+    RefItemsSupplier(&'a mut RefItemsSupplier),
+    /// The GAEB type `RefLotGrp`.
+    RefLotGrp(&'a mut RefLotGrp),
+    /// The GAEB type `Remark`.
+    Remark(&'a mut Remark),
+    /// The GAEB type `Requester`.
+    Requester(&'a mut Requester),
+    /// The GAEB type `STLBBau`.
+    STLBBau(&'a mut STLBBau),
+    /// The GAEB type `STLBBauCtlg`.
+    STLBBauCtlg(&'a mut STLBBauCtlg),
+    /// The GAEB type `STLBBauID`.
+    STLBBauID(&'a mut STLBBauID),
+    /// The GAEB type `span`.
+    Span(&'a mut Span),
+    /// The GAEB type `StLNo`.
+    StLNo(&'a mut StLNo),
+    /// The GAEB type `Style`.
+    Style(&'a mut Style),
+    /// The GAEB type `SubDescr`.
+    SubDescr(&'a mut SubDescr),
+    /// The GAEB type `SupplierInfo`.
+    SupplierInfo(&'a mut SupplierInfo),
+    /// The GAEB type `Sustainability`.
+    Sustainability(&'a mut Sustainability),
+    /// The GAEB type `SustainabilityIndicator`.
+    SustainabilityIndicator(&'a mut SustainabilityIndicator),
+    /// The GAEB type `SustainabilityIndicatorInfo`.
+    SustainabilityIndicatorInfo(&'a mut SustainabilityIndicatorInfo),
+    /// The GAEB type `table`.
+    Table(&'a mut Table),
+    /// The GAEB type `td`.
+    Td(&'a mut Td),
+    /// The GAEB type `TextComplement`.
+    TextComplement(&'a mut TextComplement),
+    /// The GAEB type `th`.
+    Th(&'a mut Th),
+    /// The GAEB type `TotalNetUpComp`.
+    TotalNetUpComp(&'a mut TotalNetUpComp),
+    /// The GAEB type `Totals`.
+    Totals(&'a mut Totals),
+    /// The GAEB type `tr`.
+    Tr(&'a mut Tr),
+    /// The GAEB type `ul`.
+    Ul(&'a mut Ul),
+    /// The GAEB type `UserValue`.
+    UserValue(&'a mut UserValue),
+    /// The GAEB type `VATPart`.
+    VATPart(&'a mut VATPart),
+    /// The GAEB type `WeightPart`.
+    WeightPart(&'a mut WeightPart),
+    /// The GAEB type `WgChange`.
+    WgChange(&'a mut WgChange),
+}
+
+impl<'a> ElementMut<'a> {
+    /// The element, to read.
+    #[must_use]
+    pub fn shared(&self) -> Element<'_> {
+        match self {
+            Self::AddText(x) => Element::AddText(x),
+            Self::Address(x) => Element::Address(x),
+            Self::Article(x) => Element::Article(x),
+            Self::Award(x) => Element::Award(x),
+            Self::AwardInfo(x) => Element::AwardInfo(x),
+            Self::Bank(x) => Element::Bank(x),
+            Self::BoQ(x) => Element::BoQ(x),
+            Self::BoQBkdn(x) => Element::BoQBkdn(x),
+            Self::BoQBody(x) => Element::BoQBody(x),
+            Self::BoQCtgy(x) => Element::BoQCtgy(x),
+            Self::BoQCtgyRef(x) => Element::BoQCtgyRef(x),
+            Self::BoQCtlgAttachment(x) => Element::BoQCtlgAttachment(x),
+            Self::BoQCtlgAttachmentAttachment(x) => Element::BoQCtlgAttachmentAttachment(x),
+            Self::BoQInfo(x) => Element::BoQInfo(x),
+            Self::BoQItemRef(x) => Element::BoQItemRef(x),
+            Self::BoQText(x) => Element::BoQText(x),
+            Self::COInfo(x) => Element::COInfo(x),
+            Self::CPVCode(x) => Element::CPVCode(x),
+            Self::CTR(x) => Element::CTR(x),
+            Self::CashDiscDays(x) => Element::CashDiscDays(x),
+            Self::CashDiscount(x) => Element::CashDiscount(x),
+            Self::CategoryElement(x) => Element::CategoryElement(x),
+            Self::CategoryElementRef(x) => Element::CategoryElementRef(x),
+            Self::CheckNote(x) => Element::CheckNote(x),
+            Self::CnstSite(x) => Element::CnstSite(x),
+            Self::Communication(x) => Element::Communication(x),
+            Self::ComplBodyDec(x) => Element::ComplBodyDec(x),
+            Self::ComplBodyInt(x) => Element::ComplBodyInt(x),
+            Self::CompleteText(x) => Element::CompleteText(x),
+            Self::ConsortiumMember(x) => Element::ConsortiumMember(x),
+            Self::ConsortiumMemberRef(x) => Element::ConsortiumMemberRef(x),
+            Self::ContrValCode(x) => Element::ContrValCode(x),
+            Self::CostApproach(x) => Element::CostApproach(x),
+            Self::CostElement(x) => Element::CostElement(x),
+            Self::CostElementRef(x) => Element::CostElementRef(x),
+            Self::CostType(x) => Element::CostType(x),
+            Self::Ctlg(x) => Element::Ctlg(x),
+            Self::CtlgAssign(x) => Element::CtlgAssign(x),
+            Self::CtlgAssignQuantity(x) => Element::CtlgAssignQuantity(x),
+            Self::CtlgSustainability(x) => Element::CtlgSustainability(x),
+            Self::CustomerInfo(x) => Element::CustomerInfo(x),
+            Self::DateOfInformation(x) => Element::DateOfInformation(x),
+            Self::DeliveryPlaceInfo(x) => Element::DeliveryPlaceInfo(x),
+            Self::Description(x) => Element::Description(x),
+            Self::Dimension(x) => Element::Dimension(x),
+            Self::DimensionElement(x) => Element::DimensionElement(x),
+            Self::DimensionElementRef(x) => Element::DimensionElementRef(x),
+            Self::Div(x) => Element::Div(x),
+            Self::ECBkdn(x) => Element::ECBkdn(x),
+            Self::ECBody(x) => Element::ECBody(x),
+            Self::ECCtgy(x) => Element::ECCtgy(x),
+            Self::ECInfo(x) => Element::ECInfo(x),
+            Self::ElementalCosting(x) => Element::ElementalCosting(x),
+            Self::FText(x) => Element::FText(x),
+            Self::GAEB(x) => Element::GAEB(x),
+            Self::GAEBCost(x) => Element::GAEBCost(x),
+            Self::GAEBInfo(x) => Element::GAEBInfo(x),
+            Self::HourItem(x) => Element::HourItem(x),
+            Self::ISOCur(x) => Element::ISOCur(x),
+            Self::Image(x) => Element::Image(x),
+            Self::IndivAgrInfo(x) => Element::IndivAgrInfo(x),
+            Self::InsAs(x) => Element::InsAs(x),
+            Self::Invoice(x) => Element::Invoice(x),
+            Self::InvoiceCreator(x) => Element::InvoiceCreator(x),
+            Self::InvoiceHeader(x) => Element::InvoiceHeader(x),
+            Self::InvoiceInfo(x) => Element::InvoiceInfo(x),
+            Self::InvoiceMadeOut(x) => Element::InvoiceMadeOut(x),
+            Self::InvoiceRecipient(x) => Element::InvoiceRecipient(x),
+            Self::InvoiceShare(x) => Element::InvoiceShare(x),
+            Self::Item(x) => Element::Item(x),
+            Self::Itemlist(x) => Element::Itemlist(x),
+            Self::LblUpComp(x) => Element::LblUpComp(x),
+            Self::Li(x) => Element::Li(x),
+            Self::LifeCycleStage(x) => Element::LifeCycleStage(x),
+            Self::LotGrp(x) => Element::LotGrp(x),
+            Self::MLText(x) => Element::MLText(x),
+            Self::MaintInfo(x) => Element::MaintInfo(x),
+            Self::MarkupItem(x) => Element::MarkupItem(x),
+            Self::MarkupItemCTR(x) => Element::MarkupItemCTR(x),
+            Self::MarkupItemOWN(x) => Element::MarkupItemOWN(x),
+            Self::MarkupSubQty(x) => Element::MarkupSubQty(x),
+            Self::MastAgrInfo(x) => Element::MastAgrInfo(x),
+            Self::MastAgrItems(x) => Element::MastAgrItems(x),
+            Self::MaterialItem(x) => Element::MaterialItem(x),
+            Self::MetalResources(x) => Element::MetalResources(x),
+            Self::NotifSite(x) => Element::NotifSite(x),
+            Self::OWN(x) => Element::OWN(x),
+            Self::Ol(x) => Element::Ol(x),
+            Self::Order(x) => Element::Order(x),
+            Self::OrderInfo(x) => Element::OrderInfo(x),
+            Self::OrderItem(x) => Element::OrderItem(x),
+            Self::OrderItemQU(x) => Element::OrderItemQU(x),
+            Self::OrderItemQty(x) => Element::OrderItemQty(x),
+            Self::OrderTotals(x) => Element::OrderTotals(x),
+            Self::OutlTxt(x) => Element::OutlTxt(x),
+            Self::OutlineText(x) => Element::OutlineText(x),
+            Self::P(x) => Element::P(x),
+            Self::PMLText(x) => Element::PMLText(x),
+            Self::PaymentMade(x) => Element::PaymentMade(x),
+            Self::PerfDescr(x) => Element::PerfDescr(x),
+            Self::PlannerInfo(x) => Element::PlannerInfo(x),
+            Self::PriceModification(x) => Element::PriceModification(x),
+            Self::PriceModificationQuotation(x) => Element::PriceModificationQuotation(x),
+            Self::PrjInfo(x) => Element::PrjInfo(x),
+            Self::Product(x) => Element::Product(x),
+            Self::ProjectBoQItemRef(x) => Element::ProjectBoQItemRef(x),
+            Self::Property(x) => Element::Property(x),
+            Self::QDetermItem(x) => Element::QDetermItem(x),
+            Self::QDetermItemQTakeoff(x) => Element::QDetermItemQTakeoff(x),
+            Self::QtyDeterm(x) => Element::QtyDeterm(x),
+            Self::QtyDetermInfo(x) => Element::QtyDetermInfo(x),
+            Self::QtyDetermination(x) => Element::QtyDetermination(x),
+            Self::QtySplit(x) => Element::QtySplit(x),
+            Self::Quotation(x) => Element::Quotation(x),
+            Self::QuotationKind(x) => Element::QuotationKind(x),
+            Self::RefBoQ(x) => Element::RefBoQ(x),
+            Self::RefBoQCtgy(x) => Element::RefBoQCtgy(x),
+            Self::RefGroup(x) => Element::RefGroup(x),
+            Self::RefItem(x) => Element::RefItem(x),
+            Self::RefItems(x) => Element::RefItems(x),
+            Self::RefItemsCustomer(x) => Element::RefItemsCustomer(x),
+            Self::RefItemsSupplier(x) => Element::RefItemsSupplier(x),
+            Self::RefLotGrp(x) => Element::RefLotGrp(x),
+            Self::Remark(x) => Element::Remark(x),
+            Self::Requester(x) => Element::Requester(x),
+            Self::STLBBau(x) => Element::STLBBau(x),
+            Self::STLBBauCtlg(x) => Element::STLBBauCtlg(x),
+            Self::STLBBauID(x) => Element::STLBBauID(x),
+            Self::Span(x) => Element::Span(x),
+            Self::StLNo(x) => Element::StLNo(x),
+            Self::Style(x) => Element::Style(x),
+            Self::SubDescr(x) => Element::SubDescr(x),
+            Self::SupplierInfo(x) => Element::SupplierInfo(x),
+            Self::Sustainability(x) => Element::Sustainability(x),
+            Self::SustainabilityIndicator(x) => Element::SustainabilityIndicator(x),
+            Self::SustainabilityIndicatorInfo(x) => Element::SustainabilityIndicatorInfo(x),
+            Self::Table(x) => Element::Table(x),
+            Self::Td(x) => Element::Td(x),
+            Self::TextComplement(x) => Element::TextComplement(x),
+            Self::Th(x) => Element::Th(x),
+            Self::TotalNetUpComp(x) => Element::TotalNetUpComp(x),
+            Self::Totals(x) => Element::Totals(x),
+            Self::Tr(x) => Element::Tr(x),
+            Self::Ul(x) => Element::Ul(x),
+            Self::UserValue(x) => Element::UserValue(x),
+            Self::VATPart(x) => Element::VATPart(x),
+            Self::WeightPart(x) => Element::WeightPart(x),
+            Self::WgChange(x) => Element::WgChange(x),
+        }
+    }
+
+    /// The element, to change it again.
+    pub fn reborrow(&mut self) -> ElementMut<'_> {
+        match self {
+            Self::AddText(x) => ElementMut::AddText(x),
+            Self::Address(x) => ElementMut::Address(x),
+            Self::Article(x) => ElementMut::Article(x),
+            Self::Award(x) => ElementMut::Award(x),
+            Self::AwardInfo(x) => ElementMut::AwardInfo(x),
+            Self::Bank(x) => ElementMut::Bank(x),
+            Self::BoQ(x) => ElementMut::BoQ(x),
+            Self::BoQBkdn(x) => ElementMut::BoQBkdn(x),
+            Self::BoQBody(x) => ElementMut::BoQBody(x),
+            Self::BoQCtgy(x) => ElementMut::BoQCtgy(x),
+            Self::BoQCtgyRef(x) => ElementMut::BoQCtgyRef(x),
+            Self::BoQCtlgAttachment(x) => ElementMut::BoQCtlgAttachment(x),
+            Self::BoQCtlgAttachmentAttachment(x) => ElementMut::BoQCtlgAttachmentAttachment(x),
+            Self::BoQInfo(x) => ElementMut::BoQInfo(x),
+            Self::BoQItemRef(x) => ElementMut::BoQItemRef(x),
+            Self::BoQText(x) => ElementMut::BoQText(x),
+            Self::COInfo(x) => ElementMut::COInfo(x),
+            Self::CPVCode(x) => ElementMut::CPVCode(x),
+            Self::CTR(x) => ElementMut::CTR(x),
+            Self::CashDiscDays(x) => ElementMut::CashDiscDays(x),
+            Self::CashDiscount(x) => ElementMut::CashDiscount(x),
+            Self::CategoryElement(x) => ElementMut::CategoryElement(x),
+            Self::CategoryElementRef(x) => ElementMut::CategoryElementRef(x),
+            Self::CheckNote(x) => ElementMut::CheckNote(x),
+            Self::CnstSite(x) => ElementMut::CnstSite(x),
+            Self::Communication(x) => ElementMut::Communication(x),
+            Self::ComplBodyDec(x) => ElementMut::ComplBodyDec(x),
+            Self::ComplBodyInt(x) => ElementMut::ComplBodyInt(x),
+            Self::CompleteText(x) => ElementMut::CompleteText(x),
+            Self::ConsortiumMember(x) => ElementMut::ConsortiumMember(x),
+            Self::ConsortiumMemberRef(x) => ElementMut::ConsortiumMemberRef(x),
+            Self::ContrValCode(x) => ElementMut::ContrValCode(x),
+            Self::CostApproach(x) => ElementMut::CostApproach(x),
+            Self::CostElement(x) => ElementMut::CostElement(x),
+            Self::CostElementRef(x) => ElementMut::CostElementRef(x),
+            Self::CostType(x) => ElementMut::CostType(x),
+            Self::Ctlg(x) => ElementMut::Ctlg(x),
+            Self::CtlgAssign(x) => ElementMut::CtlgAssign(x),
+            Self::CtlgAssignQuantity(x) => ElementMut::CtlgAssignQuantity(x),
+            Self::CtlgSustainability(x) => ElementMut::CtlgSustainability(x),
+            Self::CustomerInfo(x) => ElementMut::CustomerInfo(x),
+            Self::DateOfInformation(x) => ElementMut::DateOfInformation(x),
+            Self::DeliveryPlaceInfo(x) => ElementMut::DeliveryPlaceInfo(x),
+            Self::Description(x) => ElementMut::Description(x),
+            Self::Dimension(x) => ElementMut::Dimension(x),
+            Self::DimensionElement(x) => ElementMut::DimensionElement(x),
+            Self::DimensionElementRef(x) => ElementMut::DimensionElementRef(x),
+            Self::Div(x) => ElementMut::Div(x),
+            Self::ECBkdn(x) => ElementMut::ECBkdn(x),
+            Self::ECBody(x) => ElementMut::ECBody(x),
+            Self::ECCtgy(x) => ElementMut::ECCtgy(x),
+            Self::ECInfo(x) => ElementMut::ECInfo(x),
+            Self::ElementalCosting(x) => ElementMut::ElementalCosting(x),
+            Self::FText(x) => ElementMut::FText(x),
+            Self::GAEB(x) => ElementMut::GAEB(x),
+            Self::GAEBCost(x) => ElementMut::GAEBCost(x),
+            Self::GAEBInfo(x) => ElementMut::GAEBInfo(x),
+            Self::HourItem(x) => ElementMut::HourItem(x),
+            Self::ISOCur(x) => ElementMut::ISOCur(x),
+            Self::Image(x) => ElementMut::Image(x),
+            Self::IndivAgrInfo(x) => ElementMut::IndivAgrInfo(x),
+            Self::InsAs(x) => ElementMut::InsAs(x),
+            Self::Invoice(x) => ElementMut::Invoice(x),
+            Self::InvoiceCreator(x) => ElementMut::InvoiceCreator(x),
+            Self::InvoiceHeader(x) => ElementMut::InvoiceHeader(x),
+            Self::InvoiceInfo(x) => ElementMut::InvoiceInfo(x),
+            Self::InvoiceMadeOut(x) => ElementMut::InvoiceMadeOut(x),
+            Self::InvoiceRecipient(x) => ElementMut::InvoiceRecipient(x),
+            Self::InvoiceShare(x) => ElementMut::InvoiceShare(x),
+            Self::Item(x) => ElementMut::Item(x),
+            Self::Itemlist(x) => ElementMut::Itemlist(x),
+            Self::LblUpComp(x) => ElementMut::LblUpComp(x),
+            Self::Li(x) => ElementMut::Li(x),
+            Self::LifeCycleStage(x) => ElementMut::LifeCycleStage(x),
+            Self::LotGrp(x) => ElementMut::LotGrp(x),
+            Self::MLText(x) => ElementMut::MLText(x),
+            Self::MaintInfo(x) => ElementMut::MaintInfo(x),
+            Self::MarkupItem(x) => ElementMut::MarkupItem(x),
+            Self::MarkupItemCTR(x) => ElementMut::MarkupItemCTR(x),
+            Self::MarkupItemOWN(x) => ElementMut::MarkupItemOWN(x),
+            Self::MarkupSubQty(x) => ElementMut::MarkupSubQty(x),
+            Self::MastAgrInfo(x) => ElementMut::MastAgrInfo(x),
+            Self::MastAgrItems(x) => ElementMut::MastAgrItems(x),
+            Self::MaterialItem(x) => ElementMut::MaterialItem(x),
+            Self::MetalResources(x) => ElementMut::MetalResources(x),
+            Self::NotifSite(x) => ElementMut::NotifSite(x),
+            Self::OWN(x) => ElementMut::OWN(x),
+            Self::Ol(x) => ElementMut::Ol(x),
+            Self::Order(x) => ElementMut::Order(x),
+            Self::OrderInfo(x) => ElementMut::OrderInfo(x),
+            Self::OrderItem(x) => ElementMut::OrderItem(x),
+            Self::OrderItemQU(x) => ElementMut::OrderItemQU(x),
+            Self::OrderItemQty(x) => ElementMut::OrderItemQty(x),
+            Self::OrderTotals(x) => ElementMut::OrderTotals(x),
+            Self::OutlTxt(x) => ElementMut::OutlTxt(x),
+            Self::OutlineText(x) => ElementMut::OutlineText(x),
+            Self::P(x) => ElementMut::P(x),
+            Self::PMLText(x) => ElementMut::PMLText(x),
+            Self::PaymentMade(x) => ElementMut::PaymentMade(x),
+            Self::PerfDescr(x) => ElementMut::PerfDescr(x),
+            Self::PlannerInfo(x) => ElementMut::PlannerInfo(x),
+            Self::PriceModification(x) => ElementMut::PriceModification(x),
+            Self::PriceModificationQuotation(x) => ElementMut::PriceModificationQuotation(x),
+            Self::PrjInfo(x) => ElementMut::PrjInfo(x),
+            Self::Product(x) => ElementMut::Product(x),
+            Self::ProjectBoQItemRef(x) => ElementMut::ProjectBoQItemRef(x),
+            Self::Property(x) => ElementMut::Property(x),
+            Self::QDetermItem(x) => ElementMut::QDetermItem(x),
+            Self::QDetermItemQTakeoff(x) => ElementMut::QDetermItemQTakeoff(x),
+            Self::QtyDeterm(x) => ElementMut::QtyDeterm(x),
+            Self::QtyDetermInfo(x) => ElementMut::QtyDetermInfo(x),
+            Self::QtyDetermination(x) => ElementMut::QtyDetermination(x),
+            Self::QtySplit(x) => ElementMut::QtySplit(x),
+            Self::Quotation(x) => ElementMut::Quotation(x),
+            Self::QuotationKind(x) => ElementMut::QuotationKind(x),
+            Self::RefBoQ(x) => ElementMut::RefBoQ(x),
+            Self::RefBoQCtgy(x) => ElementMut::RefBoQCtgy(x),
+            Self::RefGroup(x) => ElementMut::RefGroup(x),
+            Self::RefItem(x) => ElementMut::RefItem(x),
+            Self::RefItems(x) => ElementMut::RefItems(x),
+            Self::RefItemsCustomer(x) => ElementMut::RefItemsCustomer(x),
+            Self::RefItemsSupplier(x) => ElementMut::RefItemsSupplier(x),
+            Self::RefLotGrp(x) => ElementMut::RefLotGrp(x),
+            Self::Remark(x) => ElementMut::Remark(x),
+            Self::Requester(x) => ElementMut::Requester(x),
+            Self::STLBBau(x) => ElementMut::STLBBau(x),
+            Self::STLBBauCtlg(x) => ElementMut::STLBBauCtlg(x),
+            Self::STLBBauID(x) => ElementMut::STLBBauID(x),
+            Self::Span(x) => ElementMut::Span(x),
+            Self::StLNo(x) => ElementMut::StLNo(x),
+            Self::Style(x) => ElementMut::Style(x),
+            Self::SubDescr(x) => ElementMut::SubDescr(x),
+            Self::SupplierInfo(x) => ElementMut::SupplierInfo(x),
+            Self::Sustainability(x) => ElementMut::Sustainability(x),
+            Self::SustainabilityIndicator(x) => ElementMut::SustainabilityIndicator(x),
+            Self::SustainabilityIndicatorInfo(x) => ElementMut::SustainabilityIndicatorInfo(x),
+            Self::Table(x) => ElementMut::Table(x),
+            Self::Td(x) => ElementMut::Td(x),
+            Self::TextComplement(x) => ElementMut::TextComplement(x),
+            Self::Th(x) => ElementMut::Th(x),
+            Self::TotalNetUpComp(x) => ElementMut::TotalNetUpComp(x),
+            Self::Totals(x) => ElementMut::Totals(x),
+            Self::Tr(x) => ElementMut::Tr(x),
+            Self::Ul(x) => ElementMut::Ul(x),
+            Self::UserValue(x) => ElementMut::UserValue(x),
+            Self::VATPart(x) => ElementMut::VATPart(x),
+            Self::WeightPart(x) => ElementMut::WeightPart(x),
+            Self::WgChange(x) => ElementMut::WgChange(x),
+        }
+    }
+
+    /// Call `f` with the name of each child element of a GAEB type and the
+    /// element, in the order of the XSD.
+    pub fn children_mut(self, f: &mut dyn FnMut(&'static str, ElementMut<'_>)) {
+        match self {
+            Self::AddText(x) => {
+                if let Some(y) = &mut x.outline_add_text {
+                    f("OutlineAddText", ElementMut::MLText(y));
+                }
+                if let Some(y) = &mut x.detail_add_text {
+                    f("DetailAddText", ElementMut::FText(y));
+                }
+            }
+            Self::Address(x) => {
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                for y in &mut x.bank {
+                    f("Bank", ElementMut::Bank(y));
+                }
+            }
+            Self::Article(x) => {
+                if let Some(y) = &mut x.art_outline {
+                    f("ArtOutline", ElementMut::MLText(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::Award(x) => {
+                if let Some(y) = &mut x.award_info {
+                    f("AwardInfo", ElementMut::AwardInfo(y));
+                }
+                if let Some(y) = &mut x.own {
+                    f("OWN", ElementMut::OWN(y));
+                }
+                for y in &mut x.requester {
+                    f("Requester", ElementMut::Requester(y));
+                }
+                if let Some(y) = &mut x.ctr {
+                    f("CTR", ElementMut::CTR(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                if let Some(y) = &mut x.boq {
+                    f("BoQ", ElementMut::BoQ(y));
+                }
+                if let Some(y) = &mut x.wg_change {
+                    f("WgChange", ElementMut::WgChange(y));
+                }
+                for m in &mut x.items {
+                    match m {
+                        AwardMember::CnstSite(y) => f("CnstSite", ElementMut::CnstSite(y)),
+                        AwardMember::NotifSite(y) => f("NotifSite", ElementMut::NotifSite(y)),
+                    }
+                }
+                if let Some(y) = &mut x.indiv_agr_info {
+                    f("IndivAgrInfo", ElementMut::IndivAgrInfo(y));
+                }
+            }
+            Self::AwardInfo(x) => {
+                for y in &mut x.co_info {
+                    f("COInfo", ElementMut::COInfo(y));
+                }
+                if let Some(y) = &mut x.maint_info {
+                    f("MaintInfo", ElementMut::MaintInfo(y));
+                }
+                for y in &mut x.cash_discount {
+                    f("CashDiscount", ElementMut::CashDiscount(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.mast_agr_info {
+                    f("MastAgrInfo", ElementMut::MastAgrInfo(y));
+                }
+            }
+            Self::Bank(_) => {}
+            Self::BoQ(x) => {
+                if let Some(y) = &mut x.boq_info {
+                    f("BoQInfo", ElementMut::BoQInfo(y));
+                }
+                if let Some(y) = &mut x.boq_body {
+                    f("BoQBody", ElementMut::BoQBody(y));
+                }
+                for y in &mut x.lot_grp {
+                    f("LotGrp", ElementMut::LotGrp(y));
+                }
+                for y in &mut x.boq_bkdn {
+                    f("BoQBkdn", ElementMut::BoQBkdn(y));
+                }
+                for y in &mut x.ctlg {
+                    f("Ctlg", ElementMut::Ctlg(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.ctlg_attachment {
+                    f("CtlgAttachment", ElementMut::BoQCtlgAttachment(y));
+                }
+            }
+            Self::BoQBkdn(_) => {}
+            Self::BoQBody(x) => {
+                if let Some(y) = &mut x.itemlist {
+                    f("Itemlist", ElementMut::Itemlist(y));
+                }
+                for m in &mut x.items {
+                    match m {
+                        BoQBodyMember::Remark(y) => f("Remark", ElementMut::Remark(y)),
+                        BoQBodyMember::PerfDescr(y) => f("PerfDescr", ElementMut::PerfDescr(y)),
+                        BoQBodyMember::BoQCtgy(y) => f("BoQCtgy", ElementMut::BoQCtgy(y)),
+                    }
+                }
+            }
+            Self::BoQCtgy(x) => {
+                if let Some(y) = &mut x.lbl_tx {
+                    f("LblTx", ElementMut::MLText(y));
+                }
+                for y in &mut x.cpv_code {
+                    f("CPVCode", ElementMut::CPVCode(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.boq_body {
+                    f("BoQBody", ElementMut::BoQBody(y));
+                }
+                if let Some(y) = &mut x.totals {
+                    f("Totals", ElementMut::Totals(y));
+                }
+            }
+            Self::BoQCtgyRef(_) => {}
+            Self::BoQCtlgAttachment(x) => {
+                for y in &mut x.attachment {
+                    f("Attachment", ElementMut::BoQCtlgAttachmentAttachment(y));
+                }
+            }
+            Self::BoQCtlgAttachmentAttachment(_) => {}
+            Self::BoQInfo(x) => {
+                for y in &mut x.cpv_code {
+                    f("CPVCode", ElementMut::CPVCode(y));
+                }
+                for y in &mut x.boq_bkdn {
+                    f("BoQBkdn", ElementMut::BoQBkdn(y));
+                }
+                if let Some(y) = &mut x.lbl_up_comp1 {
+                    f("LblUPComp1", ElementMut::LblUpComp(y));
+                }
+                if let Some(y) = &mut x.lbl_up_comp2 {
+                    f("LblUPComp2", ElementMut::LblUpComp(y));
+                }
+                if let Some(y) = &mut x.lbl_up_comp3 {
+                    f("LblUPComp3", ElementMut::LblUpComp(y));
+                }
+                if let Some(y) = &mut x.lbl_up_comp4 {
+                    f("LblUPComp4", ElementMut::LblUpComp(y));
+                }
+                if let Some(y) = &mut x.lbl_up_comp5 {
+                    f("LblUPComp5", ElementMut::LblUpComp(y));
+                }
+                if let Some(y) = &mut x.lbl_up_comp6 {
+                    f("LblUPComp6", ElementMut::LblUpComp(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.totals {
+                    f("Totals", ElementMut::Totals(y));
+                }
+                for y in &mut x.ctlg {
+                    f("Ctlg", ElementMut::Ctlg(y));
+                }
+                for y in &mut x.cost_type {
+                    f("CostType", ElementMut::CostType(y));
+                }
+                if let Some(y) = &mut x.qty_determ_info {
+                    f("QtyDetermInfo", ElementMut::QtyDetermInfo(y));
+                }
+                for y in &mut x.ctlg_sustainability {
+                    f("CtlgSustainability", ElementMut::CtlgSustainability(y));
+                }
+            }
+            Self::BoQItemRef(x) => {
+                if let Some(y) = &mut x.add_item {
+                    f("AddItem", ElementMut::Item(y));
+                }
+            }
+            Self::BoQText(x) => {
+                if let Some(y) = &mut x.style_ {
+                    f("Style", ElementMut::Style(y));
+                }
+                for m in &mut x.items {
+                    match m {
+                        BoQTextMember::Text(y) => f("Text", ElementMut::FText(y)),
+                        BoQTextMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                        BoQTextMember::Attachment(_) => {}
+                    }
+                }
+            }
+            Self::COInfo(x) => {
+                if let Some(y) = &mut x.co_reas {
+                    f("COReas", ElementMut::FText(y));
+                }
+            }
+            Self::CPVCode(_) => {}
+            Self::CTR(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                if let Some(y) = &mut x.ins_as {
+                    f("InsAs", ElementMut::InsAs(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::CashDiscDays(_) => {}
+            Self::CashDiscount(x) => {
+                if let Some(y) = &mut x.cash_disc_days {
+                    f("CashDiscDays", ElementMut::CashDiscDays(y));
+                }
+            }
+            Self::CategoryElement(x) => {
+                if let Some(y) = &mut x.descr {
+                    f("Descr", ElementMut::MLText(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.remark {
+                    f("Remark", ElementMut::MLText(y));
+                }
+                for y in &mut x.property {
+                    f("Property", ElementMut::Property(y));
+                }
+            }
+            Self::CategoryElementRef(_) => {}
+            Self::CheckNote(_) => {}
+            Self::CnstSite(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::Communication(_) => {}
+            Self::ComplBodyDec(_) => {}
+            Self::ComplBodyInt(_) => {}
+            Self::CompleteText(x) => {
+                if let Some(y) = &mut x.detail_txt {
+                    f("DetailTxt", ElementMut::BoQText(y));
+                }
+                if let Some(y) = &mut x.outline_text {
+                    f("OutlineText", ElementMut::OutlineText(y));
+                }
+            }
+            Self::ConsortiumMember(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::ConsortiumMemberRef(_) => {}
+            Self::ContrValCode(_) => {}
+            Self::CostApproach(_) => {}
+            Self::CostElement(x) => {
+                if let Some(y) = &mut x.descr {
+                    f("Descr", ElementMut::MLText(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                if let Some(y) = &mut x.remark {
+                    f("Remark", ElementMut::MLText(y));
+                }
+                for y in &mut x.property {
+                    f("Property", ElementMut::Property(y));
+                }
+                for y in &mut x.ref_group {
+                    f("RefGroup", ElementMut::RefGroup(y));
+                }
+                for y in &mut x.cost_element {
+                    f("CostElement", ElementMut::CostElement(y));
+                }
+            }
+            Self::CostElementRef(_) => {}
+            Self::CostType(x) => {
+                if let Some(y) = &mut x.cost_description {
+                    f("CostDescription", ElementMut::PMLText(y));
+                }
+            }
+            Self::Ctlg(_) => {}
+            Self::CtlgAssign(x) => {
+                if let Some(y) = &mut x.quantity {
+                    f("Quantity", ElementMut::CtlgAssignQuantity(y));
+                }
+            }
+            Self::CtlgAssignQuantity(_) => {}
+            Self::CtlgSustainability(x) => {
+                if let Some(y) = &mut x.indicator_info {
+                    f("IndicatorInfo", ElementMut::SustainabilityIndicatorInfo(y));
+                }
+            }
+            Self::CustomerInfo(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::DateOfInformation(x) => {
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::DeliveryPlaceInfo(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::Description(x) => {
+                if let Some(y) = &mut x.stlb_bau {
+                    f("STLBBau", ElementMut::STLBBau(y));
+                }
+                if let Some(y) = &mut x.st_l_no {
+                    f("StLNo", ElementMut::StLNo(y));
+                }
+                if let Some(y) = &mut x.complete_text {
+                    f("CompleteText", ElementMut::CompleteText(y));
+                }
+                if let Some(y) = &mut x.outline_text {
+                    f("OutlineText", ElementMut::OutlineText(y));
+                }
+                if let Some(y) = &mut x.submission_comment {
+                    f("SubmissionComment", ElementMut::MLText(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::Dimension(_) => {}
+            Self::DimensionElement(x) => {
+                if let Some(y) = &mut x.descr {
+                    f("Descr", ElementMut::MLText(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.remark {
+                    f("Remark", ElementMut::MLText(y));
+                }
+                for y in &mut x.property {
+                    f("Property", ElementMut::Property(y));
+                }
+            }
+            Self::DimensionElementRef(_) => {}
+            Self::Div(x) => {
+                for m in &mut x.items {
+                    match m {
+                        DivMember::Span(y) => f("span", ElementMut::Span(y)),
+                        DivMember::Br(_) => {}
+                        DivMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::ECBkdn(_) => {}
+            Self::ECBody(x) => {
+                for m in &mut x.items {
+                    match m {
+                        ECBodyMember::ECCtgy(y) => f("ECCtgy", ElementMut::ECCtgy(y)),
+                        ECBodyMember::CostElement(y) => {
+                            f("CostElement", ElementMut::CostElement(y))
+                        }
+                        ECBodyMember::DimensionElement(y) => {
+                            f("DimensionElement", ElementMut::DimensionElement(y))
+                        }
+                        ECBodyMember::CategoryElement(y) => {
+                            f("CategoryElement", ElementMut::CategoryElement(y))
+                        }
+                    }
+                }
+            }
+            Self::ECCtgy(x) => {
+                if let Some(y) = &mut x.descr {
+                    f("Descr", ElementMut::MLText(y));
+                }
+                if let Some(y) = &mut x.ec_body {
+                    f("ECBody", ElementMut::ECBody(y));
+                }
+                for y in &mut x.property {
+                    f("Property", ElementMut::Property(y));
+                }
+                if let Some(y) = &mut x.totals {
+                    f("Totals", ElementMut::Totals(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::ECInfo(x) => {
+                if let Some(y) = &mut x.date_of_information {
+                    f("DateOfInformation", ElementMut::DateOfInformation(y));
+                }
+                for y in &mut x.ec_bkdn {
+                    f("ECBkdn", ElementMut::ECBkdn(y));
+                }
+                for y in &mut x.ctlg {
+                    f("Ctlg", ElementMut::Ctlg(y));
+                }
+                for y in &mut x.consortium_member {
+                    f("ConsortiumMember", ElementMut::ConsortiumMember(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.totals {
+                    f("Totals", ElementMut::Totals(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::ElementalCosting(x) => {
+                for y in &mut x.boq {
+                    f("BoQ", ElementMut::BoQ(y));
+                }
+                if let Some(y) = &mut x.ec_info {
+                    f("ECInfo", ElementMut::ECInfo(y));
+                }
+                if let Some(y) = &mut x.ec_body {
+                    f("ECBody", ElementMut::ECBody(y));
+                }
+            }
+            Self::FText(x) => {
+                for m in &mut x.items {
+                    match m {
+                        FTextMember::P(y) => f("p", ElementMut::P(y)),
+                        FTextMember::Div(y) => f("div", ElementMut::Div(y)),
+                        FTextMember::Span(y) => f("span", ElementMut::Span(y)),
+                        FTextMember::Ul(y) => f("ul", ElementMut::Ul(y)),
+                        FTextMember::Ol(y) => f("ol", ElementMut::Ol(y)),
+                        FTextMember::Table(y) => f("table", ElementMut::Table(y)),
+                        FTextMember::Br(_) => {}
+                        FTextMember::Page(_) => {}
+                        FTextMember::Image(y) => f("Image", ElementMut::Image(y)),
+                        FTextMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::GAEB(x) => {
+                if let Some(y) = &mut x.gaeb_info {
+                    f("GAEBInfo", ElementMut::GAEBInfo(y));
+                }
+                if let Some(y) = &mut x.prj_info {
+                    f("PrjInfo", ElementMut::PrjInfo(y));
+                }
+                if let Some(y) = &mut x.award {
+                    f("Award", ElementMut::Award(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                if let Some(y) = &mut x.order {
+                    f("Order", ElementMut::Order(y));
+                }
+                if let Some(y) = &mut x.qty_determ {
+                    f("QtyDeterm", ElementMut::QtyDetermination(y));
+                }
+                if let Some(y) = &mut x.invoice {
+                    f("Invoice", ElementMut::Invoice(y));
+                }
+            }
+            Self::GAEBCost(x) => {
+                if let Some(y) = &mut x.gaeb_info {
+                    f("GAEBInfo", ElementMut::GAEBInfo(y));
+                }
+                if let Some(y) = &mut x.prj_info {
+                    f("PrjInfo", ElementMut::PrjInfo(y));
+                }
+                if let Some(y) = &mut x.elemental_costing {
+                    f("ElementalCosting", ElementMut::ElementalCosting(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::GAEBInfo(_) => {}
+            Self::HourItem(x) => {
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::ISOCur(_) => {}
+            Self::Image(_) => {}
+            Self::IndivAgrInfo(x) => {
+                if let Some(y) = &mut x.cnst_site_loc {
+                    f("CnstSiteLoc", ElementMut::MLText(y));
+                }
+            }
+            Self::InsAs(_) => {}
+            Self::Invoice(x) => {
+                if let Some(y) = &mut x.own {
+                    f("OWN", ElementMut::OWN(y));
+                }
+                for y in &mut x.requester {
+                    f("Requester", ElementMut::Requester(y));
+                }
+                if let Some(y) = &mut x.ctr {
+                    f("CTR", ElementMut::CTR(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                if let Some(y) = &mut x.boq {
+                    f("BoQ", ElementMut::BoQ(y));
+                }
+                if let Some(y) = &mut x.invoice_header {
+                    f("InvoiceHeader", ElementMut::InvoiceHeader(y));
+                }
+                if let Some(y) = &mut x.invoice_creator {
+                    f("InvoiceCreator", ElementMut::InvoiceCreator(y));
+                }
+                for m in &mut x.items {
+                    match m {
+                        InvoiceMember::CnstSite(y) => f("CnstSite", ElementMut::CnstSite(y)),
+                        InvoiceMember::NotifSite(y) => f("NotifSite", ElementMut::NotifSite(y)),
+                    }
+                }
+                if let Some(y) = &mut x.invoice_recipient {
+                    f("InvoiceRecipient", ElementMut::InvoiceRecipient(y));
+                }
+                for y in &mut x.check_note {
+                    f("CheckNote", ElementMut::CheckNote(y));
+                }
+                for y in &mut x.invoice_share {
+                    f("InvoiceShare", ElementMut::InvoiceShare(y));
+                }
+                for y in &mut x.terms {
+                    f("Terms", ElementMut::CashDiscount(y));
+                }
+                for y in &mut x.payment_made {
+                    f("PaymentMade", ElementMut::PaymentMade(y));
+                }
+                for y in &mut x.invoice_made_out {
+                    f("InvoiceMadeOut", ElementMut::InvoiceMadeOut(y));
+                }
+            }
+            Self::InvoiceCreator(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::InvoiceHeader(_) => {}
+            Self::InvoiceInfo(x) => {
+                if let Some(y) = &mut x.cur {
+                    f("Cur", ElementMut::ISOCur(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                for y in &mut x.totals {
+                    f("Totals", ElementMut::OrderTotals(y));
+                }
+                for y in &mut x.cash_discount {
+                    f("CashDiscount", ElementMut::CashDiscount(y));
+                }
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::InvoiceMadeOut(_) => {}
+            Self::InvoiceRecipient(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::InvoiceShare(_) => {}
+            Self::Item(x) => {
+                if let Some(y) = &mut x.ref_r_no {
+                    f("RefRNo", ElementMut::RefItem(y));
+                }
+                if let Some(y) = &mut x.ref_perf_no {
+                    f("RefPerfNo", ElementMut::RefItem(y));
+                }
+                for y in &mut x.ref_base_item {
+                    f("RefBaseItem", ElementMut::RefItem(y));
+                }
+                for y in &mut x.qty_split {
+                    f("QtySplit", ElementMut::QtySplit(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.bid_comm {
+                    f("BidComm", ElementMut::MLText(y));
+                }
+                for y in &mut x.sub_descr {
+                    f("SubDescr", ElementMut::SubDescr(y));
+                }
+                if let Some(y) = &mut x.product {
+                    f("Product", ElementMut::Product(y));
+                }
+                for y in &mut x.cost_approach {
+                    f("CostApproach", ElementMut::CostApproach(y));
+                }
+                if let Some(y) = &mut x.qty_determ {
+                    f("QtyDeterm", ElementMut::QtyDeterm(y));
+                }
+                for y in &mut x.check_note {
+                    f("CheckNote", ElementMut::CheckNote(y));
+                }
+                if let Some(y) = &mut x.sustainability {
+                    f("Sustainability", ElementMut::Sustainability(y));
+                }
+            }
+            Self::Itemlist(x) => {
+                for m in &mut x.items {
+                    match m {
+                        ItemlistMember::Remark(y) => f("Remark", ElementMut::Remark(y)),
+                        ItemlistMember::PerfDescr(y) => f("PerfDescr", ElementMut::PerfDescr(y)),
+                        ItemlistMember::Item(y) => f("Item", ElementMut::Item(y)),
+                        ItemlistMember::MarkupItem(y) => f("MarkupItem", ElementMut::MarkupItem(y)),
+                        ItemlistMember::MastAgrItems(y) => {
+                            f("MastAgrItems", ElementMut::MastAgrItems(y))
+                        }
+                    }
+                }
+            }
+            Self::LblUpComp(_) => {}
+            Self::Li(x) => {
+                for m in &mut x.items {
+                    match m {
+                        LiMember::P(y) => f("p", ElementMut::P(y)),
+                        LiMember::Div(y) => f("div", ElementMut::Div(y)),
+                        LiMember::Span(y) => f("span", ElementMut::Span(y)),
+                        LiMember::Br(_) => {}
+                        LiMember::Ul(y) => f("ul", ElementMut::Ul(y)),
+                        LiMember::Ol(y) => f("ol", ElementMut::Ol(y)),
+                        LiMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::LifeCycleStage(_) => {}
+            Self::LotGrp(x) => {
+                for y in &mut x.ref_lot_no {
+                    f("RefLotNo", ElementMut::RefBoQCtgy(y));
+                }
+                if let Some(y) = &mut x.totals {
+                    f("Totals", ElementMut::Totals(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::MLText(x) => {
+                for m in &mut x.items {
+                    match m {
+                        MLTextMember::P(y) => f("p", ElementMut::PMLText(y)),
+                        MLTextMember::Div(y) => f("div", ElementMut::Div(y)),
+                        MLTextMember::Span(y) => f("span", ElementMut::Span(y)),
+                        MLTextMember::Br(_) => {}
+                    }
+                }
+            }
+            Self::MaintInfo(_) => {}
+            Self::MarkupItem(x) => {
+                if let Some(y) = &mut x.ref_r_no {
+                    f("RefRNo", ElementMut::RefItem(y));
+                }
+                if let Some(y) = &mut x.ref_perf_no {
+                    f("RefPerfNo", ElementMut::RefItem(y));
+                }
+                for y in &mut x.markup_sub_qty {
+                    f("MarkupSubQty", ElementMut::MarkupSubQty(y));
+                }
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                for y in &mut x.check_note {
+                    f("CheckNote", ElementMut::CheckNote(y));
+                }
+            }
+            Self::MarkupItemCTR(x) => {
+                for y in &mut x.ref_item {
+                    f("RefItem", ElementMut::RefItem(y));
+                }
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::MarkupItemOWN(x) => {
+                for y in &mut x.ref_item {
+                    f("RefItem", ElementMut::RefItem(y));
+                }
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::MarkupSubQty(x) => {
+                if let Some(y) = &mut x.ref_item {
+                    f("RefItem", ElementMut::RefItem(y));
+                }
+            }
+            Self::MastAgrInfo(x) => {
+                if let Some(y) = &mut x.descrip {
+                    f("Descrip", ElementMut::FText(y));
+                }
+                if let Some(y) = &mut x.contr_val_code {
+                    f("ContrValCode", ElementMut::ContrValCode(y));
+                }
+                if let Some(y) = &mut x.award_agency_adr {
+                    f("AwardAgencyAdr", ElementMut::Address(y));
+                }
+                if let Some(y) = &mut x.cost_responsible {
+                    f("CostResponsible", ElementMut::MLText(y));
+                }
+            }
+            Self::MastAgrItems(x) => {
+                for m in &mut x.items {
+                    match m {
+                        MastAgrItemsMember::HourItem(y) => f("HourItem", ElementMut::HourItem(y)),
+                        MastAgrItemsMember::MaterialItem(y) => {
+                            f("MaterialItem", ElementMut::MaterialItem(y))
+                        }
+                        MastAgrItemsMember::MarkupItemOWN(y) => {
+                            f("MarkupItemOWN", ElementMut::MarkupItemOWN(y))
+                        }
+                        MastAgrItemsMember::MarkupItemCTR(y) => {
+                            f("MarkupItemCTR", ElementMut::MarkupItemCTR(y))
+                        }
+                    }
+                }
+            }
+            Self::MaterialItem(x) => {
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::MetalResources(_) => {}
+            Self::NotifSite(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::OWN(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::Ol(x) => {
+                for m in &mut x.items {
+                    match m {
+                        OlMember::Li(y) => f("li", ElementMut::Li(y)),
+                        OlMember::Ul(y) => f("ul", ElementMut::Ul(y)),
+                        OlMember::Ol(y) => f("ol", ElementMut::Ol(y)),
+                    }
+                }
+            }
+            Self::Order(x) => {
+                if let Some(y) = &mut x.order_info {
+                    f("OrderInfo", ElementMut::OrderInfo(y));
+                }
+                if let Some(y) = &mut x.supplier_info {
+                    f("SupplierInfo", ElementMut::SupplierInfo(y));
+                }
+                if let Some(y) = &mut x.customer_info {
+                    f("CustomerInfo", ElementMut::CustomerInfo(y));
+                }
+                if let Some(y) = &mut x.delivery_place_info {
+                    f("DeliveryPlaceInfo", ElementMut::DeliveryPlaceInfo(y));
+                }
+                if let Some(y) = &mut x.planner_info {
+                    f("PlannerInfo", ElementMut::PlannerInfo(y));
+                }
+                if let Some(y) = &mut x.invoice_info {
+                    f("InvoiceInfo", ElementMut::InvoiceInfo(y));
+                }
+                for y in &mut x.order_item {
+                    f("OrderItem", ElementMut::OrderItem(y));
+                }
+            }
+            Self::OrderInfo(x) => {
+                if let Some(y) = &mut x.cur {
+                    f("Cur", ElementMut::ISOCur(y));
+                }
+                if let Some(y) = &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                for y in &mut x.customer_boq_bkdn {
+                    f("CustomerBoQBkdn", ElementMut::BoQBkdn(y));
+                }
+                for y in &mut x.supplier_boq_bkdn {
+                    f("SupplierBoQBkdn", ElementMut::BoQBkdn(y));
+                }
+                for y in &mut x.price_modification {
+                    f("PriceModification", ElementMut::PriceModification(y));
+                }
+                for y in &mut x.cash_discount {
+                    f("CashDiscount", ElementMut::CashDiscount(y));
+                }
+                for y in &mut x.quotation {
+                    f("Quotation", ElementMut::Quotation(y));
+                }
+                for y in &mut x.ctlg {
+                    f("Ctlg", ElementMut::Ctlg(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::OrderItem(x) => {
+                if let Some(y) = &mut x.ref_items {
+                    f("RefItems", ElementMut::RefItems(y));
+                }
+                if let Some(y) = &mut x.qty {
+                    f("Qty", ElementMut::OrderItemQty(y));
+                }
+                if let Some(y) = &mut x.qu {
+                    f("QU", ElementMut::OrderItemQU(y));
+                }
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.bid_comm {
+                    f("BidComm", ElementMut::MLText(y));
+                }
+                for y in &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                for y in &mut x.price_modification {
+                    f("PriceModification", ElementMut::PriceModification(y));
+                }
+                for y in &mut x.user_value {
+                    f("UserValue", ElementMut::UserValue(y));
+                }
+                if let Some(y) = &mut x.dimension {
+                    f("Dimension", ElementMut::Dimension(y));
+                }
+                for y in &mut x.metal_resources {
+                    f("MetalResources", ElementMut::MetalResources(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::OrderItemQU(_) => {}
+            Self::OrderItemQty(_) => {}
+            Self::OrderTotals(_) => {}
+            Self::OutlTxt(x) => {
+                if let Some(y) = &mut x.style_ {
+                    f("Style", ElementMut::Style(y));
+                }
+                for m in &mut x.items {
+                    match m {
+                        OutlTxtMember::TextOutlTxt(y) => f("TextOutlTxt", ElementMut::MLText(y)),
+                        OutlTxtMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::OutlineText(x) => {
+                if let Some(y) = &mut x.outl_txt {
+                    f("OutlTxt", ElementMut::OutlTxt(y));
+                }
+            }
+            Self::P(x) => {
+                for m in &mut x.items {
+                    match m {
+                        PMember::Span(y) => f("span", ElementMut::Span(y)),
+                        PMember::Br(_) => {}
+                        PMember::Image(y) => f("image", ElementMut::Image(y)),
+                        PMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::PMLText(x) => {
+                for m in &mut x.items {
+                    match m {
+                        PMLTextMember::Span(y) => f("span", ElementMut::Span(y)),
+                        PMLTextMember::Br(_) => {}
+                    }
+                }
+            }
+            Self::PaymentMade(_) => {}
+            Self::PerfDescr(x) => {
+                for y in &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::PlannerInfo(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::PriceModification(x) => {
+                if let Some(y) = &mut x.quotation {
+                    f("Quotation", ElementMut::PriceModificationQuotation(y));
+                }
+            }
+            Self::PriceModificationQuotation(_) => {}
+            Self::PrjInfo(x) => {
+                if let Some(y) = &mut x.descrip {
+                    f("Descrip", ElementMut::FText(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+                for y in &mut x.communication {
+                    f("Communication", ElementMut::Communication(y));
+                }
+            }
+            Self::Product(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+                for y in &mut x.article {
+                    f("Article", ElementMut::Article(y));
+                }
+            }
+            Self::ProjectBoQItemRef(x) => {
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::Property(x) => {
+                if let Some(y) = &mut x.lbl_prop {
+                    f("LblProp", ElementMut::MLText(y));
+                }
+            }
+            Self::QDetermItem(x) => {
+                if let Some(y) = &mut x.q_takeoff {
+                    f("QTakeoff", ElementMut::QDetermItemQTakeoff(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::QDetermItemQTakeoff(_) => {}
+            Self::QtyDeterm(x) => {
+                for y in &mut x.q_determ_item {
+                    f("QDetermItem", ElementMut::QDetermItem(y));
+                }
+            }
+            Self::QtyDetermInfo(x) => {
+                if let Some(y) = &mut x.creator {
+                    f("Creator", ElementMut::Address(y));
+                }
+                if let Some(y) = &mut x.profiler {
+                    f("Profiler", ElementMut::Address(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::QtyDetermination(x) => {
+                if let Some(y) = &mut x.prj_info {
+                    f("PrjInfo", ElementMut::PrjInfo(y));
+                }
+                if let Some(y) = &mut x.qty_determ_info {
+                    f("QtyDetermInfo", ElementMut::QtyDetermInfo(y));
+                }
+                if let Some(y) = &mut x.own {
+                    f("OWN", ElementMut::OWN(y));
+                }
+                if let Some(y) = &mut x.ctr {
+                    f("CTR", ElementMut::CTR(y));
+                }
+                if let Some(y) = &mut x.boq {
+                    f("BoQ", ElementMut::BoQ(y));
+                }
+            }
+            Self::QtySplit(x) => {
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::Quotation(x) => {
+                if let Some(y) = &mut x.kind {
+                    f("Kind", ElementMut::QuotationKind(y));
+                }
+                if let Some(y) = &mut x.cur {
+                    f("Cur", ElementMut::ISOCur(y));
+                }
+                for y in &mut x.weight_part {
+                    f("WeightPart", ElementMut::WeightPart(y));
+                }
+            }
+            Self::QuotationKind(_) => {}
+            Self::RefBoQ(_) => {}
+            Self::RefBoQCtgy(_) => {}
+            Self::RefGroup(x) => {
+                for m in &mut x.items {
+                    match m {
+                        RefGroupMember::BoQItemRef(y) => f("BoQItemRef", ElementMut::BoQItemRef(y)),
+                        RefGroupMember::BoQCtgyRef(y) => f("BoQCtgyRef", ElementMut::BoQCtgyRef(y)),
+                        RefGroupMember::CostElementRef(y) => {
+                            f("CostElementRef", ElementMut::CostElementRef(y))
+                        }
+                        RefGroupMember::CategoryElementRef(y) => {
+                            f("CategoryElementRef", ElementMut::CategoryElementRef(y))
+                        }
+                        RefGroupMember::DimensionElementRef(y) => {
+                            f("DimensionElementRef", ElementMut::DimensionElementRef(y))
+                        }
+                        RefGroupMember::ConsortiumMemberRef(y) => {
+                            f("ConsortiumMemberRef", ElementMut::ConsortiumMemberRef(y))
+                        }
+                        RefGroupMember::ProjectBoQItemRef(y) => {
+                            f("ProjectBoQItemRef", ElementMut::ProjectBoQItemRef(y))
+                        }
+                    }
+                }
+            }
+            Self::RefItem(_) => {}
+            Self::RefItems(x) => {
+                for m in &mut x.items {
+                    match m {
+                        RefItemsMember::Customer(y) => {
+                            f("Customer", ElementMut::RefItemsCustomer(y))
+                        }
+                        RefItemsMember::CustomerSubNo(_) => {}
+                        RefItemsMember::CustomerCtlgAssign(y) => {
+                            f("CustomerCtlgAssign", ElementMut::CtlgAssign(y))
+                        }
+                        RefItemsMember::Supplier(y) => {
+                            f("Supplier", ElementMut::RefItemsSupplier(y))
+                        }
+                        RefItemsMember::SupplierSubNo(_) => {}
+                        RefItemsMember::SupplierCtlgAssign(y) => {
+                            f("SupplierCtlgAssign", ElementMut::CtlgAssign(y))
+                        }
+                    }
+                }
+            }
+            Self::RefItemsCustomer(_) => {}
+            Self::RefItemsSupplier(_) => {}
+            Self::RefLotGrp(_) => {}
+            Self::Remark(x) => {
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::Requester(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+                for y in &mut x.add_text {
+                    f("AddText", ElementMut::AddText(y));
+                }
+            }
+            Self::STLBBau(x) => {
+                if let Some(y) = &mut x.stlb_bau_ctlg {
+                    f("STLBBauCtlg", ElementMut::STLBBauCtlg(y));
+                }
+                for y in &mut x.stlb_bau_id {
+                    f("STLBBauID", ElementMut::STLBBauID(y));
+                }
+            }
+            Self::STLBBauCtlg(_) => {}
+            Self::STLBBauID(_) => {}
+            Self::Span(_) => {}
+            Self::StLNo(_) => {}
+            Self::Style(_) => {}
+            Self::SubDescr(x) => {
+                if let Some(y) = &mut x.description {
+                    f("Description", ElementMut::Description(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::SupplierInfo(x) => {
+                if let Some(y) = &mut x.address {
+                    f("Address", ElementMut::Address(y));
+                }
+            }
+            Self::Sustainability(x) => {
+                for y in &mut x.indicator {
+                    f("Indicator", ElementMut::SustainabilityIndicator(y));
+                }
+            }
+            Self::SustainabilityIndicator(x) => {
+                for y in &mut x.stage {
+                    f("Stage", ElementMut::LifeCycleStage(y));
+                }
+            }
+            Self::SustainabilityIndicatorInfo(_) => {}
+            Self::Table(x) => {
+                for y in &mut x.tr {
+                    f("tr", ElementMut::Tr(y));
+                }
+            }
+            Self::Td(x) => {
+                for m in &mut x.items {
+                    match m {
+                        TdMember::P(y) => f("p", ElementMut::P(y)),
+                        TdMember::Div(y) => f("div", ElementMut::Div(y)),
+                        TdMember::Span(y) => f("span", ElementMut::Span(y)),
+                        TdMember::Br(_) => {}
+                        TdMember::Table(y) => f("table", ElementMut::Table(y)),
+                        TdMember::Ol(y) => f("ol", ElementMut::Ol(y)),
+                        TdMember::Ul(y) => f("ul", ElementMut::Ul(y)),
+                        TdMember::TextComplement(y) => {
+                            f("TextComplement", ElementMut::TextComplement(y))
+                        }
+                    }
+                }
+            }
+            Self::TextComplement(x) => {
+                if let Some(y) = &mut x.compl_caption {
+                    f("ComplCaption", ElementMut::MLText(y));
+                }
+                if let Some(y) = &mut x.compl_body_dec {
+                    f("ComplBodyDec", ElementMut::ComplBodyDec(y));
+                }
+                if let Some(y) = &mut x.compl_body_int {
+                    f("ComplBodyInt", ElementMut::ComplBodyInt(y));
+                }
+                if let Some(y) = &mut x.compl_body {
+                    f("ComplBody", ElementMut::MLText(y));
+                }
+                if let Some(y) = &mut x.compl_tail {
+                    f("ComplTail", ElementMut::MLText(y));
+                }
+                for y in &mut x.ctlg_assign {
+                    f("CtlgAssign", ElementMut::CtlgAssign(y));
+                }
+            }
+            Self::Th(x) => {
+                for m in &mut x.items {
+                    match m {
+                        ThMember::P(y) => f("p", ElementMut::P(y)),
+                        ThMember::Div(y) => f("div", ElementMut::Div(y)),
+                        ThMember::Span(y) => f("span", ElementMut::Span(y)),
+                        ThMember::Br(_) => {}
+                        ThMember::Table(y) => f("table", ElementMut::Table(y)),
+                        ThMember::Ul(y) => f("ul", ElementMut::Ul(y)),
+                        ThMember::Ol(y) => f("ol", ElementMut::Ol(y)),
+                    }
+                }
+            }
+            Self::TotalNetUpComp(_) => {}
+            Self::Totals(x) => {
+                if let Some(y) = &mut x.total_net_up_comp {
+                    f("TotalNetUpComp", ElementMut::TotalNetUpComp(y));
+                }
+                for y in &mut x.vat_part {
+                    f("VATPart", ElementMut::VATPart(y));
+                }
+            }
+            Self::Tr(x) => {
+                for m in &mut x.items {
+                    match m {
+                        TrMember::Th(y) => f("th", ElementMut::Th(y)),
+                        TrMember::Td(y) => f("td", ElementMut::Td(y)),
+                    }
+                }
+            }
+            Self::Ul(x) => {
+                for m in &mut x.items {
+                    match m {
+                        UlMember::Li(y) => f("li", ElementMut::Li(y)),
+                        UlMember::Ul(y) => f("ul", ElementMut::Ul(y)),
+                        UlMember::Ol(y) => f("ol", ElementMut::Ol(y)),
+                    }
+                }
+            }
+            Self::UserValue(_) => {}
+            Self::VATPart(_) => {}
+            Self::WeightPart(_) => {}
+            Self::WgChange(x) => {
+                for m in &mut x.items {
+                    match m {
+                        WgChangeMember::RefBoQ(y) => f("RefBoQ", ElementMut::RefBoQ(y)),
+                        WgChangeMember::RefLotNo(y) => f("RefLotNo", ElementMut::RefBoQCtgy(y)),
+                        WgChangeMember::RefLotGrNo(y) => f("RefLotGrNo", ElementMut::RefLotGrp(y)),
+                        WgChangeMember::RefItem(y) => f("RefItem", ElementMut::RefItem(y)),
+                        WgChangeMember::WgChangeRate(_) => {}
+                    }
+                }
+            }
+        }
+    }
+
+    /// Forget where the element was read from: it now belongs to another
+    /// document.
+    pub fn forget_origin(self) {
+        match self {
+            Self::AddText(x) => x.at = Origin::default(),
+            Self::Address(x) => x.at = Origin::default(),
+            Self::Article(x) => x.at = Origin::default(),
+            Self::Award(x) => x.at = Origin::default(),
+            Self::AwardInfo(x) => x.at = Origin::default(),
+            Self::Bank(x) => x.at = Origin::default(),
+            Self::BoQ(x) => x.at = Origin::default(),
+            Self::BoQBkdn(x) => x.at = Origin::default(),
+            Self::BoQBody(x) => x.at = Origin::default(),
+            Self::BoQCtgy(x) => x.at = Origin::default(),
+            Self::BoQCtgyRef(x) => x.at = Origin::default(),
+            Self::BoQCtlgAttachment(x) => x.at = Origin::default(),
+            Self::BoQCtlgAttachmentAttachment(x) => x.at = Origin::default(),
+            Self::BoQInfo(x) => x.at = Origin::default(),
+            Self::BoQItemRef(x) => x.at = Origin::default(),
+            Self::BoQText(x) => x.at = Origin::default(),
+            Self::COInfo(x) => x.at = Origin::default(),
+            Self::CPVCode(x) => x.at = Origin::default(),
+            Self::CTR(x) => x.at = Origin::default(),
+            Self::CashDiscDays(x) => x.at = Origin::default(),
+            Self::CashDiscount(x) => x.at = Origin::default(),
+            Self::CategoryElement(x) => x.at = Origin::default(),
+            Self::CategoryElementRef(x) => x.at = Origin::default(),
+            Self::CheckNote(x) => x.at = Origin::default(),
+            Self::CnstSite(x) => x.at = Origin::default(),
+            Self::Communication(x) => x.at = Origin::default(),
+            Self::ComplBodyDec(x) => x.at = Origin::default(),
+            Self::ComplBodyInt(x) => x.at = Origin::default(),
+            Self::CompleteText(x) => x.at = Origin::default(),
+            Self::ConsortiumMember(x) => x.at = Origin::default(),
+            Self::ConsortiumMemberRef(x) => x.at = Origin::default(),
+            Self::ContrValCode(x) => x.at = Origin::default(),
+            Self::CostApproach(x) => x.at = Origin::default(),
+            Self::CostElement(x) => x.at = Origin::default(),
+            Self::CostElementRef(x) => x.at = Origin::default(),
+            Self::CostType(x) => x.at = Origin::default(),
+            Self::Ctlg(x) => x.at = Origin::default(),
+            Self::CtlgAssign(x) => x.at = Origin::default(),
+            Self::CtlgAssignQuantity(x) => x.at = Origin::default(),
+            Self::CtlgSustainability(x) => x.at = Origin::default(),
+            Self::CustomerInfo(x) => x.at = Origin::default(),
+            Self::DateOfInformation(x) => x.at = Origin::default(),
+            Self::DeliveryPlaceInfo(x) => x.at = Origin::default(),
+            Self::Description(x) => x.at = Origin::default(),
+            Self::Dimension(x) => x.at = Origin::default(),
+            Self::DimensionElement(x) => x.at = Origin::default(),
+            Self::DimensionElementRef(x) => x.at = Origin::default(),
+            Self::Div(x) => x.at = Origin::default(),
+            Self::ECBkdn(x) => x.at = Origin::default(),
+            Self::ECBody(x) => x.at = Origin::default(),
+            Self::ECCtgy(x) => x.at = Origin::default(),
+            Self::ECInfo(x) => x.at = Origin::default(),
+            Self::ElementalCosting(x) => x.at = Origin::default(),
+            Self::FText(x) => x.at = Origin::default(),
+            Self::GAEB(x) => x.at = Origin::default(),
+            Self::GAEBCost(x) => x.at = Origin::default(),
+            Self::GAEBInfo(x) => x.at = Origin::default(),
+            Self::HourItem(x) => x.at = Origin::default(),
+            Self::ISOCur(x) => x.at = Origin::default(),
+            Self::Image(x) => x.at = Origin::default(),
+            Self::IndivAgrInfo(x) => x.at = Origin::default(),
+            Self::InsAs(x) => x.at = Origin::default(),
+            Self::Invoice(x) => x.at = Origin::default(),
+            Self::InvoiceCreator(x) => x.at = Origin::default(),
+            Self::InvoiceHeader(x) => x.at = Origin::default(),
+            Self::InvoiceInfo(x) => x.at = Origin::default(),
+            Self::InvoiceMadeOut(x) => x.at = Origin::default(),
+            Self::InvoiceRecipient(x) => x.at = Origin::default(),
+            Self::InvoiceShare(x) => x.at = Origin::default(),
+            Self::Item(x) => x.at = Origin::default(),
+            Self::Itemlist(x) => x.at = Origin::default(),
+            Self::LblUpComp(x) => x.at = Origin::default(),
+            Self::Li(x) => x.at = Origin::default(),
+            Self::LifeCycleStage(x) => x.at = Origin::default(),
+            Self::LotGrp(x) => x.at = Origin::default(),
+            Self::MLText(x) => x.at = Origin::default(),
+            Self::MaintInfo(x) => x.at = Origin::default(),
+            Self::MarkupItem(x) => x.at = Origin::default(),
+            Self::MarkupItemCTR(x) => x.at = Origin::default(),
+            Self::MarkupItemOWN(x) => x.at = Origin::default(),
+            Self::MarkupSubQty(x) => x.at = Origin::default(),
+            Self::MastAgrInfo(x) => x.at = Origin::default(),
+            Self::MastAgrItems(x) => x.at = Origin::default(),
+            Self::MaterialItem(x) => x.at = Origin::default(),
+            Self::MetalResources(x) => x.at = Origin::default(),
+            Self::NotifSite(x) => x.at = Origin::default(),
+            Self::OWN(x) => x.at = Origin::default(),
+            Self::Ol(x) => x.at = Origin::default(),
+            Self::Order(x) => x.at = Origin::default(),
+            Self::OrderInfo(x) => x.at = Origin::default(),
+            Self::OrderItem(x) => x.at = Origin::default(),
+            Self::OrderItemQU(x) => x.at = Origin::default(),
+            Self::OrderItemQty(x) => x.at = Origin::default(),
+            Self::OrderTotals(x) => x.at = Origin::default(),
+            Self::OutlTxt(x) => x.at = Origin::default(),
+            Self::OutlineText(x) => x.at = Origin::default(),
+            Self::P(x) => x.at = Origin::default(),
+            Self::PMLText(x) => x.at = Origin::default(),
+            Self::PaymentMade(x) => x.at = Origin::default(),
+            Self::PerfDescr(x) => x.at = Origin::default(),
+            Self::PlannerInfo(x) => x.at = Origin::default(),
+            Self::PriceModification(x) => x.at = Origin::default(),
+            Self::PriceModificationQuotation(x) => x.at = Origin::default(),
+            Self::PrjInfo(x) => x.at = Origin::default(),
+            Self::Product(x) => x.at = Origin::default(),
+            Self::ProjectBoQItemRef(x) => x.at = Origin::default(),
+            Self::Property(x) => x.at = Origin::default(),
+            Self::QDetermItem(x) => x.at = Origin::default(),
+            Self::QDetermItemQTakeoff(x) => x.at = Origin::default(),
+            Self::QtyDeterm(x) => x.at = Origin::default(),
+            Self::QtyDetermInfo(x) => x.at = Origin::default(),
+            Self::QtyDetermination(x) => x.at = Origin::default(),
+            Self::QtySplit(x) => x.at = Origin::default(),
+            Self::Quotation(x) => x.at = Origin::default(),
+            Self::QuotationKind(x) => x.at = Origin::default(),
+            Self::RefBoQ(x) => x.at = Origin::default(),
+            Self::RefBoQCtgy(x) => x.at = Origin::default(),
+            Self::RefGroup(x) => x.at = Origin::default(),
+            Self::RefItem(x) => x.at = Origin::default(),
+            Self::RefItems(x) => x.at = Origin::default(),
+            Self::RefItemsCustomer(x) => x.at = Origin::default(),
+            Self::RefItemsSupplier(x) => x.at = Origin::default(),
+            Self::RefLotGrp(x) => x.at = Origin::default(),
+            Self::Remark(x) => x.at = Origin::default(),
+            Self::Requester(x) => x.at = Origin::default(),
+            Self::STLBBau(x) => x.at = Origin::default(),
+            Self::STLBBauCtlg(x) => x.at = Origin::default(),
+            Self::STLBBauID(x) => x.at = Origin::default(),
+            Self::Span(x) => x.at = Origin::default(),
+            Self::StLNo(x) => x.at = Origin::default(),
+            Self::Style(x) => x.at = Origin::default(),
+            Self::SubDescr(x) => x.at = Origin::default(),
+            Self::SupplierInfo(x) => x.at = Origin::default(),
+            Self::Sustainability(x) => x.at = Origin::default(),
+            Self::SustainabilityIndicator(x) => x.at = Origin::default(),
+            Self::SustainabilityIndicatorInfo(x) => x.at = Origin::default(),
+            Self::Table(x) => x.at = Origin::default(),
+            Self::Td(x) => x.at = Origin::default(),
+            Self::TextComplement(x) => x.at = Origin::default(),
+            Self::Th(x) => x.at = Origin::default(),
+            Self::TotalNetUpComp(x) => x.at = Origin::default(),
+            Self::Totals(x) => x.at = Origin::default(),
+            Self::Tr(x) => x.at = Origin::default(),
+            Self::Ul(x) => x.at = Origin::default(),
+            Self::UserValue(x) => x.at = Origin::default(),
+            Self::VATPart(x) => x.at = Origin::default(),
+            Self::WeightPart(x) => x.at = Origin::default(),
+            Self::WgChange(x) => x.at = Origin::default(),
+        }
+    }
+
+    /// The single child element of a GAEB type with this name, created
+    /// empty if absent.
+    pub fn child(self, name: &str) -> Option<ElementMut<'a>> {
+        match self {
+            Self::AddText(x) => match name {
+                "OutlineAddText" => Some(ElementMut::MLText(
+                    x.outline_add_text.get_or_insert_default(),
+                )),
+                "DetailAddText" => {
+                    Some(ElementMut::FText(x.detail_add_text.get_or_insert_default()))
+                }
+                _ => None,
+            },
+            Self::Address(_) => None,
+            Self::Article(x) => match name {
+                "ArtOutline" => Some(ElementMut::MLText(x.art_outline.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Award(x) => match name {
+                "AwardInfo" => Some(ElementMut::AwardInfo(x.award_info.get_or_insert_default())),
+                "OWN" => Some(ElementMut::OWN(x.own.get_or_insert_default())),
+                "CTR" => Some(ElementMut::CTR(x.ctr.get_or_insert_default())),
+                "BoQ" => Some(ElementMut::BoQ(x.boq.get_or_insert_default())),
+                "WgChange" => Some(ElementMut::WgChange(x.wg_change.get_or_insert_default())),
+                "IndivAgrInfo" => Some(ElementMut::IndivAgrInfo(
+                    x.indiv_agr_info.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::AwardInfo(x) => match name {
+                "MaintInfo" => Some(ElementMut::MaintInfo(x.maint_info.get_or_insert_default())),
+                "MastAgrInfo" => Some(ElementMut::MastAgrInfo(
+                    x.mast_agr_info.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::Bank(_) => None,
+            Self::BoQ(x) => match name {
+                "BoQInfo" => Some(ElementMut::BoQInfo(x.boq_info.get_or_insert_default())),
+                "BoQBody" => Some(ElementMut::BoQBody(x.boq_body.get_or_insert_default())),
+                "CtlgAttachment" => Some(ElementMut::BoQCtlgAttachment(
+                    x.ctlg_attachment.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::BoQBkdn(_) => None,
+            Self::BoQBody(x) => match name {
+                "Itemlist" => Some(ElementMut::Itemlist(x.itemlist.get_or_insert_default())),
+                _ => None,
+            },
+            Self::BoQCtgy(x) => match name {
+                "LblTx" => Some(ElementMut::MLText(x.lbl_tx.get_or_insert_default())),
+                "BoQBody" => Some(ElementMut::BoQBody(x.boq_body.get_or_insert_default())),
+                "Totals" => Some(ElementMut::Totals(x.totals.get_or_insert_default())),
+                _ => None,
+            },
+            Self::BoQCtgyRef(_) => None,
+            Self::BoQCtlgAttachment(_) => None,
+            Self::BoQCtlgAttachmentAttachment(_) => None,
+            Self::BoQInfo(x) => match name {
+                "LblUPComp1" => Some(ElementMut::LblUpComp(
+                    x.lbl_up_comp1.get_or_insert_default(),
+                )),
+                "LblUPComp2" => Some(ElementMut::LblUpComp(
+                    x.lbl_up_comp2.get_or_insert_default(),
+                )),
+                "LblUPComp3" => Some(ElementMut::LblUpComp(
+                    x.lbl_up_comp3.get_or_insert_default(),
+                )),
+                "LblUPComp4" => Some(ElementMut::LblUpComp(
+                    x.lbl_up_comp4.get_or_insert_default(),
+                )),
+                "LblUPComp5" => Some(ElementMut::LblUpComp(
+                    x.lbl_up_comp5.get_or_insert_default(),
+                )),
+                "LblUPComp6" => Some(ElementMut::LblUpComp(
+                    x.lbl_up_comp6.get_or_insert_default(),
+                )),
+                "Totals" => Some(ElementMut::Totals(x.totals.get_or_insert_default())),
+                "QtyDetermInfo" => Some(ElementMut::QtyDetermInfo(
+                    x.qty_determ_info.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::BoQItemRef(x) => match name {
+                "AddItem" => Some(ElementMut::Item(x.add_item.get_or_insert_default())),
+                _ => None,
+            },
+            Self::BoQText(x) => match name {
+                "Style" => Some(ElementMut::Style(x.style_.get_or_insert_default())),
+                _ => None,
+            },
+            Self::COInfo(x) => match name {
+                "COReas" => Some(ElementMut::FText(x.co_reas.get_or_insert_default())),
+                _ => None,
+            },
+            Self::CPVCode(_) => None,
+            Self::CTR(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                "InsAs" => Some(ElementMut::InsAs(x.ins_as.get_or_insert_default())),
+                _ => None,
+            },
+            Self::CashDiscDays(_) => None,
+            Self::CashDiscount(x) => match name {
+                "CashDiscDays" => Some(ElementMut::CashDiscDays(
+                    x.cash_disc_days.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::CategoryElement(x) => match name {
+                "Descr" => Some(ElementMut::MLText(x.descr.get_or_insert_default())),
+                "Remark" => Some(ElementMut::MLText(x.remark.get_or_insert_default())),
+                _ => None,
+            },
+            Self::CategoryElementRef(_) => None,
+            Self::CheckNote(_) => None,
+            Self::CnstSite(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Communication(_) => None,
+            Self::ComplBodyDec(_) => None,
+            Self::ComplBodyInt(_) => None,
+            Self::CompleteText(x) => match name {
+                "DetailTxt" => Some(ElementMut::BoQText(x.detail_txt.get_or_insert_default())),
+                "OutlineText" => Some(ElementMut::OutlineText(
+                    x.outline_text.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::ConsortiumMember(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::ConsortiumMemberRef(_) => None,
+            Self::ContrValCode(_) => None,
+            Self::CostApproach(_) => None,
+            Self::CostElement(x) => match name {
+                "Descr" => Some(ElementMut::MLText(x.descr.get_or_insert_default())),
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                "Remark" => Some(ElementMut::MLText(x.remark.get_or_insert_default())),
+                _ => None,
+            },
+            Self::CostElementRef(_) => None,
+            Self::CostType(x) => match name {
+                "CostDescription" => Some(ElementMut::PMLText(
+                    x.cost_description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::Ctlg(_) => None,
+            Self::CtlgAssign(x) => match name {
+                "Quantity" => Some(ElementMut::CtlgAssignQuantity(
+                    x.quantity.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::CtlgAssignQuantity(_) => None,
+            Self::CtlgSustainability(x) => match name {
+                "IndicatorInfo" => Some(ElementMut::SustainabilityIndicatorInfo(
+                    x.indicator_info.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::CustomerInfo(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::DateOfInformation(_) => None,
+            Self::DeliveryPlaceInfo(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Description(x) => match name {
+                "STLBBau" => Some(ElementMut::STLBBau(x.stlb_bau.get_or_insert_default())),
+                "StLNo" => Some(ElementMut::StLNo(x.st_l_no.get_or_insert_default())),
+                "CompleteText" => Some(ElementMut::CompleteText(
+                    x.complete_text.get_or_insert_default(),
+                )),
+                "OutlineText" => Some(ElementMut::OutlineText(
+                    x.outline_text.get_or_insert_default(),
+                )),
+                "SubmissionComment" => Some(ElementMut::MLText(
+                    x.submission_comment.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::Dimension(_) => None,
+            Self::DimensionElement(x) => match name {
+                "Descr" => Some(ElementMut::MLText(x.descr.get_or_insert_default())),
+                "Remark" => Some(ElementMut::MLText(x.remark.get_or_insert_default())),
+                _ => None,
+            },
+            Self::DimensionElementRef(_) => None,
+            Self::Div(_) => None,
+            Self::ECBkdn(_) => None,
+            Self::ECBody(_) => None,
+            Self::ECCtgy(x) => match name {
+                "Descr" => Some(ElementMut::MLText(x.descr.get_or_insert_default())),
+                "ECBody" => Some(ElementMut::ECBody(x.ec_body.get_or_insert_default())),
+                "Totals" => Some(ElementMut::Totals(x.totals.get_or_insert_default())),
+                _ => None,
+            },
+            Self::ECInfo(x) => match name {
+                "DateOfInformation" => Some(ElementMut::DateOfInformation(
+                    x.date_of_information.get_or_insert_default(),
+                )),
+                "Totals" => Some(ElementMut::Totals(x.totals.get_or_insert_default())),
+                _ => None,
+            },
+            Self::ElementalCosting(x) => match name {
+                "ECInfo" => Some(ElementMut::ECInfo(x.ec_info.get_or_insert_default())),
+                "ECBody" => Some(ElementMut::ECBody(x.ec_body.get_or_insert_default())),
+                _ => None,
+            },
+            Self::FText(_) => None,
+            Self::GAEB(x) => match name {
+                "GAEBInfo" => Some(ElementMut::GAEBInfo(x.gaeb_info.get_or_insert_default())),
+                "PrjInfo" => Some(ElementMut::PrjInfo(x.prj_info.get_or_insert_default())),
+                "Award" => Some(ElementMut::Award(x.award.get_or_insert_default())),
+                "Order" => Some(ElementMut::Order(x.order.get_or_insert_default())),
+                "QtyDeterm" => Some(ElementMut::QtyDetermination(
+                    x.qty_determ.get_or_insert_default(),
+                )),
+                "Invoice" => Some(ElementMut::Invoice(x.invoice.get_or_insert_default())),
+                _ => None,
+            },
+            Self::GAEBCost(x) => match name {
+                "GAEBInfo" => Some(ElementMut::GAEBInfo(x.gaeb_info.get_or_insert_default())),
+                "PrjInfo" => Some(ElementMut::PrjInfo(x.prj_info.get_or_insert_default())),
+                "ElementalCosting" => Some(ElementMut::ElementalCosting(
+                    x.elemental_costing.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::GAEBInfo(_) => None,
+            Self::HourItem(x) => match name {
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::ISOCur(_) => None,
+            Self::Image(_) => None,
+            Self::IndivAgrInfo(x) => match name {
+                "CnstSiteLoc" => Some(ElementMut::MLText(x.cnst_site_loc.get_or_insert_default())),
+                _ => None,
+            },
+            Self::InsAs(_) => None,
+            Self::Invoice(x) => match name {
+                "OWN" => Some(ElementMut::OWN(x.own.get_or_insert_default())),
+                "CTR" => Some(ElementMut::CTR(x.ctr.get_or_insert_default())),
+                "BoQ" => Some(ElementMut::BoQ(x.boq.get_or_insert_default())),
+                "InvoiceHeader" => Some(ElementMut::InvoiceHeader(
+                    x.invoice_header.get_or_insert_default(),
+                )),
+                "InvoiceCreator" => Some(ElementMut::InvoiceCreator(
+                    x.invoice_creator.get_or_insert_default(),
+                )),
+                "InvoiceRecipient" => Some(ElementMut::InvoiceRecipient(
+                    x.invoice_recipient.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::InvoiceCreator(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::InvoiceHeader(_) => None,
+            Self::InvoiceInfo(x) => match name {
+                "Cur" => Some(ElementMut::ISOCur(x.cur.get_or_insert_default())),
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::InvoiceMadeOut(_) => None,
+            Self::InvoiceRecipient(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::InvoiceShare(_) => None,
+            Self::Item(x) => match name {
+                "RefRNo" => Some(ElementMut::RefItem(x.ref_r_no.get_or_insert_default())),
+                "RefPerfNo" => Some(ElementMut::RefItem(x.ref_perf_no.get_or_insert_default())),
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                "Product" => Some(ElementMut::Product(x.product.get_or_insert_default())),
+                "QtyDeterm" => Some(ElementMut::QtyDeterm(x.qty_determ.get_or_insert_default())),
+                "Sustainability" => Some(ElementMut::Sustainability(
+                    x.sustainability.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::Itemlist(_) => None,
+            Self::LblUpComp(_) => None,
+            Self::Li(_) => None,
+            Self::LifeCycleStage(_) => None,
+            Self::LotGrp(x) => match name {
+                "Totals" => Some(ElementMut::Totals(x.totals.get_or_insert_default())),
+                _ => None,
+            },
+            Self::MLText(_) => None,
+            Self::MaintInfo(_) => None,
+            Self::MarkupItem(x) => match name {
+                "RefRNo" => Some(ElementMut::RefItem(x.ref_r_no.get_or_insert_default())),
+                "RefPerfNo" => Some(ElementMut::RefItem(x.ref_perf_no.get_or_insert_default())),
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::MarkupItemCTR(x) => match name {
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::MarkupItemOWN(x) => match name {
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::MarkupSubQty(x) => match name {
+                "RefItem" => Some(ElementMut::RefItem(x.ref_item.get_or_insert_default())),
+                _ => None,
+            },
+            Self::MastAgrInfo(x) => match name {
+                "Descrip" => Some(ElementMut::FText(x.descrip.get_or_insert_default())),
+                "ContrValCode" => Some(ElementMut::ContrValCode(
+                    x.contr_val_code.get_or_insert_default(),
+                )),
+                "AwardAgencyAdr" => Some(ElementMut::Address(
+                    x.award_agency_adr.get_or_insert_default(),
+                )),
+                "CostResponsible" => Some(ElementMut::MLText(
+                    x.cost_responsible.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::MastAgrItems(_) => None,
+            Self::MaterialItem(x) => match name {
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::MetalResources(_) => None,
+            Self::NotifSite(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::OWN(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Ol(_) => None,
+            Self::Order(x) => match name {
+                "OrderInfo" => Some(ElementMut::OrderInfo(x.order_info.get_or_insert_default())),
+                "SupplierInfo" => Some(ElementMut::SupplierInfo(
+                    x.supplier_info.get_or_insert_default(),
+                )),
+                "CustomerInfo" => Some(ElementMut::CustomerInfo(
+                    x.customer_info.get_or_insert_default(),
+                )),
+                "DeliveryPlaceInfo" => Some(ElementMut::DeliveryPlaceInfo(
+                    x.delivery_place_info.get_or_insert_default(),
+                )),
+                "PlannerInfo" => Some(ElementMut::PlannerInfo(
+                    x.planner_info.get_or_insert_default(),
+                )),
+                "InvoiceInfo" => Some(ElementMut::InvoiceInfo(
+                    x.invoice_info.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::OrderInfo(x) => match name {
+                "Cur" => Some(ElementMut::ISOCur(x.cur.get_or_insert_default())),
+                "AddText" => Some(ElementMut::AddText(x.add_text.get_or_insert_default())),
+                _ => None,
+            },
+            Self::OrderItem(x) => match name {
+                "RefItems" => Some(ElementMut::RefItems(x.ref_items.get_or_insert_default())),
+                "Qty" => Some(ElementMut::OrderItemQty(x.qty.get_or_insert_default())),
+                "QU" => Some(ElementMut::OrderItemQU(x.qu.get_or_insert_default())),
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                "Dimension" => Some(ElementMut::Dimension(x.dimension.get_or_insert_default())),
+                _ => None,
+            },
+            Self::OrderItemQU(_) => None,
+            Self::OrderItemQty(_) => None,
+            Self::OrderTotals(_) => None,
+            Self::OutlTxt(x) => match name {
+                "Style" => Some(ElementMut::Style(x.style_.get_or_insert_default())),
+                _ => None,
+            },
+            Self::OutlineText(x) => match name {
+                "OutlTxt" => Some(ElementMut::OutlTxt(x.outl_txt.get_or_insert_default())),
+                _ => None,
+            },
+            Self::P(_) => None,
+            Self::PMLText(_) => None,
+            Self::PaymentMade(_) => None,
+            Self::PerfDescr(_) => None,
+            Self::PlannerInfo(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::PriceModification(x) => match name {
+                "Quotation" => Some(ElementMut::PriceModificationQuotation(
+                    x.quotation.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::PriceModificationQuotation(_) => None,
+            Self::PrjInfo(x) => match name {
+                "Descrip" => Some(ElementMut::FText(x.descrip.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Product(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::ProjectBoQItemRef(_) => None,
+            Self::Property(x) => match name {
+                "LblProp" => Some(ElementMut::MLText(x.lbl_prop.get_or_insert_default())),
+                _ => None,
+            },
+            Self::QDetermItem(x) => match name {
+                "QTakeoff" => Some(ElementMut::QDetermItemQTakeoff(
+                    x.q_takeoff.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::QDetermItemQTakeoff(_) => None,
+            Self::QtyDeterm(_) => None,
+            Self::QtyDetermInfo(x) => match name {
+                "Creator" => Some(ElementMut::Address(x.creator.get_or_insert_default())),
+                "Profiler" => Some(ElementMut::Address(x.profiler.get_or_insert_default())),
+                _ => None,
+            },
+            Self::QtyDetermination(x) => match name {
+                "PrjInfo" => Some(ElementMut::PrjInfo(x.prj_info.get_or_insert_default())),
+                "QtyDetermInfo" => Some(ElementMut::QtyDetermInfo(
+                    x.qty_determ_info.get_or_insert_default(),
+                )),
+                "OWN" => Some(ElementMut::OWN(x.own.get_or_insert_default())),
+                "CTR" => Some(ElementMut::CTR(x.ctr.get_or_insert_default())),
+                "BoQ" => Some(ElementMut::BoQ(x.boq.get_or_insert_default())),
+                _ => None,
+            },
+            Self::QtySplit(_) => None,
+            Self::Quotation(x) => match name {
+                "Kind" => Some(ElementMut::QuotationKind(x.kind.get_or_insert_default())),
+                "Cur" => Some(ElementMut::ISOCur(x.cur.get_or_insert_default())),
+                _ => None,
+            },
+            Self::QuotationKind(_) => None,
+            Self::RefBoQ(_) => None,
+            Self::RefBoQCtgy(_) => None,
+            Self::RefGroup(_) => None,
+            Self::RefItem(_) => None,
+            Self::RefItems(_) => None,
+            Self::RefItemsCustomer(_) => None,
+            Self::RefItemsSupplier(_) => None,
+            Self::RefLotGrp(_) => None,
+            Self::Remark(x) => match name {
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::Requester(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::STLBBau(x) => match name {
+                "STLBBauCtlg" => Some(ElementMut::STLBBauCtlg(
+                    x.stlb_bau_ctlg.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::STLBBauCtlg(_) => None,
+            Self::STLBBauID(_) => None,
+            Self::Span(_) => None,
+            Self::StLNo(_) => None,
+            Self::Style(_) => None,
+            Self::SubDescr(x) => match name {
+                "Description" => Some(ElementMut::Description(
+                    x.description.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::SupplierInfo(x) => match name {
+                "Address" => Some(ElementMut::Address(x.address.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Sustainability(_) => None,
+            Self::SustainabilityIndicator(_) => None,
+            Self::SustainabilityIndicatorInfo(_) => None,
+            Self::Table(_) => None,
+            Self::Td(_) => None,
+            Self::TextComplement(x) => match name {
+                "ComplCaption" => Some(ElementMut::MLText(x.compl_caption.get_or_insert_default())),
+                "ComplBodyDec" => Some(ElementMut::ComplBodyDec(
+                    x.compl_body_dec.get_or_insert_default(),
+                )),
+                "ComplBodyInt" => Some(ElementMut::ComplBodyInt(
+                    x.compl_body_int.get_or_insert_default(),
+                )),
+                "ComplBody" => Some(ElementMut::MLText(x.compl_body.get_or_insert_default())),
+                "ComplTail" => Some(ElementMut::MLText(x.compl_tail.get_or_insert_default())),
+                _ => None,
+            },
+            Self::Th(_) => None,
+            Self::TotalNetUpComp(_) => None,
+            Self::Totals(x) => match name {
+                "TotalNetUpComp" => Some(ElementMut::TotalNetUpComp(
+                    x.total_net_up_comp.get_or_insert_default(),
+                )),
+                _ => None,
+            },
+            Self::Tr(_) => None,
+            Self::Ul(_) => None,
+            Self::UserValue(_) => None,
+            Self::VATPart(_) => None,
+            Self::WeightPart(_) => None,
+            Self::WgChange(_) => None,
+        }
+    }
+
+    /// Set or, with `None`, remove a child element with simple content, or
+    /// an attribute named with a leading `@`. Returns false if the type
+    /// has no such child or the value is no decimal where one is required.
+    pub fn set(self, name: &str, value: Option<&str>) -> bool {
+        match self {
+            Self::AddText(_) => false,
+            Self::Address(x) => match name {
+                "Name1" => {
+                    x.name1 = value.map(str::to_owned);
+                    true
+                }
+                "Name2" => {
+                    x.name2 = value.map(str::to_owned);
+                    true
+                }
+                "Name3" => {
+                    x.name3 = value.map(str::to_owned);
+                    true
+                }
+                "Name4" => {
+                    x.name4 = value.map(str::to_owned);
+                    true
+                }
+                "Street" => {
+                    x.street = value.map(str::to_owned);
+                    true
+                }
+                "PCode" => {
+                    x.p_code = value.map(str::to_owned);
+                    true
+                }
+                "City" => {
+                    x.city = value.map(str::to_owned);
+                    true
+                }
+                "Country" => {
+                    x.country = value.map(str::to_owned);
+                    true
+                }
+                "ILN" => {
+                    x.iln = value.map(str::to_owned);
+                    true
+                }
+                "Contact" => {
+                    x.contact = value.map(str::to_owned);
+                    true
+                }
+                "Phone" => {
+                    x.phone = value.map(str::to_owned);
+                    true
+                }
+                "Fax" => {
+                    x.fax = value.map(str::to_owned);
+                    true
+                }
+                "Email" => {
+                    x.email = value.map(str::to_owned);
+                    true
+                }
+                "VATID" => {
+                    x.vatid = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Article(x) => match name {
+                "Brand" => {
+                    x.brand = value.map(str::to_owned);
+                    true
+                }
+                "ArtNo" => {
+                    x.art_no = value.map(str::to_owned);
+                    true
+                }
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Award(x) => match name {
+                "DP" => {
+                    x.dp = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::AwardInfo(x) => match name {
+                "BoQID" => {
+                    x.boq_id = value.map(str::to_owned);
+                    true
+                }
+                "Cat" => {
+                    x.cat = value.map(str::to_owned);
+                    true
+                }
+                "SpecialType" => {
+                    x.special_type = value.map(str::to_owned);
+                    true
+                }
+                "Cur" => {
+                    x.cur = value.map(str::to_owned);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl = value.map(str::to_owned);
+                    true
+                }
+                "BidDate" => {
+                    x.bid_date = value.map(str::to_owned);
+                    true
+                }
+                "OpenDate" => {
+                    x.open_date = value.map(str::to_owned);
+                    true
+                }
+                "OpenTime" => {
+                    x.open_time = value.map(str::to_owned);
+                    true
+                }
+                "EvalEnd" => {
+                    x.eval_end = value.map(str::to_owned);
+                    true
+                }
+                "SubmLoc" => {
+                    x.subm_loc = value.map(str::to_owned);
+                    true
+                }
+                "CnstStart" => {
+                    x.cnst_start = value.map(str::to_owned);
+                    true
+                }
+                "CnstEnd" => {
+                    x.cnst_end = value.map(str::to_owned);
+                    true
+                }
+                "ContrNo" => {
+                    x.contr_no = value.map(str::to_owned);
+                    true
+                }
+                "ContrDate" => {
+                    x.contr_date = value.map(str::to_owned);
+                    true
+                }
+                "AcceptType" => {
+                    x.accept_type = value.map(str::to_owned);
+                    true
+                }
+                "AcceptDate" => {
+                    x.accept_date = value.map(str::to_owned);
+                    true
+                }
+                "WarrDur" => match value {
+                    None => {
+                        x.warr_dur = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.warr_dur = Decimal::parse(v);
+                        x.warr_dur.is_some()
+                    }
+                },
+                "WarrUnit" => {
+                    x.warr_unit = value.map(str::to_owned);
+                    true
+                }
+                "WarrEnd" => {
+                    x.warr_end = value.map(str::to_owned);
+                    true
+                }
+                "PerformPcnt" => match value {
+                    None => {
+                        x.perform_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.perform_pcnt = Decimal::parse(v);
+                        x.perform_pcnt.is_some()
+                    }
+                },
+                "WarrantPcnt" => match value {
+                    None => {
+                        x.warrant_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.warrant_pcnt = Decimal::parse(v);
+                        x.warrant_pcnt.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Bank(x) => match name {
+                "LblBank" => {
+                    x.lbl_bank = value.map(str::to_owned);
+                    true
+                }
+                "BRNo" => {
+                    x.br_no = value.map(str::to_owned);
+                    true
+                }
+                "AcctNo" => {
+                    x.acct_no = value.map(str::to_owned);
+                    true
+                }
+                "BIC" => {
+                    x.bic = value.map(str::to_owned);
+                    true
+                }
+                "IBAN" => {
+                    x.iban = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::BoQ(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "RefBoQName" => {
+                    x.ref_boq_name = value.map(str::to_owned);
+                    true
+                }
+                "RefBoQID" => {
+                    x.ref_boq_id = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::BoQBkdn(x) => match name {
+                "Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "LblBoQBkdn" => {
+                    x.lbl_boq_bkdn = value.map(str::to_owned);
+                    true
+                }
+                "Length" => match value {
+                    None => {
+                        x.length = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.length = Decimal::parse(v);
+                        x.length.is_some()
+                    }
+                },
+                "Num" => {
+                    x.num = value.map(str::to_owned);
+                    true
+                }
+                "Alignment" => {
+                    x.alignment = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::BoQBody(_) => false,
+            Self::BoQCtgy(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "COStatus" => {
+                    x.co_status = value.map(str::to_owned);
+                    true
+                }
+                "ALNBGroupNo" => match value {
+                    None => {
+                        x.alnb_group_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.alnb_group_no = Decimal::parse(v);
+                        x.alnb_group_no.is_some()
+                    }
+                },
+                "ALNBSerNo" => match value {
+                    None => {
+                        x.alnb_ser_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.alnb_ser_no = Decimal::parse(v);
+                        x.alnb_ser_no.is_some()
+                    }
+                },
+                "Accepted" => {
+                    x.accepted = value.map(str::to_owned);
+                    true
+                }
+                "NotApplBoQ" => {
+                    x.not_appl_boq = value.map(str::to_owned);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status = value.map(str::to_owned);
+                    true
+                }
+                "BidUpDownReq" => {
+                    x.bid_up_down_req = value.map(str::to_owned);
+                    true
+                }
+                "BidUpDownPct" => match value {
+                    None => {
+                        x.bid_up_down_pct = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.bid_up_down_pct = Decimal::parse(v);
+                        x.bid_up_down_pct.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::BoQCtgyRef(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "Portion" => match value {
+                    None => {
+                        x.portion = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.portion = Decimal::parse(v);
+                        x.portion.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::BoQCtlgAttachment(_) => false,
+            Self::BoQCtlgAttachmentAttachment(x) => match name {
+                "Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "Text" => {
+                    x.text = value.map(str::to_owned);
+                    true
+                }
+                "Descrip" => {
+                    x.descrip = value.map(str::to_owned);
+                    true
+                }
+                "Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "Data" => {
+                    x.data = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::BoQInfo(x) => match name {
+                "Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "LblBoQ" => {
+                    x.lbl_boq = value.map(str::to_owned);
+                    true
+                }
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "COStatus" => {
+                    x.co_status = value.map(str::to_owned);
+                    true
+                }
+                "Date" => {
+                    x.date = value.map(str::to_owned);
+                    true
+                }
+                "OutlCompl" => {
+                    x.outl_compl = value.map(str::to_owned);
+                    true
+                }
+                "NoUPComps" => {
+                    x.no_up_comps = value.map(str::to_owned);
+                    true
+                }
+                "LblTime" => {
+                    x.lbl_time = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::BoQItemRef(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "Portion" => match value {
+                    None => {
+                        x.portion = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.portion = Decimal::parse(v);
+                        x.portion.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::BoQText(x) => match name {
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::COInfo(x) => match name {
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "COPhase" => {
+                    x.co_phase = value.map(str::to_owned);
+                    true
+                }
+                "COStatus" => {
+                    x.co_status = value.map(str::to_owned);
+                    true
+                }
+                "COInit" => {
+                    x.co_init = value.map(str::to_owned);
+                    true
+                }
+                "RefBoQCOInfo" => {
+                    x.ref_boq_co_info = value.map(str::to_owned);
+                    true
+                }
+                "CODate" => {
+                    x.co_date = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CPVCode(x) => match name {
+                "CPVNo" => {
+                    x.cpv_no = value.map(str::to_owned);
+                    true
+                }
+                "CPVText" => {
+                    x.cpv_text = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CTR(x) => match name {
+                "DPNo" => {
+                    x.dp_no = value.map(str::to_owned);
+                    true
+                }
+                "AwardNo" => {
+                    x.award_no = value.map(str::to_owned);
+                    true
+                }
+                "AcctsPayNo" => {
+                    x.accts_pay_no = value.map(str::to_owned);
+                    true
+                }
+                "BidderNo" => {
+                    x.bidder_no = value.map(str::to_owned);
+                    true
+                }
+                "CntryType" => {
+                    x.cntry_type = value.map(str::to_owned);
+                    true
+                }
+                "CntryName" => {
+                    x.cntry_name = value.map(str::to_owned);
+                    true
+                }
+                "SectorType" => {
+                    x.sector_type = value.map(str::to_owned);
+                    true
+                }
+                "PrefBidType" => {
+                    x.pref_bid_type = value.map(str::to_owned);
+                    true
+                }
+                "SCType" => {
+                    x.sc_type = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CashDiscDays(x) => match name {
+                "@Days" => match value {
+                    None => {
+                        x.days = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.days = Decimal::parse(v);
+                        x.days.is_some()
+                    }
+                },
+                "@TypeOfDays" => {
+                    x.type_of_days = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CashDiscount(x) => match name {
+                "CashDiscDate" => {
+                    x.cash_disc_date = value.map(str::to_owned);
+                    true
+                }
+                "DiscountPcnt" => match value {
+                    None => {
+                        x.discount_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_pcnt = Decimal::parse(v);
+                        x.discount_pcnt.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::CategoryElement(x) => match name {
+                "@ElePart" => {
+                    x.ele_part = value.map(str::to_owned);
+                    true
+                }
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "CatID" => {
+                    x.cat_id = value.map(str::to_owned);
+                    true
+                }
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                "EleNo" => {
+                    x.ele_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CategoryElementRef(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "Portion" => match value {
+                    None => {
+                        x.portion = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.portion = Decimal::parse(v);
+                        x.portion.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::CheckNote(x) => match name {
+                "State" => {
+                    x.state = value.map(str::to_owned);
+                    true
+                }
+                "CheckDate" => {
+                    x.check_date = value.map(str::to_owned);
+                    true
+                }
+                "Annotation" => {
+                    x.annotation = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CnstSite(x) => match name {
+                "CnstSiteIDNo" => {
+                    x.cnst_site_id_no = value.map(str::to_owned);
+                    true
+                }
+                "CnstSiteName" => {
+                    x.cnst_site_name = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Communication(x) => match name {
+                "Question" => {
+                    x.question = value.map(str::to_owned);
+                    true
+                }
+                "Response" => {
+                    x.response = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ComplBodyDec(x) => match name {
+                "@Value" => match value {
+                    None => {
+                        x.value_attr = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.value_attr = Decimal::parse(v);
+                        x.value_attr.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::ComplBodyInt(x) => match name {
+                "@Value" => match value {
+                    None => {
+                        x.value_attr = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.value_attr = Decimal::parse(v);
+                        x.value_attr.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::CompleteText(x) => match name {
+                "ComplTSA" => {
+                    x.compl_tsa = value.map(str::to_owned);
+                    true
+                }
+                "ComplTSB" => {
+                    x.compl_tsb = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ConsortiumMember(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "Description" => {
+                    x.description = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ConsortiumMemberRef(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ContrValCode(x) => match name {
+                "Percent" => match value {
+                    None => {
+                        x.percent = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.percent = Decimal::parse(v);
+                        x.percent.is_some()
+                    }
+                },
+                "Number" => match value {
+                    None => {
+                        x.number = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.number = Decimal::parse(v);
+                        x.number.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::CostApproach(x) => match name {
+                "@Key" => {
+                    x.key = value.map(str::to_owned);
+                    true
+                }
+                "CostApproachQty" => match value {
+                    None => {
+                        x.cost_approach_qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.cost_approach_qty = Decimal::parse(v);
+                        x.cost_approach_qty.is_some()
+                    }
+                },
+                "CostApproachQU" => {
+                    x.cost_approach_qu = value.map(str::to_owned);
+                    true
+                }
+                "Performance" => match value {
+                    None => {
+                        x.performance = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.performance = Decimal::parse(v);
+                        x.performance.is_some()
+                    }
+                },
+                "Value" => match value {
+                    None => {
+                        x.value_ = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.value_ = Decimal::parse(v);
+                        x.value_.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::CostElement(x) => match name {
+                "@ElePart" => {
+                    x.ele_part = value.map(str::to_owned);
+                    true
+                }
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "CatID" => {
+                    x.cat_id = value.map(str::to_owned);
+                    true
+                }
+                "BillElement" => {
+                    x.bill_element = value.map(str::to_owned);
+                    true
+                }
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                "UP" => match value {
+                    None => {
+                        x.up = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up = Decimal::parse(v);
+                        x.up.is_some()
+                    }
+                },
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                "IT" => match value {
+                    None => {
+                        x.it = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.it = Decimal::parse(v);
+                        x.it.is_some()
+                    }
+                },
+                "UPFrom" => match value {
+                    None => {
+                        x.up_from = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_from = Decimal::parse(v);
+                        x.up_from.is_some()
+                    }
+                },
+                "UPAvg" => match value {
+                    None => {
+                        x.up_avg = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_avg = Decimal::parse(v);
+                        x.up_avg.is_some()
+                    }
+                },
+                "UPTo" => match value {
+                    None => {
+                        x.up_to = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_to = Decimal::parse(v);
+                        x.up_to.is_some()
+                    }
+                },
+                "EleNo" => {
+                    x.ele_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CostElementRef(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "Portion" => match value {
+                    None => {
+                        x.portion = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.portion = Decimal::parse(v);
+                        x.portion.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::CostType(x) => match name {
+                "@Key" => {
+                    x.key = value.map(str::to_owned);
+                    true
+                }
+                "CostTypeUnit" => {
+                    x.cost_type_unit = value.map(str::to_owned);
+                    true
+                }
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Ctlg(x) => match name {
+                "CtlgID" => {
+                    x.ctlg_id = value.map(str::to_owned);
+                    true
+                }
+                "CtlgType" => {
+                    x.ctlg_type = value.map(str::to_owned);
+                    true
+                }
+                "CtlgName" => {
+                    x.ctlg_name = value.map(str::to_owned);
+                    true
+                }
+                "CtlgAssignType" => {
+                    x.ctlg_assign_type = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CtlgAssign(x) => match name {
+                "CtlgID" => {
+                    x.ctlg_id = value.map(str::to_owned);
+                    true
+                }
+                "CtlgCode" => {
+                    x.ctlg_code = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CtlgAssignQuantity(x) => match name {
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CtlgSustainability(x) => match name {
+                "@Key" => {
+                    x.key = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::CustomerInfo(x) => match name {
+                "IDNo" => {
+                    x.id_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::DateOfInformation(x) => match name {
+                "Date" => {
+                    x.date = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::DeliveryPlaceInfo(x) => match name {
+                "IDNo" => {
+                    x.id_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Description(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "WICNo" => {
+                    x.wic_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Dimension(x) => match name {
+                "UM" => {
+                    x.um = value.map(str::to_owned);
+                    true
+                }
+                "Height" => match value {
+                    None => {
+                        x.height = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.height = Decimal::parse(v);
+                        x.height.is_some()
+                    }
+                },
+                "Width" => match value {
+                    None => {
+                        x.width = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.width = Decimal::parse(v);
+                        x.width.is_some()
+                    }
+                },
+                "Length" => match value {
+                    None => {
+                        x.length = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.length = Decimal::parse(v);
+                        x.length.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::DimensionElement(x) => match name {
+                "@ElePart" => {
+                    x.ele_part = value.map(str::to_owned);
+                    true
+                }
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "CatID" => {
+                    x.cat_id = value.map(str::to_owned);
+                    true
+                }
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                "EleNo" => {
+                    x.ele_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::DimensionElementRef(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "Portion" => match value {
+                    None => {
+                        x.portion = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.portion = Decimal::parse(v);
+                        x.portion.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Div(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ECBkdn(x) => match name {
+                "Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "LblOutline" => {
+                    x.lbl_outline = value.map(str::to_owned);
+                    true
+                }
+                "Length" => match value {
+                    None => {
+                        x.length = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.length = Decimal::parse(v);
+                        x.length.is_some()
+                    }
+                },
+                "Num" => {
+                    x.num = value.map(str::to_owned);
+                    true
+                }
+                "Alignment" => {
+                    x.alignment = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ECBody(_) => false,
+            Self::ECCtgy(x) => match name {
+                "@ElePart" => {
+                    x.ele_part = value.map(str::to_owned);
+                    true
+                }
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "Portion" => match value {
+                    None => {
+                        x.portion = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.portion = Decimal::parse(v);
+                        x.portion.is_some()
+                    }
+                },
+                "EleNo" => {
+                    x.ele_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ECInfo(x) => match name {
+                "Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "LblEC" => {
+                    x.lbl_ec = value.map(str::to_owned);
+                    true
+                }
+                "ECType" => {
+                    x.ec_type = value.map(str::to_owned);
+                    true
+                }
+                "ECMethod" => {
+                    x.ec_method = value.map(str::to_owned);
+                    true
+                }
+                "Date" => {
+                    x.date = value.map(str::to_owned);
+                    true
+                }
+                "Cur" => {
+                    x.cur = value.map(str::to_owned);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl = value.map(str::to_owned);
+                    true
+                }
+                "DateOfPrice" => {
+                    x.date_of_price = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::ElementalCosting(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "DP" => {
+                    x.dp = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::FText(x) => match name {
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                "@textWidth" => {
+                    x.text_width = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::GAEB(x) => match name {
+                "@space" => {
+                    x.xml_space = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::GAEBCost(_) => false,
+            Self::GAEBInfo(x) => match name {
+                "Version" => {
+                    x.version = value.map(str::to_owned);
+                    true
+                }
+                "VersDate" => {
+                    x.vers_date = value.map(str::to_owned);
+                    true
+                }
+                "Date" => {
+                    x.date = value.map(str::to_owned);
+                    true
+                }
+                "Time" => {
+                    x.time = value.map(str::to_owned);
+                    true
+                }
+                "ProgSystem" => {
+                    x.prog_system = value.map(str::to_owned);
+                    true
+                }
+                "ProgName" => {
+                    x.prog_name = value.map(str::to_owned);
+                    true
+                }
+                "Certific" => {
+                    x.certific = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::HourItem(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoIndex" => {
+                    x.r_no_index = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "MarkupIt" => {
+                    x.markup_it = value.map(str::to_owned);
+                    true
+                }
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                "PredQty" => match value {
+                    None => {
+                        x.pred_qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.pred_qty = Decimal::parse(v);
+                        x.pred_qty.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                "UP" => match value {
+                    None => {
+                        x.up = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up = Decimal::parse(v);
+                        x.up.is_some()
+                    }
+                },
+                "IT" => match value {
+                    None => {
+                        x.it = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.it = Decimal::parse(v);
+                        x.it.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::ISOCur(x) => match name {
+                "@ISO" => {
+                    x.iso = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Image(x) => match name {
+                "@Encoding" => {
+                    x.encoding = value.map(str::to_owned);
+                    true
+                }
+                "@Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "@align" => {
+                    x.align = value.map(str::to_owned);
+                    true
+                }
+                "@border" => match value {
+                    None => {
+                        x.border = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.border = Decimal::parse(v);
+                        x.border.is_some()
+                    }
+                },
+                "@hspace" => {
+                    x.hspace = value.map(str::to_owned);
+                    true
+                }
+                "@vspace" => {
+                    x.vspace = value.map(str::to_owned);
+                    true
+                }
+                "@width" => {
+                    x.width = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::IndivAgrInfo(x) => match name {
+                "InfoPerson" => {
+                    x.info_person = value.map(str::to_owned);
+                    true
+                }
+                "AttestPerson" => {
+                    x.attest_person = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::InsAs(x) => match name {
+                "InsAsName" => {
+                    x.ins_as_name = value.map(str::to_owned);
+                    true
+                }
+                "InsAsDate" => {
+                    x.ins_as_date = value.map(str::to_owned);
+                    true
+                }
+                "InsAsNo" => {
+                    x.ins_as_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Invoice(x) => match name {
+                "DP" => {
+                    x.dp = value.map(str::to_owned);
+                    true
+                }
+                "BudgetDept" => {
+                    x.budget_dept = value.map(str::to_owned);
+                    true
+                }
+                "BookingNo" => {
+                    x.booking_no = value.map(str::to_owned);
+                    true
+                }
+                "QuantityDeterminationRemark" => {
+                    x.quantity_determination_remark = value.map(str::to_owned);
+                    true
+                }
+                "TotalGross" => match value {
+                    None => {
+                        x.total_gross = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_gross = Decimal::parse(v);
+                        x.total_gross.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::InvoiceCreator(x) => match name {
+                "TaxNo" => {
+                    x.tax_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::InvoiceHeader(x) => match name {
+                "RefInvoiceNo" => {
+                    x.ref_invoice_no = value.map(str::to_owned);
+                    true
+                }
+                "ServiceProvisionStartDate" => {
+                    x.service_provision_start_date = value.map(str::to_owned);
+                    true
+                }
+                "ServiceProvisionEndDate" => {
+                    x.service_provision_end_date = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceNo" => {
+                    x.invoice_no = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceDate" => {
+                    x.invoice_date = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceType" => {
+                    x.invoice_type = value.map(str::to_owned);
+                    true
+                }
+                "CreditNote" => {
+                    x.credit_note = value.map(str::to_owned);
+                    true
+                }
+                "SettlementType" => {
+                    x.settlement_type = value.map(str::to_owned);
+                    true
+                }
+                "SequentialNo" => match value {
+                    None => {
+                        x.sequential_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.sequential_no = Decimal::parse(v);
+                        x.sequential_no.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::InvoiceInfo(x) => match name {
+                "InvoiceNo" => {
+                    x.invoice_no = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceDate" => {
+                    x.invoice_date = value.map(str::to_owned);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl = value.map(str::to_owned);
+                    true
+                }
+                "StandardText" => {
+                    x.standard_text = value.map(str::to_owned);
+                    true
+                }
+                "ValutaDate" => {
+                    x.valuta_date = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceTotalsGross" => match value {
+                    None => {
+                        x.invoice_totals_gross = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.invoice_totals_gross = Decimal::parse(v);
+                        x.invoice_totals_gross.is_some()
+                    }
+                },
+                "IDNo" => {
+                    x.id_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::InvoiceMadeOut(x) => match name {
+                "TotalVAT" => match value {
+                    None => {
+                        x.total_vat = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_vat = Decimal::parse(v);
+                        x.total_vat.is_some()
+                    }
+                },
+                "Total" => match value {
+                    None => {
+                        x.total = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total = Decimal::parse(v);
+                        x.total.is_some()
+                    }
+                },
+                "InvoiceDate" => {
+                    x.invoice_date = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceType" => {
+                    x.invoice_type = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceNo" => {
+                    x.invoice_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::InvoiceRecipient(x) => match name {
+                "TaxNo" => {
+                    x.tax_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::InvoiceShare(x) => match name {
+                "InvoiceShareType" => {
+                    x.invoice_share_type = value.map(str::to_owned);
+                    true
+                }
+                "Description" => {
+                    x.description = value.map(str::to_owned);
+                    true
+                }
+                "Total" => match value {
+                    None => {
+                        x.total = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total = Decimal::parse(v);
+                        x.total.is_some()
+                    }
+                },
+                "Percent" => match value {
+                    None => {
+                        x.percent = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.percent = Decimal::parse(v);
+                        x.percent.is_some()
+                    }
+                },
+                "CounterClaim" => {
+                    x.counter_claim = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Item(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoIndex" => {
+                    x.r_no_index = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "ALNGroupNo" => match value {
+                    None => {
+                        x.aln_group_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.aln_group_no = Decimal::parse(v);
+                        x.aln_group_no.is_some()
+                    }
+                },
+                "ALNSerNo" => match value {
+                    None => {
+                        x.aln_ser_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.aln_ser_no = Decimal::parse(v);
+                        x.aln_ser_no.is_some()
+                    }
+                },
+                "Accepted" => {
+                    x.accepted = value.map(str::to_owned);
+                    true
+                }
+                "Provis" => {
+                    x.provis = value.map(str::to_owned);
+                    true
+                }
+                "ProvisAccpt" => {
+                    x.provis_accpt = value.map(str::to_owned);
+                    true
+                }
+                "LumpSumItem" => {
+                    x.lump_sum_item = value.map(str::to_owned);
+                    true
+                }
+                "NotAppl" => {
+                    x.not_appl = value.map(str::to_owned);
+                    true
+                }
+                "HourIt" => {
+                    x.hour_it = value.map(str::to_owned);
+                    true
+                }
+                "KeyIt" => {
+                    x.key_it = value.map(str::to_owned);
+                    true
+                }
+                "UPBkdn" => {
+                    x.up_bkdn = value.map(str::to_owned);
+                    true
+                }
+                "MarkupIt" => {
+                    x.markup_it = value.map(str::to_owned);
+                    true
+                }
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "COStatus" => {
+                    x.co_status = value.map(str::to_owned);
+                    true
+                }
+                "RefDescr" => {
+                    x.ref_descr = value.map(str::to_owned);
+                    true
+                }
+                "HoldOutType" => {
+                    x.hold_out_type = value.map(str::to_owned);
+                    true
+                }
+                "UseDur" => match value {
+                    None => {
+                        x.use_dur = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.use_dur = Decimal::parse(v);
+                        x.use_dur.is_some()
+                    }
+                },
+                "UseDurLblTime" => {
+                    x.use_dur_lbl_time = value.map(str::to_owned);
+                    true
+                }
+                "QtyTBD" => {
+                    x.qty_tbd = value.map(str::to_owned);
+                    true
+                }
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                "PredQty" => match value {
+                    None => {
+                        x.pred_qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.pred_qty = Decimal::parse(v);
+                        x.pred_qty.is_some()
+                    }
+                },
+                "BillQty" => match value {
+                    None => {
+                        x.bill_qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.bill_qty = Decimal::parse(v);
+                        x.bill_qty.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                "UP" => match value {
+                    None => {
+                        x.up = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up = Decimal::parse(v);
+                        x.up.is_some()
+                    }
+                },
+                "UP110" => match value {
+                    None => {
+                        x.up110 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up110 = Decimal::parse(v);
+                        x.up110.is_some()
+                    }
+                },
+                "UPComp1" => match value {
+                    None => {
+                        x.up_comp1 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp1 = Decimal::parse(v);
+                        x.up_comp1.is_some()
+                    }
+                },
+                "UPComp2" => match value {
+                    None => {
+                        x.up_comp2 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp2 = Decimal::parse(v);
+                        x.up_comp2.is_some()
+                    }
+                },
+                "UPComp3" => match value {
+                    None => {
+                        x.up_comp3 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp3 = Decimal::parse(v);
+                        x.up_comp3.is_some()
+                    }
+                },
+                "UPComp4" => match value {
+                    None => {
+                        x.up_comp4 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp4 = Decimal::parse(v);
+                        x.up_comp4.is_some()
+                    }
+                },
+                "UPComp5" => match value {
+                    None => {
+                        x.up_comp5 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp5 = Decimal::parse(v);
+                        x.up_comp5.is_some()
+                    }
+                },
+                "UPComp6" => match value {
+                    None => {
+                        x.up_comp6 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp6 = Decimal::parse(v);
+                        x.up_comp6.is_some()
+                    }
+                },
+                "DiscountPcnt" => match value {
+                    None => {
+                        x.discount_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_pcnt = Decimal::parse(v);
+                        x.discount_pcnt.is_some()
+                    }
+                },
+                "UPFrom" => match value {
+                    None => {
+                        x.up_from = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_from = Decimal::parse(v);
+                        x.up_from.is_some()
+                    }
+                },
+                "UPAvg" => match value {
+                    None => {
+                        x.up_avg = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_avg = Decimal::parse(v);
+                        x.up_avg.is_some()
+                    }
+                },
+                "UPTo" => match value {
+                    None => {
+                        x.up_to = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_to = Decimal::parse(v);
+                        x.up_to.is_some()
+                    }
+                },
+                "UPWgFrom" => match value {
+                    None => {
+                        x.up_wg_from = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_wg_from = Decimal::parse(v);
+                        x.up_wg_from.is_some()
+                    }
+                },
+                "UPWgAvg" => match value {
+                    None => {
+                        x.up_wg_avg = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_wg_avg = Decimal::parse(v);
+                        x.up_wg_avg.is_some()
+                    }
+                },
+                "UPWgTo" => match value {
+                    None => {
+                        x.up_wg_to = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_wg_to = Decimal::parse(v);
+                        x.up_wg_to.is_some()
+                    }
+                },
+                "IT" => match value {
+                    None => {
+                        x.it = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.it = Decimal::parse(v);
+                        x.it.is_some()
+                    }
+                },
+                "VAT" => match value {
+                    None => {
+                        x.vat = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat = Decimal::parse(v);
+                        x.vat.is_some()
+                    }
+                },
+                "PriceInfo" => {
+                    x.price_info = value.map(str::to_owned);
+                    true
+                }
+                "TimeQu" => match value {
+                    None => {
+                        x.time_qu = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.time_qu = Decimal::parse(v);
+                        x.time_qu.is_some()
+                    }
+                },
+                "SumDescr" => {
+                    x.sum_descr = value.map(str::to_owned);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status = value.map(str::to_owned);
+                    true
+                }
+                "NotOffered" => {
+                    x.not_offered = value.map(str::to_owned);
+                    true
+                }
+                "BidUpDownReq" => {
+                    x.bid_up_down_req = value.map(str::to_owned);
+                    true
+                }
+                "BidUpDownPct" => match value {
+                    None => {
+                        x.bid_up_down_pct = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.bid_up_down_pct = Decimal::parse(v);
+                        x.bid_up_down_pct.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Itemlist(_) => false,
+            Self::LblUpComp(x) => match name {
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Li(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::LifeCycleStage(x) => match name {
+                "@Key" => {
+                    x.key = value.map(str::to_owned);
+                    true
+                }
+                "@Value" => {
+                    x.value_attr = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::LotGrp(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "LotGrNo" => {
+                    x.lot_gr_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::MLText(x) => match name {
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                "@textWidth" => {
+                    x.text_width = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::MaintInfo(x) => match name {
+                "MaintType" => {
+                    x.maint_type = value.map(str::to_owned);
+                    true
+                }
+                "ProcessType" => {
+                    x.process_type = value.map(str::to_owned);
+                    true
+                }
+                "ContrTransDate" => {
+                    x.contr_trans_date = value.map(str::to_owned);
+                    true
+                }
+                "ContrTransTime" => {
+                    x.contr_trans_time = value.map(str::to_owned);
+                    true
+                }
+                "ContrLaw" => {
+                    x.contr_law = value.map(str::to_owned);
+                    true
+                }
+                "Deadline" => {
+                    x.deadline = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::MarkupItem(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoIndex" => {
+                    x.r_no_index = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "ALNGroupNo" => match value {
+                    None => {
+                        x.aln_group_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.aln_group_no = Decimal::parse(v);
+                        x.aln_group_no.is_some()
+                    }
+                },
+                "ALNSerNo" => match value {
+                    None => {
+                        x.aln_ser_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.aln_ser_no = Decimal::parse(v);
+                        x.aln_ser_no.is_some()
+                    }
+                },
+                "Accepted" => {
+                    x.accepted = value.map(str::to_owned);
+                    true
+                }
+                "Provis" => {
+                    x.provis = value.map(str::to_owned);
+                    true
+                }
+                "ProvisAccpt" => {
+                    x.provis_accpt = value.map(str::to_owned);
+                    true
+                }
+                "NotAppl" => {
+                    x.not_appl = value.map(str::to_owned);
+                    true
+                }
+                "HourIt" => {
+                    x.hour_it = value.map(str::to_owned);
+                    true
+                }
+                "KeyIt" => {
+                    x.key_it = value.map(str::to_owned);
+                    true
+                }
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "COStatus" => {
+                    x.co_status = value.map(str::to_owned);
+                    true
+                }
+                "RefDescr" => {
+                    x.ref_descr = value.map(str::to_owned);
+                    true
+                }
+                "MarkupType" => {
+                    x.markup_type = value.map(str::to_owned);
+                    true
+                }
+                "ITMarkup" => match value {
+                    None => {
+                        x.it_markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.it_markup = Decimal::parse(v);
+                        x.it_markup.is_some()
+                    }
+                },
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                "DiscountPcnt" => match value {
+                    None => {
+                        x.discount_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_pcnt = Decimal::parse(v);
+                        x.discount_pcnt.is_some()
+                    }
+                },
+                "IT" => match value {
+                    None => {
+                        x.it = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.it = Decimal::parse(v);
+                        x.it.is_some()
+                    }
+                },
+                "AlterBidStatus" => {
+                    x.alter_bid_status = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::MarkupItemCTR(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoIndex" => {
+                    x.r_no_index = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::MarkupItemOWN(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoIndex" => {
+                    x.r_no_index = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "Markup" => match value {
+                    None => {
+                        x.markup = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup = Decimal::parse(v);
+                        x.markup.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::MarkupSubQty(x) => match name {
+                "SubQty" => match value {
+                    None => {
+                        x.sub_qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.sub_qty = Decimal::parse(v);
+                        x.sub_qty.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::MastAgrInfo(x) => match name {
+                "BidUpDown" => {
+                    x.bid_up_down = value.map(str::to_owned);
+                    true
+                }
+                "MastAgrNo" => {
+                    x.mast_agr_no = value.map(str::to_owned);
+                    true
+                }
+                "MastAgrBeg" => {
+                    x.mast_agr_beg = value.map(str::to_owned);
+                    true
+                }
+                "MastAgrDur" => match value {
+                    None => {
+                        x.mast_agr_dur = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.mast_agr_dur = Decimal::parse(v);
+                        x.mast_agr_dur.is_some()
+                    }
+                },
+                "MastAgrEnd" => {
+                    x.mast_agr_end = value.map(str::to_owned);
+                    true
+                }
+                "MastAgrDate" => {
+                    x.mast_agr_date = value.map(str::to_owned);
+                    true
+                }
+                "MastAgrVers" => {
+                    x.mast_agr_vers = value.map(str::to_owned);
+                    true
+                }
+                "TotContrVal" => match value {
+                    None => {
+                        x.tot_contr_val = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.tot_contr_val = Decimal::parse(v);
+                        x.tot_contr_val.is_some()
+                    }
+                },
+                "MinContrVal" => match value {
+                    None => {
+                        x.min_contr_val = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.min_contr_val = Decimal::parse(v);
+                        x.min_contr_val.is_some()
+                    }
+                },
+                "MinContrAwd" => match value {
+                    None => {
+                        x.min_contr_awd = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.min_contr_awd = Decimal::parse(v);
+                        x.min_contr_awd.is_some()
+                    }
+                },
+                "MaxContrVal" => match value {
+                    None => {
+                        x.max_contr_val = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.max_contr_val = Decimal::parse(v);
+                        x.max_contr_val.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::MastAgrItems(_) => false,
+            Self::MaterialItem(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@RNoIndex" => {
+                    x.r_no_index = value.map(str::to_owned);
+                    true
+                }
+                "@RNoPart" => {
+                    x.r_no_part = value.map(str::to_owned);
+                    true
+                }
+                "PredIT" => match value {
+                    None => {
+                        x.pred_it = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.pred_it = Decimal::parse(v);
+                        x.pred_it.is_some()
+                    }
+                },
+                "BidUpDownPct" => match value {
+                    None => {
+                        x.bid_up_down_pct = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.bid_up_down_pct = Decimal::parse(v);
+                        x.bid_up_down_pct.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::MetalResources(x) => match name {
+                "Resource" => {
+                    x.resource = value.map(str::to_owned);
+                    true
+                }
+                "WeigthPartValue" => match value {
+                    None => {
+                        x.weigth_part_value = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.weigth_part_value = Decimal::parse(v);
+                        x.weigth_part_value.is_some()
+                    }
+                },
+                "WPU" => {
+                    x.wpu = value.map(str::to_owned);
+                    true
+                }
+                "BaseValue" => match value {
+                    None => {
+                        x.base_value = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.base_value = Decimal::parse(v);
+                        x.base_value.is_some()
+                    }
+                },
+                "BU" => {
+                    x.bu = value.map(str::to_owned);
+                    true
+                }
+                "BaseDELQuotation" => match value {
+                    None => {
+                        x.base_del_quotation = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.base_del_quotation = Decimal::parse(v);
+                        x.base_del_quotation.is_some()
+                    }
+                },
+                "CurDELQuotation" => match value {
+                    None => {
+                        x.cur_del_quotation = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.cur_del_quotation = Decimal::parse(v);
+                        x.cur_del_quotation.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::NotifSite(x) => match name {
+                "NotifSiteIDNo" => {
+                    x.notif_site_id_no = value.map(str::to_owned);
+                    true
+                }
+                "NotifSiteName" => {
+                    x.notif_site_name = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::OWN(x) => match name {
+                "DPNo" => {
+                    x.dp_no = value.map(str::to_owned);
+                    true
+                }
+                "AwardNo" => {
+                    x.award_no = value.map(str::to_owned);
+                    true
+                }
+                "AcctRecNo" => {
+                    x.acct_rec_no = value.map(str::to_owned);
+                    true
+                }
+                "CntryType" => {
+                    x.cntry_type = value.map(str::to_owned);
+                    true
+                }
+                "CntryName" => {
+                    x.cntry_name = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Ol(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@start" => {
+                    x.start = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Order(x) => match name {
+                "DP" => {
+                    x.dp = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::OrderInfo(x) => match name {
+                "Inquiry" => {
+                    x.inquiry = value.map(str::to_owned);
+                    true
+                }
+                "CallOrder" => {
+                    x.call_order = value.map(str::to_owned);
+                    true
+                }
+                "RepOrder" => {
+                    x.rep_order = value.map(str::to_owned);
+                    true
+                }
+                "InquiryNo" => {
+                    x.inquiry_no = value.map(str::to_owned);
+                    true
+                }
+                "OfferNo" => {
+                    x.offer_no = value.map(str::to_owned);
+                    true
+                }
+                "PartNo" => {
+                    x.part_no = value.map(str::to_owned);
+                    true
+                }
+                "OrderConfNo" => {
+                    x.order_conf_no = value.map(str::to_owned);
+                    true
+                }
+                "TenderDate" => {
+                    x.tender_date = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryType" => {
+                    x.delivery_type = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryWeek" => match value {
+                    None => {
+                        x.delivery_week = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.delivery_week = Decimal::parse(v);
+                        x.delivery_week.is_some()
+                    }
+                },
+                "DeliveryDate" => {
+                    x.delivery_date = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryTime" => {
+                    x.delivery_time = value.map(str::to_owned);
+                    true
+                }
+                "FixedPriceDate" => {
+                    x.fixed_price_date = value.map(str::to_owned);
+                    true
+                }
+                "ModeOfShipment" => {
+                    x.mode_of_shipment = value.map(str::to_owned);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl = value.map(str::to_owned);
+                    true
+                }
+                "OfferFixedPriceDate" => {
+                    x.offer_fixed_price_date = value.map(str::to_owned);
+                    true
+                }
+                "OfferFixedPriceWeek" => match value {
+                    None => {
+                        x.offer_fixed_price_week = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.offer_fixed_price_week = Decimal::parse(v);
+                        x.offer_fixed_price_week.is_some()
+                    }
+                },
+                "VAT" => match value {
+                    None => {
+                        x.vat = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat = Decimal::parse(v);
+                        x.vat.is_some()
+                    }
+                },
+                "SpecialPayTime" => {
+                    x.special_pay_time = value.map(str::to_owned);
+                    true
+                }
+                "CustomerReferenceNo" => {
+                    x.customer_reference_no = value.map(str::to_owned);
+                    true
+                }
+                "SupplierReferenceNo" => {
+                    x.supplier_reference_no = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryNo" => {
+                    x.delivery_no = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryNoteVoucherDate" => {
+                    x.delivery_note_voucher_date = value.map(str::to_owned);
+                    true
+                }
+                "TotalWeight" => match value {
+                    None => {
+                        x.total_weight = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_weight = Decimal::parse(v);
+                        x.total_weight.is_some()
+                    }
+                },
+                "UW" => {
+                    x.uw = value.map(str::to_owned);
+                    true
+                }
+                "ProvisionDate" => {
+                    x.provision_date = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::OrderItem(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "ItemChara" => {
+                    x.item_chara = value.map(str::to_owned);
+                    true
+                }
+                "ItemType" => {
+                    x.item_type = value.map(str::to_owned);
+                    true
+                }
+                "RepOrder" => {
+                    x.rep_order = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryChara" => {
+                    x.delivery_chara = value.map(str::to_owned);
+                    true
+                }
+                "Service" => {
+                    x.service = value.map(str::to_owned);
+                    true
+                }
+                "EAN" => match value {
+                    None => {
+                        x.ean = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.ean = Decimal::parse(v);
+                        x.ean.is_some()
+                    }
+                },
+                "ArtNoID" => {
+                    x.art_no_id = value.map(str::to_owned);
+                    true
+                }
+                "ArtNo" => {
+                    x.art_no = value.map(str::to_owned);
+                    true
+                }
+                "SupplierArtNoID" => {
+                    x.supplier_art_no_id = value.map(str::to_owned);
+                    true
+                }
+                "SupplierArtNo" => {
+                    x.supplier_art_no = value.map(str::to_owned);
+                    true
+                }
+                "CustomerArtNo" => {
+                    x.customer_art_no = value.map(str::to_owned);
+                    true
+                }
+                "CatalogArtNo" => {
+                    x.catalog_art_no = value.map(str::to_owned);
+                    true
+                }
+                "CatalogNo" => {
+                    x.catalog_no = value.map(str::to_owned);
+                    true
+                }
+                "StorageGoods" => {
+                    x.storage_goods = value.map(str::to_owned);
+                    true
+                }
+                "OfferPrice" => match value {
+                    None => {
+                        x.offer_price = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.offer_price = Decimal::parse(v);
+                        x.offer_price.is_some()
+                    }
+                },
+                "NetPrice" => match value {
+                    None => {
+                        x.net_price = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.net_price = Decimal::parse(v);
+                        x.net_price.is_some()
+                    }
+                },
+                "PriceBasis" => match value {
+                    None => {
+                        x.price_basis = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.price_basis = Decimal::parse(v);
+                        x.price_basis.is_some()
+                    }
+                },
+                "AQU" => {
+                    x.aqu = value.map(str::to_owned);
+                    true
+                }
+                "ModeOfShipment" => {
+                    x.mode_of_shipment = value.map(str::to_owned);
+                    true
+                }
+                "KindOfDate" => {
+                    x.kind_of_date = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryDate" => {
+                    x.delivery_date = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryTime" => {
+                    x.delivery_time = value.map(str::to_owned);
+                    true
+                }
+                "DeliveryWeek" => match value {
+                    None => {
+                        x.delivery_week = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.delivery_week = Decimal::parse(v);
+                        x.delivery_week.is_some()
+                    }
+                },
+                "PriceChara" => {
+                    x.price_chara = value.map(str::to_owned);
+                    true
+                }
+                "VAT" => match value {
+                    None => {
+                        x.vat = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat = Decimal::parse(v);
+                        x.vat.is_some()
+                    }
+                },
+                "ProvisionDate" => {
+                    x.provision_date = value.map(str::to_owned);
+                    true
+                }
+                "Weight" => match value {
+                    None => {
+                        x.weight = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.weight = Decimal::parse(v);
+                        x.weight.is_some()
+                    }
+                },
+                "UW" => {
+                    x.uw = value.map(str::to_owned);
+                    true
+                }
+                "TechnClarification" => {
+                    x.techn_clarification = value.map(str::to_owned);
+                    true
+                }
+                "OrderPosNo" => {
+                    x.order_pos_no = value.map(str::to_owned);
+                    true
+                }
+                "CountryOfOrigin" => {
+                    x.country_of_origin = value.map(str::to_owned);
+                    true
+                }
+                "Discountable" => {
+                    x.discountable = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::OrderItemQU(x) => match name {
+                "@ISO" => {
+                    x.iso = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::OrderItemQty(_) => false,
+            Self::OrderTotals(x) => match name {
+                "VATRate" => match value {
+                    None => {
+                        x.vat_rate = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat_rate = Decimal::parse(v);
+                        x.vat_rate.is_some()
+                    }
+                },
+                "ItemTotal" => match value {
+                    None => {
+                        x.item_total = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.item_total = Decimal::parse(v);
+                        x.item_total.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::OutlTxt(x) => match name {
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::OutlineText(x) => match name {
+                "OutlTSA" => {
+                    x.outl_tsa = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::P(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::PMLText(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::PaymentMade(x) => match name {
+                "TotalVAT" => match value {
+                    None => {
+                        x.total_vat = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_vat = Decimal::parse(v);
+                        x.total_vat.is_some()
+                    }
+                },
+                "DiscountAmt" => match value {
+                    None => {
+                        x.discount_amt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_amt = Decimal::parse(v);
+                        x.discount_amt.is_some()
+                    }
+                },
+                "DiscountVATAmt" => match value {
+                    None => {
+                        x.discount_vat_amt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_vat_amt = Decimal::parse(v);
+                        x.discount_vat_amt.is_some()
+                    }
+                },
+                "Total" => match value {
+                    None => {
+                        x.total = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total = Decimal::parse(v);
+                        x.total.is_some()
+                    }
+                },
+                "PaymentDate" => {
+                    x.payment_date = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceType" => {
+                    x.invoice_type = value.map(str::to_owned);
+                    true
+                }
+                "InvoiceNo" => {
+                    x.invoice_no = value.map(str::to_owned);
+                    true
+                }
+                "PaymentNo" => {
+                    x.payment_no = value.map(str::to_owned);
+                    true
+                }
+                "PaymentNote" => {
+                    x.payment_note = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::PerfDescr(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "PerfNo" => match value {
+                    None => {
+                        x.perf_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.perf_no = Decimal::parse(v);
+                        x.perf_no.is_some()
+                    }
+                },
+                "PerfLbl" => {
+                    x.perf_lbl = value.map(str::to_owned);
+                    true
+                }
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "AlterBidStatus" => {
+                    x.alter_bid_status = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::PlannerInfo(x) => match name {
+                "IDNo" => {
+                    x.id_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::PriceModification(x) => match name {
+                "Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "SubQty" => match value {
+                    None => {
+                        x.sub_qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.sub_qty = Decimal::parse(v);
+                        x.sub_qty.is_some()
+                    }
+                },
+                "Threshold" => match value {
+                    None => {
+                        x.threshold = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.threshold = Decimal::parse(v);
+                        x.threshold.is_some()
+                    }
+                },
+                "Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "DiscountPcnt" => match value {
+                    None => {
+                        x.discount_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_pcnt = Decimal::parse(v);
+                        x.discount_pcnt.is_some()
+                    }
+                },
+                "DiscountAbs" => match value {
+                    None => {
+                        x.discount_abs = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_abs = Decimal::parse(v);
+                        x.discount_abs.is_some()
+                    }
+                },
+                "MarkupPcnt" => match value {
+                    None => {
+                        x.markup_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup_pcnt = Decimal::parse(v);
+                        x.markup_pcnt.is_some()
+                    }
+                },
+                "MarkupAbs" => match value {
+                    None => {
+                        x.markup_abs = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.markup_abs = Decimal::parse(v);
+                        x.markup_abs.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::PriceModificationQuotation(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::PrjInfo(x) => match name {
+                "NamePrj" => {
+                    x.name_prj = value.map(str::to_owned);
+                    true
+                }
+                "PrjID" => {
+                    x.prj_id = value.map(str::to_owned);
+                    true
+                }
+                "LblPrj" => {
+                    x.lbl_prj = value.map(str::to_owned);
+                    true
+                }
+                "Cur" => {
+                    x.cur = value.map(str::to_owned);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl = value.map(str::to_owned);
+                    true
+                }
+                "BidCommPerm" => {
+                    x.bid_comm_perm = value.map(str::to_owned);
+                    true
+                }
+                "AlterBidPerm" => {
+                    x.alter_bid_perm = value.map(str::to_owned);
+                    true
+                }
+                "UPFracDig" => match value {
+                    None => {
+                        x.up_frac_dig = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_frac_dig = Decimal::parse(v);
+                        x.up_frac_dig.is_some()
+                    }
+                },
+                "RefPrjName" => {
+                    x.ref_prj_name = value.map(str::to_owned);
+                    true
+                }
+                "RefPrjID" => {
+                    x.ref_prj_id = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Product(_) => false,
+            Self::ProjectBoQItemRef(x) => match name {
+                "BoQName" => {
+                    x.boq_name = value.map(str::to_owned);
+                    true
+                }
+                "BoQItemRNo" => {
+                    x.boq_item_r_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Property(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "ArithmeticQuantityApproach" => {
+                    x.arithmetic_quantity_approach = value.map(str::to_owned);
+                    true
+                }
+                "ValueQuantityApproach" => match value {
+                    None => {
+                        x.value_quantity_approach = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.value_quantity_approach = Decimal::parse(v);
+                        x.value_quantity_approach.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                "Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                "CAD_ID" => {
+                    x.cad_id = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::QDetermItem(_) => false,
+            Self::QDetermItemQTakeoff(x) => match name {
+                "@Row" => {
+                    x.row = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::QtyDeterm(x) => match name {
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::QtyDetermInfo(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "MethodDescription" => {
+                    x.method_description = value.map(str::to_owned);
+                    true
+                }
+                "OrdDescr" => {
+                    x.ord_descr = value.map(str::to_owned);
+                    true
+                }
+                "ProjDescr" => {
+                    x.proj_descr = value.map(str::to_owned);
+                    true
+                }
+                "ServiceProvisionStartDate" => {
+                    x.service_provision_start_date = value.map(str::to_owned);
+                    true
+                }
+                "ServiceProvisionEndDate" => {
+                    x.service_provision_end_date = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::QtyDetermination(x) => match name {
+                "DP" => {
+                    x.dp = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::QtySplit(x) => match name {
+                "QtyPcnt" => match value {
+                    None => {
+                        x.qty_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty_pcnt = Decimal::parse(v);
+                        x.qty_pcnt.is_some()
+                    }
+                },
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Quotation(x) => match name {
+                "PriceFrom" => match value {
+                    None => {
+                        x.price_from = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.price_from = Decimal::parse(v);
+                        x.price_from.is_some()
+                    }
+                },
+                "PriceTo" => match value {
+                    None => {
+                        x.price_to = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.price_to = Decimal::parse(v);
+                        x.price_to.is_some()
+                    }
+                },
+                "CurLbl" => {
+                    x.cur_lbl = value.map(str::to_owned);
+                    true
+                }
+                "ConversionRate" => match value {
+                    None => {
+                        x.conversion_rate = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.conversion_rate = Decimal::parse(v);
+                        x.conversion_rate.is_some()
+                    }
+                },
+                "Weight" => match value {
+                    None => {
+                        x.weight = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.weight = Decimal::parse(v);
+                        x.weight.is_some()
+                    }
+                },
+                "UW" => {
+                    x.uw = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::QuotationKind(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::RefBoQ(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::RefBoQCtgy(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::RefGroup(x) => match name {
+                "Title" => {
+                    x.title = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::RefItem(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::RefItems(_) => false,
+            Self::RefItemsCustomer(_) => false,
+            Self::RefItemsSupplier(_) => false,
+            Self::RefLotGrp(x) => match name {
+                "@IDRef" => {
+                    x.id_ref = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Remark(x) => match name {
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "CONo" => match value {
+                    None => {
+                        x.co_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.co_no = Decimal::parse(v);
+                        x.co_no.is_some()
+                    }
+                },
+                "AlterBidStatus" => {
+                    x.alter_bid_status = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Requester(x) => match name {
+                "RequestIDNo" => {
+                    x.request_id_no = value.map(str::to_owned);
+                    true
+                }
+                "RequestName" => {
+                    x.request_name = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::STLBBau(_) => false,
+            Self::STLBBauCtlg(x) => match name {
+                "CtlgName" => {
+                    x.ctlg_name = value.map(str::to_owned);
+                    true
+                }
+                "VersDate" => {
+                    x.vers_date = value.map(str::to_owned);
+                    true
+                }
+                "WCtg" => {
+                    x.w_ctg = value.map(str::to_owned);
+                    true
+                }
+                "Group" => match value {
+                    None => {
+                        x.group = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.group = Decimal::parse(v);
+                        x.group.is_some()
+                    }
+                },
+                "CostGrp" => {
+                    x.cost_grp = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::STLBBauID(x) => match name {
+                "ArtChrIdent" => match value {
+                    None => {
+                        x.art_chr_ident = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.art_chr_ident = Decimal::parse(v);
+                        x.art_chr_ident.is_some()
+                    }
+                },
+                "ArtChIdx" => match value {
+                    None => {
+                        x.art_ch_idx = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.art_ch_idx = Decimal::parse(v);
+                        x.art_ch_idx.is_some()
+                    }
+                },
+                "ChVIdent" => match value {
+                    None => {
+                        x.ch_v_ident = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.ch_v_ident = Decimal::parse(v);
+                        x.ch_v_ident.is_some()
+                    }
+                },
+                "OutlTextPart" => {
+                    x.outl_text_part = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Span(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::StLNo(x) => match name {
+                "@Type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Style(x) => match name {
+                "@type" => {
+                    x.type_ = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::SubDescr(x) => match name {
+                "SubDNo" => match value {
+                    None => {
+                        x.sub_d_no = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.sub_d_no = Decimal::parse(v);
+                        x.sub_d_no.is_some()
+                    }
+                },
+                "QtySpec" => {
+                    x.qty_spec = value.map(str::to_owned);
+                    true
+                }
+                "QtyTBD" => {
+                    x.qty_tbd = value.map(str::to_owned);
+                    true
+                }
+                "Qty" => match value {
+                    None => {
+                        x.qty = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.qty = Decimal::parse(v);
+                        x.qty.is_some()
+                    }
+                },
+                "QU" => {
+                    x.qu = value.map(str::to_owned);
+                    true
+                }
+                "UPSpec" => {
+                    x.up_spec = value.map(str::to_owned);
+                    true
+                }
+                "UPBkdn" => {
+                    x.up_bkdn = value.map(str::to_owned);
+                    true
+                }
+                "UP" => match value {
+                    None => {
+                        x.up = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up = Decimal::parse(v);
+                        x.up.is_some()
+                    }
+                },
+                "UPComp1" => match value {
+                    None => {
+                        x.up_comp1 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp1 = Decimal::parse(v);
+                        x.up_comp1.is_some()
+                    }
+                },
+                "UPComp2" => match value {
+                    None => {
+                        x.up_comp2 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp2 = Decimal::parse(v);
+                        x.up_comp2.is_some()
+                    }
+                },
+                "UPComp3" => match value {
+                    None => {
+                        x.up_comp3 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp3 = Decimal::parse(v);
+                        x.up_comp3.is_some()
+                    }
+                },
+                "UPComp4" => match value {
+                    None => {
+                        x.up_comp4 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp4 = Decimal::parse(v);
+                        x.up_comp4.is_some()
+                    }
+                },
+                "UPComp5" => match value {
+                    None => {
+                        x.up_comp5 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp5 = Decimal::parse(v);
+                        x.up_comp5.is_some()
+                    }
+                },
+                "UPComp6" => match value {
+                    None => {
+                        x.up_comp6 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp6 = Decimal::parse(v);
+                        x.up_comp6.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::SupplierInfo(x) => match name {
+                "IDNo" => {
+                    x.id_no = value.map(str::to_owned);
+                    true
+                }
+                "TaxNo" => {
+                    x.tax_no = value.map(str::to_owned);
+                    true
+                }
+                "RegNo" => {
+                    x.reg_no = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Sustainability(_) => false,
+            Self::SustainabilityIndicator(x) => match name {
+                "@ConversionFactor" => {
+                    x.conversion_factor = value.map(str::to_owned);
+                    true
+                }
+                "@Key" => {
+                    x.key = value.map(str::to_owned);
+                    true
+                }
+                "@UoM" => {
+                    x.uo_m = value.map(str::to_owned);
+                    true
+                }
+                "@Value" => {
+                    x.value_attr = value.map(str::to_owned);
+                    true
+                }
+                "Source" => {
+                    x.source = value.map(str::to_owned);
+                    true
+                }
+                "Comment" => {
+                    x.comment = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::SustainabilityIndicatorInfo(x) => match name {
+                "Desc" => {
+                    x.desc = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Table(x) => match name {
+                "@align" => {
+                    x.align = value.map(str::to_owned);
+                    true
+                }
+                "@border" => match value {
+                    None => {
+                        x.border = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.border = Decimal::parse(v);
+                        x.border.is_some()
+                    }
+                },
+                "@cellpadding" => {
+                    x.cellpadding = value.map(str::to_owned);
+                    true
+                }
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@frame" => {
+                    x.frame = value.map(str::to_owned);
+                    true
+                }
+                "@height" => {
+                    x.height = value.map(str::to_owned);
+                    true
+                }
+                "@org" => {
+                    x.org = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                "@width" => {
+                    x.width = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Td(x) => match name {
+                "@align" => {
+                    x.align = value.map(str::to_owned);
+                    true
+                }
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@colspan" => match value {
+                    None => {
+                        x.colspan = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.colspan = Decimal::parse(v);
+                        x.colspan.is_some()
+                    }
+                },
+                "@rowspan" => match value {
+                    None => {
+                        x.rowspan = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.rowspan = Decimal::parse(v);
+                        x.rowspan.is_some()
+                    }
+                },
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                "@valign" => {
+                    x.valign = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::TextComplement(x) => match name {
+                "@ArtChrIdent" => match value {
+                    None => {
+                        x.art_chr_ident = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.art_chr_ident = Decimal::parse(v);
+                        x.art_chr_ident.is_some()
+                    }
+                },
+                "@Empty" => {
+                    x.empty = value.map(str::to_owned);
+                    true
+                }
+                "@ID" => {
+                    x.id = value.map(str::to_owned);
+                    true
+                }
+                "@Kind" => {
+                    x.kind = value.map(str::to_owned);
+                    true
+                }
+                "@MarkLbl" => match value {
+                    None => {
+                        x.mark_lbl = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.mark_lbl = Decimal::parse(v);
+                        x.mark_lbl.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Th(x) => match name {
+                "@align" => {
+                    x.align = value.map(str::to_owned);
+                    true
+                }
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                "@valign" => {
+                    x.valign = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::TotalNetUpComp(x) => match name {
+                "UpComp1" => match value {
+                    None => {
+                        x.up_comp1 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp1 = Decimal::parse(v);
+                        x.up_comp1.is_some()
+                    }
+                },
+                "UpComp2" => match value {
+                    None => {
+                        x.up_comp2 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp2 = Decimal::parse(v);
+                        x.up_comp2.is_some()
+                    }
+                },
+                "UpComp3" => match value {
+                    None => {
+                        x.up_comp3 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp3 = Decimal::parse(v);
+                        x.up_comp3.is_some()
+                    }
+                },
+                "UpComp4" => match value {
+                    None => {
+                        x.up_comp4 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp4 = Decimal::parse(v);
+                        x.up_comp4.is_some()
+                    }
+                },
+                "UpComp5" => match value {
+                    None => {
+                        x.up_comp5 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp5 = Decimal::parse(v);
+                        x.up_comp5.is_some()
+                    }
+                },
+                "UpComp6" => match value {
+                    None => {
+                        x.up_comp6 = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.up_comp6 = Decimal::parse(v);
+                        x.up_comp6.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Totals(x) => match name {
+                "Total" => match value {
+                    None => {
+                        x.total = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total = Decimal::parse(v);
+                        x.total.is_some()
+                    }
+                },
+                "DiscountPcnt" => match value {
+                    None => {
+                        x.discount_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_pcnt = Decimal::parse(v);
+                        x.discount_pcnt.is_some()
+                    }
+                },
+                "DiscountAmt" => match value {
+                    None => {
+                        x.discount_amt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.discount_amt = Decimal::parse(v);
+                        x.discount_amt.is_some()
+                    }
+                },
+                "TotAfterDisc" => match value {
+                    None => {
+                        x.tot_after_disc = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.tot_after_disc = Decimal::parse(v);
+                        x.tot_after_disc.is_some()
+                    }
+                },
+                "TotalLSUM" => match value {
+                    None => {
+                        x.total_lsum = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_lsum = Decimal::parse(v);
+                        x.total_lsum.is_some()
+                    }
+                },
+                "VAT" => match value {
+                    None => {
+                        x.vat = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat = Decimal::parse(v);
+                        x.vat.is_some()
+                    }
+                },
+                "TotalNet" => match value {
+                    None => {
+                        x.total_net = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_net = Decimal::parse(v);
+                        x.total_net.is_some()
+                    }
+                },
+                "VATAmount" => match value {
+                    None => {
+                        x.vat_amount = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat_amount = Decimal::parse(v);
+                        x.vat_amount.is_some()
+                    }
+                },
+                "TotalGross" => match value {
+                    None => {
+                        x.total_gross = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_gross = Decimal::parse(v);
+                        x.total_gross.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::Tr(x) => match name {
+                "@align" => {
+                    x.align = value.map(str::to_owned);
+                    true
+                }
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                "@valign" => {
+                    x.valign = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::Ul(x) => match name {
+                "@class" => {
+                    x.class = value.map(str::to_owned);
+                    true
+                }
+                "@style" => {
+                    x.style = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::UserValue(x) => match name {
+                "Name" => {
+                    x.name = value.map(str::to_owned);
+                    true
+                }
+                "Value" => {
+                    x.value_ = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::VATPart(x) => match name {
+                "@VATPcnt" => match value {
+                    None => {
+                        x.vat_pcnt = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat_pcnt = Decimal::parse(v);
+                        x.vat_pcnt.is_some()
+                    }
+                },
+                "TotalNetPart" => match value {
+                    None => {
+                        x.total_net_part = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.total_net_part = Decimal::parse(v);
+                        x.total_net_part.is_some()
+                    }
+                },
+                "VATAmount" => match value {
+                    None => {
+                        x.vat_amount = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.vat_amount = Decimal::parse(v);
+                        x.vat_amount.is_some()
+                    }
+                },
+                _ => false,
+            },
+            Self::WeightPart(x) => match name {
+                "Weight" => match value {
+                    None => {
+                        x.weight = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.weight = Decimal::parse(v);
+                        x.weight.is_some()
+                    }
+                },
+                "UW" => {
+                    x.uw = value.map(str::to_owned);
+                    true
+                }
+                "Base" => match value {
+                    None => {
+                        x.base = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.base = Decimal::parse(v);
+                        x.base.is_some()
+                    }
+                },
+                "UnitBase" => {
+                    x.unit_base = value.map(str::to_owned);
+                    true
+                }
+                _ => false,
+            },
+            Self::WgChange(x) => match name {
+                "LblRefWage" => {
+                    x.lbl_ref_wage = value.map(str::to_owned);
+                    true
+                }
+                "RedPriceComp" => match value {
+                    None => {
+                        x.red_price_comp = None;
+                        true
+                    }
+                    Some(v) => {
+                        x.red_price_comp = Decimal::parse(v);
+                        x.red_price_comp.is_some()
+                    }
+                },
+                _ => false,
+            },
+        }
+    }
+
+    /// Take the child elements of one name from an element of the same type.
+    /// Returns false if the types differ or have no such child.
+    pub fn copy(self, from: Element<'_>, name: &str) -> bool {
+        match (self, from) {
+            (Self::AddText(x), Element::AddText(y)) => match name {
+                "OutlineAddText" => {
+                    x.outline_add_text.clone_from(&y.outline_add_text);
+                    true
+                }
+                "DetailAddText" => {
+                    x.detail_add_text.clone_from(&y.detail_add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Address(x), Element::Address(y)) => match name {
+                "Name1" => {
+                    x.name1.clone_from(&y.name1);
+                    true
+                }
+                "Name2" => {
+                    x.name2.clone_from(&y.name2);
+                    true
+                }
+                "Name3" => {
+                    x.name3.clone_from(&y.name3);
+                    true
+                }
+                "Name4" => {
+                    x.name4.clone_from(&y.name4);
+                    true
+                }
+                "Street" => {
+                    x.street.clone_from(&y.street);
+                    true
+                }
+                "PCode" => {
+                    x.p_code.clone_from(&y.p_code);
+                    true
+                }
+                "City" => {
+                    x.city.clone_from(&y.city);
+                    true
+                }
+                "Country" => {
+                    x.country.clone_from(&y.country);
+                    true
+                }
+                "ILN" => {
+                    x.iln.clone_from(&y.iln);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "Contact" => {
+                    x.contact.clone_from(&y.contact);
+                    true
+                }
+                "Phone" => {
+                    x.phone.clone_from(&y.phone);
+                    true
+                }
+                "Fax" => {
+                    x.fax.clone_from(&y.fax);
+                    true
+                }
+                "Email" => {
+                    x.email.clone_from(&y.email);
+                    true
+                }
+                "VATID" => {
+                    x.vatid.clone_from(&y.vatid);
+                    true
+                }
+                "Bank" => {
+                    x.bank.clone_from(&y.bank);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Article(x), Element::Article(y)) => match name {
+                "Brand" => {
+                    x.brand.clone_from(&y.brand);
+                    true
+                }
+                "ArtNo" => {
+                    x.art_no.clone_from(&y.art_no);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "ArtOutline" => {
+                    x.art_outline.clone_from(&y.art_outline);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Award(x), Element::Award(y)) => match name {
+                "DP" => {
+                    x.dp.clone_from(&y.dp);
+                    true
+                }
+                "AwardInfo" => {
+                    x.award_info.clone_from(&y.award_info);
+                    true
+                }
+                "OWN" => {
+                    x.own.clone_from(&y.own);
+                    true
+                }
+                "Requester" => {
+                    x.requester.clone_from(&y.requester);
+                    true
+                }
+                "CTR" => {
+                    x.ctr.clone_from(&y.ctr);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "BoQ" => {
+                    x.boq.clone_from(&y.boq);
+                    true
+                }
+                "WgChange" => {
+                    x.wg_change.clone_from(&y.wg_change);
+                    true
+                }
+                "IndivAgrInfo" => {
+                    x.indiv_agr_info.clone_from(&y.indiv_agr_info);
+                    true
+                }
+                _ => false,
+            },
+            (Self::AwardInfo(x), Element::AwardInfo(y)) => match name {
+                "BoQID" => {
+                    x.boq_id.clone_from(&y.boq_id);
+                    true
+                }
+                "Cat" => {
+                    x.cat.clone_from(&y.cat);
+                    true
+                }
+                "SpecialType" => {
+                    x.special_type.clone_from(&y.special_type);
+                    true
+                }
+                "Cur" => {
+                    x.cur.clone_from(&y.cur);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl.clone_from(&y.cur_lbl);
+                    true
+                }
+                "BidDate" => {
+                    x.bid_date.clone_from(&y.bid_date);
+                    true
+                }
+                "OpenDate" => {
+                    x.open_date.clone_from(&y.open_date);
+                    true
+                }
+                "OpenTime" => {
+                    x.open_time.clone_from(&y.open_time);
+                    true
+                }
+                "EvalEnd" => {
+                    x.eval_end.clone_from(&y.eval_end);
+                    true
+                }
+                "SubmLoc" => {
+                    x.subm_loc.clone_from(&y.subm_loc);
+                    true
+                }
+                "CnstStart" => {
+                    x.cnst_start.clone_from(&y.cnst_start);
+                    true
+                }
+                "CnstEnd" => {
+                    x.cnst_end.clone_from(&y.cnst_end);
+                    true
+                }
+                "ContrNo" => {
+                    x.contr_no.clone_from(&y.contr_no);
+                    true
+                }
+                "ContrDate" => {
+                    x.contr_date.clone_from(&y.contr_date);
+                    true
+                }
+                "AcceptType" => {
+                    x.accept_type.clone_from(&y.accept_type);
+                    true
+                }
+                "AcceptDate" => {
+                    x.accept_date.clone_from(&y.accept_date);
+                    true
+                }
+                "WarrDur" => {
+                    x.warr_dur.clone_from(&y.warr_dur);
+                    true
+                }
+                "WarrUnit" => {
+                    x.warr_unit.clone_from(&y.warr_unit);
+                    true
+                }
+                "WarrEnd" => {
+                    x.warr_end.clone_from(&y.warr_end);
+                    true
+                }
+                "PerformPcnt" => {
+                    x.perform_pcnt.clone_from(&y.perform_pcnt);
+                    true
+                }
+                "WarrantPcnt" => {
+                    x.warrant_pcnt.clone_from(&y.warrant_pcnt);
+                    true
+                }
+                "COInfo" => {
+                    x.co_info.clone_from(&y.co_info);
+                    true
+                }
+                "MaintInfo" => {
+                    x.maint_info.clone_from(&y.maint_info);
+                    true
+                }
+                "CashDiscount" => {
+                    x.cash_discount.clone_from(&y.cash_discount);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "MastAgrInfo" => {
+                    x.mast_agr_info.clone_from(&y.mast_agr_info);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Bank(x), Element::Bank(y)) => match name {
+                "LblBank" => {
+                    x.lbl_bank.clone_from(&y.lbl_bank);
+                    true
+                }
+                "BRNo" => {
+                    x.br_no.clone_from(&y.br_no);
+                    true
+                }
+                "AcctNo" => {
+                    x.acct_no.clone_from(&y.acct_no);
+                    true
+                }
+                "BIC" => {
+                    x.bic.clone_from(&y.bic);
+                    true
+                }
+                "IBAN" => {
+                    x.iban.clone_from(&y.iban);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQ(x), Element::BoQ(y)) => match name {
+                "BoQInfo" => {
+                    x.boq_info.clone_from(&y.boq_info);
+                    true
+                }
+                "BoQBody" => {
+                    x.boq_body.clone_from(&y.boq_body);
+                    true
+                }
+                "LotGrp" => {
+                    x.lot_grp.clone_from(&y.lot_grp);
+                    true
+                }
+                "RefBoQName" => {
+                    x.ref_boq_name.clone_from(&y.ref_boq_name);
+                    true
+                }
+                "RefBoQID" => {
+                    x.ref_boq_id.clone_from(&y.ref_boq_id);
+                    true
+                }
+                "BoQBkdn" => {
+                    x.boq_bkdn.clone_from(&y.boq_bkdn);
+                    true
+                }
+                "Ctlg" => {
+                    x.ctlg.clone_from(&y.ctlg);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "CtlgAttachment" => {
+                    x.ctlg_attachment.clone_from(&y.ctlg_attachment);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQBkdn(x), Element::BoQBkdn(y)) => match name {
+                "Type" => {
+                    x.type_.clone_from(&y.type_);
+                    true
+                }
+                "LblBoQBkdn" => {
+                    x.lbl_boq_bkdn.clone_from(&y.lbl_boq_bkdn);
+                    true
+                }
+                "Length" => {
+                    x.length.clone_from(&y.length);
+                    true
+                }
+                "Num" => {
+                    x.num.clone_from(&y.num);
+                    true
+                }
+                "Alignment" => {
+                    x.alignment.clone_from(&y.alignment);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQBody(x), Element::BoQBody(y)) => match name {
+                "Itemlist" => {
+                    x.itemlist.clone_from(&y.itemlist);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQCtgy(x), Element::BoQCtgy(y)) => match name {
+                "LblTx" => {
+                    x.lbl_tx.clone_from(&y.lbl_tx);
+                    true
+                }
+                "CPVCode" => {
+                    x.cpv_code.clone_from(&y.cpv_code);
+                    true
+                }
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "COStatus" => {
+                    x.co_status.clone_from(&y.co_status);
+                    true
+                }
+                "ALNBGroupNo" => {
+                    x.alnb_group_no.clone_from(&y.alnb_group_no);
+                    true
+                }
+                "ALNBSerNo" => {
+                    x.alnb_ser_no.clone_from(&y.alnb_ser_no);
+                    true
+                }
+                "Accepted" => {
+                    x.accepted.clone_from(&y.accepted);
+                    true
+                }
+                "NotApplBoQ" => {
+                    x.not_appl_boq.clone_from(&y.not_appl_boq);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "BoQBody" => {
+                    x.boq_body.clone_from(&y.boq_body);
+                    true
+                }
+                "Totals" => {
+                    x.totals.clone_from(&y.totals);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status.clone_from(&y.alter_bid_status);
+                    true
+                }
+                "BidUpDownReq" => {
+                    x.bid_up_down_req.clone_from(&y.bid_up_down_req);
+                    true
+                }
+                "BidUpDownPct" => {
+                    x.bid_up_down_pct.clone_from(&y.bid_up_down_pct);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQCtgyRef(x), Element::BoQCtgyRef(y)) => match name {
+                "Portion" => {
+                    x.portion.clone_from(&y.portion);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQCtlgAttachment(x), Element::BoQCtlgAttachment(y)) => match name {
+                "Attachment" => {
+                    x.attachment.clone_from(&y.attachment);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQCtlgAttachmentAttachment(x), Element::BoQCtlgAttachmentAttachment(y)) => {
+                match name {
+                    "Name" => {
+                        x.name.clone_from(&y.name);
+                        true
+                    }
+                    "Text" => {
+                        x.text.clone_from(&y.text);
+                        true
+                    }
+                    "Descrip" => {
+                        x.descrip.clone_from(&y.descrip);
+                        true
+                    }
+                    "Type" => {
+                        x.type_.clone_from(&y.type_);
+                        true
+                    }
+                    "Data" => {
+                        x.data.clone_from(&y.data);
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            (Self::BoQInfo(x), Element::BoQInfo(y)) => match name {
+                "Name" => {
+                    x.name.clone_from(&y.name);
+                    true
+                }
+                "LblBoQ" => {
+                    x.lbl_boq.clone_from(&y.lbl_boq);
+                    true
+                }
+                "CPVCode" => {
+                    x.cpv_code.clone_from(&y.cpv_code);
+                    true
+                }
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "COStatus" => {
+                    x.co_status.clone_from(&y.co_status);
+                    true
+                }
+                "Date" => {
+                    x.date.clone_from(&y.date);
+                    true
+                }
+                "OutlCompl" => {
+                    x.outl_compl.clone_from(&y.outl_compl);
+                    true
+                }
+                "BoQBkdn" => {
+                    x.boq_bkdn.clone_from(&y.boq_bkdn);
+                    true
+                }
+                "NoUPComps" => {
+                    x.no_up_comps.clone_from(&y.no_up_comps);
+                    true
+                }
+                "LblUPComp1" => {
+                    x.lbl_up_comp1.clone_from(&y.lbl_up_comp1);
+                    true
+                }
+                "LblUPComp2" => {
+                    x.lbl_up_comp2.clone_from(&y.lbl_up_comp2);
+                    true
+                }
+                "LblUPComp3" => {
+                    x.lbl_up_comp3.clone_from(&y.lbl_up_comp3);
+                    true
+                }
+                "LblUPComp4" => {
+                    x.lbl_up_comp4.clone_from(&y.lbl_up_comp4);
+                    true
+                }
+                "LblUPComp5" => {
+                    x.lbl_up_comp5.clone_from(&y.lbl_up_comp5);
+                    true
+                }
+                "LblUPComp6" => {
+                    x.lbl_up_comp6.clone_from(&y.lbl_up_comp6);
+                    true
+                }
+                "LblTime" => {
+                    x.lbl_time.clone_from(&y.lbl_time);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "Totals" => {
+                    x.totals.clone_from(&y.totals);
+                    true
+                }
+                "Ctlg" => {
+                    x.ctlg.clone_from(&y.ctlg);
+                    true
+                }
+                "CostType" => {
+                    x.cost_type.clone_from(&y.cost_type);
+                    true
+                }
+                "QtyDetermInfo" => {
+                    x.qty_determ_info.clone_from(&y.qty_determ_info);
+                    true
+                }
+                "CtlgSustainability" => {
+                    x.ctlg_sustainability.clone_from(&y.ctlg_sustainability);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQItemRef(x), Element::BoQItemRef(y)) => match name {
+                "Portion" => {
+                    x.portion.clone_from(&y.portion);
+                    true
+                }
+                "AddItem" => {
+                    x.add_item.clone_from(&y.add_item);
+                    true
+                }
+                _ => false,
+            },
+            (Self::BoQText(x), Element::BoQText(y)) => match name {
+                "Style" => {
+                    x.style_.clone_from(&y.style_);
+                    true
+                }
+                _ => false,
+            },
+            (Self::COInfo(x), Element::COInfo(y)) => match name {
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "COPhase" => {
+                    x.co_phase.clone_from(&y.co_phase);
+                    true
+                }
+                "COStatus" => {
+                    x.co_status.clone_from(&y.co_status);
+                    true
+                }
+                "COInit" => {
+                    x.co_init.clone_from(&y.co_init);
+                    true
+                }
+                "COReas" => {
+                    x.co_reas.clone_from(&y.co_reas);
+                    true
+                }
+                "RefBoQCOInfo" => {
+                    x.ref_boq_co_info.clone_from(&y.ref_boq_co_info);
+                    true
+                }
+                "CODate" => {
+                    x.co_date.clone_from(&y.co_date);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CPVCode(x), Element::CPVCode(y)) => match name {
+                "CPVNo" => {
+                    x.cpv_no.clone_from(&y.cpv_no);
+                    true
+                }
+                "CPVText" => {
+                    x.cpv_text.clone_from(&y.cpv_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CTR(x), Element::CTR(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "DPNo" => {
+                    x.dp_no.clone_from(&y.dp_no);
+                    true
+                }
+                "AwardNo" => {
+                    x.award_no.clone_from(&y.award_no);
+                    true
+                }
+                "AcctsPayNo" => {
+                    x.accts_pay_no.clone_from(&y.accts_pay_no);
+                    true
+                }
+                "BidderNo" => {
+                    x.bidder_no.clone_from(&y.bidder_no);
+                    true
+                }
+                "CntryType" => {
+                    x.cntry_type.clone_from(&y.cntry_type);
+                    true
+                }
+                "CntryName" => {
+                    x.cntry_name.clone_from(&y.cntry_name);
+                    true
+                }
+                "SectorType" => {
+                    x.sector_type.clone_from(&y.sector_type);
+                    true
+                }
+                "PrefBidType" => {
+                    x.pref_bid_type.clone_from(&y.pref_bid_type);
+                    true
+                }
+                "SCType" => {
+                    x.sc_type.clone_from(&y.sc_type);
+                    true
+                }
+                "InsAs" => {
+                    x.ins_as.clone_from(&y.ins_as);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CashDiscount(x), Element::CashDiscount(y)) => match name {
+                "CashDiscDays" => {
+                    x.cash_disc_days.clone_from(&y.cash_disc_days);
+                    true
+                }
+                "CashDiscDate" => {
+                    x.cash_disc_date.clone_from(&y.cash_disc_date);
+                    true
+                }
+                "DiscountPcnt" => {
+                    x.discount_pcnt.clone_from(&y.discount_pcnt);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CategoryElement(x), Element::CategoryElement(y)) => match name {
+                "Descr" => {
+                    x.descr.clone_from(&y.descr);
+                    true
+                }
+                "CatID" => {
+                    x.cat_id.clone_from(&y.cat_id);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "Remark" => {
+                    x.remark.clone_from(&y.remark);
+                    true
+                }
+                "Property" => {
+                    x.property.clone_from(&y.property);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                "EleNo" => {
+                    x.ele_no.clone_from(&y.ele_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CategoryElementRef(x), Element::CategoryElementRef(y)) => match name {
+                "Portion" => {
+                    x.portion.clone_from(&y.portion);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CheckNote(x), Element::CheckNote(y)) => match name {
+                "State" => {
+                    x.state.clone_from(&y.state);
+                    true
+                }
+                "CheckDate" => {
+                    x.check_date.clone_from(&y.check_date);
+                    true
+                }
+                "Annotation" => {
+                    x.annotation.clone_from(&y.annotation);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CnstSite(x), Element::CnstSite(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "CnstSiteIDNo" => {
+                    x.cnst_site_id_no.clone_from(&y.cnst_site_id_no);
+                    true
+                }
+                "CnstSiteName" => {
+                    x.cnst_site_name.clone_from(&y.cnst_site_name);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Communication(x), Element::Communication(y)) => match name {
+                "Question" => {
+                    x.question.clone_from(&y.question);
+                    true
+                }
+                "Response" => {
+                    x.response.clone_from(&y.response);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CompleteText(x), Element::CompleteText(y)) => match name {
+                "ComplTSA" => {
+                    x.compl_tsa.clone_from(&y.compl_tsa);
+                    true
+                }
+                "ComplTSB" => {
+                    x.compl_tsb.clone_from(&y.compl_tsb);
+                    true
+                }
+                "DetailTxt" => {
+                    x.detail_txt.clone_from(&y.detail_txt);
+                    true
+                }
+                "OutlineText" => {
+                    x.outline_text.clone_from(&y.outline_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ConsortiumMember(x), Element::ConsortiumMember(y)) => match name {
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ContrValCode(x), Element::ContrValCode(y)) => match name {
+                "Percent" => {
+                    x.percent.clone_from(&y.percent);
+                    true
+                }
+                "Number" => {
+                    x.number.clone_from(&y.number);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CostApproach(x), Element::CostApproach(y)) => match name {
+                "CostApproachQty" => {
+                    x.cost_approach_qty.clone_from(&y.cost_approach_qty);
+                    true
+                }
+                "CostApproachQU" => {
+                    x.cost_approach_qu.clone_from(&y.cost_approach_qu);
+                    true
+                }
+                "Performance" => {
+                    x.performance.clone_from(&y.performance);
+                    true
+                }
+                "Value" => {
+                    x.value_.clone_from(&y.value_);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CostElement(x), Element::CostElement(y)) => match name {
+                "Descr" => {
+                    x.descr.clone_from(&y.descr);
+                    true
+                }
+                "CatID" => {
+                    x.cat_id.clone_from(&y.cat_id);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "Remark" => {
+                    x.remark.clone_from(&y.remark);
+                    true
+                }
+                "Property" => {
+                    x.property.clone_from(&y.property);
+                    true
+                }
+                "BillElement" => {
+                    x.bill_element.clone_from(&y.bill_element);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "UP" => {
+                    x.up.clone_from(&y.up);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                "IT" => {
+                    x.it.clone_from(&y.it);
+                    true
+                }
+                "UPFrom" => {
+                    x.up_from.clone_from(&y.up_from);
+                    true
+                }
+                "UPAvg" => {
+                    x.up_avg.clone_from(&y.up_avg);
+                    true
+                }
+                "UPTo" => {
+                    x.up_to.clone_from(&y.up_to);
+                    true
+                }
+                "RefGroup" => {
+                    x.ref_group.clone_from(&y.ref_group);
+                    true
+                }
+                "EleNo" => {
+                    x.ele_no.clone_from(&y.ele_no);
+                    true
+                }
+                "CostElement" => {
+                    x.cost_element.clone_from(&y.cost_element);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CostElementRef(x), Element::CostElementRef(y)) => match name {
+                "Portion" => {
+                    x.portion.clone_from(&y.portion);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CostType(x), Element::CostType(y)) => match name {
+                "CostDescription" => {
+                    x.cost_description.clone_from(&y.cost_description);
+                    true
+                }
+                "CostTypeUnit" => {
+                    x.cost_type_unit.clone_from(&y.cost_type_unit);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Ctlg(x), Element::Ctlg(y)) => match name {
+                "CtlgID" => {
+                    x.ctlg_id.clone_from(&y.ctlg_id);
+                    true
+                }
+                "CtlgType" => {
+                    x.ctlg_type.clone_from(&y.ctlg_type);
+                    true
+                }
+                "CtlgName" => {
+                    x.ctlg_name.clone_from(&y.ctlg_name);
+                    true
+                }
+                "CtlgAssignType" => {
+                    x.ctlg_assign_type.clone_from(&y.ctlg_assign_type);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CtlgAssign(x), Element::CtlgAssign(y)) => match name {
+                "CtlgID" => {
+                    x.ctlg_id.clone_from(&y.ctlg_id);
+                    true
+                }
+                "CtlgCode" => {
+                    x.ctlg_code.clone_from(&y.ctlg_code);
+                    true
+                }
+                "Quantity" => {
+                    x.quantity.clone_from(&y.quantity);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CtlgSustainability(x), Element::CtlgSustainability(y)) => match name {
+                "IndicatorInfo" => {
+                    x.indicator_info.clone_from(&y.indicator_info);
+                    true
+                }
+                _ => false,
+            },
+            (Self::CustomerInfo(x), Element::CustomerInfo(y)) => match name {
+                "IDNo" => {
+                    x.id_no.clone_from(&y.id_no);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                _ => false,
+            },
+            (Self::DateOfInformation(x), Element::DateOfInformation(y)) => match name {
+                "Date" => {
+                    x.date.clone_from(&y.date);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::DeliveryPlaceInfo(x), Element::DeliveryPlaceInfo(y)) => match name {
+                "IDNo" => {
+                    x.id_no.clone_from(&y.id_no);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Description(x), Element::Description(y)) => match name {
+                "STLBBau" => {
+                    x.stlb_bau.clone_from(&y.stlb_bau);
+                    true
+                }
+                "StLNo" => {
+                    x.st_l_no.clone_from(&y.st_l_no);
+                    true
+                }
+                "WICNo" => {
+                    x.wic_no.clone_from(&y.wic_no);
+                    true
+                }
+                "CompleteText" => {
+                    x.complete_text.clone_from(&y.complete_text);
+                    true
+                }
+                "OutlineText" => {
+                    x.outline_text.clone_from(&y.outline_text);
+                    true
+                }
+                "SubmissionComment" => {
+                    x.submission_comment.clone_from(&y.submission_comment);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Dimension(x), Element::Dimension(y)) => match name {
+                "UM" => {
+                    x.um.clone_from(&y.um);
+                    true
+                }
+                "Height" => {
+                    x.height.clone_from(&y.height);
+                    true
+                }
+                "Width" => {
+                    x.width.clone_from(&y.width);
+                    true
+                }
+                "Length" => {
+                    x.length.clone_from(&y.length);
+                    true
+                }
+                _ => false,
+            },
+            (Self::DimensionElement(x), Element::DimensionElement(y)) => match name {
+                "Descr" => {
+                    x.descr.clone_from(&y.descr);
+                    true
+                }
+                "CatID" => {
+                    x.cat_id.clone_from(&y.cat_id);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "Remark" => {
+                    x.remark.clone_from(&y.remark);
+                    true
+                }
+                "Property" => {
+                    x.property.clone_from(&y.property);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                "EleNo" => {
+                    x.ele_no.clone_from(&y.ele_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::DimensionElementRef(x), Element::DimensionElementRef(y)) => match name {
+                "Portion" => {
+                    x.portion.clone_from(&y.portion);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ECBkdn(x), Element::ECBkdn(y)) => match name {
+                "Type" => {
+                    x.type_.clone_from(&y.type_);
+                    true
+                }
+                "LblOutline" => {
+                    x.lbl_outline.clone_from(&y.lbl_outline);
+                    true
+                }
+                "Length" => {
+                    x.length.clone_from(&y.length);
+                    true
+                }
+                "Num" => {
+                    x.num.clone_from(&y.num);
+                    true
+                }
+                "Alignment" => {
+                    x.alignment.clone_from(&y.alignment);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ECCtgy(x), Element::ECCtgy(y)) => match name {
+                "Descr" => {
+                    x.descr.clone_from(&y.descr);
+                    true
+                }
+                "ECBody" => {
+                    x.ec_body.clone_from(&y.ec_body);
+                    true
+                }
+                "Property" => {
+                    x.property.clone_from(&y.property);
+                    true
+                }
+                "Portion" => {
+                    x.portion.clone_from(&y.portion);
+                    true
+                }
+                "Totals" => {
+                    x.totals.clone_from(&y.totals);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "EleNo" => {
+                    x.ele_no.clone_from(&y.ele_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ECInfo(x), Element::ECInfo(y)) => match name {
+                "Name" => {
+                    x.name.clone_from(&y.name);
+                    true
+                }
+                "LblEC" => {
+                    x.lbl_ec.clone_from(&y.lbl_ec);
+                    true
+                }
+                "ECType" => {
+                    x.ec_type.clone_from(&y.ec_type);
+                    true
+                }
+                "ECMethod" => {
+                    x.ec_method.clone_from(&y.ec_method);
+                    true
+                }
+                "Date" => {
+                    x.date.clone_from(&y.date);
+                    true
+                }
+                "Cur" => {
+                    x.cur.clone_from(&y.cur);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl.clone_from(&y.cur_lbl);
+                    true
+                }
+                "DateOfInformation" => {
+                    x.date_of_information.clone_from(&y.date_of_information);
+                    true
+                }
+                "DateOfPrice" => {
+                    x.date_of_price.clone_from(&y.date_of_price);
+                    true
+                }
+                "ECBkdn" => {
+                    x.ec_bkdn.clone_from(&y.ec_bkdn);
+                    true
+                }
+                "Ctlg" => {
+                    x.ctlg.clone_from(&y.ctlg);
+                    true
+                }
+                "ConsortiumMember" => {
+                    x.consortium_member.clone_from(&y.consortium_member);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "Totals" => {
+                    x.totals.clone_from(&y.totals);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ElementalCosting(x), Element::ElementalCosting(y)) => match name {
+                "DP" => {
+                    x.dp.clone_from(&y.dp);
+                    true
+                }
+                "BoQ" => {
+                    x.boq.clone_from(&y.boq);
+                    true
+                }
+                "ECInfo" => {
+                    x.ec_info.clone_from(&y.ec_info);
+                    true
+                }
+                "ECBody" => {
+                    x.ec_body.clone_from(&y.ec_body);
+                    true
+                }
+                _ => false,
+            },
+            (Self::GAEB(x), Element::GAEB(y)) => match name {
+                "GAEBInfo" => {
+                    x.gaeb_info.clone_from(&y.gaeb_info);
+                    true
+                }
+                "PrjInfo" => {
+                    x.prj_info.clone_from(&y.prj_info);
+                    true
+                }
+                "Award" => {
+                    x.award.clone_from(&y.award);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "Order" => {
+                    x.order.clone_from(&y.order);
+                    true
+                }
+                "QtyDeterm" => {
+                    x.qty_determ.clone_from(&y.qty_determ);
+                    true
+                }
+                "Invoice" => {
+                    x.invoice.clone_from(&y.invoice);
+                    true
+                }
+                "Signature" => {
+                    x.signature.clone_from(&y.signature);
+                    true
+                }
+                _ => false,
+            },
+            (Self::GAEBCost(x), Element::GAEBCost(y)) => match name {
+                "GAEBInfo" => {
+                    x.gaeb_info.clone_from(&y.gaeb_info);
+                    true
+                }
+                "PrjInfo" => {
+                    x.prj_info.clone_from(&y.prj_info);
+                    true
+                }
+                "ElementalCosting" => {
+                    x.elemental_costing.clone_from(&y.elemental_costing);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::GAEBInfo(x), Element::GAEBInfo(y)) => match name {
+                "Version" => {
+                    x.version.clone_from(&y.version);
+                    true
+                }
+                "VersDate" => {
+                    x.vers_date.clone_from(&y.vers_date);
+                    true
+                }
+                "Date" => {
+                    x.date.clone_from(&y.date);
+                    true
+                }
+                "Time" => {
+                    x.time.clone_from(&y.time);
+                    true
+                }
+                "ProgSystem" => {
+                    x.prog_system.clone_from(&y.prog_system);
+                    true
+                }
+                "ProgName" => {
+                    x.prog_name.clone_from(&y.prog_name);
+                    true
+                }
+                "Certific" => {
+                    x.certific.clone_from(&y.certific);
+                    true
+                }
+                _ => false,
+            },
+            (Self::HourItem(x), Element::HourItem(y)) => match name {
+                "MarkupIt" => {
+                    x.markup_it.clone_from(&y.markup_it);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "PredQty" => {
+                    x.pred_qty.clone_from(&y.pred_qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "UP" => {
+                    x.up.clone_from(&y.up);
+                    true
+                }
+                "IT" => {
+                    x.it.clone_from(&y.it);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::IndivAgrInfo(x), Element::IndivAgrInfo(y)) => match name {
+                "InfoPerson" => {
+                    x.info_person.clone_from(&y.info_person);
+                    true
+                }
+                "AttestPerson" => {
+                    x.attest_person.clone_from(&y.attest_person);
+                    true
+                }
+                "CnstSiteLoc" => {
+                    x.cnst_site_loc.clone_from(&y.cnst_site_loc);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InsAs(x), Element::InsAs(y)) => match name {
+                "InsAsName" => {
+                    x.ins_as_name.clone_from(&y.ins_as_name);
+                    true
+                }
+                "InsAsDate" => {
+                    x.ins_as_date.clone_from(&y.ins_as_date);
+                    true
+                }
+                "InsAsNo" => {
+                    x.ins_as_no.clone_from(&y.ins_as_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Invoice(x), Element::Invoice(y)) => match name {
+                "DP" => {
+                    x.dp.clone_from(&y.dp);
+                    true
+                }
+                "OWN" => {
+                    x.own.clone_from(&y.own);
+                    true
+                }
+                "Requester" => {
+                    x.requester.clone_from(&y.requester);
+                    true
+                }
+                "CTR" => {
+                    x.ctr.clone_from(&y.ctr);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "BoQ" => {
+                    x.boq.clone_from(&y.boq);
+                    true
+                }
+                "InvoiceHeader" => {
+                    x.invoice_header.clone_from(&y.invoice_header);
+                    true
+                }
+                "InvoiceCreator" => {
+                    x.invoice_creator.clone_from(&y.invoice_creator);
+                    true
+                }
+                "InvoiceRecipient" => {
+                    x.invoice_recipient.clone_from(&y.invoice_recipient);
+                    true
+                }
+                "CheckNote" => {
+                    x.check_note.clone_from(&y.check_note);
+                    true
+                }
+                "BudgetDept" => {
+                    x.budget_dept.clone_from(&y.budget_dept);
+                    true
+                }
+                "BookingNo" => {
+                    x.booking_no.clone_from(&y.booking_no);
+                    true
+                }
+                "QuantityDeterminationRemark" => {
+                    x.quantity_determination_remark
+                        .clone_from(&y.quantity_determination_remark);
+                    true
+                }
+                "InvoiceShare" => {
+                    x.invoice_share.clone_from(&y.invoice_share);
+                    true
+                }
+                "Terms" => {
+                    x.terms.clone_from(&y.terms);
+                    true
+                }
+                "PaymentMade" => {
+                    x.payment_made.clone_from(&y.payment_made);
+                    true
+                }
+                "InvoiceMadeOut" => {
+                    x.invoice_made_out.clone_from(&y.invoice_made_out);
+                    true
+                }
+                "TotalGross" => {
+                    x.total_gross.clone_from(&y.total_gross);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InvoiceCreator(x), Element::InvoiceCreator(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "TaxNo" => {
+                    x.tax_no.clone_from(&y.tax_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InvoiceHeader(x), Element::InvoiceHeader(y)) => match name {
+                "RefInvoiceNo" => {
+                    x.ref_invoice_no.clone_from(&y.ref_invoice_no);
+                    true
+                }
+                "ServiceProvisionStartDate" => {
+                    x.service_provision_start_date
+                        .clone_from(&y.service_provision_start_date);
+                    true
+                }
+                "ServiceProvisionEndDate" => {
+                    x.service_provision_end_date
+                        .clone_from(&y.service_provision_end_date);
+                    true
+                }
+                "InvoiceNo" => {
+                    x.invoice_no.clone_from(&y.invoice_no);
+                    true
+                }
+                "InvoiceDate" => {
+                    x.invoice_date.clone_from(&y.invoice_date);
+                    true
+                }
+                "InvoiceType" => {
+                    x.invoice_type.clone_from(&y.invoice_type);
+                    true
+                }
+                "CreditNote" => {
+                    x.credit_note.clone_from(&y.credit_note);
+                    true
+                }
+                "SettlementType" => {
+                    x.settlement_type.clone_from(&y.settlement_type);
+                    true
+                }
+                "SequentialNo" => {
+                    x.sequential_no.clone_from(&y.sequential_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InvoiceInfo(x), Element::InvoiceInfo(y)) => match name {
+                "InvoiceNo" => {
+                    x.invoice_no.clone_from(&y.invoice_no);
+                    true
+                }
+                "InvoiceDate" => {
+                    x.invoice_date.clone_from(&y.invoice_date);
+                    true
+                }
+                "Cur" => {
+                    x.cur.clone_from(&y.cur);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl.clone_from(&y.cur_lbl);
+                    true
+                }
+                "StandardText" => {
+                    x.standard_text.clone_from(&y.standard_text);
+                    true
+                }
+                "ValutaDate" => {
+                    x.valuta_date.clone_from(&y.valuta_date);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "Totals" => {
+                    x.totals.clone_from(&y.totals);
+                    true
+                }
+                "InvoiceTotalsGross" => {
+                    x.invoice_totals_gross.clone_from(&y.invoice_totals_gross);
+                    true
+                }
+                "CashDiscount" => {
+                    x.cash_discount.clone_from(&y.cash_discount);
+                    true
+                }
+                "IDNo" => {
+                    x.id_no.clone_from(&y.id_no);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InvoiceMadeOut(x), Element::InvoiceMadeOut(y)) => match name {
+                "TotalVAT" => {
+                    x.total_vat.clone_from(&y.total_vat);
+                    true
+                }
+                "Total" => {
+                    x.total.clone_from(&y.total);
+                    true
+                }
+                "InvoiceDate" => {
+                    x.invoice_date.clone_from(&y.invoice_date);
+                    true
+                }
+                "InvoiceType" => {
+                    x.invoice_type.clone_from(&y.invoice_type);
+                    true
+                }
+                "InvoiceNo" => {
+                    x.invoice_no.clone_from(&y.invoice_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InvoiceRecipient(x), Element::InvoiceRecipient(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "TaxNo" => {
+                    x.tax_no.clone_from(&y.tax_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::InvoiceShare(x), Element::InvoiceShare(y)) => match name {
+                "InvoiceShareType" => {
+                    x.invoice_share_type.clone_from(&y.invoice_share_type);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "Total" => {
+                    x.total.clone_from(&y.total);
+                    true
+                }
+                "Percent" => {
+                    x.percent.clone_from(&y.percent);
+                    true
+                }
+                "CounterClaim" => {
+                    x.counter_claim.clone_from(&y.counter_claim);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Item(x), Element::Item(y)) => match name {
+                "ALNGroupNo" => {
+                    x.aln_group_no.clone_from(&y.aln_group_no);
+                    true
+                }
+                "ALNSerNo" => {
+                    x.aln_ser_no.clone_from(&y.aln_ser_no);
+                    true
+                }
+                "Accepted" => {
+                    x.accepted.clone_from(&y.accepted);
+                    true
+                }
+                "Provis" => {
+                    x.provis.clone_from(&y.provis);
+                    true
+                }
+                "ProvisAccpt" => {
+                    x.provis_accpt.clone_from(&y.provis_accpt);
+                    true
+                }
+                "LumpSumItem" => {
+                    x.lump_sum_item.clone_from(&y.lump_sum_item);
+                    true
+                }
+                "NotAppl" => {
+                    x.not_appl.clone_from(&y.not_appl);
+                    true
+                }
+                "HourIt" => {
+                    x.hour_it.clone_from(&y.hour_it);
+                    true
+                }
+                "KeyIt" => {
+                    x.key_it.clone_from(&y.key_it);
+                    true
+                }
+                "UPBkdn" => {
+                    x.up_bkdn.clone_from(&y.up_bkdn);
+                    true
+                }
+                "MarkupIt" => {
+                    x.markup_it.clone_from(&y.markup_it);
+                    true
+                }
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "COStatus" => {
+                    x.co_status.clone_from(&y.co_status);
+                    true
+                }
+                "RefDescr" => {
+                    x.ref_descr.clone_from(&y.ref_descr);
+                    true
+                }
+                "RefRNo" => {
+                    x.ref_r_no.clone_from(&y.ref_r_no);
+                    true
+                }
+                "RefPerfNo" => {
+                    x.ref_perf_no.clone_from(&y.ref_perf_no);
+                    true
+                }
+                "HoldOutType" => {
+                    x.hold_out_type.clone_from(&y.hold_out_type);
+                    true
+                }
+                "UseDur" => {
+                    x.use_dur.clone_from(&y.use_dur);
+                    true
+                }
+                "UseDurLblTime" => {
+                    x.use_dur_lbl_time.clone_from(&y.use_dur_lbl_time);
+                    true
+                }
+                "RefBaseItem" => {
+                    x.ref_base_item.clone_from(&y.ref_base_item);
+                    true
+                }
+                "QtyTBD" => {
+                    x.qty_tbd.clone_from(&y.qty_tbd);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QtySplit" => {
+                    x.qty_split.clone_from(&y.qty_split);
+                    true
+                }
+                "PredQty" => {
+                    x.pred_qty.clone_from(&y.pred_qty);
+                    true
+                }
+                "BillQty" => {
+                    x.bill_qty.clone_from(&y.bill_qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "UP" => {
+                    x.up.clone_from(&y.up);
+                    true
+                }
+                "UP110" => {
+                    x.up110.clone_from(&y.up110);
+                    true
+                }
+                "UPComp1" => {
+                    x.up_comp1.clone_from(&y.up_comp1);
+                    true
+                }
+                "UPComp2" => {
+                    x.up_comp2.clone_from(&y.up_comp2);
+                    true
+                }
+                "UPComp3" => {
+                    x.up_comp3.clone_from(&y.up_comp3);
+                    true
+                }
+                "UPComp4" => {
+                    x.up_comp4.clone_from(&y.up_comp4);
+                    true
+                }
+                "UPComp5" => {
+                    x.up_comp5.clone_from(&y.up_comp5);
+                    true
+                }
+                "UPComp6" => {
+                    x.up_comp6.clone_from(&y.up_comp6);
+                    true
+                }
+                "DiscountPcnt" => {
+                    x.discount_pcnt.clone_from(&y.discount_pcnt);
+                    true
+                }
+                "UPFrom" => {
+                    x.up_from.clone_from(&y.up_from);
+                    true
+                }
+                "UPAvg" => {
+                    x.up_avg.clone_from(&y.up_avg);
+                    true
+                }
+                "UPTo" => {
+                    x.up_to.clone_from(&y.up_to);
+                    true
+                }
+                "UPWgFrom" => {
+                    x.up_wg_from.clone_from(&y.up_wg_from);
+                    true
+                }
+                "UPWgAvg" => {
+                    x.up_wg_avg.clone_from(&y.up_wg_avg);
+                    true
+                }
+                "UPWgTo" => {
+                    x.up_wg_to.clone_from(&y.up_wg_to);
+                    true
+                }
+                "IT" => {
+                    x.it.clone_from(&y.it);
+                    true
+                }
+                "VAT" => {
+                    x.vat.clone_from(&y.vat);
+                    true
+                }
+                "PriceInfo" => {
+                    x.price_info.clone_from(&y.price_info);
+                    true
+                }
+                "TimeQu" => {
+                    x.time_qu.clone_from(&y.time_qu);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "BidComm" => {
+                    x.bid_comm.clone_from(&y.bid_comm);
+                    true
+                }
+                "SumDescr" => {
+                    x.sum_descr.clone_from(&y.sum_descr);
+                    true
+                }
+                "SubDescr" => {
+                    x.sub_descr.clone_from(&y.sub_descr);
+                    true
+                }
+                "Product" => {
+                    x.product.clone_from(&y.product);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status.clone_from(&y.alter_bid_status);
+                    true
+                }
+                "CostApproach" => {
+                    x.cost_approach.clone_from(&y.cost_approach);
+                    true
+                }
+                "QtyDeterm" => {
+                    x.qty_determ.clone_from(&y.qty_determ);
+                    true
+                }
+                "NotOffered" => {
+                    x.not_offered.clone_from(&y.not_offered);
+                    true
+                }
+                "CheckNote" => {
+                    x.check_note.clone_from(&y.check_note);
+                    true
+                }
+                "BidUpDownReq" => {
+                    x.bid_up_down_req.clone_from(&y.bid_up_down_req);
+                    true
+                }
+                "BidUpDownPct" => {
+                    x.bid_up_down_pct.clone_from(&y.bid_up_down_pct);
+                    true
+                }
+                "Sustainability" => {
+                    x.sustainability.clone_from(&y.sustainability);
+                    true
+                }
+                _ => false,
+            },
+            (Self::LotGrp(x), Element::LotGrp(y)) => match name {
+                "LotGrNo" => {
+                    x.lot_gr_no.clone_from(&y.lot_gr_no);
+                    true
+                }
+                "RefLotNo" => {
+                    x.ref_lot_no.clone_from(&y.ref_lot_no);
+                    true
+                }
+                "Totals" => {
+                    x.totals.clone_from(&y.totals);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MaintInfo(x), Element::MaintInfo(y)) => match name {
+                "MaintType" => {
+                    x.maint_type.clone_from(&y.maint_type);
+                    true
+                }
+                "ProcessType" => {
+                    x.process_type.clone_from(&y.process_type);
+                    true
+                }
+                "ContrTransDate" => {
+                    x.contr_trans_date.clone_from(&y.contr_trans_date);
+                    true
+                }
+                "ContrTransTime" => {
+                    x.contr_trans_time.clone_from(&y.contr_trans_time);
+                    true
+                }
+                "ContrLaw" => {
+                    x.contr_law.clone_from(&y.contr_law);
+                    true
+                }
+                "Deadline" => {
+                    x.deadline.clone_from(&y.deadline);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MarkupItem(x), Element::MarkupItem(y)) => match name {
+                "ALNGroupNo" => {
+                    x.aln_group_no.clone_from(&y.aln_group_no);
+                    true
+                }
+                "ALNSerNo" => {
+                    x.aln_ser_no.clone_from(&y.aln_ser_no);
+                    true
+                }
+                "Accepted" => {
+                    x.accepted.clone_from(&y.accepted);
+                    true
+                }
+                "Provis" => {
+                    x.provis.clone_from(&y.provis);
+                    true
+                }
+                "ProvisAccpt" => {
+                    x.provis_accpt.clone_from(&y.provis_accpt);
+                    true
+                }
+                "NotAppl" => {
+                    x.not_appl.clone_from(&y.not_appl);
+                    true
+                }
+                "HourIt" => {
+                    x.hour_it.clone_from(&y.hour_it);
+                    true
+                }
+                "KeyIt" => {
+                    x.key_it.clone_from(&y.key_it);
+                    true
+                }
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "COStatus" => {
+                    x.co_status.clone_from(&y.co_status);
+                    true
+                }
+                "RefDescr" => {
+                    x.ref_descr.clone_from(&y.ref_descr);
+                    true
+                }
+                "RefRNo" => {
+                    x.ref_r_no.clone_from(&y.ref_r_no);
+                    true
+                }
+                "RefPerfNo" => {
+                    x.ref_perf_no.clone_from(&y.ref_perf_no);
+                    true
+                }
+                "MarkupType" => {
+                    x.markup_type.clone_from(&y.markup_type);
+                    true
+                }
+                "MarkupSubQty" => {
+                    x.markup_sub_qty.clone_from(&y.markup_sub_qty);
+                    true
+                }
+                "ITMarkup" => {
+                    x.it_markup.clone_from(&y.it_markup);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                "DiscountPcnt" => {
+                    x.discount_pcnt.clone_from(&y.discount_pcnt);
+                    true
+                }
+                "IT" => {
+                    x.it.clone_from(&y.it);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status.clone_from(&y.alter_bid_status);
+                    true
+                }
+                "CheckNote" => {
+                    x.check_note.clone_from(&y.check_note);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MarkupItemCTR(x), Element::MarkupItemCTR(y)) => match name {
+                "RefItem" => {
+                    x.ref_item.clone_from(&y.ref_item);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MarkupItemOWN(x), Element::MarkupItemOWN(y)) => match name {
+                "RefItem" => {
+                    x.ref_item.clone_from(&y.ref_item);
+                    true
+                }
+                "Markup" => {
+                    x.markup.clone_from(&y.markup);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MarkupSubQty(x), Element::MarkupSubQty(y)) => match name {
+                "RefItem" => {
+                    x.ref_item.clone_from(&y.ref_item);
+                    true
+                }
+                "SubQty" => {
+                    x.sub_qty.clone_from(&y.sub_qty);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MastAgrInfo(x), Element::MastAgrInfo(y)) => match name {
+                "BidUpDown" => {
+                    x.bid_up_down.clone_from(&y.bid_up_down);
+                    true
+                }
+                "MastAgrLbl" => {
+                    x.mast_agr_lbl.clone_from(&y.mast_agr_lbl);
+                    true
+                }
+                "MastAgrNo" => {
+                    x.mast_agr_no.clone_from(&y.mast_agr_no);
+                    true
+                }
+                "Descrip" => {
+                    x.descrip.clone_from(&y.descrip);
+                    true
+                }
+                "MastAgrBeg" => {
+                    x.mast_agr_beg.clone_from(&y.mast_agr_beg);
+                    true
+                }
+                "MastAgrDur" => {
+                    x.mast_agr_dur.clone_from(&y.mast_agr_dur);
+                    true
+                }
+                "MastAgrEnd" => {
+                    x.mast_agr_end.clone_from(&y.mast_agr_end);
+                    true
+                }
+                "MastAgrDate" => {
+                    x.mast_agr_date.clone_from(&y.mast_agr_date);
+                    true
+                }
+                "MastAgrVers" => {
+                    x.mast_agr_vers.clone_from(&y.mast_agr_vers);
+                    true
+                }
+                "TotContrVal" => {
+                    x.tot_contr_val.clone_from(&y.tot_contr_val);
+                    true
+                }
+                "MinContrVal" => {
+                    x.min_contr_val.clone_from(&y.min_contr_val);
+                    true
+                }
+                "MinContrAwd" => {
+                    x.min_contr_awd.clone_from(&y.min_contr_awd);
+                    true
+                }
+                "MaxContrVal" => {
+                    x.max_contr_val.clone_from(&y.max_contr_val);
+                    true
+                }
+                "ContrValCode" => {
+                    x.contr_val_code.clone_from(&y.contr_val_code);
+                    true
+                }
+                "AwardAgencyAdr" => {
+                    x.award_agency_adr.clone_from(&y.award_agency_adr);
+                    true
+                }
+                "CostResponsible" => {
+                    x.cost_responsible.clone_from(&y.cost_responsible);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MaterialItem(x), Element::MaterialItem(y)) => match name {
+                "PredIT" => {
+                    x.pred_it.clone_from(&y.pred_it);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "BidUpDownPct" => {
+                    x.bid_up_down_pct.clone_from(&y.bid_up_down_pct);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::MetalResources(x), Element::MetalResources(y)) => match name {
+                "Resource" => {
+                    x.resource.clone_from(&y.resource);
+                    true
+                }
+                "WeigthPartValue" => {
+                    x.weigth_part_value.clone_from(&y.weigth_part_value);
+                    true
+                }
+                "WPU" => {
+                    x.wpu.clone_from(&y.wpu);
+                    true
+                }
+                "BaseValue" => {
+                    x.base_value.clone_from(&y.base_value);
+                    true
+                }
+                "BU" => {
+                    x.bu.clone_from(&y.bu);
+                    true
+                }
+                "BaseDELQuotation" => {
+                    x.base_del_quotation.clone_from(&y.base_del_quotation);
+                    true
+                }
+                "CurDELQuotation" => {
+                    x.cur_del_quotation.clone_from(&y.cur_del_quotation);
+                    true
+                }
+                _ => false,
+            },
+            (Self::NotifSite(x), Element::NotifSite(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "NotifSiteIDNo" => {
+                    x.notif_site_id_no.clone_from(&y.notif_site_id_no);
+                    true
+                }
+                "NotifSiteName" => {
+                    x.notif_site_name.clone_from(&y.notif_site_name);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::OWN(x), Element::OWN(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "DPNo" => {
+                    x.dp_no.clone_from(&y.dp_no);
+                    true
+                }
+                "AwardNo" => {
+                    x.award_no.clone_from(&y.award_no);
+                    true
+                }
+                "AcctRecNo" => {
+                    x.acct_rec_no.clone_from(&y.acct_rec_no);
+                    true
+                }
+                "CntryType" => {
+                    x.cntry_type.clone_from(&y.cntry_type);
+                    true
+                }
+                "CntryName" => {
+                    x.cntry_name.clone_from(&y.cntry_name);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Order(x), Element::Order(y)) => match name {
+                "DP" => {
+                    x.dp.clone_from(&y.dp);
+                    true
+                }
+                "OrderInfo" => {
+                    x.order_info.clone_from(&y.order_info);
+                    true
+                }
+                "SupplierInfo" => {
+                    x.supplier_info.clone_from(&y.supplier_info);
+                    true
+                }
+                "CustomerInfo" => {
+                    x.customer_info.clone_from(&y.customer_info);
+                    true
+                }
+                "DeliveryPlaceInfo" => {
+                    x.delivery_place_info.clone_from(&y.delivery_place_info);
+                    true
+                }
+                "PlannerInfo" => {
+                    x.planner_info.clone_from(&y.planner_info);
+                    true
+                }
+                "InvoiceInfo" => {
+                    x.invoice_info.clone_from(&y.invoice_info);
+                    true
+                }
+                "OrderItem" => {
+                    x.order_item.clone_from(&y.order_item);
+                    true
+                }
+                _ => false,
+            },
+            (Self::OrderInfo(x), Element::OrderInfo(y)) => match name {
+                "Inquiry" => {
+                    x.inquiry.clone_from(&y.inquiry);
+                    true
+                }
+                "CallOrder" => {
+                    x.call_order.clone_from(&y.call_order);
+                    true
+                }
+                "RepOrder" => {
+                    x.rep_order.clone_from(&y.rep_order);
+                    true
+                }
+                "InquiryNo" => {
+                    x.inquiry_no.clone_from(&y.inquiry_no);
+                    true
+                }
+                "OfferNo" => {
+                    x.offer_no.clone_from(&y.offer_no);
+                    true
+                }
+                "PartNo" => {
+                    x.part_no.clone_from(&y.part_no);
+                    true
+                }
+                "OrderConfNo" => {
+                    x.order_conf_no.clone_from(&y.order_conf_no);
+                    true
+                }
+                "TenderDate" => {
+                    x.tender_date.clone_from(&y.tender_date);
+                    true
+                }
+                "DeliveryType" => {
+                    x.delivery_type.clone_from(&y.delivery_type);
+                    true
+                }
+                "DeliveryWeek" => {
+                    x.delivery_week.clone_from(&y.delivery_week);
+                    true
+                }
+                "DeliveryDate" => {
+                    x.delivery_date.clone_from(&y.delivery_date);
+                    true
+                }
+                "DeliveryTime" => {
+                    x.delivery_time.clone_from(&y.delivery_time);
+                    true
+                }
+                "FixedPriceDate" => {
+                    x.fixed_price_date.clone_from(&y.fixed_price_date);
+                    true
+                }
+                "ModeOfShipment" => {
+                    x.mode_of_shipment.clone_from(&y.mode_of_shipment);
+                    true
+                }
+                "Cur" => {
+                    x.cur.clone_from(&y.cur);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl.clone_from(&y.cur_lbl);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "OfferFixedPriceDate" => {
+                    x.offer_fixed_price_date
+                        .clone_from(&y.offer_fixed_price_date);
+                    true
+                }
+                "OfferFixedPriceWeek" => {
+                    x.offer_fixed_price_week
+                        .clone_from(&y.offer_fixed_price_week);
+                    true
+                }
+                "CustomerBoQBkdn" => {
+                    x.customer_boq_bkdn.clone_from(&y.customer_boq_bkdn);
+                    true
+                }
+                "SupplierBoQBkdn" => {
+                    x.supplier_boq_bkdn.clone_from(&y.supplier_boq_bkdn);
+                    true
+                }
+                "PriceModification" => {
+                    x.price_modification.clone_from(&y.price_modification);
+                    true
+                }
+                "VAT" => {
+                    x.vat.clone_from(&y.vat);
+                    true
+                }
+                "CashDiscount" => {
+                    x.cash_discount.clone_from(&y.cash_discount);
+                    true
+                }
+                "Quotation" => {
+                    x.quotation.clone_from(&y.quotation);
+                    true
+                }
+                "SpecialPayTime" => {
+                    x.special_pay_time.clone_from(&y.special_pay_time);
+                    true
+                }
+                "Ctlg" => {
+                    x.ctlg.clone_from(&y.ctlg);
+                    true
+                }
+                "CustomerReferenceNo" => {
+                    x.customer_reference_no.clone_from(&y.customer_reference_no);
+                    true
+                }
+                "SupplierReferenceNo" => {
+                    x.supplier_reference_no.clone_from(&y.supplier_reference_no);
+                    true
+                }
+                "DeliveryNo" => {
+                    x.delivery_no.clone_from(&y.delivery_no);
+                    true
+                }
+                "DeliveryNoteVoucherDate" => {
+                    x.delivery_note_voucher_date
+                        .clone_from(&y.delivery_note_voucher_date);
+                    true
+                }
+                "TotalWeight" => {
+                    x.total_weight.clone_from(&y.total_weight);
+                    true
+                }
+                "UW" => {
+                    x.uw.clone_from(&y.uw);
+                    true
+                }
+                "ProvisionDate" => {
+                    x.provision_date.clone_from(&y.provision_date);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::OrderItem(x), Element::OrderItem(y)) => match name {
+                "ItemChara" => {
+                    x.item_chara.clone_from(&y.item_chara);
+                    true
+                }
+                "ItemType" => {
+                    x.item_type.clone_from(&y.item_type);
+                    true
+                }
+                "RepOrder" => {
+                    x.rep_order.clone_from(&y.rep_order);
+                    true
+                }
+                "RefItems" => {
+                    x.ref_items.clone_from(&y.ref_items);
+                    true
+                }
+                "DeliveryChara" => {
+                    x.delivery_chara.clone_from(&y.delivery_chara);
+                    true
+                }
+                "Service" => {
+                    x.service.clone_from(&y.service);
+                    true
+                }
+                "EAN" => {
+                    x.ean.clone_from(&y.ean);
+                    true
+                }
+                "ArtNoID" => {
+                    x.art_no_id.clone_from(&y.art_no_id);
+                    true
+                }
+                "ArtNo" => {
+                    x.art_no.clone_from(&y.art_no);
+                    true
+                }
+                "SupplierArtNoID" => {
+                    x.supplier_art_no_id.clone_from(&y.supplier_art_no_id);
+                    true
+                }
+                "SupplierArtNo" => {
+                    x.supplier_art_no.clone_from(&y.supplier_art_no);
+                    true
+                }
+                "CustomerArtNo" => {
+                    x.customer_art_no.clone_from(&y.customer_art_no);
+                    true
+                }
+                "CatalogArtNo" => {
+                    x.catalog_art_no.clone_from(&y.catalog_art_no);
+                    true
+                }
+                "CatalogNo" => {
+                    x.catalog_no.clone_from(&y.catalog_no);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "StorageGoods" => {
+                    x.storage_goods.clone_from(&y.storage_goods);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "BidComm" => {
+                    x.bid_comm.clone_from(&y.bid_comm);
+                    true
+                }
+                "OfferPrice" => {
+                    x.offer_price.clone_from(&y.offer_price);
+                    true
+                }
+                "NetPrice" => {
+                    x.net_price.clone_from(&y.net_price);
+                    true
+                }
+                "PriceBasis" => {
+                    x.price_basis.clone_from(&y.price_basis);
+                    true
+                }
+                "AQU" => {
+                    x.aqu.clone_from(&y.aqu);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "ModeOfShipment" => {
+                    x.mode_of_shipment.clone_from(&y.mode_of_shipment);
+                    true
+                }
+                "KindOfDate" => {
+                    x.kind_of_date.clone_from(&y.kind_of_date);
+                    true
+                }
+                "DeliveryDate" => {
+                    x.delivery_date.clone_from(&y.delivery_date);
+                    true
+                }
+                "DeliveryTime" => {
+                    x.delivery_time.clone_from(&y.delivery_time);
+                    true
+                }
+                "DeliveryWeek" => {
+                    x.delivery_week.clone_from(&y.delivery_week);
+                    true
+                }
+                "PriceModification" => {
+                    x.price_modification.clone_from(&y.price_modification);
+                    true
+                }
+                "PriceChara" => {
+                    x.price_chara.clone_from(&y.price_chara);
+                    true
+                }
+                "VAT" => {
+                    x.vat.clone_from(&y.vat);
+                    true
+                }
+                "ProvisionDate" => {
+                    x.provision_date.clone_from(&y.provision_date);
+                    true
+                }
+                "UserValue" => {
+                    x.user_value.clone_from(&y.user_value);
+                    true
+                }
+                "Dimension" => {
+                    x.dimension.clone_from(&y.dimension);
+                    true
+                }
+                "Weight" => {
+                    x.weight.clone_from(&y.weight);
+                    true
+                }
+                "UW" => {
+                    x.uw.clone_from(&y.uw);
+                    true
+                }
+                "TechnClarification" => {
+                    x.techn_clarification.clone_from(&y.techn_clarification);
+                    true
+                }
+                "OrderPosNo" => {
+                    x.order_pos_no.clone_from(&y.order_pos_no);
+                    true
+                }
+                "CountryOfOrigin" => {
+                    x.country_of_origin.clone_from(&y.country_of_origin);
+                    true
+                }
+                "Discountable" => {
+                    x.discountable.clone_from(&y.discountable);
+                    true
+                }
+                "MetalResources" => {
+                    x.metal_resources.clone_from(&y.metal_resources);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::OrderTotals(x), Element::OrderTotals(y)) => match name {
+                "VATRate" => {
+                    x.vat_rate.clone_from(&y.vat_rate);
+                    true
+                }
+                "ItemTotal" => {
+                    x.item_total.clone_from(&y.item_total);
+                    true
+                }
+                _ => false,
+            },
+            (Self::OutlTxt(x), Element::OutlTxt(y)) => match name {
+                "Style" => {
+                    x.style_.clone_from(&y.style_);
+                    true
+                }
+                _ => false,
+            },
+            (Self::OutlineText(x), Element::OutlineText(y)) => match name {
+                "OutlTSA" => {
+                    x.outl_tsa.clone_from(&y.outl_tsa);
+                    true
+                }
+                "OutlTxt" => {
+                    x.outl_txt.clone_from(&y.outl_txt);
+                    true
+                }
+                _ => false,
+            },
+            (Self::PaymentMade(x), Element::PaymentMade(y)) => match name {
+                "TotalVAT" => {
+                    x.total_vat.clone_from(&y.total_vat);
+                    true
+                }
+                "DiscountAmt" => {
+                    x.discount_amt.clone_from(&y.discount_amt);
+                    true
+                }
+                "DiscountVATAmt" => {
+                    x.discount_vat_amt.clone_from(&y.discount_vat_amt);
+                    true
+                }
+                "Total" => {
+                    x.total.clone_from(&y.total);
+                    true
+                }
+                "PaymentDate" => {
+                    x.payment_date.clone_from(&y.payment_date);
+                    true
+                }
+                "InvoiceType" => {
+                    x.invoice_type.clone_from(&y.invoice_type);
+                    true
+                }
+                "InvoiceNo" => {
+                    x.invoice_no.clone_from(&y.invoice_no);
+                    true
+                }
+                "PaymentNo" => {
+                    x.payment_no.clone_from(&y.payment_no);
+                    true
+                }
+                "PaymentNote" => {
+                    x.payment_note.clone_from(&y.payment_note);
+                    true
+                }
+                _ => false,
+            },
+            (Self::PerfDescr(x), Element::PerfDescr(y)) => match name {
+                "PerfNo" => {
+                    x.perf_no.clone_from(&y.perf_no);
+                    true
+                }
+                "PerfLbl" => {
+                    x.perf_lbl.clone_from(&y.perf_lbl);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status.clone_from(&y.alter_bid_status);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::PlannerInfo(x), Element::PlannerInfo(y)) => match name {
+                "IDNo" => {
+                    x.id_no.clone_from(&y.id_no);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                _ => false,
+            },
+            (Self::PriceModification(x), Element::PriceModification(y)) => match name {
+                "Type" => {
+                    x.type_.clone_from(&y.type_);
+                    true
+                }
+                "SubQty" => {
+                    x.sub_qty.clone_from(&y.sub_qty);
+                    true
+                }
+                "Threshold" => {
+                    x.threshold.clone_from(&y.threshold);
+                    true
+                }
+                "Name" => {
+                    x.name.clone_from(&y.name);
+                    true
+                }
+                "Quotation" => {
+                    x.quotation.clone_from(&y.quotation);
+                    true
+                }
+                "DiscountPcnt" => {
+                    x.discount_pcnt.clone_from(&y.discount_pcnt);
+                    true
+                }
+                "DiscountAbs" => {
+                    x.discount_abs.clone_from(&y.discount_abs);
+                    true
+                }
+                "MarkupPcnt" => {
+                    x.markup_pcnt.clone_from(&y.markup_pcnt);
+                    true
+                }
+                "MarkupAbs" => {
+                    x.markup_abs.clone_from(&y.markup_abs);
+                    true
+                }
+                "Multiplicator" => {
+                    x.multiplicator.clone_from(&y.multiplicator);
+                    true
+                }
+                _ => false,
+            },
+            (Self::PrjInfo(x), Element::PrjInfo(y)) => match name {
+                "NamePrj" => {
+                    x.name_prj.clone_from(&y.name_prj);
+                    true
+                }
+                "PrjID" => {
+                    x.prj_id.clone_from(&y.prj_id);
+                    true
+                }
+                "LblPrj" => {
+                    x.lbl_prj.clone_from(&y.lbl_prj);
+                    true
+                }
+                "Descrip" => {
+                    x.descrip.clone_from(&y.descrip);
+                    true
+                }
+                "Cur" => {
+                    x.cur.clone_from(&y.cur);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl.clone_from(&y.cur_lbl);
+                    true
+                }
+                "BidCommPerm" => {
+                    x.bid_comm_perm.clone_from(&y.bid_comm_perm);
+                    true
+                }
+                "AlterBidPerm" => {
+                    x.alter_bid_perm.clone_from(&y.alter_bid_perm);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "UPFracDig" => {
+                    x.up_frac_dig.clone_from(&y.up_frac_dig);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                "RefPrjName" => {
+                    x.ref_prj_name.clone_from(&y.ref_prj_name);
+                    true
+                }
+                "RefPrjID" => {
+                    x.ref_prj_id.clone_from(&y.ref_prj_id);
+                    true
+                }
+                "Communication" => {
+                    x.communication.clone_from(&y.communication);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Product(x), Element::Product(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                "Article" => {
+                    x.article.clone_from(&y.article);
+                    true
+                }
+                _ => false,
+            },
+            (Self::ProjectBoQItemRef(x), Element::ProjectBoQItemRef(y)) => match name {
+                "BoQName" => {
+                    x.boq_name.clone_from(&y.boq_name);
+                    true
+                }
+                "BoQItemRNo" => {
+                    x.boq_item_r_no.clone_from(&y.boq_item_r_no);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Property(x), Element::Property(y)) => match name {
+                "Name" => {
+                    x.name.clone_from(&y.name);
+                    true
+                }
+                "LblProp" => {
+                    x.lbl_prop.clone_from(&y.lbl_prop);
+                    true
+                }
+                "ArithmeticQuantityApproach" => {
+                    x.arithmetic_quantity_approach
+                        .clone_from(&y.arithmetic_quantity_approach);
+                    true
+                }
+                "ValueQuantityApproach" => {
+                    x.value_quantity_approach
+                        .clone_from(&y.value_quantity_approach);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "Type" => {
+                    x.type_.clone_from(&y.type_);
+                    true
+                }
+                "CAD_ID" => {
+                    x.cad_id.clone_from(&y.cad_id);
+                    true
+                }
+                _ => false,
+            },
+            (Self::QDetermItem(x), Element::QDetermItem(y)) => match name {
+                "QTakeoff" => {
+                    x.q_takeoff.clone_from(&y.q_takeoff);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::QtyDeterm(x), Element::QtyDeterm(y)) => match name {
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QDetermItem" => {
+                    x.q_determ_item.clone_from(&y.q_determ_item);
+                    true
+                }
+                _ => false,
+            },
+            (Self::QtyDetermInfo(x), Element::QtyDetermInfo(y)) => match name {
+                "MethodDescription" => {
+                    x.method_description.clone_from(&y.method_description);
+                    true
+                }
+                "OrdDescr" => {
+                    x.ord_descr.clone_from(&y.ord_descr);
+                    true
+                }
+                "ProjDescr" => {
+                    x.proj_descr.clone_from(&y.proj_descr);
+                    true
+                }
+                "ServiceProvisionStartDate" => {
+                    x.service_provision_start_date
+                        .clone_from(&y.service_provision_start_date);
+                    true
+                }
+                "ServiceProvisionEndDate" => {
+                    x.service_provision_end_date
+                        .clone_from(&y.service_provision_end_date);
+                    true
+                }
+                "Creator" => {
+                    x.creator.clone_from(&y.creator);
+                    true
+                }
+                "Profiler" => {
+                    x.profiler.clone_from(&y.profiler);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::QtyDetermination(x), Element::QtyDetermination(y)) => match name {
+                "PrjInfo" => {
+                    x.prj_info.clone_from(&y.prj_info);
+                    true
+                }
+                "QtyDetermInfo" => {
+                    x.qty_determ_info.clone_from(&y.qty_determ_info);
+                    true
+                }
+                "DP" => {
+                    x.dp.clone_from(&y.dp);
+                    true
+                }
+                "OWN" => {
+                    x.own.clone_from(&y.own);
+                    true
+                }
+                "CTR" => {
+                    x.ctr.clone_from(&y.ctr);
+                    true
+                }
+                "BoQ" => {
+                    x.boq.clone_from(&y.boq);
+                    true
+                }
+                _ => false,
+            },
+            (Self::QtySplit(x), Element::QtySplit(y)) => match name {
+                "QtyPcnt" => {
+                    x.qty_pcnt.clone_from(&y.qty_pcnt);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Quotation(x), Element::Quotation(y)) => match name {
+                "Kind" => {
+                    x.kind.clone_from(&y.kind);
+                    true
+                }
+                "PriceFrom" => {
+                    x.price_from.clone_from(&y.price_from);
+                    true
+                }
+                "PriceTo" => {
+                    x.price_to.clone_from(&y.price_to);
+                    true
+                }
+                "Cur" => {
+                    x.cur.clone_from(&y.cur);
+                    true
+                }
+                "CurLbl" => {
+                    x.cur_lbl.clone_from(&y.cur_lbl);
+                    true
+                }
+                "ConversionRate" => {
+                    x.conversion_rate.clone_from(&y.conversion_rate);
+                    true
+                }
+                "Weight" => {
+                    x.weight.clone_from(&y.weight);
+                    true
+                }
+                "UW" => {
+                    x.uw.clone_from(&y.uw);
+                    true
+                }
+                "WeightPart" => {
+                    x.weight_part.clone_from(&y.weight_part);
+                    true
+                }
+                _ => false,
+            },
+            (Self::RefGroup(x), Element::RefGroup(y)) => match name {
+                "Title" => {
+                    x.title.clone_from(&y.title);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Remark(x), Element::Remark(y)) => match name {
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "CONo" => {
+                    x.co_no.clone_from(&y.co_no);
+                    true
+                }
+                "AlterBidStatus" => {
+                    x.alter_bid_status.clone_from(&y.alter_bid_status);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Requester(x), Element::Requester(y)) => match name {
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "RequestIDNo" => {
+                    x.request_id_no.clone_from(&y.request_id_no);
+                    true
+                }
+                "RequestName" => {
+                    x.request_name.clone_from(&y.request_name);
+                    true
+                }
+                "AddText" => {
+                    x.add_text.clone_from(&y.add_text);
+                    true
+                }
+                _ => false,
+            },
+            (Self::STLBBau(x), Element::STLBBau(y)) => match name {
+                "STLBBauCtlg" => {
+                    x.stlb_bau_ctlg.clone_from(&y.stlb_bau_ctlg);
+                    true
+                }
+                "STLBBauID" => {
+                    x.stlb_bau_id.clone_from(&y.stlb_bau_id);
+                    true
+                }
+                _ => false,
+            },
+            (Self::STLBBauCtlg(x), Element::STLBBauCtlg(y)) => match name {
+                "CtlgName" => {
+                    x.ctlg_name.clone_from(&y.ctlg_name);
+                    true
+                }
+                "VersDate" => {
+                    x.vers_date.clone_from(&y.vers_date);
+                    true
+                }
+                "WCtg" => {
+                    x.w_ctg.clone_from(&y.w_ctg);
+                    true
+                }
+                "Group" => {
+                    x.group.clone_from(&y.group);
+                    true
+                }
+                "CostGrp" => {
+                    x.cost_grp.clone_from(&y.cost_grp);
+                    true
+                }
+                _ => false,
+            },
+            (Self::STLBBauID(x), Element::STLBBauID(y)) => match name {
+                "ArtChrIdent" => {
+                    x.art_chr_ident.clone_from(&y.art_chr_ident);
+                    true
+                }
+                "ArtChIdx" => {
+                    x.art_ch_idx.clone_from(&y.art_ch_idx);
+                    true
+                }
+                "ChVIdent" => {
+                    x.ch_v_ident.clone_from(&y.ch_v_ident);
+                    true
+                }
+                "OutlTextPart" => {
+                    x.outl_text_part.clone_from(&y.outl_text_part);
+                    true
+                }
+                _ => false,
+            },
+            (Self::SubDescr(x), Element::SubDescr(y)) => match name {
+                "SubDNo" => {
+                    x.sub_d_no.clone_from(&y.sub_d_no);
+                    true
+                }
+                "Description" => {
+                    x.description.clone_from(&y.description);
+                    true
+                }
+                "QtySpec" => {
+                    x.qty_spec.clone_from(&y.qty_spec);
+                    true
+                }
+                "QtyTBD" => {
+                    x.qty_tbd.clone_from(&y.qty_tbd);
+                    true
+                }
+                "Qty" => {
+                    x.qty.clone_from(&y.qty);
+                    true
+                }
+                "QU" => {
+                    x.qu.clone_from(&y.qu);
+                    true
+                }
+                "UPSpec" => {
+                    x.up_spec.clone_from(&y.up_spec);
+                    true
+                }
+                "UPBkdn" => {
+                    x.up_bkdn.clone_from(&y.up_bkdn);
+                    true
+                }
+                "UP" => {
+                    x.up.clone_from(&y.up);
+                    true
+                }
+                "UPComp1" => {
+                    x.up_comp1.clone_from(&y.up_comp1);
+                    true
+                }
+                "UPComp2" => {
+                    x.up_comp2.clone_from(&y.up_comp2);
+                    true
+                }
+                "UPComp3" => {
+                    x.up_comp3.clone_from(&y.up_comp3);
+                    true
+                }
+                "UPComp4" => {
+                    x.up_comp4.clone_from(&y.up_comp4);
+                    true
+                }
+                "UPComp5" => {
+                    x.up_comp5.clone_from(&y.up_comp5);
+                    true
+                }
+                "UPComp6" => {
+                    x.up_comp6.clone_from(&y.up_comp6);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::SupplierInfo(x), Element::SupplierInfo(y)) => match name {
+                "IDNo" => {
+                    x.id_no.clone_from(&y.id_no);
+                    true
+                }
+                "Address" => {
+                    x.address.clone_from(&y.address);
+                    true
+                }
+                "TaxNo" => {
+                    x.tax_no.clone_from(&y.tax_no);
+                    true
+                }
+                "RegNo" => {
+                    x.reg_no.clone_from(&y.reg_no);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Sustainability(x), Element::Sustainability(y)) => match name {
+                "Indicator" => {
+                    x.indicator.clone_from(&y.indicator);
+                    true
+                }
+                _ => false,
+            },
+            (Self::SustainabilityIndicator(x), Element::SustainabilityIndicator(y)) => match name {
+                "Source" => {
+                    x.source.clone_from(&y.source);
+                    true
+                }
+                "Comment" => {
+                    x.comment.clone_from(&y.comment);
+                    true
+                }
+                "Stage" => {
+                    x.stage.clone_from(&y.stage);
+                    true
+                }
+                _ => false,
+            },
+            (Self::SustainabilityIndicatorInfo(x), Element::SustainabilityIndicatorInfo(y)) => {
+                match name {
+                    "Desc" => {
+                        x.desc.clone_from(&y.desc);
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            (Self::Table(x), Element::Table(y)) => match name {
+                "tr" => {
+                    x.tr.clone_from(&y.tr);
+                    true
+                }
+                _ => false,
+            },
+            (Self::TextComplement(x), Element::TextComplement(y)) => match name {
+                "ComplCaption" => {
+                    x.compl_caption.clone_from(&y.compl_caption);
+                    true
+                }
+                "ComplBodyDec" => {
+                    x.compl_body_dec.clone_from(&y.compl_body_dec);
+                    true
+                }
+                "ComplBodyInt" => {
+                    x.compl_body_int.clone_from(&y.compl_body_int);
+                    true
+                }
+                "ComplBody" => {
+                    x.compl_body.clone_from(&y.compl_body);
+                    true
+                }
+                "ComplTail" => {
+                    x.compl_tail.clone_from(&y.compl_tail);
+                    true
+                }
+                "CtlgAssign" => {
+                    x.ctlg_assign.clone_from(&y.ctlg_assign);
+                    true
+                }
+                _ => false,
+            },
+            (Self::TotalNetUpComp(x), Element::TotalNetUpComp(y)) => match name {
+                "UpComp1" => {
+                    x.up_comp1.clone_from(&y.up_comp1);
+                    true
+                }
+                "UpComp2" => {
+                    x.up_comp2.clone_from(&y.up_comp2);
+                    true
+                }
+                "UpComp3" => {
+                    x.up_comp3.clone_from(&y.up_comp3);
+                    true
+                }
+                "UpComp4" => {
+                    x.up_comp4.clone_from(&y.up_comp4);
+                    true
+                }
+                "UpComp5" => {
+                    x.up_comp5.clone_from(&y.up_comp5);
+                    true
+                }
+                "UpComp6" => {
+                    x.up_comp6.clone_from(&y.up_comp6);
+                    true
+                }
+                _ => false,
+            },
+            (Self::Totals(x), Element::Totals(y)) => match name {
+                "Total" => {
+                    x.total.clone_from(&y.total);
+                    true
+                }
+                "DiscountPcnt" => {
+                    x.discount_pcnt.clone_from(&y.discount_pcnt);
+                    true
+                }
+                "DiscountAmt" => {
+                    x.discount_amt.clone_from(&y.discount_amt);
+                    true
+                }
+                "TotAfterDisc" => {
+                    x.tot_after_disc.clone_from(&y.tot_after_disc);
+                    true
+                }
+                "TotalLSUM" => {
+                    x.total_lsum.clone_from(&y.total_lsum);
+                    true
+                }
+                "VAT" => {
+                    x.vat.clone_from(&y.vat);
+                    true
+                }
+                "TotalNet" => {
+                    x.total_net.clone_from(&y.total_net);
+                    true
+                }
+                "TotalNetUpComp" => {
+                    x.total_net_up_comp.clone_from(&y.total_net_up_comp);
+                    true
+                }
+                "VATPart" => {
+                    x.vat_part.clone_from(&y.vat_part);
+                    true
+                }
+                "VATAmount" => {
+                    x.vat_amount.clone_from(&y.vat_amount);
+                    true
+                }
+                "TotalGross" => {
+                    x.total_gross.clone_from(&y.total_gross);
+                    true
+                }
+                _ => false,
+            },
+            (Self::UserValue(x), Element::UserValue(y)) => match name {
+                "Name" => {
+                    x.name.clone_from(&y.name);
+                    true
+                }
+                "Value" => {
+                    x.value_.clone_from(&y.value_);
+                    true
+                }
+                _ => false,
+            },
+            (Self::VATPart(x), Element::VATPart(y)) => match name {
+                "TotalNetPart" => {
+                    x.total_net_part.clone_from(&y.total_net_part);
+                    true
+                }
+                "VATAmount" => {
+                    x.vat_amount.clone_from(&y.vat_amount);
+                    true
+                }
+                _ => false,
+            },
+            (Self::WeightPart(x), Element::WeightPart(y)) => match name {
+                "Weight" => {
+                    x.weight.clone_from(&y.weight);
+                    true
+                }
+                "UW" => {
+                    x.uw.clone_from(&y.uw);
+                    true
+                }
+                "Base" => {
+                    x.base.clone_from(&y.base);
+                    true
+                }
+                "UnitBase" => {
+                    x.unit_base.clone_from(&y.unit_base);
+                    true
+                }
+                _ => false,
+            },
+            (Self::WgChange(x), Element::WgChange(y)) => match name {
+                "LblRefWage" => {
+                    x.lbl_ref_wage.clone_from(&y.lbl_ref_wage);
+                    true
+                }
+                "RedPriceComp" => {
+                    x.red_price_comp.clone_from(&y.red_price_comp);
+                    true
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// Remove the child elements for which `keep` is false. `keep` gets the
+    /// name and, for an element of a GAEB type, the element.
+    pub fn retain(self, keep: &mut dyn FnMut(&'static str, Option<Element<'_>>) -> bool) {
+        match self {
+            Self::AddText(x) => {
+                if x.outline_add_text
+                    .as_deref()
+                    .is_some_and(|y| !keep("OutlineAddText", Some(Element::MLText(y))))
+                {
+                    x.outline_add_text = None;
+                }
+                if x.detail_add_text
+                    .as_deref()
+                    .is_some_and(|y| !keep("DetailAddText", Some(Element::FText(y))))
+                {
+                    x.detail_add_text = None;
+                }
+            }
+            Self::Address(x) => {
+                if x.name1.is_some() && !keep("Name1", None) {
+                    x.name1 = None;
+                }
+                if x.name2.is_some() && !keep("Name2", None) {
+                    x.name2 = None;
+                }
+                if x.name3.is_some() && !keep("Name3", None) {
+                    x.name3 = None;
+                }
+                if x.name4.is_some() && !keep("Name4", None) {
+                    x.name4 = None;
+                }
+                if x.street.is_some() && !keep("Street", None) {
+                    x.street = None;
+                }
+                if x.p_code.is_some() && !keep("PCode", None) {
+                    x.p_code = None;
+                }
+                if x.city.is_some() && !keep("City", None) {
+                    x.city = None;
+                }
+                if x.country.is_some() && !keep("Country", None) {
+                    x.country = None;
+                }
+                if x.iln.is_some() && !keep("ILN", None) {
+                    x.iln = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.contact.is_some() && !keep("Contact", None) {
+                    x.contact = None;
+                }
+                if x.phone.is_some() && !keep("Phone", None) {
+                    x.phone = None;
+                }
+                if x.fax.is_some() && !keep("Fax", None) {
+                    x.fax = None;
+                }
+                if x.email.is_some() && !keep("Email", None) {
+                    x.email = None;
+                }
+                if x.vatid.is_some() && !keep("VATID", None) {
+                    x.vatid = None;
+                }
+                x.bank.retain(|y| keep("Bank", Some(Element::Bank(y))));
+            }
+            Self::Article(x) => {
+                if x.brand.is_some() && !keep("Brand", None) {
+                    x.brand = None;
+                }
+                if x.art_no.is_some() && !keep("ArtNo", None) {
+                    x.art_no = None;
+                }
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                if x.art_outline
+                    .as_deref()
+                    .is_some_and(|y| !keep("ArtOutline", Some(Element::MLText(y))))
+                {
+                    x.art_outline = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::Award(x) => {
+                if x.dp.is_some() && !keep("DP", None) {
+                    x.dp = None;
+                }
+                if x.award_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("AwardInfo", Some(Element::AwardInfo(y))))
+                {
+                    x.award_info = None;
+                }
+                if x.own
+                    .as_deref()
+                    .is_some_and(|y| !keep("OWN", Some(Element::OWN(y))))
+                {
+                    x.own = None;
+                }
+                x.requester
+                    .retain(|y| keep("Requester", Some(Element::Requester(y))));
+                if x.ctr
+                    .as_deref()
+                    .is_some_and(|y| !keep("CTR", Some(Element::CTR(y))))
+                {
+                    x.ctr = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+                if x.boq
+                    .as_deref()
+                    .is_some_and(|y| !keep("BoQ", Some(Element::BoQ(y))))
+                {
+                    x.boq = None;
+                }
+                if x.wg_change
+                    .as_deref()
+                    .is_some_and(|y| !keep("WgChange", Some(Element::WgChange(y))))
+                {
+                    x.wg_change = None;
+                }
+                if x.indiv_agr_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("IndivAgrInfo", Some(Element::IndivAgrInfo(y))))
+                {
+                    x.indiv_agr_info = None;
+                }
+                x.items.retain(|m| match m {
+                    AwardMember::CnstSite(y) => keep("CnstSite", Some(Element::CnstSite(y))),
+                    AwardMember::NotifSite(y) => keep("NotifSite", Some(Element::NotifSite(y))),
+                });
+            }
+            Self::AwardInfo(x) => {
+                if x.boq_id.is_some() && !keep("BoQID", None) {
+                    x.boq_id = None;
+                }
+                if x.cat.is_some() && !keep("Cat", None) {
+                    x.cat = None;
+                }
+                if x.special_type.is_some() && !keep("SpecialType", None) {
+                    x.special_type = None;
+                }
+                if x.cur.is_some() && !keep("Cur", None) {
+                    x.cur = None;
+                }
+                if x.cur_lbl.is_some() && !keep("CurLbl", None) {
+                    x.cur_lbl = None;
+                }
+                if x.bid_date.is_some() && !keep("BidDate", None) {
+                    x.bid_date = None;
+                }
+                if x.open_date.is_some() && !keep("OpenDate", None) {
+                    x.open_date = None;
+                }
+                if x.open_time.is_some() && !keep("OpenTime", None) {
+                    x.open_time = None;
+                }
+                if x.eval_end.is_some() && !keep("EvalEnd", None) {
+                    x.eval_end = None;
+                }
+                if x.subm_loc.is_some() && !keep("SubmLoc", None) {
+                    x.subm_loc = None;
+                }
+                if x.cnst_start.is_some() && !keep("CnstStart", None) {
+                    x.cnst_start = None;
+                }
+                if x.cnst_end.is_some() && !keep("CnstEnd", None) {
+                    x.cnst_end = None;
+                }
+                if x.contr_no.is_some() && !keep("ContrNo", None) {
+                    x.contr_no = None;
+                }
+                if x.contr_date.is_some() && !keep("ContrDate", None) {
+                    x.contr_date = None;
+                }
+                if x.accept_type.is_some() && !keep("AcceptType", None) {
+                    x.accept_type = None;
+                }
+                if x.accept_date.is_some() && !keep("AcceptDate", None) {
+                    x.accept_date = None;
+                }
+                if x.warr_dur.is_some() && !keep("WarrDur", None) {
+                    x.warr_dur = None;
+                }
+                if x.warr_unit.is_some() && !keep("WarrUnit", None) {
+                    x.warr_unit = None;
+                }
+                if x.warr_end.is_some() && !keep("WarrEnd", None) {
+                    x.warr_end = None;
+                }
+                if x.perform_pcnt.is_some() && !keep("PerformPcnt", None) {
+                    x.perform_pcnt = None;
+                }
+                if x.warrant_pcnt.is_some() && !keep("WarrantPcnt", None) {
+                    x.warrant_pcnt = None;
+                }
+                x.co_info
+                    .retain(|y| keep("COInfo", Some(Element::COInfo(y))));
+                if x.maint_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("MaintInfo", Some(Element::MaintInfo(y))))
+                {
+                    x.maint_info = None;
+                }
+                x.cash_discount
+                    .retain(|y| keep("CashDiscount", Some(Element::CashDiscount(y))));
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.mast_agr_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("MastAgrInfo", Some(Element::MastAgrInfo(y))))
+                {
+                    x.mast_agr_info = None;
+                }
+            }
+            Self::Bank(x) => {
+                if x.lbl_bank.is_some() && !keep("LblBank", None) {
+                    x.lbl_bank = None;
+                }
+                if x.br_no.is_some() && !keep("BRNo", None) {
+                    x.br_no = None;
+                }
+                if x.acct_no.is_some() && !keep("AcctNo", None) {
+                    x.acct_no = None;
+                }
+                if x.bic.is_some() && !keep("BIC", None) {
+                    x.bic = None;
+                }
+                if x.iban.is_some() && !keep("IBAN", None) {
+                    x.iban = None;
+                }
+            }
+            Self::BoQ(x) => {
+                if x.boq_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("BoQInfo", Some(Element::BoQInfo(y))))
+                {
+                    x.boq_info = None;
+                }
+                if x.boq_body
+                    .as_deref()
+                    .is_some_and(|y| !keep("BoQBody", Some(Element::BoQBody(y))))
+                {
+                    x.boq_body = None;
+                }
+                x.lot_grp
+                    .retain(|y| keep("LotGrp", Some(Element::LotGrp(y))));
+                if x.ref_boq_name.is_some() && !keep("RefBoQName", None) {
+                    x.ref_boq_name = None;
+                }
+                if x.ref_boq_id.is_some() && !keep("RefBoQID", None) {
+                    x.ref_boq_id = None;
+                }
+                x.boq_bkdn
+                    .retain(|y| keep("BoQBkdn", Some(Element::BoQBkdn(y))));
+                x.ctlg.retain(|y| keep("Ctlg", Some(Element::Ctlg(y))));
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.ctlg_attachment
+                    .as_deref()
+                    .is_some_and(|y| !keep("CtlgAttachment", Some(Element::BoQCtlgAttachment(y))))
+                {
+                    x.ctlg_attachment = None;
+                }
+            }
+            Self::BoQBkdn(x) => {
+                if x.type_.is_some() && !keep("Type", None) {
+                    x.type_ = None;
+                }
+                if x.lbl_boq_bkdn.is_some() && !keep("LblBoQBkdn", None) {
+                    x.lbl_boq_bkdn = None;
+                }
+                if x.length.is_some() && !keep("Length", None) {
+                    x.length = None;
+                }
+                if x.num.is_some() && !keep("Num", None) {
+                    x.num = None;
+                }
+                if x.alignment.is_some() && !keep("Alignment", None) {
+                    x.alignment = None;
+                }
+            }
+            Self::BoQBody(x) => {
+                if x.itemlist
+                    .as_deref()
+                    .is_some_and(|y| !keep("Itemlist", Some(Element::Itemlist(y))))
+                {
+                    x.itemlist = None;
+                }
+                x.items.retain(|m| match m {
+                    BoQBodyMember::Remark(y) => keep("Remark", Some(Element::Remark(y))),
+                    BoQBodyMember::PerfDescr(y) => keep("PerfDescr", Some(Element::PerfDescr(y))),
+                    BoQBodyMember::BoQCtgy(y) => keep("BoQCtgy", Some(Element::BoQCtgy(y))),
+                });
+            }
+            Self::BoQCtgy(x) => {
+                if x.lbl_tx
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblTx", Some(Element::MLText(y))))
+                {
+                    x.lbl_tx = None;
+                }
+                x.cpv_code
+                    .retain(|y| keep("CPVCode", Some(Element::CPVCode(y))));
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.co_status.is_some() && !keep("COStatus", None) {
+                    x.co_status = None;
+                }
+                if x.alnb_group_no.is_some() && !keep("ALNBGroupNo", None) {
+                    x.alnb_group_no = None;
+                }
+                if x.alnb_ser_no.is_some() && !keep("ALNBSerNo", None) {
+                    x.alnb_ser_no = None;
+                }
+                if x.accepted.is_some() && !keep("Accepted", None) {
+                    x.accepted = None;
+                }
+                if x.not_appl_boq.is_some() && !keep("NotApplBoQ", None) {
+                    x.not_appl_boq = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.boq_body
+                    .as_deref()
+                    .is_some_and(|y| !keep("BoQBody", Some(Element::BoQBody(y))))
+                {
+                    x.boq_body = None;
+                }
+                if x.totals
+                    .as_deref()
+                    .is_some_and(|y| !keep("Totals", Some(Element::Totals(y))))
+                {
+                    x.totals = None;
+                }
+                if x.alter_bid_status.is_some() && !keep("AlterBidStatus", None) {
+                    x.alter_bid_status = None;
+                }
+                if x.bid_up_down_req.is_some() && !keep("BidUpDownReq", None) {
+                    x.bid_up_down_req = None;
+                }
+                if x.bid_up_down_pct.is_some() && !keep("BidUpDownPct", None) {
+                    x.bid_up_down_pct = None;
+                }
+            }
+            Self::BoQCtgyRef(x) => {
+                if x.portion.is_some() && !keep("Portion", None) {
+                    x.portion = None;
+                }
+            }
+            Self::BoQCtlgAttachment(x) => {
+                x.attachment
+                    .retain(|y| keep("Attachment", Some(Element::BoQCtlgAttachmentAttachment(y))));
+            }
+            Self::BoQCtlgAttachmentAttachment(x) => {
+                if x.name.is_some() && !keep("Name", None) {
+                    x.name = None;
+                }
+                if x.text.is_some() && !keep("Text", None) {
+                    x.text = None;
+                }
+                if x.descrip.is_some() && !keep("Descrip", None) {
+                    x.descrip = None;
+                }
+                if x.type_.is_some() && !keep("Type", None) {
+                    x.type_ = None;
+                }
+                if x.data.is_some() && !keep("Data", None) {
+                    x.data = None;
+                }
+            }
+            Self::BoQInfo(x) => {
+                if x.name.is_some() && !keep("Name", None) {
+                    x.name = None;
+                }
+                if x.lbl_boq.is_some() && !keep("LblBoQ", None) {
+                    x.lbl_boq = None;
+                }
+                x.cpv_code
+                    .retain(|y| keep("CPVCode", Some(Element::CPVCode(y))));
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.co_status.is_some() && !keep("COStatus", None) {
+                    x.co_status = None;
+                }
+                if x.date.is_some() && !keep("Date", None) {
+                    x.date = None;
+                }
+                if x.outl_compl.is_some() && !keep("OutlCompl", None) {
+                    x.outl_compl = None;
+                }
+                x.boq_bkdn
+                    .retain(|y| keep("BoQBkdn", Some(Element::BoQBkdn(y))));
+                if x.no_up_comps.is_some() && !keep("NoUPComps", None) {
+                    x.no_up_comps = None;
+                }
+                if x.lbl_up_comp1
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblUPComp1", Some(Element::LblUpComp(y))))
+                {
+                    x.lbl_up_comp1 = None;
+                }
+                if x.lbl_up_comp2
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblUPComp2", Some(Element::LblUpComp(y))))
+                {
+                    x.lbl_up_comp2 = None;
+                }
+                if x.lbl_up_comp3
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblUPComp3", Some(Element::LblUpComp(y))))
+                {
+                    x.lbl_up_comp3 = None;
+                }
+                if x.lbl_up_comp4
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblUPComp4", Some(Element::LblUpComp(y))))
+                {
+                    x.lbl_up_comp4 = None;
+                }
+                if x.lbl_up_comp5
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblUPComp5", Some(Element::LblUpComp(y))))
+                {
+                    x.lbl_up_comp5 = None;
+                }
+                if x.lbl_up_comp6
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblUPComp6", Some(Element::LblUpComp(y))))
+                {
+                    x.lbl_up_comp6 = None;
+                }
+                if x.lbl_time.is_some() && !keep("LblTime", None) {
+                    x.lbl_time = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.totals
+                    .as_deref()
+                    .is_some_and(|y| !keep("Totals", Some(Element::Totals(y))))
+                {
+                    x.totals = None;
+                }
+                x.ctlg.retain(|y| keep("Ctlg", Some(Element::Ctlg(y))));
+                x.cost_type
+                    .retain(|y| keep("CostType", Some(Element::CostType(y))));
+                if x.qty_determ_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("QtyDetermInfo", Some(Element::QtyDetermInfo(y))))
+                {
+                    x.qty_determ_info = None;
+                }
+                x.ctlg_sustainability
+                    .retain(|y| keep("CtlgSustainability", Some(Element::CtlgSustainability(y))));
+            }
+            Self::BoQItemRef(x) => {
+                if x.portion.is_some() && !keep("Portion", None) {
+                    x.portion = None;
+                }
+                if x.add_item
+                    .as_deref()
+                    .is_some_and(|y| !keep("AddItem", Some(Element::Item(y))))
+                {
+                    x.add_item = None;
+                }
+            }
+            Self::BoQText(x) => {
+                if x.style_
+                    .as_deref()
+                    .is_some_and(|y| !keep("Style", Some(Element::Style(y))))
+                {
+                    x.style_ = None;
+                }
+                x.items.retain(|m| match m {
+                    BoQTextMember::Text(y) => keep("Text", Some(Element::FText(y))),
+                    BoQTextMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                    BoQTextMember::Attachment(_) => keep("attachment", None),
+                });
+            }
+            Self::COInfo(x) => {
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.co_phase.is_some() && !keep("COPhase", None) {
+                    x.co_phase = None;
+                }
+                if x.co_status.is_some() && !keep("COStatus", None) {
+                    x.co_status = None;
+                }
+                if x.co_init.is_some() && !keep("COInit", None) {
+                    x.co_init = None;
+                }
+                if x.co_reas
+                    .as_deref()
+                    .is_some_and(|y| !keep("COReas", Some(Element::FText(y))))
+                {
+                    x.co_reas = None;
+                }
+                if x.ref_boq_co_info.is_some() && !keep("RefBoQCOInfo", None) {
+                    x.ref_boq_co_info = None;
+                }
+                if x.co_date.is_some() && !keep("CODate", None) {
+                    x.co_date = None;
+                }
+            }
+            Self::CPVCode(x) => {
+                if x.cpv_no.is_some() && !keep("CPVNo", None) {
+                    x.cpv_no = None;
+                }
+                if x.cpv_text.is_some() && !keep("CPVText", None) {
+                    x.cpv_text = None;
+                }
+            }
+            Self::CTR(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.dp_no.is_some() && !keep("DPNo", None) {
+                    x.dp_no = None;
+                }
+                if x.award_no.is_some() && !keep("AwardNo", None) {
+                    x.award_no = None;
+                }
+                if x.accts_pay_no.is_some() && !keep("AcctsPayNo", None) {
+                    x.accts_pay_no = None;
+                }
+                if x.bidder_no.is_some() && !keep("BidderNo", None) {
+                    x.bidder_no = None;
+                }
+                if x.cntry_type.is_some() && !keep("CntryType", None) {
+                    x.cntry_type = None;
+                }
+                if x.cntry_name.is_some() && !keep("CntryName", None) {
+                    x.cntry_name = None;
+                }
+                if x.sector_type.is_some() && !keep("SectorType", None) {
+                    x.sector_type = None;
+                }
+                if x.pref_bid_type.is_some() && !keep("PrefBidType", None) {
+                    x.pref_bid_type = None;
+                }
+                if x.sc_type.is_some() && !keep("SCType", None) {
+                    x.sc_type = None;
+                }
+                if x.ins_as
+                    .as_deref()
+                    .is_some_and(|y| !keep("InsAs", Some(Element::InsAs(y))))
+                {
+                    x.ins_as = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::CashDiscDays(_) => {}
+            Self::CashDiscount(x) => {
+                if x.cash_disc_days
+                    .as_deref()
+                    .is_some_and(|y| !keep("CashDiscDays", Some(Element::CashDiscDays(y))))
+                {
+                    x.cash_disc_days = None;
+                }
+                if x.cash_disc_date.is_some() && !keep("CashDiscDate", None) {
+                    x.cash_disc_date = None;
+                }
+                if x.discount_pcnt.is_some() && !keep("DiscountPcnt", None) {
+                    x.discount_pcnt = None;
+                }
+            }
+            Self::CategoryElement(x) => {
+                if x.descr
+                    .as_deref()
+                    .is_some_and(|y| !keep("Descr", Some(Element::MLText(y))))
+                {
+                    x.descr = None;
+                }
+                if x.cat_id.is_some() && !keep("CatID", None) {
+                    x.cat_id = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.remark
+                    .as_deref()
+                    .is_some_and(|y| !keep("Remark", Some(Element::MLText(y))))
+                {
+                    x.remark = None;
+                }
+                x.property
+                    .retain(|y| keep("Property", Some(Element::Property(y))));
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+                if x.ele_no.is_some() && !keep("EleNo", None) {
+                    x.ele_no = None;
+                }
+            }
+            Self::CategoryElementRef(x) => {
+                if x.portion.is_some() && !keep("Portion", None) {
+                    x.portion = None;
+                }
+            }
+            Self::CheckNote(x) => {
+                if x.state.is_some() && !keep("State", None) {
+                    x.state = None;
+                }
+                if x.check_date.is_some() && !keep("CheckDate", None) {
+                    x.check_date = None;
+                }
+                if x.annotation.is_some() && !keep("Annotation", None) {
+                    x.annotation = None;
+                }
+            }
+            Self::CnstSite(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.cnst_site_id_no.is_some() && !keep("CnstSiteIDNo", None) {
+                    x.cnst_site_id_no = None;
+                }
+                if x.cnst_site_name.is_some() && !keep("CnstSiteName", None) {
+                    x.cnst_site_name = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::Communication(x) => {
+                if x.question.is_some() && !keep("Question", None) {
+                    x.question = None;
+                }
+                if x.response.is_some() && !keep("Response", None) {
+                    x.response = None;
+                }
+            }
+            Self::ComplBodyDec(_) => {}
+            Self::ComplBodyInt(_) => {}
+            Self::CompleteText(x) => {
+                if x.compl_tsa.is_some() && !keep("ComplTSA", None) {
+                    x.compl_tsa = None;
+                }
+                if x.compl_tsb.is_some() && !keep("ComplTSB", None) {
+                    x.compl_tsb = None;
+                }
+                if x.detail_txt
+                    .as_deref()
+                    .is_some_and(|y| !keep("DetailTxt", Some(Element::BoQText(y))))
+                {
+                    x.detail_txt = None;
+                }
+                if x.outline_text
+                    .as_deref()
+                    .is_some_and(|y| !keep("OutlineText", Some(Element::OutlineText(y))))
+                {
+                    x.outline_text = None;
+                }
+            }
+            Self::ConsortiumMember(x) => {
+                if x.description.is_some() && !keep("Description", None) {
+                    x.description = None;
+                }
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+            }
+            Self::ConsortiumMemberRef(_) => {}
+            Self::ContrValCode(x) => {
+                if x.percent.is_some() && !keep("Percent", None) {
+                    x.percent = None;
+                }
+                if x.number.is_some() && !keep("Number", None) {
+                    x.number = None;
+                }
+            }
+            Self::CostApproach(x) => {
+                if x.cost_approach_qty.is_some() && !keep("CostApproachQty", None) {
+                    x.cost_approach_qty = None;
+                }
+                if x.cost_approach_qu.is_some() && !keep("CostApproachQU", None) {
+                    x.cost_approach_qu = None;
+                }
+                if x.performance.is_some() && !keep("Performance", None) {
+                    x.performance = None;
+                }
+                if x.value_.is_some() && !keep("Value", None) {
+                    x.value_ = None;
+                }
+            }
+            Self::CostElement(x) => {
+                if x.descr
+                    .as_deref()
+                    .is_some_and(|y| !keep("Descr", Some(Element::MLText(y))))
+                {
+                    x.descr = None;
+                }
+                if x.cat_id.is_some() && !keep("CatID", None) {
+                    x.cat_id = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                if x.remark
+                    .as_deref()
+                    .is_some_and(|y| !keep("Remark", Some(Element::MLText(y))))
+                {
+                    x.remark = None;
+                }
+                x.property
+                    .retain(|y| keep("Property", Some(Element::Property(y))));
+                if x.bill_element.is_some() && !keep("BillElement", None) {
+                    x.bill_element = None;
+                }
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                if x.up.is_some() && !keep("UP", None) {
+                    x.up = None;
+                }
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+                if x.it.is_some() && !keep("IT", None) {
+                    x.it = None;
+                }
+                if x.up_from.is_some() && !keep("UPFrom", None) {
+                    x.up_from = None;
+                }
+                if x.up_avg.is_some() && !keep("UPAvg", None) {
+                    x.up_avg = None;
+                }
+                if x.up_to.is_some() && !keep("UPTo", None) {
+                    x.up_to = None;
+                }
+                x.ref_group
+                    .retain(|y| keep("RefGroup", Some(Element::RefGroup(y))));
+                if x.ele_no.is_some() && !keep("EleNo", None) {
+                    x.ele_no = None;
+                }
+                x.cost_element
+                    .retain(|y| keep("CostElement", Some(Element::CostElement(y))));
+            }
+            Self::CostElementRef(x) => {
+                if x.portion.is_some() && !keep("Portion", None) {
+                    x.portion = None;
+                }
+            }
+            Self::CostType(x) => {
+                if x.cost_description
+                    .as_deref()
+                    .is_some_and(|y| !keep("CostDescription", Some(Element::PMLText(y))))
+                {
+                    x.cost_description = None;
+                }
+                if x.cost_type_unit.is_some() && !keep("CostTypeUnit", None) {
+                    x.cost_type_unit = None;
+                }
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+            }
+            Self::Ctlg(x) => {
+                if x.ctlg_id.is_some() && !keep("CtlgID", None) {
+                    x.ctlg_id = None;
+                }
+                if x.ctlg_type.is_some() && !keep("CtlgType", None) {
+                    x.ctlg_type = None;
+                }
+                if x.ctlg_name.is_some() && !keep("CtlgName", None) {
+                    x.ctlg_name = None;
+                }
+                if x.ctlg_assign_type.is_some() && !keep("CtlgAssignType", None) {
+                    x.ctlg_assign_type = None;
+                }
+            }
+            Self::CtlgAssign(x) => {
+                if x.ctlg_id.is_some() && !keep("CtlgID", None) {
+                    x.ctlg_id = None;
+                }
+                if x.ctlg_code.is_some() && !keep("CtlgCode", None) {
+                    x.ctlg_code = None;
+                }
+                if x.quantity
+                    .as_deref()
+                    .is_some_and(|y| !keep("Quantity", Some(Element::CtlgAssignQuantity(y))))
+                {
+                    x.quantity = None;
+                }
+            }
+            Self::CtlgAssignQuantity(_) => {}
+            Self::CtlgSustainability(x) => {
+                if x.indicator_info.as_deref().is_some_and(|y| {
+                    !keep(
+                        "IndicatorInfo",
+                        Some(Element::SustainabilityIndicatorInfo(y)),
+                    )
+                }) {
+                    x.indicator_info = None;
+                }
+            }
+            Self::CustomerInfo(x) => {
+                if x.id_no.is_some() && !keep("IDNo", None) {
+                    x.id_no = None;
+                }
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+            }
+            Self::DateOfInformation(x) => {
+                if x.date.is_some() && !keep("Date", None) {
+                    x.date = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::DeliveryPlaceInfo(x) => {
+                if x.id_no.is_some() && !keep("IDNo", None) {
+                    x.id_no = None;
+                }
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+            }
+            Self::Description(x) => {
+                if x.stlb_bau
+                    .as_deref()
+                    .is_some_and(|y| !keep("STLBBau", Some(Element::STLBBau(y))))
+                {
+                    x.stlb_bau = None;
+                }
+                if x.st_l_no
+                    .as_deref()
+                    .is_some_and(|y| !keep("StLNo", Some(Element::StLNo(y))))
+                {
+                    x.st_l_no = None;
+                }
+                if x.wic_no.is_some() && !keep("WICNo", None) {
+                    x.wic_no = None;
+                }
+                if x.complete_text
+                    .as_deref()
+                    .is_some_and(|y| !keep("CompleteText", Some(Element::CompleteText(y))))
+                {
+                    x.complete_text = None;
+                }
+                if x.outline_text
+                    .as_deref()
+                    .is_some_and(|y| !keep("OutlineText", Some(Element::OutlineText(y))))
+                {
+                    x.outline_text = None;
+                }
+                if x.submission_comment
+                    .as_deref()
+                    .is_some_and(|y| !keep("SubmissionComment", Some(Element::MLText(y))))
+                {
+                    x.submission_comment = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::Dimension(x) => {
+                if x.um.is_some() && !keep("UM", None) {
+                    x.um = None;
+                }
+                if x.height.is_some() && !keep("Height", None) {
+                    x.height = None;
+                }
+                if x.width.is_some() && !keep("Width", None) {
+                    x.width = None;
+                }
+                if x.length.is_some() && !keep("Length", None) {
+                    x.length = None;
+                }
+            }
+            Self::DimensionElement(x) => {
+                if x.descr
+                    .as_deref()
+                    .is_some_and(|y| !keep("Descr", Some(Element::MLText(y))))
+                {
+                    x.descr = None;
+                }
+                if x.cat_id.is_some() && !keep("CatID", None) {
+                    x.cat_id = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.remark
+                    .as_deref()
+                    .is_some_and(|y| !keep("Remark", Some(Element::MLText(y))))
+                {
+                    x.remark = None;
+                }
+                x.property
+                    .retain(|y| keep("Property", Some(Element::Property(y))));
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+                if x.ele_no.is_some() && !keep("EleNo", None) {
+                    x.ele_no = None;
+                }
+            }
+            Self::DimensionElementRef(x) => {
+                if x.portion.is_some() && !keep("Portion", None) {
+                    x.portion = None;
+                }
+            }
+            Self::Div(x) => {
+                x.items.retain(|m| match m {
+                    DivMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    DivMember::Br(_) => keep("br", None),
+                    DivMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                });
+            }
+            Self::ECBkdn(x) => {
+                if x.type_.is_some() && !keep("Type", None) {
+                    x.type_ = None;
+                }
+                if x.lbl_outline.is_some() && !keep("LblOutline", None) {
+                    x.lbl_outline = None;
+                }
+                if x.length.is_some() && !keep("Length", None) {
+                    x.length = None;
+                }
+                if x.num.is_some() && !keep("Num", None) {
+                    x.num = None;
+                }
+                if x.alignment.is_some() && !keep("Alignment", None) {
+                    x.alignment = None;
+                }
+            }
+            Self::ECBody(x) => {
+                x.items.retain(|m| match m {
+                    ECBodyMember::ECCtgy(y) => keep("ECCtgy", Some(Element::ECCtgy(y))),
+                    ECBodyMember::CostElement(y) => {
+                        keep("CostElement", Some(Element::CostElement(y)))
+                    }
+                    ECBodyMember::DimensionElement(y) => {
+                        keep("DimensionElement", Some(Element::DimensionElement(y)))
+                    }
+                    ECBodyMember::CategoryElement(y) => {
+                        keep("CategoryElement", Some(Element::CategoryElement(y)))
+                    }
+                });
+            }
+            Self::ECCtgy(x) => {
+                if x.descr
+                    .as_deref()
+                    .is_some_and(|y| !keep("Descr", Some(Element::MLText(y))))
+                {
+                    x.descr = None;
+                }
+                if x.ec_body
+                    .as_deref()
+                    .is_some_and(|y| !keep("ECBody", Some(Element::ECBody(y))))
+                {
+                    x.ec_body = None;
+                }
+                x.property
+                    .retain(|y| keep("Property", Some(Element::Property(y))));
+                if x.portion.is_some() && !keep("Portion", None) {
+                    x.portion = None;
+                }
+                if x.totals
+                    .as_deref()
+                    .is_some_and(|y| !keep("Totals", Some(Element::Totals(y))))
+                {
+                    x.totals = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.ele_no.is_some() && !keep("EleNo", None) {
+                    x.ele_no = None;
+                }
+            }
+            Self::ECInfo(x) => {
+                if x.name.is_some() && !keep("Name", None) {
+                    x.name = None;
+                }
+                if x.lbl_ec.is_some() && !keep("LblEC", None) {
+                    x.lbl_ec = None;
+                }
+                if x.ec_type.is_some() && !keep("ECType", None) {
+                    x.ec_type = None;
+                }
+                if x.ec_method.is_some() && !keep("ECMethod", None) {
+                    x.ec_method = None;
+                }
+                if x.date.is_some() && !keep("Date", None) {
+                    x.date = None;
+                }
+                if x.cur.is_some() && !keep("Cur", None) {
+                    x.cur = None;
+                }
+                if x.cur_lbl.is_some() && !keep("CurLbl", None) {
+                    x.cur_lbl = None;
+                }
+                if x.date_of_information.as_deref().is_some_and(|y| {
+                    !keep("DateOfInformation", Some(Element::DateOfInformation(y)))
+                }) {
+                    x.date_of_information = None;
+                }
+                if x.date_of_price.is_some() && !keep("DateOfPrice", None) {
+                    x.date_of_price = None;
+                }
+                x.ec_bkdn
+                    .retain(|y| keep("ECBkdn", Some(Element::ECBkdn(y))));
+                x.ctlg.retain(|y| keep("Ctlg", Some(Element::Ctlg(y))));
+                x.consortium_member
+                    .retain(|y| keep("ConsortiumMember", Some(Element::ConsortiumMember(y))));
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.totals
+                    .as_deref()
+                    .is_some_and(|y| !keep("Totals", Some(Element::Totals(y))))
+                {
+                    x.totals = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::ElementalCosting(x) => {
+                if x.dp.is_some() && !keep("DP", None) {
+                    x.dp = None;
+                }
+                x.boq.retain(|y| keep("BoQ", Some(Element::BoQ(y))));
+                if x.ec_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("ECInfo", Some(Element::ECInfo(y))))
+                {
+                    x.ec_info = None;
+                }
+                if x.ec_body
+                    .as_deref()
+                    .is_some_and(|y| !keep("ECBody", Some(Element::ECBody(y))))
+                {
+                    x.ec_body = None;
+                }
+            }
+            Self::FText(x) => {
+                x.items.retain(|m| match m {
+                    FTextMember::P(y) => keep("p", Some(Element::P(y))),
+                    FTextMember::Div(y) => keep("div", Some(Element::Div(y))),
+                    FTextMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    FTextMember::Ul(y) => keep("ul", Some(Element::Ul(y))),
+                    FTextMember::Ol(y) => keep("ol", Some(Element::Ol(y))),
+                    FTextMember::Table(y) => keep("table", Some(Element::Table(y))),
+                    FTextMember::Br(_) => keep("br", None),
+                    FTextMember::Page(_) => keep("page", None),
+                    FTextMember::Image(y) => keep("Image", Some(Element::Image(y))),
+                    FTextMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                });
+            }
+            Self::GAEB(x) => {
+                if x.gaeb_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("GAEBInfo", Some(Element::GAEBInfo(y))))
+                {
+                    x.gaeb_info = None;
+                }
+                if x.prj_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("PrjInfo", Some(Element::PrjInfo(y))))
+                {
+                    x.prj_info = None;
+                }
+                if x.award
+                    .as_deref()
+                    .is_some_and(|y| !keep("Award", Some(Element::Award(y))))
+                {
+                    x.award = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+                if x.order
+                    .as_deref()
+                    .is_some_and(|y| !keep("Order", Some(Element::Order(y))))
+                {
+                    x.order = None;
+                }
+                if x.qty_determ
+                    .as_deref()
+                    .is_some_and(|y| !keep("QtyDeterm", Some(Element::QtyDetermination(y))))
+                {
+                    x.qty_determ = None;
+                }
+                if x.invoice
+                    .as_deref()
+                    .is_some_and(|y| !keep("Invoice", Some(Element::Invoice(y))))
+                {
+                    x.invoice = None;
+                }
+                x.signature.retain(|_| keep("Signature", None));
+            }
+            Self::GAEBCost(x) => {
+                if x.gaeb_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("GAEBInfo", Some(Element::GAEBInfo(y))))
+                {
+                    x.gaeb_info = None;
+                }
+                if x.prj_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("PrjInfo", Some(Element::PrjInfo(y))))
+                {
+                    x.prj_info = None;
+                }
+                if x.elemental_costing
+                    .as_deref()
+                    .is_some_and(|y| !keep("ElementalCosting", Some(Element::ElementalCosting(y))))
+                {
+                    x.elemental_costing = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::GAEBInfo(x) => {
+                if x.version.is_some() && !keep("Version", None) {
+                    x.version = None;
+                }
+                if x.vers_date.is_some() && !keep("VersDate", None) {
+                    x.vers_date = None;
+                }
+                if x.date.is_some() && !keep("Date", None) {
+                    x.date = None;
+                }
+                if x.time.is_some() && !keep("Time", None) {
+                    x.time = None;
+                }
+                if x.prog_system.is_some() && !keep("ProgSystem", None) {
+                    x.prog_system = None;
+                }
+                if x.prog_name.is_some() && !keep("ProgName", None) {
+                    x.prog_name = None;
+                }
+                if x.certific.is_some() && !keep("Certific", None) {
+                    x.certific = None;
+                }
+            }
+            Self::HourItem(x) => {
+                if x.markup_it.is_some() && !keep("MarkupIt", None) {
+                    x.markup_it = None;
+                }
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                if x.pred_qty.is_some() && !keep("PredQty", None) {
+                    x.pred_qty = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                if x.up.is_some() && !keep("UP", None) {
+                    x.up = None;
+                }
+                if x.it.is_some() && !keep("IT", None) {
+                    x.it = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::ISOCur(_) => {}
+            Self::Image(_) => {}
+            Self::IndivAgrInfo(x) => {
+                if x.info_person.is_some() && !keep("InfoPerson", None) {
+                    x.info_person = None;
+                }
+                if x.attest_person.is_some() && !keep("AttestPerson", None) {
+                    x.attest_person = None;
+                }
+                if x.cnst_site_loc
+                    .as_deref()
+                    .is_some_and(|y| !keep("CnstSiteLoc", Some(Element::MLText(y))))
+                {
+                    x.cnst_site_loc = None;
+                }
+            }
+            Self::InsAs(x) => {
+                if x.ins_as_name.is_some() && !keep("InsAsName", None) {
+                    x.ins_as_name = None;
+                }
+                if x.ins_as_date.is_some() && !keep("InsAsDate", None) {
+                    x.ins_as_date = None;
+                }
+                if x.ins_as_no.is_some() && !keep("InsAsNo", None) {
+                    x.ins_as_no = None;
+                }
+            }
+            Self::Invoice(x) => {
+                if x.dp.is_some() && !keep("DP", None) {
+                    x.dp = None;
+                }
+                if x.own
+                    .as_deref()
+                    .is_some_and(|y| !keep("OWN", Some(Element::OWN(y))))
+                {
+                    x.own = None;
+                }
+                x.requester
+                    .retain(|y| keep("Requester", Some(Element::Requester(y))));
+                if x.ctr
+                    .as_deref()
+                    .is_some_and(|y| !keep("CTR", Some(Element::CTR(y))))
+                {
+                    x.ctr = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+                if x.boq
+                    .as_deref()
+                    .is_some_and(|y| !keep("BoQ", Some(Element::BoQ(y))))
+                {
+                    x.boq = None;
+                }
+                if x.invoice_header
+                    .as_deref()
+                    .is_some_and(|y| !keep("InvoiceHeader", Some(Element::InvoiceHeader(y))))
+                {
+                    x.invoice_header = None;
+                }
+                if x.invoice_creator
+                    .as_deref()
+                    .is_some_and(|y| !keep("InvoiceCreator", Some(Element::InvoiceCreator(y))))
+                {
+                    x.invoice_creator = None;
+                }
+                if x.invoice_recipient
+                    .as_deref()
+                    .is_some_and(|y| !keep("InvoiceRecipient", Some(Element::InvoiceRecipient(y))))
+                {
+                    x.invoice_recipient = None;
+                }
+                x.check_note
+                    .retain(|y| keep("CheckNote", Some(Element::CheckNote(y))));
+                if x.budget_dept.is_some() && !keep("BudgetDept", None) {
+                    x.budget_dept = None;
+                }
+                if x.booking_no.is_some() && !keep("BookingNo", None) {
+                    x.booking_no = None;
+                }
+                if x.quantity_determination_remark.is_some()
+                    && !keep("QuantityDeterminationRemark", None)
+                {
+                    x.quantity_determination_remark = None;
+                }
+                x.invoice_share
+                    .retain(|y| keep("InvoiceShare", Some(Element::InvoiceShare(y))));
+                x.terms
+                    .retain(|y| keep("Terms", Some(Element::CashDiscount(y))));
+                x.payment_made
+                    .retain(|y| keep("PaymentMade", Some(Element::PaymentMade(y))));
+                x.invoice_made_out
+                    .retain(|y| keep("InvoiceMadeOut", Some(Element::InvoiceMadeOut(y))));
+                if x.total_gross.is_some() && !keep("TotalGross", None) {
+                    x.total_gross = None;
+                }
+                x.items.retain(|m| match m {
+                    InvoiceMember::CnstSite(y) => keep("CnstSite", Some(Element::CnstSite(y))),
+                    InvoiceMember::NotifSite(y) => keep("NotifSite", Some(Element::NotifSite(y))),
+                });
+            }
+            Self::InvoiceCreator(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.tax_no.is_some() && !keep("TaxNo", None) {
+                    x.tax_no = None;
+                }
+            }
+            Self::InvoiceHeader(x) => {
+                if x.ref_invoice_no.is_some() && !keep("RefInvoiceNo", None) {
+                    x.ref_invoice_no = None;
+                }
+                if x.service_provision_start_date.is_some()
+                    && !keep("ServiceProvisionStartDate", None)
+                {
+                    x.service_provision_start_date = None;
+                }
+                if x.service_provision_end_date.is_some() && !keep("ServiceProvisionEndDate", None)
+                {
+                    x.service_provision_end_date = None;
+                }
+                if x.invoice_no.is_some() && !keep("InvoiceNo", None) {
+                    x.invoice_no = None;
+                }
+                if x.invoice_date.is_some() && !keep("InvoiceDate", None) {
+                    x.invoice_date = None;
+                }
+                if x.invoice_type.is_some() && !keep("InvoiceType", None) {
+                    x.invoice_type = None;
+                }
+                if x.credit_note.is_some() && !keep("CreditNote", None) {
+                    x.credit_note = None;
+                }
+                if x.settlement_type.is_some() && !keep("SettlementType", None) {
+                    x.settlement_type = None;
+                }
+                if x.sequential_no.is_some() && !keep("SequentialNo", None) {
+                    x.sequential_no = None;
+                }
+            }
+            Self::InvoiceInfo(x) => {
+                if x.invoice_no.is_some() && !keep("InvoiceNo", None) {
+                    x.invoice_no = None;
+                }
+                if x.invoice_date.is_some() && !keep("InvoiceDate", None) {
+                    x.invoice_date = None;
+                }
+                if x.cur
+                    .as_deref()
+                    .is_some_and(|y| !keep("Cur", Some(Element::ISOCur(y))))
+                {
+                    x.cur = None;
+                }
+                if x.cur_lbl.is_some() && !keep("CurLbl", None) {
+                    x.cur_lbl = None;
+                }
+                if x.standard_text.is_some() && !keep("StandardText", None) {
+                    x.standard_text = None;
+                }
+                if x.valuta_date.is_some() && !keep("ValutaDate", None) {
+                    x.valuta_date = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+                x.totals
+                    .retain(|y| keep("Totals", Some(Element::OrderTotals(y))));
+                if x.invoice_totals_gross.is_some() && !keep("InvoiceTotalsGross", None) {
+                    x.invoice_totals_gross = None;
+                }
+                x.cash_discount
+                    .retain(|y| keep("CashDiscount", Some(Element::CashDiscount(y))));
+                if x.id_no.is_some() && !keep("IDNo", None) {
+                    x.id_no = None;
+                }
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+            }
+            Self::InvoiceMadeOut(x) => {
+                if x.total_vat.is_some() && !keep("TotalVAT", None) {
+                    x.total_vat = None;
+                }
+                if x.total.is_some() && !keep("Total", None) {
+                    x.total = None;
+                }
+                if x.invoice_date.is_some() && !keep("InvoiceDate", None) {
+                    x.invoice_date = None;
+                }
+                if x.invoice_type.is_some() && !keep("InvoiceType", None) {
+                    x.invoice_type = None;
+                }
+                if x.invoice_no.is_some() && !keep("InvoiceNo", None) {
+                    x.invoice_no = None;
+                }
+            }
+            Self::InvoiceRecipient(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.tax_no.is_some() && !keep("TaxNo", None) {
+                    x.tax_no = None;
+                }
+            }
+            Self::InvoiceShare(x) => {
+                if x.invoice_share_type.is_some() && !keep("InvoiceShareType", None) {
+                    x.invoice_share_type = None;
+                }
+                if x.description.is_some() && !keep("Description", None) {
+                    x.description = None;
+                }
+                if x.total.is_some() && !keep("Total", None) {
+                    x.total = None;
+                }
+                if x.percent.is_some() && !keep("Percent", None) {
+                    x.percent = None;
+                }
+                if x.counter_claim.is_some() && !keep("CounterClaim", None) {
+                    x.counter_claim = None;
+                }
+            }
+            Self::Item(x) => {
+                if x.aln_group_no.is_some() && !keep("ALNGroupNo", None) {
+                    x.aln_group_no = None;
+                }
+                if x.aln_ser_no.is_some() && !keep("ALNSerNo", None) {
+                    x.aln_ser_no = None;
+                }
+                if x.accepted.is_some() && !keep("Accepted", None) {
+                    x.accepted = None;
+                }
+                if x.provis.is_some() && !keep("Provis", None) {
+                    x.provis = None;
+                }
+                if x.provis_accpt.is_some() && !keep("ProvisAccpt", None) {
+                    x.provis_accpt = None;
+                }
+                if x.lump_sum_item.is_some() && !keep("LumpSumItem", None) {
+                    x.lump_sum_item = None;
+                }
+                if x.not_appl.is_some() && !keep("NotAppl", None) {
+                    x.not_appl = None;
+                }
+                if x.hour_it.is_some() && !keep("HourIt", None) {
+                    x.hour_it = None;
+                }
+                if x.key_it.is_some() && !keep("KeyIt", None) {
+                    x.key_it = None;
+                }
+                if x.up_bkdn.is_some() && !keep("UPBkdn", None) {
+                    x.up_bkdn = None;
+                }
+                if x.markup_it.is_some() && !keep("MarkupIt", None) {
+                    x.markup_it = None;
+                }
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.co_status.is_some() && !keep("COStatus", None) {
+                    x.co_status = None;
+                }
+                if x.ref_descr.is_some() && !keep("RefDescr", None) {
+                    x.ref_descr = None;
+                }
+                if x.ref_r_no
+                    .as_deref()
+                    .is_some_and(|y| !keep("RefRNo", Some(Element::RefItem(y))))
+                {
+                    x.ref_r_no = None;
+                }
+                if x.ref_perf_no
+                    .as_deref()
+                    .is_some_and(|y| !keep("RefPerfNo", Some(Element::RefItem(y))))
+                {
+                    x.ref_perf_no = None;
+                }
+                if x.hold_out_type.is_some() && !keep("HoldOutType", None) {
+                    x.hold_out_type = None;
+                }
+                if x.use_dur.is_some() && !keep("UseDur", None) {
+                    x.use_dur = None;
+                }
+                if x.use_dur_lbl_time.is_some() && !keep("UseDurLblTime", None) {
+                    x.use_dur_lbl_time = None;
+                }
+                x.ref_base_item
+                    .retain(|y| keep("RefBaseItem", Some(Element::RefItem(y))));
+                if x.qty_tbd.is_some() && !keep("QtyTBD", None) {
+                    x.qty_tbd = None;
+                }
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                x.qty_split
+                    .retain(|y| keep("QtySplit", Some(Element::QtySplit(y))));
+                if x.pred_qty.is_some() && !keep("PredQty", None) {
+                    x.pred_qty = None;
+                }
+                if x.bill_qty.is_some() && !keep("BillQty", None) {
+                    x.bill_qty = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.up.is_some() && !keep("UP", None) {
+                    x.up = None;
+                }
+                if x.up110.is_some() && !keep("UP110", None) {
+                    x.up110 = None;
+                }
+                if x.up_comp1.is_some() && !keep("UPComp1", None) {
+                    x.up_comp1 = None;
+                }
+                if x.up_comp2.is_some() && !keep("UPComp2", None) {
+                    x.up_comp2 = None;
+                }
+                if x.up_comp3.is_some() && !keep("UPComp3", None) {
+                    x.up_comp3 = None;
+                }
+                if x.up_comp4.is_some() && !keep("UPComp4", None) {
+                    x.up_comp4 = None;
+                }
+                if x.up_comp5.is_some() && !keep("UPComp5", None) {
+                    x.up_comp5 = None;
+                }
+                if x.up_comp6.is_some() && !keep("UPComp6", None) {
+                    x.up_comp6 = None;
+                }
+                if x.discount_pcnt.is_some() && !keep("DiscountPcnt", None) {
+                    x.discount_pcnt = None;
+                }
+                if x.up_from.is_some() && !keep("UPFrom", None) {
+                    x.up_from = None;
+                }
+                if x.up_avg.is_some() && !keep("UPAvg", None) {
+                    x.up_avg = None;
+                }
+                if x.up_to.is_some() && !keep("UPTo", None) {
+                    x.up_to = None;
+                }
+                if x.up_wg_from.is_some() && !keep("UPWgFrom", None) {
+                    x.up_wg_from = None;
+                }
+                if x.up_wg_avg.is_some() && !keep("UPWgAvg", None) {
+                    x.up_wg_avg = None;
+                }
+                if x.up_wg_to.is_some() && !keep("UPWgTo", None) {
+                    x.up_wg_to = None;
+                }
+                if x.it.is_some() && !keep("IT", None) {
+                    x.it = None;
+                }
+                if x.vat.is_some() && !keep("VAT", None) {
+                    x.vat = None;
+                }
+                if x.price_info.is_some() && !keep("PriceInfo", None) {
+                    x.price_info = None;
+                }
+                if x.time_qu.is_some() && !keep("TimeQu", None) {
+                    x.time_qu = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                x.bid_comm
+                    .retain(|y| keep("BidComm", Some(Element::MLText(y))));
+                if x.sum_descr.is_some() && !keep("SumDescr", None) {
+                    x.sum_descr = None;
+                }
+                x.sub_descr
+                    .retain(|y| keep("SubDescr", Some(Element::SubDescr(y))));
+                if x.product
+                    .as_deref()
+                    .is_some_and(|y| !keep("Product", Some(Element::Product(y))))
+                {
+                    x.product = None;
+                }
+                if x.alter_bid_status.is_some() && !keep("AlterBidStatus", None) {
+                    x.alter_bid_status = None;
+                }
+                x.cost_approach
+                    .retain(|y| keep("CostApproach", Some(Element::CostApproach(y))));
+                if x.qty_determ
+                    .as_deref()
+                    .is_some_and(|y| !keep("QtyDeterm", Some(Element::QtyDeterm(y))))
+                {
+                    x.qty_determ = None;
+                }
+                if x.not_offered.is_some() && !keep("NotOffered", None) {
+                    x.not_offered = None;
+                }
+                x.check_note
+                    .retain(|y| keep("CheckNote", Some(Element::CheckNote(y))));
+                if x.bid_up_down_req.is_some() && !keep("BidUpDownReq", None) {
+                    x.bid_up_down_req = None;
+                }
+                if x.bid_up_down_pct.is_some() && !keep("BidUpDownPct", None) {
+                    x.bid_up_down_pct = None;
+                }
+                if x.sustainability
+                    .as_deref()
+                    .is_some_and(|y| !keep("Sustainability", Some(Element::Sustainability(y))))
+                {
+                    x.sustainability = None;
+                }
+            }
+            Self::Itemlist(x) => {
+                x.items.retain(|m| match m {
+                    ItemlistMember::Remark(y) => keep("Remark", Some(Element::Remark(y))),
+                    ItemlistMember::PerfDescr(y) => keep("PerfDescr", Some(Element::PerfDescr(y))),
+                    ItemlistMember::Item(y) => keep("Item", Some(Element::Item(y))),
+                    ItemlistMember::MarkupItem(y) => {
+                        keep("MarkupItem", Some(Element::MarkupItem(y)))
+                    }
+                    ItemlistMember::MastAgrItems(y) => {
+                        keep("MastAgrItems", Some(Element::MastAgrItems(y)))
+                    }
+                });
+            }
+            Self::LblUpComp(_) => {}
+            Self::Li(x) => {
+                x.items.retain(|m| match m {
+                    LiMember::P(y) => keep("p", Some(Element::P(y))),
+                    LiMember::Div(y) => keep("div", Some(Element::Div(y))),
+                    LiMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    LiMember::Br(_) => keep("br", None),
+                    LiMember::Ul(y) => keep("ul", Some(Element::Ul(y))),
+                    LiMember::Ol(y) => keep("ol", Some(Element::Ol(y))),
+                    LiMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                });
+            }
+            Self::LifeCycleStage(_) => {}
+            Self::LotGrp(x) => {
+                if x.lot_gr_no.is_some() && !keep("LotGrNo", None) {
+                    x.lot_gr_no = None;
+                }
+                x.ref_lot_no
+                    .retain(|y| keep("RefLotNo", Some(Element::RefBoQCtgy(y))));
+                if x.totals
+                    .as_deref()
+                    .is_some_and(|y| !keep("Totals", Some(Element::Totals(y))))
+                {
+                    x.totals = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::MLText(x) => {
+                x.items.retain(|m| match m {
+                    MLTextMember::P(y) => keep("p", Some(Element::PMLText(y))),
+                    MLTextMember::Div(y) => keep("div", Some(Element::Div(y))),
+                    MLTextMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    MLTextMember::Br(_) => keep("br", None),
+                });
+            }
+            Self::MaintInfo(x) => {
+                if x.maint_type.is_some() && !keep("MaintType", None) {
+                    x.maint_type = None;
+                }
+                if x.process_type.is_some() && !keep("ProcessType", None) {
+                    x.process_type = None;
+                }
+                if x.contr_trans_date.is_some() && !keep("ContrTransDate", None) {
+                    x.contr_trans_date = None;
+                }
+                if x.contr_trans_time.is_some() && !keep("ContrTransTime", None) {
+                    x.contr_trans_time = None;
+                }
+                if x.contr_law.is_some() && !keep("ContrLaw", None) {
+                    x.contr_law = None;
+                }
+                if x.deadline.is_some() && !keep("Deadline", None) {
+                    x.deadline = None;
+                }
+            }
+            Self::MarkupItem(x) => {
+                if x.aln_group_no.is_some() && !keep("ALNGroupNo", None) {
+                    x.aln_group_no = None;
+                }
+                if x.aln_ser_no.is_some() && !keep("ALNSerNo", None) {
+                    x.aln_ser_no = None;
+                }
+                if x.accepted.is_some() && !keep("Accepted", None) {
+                    x.accepted = None;
+                }
+                if x.provis.is_some() && !keep("Provis", None) {
+                    x.provis = None;
+                }
+                if x.provis_accpt.is_some() && !keep("ProvisAccpt", None) {
+                    x.provis_accpt = None;
+                }
+                if x.not_appl.is_some() && !keep("NotAppl", None) {
+                    x.not_appl = None;
+                }
+                if x.hour_it.is_some() && !keep("HourIt", None) {
+                    x.hour_it = None;
+                }
+                if x.key_it.is_some() && !keep("KeyIt", None) {
+                    x.key_it = None;
+                }
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.co_status.is_some() && !keep("COStatus", None) {
+                    x.co_status = None;
+                }
+                if x.ref_descr.is_some() && !keep("RefDescr", None) {
+                    x.ref_descr = None;
+                }
+                if x.ref_r_no
+                    .as_deref()
+                    .is_some_and(|y| !keep("RefRNo", Some(Element::RefItem(y))))
+                {
+                    x.ref_r_no = None;
+                }
+                if x.ref_perf_no
+                    .as_deref()
+                    .is_some_and(|y| !keep("RefPerfNo", Some(Element::RefItem(y))))
+                {
+                    x.ref_perf_no = None;
+                }
+                if x.markup_type.is_some() && !keep("MarkupType", None) {
+                    x.markup_type = None;
+                }
+                x.markup_sub_qty
+                    .retain(|y| keep("MarkupSubQty", Some(Element::MarkupSubQty(y))));
+                if x.it_markup.is_some() && !keep("ITMarkup", None) {
+                    x.it_markup = None;
+                }
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+                if x.discount_pcnt.is_some() && !keep("DiscountPcnt", None) {
+                    x.discount_pcnt = None;
+                }
+                if x.it.is_some() && !keep("IT", None) {
+                    x.it = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.alter_bid_status.is_some() && !keep("AlterBidStatus", None) {
+                    x.alter_bid_status = None;
+                }
+                x.check_note
+                    .retain(|y| keep("CheckNote", Some(Element::CheckNote(y))));
+            }
+            Self::MarkupItemCTR(x) => {
+                x.ref_item
+                    .retain(|y| keep("RefItem", Some(Element::RefItem(y))));
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::MarkupItemOWN(x) => {
+                x.ref_item
+                    .retain(|y| keep("RefItem", Some(Element::RefItem(y))));
+                if x.markup.is_some() && !keep("Markup", None) {
+                    x.markup = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::MarkupSubQty(x) => {
+                if x.ref_item
+                    .as_deref()
+                    .is_some_and(|y| !keep("RefItem", Some(Element::RefItem(y))))
+                {
+                    x.ref_item = None;
+                }
+                if x.sub_qty.is_some() && !keep("SubQty", None) {
+                    x.sub_qty = None;
+                }
+            }
+            Self::MastAgrInfo(x) => {
+                if x.bid_up_down.is_some() && !keep("BidUpDown", None) {
+                    x.bid_up_down = None;
+                }
+                if x.mast_agr_lbl.is_some() && !keep("MastAgrLbl", None) {
+                    x.mast_agr_lbl = None;
+                }
+                if x.mast_agr_no.is_some() && !keep("MastAgrNo", None) {
+                    x.mast_agr_no = None;
+                }
+                if x.descrip
+                    .as_deref()
+                    .is_some_and(|y| !keep("Descrip", Some(Element::FText(y))))
+                {
+                    x.descrip = None;
+                }
+                if x.mast_agr_beg.is_some() && !keep("MastAgrBeg", None) {
+                    x.mast_agr_beg = None;
+                }
+                if x.mast_agr_dur.is_some() && !keep("MastAgrDur", None) {
+                    x.mast_agr_dur = None;
+                }
+                if x.mast_agr_end.is_some() && !keep("MastAgrEnd", None) {
+                    x.mast_agr_end = None;
+                }
+                if x.mast_agr_date.is_some() && !keep("MastAgrDate", None) {
+                    x.mast_agr_date = None;
+                }
+                if x.mast_agr_vers.is_some() && !keep("MastAgrVers", None) {
+                    x.mast_agr_vers = None;
+                }
+                if x.tot_contr_val.is_some() && !keep("TotContrVal", None) {
+                    x.tot_contr_val = None;
+                }
+                if x.min_contr_val.is_some() && !keep("MinContrVal", None) {
+                    x.min_contr_val = None;
+                }
+                if x.min_contr_awd.is_some() && !keep("MinContrAwd", None) {
+                    x.min_contr_awd = None;
+                }
+                if x.max_contr_val.is_some() && !keep("MaxContrVal", None) {
+                    x.max_contr_val = None;
+                }
+                if x.contr_val_code
+                    .as_deref()
+                    .is_some_and(|y| !keep("ContrValCode", Some(Element::ContrValCode(y))))
+                {
+                    x.contr_val_code = None;
+                }
+                if x.award_agency_adr
+                    .as_deref()
+                    .is_some_and(|y| !keep("AwardAgencyAdr", Some(Element::Address(y))))
+                {
+                    x.award_agency_adr = None;
+                }
+                if x.cost_responsible
+                    .as_deref()
+                    .is_some_and(|y| !keep("CostResponsible", Some(Element::MLText(y))))
+                {
+                    x.cost_responsible = None;
+                }
+            }
+            Self::MastAgrItems(x) => {
+                x.items.retain(|m| match m {
+                    MastAgrItemsMember::HourItem(y) => keep("HourItem", Some(Element::HourItem(y))),
+                    MastAgrItemsMember::MaterialItem(y) => {
+                        keep("MaterialItem", Some(Element::MaterialItem(y)))
+                    }
+                    MastAgrItemsMember::MarkupItemOWN(y) => {
+                        keep("MarkupItemOWN", Some(Element::MarkupItemOWN(y)))
+                    }
+                    MastAgrItemsMember::MarkupItemCTR(y) => {
+                        keep("MarkupItemCTR", Some(Element::MarkupItemCTR(y)))
+                    }
+                });
+            }
+            Self::MaterialItem(x) => {
+                if x.pred_it.is_some() && !keep("PredIT", None) {
+                    x.pred_it = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                if x.bid_up_down_pct.is_some() && !keep("BidUpDownPct", None) {
+                    x.bid_up_down_pct = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::MetalResources(x) => {
+                if x.resource.is_some() && !keep("Resource", None) {
+                    x.resource = None;
+                }
+                if x.weigth_part_value.is_some() && !keep("WeigthPartValue", None) {
+                    x.weigth_part_value = None;
+                }
+                if x.wpu.is_some() && !keep("WPU", None) {
+                    x.wpu = None;
+                }
+                if x.base_value.is_some() && !keep("BaseValue", None) {
+                    x.base_value = None;
+                }
+                if x.bu.is_some() && !keep("BU", None) {
+                    x.bu = None;
+                }
+                if x.base_del_quotation.is_some() && !keep("BaseDELQuotation", None) {
+                    x.base_del_quotation = None;
+                }
+                if x.cur_del_quotation.is_some() && !keep("CurDELQuotation", None) {
+                    x.cur_del_quotation = None;
+                }
+            }
+            Self::NotifSite(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.notif_site_id_no.is_some() && !keep("NotifSiteIDNo", None) {
+                    x.notif_site_id_no = None;
+                }
+                if x.notif_site_name.is_some() && !keep("NotifSiteName", None) {
+                    x.notif_site_name = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::OWN(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.dp_no.is_some() && !keep("DPNo", None) {
+                    x.dp_no = None;
+                }
+                if x.award_no.is_some() && !keep("AwardNo", None) {
+                    x.award_no = None;
+                }
+                if x.acct_rec_no.is_some() && !keep("AcctRecNo", None) {
+                    x.acct_rec_no = None;
+                }
+                if x.cntry_type.is_some() && !keep("CntryType", None) {
+                    x.cntry_type = None;
+                }
+                if x.cntry_name.is_some() && !keep("CntryName", None) {
+                    x.cntry_name = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::Ol(x) => {
+                x.items.retain(|m| match m {
+                    OlMember::Li(y) => keep("li", Some(Element::Li(y))),
+                    OlMember::Ul(y) => keep("ul", Some(Element::Ul(y))),
+                    OlMember::Ol(y) => keep("ol", Some(Element::Ol(y))),
+                });
+            }
+            Self::Order(x) => {
+                if x.dp.is_some() && !keep("DP", None) {
+                    x.dp = None;
+                }
+                if x.order_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("OrderInfo", Some(Element::OrderInfo(y))))
+                {
+                    x.order_info = None;
+                }
+                if x.supplier_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("SupplierInfo", Some(Element::SupplierInfo(y))))
+                {
+                    x.supplier_info = None;
+                }
+                if x.customer_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("CustomerInfo", Some(Element::CustomerInfo(y))))
+                {
+                    x.customer_info = None;
+                }
+                if x.delivery_place_info.as_deref().is_some_and(|y| {
+                    !keep("DeliveryPlaceInfo", Some(Element::DeliveryPlaceInfo(y)))
+                }) {
+                    x.delivery_place_info = None;
+                }
+                if x.planner_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("PlannerInfo", Some(Element::PlannerInfo(y))))
+                {
+                    x.planner_info = None;
+                }
+                if x.invoice_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("InvoiceInfo", Some(Element::InvoiceInfo(y))))
+                {
+                    x.invoice_info = None;
+                }
+                x.order_item
+                    .retain(|y| keep("OrderItem", Some(Element::OrderItem(y))));
+            }
+            Self::OrderInfo(x) => {
+                if x.inquiry.is_some() && !keep("Inquiry", None) {
+                    x.inquiry = None;
+                }
+                if x.call_order.is_some() && !keep("CallOrder", None) {
+                    x.call_order = None;
+                }
+                if x.rep_order.is_some() && !keep("RepOrder", None) {
+                    x.rep_order = None;
+                }
+                if x.inquiry_no.is_some() && !keep("InquiryNo", None) {
+                    x.inquiry_no = None;
+                }
+                if x.offer_no.is_some() && !keep("OfferNo", None) {
+                    x.offer_no = None;
+                }
+                if x.part_no.is_some() && !keep("PartNo", None) {
+                    x.part_no = None;
+                }
+                if x.order_conf_no.is_some() && !keep("OrderConfNo", None) {
+                    x.order_conf_no = None;
+                }
+                if x.tender_date.is_some() && !keep("TenderDate", None) {
+                    x.tender_date = None;
+                }
+                if x.delivery_type.is_some() && !keep("DeliveryType", None) {
+                    x.delivery_type = None;
+                }
+                if x.delivery_week.is_some() && !keep("DeliveryWeek", None) {
+                    x.delivery_week = None;
+                }
+                if x.delivery_date.is_some() && !keep("DeliveryDate", None) {
+                    x.delivery_date = None;
+                }
+                if x.delivery_time.is_some() && !keep("DeliveryTime", None) {
+                    x.delivery_time = None;
+                }
+                if x.fixed_price_date.is_some() && !keep("FixedPriceDate", None) {
+                    x.fixed_price_date = None;
+                }
+                if x.mode_of_shipment.is_some() && !keep("ModeOfShipment", None) {
+                    x.mode_of_shipment = None;
+                }
+                if x.cur
+                    .as_deref()
+                    .is_some_and(|y| !keep("Cur", Some(Element::ISOCur(y))))
+                {
+                    x.cur = None;
+                }
+                if x.cur_lbl.is_some() && !keep("CurLbl", None) {
+                    x.cur_lbl = None;
+                }
+                if x.add_text
+                    .as_deref()
+                    .is_some_and(|y| !keep("AddText", Some(Element::AddText(y))))
+                {
+                    x.add_text = None;
+                }
+                if x.offer_fixed_price_date.is_some() && !keep("OfferFixedPriceDate", None) {
+                    x.offer_fixed_price_date = None;
+                }
+                if x.offer_fixed_price_week.is_some() && !keep("OfferFixedPriceWeek", None) {
+                    x.offer_fixed_price_week = None;
+                }
+                x.customer_boq_bkdn
+                    .retain(|y| keep("CustomerBoQBkdn", Some(Element::BoQBkdn(y))));
+                x.supplier_boq_bkdn
+                    .retain(|y| keep("SupplierBoQBkdn", Some(Element::BoQBkdn(y))));
+                x.price_modification
+                    .retain(|y| keep("PriceModification", Some(Element::PriceModification(y))));
+                if x.vat.is_some() && !keep("VAT", None) {
+                    x.vat = None;
+                }
+                x.cash_discount
+                    .retain(|y| keep("CashDiscount", Some(Element::CashDiscount(y))));
+                x.quotation
+                    .retain(|y| keep("Quotation", Some(Element::Quotation(y))));
+                if x.special_pay_time.is_some() && !keep("SpecialPayTime", None) {
+                    x.special_pay_time = None;
+                }
+                x.ctlg.retain(|y| keep("Ctlg", Some(Element::Ctlg(y))));
+                if x.customer_reference_no.is_some() && !keep("CustomerReferenceNo", None) {
+                    x.customer_reference_no = None;
+                }
+                if x.supplier_reference_no.is_some() && !keep("SupplierReferenceNo", None) {
+                    x.supplier_reference_no = None;
+                }
+                if x.delivery_no.is_some() && !keep("DeliveryNo", None) {
+                    x.delivery_no = None;
+                }
+                if x.delivery_note_voucher_date.is_some() && !keep("DeliveryNoteVoucherDate", None)
+                {
+                    x.delivery_note_voucher_date = None;
+                }
+                if x.total_weight.is_some() && !keep("TotalWeight", None) {
+                    x.total_weight = None;
+                }
+                if x.uw.is_some() && !keep("UW", None) {
+                    x.uw = None;
+                }
+                if x.provision_date.is_some() && !keep("ProvisionDate", None) {
+                    x.provision_date = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::OrderItem(x) => {
+                if x.item_chara.is_some() && !keep("ItemChara", None) {
+                    x.item_chara = None;
+                }
+                if x.item_type.is_some() && !keep("ItemType", None) {
+                    x.item_type = None;
+                }
+                if x.rep_order.is_some() && !keep("RepOrder", None) {
+                    x.rep_order = None;
+                }
+                if x.ref_items
+                    .as_deref()
+                    .is_some_and(|y| !keep("RefItems", Some(Element::RefItems(y))))
+                {
+                    x.ref_items = None;
+                }
+                if x.delivery_chara.is_some() && !keep("DeliveryChara", None) {
+                    x.delivery_chara = None;
+                }
+                if x.service.is_some() && !keep("Service", None) {
+                    x.service = None;
+                }
+                if x.ean.is_some() && !keep("EAN", None) {
+                    x.ean = None;
+                }
+                if x.art_no_id.is_some() && !keep("ArtNoID", None) {
+                    x.art_no_id = None;
+                }
+                if x.art_no.is_some() && !keep("ArtNo", None) {
+                    x.art_no = None;
+                }
+                if x.supplier_art_no_id.is_some() && !keep("SupplierArtNoID", None) {
+                    x.supplier_art_no_id = None;
+                }
+                if x.supplier_art_no.is_some() && !keep("SupplierArtNo", None) {
+                    x.supplier_art_no = None;
+                }
+                if x.customer_art_no.is_some() && !keep("CustomerArtNo", None) {
+                    x.customer_art_no = None;
+                }
+                if x.catalog_art_no.is_some() && !keep("CatalogArtNo", None) {
+                    x.catalog_art_no = None;
+                }
+                if x.catalog_no.is_some() && !keep("CatalogNo", None) {
+                    x.catalog_no = None;
+                }
+                if x.qty
+                    .as_deref()
+                    .is_some_and(|y| !keep("Qty", Some(Element::OrderItemQty(y))))
+                {
+                    x.qty = None;
+                }
+                if x.qu
+                    .as_deref()
+                    .is_some_and(|y| !keep("QU", Some(Element::OrderItemQU(y))))
+                {
+                    x.qu = None;
+                }
+                if x.storage_goods.is_some() && !keep("StorageGoods", None) {
+                    x.storage_goods = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                x.bid_comm
+                    .retain(|y| keep("BidComm", Some(Element::MLText(y))));
+                if x.offer_price.is_some() && !keep("OfferPrice", None) {
+                    x.offer_price = None;
+                }
+                if x.net_price.is_some() && !keep("NetPrice", None) {
+                    x.net_price = None;
+                }
+                if x.price_basis.is_some() && !keep("PriceBasis", None) {
+                    x.price_basis = None;
+                }
+                if x.aqu.is_some() && !keep("AQU", None) {
+                    x.aqu = None;
+                }
+                x.address
+                    .retain(|y| keep("Address", Some(Element::Address(y))));
+                if x.mode_of_shipment.is_some() && !keep("ModeOfShipment", None) {
+                    x.mode_of_shipment = None;
+                }
+                if x.kind_of_date.is_some() && !keep("KindOfDate", None) {
+                    x.kind_of_date = None;
+                }
+                if x.delivery_date.is_some() && !keep("DeliveryDate", None) {
+                    x.delivery_date = None;
+                }
+                if x.delivery_time.is_some() && !keep("DeliveryTime", None) {
+                    x.delivery_time = None;
+                }
+                if x.delivery_week.is_some() && !keep("DeliveryWeek", None) {
+                    x.delivery_week = None;
+                }
+                x.price_modification
+                    .retain(|y| keep("PriceModification", Some(Element::PriceModification(y))));
+                if x.price_chara.is_some() && !keep("PriceChara", None) {
+                    x.price_chara = None;
+                }
+                if x.vat.is_some() && !keep("VAT", None) {
+                    x.vat = None;
+                }
+                if x.provision_date.is_some() && !keep("ProvisionDate", None) {
+                    x.provision_date = None;
+                }
+                x.user_value
+                    .retain(|y| keep("UserValue", Some(Element::UserValue(y))));
+                if x.dimension
+                    .as_deref()
+                    .is_some_and(|y| !keep("Dimension", Some(Element::Dimension(y))))
+                {
+                    x.dimension = None;
+                }
+                if x.weight.is_some() && !keep("Weight", None) {
+                    x.weight = None;
+                }
+                if x.uw.is_some() && !keep("UW", None) {
+                    x.uw = None;
+                }
+                if x.techn_clarification.is_some() && !keep("TechnClarification", None) {
+                    x.techn_clarification = None;
+                }
+                if x.order_pos_no.is_some() && !keep("OrderPosNo", None) {
+                    x.order_pos_no = None;
+                }
+                if x.country_of_origin.is_some() && !keep("CountryOfOrigin", None) {
+                    x.country_of_origin = None;
+                }
+                if x.discountable.is_some() && !keep("Discountable", None) {
+                    x.discountable = None;
+                }
+                x.metal_resources
+                    .retain(|y| keep("MetalResources", Some(Element::MetalResources(y))));
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::OrderItemQU(_) => {}
+            Self::OrderItemQty(_) => {}
+            Self::OrderTotals(x) => {
+                if x.vat_rate.is_some() && !keep("VATRate", None) {
+                    x.vat_rate = None;
+                }
+                if x.item_total.is_some() && !keep("ItemTotal", None) {
+                    x.item_total = None;
+                }
+            }
+            Self::OutlTxt(x) => {
+                if x.style_
+                    .as_deref()
+                    .is_some_and(|y| !keep("Style", Some(Element::Style(y))))
+                {
+                    x.style_ = None;
+                }
+                x.items.retain(|m| match m {
+                    OutlTxtMember::TextOutlTxt(y) => keep("TextOutlTxt", Some(Element::MLText(y))),
+                    OutlTxtMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                });
+            }
+            Self::OutlineText(x) => {
+                if x.outl_tsa.is_some() && !keep("OutlTSA", None) {
+                    x.outl_tsa = None;
+                }
+                if x.outl_txt
+                    .as_deref()
+                    .is_some_and(|y| !keep("OutlTxt", Some(Element::OutlTxt(y))))
+                {
+                    x.outl_txt = None;
+                }
+            }
+            Self::P(x) => {
+                x.items.retain(|m| match m {
+                    PMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    PMember::Br(_) => keep("br", None),
+                    PMember::Image(y) => keep("image", Some(Element::Image(y))),
+                    PMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                });
+            }
+            Self::PMLText(x) => {
+                x.items.retain(|m| match m {
+                    PMLTextMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    PMLTextMember::Br(_) => keep("br", None),
+                });
+            }
+            Self::PaymentMade(x) => {
+                if x.total_vat.is_some() && !keep("TotalVAT", None) {
+                    x.total_vat = None;
+                }
+                if x.discount_amt.is_some() && !keep("DiscountAmt", None) {
+                    x.discount_amt = None;
+                }
+                if x.discount_vat_amt.is_some() && !keep("DiscountVATAmt", None) {
+                    x.discount_vat_amt = None;
+                }
+                if x.total.is_some() && !keep("Total", None) {
+                    x.total = None;
+                }
+                if x.payment_date.is_some() && !keep("PaymentDate", None) {
+                    x.payment_date = None;
+                }
+                if x.invoice_type.is_some() && !keep("InvoiceType", None) {
+                    x.invoice_type = None;
+                }
+                if x.invoice_no.is_some() && !keep("InvoiceNo", None) {
+                    x.invoice_no = None;
+                }
+                if x.payment_no.is_some() && !keep("PaymentNo", None) {
+                    x.payment_no = None;
+                }
+                if x.payment_note.is_some() && !keep("PaymentNote", None) {
+                    x.payment_note = None;
+                }
+            }
+            Self::PerfDescr(x) => {
+                if x.perf_no.is_some() && !keep("PerfNo", None) {
+                    x.perf_no = None;
+                }
+                if x.perf_lbl.is_some() && !keep("PerfLbl", None) {
+                    x.perf_lbl = None;
+                }
+                x.description
+                    .retain(|y| keep("Description", Some(Element::Description(y))));
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.alter_bid_status.is_some() && !keep("AlterBidStatus", None) {
+                    x.alter_bid_status = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::PlannerInfo(x) => {
+                if x.id_no.is_some() && !keep("IDNo", None) {
+                    x.id_no = None;
+                }
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+            }
+            Self::PriceModification(x) => {
+                if x.type_.is_some() && !keep("Type", None) {
+                    x.type_ = None;
+                }
+                if x.sub_qty.is_some() && !keep("SubQty", None) {
+                    x.sub_qty = None;
+                }
+                if x.threshold.is_some() && !keep("Threshold", None) {
+                    x.threshold = None;
+                }
+                if x.name.is_some() && !keep("Name", None) {
+                    x.name = None;
+                }
+                if x.quotation.as_deref().is_some_and(|y| {
+                    !keep("Quotation", Some(Element::PriceModificationQuotation(y)))
+                }) {
+                    x.quotation = None;
+                }
+                if x.discount_pcnt.is_some() && !keep("DiscountPcnt", None) {
+                    x.discount_pcnt = None;
+                }
+                if x.discount_abs.is_some() && !keep("DiscountAbs", None) {
+                    x.discount_abs = None;
+                }
+                if x.markup_pcnt.is_some() && !keep("MarkupPcnt", None) {
+                    x.markup_pcnt = None;
+                }
+                if x.markup_abs.is_some() && !keep("MarkupAbs", None) {
+                    x.markup_abs = None;
+                }
+                if x.multiplicator.is_some() && !keep("Multiplicator", None) {
+                    x.multiplicator = None;
+                }
+            }
+            Self::PriceModificationQuotation(_) => {}
+            Self::PrjInfo(x) => {
+                if x.name_prj.is_some() && !keep("NamePrj", None) {
+                    x.name_prj = None;
+                }
+                if x.prj_id.is_some() && !keep("PrjID", None) {
+                    x.prj_id = None;
+                }
+                if x.lbl_prj.is_some() && !keep("LblPrj", None) {
+                    x.lbl_prj = None;
+                }
+                if x.descrip
+                    .as_deref()
+                    .is_some_and(|y| !keep("Descrip", Some(Element::FText(y))))
+                {
+                    x.descrip = None;
+                }
+                if x.cur.is_some() && !keep("Cur", None) {
+                    x.cur = None;
+                }
+                if x.cur_lbl.is_some() && !keep("CurLbl", None) {
+                    x.cur_lbl = None;
+                }
+                if x.bid_comm_perm.is_some() && !keep("BidCommPerm", None) {
+                    x.bid_comm_perm = None;
+                }
+                if x.alter_bid_perm.is_some() && !keep("AlterBidPerm", None) {
+                    x.alter_bid_perm = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+                if x.up_frac_dig.is_some() && !keep("UPFracDig", None) {
+                    x.up_frac_dig = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+                if x.ref_prj_name.is_some() && !keep("RefPrjName", None) {
+                    x.ref_prj_name = None;
+                }
+                if x.ref_prj_id.is_some() && !keep("RefPrjID", None) {
+                    x.ref_prj_id = None;
+                }
+                x.communication
+                    .retain(|y| keep("Communication", Some(Element::Communication(y))));
+            }
+            Self::Product(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+                x.article
+                    .retain(|y| keep("Article", Some(Element::Article(y))));
+            }
+            Self::ProjectBoQItemRef(x) => {
+                if x.boq_name.is_some() && !keep("BoQName", None) {
+                    x.boq_name = None;
+                }
+                if x.boq_item_r_no.is_some() && !keep("BoQItemRNo", None) {
+                    x.boq_item_r_no = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::Property(x) => {
+                if x.name.is_some() && !keep("Name", None) {
+                    x.name = None;
+                }
+                if x.lbl_prop
+                    .as_deref()
+                    .is_some_and(|y| !keep("LblProp", Some(Element::MLText(y))))
+                {
+                    x.lbl_prop = None;
+                }
+                if x.arithmetic_quantity_approach.is_some()
+                    && !keep("ArithmeticQuantityApproach", None)
+                {
+                    x.arithmetic_quantity_approach = None;
+                }
+                if x.value_quantity_approach.is_some() && !keep("ValueQuantityApproach", None) {
+                    x.value_quantity_approach = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                if x.type_.is_some() && !keep("Type", None) {
+                    x.type_ = None;
+                }
+                if x.cad_id.is_some() && !keep("CAD_ID", None) {
+                    x.cad_id = None;
+                }
+            }
+            Self::QDetermItem(x) => {
+                if x.q_takeoff
+                    .as_deref()
+                    .is_some_and(|y| !keep("QTakeoff", Some(Element::QDetermItemQTakeoff(y))))
+                {
+                    x.q_takeoff = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::QDetermItemQTakeoff(_) => {}
+            Self::QtyDeterm(x) => {
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                x.q_determ_item
+                    .retain(|y| keep("QDetermItem", Some(Element::QDetermItem(y))));
+            }
+            Self::QtyDetermInfo(x) => {
+                if x.method_description.is_some() && !keep("MethodDescription", None) {
+                    x.method_description = None;
+                }
+                if x.ord_descr.is_some() && !keep("OrdDescr", None) {
+                    x.ord_descr = None;
+                }
+                if x.proj_descr.is_some() && !keep("ProjDescr", None) {
+                    x.proj_descr = None;
+                }
+                if x.service_provision_start_date.is_some()
+                    && !keep("ServiceProvisionStartDate", None)
+                {
+                    x.service_provision_start_date = None;
+                }
+                if x.service_provision_end_date.is_some() && !keep("ServiceProvisionEndDate", None)
+                {
+                    x.service_provision_end_date = None;
+                }
+                if x.creator
+                    .as_deref()
+                    .is_some_and(|y| !keep("Creator", Some(Element::Address(y))))
+                {
+                    x.creator = None;
+                }
+                if x.profiler
+                    .as_deref()
+                    .is_some_and(|y| !keep("Profiler", Some(Element::Address(y))))
+                {
+                    x.profiler = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::QtyDetermination(x) => {
+                if x.prj_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("PrjInfo", Some(Element::PrjInfo(y))))
+                {
+                    x.prj_info = None;
+                }
+                if x.qty_determ_info
+                    .as_deref()
+                    .is_some_and(|y| !keep("QtyDetermInfo", Some(Element::QtyDetermInfo(y))))
+                {
+                    x.qty_determ_info = None;
+                }
+                if x.dp.is_some() && !keep("DP", None) {
+                    x.dp = None;
+                }
+                if x.own
+                    .as_deref()
+                    .is_some_and(|y| !keep("OWN", Some(Element::OWN(y))))
+                {
+                    x.own = None;
+                }
+                if x.ctr
+                    .as_deref()
+                    .is_some_and(|y| !keep("CTR", Some(Element::CTR(y))))
+                {
+                    x.ctr = None;
+                }
+                if x.boq
+                    .as_deref()
+                    .is_some_and(|y| !keep("BoQ", Some(Element::BoQ(y))))
+                {
+                    x.boq = None;
+                }
+            }
+            Self::QtySplit(x) => {
+                if x.qty_pcnt.is_some() && !keep("QtyPcnt", None) {
+                    x.qty_pcnt = None;
+                }
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::Quotation(x) => {
+                if x.kind
+                    .as_deref()
+                    .is_some_and(|y| !keep("Kind", Some(Element::QuotationKind(y))))
+                {
+                    x.kind = None;
+                }
+                if x.price_from.is_some() && !keep("PriceFrom", None) {
+                    x.price_from = None;
+                }
+                if x.price_to.is_some() && !keep("PriceTo", None) {
+                    x.price_to = None;
+                }
+                if x.cur
+                    .as_deref()
+                    .is_some_and(|y| !keep("Cur", Some(Element::ISOCur(y))))
+                {
+                    x.cur = None;
+                }
+                if x.cur_lbl.is_some() && !keep("CurLbl", None) {
+                    x.cur_lbl = None;
+                }
+                if x.conversion_rate.is_some() && !keep("ConversionRate", None) {
+                    x.conversion_rate = None;
+                }
+                if x.weight.is_some() && !keep("Weight", None) {
+                    x.weight = None;
+                }
+                if x.uw.is_some() && !keep("UW", None) {
+                    x.uw = None;
+                }
+                x.weight_part
+                    .retain(|y| keep("WeightPart", Some(Element::WeightPart(y))));
+            }
+            Self::QuotationKind(_) => {}
+            Self::RefBoQ(_) => {}
+            Self::RefBoQCtgy(_) => {}
+            Self::RefGroup(x) => {
+                if x.title.is_some() && !keep("Title", None) {
+                    x.title = None;
+                }
+                x.items.retain(|m| match m {
+                    RefGroupMember::BoQItemRef(y) => {
+                        keep("BoQItemRef", Some(Element::BoQItemRef(y)))
+                    }
+                    RefGroupMember::BoQCtgyRef(y) => {
+                        keep("BoQCtgyRef", Some(Element::BoQCtgyRef(y)))
+                    }
+                    RefGroupMember::CostElementRef(y) => {
+                        keep("CostElementRef", Some(Element::CostElementRef(y)))
+                    }
+                    RefGroupMember::CategoryElementRef(y) => {
+                        keep("CategoryElementRef", Some(Element::CategoryElementRef(y)))
+                    }
+                    RefGroupMember::DimensionElementRef(y) => {
+                        keep("DimensionElementRef", Some(Element::DimensionElementRef(y)))
+                    }
+                    RefGroupMember::ConsortiumMemberRef(y) => {
+                        keep("ConsortiumMemberRef", Some(Element::ConsortiumMemberRef(y)))
+                    }
+                    RefGroupMember::ProjectBoQItemRef(y) => {
+                        keep("ProjectBoQItemRef", Some(Element::ProjectBoQItemRef(y)))
+                    }
+                });
+            }
+            Self::RefItem(_) => {}
+            Self::RefItems(x) => {
+                x.items.retain(|m| match m {
+                    RefItemsMember::Customer(y) => {
+                        keep("Customer", Some(Element::RefItemsCustomer(y)))
+                    }
+                    RefItemsMember::CustomerSubNo(_) => keep("CustomerSubNo", None),
+                    RefItemsMember::CustomerCtlgAssign(y) => {
+                        keep("CustomerCtlgAssign", Some(Element::CtlgAssign(y)))
+                    }
+                    RefItemsMember::Supplier(y) => {
+                        keep("Supplier", Some(Element::RefItemsSupplier(y)))
+                    }
+                    RefItemsMember::SupplierSubNo(_) => keep("SupplierSubNo", None),
+                    RefItemsMember::SupplierCtlgAssign(y) => {
+                        keep("SupplierCtlgAssign", Some(Element::CtlgAssign(y)))
+                    }
+                });
+            }
+            Self::RefItemsCustomer(_) => {}
+            Self::RefItemsSupplier(_) => {}
+            Self::RefLotGrp(_) => {}
+            Self::Remark(x) => {
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                if x.co_no.is_some() && !keep("CONo", None) {
+                    x.co_no = None;
+                }
+                if x.alter_bid_status.is_some() && !keep("AlterBidStatus", None) {
+                    x.alter_bid_status = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::Requester(x) => {
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.request_id_no.is_some() && !keep("RequestIDNo", None) {
+                    x.request_id_no = None;
+                }
+                if x.request_name.is_some() && !keep("RequestName", None) {
+                    x.request_name = None;
+                }
+                x.add_text
+                    .retain(|y| keep("AddText", Some(Element::AddText(y))));
+            }
+            Self::STLBBau(x) => {
+                if x.stlb_bau_ctlg
+                    .as_deref()
+                    .is_some_and(|y| !keep("STLBBauCtlg", Some(Element::STLBBauCtlg(y))))
+                {
+                    x.stlb_bau_ctlg = None;
+                }
+                x.stlb_bau_id
+                    .retain(|y| keep("STLBBauID", Some(Element::STLBBauID(y))));
+            }
+            Self::STLBBauCtlg(x) => {
+                if x.ctlg_name.is_some() && !keep("CtlgName", None) {
+                    x.ctlg_name = None;
+                }
+                if x.vers_date.is_some() && !keep("VersDate", None) {
+                    x.vers_date = None;
+                }
+                if x.w_ctg.is_some() && !keep("WCtg", None) {
+                    x.w_ctg = None;
+                }
+                if x.group.is_some() && !keep("Group", None) {
+                    x.group = None;
+                }
+                if x.cost_grp.is_some() && !keep("CostGrp", None) {
+                    x.cost_grp = None;
+                }
+            }
+            Self::STLBBauID(x) => {
+                if x.art_chr_ident.is_some() && !keep("ArtChrIdent", None) {
+                    x.art_chr_ident = None;
+                }
+                if x.art_ch_idx.is_some() && !keep("ArtChIdx", None) {
+                    x.art_ch_idx = None;
+                }
+                if x.ch_v_ident.is_some() && !keep("ChVIdent", None) {
+                    x.ch_v_ident = None;
+                }
+                if x.outl_text_part.is_some() && !keep("OutlTextPart", None) {
+                    x.outl_text_part = None;
+                }
+            }
+            Self::Span(_) => {}
+            Self::StLNo(_) => {}
+            Self::Style(_) => {}
+            Self::SubDescr(x) => {
+                if x.sub_d_no.is_some() && !keep("SubDNo", None) {
+                    x.sub_d_no = None;
+                }
+                if x.description
+                    .as_deref()
+                    .is_some_and(|y| !keep("Description", Some(Element::Description(y))))
+                {
+                    x.description = None;
+                }
+                if x.qty_spec.is_some() && !keep("QtySpec", None) {
+                    x.qty_spec = None;
+                }
+                if x.qty_tbd.is_some() && !keep("QtyTBD", None) {
+                    x.qty_tbd = None;
+                }
+                if x.qty.is_some() && !keep("Qty", None) {
+                    x.qty = None;
+                }
+                if x.qu.is_some() && !keep("QU", None) {
+                    x.qu = None;
+                }
+                if x.up_spec.is_some() && !keep("UPSpec", None) {
+                    x.up_spec = None;
+                }
+                if x.up_bkdn.is_some() && !keep("UPBkdn", None) {
+                    x.up_bkdn = None;
+                }
+                if x.up.is_some() && !keep("UP", None) {
+                    x.up = None;
+                }
+                if x.up_comp1.is_some() && !keep("UPComp1", None) {
+                    x.up_comp1 = None;
+                }
+                if x.up_comp2.is_some() && !keep("UPComp2", None) {
+                    x.up_comp2 = None;
+                }
+                if x.up_comp3.is_some() && !keep("UPComp3", None) {
+                    x.up_comp3 = None;
+                }
+                if x.up_comp4.is_some() && !keep("UPComp4", None) {
+                    x.up_comp4 = None;
+                }
+                if x.up_comp5.is_some() && !keep("UPComp5", None) {
+                    x.up_comp5 = None;
+                }
+                if x.up_comp6.is_some() && !keep("UPComp6", None) {
+                    x.up_comp6 = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::SupplierInfo(x) => {
+                if x.id_no.is_some() && !keep("IDNo", None) {
+                    x.id_no = None;
+                }
+                if x.address
+                    .as_deref()
+                    .is_some_and(|y| !keep("Address", Some(Element::Address(y))))
+                {
+                    x.address = None;
+                }
+                if x.tax_no.is_some() && !keep("TaxNo", None) {
+                    x.tax_no = None;
+                }
+                if x.reg_no.is_some() && !keep("RegNo", None) {
+                    x.reg_no = None;
+                }
+            }
+            Self::Sustainability(x) => {
+                x.indicator
+                    .retain(|y| keep("Indicator", Some(Element::SustainabilityIndicator(y))));
+            }
+            Self::SustainabilityIndicator(x) => {
+                if x.source.is_some() && !keep("Source", None) {
+                    x.source = None;
+                }
+                if x.comment.is_some() && !keep("Comment", None) {
+                    x.comment = None;
+                }
+                x.stage
+                    .retain(|y| keep("Stage", Some(Element::LifeCycleStage(y))));
+            }
+            Self::SustainabilityIndicatorInfo(x) => {
+                if x.desc.is_some() && !keep("Desc", None) {
+                    x.desc = None;
+                }
+            }
+            Self::Table(x) => {
+                x.tr.retain(|y| keep("tr", Some(Element::Tr(y))));
+            }
+            Self::Td(x) => {
+                x.items.retain(|m| match m {
+                    TdMember::P(y) => keep("p", Some(Element::P(y))),
+                    TdMember::Div(y) => keep("div", Some(Element::Div(y))),
+                    TdMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    TdMember::Br(_) => keep("br", None),
+                    TdMember::Table(y) => keep("table", Some(Element::Table(y))),
+                    TdMember::Ol(y) => keep("ol", Some(Element::Ol(y))),
+                    TdMember::Ul(y) => keep("ul", Some(Element::Ul(y))),
+                    TdMember::TextComplement(y) => {
+                        keep("TextComplement", Some(Element::TextComplement(y)))
+                    }
+                });
+            }
+            Self::TextComplement(x) => {
+                if x.compl_caption
+                    .as_deref()
+                    .is_some_and(|y| !keep("ComplCaption", Some(Element::MLText(y))))
+                {
+                    x.compl_caption = None;
+                }
+                if x.compl_body_dec
+                    .as_deref()
+                    .is_some_and(|y| !keep("ComplBodyDec", Some(Element::ComplBodyDec(y))))
+                {
+                    x.compl_body_dec = None;
+                }
+                if x.compl_body_int
+                    .as_deref()
+                    .is_some_and(|y| !keep("ComplBodyInt", Some(Element::ComplBodyInt(y))))
+                {
+                    x.compl_body_int = None;
+                }
+                if x.compl_body
+                    .as_deref()
+                    .is_some_and(|y| !keep("ComplBody", Some(Element::MLText(y))))
+                {
+                    x.compl_body = None;
+                }
+                if x.compl_tail
+                    .as_deref()
+                    .is_some_and(|y| !keep("ComplTail", Some(Element::MLText(y))))
+                {
+                    x.compl_tail = None;
+                }
+                x.ctlg_assign
+                    .retain(|y| keep("CtlgAssign", Some(Element::CtlgAssign(y))));
+            }
+            Self::Th(x) => {
+                x.items.retain(|m| match m {
+                    ThMember::P(y) => keep("p", Some(Element::P(y))),
+                    ThMember::Div(y) => keep("div", Some(Element::Div(y))),
+                    ThMember::Span(y) => keep("span", Some(Element::Span(y))),
+                    ThMember::Br(_) => keep("br", None),
+                    ThMember::Table(y) => keep("table", Some(Element::Table(y))),
+                    ThMember::Ul(y) => keep("ul", Some(Element::Ul(y))),
+                    ThMember::Ol(y) => keep("ol", Some(Element::Ol(y))),
+                });
+            }
+            Self::TotalNetUpComp(x) => {
+                if x.up_comp1.is_some() && !keep("UpComp1", None) {
+                    x.up_comp1 = None;
+                }
+                if x.up_comp2.is_some() && !keep("UpComp2", None) {
+                    x.up_comp2 = None;
+                }
+                if x.up_comp3.is_some() && !keep("UpComp3", None) {
+                    x.up_comp3 = None;
+                }
+                if x.up_comp4.is_some() && !keep("UpComp4", None) {
+                    x.up_comp4 = None;
+                }
+                if x.up_comp5.is_some() && !keep("UpComp5", None) {
+                    x.up_comp5 = None;
+                }
+                if x.up_comp6.is_some() && !keep("UpComp6", None) {
+                    x.up_comp6 = None;
+                }
+            }
+            Self::Totals(x) => {
+                if x.total.is_some() && !keep("Total", None) {
+                    x.total = None;
+                }
+                if x.discount_pcnt.is_some() && !keep("DiscountPcnt", None) {
+                    x.discount_pcnt = None;
+                }
+                if x.discount_amt.is_some() && !keep("DiscountAmt", None) {
+                    x.discount_amt = None;
+                }
+                if x.tot_after_disc.is_some() && !keep("TotAfterDisc", None) {
+                    x.tot_after_disc = None;
+                }
+                if x.total_lsum.is_some() && !keep("TotalLSUM", None) {
+                    x.total_lsum = None;
+                }
+                if x.vat.is_some() && !keep("VAT", None) {
+                    x.vat = None;
+                }
+                if x.total_net.is_some() && !keep("TotalNet", None) {
+                    x.total_net = None;
+                }
+                if x.total_net_up_comp
+                    .as_deref()
+                    .is_some_and(|y| !keep("TotalNetUpComp", Some(Element::TotalNetUpComp(y))))
+                {
+                    x.total_net_up_comp = None;
+                }
+                x.vat_part
+                    .retain(|y| keep("VATPart", Some(Element::VATPart(y))));
+                if x.vat_amount.is_some() && !keep("VATAmount", None) {
+                    x.vat_amount = None;
+                }
+                if x.total_gross.is_some() && !keep("TotalGross", None) {
+                    x.total_gross = None;
+                }
+            }
+            Self::Tr(x) => {
+                x.items.retain(|m| match m {
+                    TrMember::Th(y) => keep("th", Some(Element::Th(y))),
+                    TrMember::Td(y) => keep("td", Some(Element::Td(y))),
+                });
+            }
+            Self::Ul(x) => {
+                x.items.retain(|m| match m {
+                    UlMember::Li(y) => keep("li", Some(Element::Li(y))),
+                    UlMember::Ul(y) => keep("ul", Some(Element::Ul(y))),
+                    UlMember::Ol(y) => keep("ol", Some(Element::Ol(y))),
+                });
+            }
+            Self::UserValue(x) => {
+                if x.name.is_some() && !keep("Name", None) {
+                    x.name = None;
+                }
+                if x.value_.is_some() && !keep("Value", None) {
+                    x.value_ = None;
+                }
+            }
+            Self::VATPart(x) => {
+                if x.total_net_part.is_some() && !keep("TotalNetPart", None) {
+                    x.total_net_part = None;
+                }
+                if x.vat_amount.is_some() && !keep("VATAmount", None) {
+                    x.vat_amount = None;
+                }
+            }
+            Self::WeightPart(x) => {
+                if x.weight.is_some() && !keep("Weight", None) {
+                    x.weight = None;
+                }
+                if x.uw.is_some() && !keep("UW", None) {
+                    x.uw = None;
+                }
+                if x.base.is_some() && !keep("Base", None) {
+                    x.base = None;
+                }
+                if x.unit_base.is_some() && !keep("UnitBase", None) {
+                    x.unit_base = None;
+                }
+            }
+            Self::WgChange(x) => {
+                if x.lbl_ref_wage.is_some() && !keep("LblRefWage", None) {
+                    x.lbl_ref_wage = None;
+                }
+                if x.red_price_comp.is_some() && !keep("RedPriceComp", None) {
+                    x.red_price_comp = None;
+                }
+                x.items.retain(|m| match m {
+                    WgChangeMember::RefBoQ(y) => keep("RefBoQ", Some(Element::RefBoQ(y))),
+                    WgChangeMember::RefLotNo(y) => keep("RefLotNo", Some(Element::RefBoQCtgy(y))),
+                    WgChangeMember::RefLotGrNo(y) => {
+                        keep("RefLotGrNo", Some(Element::RefLotGrp(y)))
+                    }
+                    WgChangeMember::RefItem(y) => keep("RefItem", Some(Element::RefItem(y))),
+                    WgChangeMember::WgChangeRate(_) => keep("WgChangeRate", None),
+                });
+            }
+        }
+    }
+}
+
+/// The elements whose XSD type is a decimal: the name of the element that
+/// holds one, and its own name.
+pub(crate) const DECIMALS: &[(&str, &str)] = &[
+    ("AddItem", "BidUpDownPct"),
+    ("AddItem", "BillQty"),
+    ("AddItem", "DiscountPcnt"),
+    ("AddItem", "IT"),
+    ("AddItem", "PredQty"),
+    ("AddItem", "Qty"),
+    ("AddItem", "TimeQu"),
+    ("AddItem", "UP"),
+    ("AddItem", "UP110"),
+    ("AddItem", "UPAvg"),
+    ("AddItem", "UPComp1"),
+    ("AddItem", "UPComp2"),
+    ("AddItem", "UPComp3"),
+    ("AddItem", "UPComp4"),
+    ("AddItem", "UPComp5"),
+    ("AddItem", "UPComp6"),
+    ("AddItem", "UPFrom"),
+    ("AddItem", "UPTo"),
+    ("AddItem", "UPWgAvg"),
+    ("AddItem", "UPWgFrom"),
+    ("AddItem", "UPWgTo"),
+    ("AddItem", "UseDur"),
+    ("AddItem", "VAT"),
+    ("Article", "Qty"),
+    ("AwardInfo", "PerformPcnt"),
+    ("AwardInfo", "WarrantPcnt"),
+    ("BoQCtgy", "BidUpDownPct"),
+    ("BoQCtgyRef", "Portion"),
+    ("BoQItemRef", "Portion"),
+    ("CashDiscount", "DiscountPcnt"),
+    ("CategoryElement", "Markup"),
+    ("CategoryElementRef", "Portion"),
+    ("ContrValCode", "Percent"),
+    ("CostApproach", "CostApproachQty"),
+    ("CostApproach", "Performance"),
+    ("CostApproach", "Value"),
+    ("CostElement", "IT"),
+    ("CostElement", "Markup"),
+    ("CostElement", "Qty"),
+    ("CostElement", "UP"),
+    ("CostElement", "UPAvg"),
+    ("CostElement", "UPFrom"),
+    ("CostElement", "UPTo"),
+    ("CostElementRef", "Portion"),
+    ("CostType", "Markup"),
+    ("CtlgAssign", "Quantity"),
+    ("CustomerCtlgAssign", "Quantity"),
+    ("Dimension", "Height"),
+    ("Dimension", "Length"),
+    ("Dimension", "Width"),
+    ("DimensionElement", "Markup"),
+    ("DimensionElement", "Qty"),
+    ("DimensionElementRef", "Portion"),
+    ("ECCtgy", "Portion"),
+    ("HourItem", "IT"),
+    ("HourItem", "PredQty"),
+    ("HourItem", "Qty"),
+    ("HourItem", "UP"),
+    ("Invoice", "TotalGross"),
+    ("InvoiceInfo", "InvoiceTotalsGross"),
+    ("InvoiceMadeOut", "Total"),
+    ("InvoiceMadeOut", "TotalVAT"),
+    ("InvoiceShare", "Percent"),
+    ("InvoiceShare", "Total"),
+    ("Item", "BidUpDownPct"),
+    ("Item", "BillQty"),
+    ("Item", "DiscountPcnt"),
+    ("Item", "IT"),
+    ("Item", "PredQty"),
+    ("Item", "Qty"),
+    ("Item", "TimeQu"),
+    ("Item", "UP"),
+    ("Item", "UP110"),
+    ("Item", "UPAvg"),
+    ("Item", "UPComp1"),
+    ("Item", "UPComp2"),
+    ("Item", "UPComp3"),
+    ("Item", "UPComp4"),
+    ("Item", "UPComp5"),
+    ("Item", "UPComp6"),
+    ("Item", "UPFrom"),
+    ("Item", "UPTo"),
+    ("Item", "UPWgAvg"),
+    ("Item", "UPWgFrom"),
+    ("Item", "UPWgTo"),
+    ("Item", "UseDur"),
+    ("Item", "VAT"),
+    ("MarkupItem", "DiscountPcnt"),
+    ("MarkupItem", "IT"),
+    ("MarkupItem", "ITMarkup"),
+    ("MarkupItem", "Markup"),
+    ("MarkupItemCTR", "Markup"),
+    ("MarkupItemOWN", "Markup"),
+    ("MarkupSubQty", "SubQty"),
+    ("MastAgrInfo", "MaxContrVal"),
+    ("MastAgrInfo", "MinContrAwd"),
+    ("MastAgrInfo", "MinContrVal"),
+    ("MastAgrInfo", "TotContrVal"),
+    ("MaterialItem", "BidUpDownPct"),
+    ("MaterialItem", "PredIT"),
+    ("MetalResources", "BaseDELQuotation"),
+    ("MetalResources", "BaseValue"),
+    ("MetalResources", "CurDELQuotation"),
+    ("MetalResources", "WeigthPartValue"),
+    ("OrderInfo", "TotalWeight"),
+    ("OrderInfo", "VAT"),
+    ("OrderItem", "EAN"),
+    ("OrderItem", "NetPrice"),
+    ("OrderItem", "OfferPrice"),
+    ("OrderItem", "PriceBasis"),
+    ("OrderItem", "Qty"),
+    ("OrderItem", "VAT"),
+    ("OrderItem", "Weight"),
+    ("PaymentMade", "DiscountAmt"),
+    ("PaymentMade", "DiscountVATAmt"),
+    ("PaymentMade", "Total"),
+    ("PaymentMade", "TotalVAT"),
+    ("PriceModification", "DiscountAbs"),
+    ("PriceModification", "DiscountPcnt"),
+    ("PriceModification", "MarkupAbs"),
+    ("PriceModification", "MarkupPcnt"),
+    ("PriceModification", "Multiplicator"),
+    ("PriceModification", "SubQty"),
+    ("PriceModification", "Threshold"),
+    ("Property", "ValueQuantityApproach"),
+    ("QtyDeterm", "Qty"),
+    ("QtySplit", "Qty"),
+    ("QtySplit", "QtyPcnt"),
+    ("Quotation", "ConversionRate"),
+    ("Quotation", "PriceFrom"),
+    ("Quotation", "PriceTo"),
+    ("Quotation", "Weight"),
+    ("SubDescr", "Qty"),
+    ("SubDescr", "UP"),
+    ("SubDescr", "UPComp1"),
+    ("SubDescr", "UPComp2"),
+    ("SubDescr", "UPComp3"),
+    ("SubDescr", "UPComp4"),
+    ("SubDescr", "UPComp5"),
+    ("SubDescr", "UPComp6"),
+    ("SupplierCtlgAssign", "Quantity"),
+    ("Terms", "DiscountPcnt"),
+    ("TotalNetUpComp", "UpComp1"),
+    ("TotalNetUpComp", "UpComp2"),
+    ("TotalNetUpComp", "UpComp3"),
+    ("TotalNetUpComp", "UpComp4"),
+    ("TotalNetUpComp", "UpComp5"),
+    ("TotalNetUpComp", "UpComp6"),
+    ("Totals", "DiscountAmt"),
+    ("Totals", "DiscountPcnt"),
+    ("Totals", "ItemTotal"),
+    ("Totals", "TotAfterDisc"),
+    ("Totals", "Total"),
+    ("Totals", "TotalGross"),
+    ("Totals", "TotalLSUM"),
+    ("Totals", "TotalNet"),
+    ("Totals", "VAT"),
+    ("Totals", "VATAmount"),
+    ("Totals", "VATRate"),
+    ("VATPart", "TotalNetPart"),
+    ("VATPart", "VATAmount"),
+    ("WeightPart", "Base"),
+    ("WeightPart", "Weight"),
+    ("WeigthPart", "Base"),
+    ("WeigthPart", "Weight"),
+    ("WgChange", "RedPriceComp"),
+    ("WgChange", "WgChangeRate"),
+];
 
 impl LblUpComp {
     /// The text alone, for an XSD where the element has no attributes.

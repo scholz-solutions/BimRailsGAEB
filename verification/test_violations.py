@@ -10,9 +10,10 @@ from check import Reference, check, schema
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
+from paths import path
 from profiles import Entry
 from test_profiles import schema_inputs, valid_input
-from violations import offsets, plan
+from violations import plan
 
 # Shared fixtures and parametrization of the profile properties.
 oracle = test_profiles.oracle
@@ -51,7 +52,7 @@ def test_violations(oracle: Reference, entry: Entry, data: st.DataObject) -> Non
         return
     confirmed[kind] += 1
     oracle.record("violations", f"rejected {kind}")
-    starts = offsets(raw)
-    expected = {starts[i] for i in places}
-    found = {(e.line, e.column) for e in schema(entry.xsd).validate(bad)}
+    elements = list(ET.fromstring(raw).iter("*"))
+    expected = {path(elements[i]) for i in places}
+    found = {e.path for e in schema(entry.xsd).validate(bad)}
     assert expected & found, (kind, expected, sorted(found, key=str)[:5], raw)

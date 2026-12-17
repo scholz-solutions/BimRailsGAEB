@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -29,7 +32,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -80,6 +86,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -97,7 +104,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -107,11 +114,11 @@ impl V1 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
         });
-        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -128,6 +135,7 @@ pub(crate) struct V2 {
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -137,7 +145,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -188,6 +199,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -205,7 +217,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -215,11 +227,11 @@ impl V2 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
         });
-        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -236,6 +248,7 @@ pub(crate) struct V3 {
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -245,7 +258,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -296,6 +312,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -313,7 +330,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -323,11 +340,11 @@ impl V3 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
-        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
@@ -344,6 +361,7 @@ pub(crate) struct V4 {
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -353,7 +371,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -404,6 +425,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -421,7 +443,8 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -431,15 +454,16 @@ impl V4 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V4::from_central(x, to)).map(Box::new)
         });
-        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_id_no = to.one("RequestIDNo", c.request_id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, _| {
-            Some(x.clone())
+        v.request_name = to.one("RequestName", c.request_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V2::from_central(x, to))
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }

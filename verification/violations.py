@@ -6,11 +6,9 @@ start tag where a validator detects it. Whether the result is invalid is left
 to System.Xml; xmlschema only maps nodes to their declarations.
 """
 
-import xml.parsers.expat
 from collections.abc import Callable
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
-from io import BytesIO
 from itertools import pairwise
 from typing import Any, NamedTuple, cast
 
@@ -144,28 +142,6 @@ def ranges(t: Component) -> dict[str, list[str]]:
 
 def invalid(t: Component, values: list[str]) -> list[str]:
     return [v for v in dict.fromkeys(values) if not t.is_valid(v)]
-
-
-def offsets(raw: bytes) -> list[tuple[int, int]]:
-    """Line and column of each start tag, read with expat (independent of libxml2)."""
-    starts: list[int] = []
-    parser = xml.parsers.expat.ParserCreate()
-    parser.StartElementHandler = lambda *_: starts.append(parser.CurrentByteIndex)
-    parser.ParseFile(BytesIO(raw))
-    result = []
-    line, column, previous = 1, 1, 0
-    for start in starts:
-        # Count incrementally: start tags come in increasing byte order and
-        # each slice begins and ends at a character boundary ("<").
-        newlines = raw.count(b"\n", previous, start)
-        if newlines:
-            line += newlines
-            previous = raw.rfind(b"\n", previous, start) + 1
-            column = 1
-        column += len(raw[previous:start].decode())
-        previous = start
-        result.append((line, column))
-    return result
 
 
 class Planner:

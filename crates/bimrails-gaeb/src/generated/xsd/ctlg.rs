@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) ctlg_name: Option<String>,
     pub(crate) ctlg_assign_type: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -28,7 +31,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -82,6 +88,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Ctlg {
         let mut c = central::Ctlg {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ctlg_id {
@@ -99,19 +106,29 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Ctlg, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ctlg_id.is_some(), "CtlgID");
+            to.require(c.ctlg_type.is_some(), "CtlgType");
+            to.require(c.ctlg_name.is_some(), "CtlgName");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.ctlg_id = to.one("CtlgID", c.ctlg_id.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_id = to.one("CtlgID", c.ctlg_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(100)]))
+        });
         v.ctlg_type = to.one("CtlgType", c.ctlg_type.as_ref(), |x, _| Some(x.clone()));
-        v.ctlg_name = to.one("CtlgName", c.ctlg_name.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_name = to.one("CtlgName", c.ctlg_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.ctlg_assign_type = to.one("CtlgAssignType", c.ctlg_assign_type.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.ctlg_id.is_some(), "CtlgID");
+        to.require(v.ctlg_type.is_some(), "CtlgType");
+        to.require(v.ctlg_name.is_some(), "CtlgName");
         v
     }
 }
@@ -123,6 +140,7 @@ pub(crate) struct V2 {
     pub(crate) ctlg_type: Option<String>,
     pub(crate) ctlg_name: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> =
@@ -130,7 +148,10 @@ static GRAMMAR_2: LazyLock<Regex> =
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -177,6 +198,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Ctlg {
         let mut c = central::Ctlg {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ctlg_id {
@@ -191,7 +213,10 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Ctlg, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ctlg_id.is_some(), "CtlgID");
+            to.require(c.ctlg_type.is_some(), "CtlgType");
+            to.require(c.ctlg_name.is_some(), "CtlgName");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -199,9 +224,121 @@ impl V2 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.ctlg_assign_type.is_some()), "CtlgAssignType");
-        v.ctlg_id = to.one("CtlgID", c.ctlg_id.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_id = to.one("CtlgID", c.ctlg_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(100)]))
+        });
         v.ctlg_type = to.one("CtlgType", c.ctlg_type.as_ref(), |x, _| Some(x.clone()));
-        v.ctlg_name = to.one("CtlgName", c.ctlg_name.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_name = to.one("CtlgName", c.ctlg_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
+        to.require(v.ctlg_id.is_some(), "CtlgID");
+        to.require(v.ctlg_type.is_some(), "CtlgType");
+        to.require(v.ctlg_name.is_some(), "CtlgName");
+        v
+    }
+}
+
+/// A variant of `Ctlg`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) ctlg_id: Option<String>,
+    pub(crate) ctlg_type: Option<String>,
+    pub(crate) ctlg_name: Option<String>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_3: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:CtlgID CtlgType CtlgName )$").expect("generated grammar"));
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "CtlgID" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ctlg_id, x, "CtlgID");
+                }
+                "CtlgType" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ctlg_type, x, "CtlgType");
+                }
+                "CtlgName" => {
+                    let x = r.text(c);
+                    r.set(&mut v.ctlg_name, x, "CtlgName");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.ctlg_id {
+            w.text_element("CtlgID", x);
+        }
+        if let Some(x) = &self.ctlg_type {
+            w.text_element("CtlgType", x);
+        }
+        if let Some(x) = &self.ctlg_name {
+            w.text_element("CtlgName", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Ctlg {
+        let mut c = central::Ctlg {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.ctlg_id {
+            c.ctlg_id = Some(x);
+        }
+        if let Some(x) = self.ctlg_type {
+            c.ctlg_type = Some(x);
+        }
+        if let Some(x) = self.ctlg_name {
+            c.ctlg_name = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Ctlg, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ctlg_id.is_some(), "CtlgID");
+            to.require(c.ctlg_type.is_some(), "CtlgType");
+            to.require(c.ctlg_name.is_some(), "CtlgName");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.ctlg_assign_type.is_some()), "CtlgAssignType");
+        v.ctlg_id = to.one("CtlgID", c.ctlg_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.ctlg_type = to.one("CtlgType", c.ctlg_type.as_ref(), |x, _| Some(x.clone()));
+        v.ctlg_name = to.one("CtlgName", c.ctlg_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
+        to.require(v.ctlg_id.is_some(), "CtlgID");
+        to.require(v.ctlg_type.is_some(), "CtlgType");
+        to.require(v.ctlg_name.is_some(), "CtlgName");
         v
     }
 }

@@ -24,7 +24,7 @@ use bigdecimal::{BigDecimal, Signed};
 use std::collections::{BTreeSet, HashMap, HashSet};
 pub(crate) use subitems::SubItem;
 
-pub(crate) type Terms = std::collections::BTreeMap<String, (usize, Term)>;
+pub(crate) type Terms = std::collections::BTreeMap<String, (crate::At, Term)>;
 
 pub(crate) enum Term {
     Text(String),
@@ -42,24 +42,25 @@ impl PartialEq for Term {
     }
 }
 
+/// The header of an award document in the central model: the project, the
+/// award information and the bill information, and the elements around them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Header<'a> {
+    pub(crate) root: crate::model::Origin,
+    pub(crate) award: crate::model::Origin,
+    pub(crate) project: Option<&'a crate::generated::central::PrjInfo>,
+    pub(crate) details: Option<&'a crate::generated::central::AwardInfo>,
+    pub(crate) info: Option<&'a crate::generated::central::BoQInfo>,
+}
+
 #[derive(Clone, Debug)]
-/// A tender, offer or award with its bill of quantities.
-pub struct Award {
-    pub(crate) project: Option<String>,
-    pub(crate) project_id: Option<String>,
-    pub(crate) project_offset: usize,
-    pub(crate) currency: Option<String>,
-    pub(crate) currency_offset: usize,
-    pub(crate) key: Option<String>,
-    pub(crate) key_offset: usize,
-    pub(crate) label: Option<String>,
-    pub(crate) bill: Option<String>,
-    /// Offsets of `NamePrj`, `LblPrj` and `BoQInfo/Name`, or of their parent.
-    pub(crate) names_offset: [usize; 3],
+/// The bill of an award document as its calculations read it: the header
+/// as the central model holds it, and what the calculations find in the bill.
+pub(crate) struct Award<'a> {
+    pub(crate) header: Header<'a>,
     pub(crate) breakdown: Option<Vec<crate::bill::Level>>,
     pub(crate) categories: Vec<Vec<String>>,
-    pub(crate) comment_permission: Option<usize>,
-    pub(crate) positions: Vec<Position>,
+    pub(crate) positions: Vec<Position<'a>>,
     pub(crate) passages: Vec<complements::Passage>,
     pub(crate) amounts: Vec<Declared>,
     pub(crate) sections: Vec<bid_amounts::Section>,
@@ -68,51 +69,118 @@ pub struct Award {
     pub(crate) offset: usize,
 }
 
-impl Award {
+// A field of an element, or the element where it is missing, or the
+// fallback where the element is missing too.
+fn field_at<T>(
+    element: Option<T>,
+    at: impl Fn(&T) -> crate::model::Origin,
+    present: impl Fn(&T) -> bool,
+    name: &'static str,
+    fallback: crate::model::Origin,
+) -> crate::At {
+    match element {
+        Some(e) if present(&e) => crate::At::child(at(&e), name),
+        Some(e) => crate::At::of(at(&e)),
+        None => crate::At::of(fallback),
+    }
+}
+
+impl<'a> Award<'a> {
     /// Project name.
     #[must_use]
-    pub fn project(&self) -> Option<&str> {
-        self.project.as_deref()
+    pub(crate) fn project(&self) -> Option<&'a str> {
+        self.header.project?.name_prj.as_deref()
     }
 
     /// Project identifier.
     #[must_use]
-    pub fn project_id(&self) -> Option<&str> {
-        self.project_id.as_deref()
+    pub(crate) fn project_id(&self) -> Option<&'a str> {
+        self.header.project?.prj_id.as_deref()
+    }
+
+    fn project_offset(&self) -> crate::At {
+        let h = self.header;
+        field_at(h.project, |p| p.at, |p| p.prj_id.is_some(), "PrjID", h.root)
+    }
+
+    /// Project label.
+    fn label(&self) -> Option<&str> {
+        self.header.project?.lbl_prj.as_deref()
     }
 
     /// Currency of the bill.
     #[must_use]
-    pub fn currency(&self) -> Option<&str> {
-        self.currency.as_deref()
+    pub(crate) fn currency(&self) -> Option<&'a str> {
+        self.header.details?.cur.as_deref()
+    }
+
+    fn currency_offset(&self) -> crate::At {
+        let h = self.header;
+        field_at(h.details, |d| d.at, |d| d.cur.is_some(), "Cur", h.award)
+    }
+
+    /// The award key, `BoQID`.
+    pub(crate) fn key(&self) -> Option<&str> {
+        self.header.details?.boq_id.as_deref()
+    }
+
+    pub(crate) fn key_offset(&self) -> crate::At {
+        let h = self.header;
+        field_at(
+            h.details,
+            |d| d.at,
+            |d| d.boq_id.is_some(),
+            "BoQID",
+            h.award,
+        )
+    }
+
+    /// Where `NamePrj`, `LblPrj` and `BoQInfo/Name` are, or their parent.
+    fn names_offset(&self) -> [crate::At; 3] {
+        let h = self.header;
+        let info = h.info.map_or(h.award, |i| i.at);
+        let project =
+            |name: &'static str, present: fn(&crate::generated::central::PrjInfo) -> bool| {
+                field_at(h.project, |p| p.at, |p| present(p), name, info)
+            };
+        [
+            project("NamePrj", |p| p.name_prj.is_some()),
+            project("LblPrj", |p| p.lbl_prj.is_some()),
+            field_at(h.info, |i| i.at, |i| i.name.is_some(), "Name", info),
+        ]
+    }
+
+    /// Whether X83 lets bidders comment, `BidCommPerm`, and where it says so.
+    pub(crate) fn comment_permission(&self) -> Option<crate::At> {
+        self.header
+            .project
+            .filter(|p| p.bid_comm_perm.as_deref() == Some("Yes"))
+            .map(|p| crate::At::child(p.at, "BidCommPerm"))
     }
 
     /// Declared quantities, unit prices and totals in bill order.
-    pub fn lines(&self) -> impl ExactSizeIterator<Item = crate::Line<'_>> {
-        self.positions.iter().enumerate().map(|(i, p)| crate::Line {
-            id: p.item.id.as_deref(),
-            number: Some(&p.number),
-            quantity: p.item.facts.quantity.as_ref(),
-            unit_price: p.item.facts.unit_price.as_ref(),
-            total: p.item.total.as_ref().map(|v| &v.amount).or_else(|| {
-                self.amounts
-                    .get(i)?
-                    .total
-                    .as_ref()
-                    .map(|(_, amount)| amount)
-            }),
-            source: crate::Span(p.item.offset),
+    pub(crate) fn lines(&self) -> impl ExactSizeIterator<Item = crate::Line<'a>> + '_ {
+        self.positions.iter().map(|p| {
+            let item = p.entry.item();
+            crate::Line {
+                id: p.entry.id(),
+                number: Some(p.number.clone()),
+                quantity: item.and_then(|i| i.qty.as_ref()),
+                unit_price: item.and_then(|i| i.up.as_ref()),
+                total: p.entry.total(),
+                source: crate::Span(crate::At::of(p.entry.at())),
+            }
         })
     }
 
     /// Name of the bill as supplied by the issuing party.
     #[must_use]
-    pub fn name(&self) -> Option<&str> {
-        self.bill.as_deref()
+    pub(crate) fn name(&self) -> Option<&'a str> {
+        self.header.info?.name.as_deref()
     }
 
     /// Position numbers, including surcharges, in bill order.
-    pub fn positions(&self) -> impl ExactSizeIterator<Item = &crate::PositionNumber> {
+    pub(crate) fn positions(&self) -> impl ExactSizeIterator<Item = &crate::PositionNumber> {
         self.positions.iter().map(|p| &p.number)
     }
 }
@@ -189,7 +257,9 @@ impl Layout {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Position {
+pub(crate) struct Position<'a> {
+    /// The item or markup item in the central model.
+    pub entry: crate::translator::boq::Entry<'a>,
     pub number: PositionNumber,
     pub item: ObservedItem,
     pub markup: Option<Markup>,
@@ -212,7 +282,7 @@ fn missing_components(required: [bool; 6], input: &ItemFacts) -> bool {
             .any(|(i, needed)| needed && input.components.get(i).is_none_or(Option::is_none))
 }
 
-impl Position {
+impl Position<'_> {
     fn missing_components(&self, input: &ItemFacts) -> bool {
         missing_components(self.required_components, input)
     }
@@ -298,35 +368,35 @@ fn check_structure(
     unparsed_change: Option<bool>,
     errors: &mut Vec<Issue>,
 ) {
-    let [name_at, label_at, bill_at] = bid.names_offset;
+    let [name_at, label_at, bill_at] = bid.names_offset();
     for (changed, at, code, detail) in [
         (
-            request.project != bid.project,
+            request.project() != bid.project(),
             name_at,
             "bid.project",
             "project name changed",
         ),
         (
-            bid.label.is_some() && request.label != bid.label,
+            bid.label().is_some() && request.label() != bid.label(),
             label_at,
             "bid.project-label",
             "project label changed",
         ),
         (
-            request.bill != bid.bill,
+            request.name() != bid.name(),
             bill_at,
             "bid.bill",
             "bill name changed",
         ),
         (
             unparsed_change.unwrap_or_else(|| request.breakdown != bid.breakdown),
-            bid.offset,
+            bid.offset.into(),
             "bid.breakdown",
             "bill breakdown changed",
         ),
         (
             !alternative && request.categories != bid.categories,
-            bid.offset,
+            bid.offset.into(),
             "bid.categories",
             "category structure changed",
         ),
@@ -344,36 +414,36 @@ fn check_header(
     unparsed_change: Option<bool>,
 ) -> Vec<Issue> {
     let mut errors = Vec::new();
-    if !alternative && request.key != bid.key {
+    if !alternative && request.key() != bid.key() {
         errors.push(Issue::new(
-            bid.key_offset,
+            bid.key_offset(),
             "bid.key",
             "award key missing or changed",
             "GAEB 3.2–3.4 §4.6.1",
         ));
     }
-    if request.project_id != bid.project_id && (!alternative || bid.project_id.is_some()) {
+    if request.project_id() != bid.project_id() && (!alternative || bid.project_id().is_some()) {
         errors.push(Issue::new(
-            bid.project_offset,
+            bid.project_offset(),
             "bid.project-id",
             "project identifier missing or changed",
             "GAEB 3.3/3.4 §4.6.19 and tgPrjInfo/PrjID",
         ));
     }
-    if request.currency.is_some()
-        && request.currency != bid.currency
-        && (!alternative || bid.currency.is_some())
+    if request.currency().is_some()
+        && request.currency() != bid.currency()
+        && (!alternative || bid.currency().is_some())
     {
         errors.push(Issue::new(
-            bid.currency_offset,
+            bid.currency_offset(),
             "bid.currency",
             "bill currency missing or changed",
             "GAEB 3.1 §5.1 AwardInfo/Cur, 3.2 §§4.6.17–18, 3.3/3.4 §§4.6.18–19",
         ));
     }
     check_structure(request, bid, alternative, unparsed_change, &mut errors);
-    if request.comment_permission.is_none() {
-        if let Some(at) = bid.comment_permission {
+    if request.comment_permission().is_none() {
+        if let Some(at) = bid.comment_permission() {
             errors.push(Issue::new(
                 at,
                 "bid.comment-permission",
@@ -396,8 +466,8 @@ fn check_header(
 #[derive(Clone, Debug)]
 pub(crate) struct Declared {
     pub vat: Option<Decimal>,
-    pub basis: Option<(usize, Decimal)>,
-    pub total: Option<(usize, Decimal)>,
+    pub basis: Option<(crate::At, Decimal)>,
+    pub total: Option<(crate::At, Decimal)>,
 }
 
 impl Declared {
@@ -433,8 +503,8 @@ impl Declared {
 }
 
 pub(crate) struct IndependentPrices<'a> {
-    request: &'a Award,
-    bid: &'a Award,
+    request: &'a Award<'a>,
+    bid: &'a Award<'a>,
 }
 
 impl IndependentPrices<'_> {
@@ -758,7 +828,7 @@ fn priced_offer(
     clippy::indexing_slicing,
     reason = "Each request position creates one row before price_bid enumerates it"
 )]
-pub(crate) fn comparison(request: &Award, bids: &[&Award]) -> Vec<BidRow> {
+pub(crate) fn comparison(request: &Award, bids: &[Award<'_>]) -> Vec<BidRow> {
     let mut rows: Vec<_> = request
         .positions
         .iter()
@@ -829,19 +899,4 @@ pub fn bid_subtotal<'a>(
         .map(|row| row.offers.get(column)?.summand().cloned())
         .sum::<Option<BigDecimal>>()
         .map(crate::Number)
-}
-
-#[derive(Debug)]
-pub(crate) struct LotGroup {
-    pub offset: usize,
-    pub referenced: bool,
-    pub membership: bool,
-}
-
-impl LotGroup {
-    // GAEB 3.1 X84 tgLotGrp requires RefLotNo. Preserve referenced groups
-    // even if the caller still has to supply their membership.
-    pub(crate) fn can_omit(&self) -> bool {
-        !self.membership && !self.referenced
-    }
 }

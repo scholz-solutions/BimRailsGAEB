@@ -66,7 +66,7 @@ impl Reply<'_> {
         for (offset, id) in lines {
             let Some(id) = id.filter(|k| !k.is_empty() && ids.insert(*k)) else {
                 return Err(Mismatch {
-                    offset: Some(offset),
+                    offset: Some(offset.into()),
                     code: "phase.id",
                     message: "missing or ambiguous OrderItem ID (GAEB tgOrderItem 1)",
                 });
@@ -92,7 +92,7 @@ impl Reply<'_> {
         let absent = self.data.unavailable.contains(id);
         if absent && price.is_some() {
             return Err(Mismatch {
-                offset: Some(offset),
+                offset: Some(offset.into()),
                 code: "phase.input",
                 message: "conflicting price and no supply (GAEB tgOrderItem/DeliveryChara)",
             });
@@ -104,7 +104,7 @@ impl Reply<'_> {
                 .any(|v| !valid_decimal(v, 10))
             {
                 return Err(Mismatch {
-                    offset: Some(offset),
+                    offset: Some(offset.into()),
                     code: "phase.price",
                     message: "price outside GAEB tgDecimal_10_2",
                 });
@@ -117,7 +117,7 @@ impl Reply<'_> {
         // supplier has explicitly declined delivery.
         Ok(
             (!absent && self.exchange == Exchange::Quotation).then_some(Mismatch {
-                offset: Some(offset),
+                offset: Some(offset.into()),
                 code: "phase.price",
                 message: "missing supplier price (GAEB 3.1 §4.3, 3.2–3.4 §3.3, X94)",
             }),

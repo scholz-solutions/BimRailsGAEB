@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -24,6 +26,7 @@ pub(crate) struct V1 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -33,7 +36,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -92,6 +98,7 @@ impl V1 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.ref_item {
@@ -109,7 +116,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItemOWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -122,7 +129,9 @@ impl V1 {
         v.ref_item = to.many("RefItem", &c.ref_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -143,6 +152,7 @@ pub(crate) struct V2 {
     pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -151,7 +161,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -206,6 +219,7 @@ impl V2 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.markup {
@@ -220,7 +234,9 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItemOWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup.is_some(), "Markup");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -231,13 +247,17 @@ impl V2 {
         v.r_no_index.clone_from(&c.r_no_index);
         v.r_no_part.clone_from(&c.r_no_part);
         to.lose_all(c.ref_item.len(), "RefItem");
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.markup.is_some(), "Markup");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -251,6 +271,7 @@ pub(crate) struct V3 {
     pub(crate) ref_item: Vec<super::ref_item::V1>,
     pub(crate) description: Option<Box<super::description::V8>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -258,7 +279,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -304,6 +328,7 @@ impl V3 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.ref_item {
@@ -315,7 +340,9 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItemOWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.ref_item.is_empty(), "RefItem");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -333,6 +360,8 @@ impl V3 {
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V8::from_central(x, to)).map(Box::new)
         });
+        to.require(!v.ref_item.is_empty(), "RefItem");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -348,6 +377,7 @@ pub(crate) struct V4 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -357,7 +387,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -416,6 +449,7 @@ impl V4 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.ref_item {
@@ -433,7 +467,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItemOWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -446,7 +480,9 @@ impl V4 {
         v.ref_item = to.many("RefItem", &c.ref_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -467,6 +503,7 @@ pub(crate) struct V5 {
     pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -475,7 +512,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -530,6 +570,7 @@ impl V5 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.markup {
@@ -544,7 +585,9 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItemOWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup.is_some(), "Markup");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -555,13 +598,17 @@ impl V5 {
         v.r_no_index.clone_from(&c.r_no_index);
         v.r_no_part.clone_from(&c.r_no_part);
         to.lose_all(c.ref_item.len(), "RefItem");
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
+        to.require(v.markup.is_some(), "Markup");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }

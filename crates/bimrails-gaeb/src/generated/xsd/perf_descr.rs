@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -24,6 +26,7 @@ pub(crate) struct V1 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -35,7 +38,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -104,6 +110,7 @@ impl V1 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -127,7 +134,10 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -136,7 +146,9 @@ impl V1 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V2::from_central(x, to))
         });
@@ -147,6 +159,9 @@ impl V1 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -161,6 +176,7 @@ pub(crate) struct V2 {
     pub(crate) co_no: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -170,7 +186,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -232,6 +251,7 @@ impl V2 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -252,7 +272,10 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -262,7 +285,9 @@ impl V2 {
         v.id.clone_from(&c.id);
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V4::from_central(x, to))
         });
@@ -270,6 +295,9 @@ impl V2 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -281,6 +309,7 @@ pub(crate) struct V3 {
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) description: Vec<super::description::V6>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -288,7 +317,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -330,6 +362,7 @@ impl V3 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -341,7 +374,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -357,6 +391,7 @@ impl V3 {
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V6::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
         v
     }
 }
@@ -371,6 +406,7 @@ pub(crate) struct V4 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -380,7 +416,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -442,6 +481,7 @@ impl V4 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -462,7 +502,10 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -472,7 +515,9 @@ impl V4 {
         v.id.clone_from(&c.id);
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V4::from_central(x, to))
         });
@@ -482,6 +527,9 @@ impl V4 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -497,6 +545,7 @@ pub(crate) struct V5 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -508,7 +557,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -577,6 +629,7 @@ impl V5 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -600,7 +653,10 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -609,7 +665,9 @@ impl V5 {
         let mut v = Self::default();
         v.id.clone_from(&c.id);
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V4::from_central(x, to))
         });
@@ -620,6 +678,9 @@ impl V5 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -634,6 +695,7 @@ pub(crate) struct V6 {
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -643,7 +705,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -706,6 +771,7 @@ impl V6 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -726,7 +792,10 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -736,7 +805,9 @@ impl V6 {
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V9::from_central(x, to))
         });
@@ -744,6 +815,9 @@ impl V6 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -757,6 +831,7 @@ pub(crate) struct V7 {
     pub(crate) description: Vec<super::description::V10>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -765,7 +840,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -821,6 +899,7 @@ impl V7 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -838,7 +917,10 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -849,11 +931,16 @@ impl V7 {
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V10::from_central(x, to))
         });
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -865,6 +952,7 @@ pub(crate) struct V8 {
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) description: Vec<super::description::V11>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> =
@@ -872,7 +960,10 @@ static GRAMMAR_8: LazyLock<Regex> =
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -914,6 +1005,7 @@ impl V8 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -925,7 +1017,8 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -941,6 +1034,7 @@ impl V8 {
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V11::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
         v
     }
 }
@@ -954,6 +1048,7 @@ pub(crate) struct V9 {
     pub(crate) description: Vec<super::description::V10>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -963,7 +1058,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1019,6 +1117,7 @@ impl V9 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -1036,7 +1135,10 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1047,13 +1149,18 @@ impl V9 {
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V10::from_central(x, to))
         });
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -1068,6 +1175,7 @@ pub(crate) struct V10 {
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -1077,7 +1185,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1140,6 +1251,7 @@ impl V10 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -1160,7 +1272,10 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1170,7 +1285,9 @@ impl V10 {
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V10::from_central(x, to))
         });
@@ -1178,6 +1295,9 @@ impl V10 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -1192,6 +1312,7 @@ pub(crate) struct V11 {
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
@@ -1201,7 +1322,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1264,6 +1388,7 @@ impl V11 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -1284,7 +1409,10 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
+            to.require(c.perf_lbl.is_some(), "PerfLbl");
+            to.require(!c.description.is_empty(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1294,7 +1422,9 @@ impl V11 {
         v.id.clone_from(&c.id);
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.perf_no = to.one("PerfNo", c.perf_no.as_ref(), |x, _| Some(x.clone()));
-        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.perf_lbl = to.one("PerfLbl", c.perf_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(55)]))
+        });
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V13::from_central(x, to))
         });
@@ -1302,6 +1432,9 @@ impl V11 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
+        to.require(v.perf_lbl.is_some(), "PerfLbl");
+        to.require(!v.description.is_empty(), "Description");
         v
     }
 }
@@ -1313,6 +1446,7 @@ pub(crate) struct V12 {
     pub(crate) perf_no: Option<Decimal>,
     pub(crate) description: Vec<super::description::V14>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> =
@@ -1320,7 +1454,10 @@ static GRAMMAR_12: LazyLock<Regex> =
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1362,6 +1499,7 @@ impl V12 {
         let mut c = central::PerfDescr {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.perf_no {
@@ -1373,7 +1511,8 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::PerfDescr, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.perf_no.is_some(), "PerfNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1389,6 +1528,7 @@ impl V12 {
         v.description = to.many("Description", &c.description, |x, to| {
             Some(super::description::V14::from_central(x, to))
         });
+        to.require(v.perf_no.is_some(), "PerfNo");
         v
     }
 }

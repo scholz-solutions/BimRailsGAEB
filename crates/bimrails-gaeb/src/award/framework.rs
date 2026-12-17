@@ -19,7 +19,7 @@ pub struct TimeAward {
 }
 
 const SOURCE: &str = "GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody";
-pub(crate) type Terms = BTreeMap<(&'static str, usize), (usize, String)>;
+pub(crate) type Terms = BTreeMap<(&'static str, usize), (crate::At, String)>;
 
 pub(crate) struct Record {
     pub bill: Bill,
@@ -43,7 +43,7 @@ fn code(key: &str) -> &'static str {
     }
 }
 
-fn compare(expected: &Terms, actual: &Terms, at: usize, issues: &mut Vec<Issue>) {
+fn compare(expected: &Terms, actual: &Terms, at: crate::At, issues: &mut Vec<Issue>) {
     for key in expected
         .keys()
         .chain(actual.keys().filter(|k| !expected.contains_key(*k)))

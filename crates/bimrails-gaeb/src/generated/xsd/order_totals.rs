@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -19,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) vat_rate: Option<Decimal>,
     pub(crate) item_total: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -26,7 +29,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -66,6 +72,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderTotals {
         let mut c = central::OrderTotals {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.vat_rate {
@@ -77,15 +84,23 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderTotals, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.vat_rate.is_some(), "VATRate");
+            to.require(c.item_total.is_some(), "ItemTotal");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.vat_rate = to.one("VATRate", c.vat_rate.as_ref(), |x, _| Some(x.clone()));
-        v.item_total = to.one("ItemTotal", c.item_total.as_ref(), |x, _| Some(x.clone()));
+        v.vat_rate = to.one("VATRate", c.vat_rate.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.item_total = to.one("ItemTotal", c.item_total.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        to.require(v.vat_rate.is_some(), "VATRate");
+        to.require(v.item_total.is_some(), "ItemTotal");
         v
     }
 }

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -19,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) q_determ_item: Vec<super::q_determ_item::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -26,7 +29,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -65,6 +71,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDeterm {
         let mut c = central::QtyDeterm {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty {
@@ -76,14 +83,16 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDeterm, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.q_determ_item = to.many("QDetermItem", &c.q_determ_item, |x, to| {
             Some(super::q_determ_item::V1::from_central(x, to))
         });
@@ -97,6 +106,7 @@ pub(crate) struct V2 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) q_determ_item: Vec<super::q_determ_item::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> =
@@ -104,7 +114,10 @@ static GRAMMAR_2: LazyLock<Regex> =
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -143,6 +156,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDeterm {
         let mut c = central::QtyDeterm {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty {
@@ -154,14 +168,16 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDeterm, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.q_determ_item = to.many("QDetermItem", &c.q_determ_item, |x, to| {
             Some(super::q_determ_item::V2::from_central(x, to))
         });

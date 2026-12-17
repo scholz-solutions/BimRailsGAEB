@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -22,6 +23,7 @@ pub(crate) struct V1 {
     pub(crate) contr_law: Option<String>,
     pub(crate) deadline: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -30,7 +32,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -98,6 +103,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MaintInfo {
         let mut c = central::MaintInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.maint_type {
@@ -121,7 +127,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MaintInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.maint_type.is_some(), "MaintType");
+            to.require(c.process_type.is_some(), "ProcessType");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -140,6 +148,8 @@ impl V1 {
         });
         v.contr_law = to.one("ContrLaw", c.contr_law.as_ref(), |x, _| Some(x.clone()));
         v.deadline = to.one("Deadline", c.deadline.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.maint_type.is_some(), "MaintType");
+        to.require(v.process_type.is_some(), "ProcessType");
         v
     }
 }

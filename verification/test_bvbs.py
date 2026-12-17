@@ -21,6 +21,7 @@ from generate import Draw, present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
+from paths import within
 from rule_violations import Context
 from test_profiles import oracle, root  # noqa: F401
 
@@ -120,18 +121,12 @@ def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
             if ET.QName(n).localname.startswith("UPComp") and Decimal(str(n.text))
         )
         part.text = str(Decimal(str(part.text)) + Decimal("0.001"))
-        last = max(n.sourceline or 0 for n in item.iter())
         reported = [
-            f.line
+            f.path
             for f in gaeb.Document(ET.tostring(changed)).check_rules()
             if f.code == "item.price-components"
         ]
-        assert any(
-            line is not None
-            and item.sourceline is not None
-            and item.sourceline <= line <= last
-            for line in reported
-        ), (number, reported)
+        assert any(within(where, item) for where in reported), (number, reported)
 
 
 def test_ava_unit_price_decimals(root: Path) -> None:  # noqa: F811
@@ -373,8 +368,7 @@ def test_takeoff_total_rule(
         d for d in gaeb.Document(mutated).check_rules() if d.code == "measurement.total"
     ]
     node = ET.fromstring(mutated).getroottree().xpath(path)[0]
-    lines = [n.sourceline for n in node.iter() if n.sourceline]
-    assert [d.line in range(min(lines), max(lines) + 1) for d in found] == [True]
+    assert [within(d.path, node) for d in found] == [True]
     oracle.record("takeoff total", "detected changed Qty")
 
 

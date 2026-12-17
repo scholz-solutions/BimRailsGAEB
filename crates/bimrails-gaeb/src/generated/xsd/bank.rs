@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -21,6 +23,7 @@ pub(crate) struct V1 {
     pub(crate) bic: Option<String>,
     pub(crate) iban: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -29,7 +32,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -90,6 +96,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Bank {
         let mut c = central::Bank {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_bank {
@@ -110,18 +117,34 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Bank, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_bank.is_some(), "LblBank");
+            to.require(c.br_no.is_some(), "BRNo");
+            to.require(c.acct_no.is_some(), "AcctNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.lbl_bank = to.one("LblBank", c.lbl_bank.as_ref(), |x, _| Some(x.clone()));
-        v.br_no = to.one("BRNo", c.br_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_no = to.one("AcctNo", c.acct_no.as_ref(), |x, _| Some(x.clone()));
-        v.bic = to.one("BIC", c.bic.as_ref(), |x, _| Some(x.clone()));
-        v.iban = to.one("IBAN", c.iban.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_bank = to.one("LblBank", c.lbl_bank.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
+        v.br_no = to.one("BRNo", c.br_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(30)]))
+        });
+        v.acct_no = to.one("AcctNo", c.acct_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.bic = to.one("BIC", c.bic.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(12)]))
+        });
+        v.iban = to.one("IBAN", c.iban.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(34)]))
+        });
+        to.require(v.lbl_bank.is_some(), "LblBank");
+        to.require(v.br_no.is_some(), "BRNo");
+        to.require(v.acct_no.is_some(), "AcctNo");
         v
     }
 }
@@ -135,6 +158,7 @@ pub(crate) struct V2 {
     pub(crate) bic: Option<String>,
     pub(crate) iban: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -144,7 +168,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -205,6 +232,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Bank {
         let mut c = central::Bank {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_bank {
@@ -225,18 +253,30 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Bank, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_bank.is_some(), "LblBank");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.lbl_bank = to.one("LblBank", c.lbl_bank.as_ref(), |x, _| Some(x.clone()));
-        v.br_no = to.one("BRNo", c.br_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_no = to.one("AcctNo", c.acct_no.as_ref(), |x, _| Some(x.clone()));
-        v.bic = to.one("BIC", c.bic.as_ref(), |x, _| Some(x.clone()));
-        v.iban = to.one("IBAN", c.iban.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_bank = to.one("LblBank", c.lbl_bank.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
+        v.br_no = to.one("BRNo", c.br_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(30)]))
+        });
+        v.acct_no = to.one("AcctNo", c.acct_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.bic = to.one("BIC", c.bic.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(12)]))
+        });
+        v.iban = to.one("IBAN", c.iban.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(34)]))
+        });
+        to.require(v.lbl_bank.is_some(), "LblBank");
         v
     }
 }
@@ -248,6 +288,7 @@ pub(crate) struct V3 {
     pub(crate) br_no: Option<String>,
     pub(crate) acct_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -255,7 +296,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -302,6 +346,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Bank {
         let mut c = central::Bank {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_bank {
@@ -316,7 +361,10 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Bank, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_bank.is_some(), "LblBank");
+            to.require(c.br_no.is_some(), "BRNo");
+            to.require(c.acct_no.is_some(), "AcctNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -325,9 +373,18 @@ impl V3 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.bic.is_some()), "BIC");
         to.lose_all(usize::from(c.iban.is_some()), "IBAN");
-        v.lbl_bank = to.one("LblBank", c.lbl_bank.as_ref(), |x, _| Some(x.clone()));
-        v.br_no = to.one("BRNo", c.br_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_no = to.one("AcctNo", c.acct_no.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_bank = to.one("LblBank", c.lbl_bank.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
+        v.br_no = to.one("BRNo", c.br_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(30)]))
+        });
+        v.acct_no = to.one("AcctNo", c.acct_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        to.require(v.lbl_bank.is_some(), "LblBank");
+        to.require(v.br_no.is_some(), "BRNo");
+        to.require(v.acct_no.is_some(), "AcctNo");
         v
     }
 }

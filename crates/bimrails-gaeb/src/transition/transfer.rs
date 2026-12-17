@@ -42,7 +42,6 @@ pub(crate) struct Transfer {
     copies: &'static [(&'static str, Names)],
     fields: &'static [(&'static str, Fields)],
     fallback: Fields,
-    families: &'static [(&'static str, &'static str)],
     pub key: Key,
     pub tender: Tender,
     pub supplied: Names,
@@ -76,19 +75,12 @@ impl Transfer {
             .find_map(|&(tags, rule)| tags.contains(&tag).then_some(rule))
             .unwrap_or(Condition::Always)
     }
-
-    pub(crate) fn family(&self, name: &str) -> Option<&'static str> {
-        self.families
-            .iter()
-            .find_map(|&(source, target)| (name == source).then_some(target))
-    }
 }
 
 // All retained fields still have to belong to the target XSD profile.
 pub(super) const SHARED: Transfer = Transfer {
     fields: &[],
     fallback: Fields::All,
-    families: &[],
     key: Key::Default,
     tender: Tender::None,
     supplied: &[],
@@ -240,14 +232,10 @@ pub(super) const INQUIRY: Transfer = Transfer {
 // GAEB 3.2–3.4 §7.3, X31 tgBoQQD.
 pub(super) const MEASUREMENTS: Transfer = Transfer {
     copies: &[("BoQInfo", &["BoQBkdn", "Ctlg", "CtlgAssign"])],
-    families: &[("Award", "QtyDeterm"), ("Invoice", "QtyDeterm")],
     ..SHARED
 };
 
-pub(super) const INVOICE: Transfer = Transfer {
-    families: &[("Award", "Invoice")],
-    ..SHARED
-};
+pub(super) const INVOICE: Transfer = Transfer { ..SHARED };
 const INVITATION_OMISSIONS: &[&str] = &[
     "Totals",
     "UP",

@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -22,6 +23,7 @@ pub(crate) struct V1 {
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
     pub(crate) boq: Option<Box<super::boq::V9>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -31,7 +33,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -99,6 +104,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.prj_info {
@@ -122,7 +128,10 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -145,6 +154,9 @@ impl V1 {
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V9::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qty_determ_info.is_some(), "QtyDetermInfo");
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -159,6 +171,7 @@ pub(crate) struct V2 {
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
     pub(crate) boq: Option<Box<super::boq::V22>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -168,7 +181,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -236,6 +252,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.prj_info {
@@ -259,7 +276,10 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -282,6 +302,9 @@ impl V2 {
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V22::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qty_determ_info.is_some(), "QtyDetermInfo");
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -295,6 +318,7 @@ pub(crate) struct V3 {
     pub(crate) ctr: Option<Box<super::ctr::V8>>,
     pub(crate) boq: Option<Box<super::boq::V31>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -303,7 +327,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -364,6 +391,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty_determ_info {
@@ -384,7 +412,10 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -405,6 +436,9 @@ impl V3 {
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V31::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qty_determ_info.is_some(), "QtyDetermInfo");
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -419,6 +453,7 @@ pub(crate) struct V4 {
     pub(crate) ctr: Option<Box<super::ctr::V5>>,
     pub(crate) boq: Option<Box<super::boq::V9>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -428,7 +463,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -496,6 +534,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.prj_info {
@@ -519,7 +558,10 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -542,6 +584,9 @@ impl V4 {
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V9::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qty_determ_info.is_some(), "QtyDetermInfo");
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }

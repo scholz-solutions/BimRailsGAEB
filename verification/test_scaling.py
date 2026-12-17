@@ -8,6 +8,7 @@ Python times from the installed bindings with the same procedure.
 Run with `--scaling`; the report goes to `<gaeb-data>/scaling.tsv`.
 """
 
+import filecmp
 import gc
 import itertools
 import json
@@ -24,6 +25,7 @@ from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
 import pytest
+from canonical import canonical_file
 from check import Reference, reference, schema
 from foreign import Original, foreign
 from lxml import etree as ET
@@ -263,6 +265,7 @@ def test_scaling(
     name = f"{bill.path.parent.name}/{bill.path.name}"
     with TemporaryDirectory(dir=root) as tmp:
         files = Path(tmp) / "document", Path(tmp) / "other", Path(tmp) / "output"
+        expected = Path(tmp) / "canonical"
 
         def run(size: int, raw: bytes) -> None:
             files[0].write_bytes(raw)
@@ -283,7 +286,9 @@ def test_scaling(
             gc.collect()
             native_ns = rust(native, bill.xsd, files, samples)
             python_ns = python(bill.xsd, raw, other_raw, files[2], samples)
-            assert files[2].read_bytes() == raw
+            # Writing gives the input as Canonical XML 2.0.
+            canonical_file(files[0], expected)
+            assert filecmp.cmp(files[2], expected, shallow=False)
             timings.extend(
                 Timing(name, items, size, op, native_ns[op], python_ns[op])
                 for op in OPERATIONS

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -27,6 +29,7 @@ pub(crate) struct V1 {
     pub(crate) invoice_totals_gross: Option<Decimal>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -35,7 +38,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -124,6 +130,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceInfo {
         let mut c = central::InvoiceInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.invoice_no {
@@ -159,7 +166,11 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.invoice_no.is_some(), "InvoiceNo");
+            to.require(c.invoice_date.is_some(), "InvoiceDate");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.invoice_totals_gross.is_some(), "InvoiceTotalsGross");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -175,7 +186,9 @@ impl V1 {
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V1::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.standard_text = to.one("StandardText", c.standard_text.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -189,11 +202,15 @@ impl V1 {
         v.invoice_totals_gross = to.one(
             "InvoiceTotalsGross",
             c.invoice_totals_gross.as_ref(),
-            |x, _| Some(x.clone()),
+            |x, to| Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)])),
         );
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
             Some(super::cash_discount::V1::from_central(x, to))
         });
+        to.require(v.invoice_no.is_some(), "InvoiceNo");
+        to.require(v.invoice_date.is_some(), "InvoiceDate");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.invoice_totals_gross.is_some(), "InvoiceTotalsGross");
         v
     }
 }
@@ -204,6 +221,7 @@ pub(crate) struct V2 {
     pub(crate) id_no: Option<String>,
     pub(crate) address: Option<Box<super::address::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> =
@@ -211,7 +229,10 @@ static GRAMMAR_2: LazyLock<Regex> =
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -251,6 +272,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceInfo {
         let mut c = central::InvoiceInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.id_no {
@@ -262,7 +284,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -282,10 +305,13 @@ impl V2 {
             "InvoiceTotalsGross",
         );
         to.lose_all(c.cash_discount.len(), "CashDiscount");
-        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, _| Some(x.clone()));
+        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }

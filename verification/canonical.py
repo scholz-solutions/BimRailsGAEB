@@ -9,8 +9,12 @@ implements the form independently of the code under test.
 
 import io
 import xml.etree.ElementTree as StdET
+from pathlib import Path
 
 from lxml import etree as ET
+
+# XML 1.0 §2.3 S: the whitespace Canonical XML 2.0 trims, not a no-break space.
+XML_SPACE = " \t\r\n"
 
 
 def canonical(xml: bytes) -> str:
@@ -21,6 +25,18 @@ def canonical(xml: bytes) -> str:
         strip_text=True,
         rewrite_prefixes=False,
     )
+
+
+def canonical_file(source: Path, target: Path) -> None:
+    """Write Canonical XML 2.0 of the file `source` to `target`, streaming."""
+    with target.open("w", encoding="utf-8") as out:
+        StdET.canonicalize(
+            from_file=source,
+            out=out,
+            with_comments=False,
+            strip_text=True,
+            rewrite_prefixes=False,
+        )
 
 
 def same(left: bytes, right: bytes) -> bool:

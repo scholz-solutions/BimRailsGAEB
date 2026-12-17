@@ -31,9 +31,9 @@ pyo3::create_exception!(
     GaebError,
     PyValueError,
     "A GAEB diagnostic that stopped an operation.\n\n\
-     Attributes mirror Diagnostic: code, message, rule_source, line and column;\n\
-     line and column are None without a source location. GaebError subclasses\n\
-     ValueError, so `except ValueError` also catches it."
+     Attributes mirror Diagnostic: code, message, rule_source, path, oz, line\n\
+     and column. GaebError subclasses ValueError, so `except ValueError` also\n\
+     catches it."
 );
 
 fn failure(error: gaeb::Error) -> PyErr {
@@ -44,6 +44,8 @@ fn failure(error: gaeb::Error) -> PyErr {
         value.setattr("code", issue.code)?;
         value.setattr("message", issue.message)?;
         value.setattr("rule_source", issue.rule_source)?;
+        value.setattr("path", issue.path)?;
+        value.setattr("oz", issue.oz)?;
         value.setattr("line", issue.line)?;
         value.setattr("column", issue.column)
     });
@@ -120,11 +122,14 @@ impl Value for Profile {
     }
 }
 
-/// A finding or failure, located in the source where a location exists.
+/// A finding or failure, located in the document where a location exists.
 ///
-/// ``line`` and ``column`` are one-based, and None without a source location;
-/// a column is never set without a line. Diagnostics are immutable values:
-/// they compare equal by content, hash, and pickle.
+/// ``path`` names the element, such as
+/// ``/GAEB/Award/BoQ/BoQBody/Itemlist/Item[3]/Qty``, and ``oz`` the position
+/// number inside a bill. Only a file that is not well-formed XML has no
+/// elements; its single diagnostic has the parser's one-based ``line`` and
+/// ``column`` instead. Diagnostics are immutable values: they compare equal by
+/// content, hash, and pickle.
 #[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core", get_all)]
 #[derive(PartialEq, Eq, Hash)]
 struct Diagnostic {
@@ -134,10 +139,14 @@ struct Diagnostic {
     message: String,
     /// GAEB or BVBS reference for a registered business rule.
     rule_source: Option<String>,
-    /// One-based source line, if the diagnostic has a location.
-    line: Option<usize>,
-    /// One-based source column, if known.
-    column: Option<usize>,
+    /// The element the finding is about.
+    path: Option<String>,
+    /// The position number of the enclosing bill position.
+    oz: Option<String>,
+    /// One-based line of a syntax error in a file that is not well-formed XML.
+    line: Option<u32>,
+    /// One-based column of that syntax error.
+    column: Option<u32>,
 }
 
 impl From<&gaeb::Diagnostic> for Diagnostic {
@@ -146,6 +155,8 @@ impl From<&gaeb::Diagnostic> for Diagnostic {
             code: d.code.to_owned(),
             message: d.message.clone(),
             rule_source: d.rule_source.map(str::to_owned),
+            path: d.path.clone(),
+            oz: d.oz.clone(),
             line: d.line,
             column: d.column,
         }
@@ -155,18 +166,23 @@ impl From<&gaeb::Diagnostic> for Diagnostic {
 #[pymethods]
 impl Diagnostic {
     #[new]
-    #[pyo3(signature = (*, code, message, rule_source=None, line=None, column=None))]
+    #[expect(clippy::too_many_arguments, reason = "one keyword per field")]
+    #[pyo3(signature = (*, code, message, rule_source=None, path=None, oz=None, line=None, column=None))]
     fn new(
         code: String,
         message: String,
         rule_source: Option<String>,
-        line: Option<usize>,
-        column: Option<usize>,
+        path: Option<String>,
+        oz: Option<String>,
+        line: Option<u32>,
+        column: Option<u32>,
     ) -> Self {
         Self {
             code,
             message,
             rule_source,
+            path,
+            oz,
             line,
             column,
         }
@@ -187,6 +203,8 @@ impl Value for Diagnostic {
         fields.set_item("code", &self.code)?;
         fields.set_item("message", &self.message)?;
         fields.set_item("rule_source", &self.rule_source)?;
+        fields.set_item("path", &self.path)?;
+        fields.set_item("oz", &self.oz)?;
         fields.set_item("line", self.line)?;
         fields.set_item("column", self.column)?;
         Ok(fields)
@@ -611,14 +629,21 @@ impl Document {
             .map(|core| Self(core, Derived::default()))
     }
 
-    /// Return the serialized document, byte for byte as read or written.
+    /// Return the document as Canonical XML 2.0, written from its model.
+    ///
+    /// A file that is not XML comes back as read.
     fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new(py, &self.0.to_bytes())
+    }
+
+    /// Return the bytes the document was read from.
+    fn as_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
         PyBytes::new(py, self.0.as_bytes())
     }
 
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
         let py = slf.py();
-        (slf.get_type(), (slf.get().to_bytes(py),)).into_pyobject(py)
+        (slf.get_type(), (slf.get().as_bytes(py),)).into_pyobject(py)
     }
 
     /// Derive the follow-up document of exchange ``phase`` (such as ``'84'``).
@@ -726,6 +751,15 @@ impl Document {
                 PyTuple::new(py, diagnostics(self.0.diagnostics())).map(Bound::unbind)
             })
             .map(|tuple| tuple.bind(py).clone())
+    }
+
+    /// The parts of the file that do not fit its XSD, as a list.
+    ///
+    /// Each part is kept as written and comes out unchanged when the document
+    /// is written in the same XSD; it cannot be edited.
+    #[getter]
+    fn warnings(&self) -> Vec<Diagnostic> {
+        diagnostics(self.0.warnings())
     }
 
     /// Re-issue the document with a new ``date`` and ``program``, validated

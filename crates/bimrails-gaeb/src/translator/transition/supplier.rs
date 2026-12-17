@@ -1,21 +1,30 @@
 //! Order exchanges X93 to X94 and X96 to X97, and purchases or deliveries from X94 or X96 to X96.
-use super::{Diagnostic, Node, Shape, Step, Writer, member, scalar};
+use super::Diagnostic;
 use crate::rules::order::{CALL, Observation};
 use crate::{
     OrderReply, Purchase,
     order::{
         Mismatch,
-        delivery::{Call, DELIVERY},
+        delivery::DELIVERY,
         reply::{Exchange, Reply},
     },
 };
 
+/// A call order that a delivery is called off.
+#[derive(Clone, Copy)]
+pub(super) struct Called<'a> {
+    /// Its `PartNo`, if it has one.
+    number: Option<&'a str>,
+}
+
 pub(super) enum Preparation<'a> {
     Supplier(Reply<'a>),
+    // The purchase, the lines it leaves out, and for a delivery called off
+    // a call order that order.
     Purchase(
         &'a Purchase,
         std::collections::HashSet<usize>,
-        Option<&'a Call>,
+        Option<Called<'a>>,
     ),
 }
 
@@ -28,7 +37,7 @@ impl Preparation<'_> {
         match self {
             Self::Purchase(purchase, _, Some(base)) => vec![
                 ("CallOrder", Some(DELIVERY)),
-                ("RepOrder", base.provided_number()),
+                ("RepOrder", base.number),
                 (
                     "PartNo",
                     purchase.number.as_deref().filter(|v| !v.trim().is_empty()),
@@ -67,123 +76,6 @@ impl Preparation<'_> {
     }
 }
 
-impl<'a> Writer<'a> {
-    pub(super) fn buy(
-        &mut self,
-        root: Node<'_, '_>,
-        purchase: &'a Purchase,
-    ) -> Result<(), Diagnostic> {
-        let profile = self.source.identified()?;
-        let orders = &crate::Translated::<crate::Order>::try_from(self.source)?
-            .data
-            .orders;
-        let order = match orders.as_slice() {
-            [order] if self.data.boq_id.is_none() => order,
-            _ => {
-                return Err(self.source.at(
-                    root.range().start,
-                    "phase.input",
-                    "ambiguous or unrelated order data".into(),
-                ));
-            }
-        };
-        let call = (profile.phase == self.route.target).then_some(&order.header);
-        let diagnostic = |m: Mismatch| self.source.located(m.offset, m.code, m.message.into());
-        let selected = purchase.select(&order.lines, call).map_err(diagnostic)?;
-        self.open.extend(selected.open.into_iter().map(diagnostic));
-        self.order = Some(Preparation::Purchase(purchase, selected.omit, call));
-        Ok(())
-    }
-
-    pub(super) fn supply(
-        &mut self,
-        root: Node<'_, '_>,
-        exchange: Exchange,
-        data: &'a OrderReply,
-    ) -> Result<(), Diagnostic> {
-        let orders = &crate::Translated::<crate::Order>::try_from(self.source)?
-            .data
-            .orders;
-        if self.data.boq_id.is_some() || (data.number.is_some() && orders.len() != 1) {
-            return Err(self.source.at(
-                root.range().start,
-                "phase.input",
-                "ambiguous or unrelated order data".into(),
-            ));
-        }
-        let lines = orders
-            .iter()
-            .flat_map(|order| &order.lines)
-            .map(|line| (line.offset, line.id.as_deref()));
-        let reply = Reply { exchange, data };
-        let diagnostic = |m: Mismatch| self.source.located(m.offset, m.code, m.message.into());
-        let open = reply.validate(lines).map_err(diagnostic)?;
-        self.open.extend(open.into_iter().map(diagnostic));
-        self.order = Some(Preparation::Supplier(reply));
-        Ok(())
-    }
-
-    pub(super) fn order_header(&mut self, node: Node<'_, '_>, shape: Shape) {
-        self.out.field("DP", self.route.target);
-        if member(node, "OrderInfo").is_some() {
-            return;
-        }
-        let Some(order) = &self.order else { return };
-        let fields = order.header();
-        if fields.iter().all(|(_, value)| value.is_none()) {
-            return;
-        }
-        if let Some(info) = shape.child("OrderInfo") {
-            for missing in info.required() {
-                self.open.push(self.source.at(
-                    node.range().start,
-                    "phase.required",
-                    format!("missing OrderInfo/{missing}"),
-                ));
-            }
-        }
-        self.out.open("OrderInfo");
-        for (tag, value) in fields {
-            if let Some(value) = value {
-                self.out.field(tag, value);
-            }
-        }
-        self.out.close();
-    }
-
-    pub(super) fn order_fields<'b>(
-        &self,
-        node: Node<'b, 'b>,
-        shape: Shape,
-        stack: &mut Vec<Step<'b>>,
-    ) {
-        let info = node.tag_name().name() == "OrderInfo";
-        let id = node.attribute("ID").unwrap_or_default().trim();
-        let Some(order) = &self.order else { return };
-        let values = if info { order.header() } else { order.item(id) };
-        let Some(ns) = node.tag_name().namespace() else {
-            return;
-        };
-        for (tag, kind) in shape.elements().rev() {
-            if let Some((_, text)) = values.iter().find(|(name, _)| *name == tag) {
-                if let Some(value) = text {
-                    stack.push(Step::Field(tag, (*value).to_owned()));
-                }
-                continue;
-            }
-            for child in node.children().rev().filter(|c| c.has_tag_name((ns, tag))) {
-                if tag == "CallOrder"
-                    && CALL.rejects(self.target.profile.rules(), &Observation::CallPermitted)
-                    && scalar(child).as_deref() == Some("V")
-                {
-                    continue;
-                }
-                stack.push(Step::Start(child, kind));
-            }
-        }
-    }
-}
-
 fn item_values<'a>(reply: &'a Reply<'_>, id: &str) -> Vec<(&'static str, Option<&'a str>)> {
     let price = reply.data.prices.get(id);
     let unavailable = reply.data.unavailable.contains(id);
@@ -204,4 +96,160 @@ fn item_values<'a>(reply: &'a Reply<'_>, id: &str) -> Vec<(&'static str, Option<
         }
     }
     values
+}
+
+// --- On the central model ----------------------------------------------------
+
+// tgOrderInfo with the fields the exchange states. A call permission (V)
+// that the target phase rejects goes.
+fn state_header(
+    order: &mut c::Order,
+    header: &[(&'static str, Option<&str>)],
+    call_rejected: bool,
+) {
+    match order.order_info.as_deref_mut() {
+        Some(info) => {
+            for &(tag, value) in header {
+                c::ElementMut::OrderInfo(info).set(tag, value);
+            }
+            if call_rejected
+                && !header.iter().any(|(tag, _)| *tag == "CallOrder")
+                && info.call_order.as_deref().map(str::trim) == Some("V")
+            {
+                info.call_order = None;
+            }
+        }
+        None if header.iter().any(|(_, value)| value.is_some()) => {
+            let mut info = c::OrderInfo::default();
+            for &(tag, value) in header {
+                c::ElementMut::OrderInfo(&mut info).set(tag, value);
+            }
+            order.order_info = Some(Box::new(info));
+        }
+        None => {}
+    }
+}
+
+// tgOrderItem with the fields the exchange states for it.
+fn state_item(item: &mut c::OrderItem, preparation: &Preparation<'_>) {
+    let id = item.id.clone().unwrap_or_default();
+    for (tag, value) in preparation.item(id.trim()) {
+        if tag == "Qty" {
+            item.qty = value.map(|v| {
+                Box::new(c::OrderItemQty {
+                    value: crate::Decimal::parse(v),
+                    ..Default::default()
+                })
+            });
+        } else {
+            c::ElementMut::OrderItem(item).set(tag, value);
+        }
+    }
+}
+
+use super::derive::Derive;
+use crate::generated::central as c;
+use crate::translator::Document;
+
+impl Document {
+    fn order_data(
+        &self,
+        boq_id: Option<&str>,
+        single: bool,
+    ) -> Result<Option<&c::Order>, Diagnostic> {
+        let order = crate::translator::order::order(self)?;
+        if boq_id.is_some() || (single && order.is_none()) {
+            let root = self
+                .central()
+                .map_or_else(Default::default, |r| r.element().1.at());
+            return Err(self.at(
+                crate::At::of(root),
+                "phase.input",
+                "ambiguous or unrelated order data".into(),
+            ));
+        }
+        Ok(order)
+    }
+
+    // GAEB 3.2–3.4 §§9.1–9.3: the X96 purchase or delivery call of an X94 or X96.
+    pub(super) fn purchase(
+        &self,
+        route: &'static super::Transition,
+        data: &crate::IssueData<'_>,
+        purchase: &Purchase,
+    ) -> Result<super::Derivation, Diagnostic> {
+        let mut derive = Derive::new(self, route, data)?;
+        let profile = self.identified()?;
+        let Some(order) = self.order_data(data.boq_id, true)? else {
+            return Err(Diagnostic::unlocated(
+                "phase.input",
+                "ambiguous or unrelated order data",
+            ));
+        };
+        let call = profile.phase == route.target;
+        let diagnostic = |m: Mismatch| self.located(m.offset, m.code, m.message.into());
+        let selected = purchase.select(order, call).map_err(diagnostic)?;
+        derive
+            .open
+            .extend(selected.open.into_iter().map(diagnostic));
+        let base = call.then(|| Called {
+            number: crate::order::delivery::number(order),
+        });
+        self.order_exchange(
+            derive,
+            route,
+            &Preparation::Purchase(purchase, selected.omit, base),
+        )
+    }
+
+    // GAEB 3.1 §7.1, 3.2–3.4 §9.1: the supplier's X94 quotation or X97
+    // confirmation.
+    pub(super) fn supplier(
+        &self,
+        route: &'static super::Transition,
+        data: &crate::IssueData<'_>,
+        exchange: Exchange,
+        reply: &OrderReply,
+    ) -> Result<super::Derivation, Diagnostic> {
+        let mut derive = Derive::new(self, route, data)?;
+        let order = self.order_data(data.boq_id, reply.number.is_some())?;
+        let lines = order
+            .into_iter()
+            .flat_map(|order| &order.order_item)
+            .map(|line| (line.at.start(), line.id.as_deref().map(str::trim)));
+        let answer = Reply {
+            exchange,
+            data: reply,
+        };
+        let diagnostic = |m: Mismatch| self.located(m.offset, m.code, m.message.into());
+        let open = answer.validate(lines).map_err(diagnostic)?;
+        derive.open.extend(open.into_iter().map(diagnostic));
+        self.order_exchange(derive, route, &Preparation::Supplier(answer))
+    }
+
+    fn order_exchange(
+        &self,
+        mut derive: Derive<'_>,
+        route: &'static super::Transition,
+        preparation: &Preparation<'_>,
+    ) -> Result<super::Derivation, Diagnostic> {
+        let rules = crate::rules::RuleContext::new(route.target, self.identified()?.version);
+        let call_rejected = CALL.rejects(rules, &Observation::CallPermitted);
+        derive.transfer();
+        let header = preparation.header();
+        if let c::Root::GAEB(gaeb) = &mut derive.model
+            && let Some(order) = gaeb.order.as_deref_mut()
+        {
+            order.dp = Some(route.target.to_owned());
+            state_header(order, &header, call_rejected);
+            order
+                .order_item
+                .retain(|item| item.at.offset().is_none_or(|o| !preparation.omits(o)));
+            for item in &mut order.order_item {
+                state_item(item, preparation);
+            }
+        }
+        derive.header(None, None)?;
+        derive.finish()
+    }
 }

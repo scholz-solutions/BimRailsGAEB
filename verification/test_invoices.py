@@ -26,6 +26,7 @@ from generate import plans, present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
+from paths import within
 from profiles import Entry, entries
 from rule_violations import Context, Node, kid, local
 from test_transitions import Starts, dates, draw_source, programs, provided, published
@@ -167,11 +168,7 @@ def plain(item: Node) -> bool:
 def asked(raw: bytes, draft: gaeb.Derivation) -> list[Node]:
     """The items whose billed quantity the derivation asks the caller for."""
     starts = Starts(raw)
-    nodes = [
-        starts.element(o.line, o.column)
-        for o in draft.open
-        if o.code == "phase.quantity"
-    ]
+    nodes = [starts.element(o.path) for o in draft.open if o.code == "phase.quantity"]
     assert all(n is not None and local(n) == "Item" for n in nodes), nodes
     found = [n for n in nodes if n is not None]
     assert not [n for n in found if excluded(n)], "asks for an excluded position"
@@ -383,11 +380,6 @@ MUTATIONS = {
 }
 
 
-def span(node: Node) -> range:
-    lines = [n.sourceline for n in node.iter() if n.sourceline]
-    return range(min(lines), max(lines) + 1)
-
-
 def normalized(raw: bytes) -> bytes:
     tree = ET.fromstring(raw, PARSER)
     return ET.tostring(tree, pretty_print=True, xml_declaration=True, encoding="utf-8")
@@ -440,7 +432,7 @@ def mutant(
     path = tree.getroottree().getpath(anchor)
     raw = normalized(ET.tostring(tree))
     assert oracle.validate(row.xsd, raw) is not None, (name, row.xsd)
-    lines = span(ET.fromstring(raw, PARSER).getroottree().xpath(path)[0])
+    anchor = ET.fromstring(raw, PARSER).getroottree().xpath(path)[0]
     doc = gaeb.Document(raw)
     before_rules = before.check_rules()
     after_rules = doc.check_rules()
@@ -458,7 +450,7 @@ def mutant(
         return
     wanted = {mutation.code}
     for findings, extra in ((after_rules, set()), (after_pair, mutation.pair)):
-        at = {d.code for d in findings if d.line in lines}
+        at = {d.code for d in findings if within(d.path, anchor)}
         assert wanted | extra <= at, (name, path, sorted(at), codes(findings))
     allowed = wanted | mutation.also
     assert set(new_rules) <= allowed, (name, new_rules)
@@ -523,7 +515,7 @@ def test_invoice(
     assert oracle.validate(row.xsd, out) is not None, (
         row.xsd,
         [
-            (e.line, e.message)
+            (e.path, e.message)
             for e in gaeb.Schema(row.xsd).validate(result.document)[:3]
         ],
     )

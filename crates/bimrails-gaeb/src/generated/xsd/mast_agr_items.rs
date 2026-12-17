@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -17,6 +18,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) items: Vec<V1Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,7 +36,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -83,6 +88,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -113,7 +119,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -165,6 +171,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -182,7 +189,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -231,6 +241,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -261,7 +272,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -313,6 +324,7 @@ impl V2 {
 pub(crate) struct V3 {
     pub(crate) items: Vec<V3Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -328,7 +340,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -372,6 +387,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -396,7 +412,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -442,6 +458,7 @@ impl V3 {
 pub(crate) struct V4 {
     pub(crate) items: Vec<V4Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -459,7 +476,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -508,6 +528,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -538,7 +559,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -590,6 +611,7 @@ impl V4 {
 pub(crate) struct V5 {
     pub(crate) items: Vec<V5Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -607,7 +629,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -656,6 +681,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -686,7 +712,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -738,6 +764,7 @@ impl V5 {
 pub(crate) struct V6 {
     pub(crate) items: Vec<V6Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -755,7 +782,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -804,6 +834,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -834,7 +865,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -886,6 +917,7 @@ impl V6 {
 pub(crate) struct V7 {
     pub(crate) items: Vec<V7Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -903,7 +935,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -952,6 +987,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -982,7 +1018,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1034,6 +1070,7 @@ impl V7 {
 pub(crate) struct V8 {
     pub(crate) items: Vec<V8Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1051,7 +1088,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1100,6 +1140,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrItems {
         let mut c = central::MastAgrItems {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1130,7 +1171,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

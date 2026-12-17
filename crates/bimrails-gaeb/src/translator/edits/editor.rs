@@ -1,7 +1,8 @@
 //! Working copy for bill edits whose element handles follow each committed change.
 
 use super::{
-    BillEdit, BillEntry, Diagnostic, Document, SchemaValidator, Tree, parse, token, unique,
+    BillEdit, BillEntry, Diagnostic, Document, SchemaValidator, entry::fragment, parse, token,
+    unique,
 };
 use std::{
     collections::HashMap,
@@ -55,7 +56,7 @@ struct Link {
     token: Arc<()>,
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Start an independent working copy with the official schema for this profile.
     /// After the first successful validation, changing existing OZ attributes
     /// uses the GAEB token restrictions without another XSD pass.
@@ -257,6 +258,6 @@ impl Element {
             })?;
         let xml = parse(&current.doc)?;
         let node = unique(xml.root_element(), &self.id)?;
-        Ok(Tree::read(&xml).fragment(Tree::node(node)).into_bytes())
+        Ok(fragment(node).into_bytes())
     }
 }

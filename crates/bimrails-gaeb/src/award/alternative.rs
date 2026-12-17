@@ -54,7 +54,7 @@ impl AlternativeData {
                 selected.extend(descriptions.flat_map(|d| d.labels.iter().map(|(_, at)| *at)));
             }
         }
-        plan.open.retain(|i| selected.contains(&i.offset));
+        plan.open.retain(|i| selected.contains(&i.offset.offset));
         plan.lines.retain(|at, _| selected.contains(at));
         plan.totals.clear();
         if name.trim().is_empty() {
@@ -154,7 +154,7 @@ impl AlternativeData {
 
 pub(crate) struct Entry {
     pub status: String,
-    pub at: usize,
+    pub at: crate::At,
     pub description: bool,
     pub priced: bool,
 }
@@ -212,11 +212,11 @@ fn check_entry(
 
 pub(crate) struct Reference {
     pub allowed: bool,
-    pub names: Vec<(usize, String)>,
+    pub names: Vec<(crate::At, String)>,
 }
 
 impl Reference {
-    fn check(&self, at: usize, expected: Option<&str>, issues: &mut Vec<Issue>) {
+    fn check(&self, at: crate::At, expected: Option<&str>, issues: &mut Vec<Issue>) {
         let issue = |offset, detail| Issue::new(offset, "alternative.reference", detail, SOURCE);
         match self.names.as_slice() {
             [] => issues.push(issue(at, "missing name of base offer")),
@@ -260,7 +260,7 @@ pub(crate) fn check(
         }
     }
     if !reference.names.is_empty() || expected.is_some() {
-        reference.check(bid.offset, expected, &mut issues);
+        reference.check(crate::At::from(bid.offset), expected, &mut issues);
         if bid.positions.is_empty() {
             issues.push(Issue::new(
                 bid.offset,

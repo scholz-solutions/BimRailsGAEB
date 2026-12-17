@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -18,6 +19,7 @@ pub(crate) struct V1 {
     pub(crate) itemlist: Option<Box<super::itemlist::V1>>,
     pub(crate) items: Vec<V1Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,7 +36,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -83,6 +88,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -104,7 +110,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -150,6 +156,7 @@ pub(crate) struct V2 {
     pub(crate) itemlist: Option<Box<super::itemlist::V2>>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -166,7 +173,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -215,6 +225,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -236,7 +247,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -282,6 +293,7 @@ pub(crate) struct V3 {
     pub(crate) itemlist: Option<Box<super::itemlist::V3>>,
     pub(crate) items: Vec<V3Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -298,7 +310,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -347,6 +362,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -368,7 +384,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -414,6 +430,7 @@ pub(crate) struct V4 {
     pub(crate) itemlist: Option<Box<super::itemlist::V4>>,
     pub(crate) items: Vec<V4Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -430,7 +447,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -479,6 +499,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -500,7 +521,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -546,6 +567,7 @@ pub(crate) struct V5 {
     pub(crate) itemlist: Option<Box<super::itemlist::V5>>,
     pub(crate) items: Vec<V5Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -562,7 +584,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -611,6 +636,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -632,7 +658,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -678,6 +704,7 @@ pub(crate) struct V6 {
     pub(crate) itemlist: Option<Box<super::itemlist::V6>>,
     pub(crate) items: Vec<V6Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -694,7 +721,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -743,6 +773,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -764,7 +795,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -810,6 +841,7 @@ pub(crate) struct V7 {
     pub(crate) itemlist: Option<Box<super::itemlist::V7>>,
     pub(crate) items: Vec<V7Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -826,7 +858,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -875,6 +910,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -896,7 +932,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -942,6 +978,7 @@ pub(crate) struct V8 {
     pub(crate) itemlist: Option<Box<super::itemlist::V8>>,
     pub(crate) items: Vec<V8Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -958,7 +995,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1007,6 +1047,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1028,7 +1069,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1074,6 +1115,7 @@ pub(crate) struct V9 {
     pub(crate) boq_ctgy: Vec<super::boq_ctgy::V9>,
     pub(crate) itemlist: Option<Box<super::itemlist::V9>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> =
@@ -1081,7 +1123,10 @@ static GRAMMAR_9: LazyLock<Regex> =
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1118,6 +1163,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.boq_ctgy {
@@ -1130,7 +1176,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1165,6 +1211,7 @@ pub(crate) struct V10 {
     pub(crate) itemlist: Option<Box<super::itemlist::V10>>,
     pub(crate) items: Vec<V10Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1181,7 +1228,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1230,6 +1280,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1251,7 +1302,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1297,6 +1348,7 @@ pub(crate) struct V11 {
     pub(crate) itemlist: Option<Box<super::itemlist::V11>>,
     pub(crate) items: Vec<V11Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1311,7 +1363,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1356,6 +1411,7 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1374,7 +1430,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1415,6 +1471,7 @@ pub(crate) struct V12 {
     pub(crate) itemlist: Option<Box<super::itemlist::V12>>,
     pub(crate) items: Vec<V12Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1428,7 +1485,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1469,6 +1529,7 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1484,7 +1545,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1521,6 +1582,7 @@ pub(crate) struct V13 {
     pub(crate) itemlist: Option<Box<super::itemlist::V13>>,
     pub(crate) items: Vec<V13Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1534,7 +1596,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1575,6 +1640,7 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1590,7 +1656,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1627,6 +1693,7 @@ pub(crate) struct V14 {
     pub(crate) itemlist: Option<Box<super::itemlist::V14>>,
     pub(crate) items: Vec<V14Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1641,7 +1708,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1686,6 +1756,7 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1704,7 +1775,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1745,6 +1816,7 @@ pub(crate) struct V15 {
     pub(crate) itemlist: Option<Box<super::itemlist::V15>>,
     pub(crate) items: Vec<V15Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1761,7 +1833,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1810,6 +1885,7 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1831,7 +1907,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1877,6 +1953,7 @@ pub(crate) struct V16 {
     pub(crate) itemlist: Option<Box<super::itemlist::V16>>,
     pub(crate) items: Vec<V16Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1893,7 +1970,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1942,6 +2022,7 @@ impl V16 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -1963,7 +2044,7 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2009,6 +2090,7 @@ pub(crate) struct V17 {
     pub(crate) itemlist: Option<Box<super::itemlist::V17>>,
     pub(crate) items: Vec<V17Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2025,7 +2107,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2074,6 +2159,7 @@ impl V17 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2095,7 +2181,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2141,6 +2227,7 @@ pub(crate) struct V18 {
     pub(crate) itemlist: Option<Box<super::itemlist::V18>>,
     pub(crate) items: Vec<V18Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2157,7 +2244,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2206,6 +2296,7 @@ impl V18 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2227,7 +2318,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2273,6 +2364,7 @@ pub(crate) struct V19 {
     pub(crate) itemlist: Option<Box<super::itemlist::V19>>,
     pub(crate) items: Vec<V19Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2289,7 +2381,10 @@ static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2338,6 +2433,7 @@ impl V19 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2359,7 +2455,7 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2405,6 +2501,7 @@ pub(crate) struct V20 {
     pub(crate) itemlist: Option<Box<super::itemlist::V20>>,
     pub(crate) items: Vec<V20Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2421,7 +2518,10 @@ static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V20 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2470,6 +2570,7 @@ impl V20 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2491,7 +2592,7 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2537,6 +2638,7 @@ pub(crate) struct V21 {
     pub(crate) itemlist: Option<Box<super::itemlist::V21>>,
     pub(crate) items: Vec<V21Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2553,7 +2655,10 @@ static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2602,6 +2707,7 @@ impl V21 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2623,7 +2729,7 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2669,6 +2775,7 @@ pub(crate) struct V22 {
     pub(crate) itemlist: Option<Box<super::itemlist::V22>>,
     pub(crate) items: Vec<V22Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2685,7 +2792,10 @@ static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2734,6 +2844,7 @@ impl V22 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2755,7 +2866,7 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2801,6 +2912,7 @@ pub(crate) struct V23 {
     pub(crate) itemlist: Option<Box<super::itemlist::V23>>,
     pub(crate) items: Vec<V23Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2817,7 +2929,10 @@ static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2866,6 +2981,7 @@ impl V23 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -2887,7 +3003,7 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2933,6 +3049,7 @@ pub(crate) struct V24 {
     pub(crate) itemlist: Option<Box<super::itemlist::V24>>,
     pub(crate) items: Vec<V24Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2949,7 +3066,10 @@ static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2998,6 +3118,7 @@ impl V24 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3019,7 +3140,7 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3065,6 +3186,7 @@ pub(crate) struct V25 {
     pub(crate) itemlist: Option<Box<super::itemlist::V25>>,
     pub(crate) items: Vec<V25Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3081,7 +3203,10 @@ static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3130,6 +3255,7 @@ impl V25 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3151,7 +3277,7 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3197,6 +3323,7 @@ pub(crate) struct V26 {
     pub(crate) itemlist: Option<Box<super::itemlist::V26>>,
     pub(crate) items: Vec<V26Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3213,7 +3340,10 @@ static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3262,6 +3392,7 @@ impl V26 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3283,7 +3414,7 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3329,6 +3460,7 @@ pub(crate) struct V27 {
     pub(crate) itemlist: Option<Box<super::itemlist::V27>>,
     pub(crate) items: Vec<V27Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3345,7 +3477,10 @@ static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3394,6 +3529,7 @@ impl V27 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3415,7 +3551,7 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3461,6 +3597,7 @@ pub(crate) struct V28 {
     pub(crate) itemlist: Option<Box<super::itemlist::V28>>,
     pub(crate) items: Vec<V28Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3477,7 +3614,10 @@ static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3526,6 +3666,7 @@ impl V28 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3547,7 +3688,7 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3593,6 +3734,7 @@ pub(crate) struct V29 {
     pub(crate) itemlist: Option<Box<super::itemlist::V29>>,
     pub(crate) items: Vec<V29Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3609,7 +3751,10 @@ static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V29 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3658,6 +3803,7 @@ impl V29 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3679,7 +3825,7 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3725,6 +3871,7 @@ pub(crate) struct V30 {
     pub(crate) boq_ctgy: Vec<super::boq_ctgy::V30>,
     pub(crate) itemlist: Option<Box<super::itemlist::V30>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_30: LazyLock<Regex> =
@@ -3732,7 +3879,10 @@ static GRAMMAR_30: LazyLock<Regex> =
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3769,6 +3919,7 @@ impl V30 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.boq_ctgy {
@@ -3781,7 +3932,7 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3816,6 +3967,7 @@ pub(crate) struct V31 {
     pub(crate) itemlist: Option<Box<super::itemlist::V31>>,
     pub(crate) items: Vec<V31Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3832,7 +3984,10 @@ static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3881,6 +4036,7 @@ impl V31 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -3902,7 +4058,7 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3948,6 +4104,7 @@ pub(crate) struct V32 {
     pub(crate) itemlist: Option<Box<super::itemlist::V32>>,
     pub(crate) items: Vec<V32Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3962,7 +4119,10 @@ static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4007,6 +4167,7 @@ impl V32 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -4025,7 +4186,7 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4066,6 +4227,7 @@ pub(crate) struct V33 {
     pub(crate) itemlist: Option<Box<super::itemlist::V33>>,
     pub(crate) items: Vec<V33Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4080,7 +4242,10 @@ static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4125,6 +4290,7 @@ impl V33 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -4143,7 +4309,7 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4184,6 +4350,7 @@ pub(crate) struct V34 {
     pub(crate) itemlist: Option<Box<super::itemlist::V34>>,
     pub(crate) items: Vec<V34Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4200,7 +4367,10 @@ static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4249,6 +4419,7 @@ impl V34 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -4270,7 +4441,7 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4316,6 +4487,7 @@ pub(crate) struct V35 {
     pub(crate) itemlist: Option<Box<super::itemlist::V35>>,
     pub(crate) items: Vec<V35Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4332,7 +4504,10 @@ static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V35 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4381,6 +4556,7 @@ impl V35 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -4402,7 +4578,7 @@ impl V35 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4448,6 +4624,7 @@ pub(crate) struct V36 {
     pub(crate) itemlist: Option<Box<super::itemlist::V36>>,
     pub(crate) items: Vec<V36Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4464,7 +4641,10 @@ static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V36 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4513,6 +4693,7 @@ impl V36 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -4534,7 +4715,7 @@ impl V36 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4580,6 +4761,7 @@ pub(crate) struct V37 {
     pub(crate) itemlist: Option<Box<super::itemlist::V37>>,
     pub(crate) items: Vec<V37Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4596,7 +4778,10 @@ static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V37 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4645,6 +4830,7 @@ impl V37 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBody {
         let mut c = central::BoQBody {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -4666,7 +4852,7 @@ impl V37 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

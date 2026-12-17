@@ -98,7 +98,6 @@ pub(super) fn unresolved(xml: &Xml, bytes: &[u8], names: &[String]) -> Vec<Diagn
             .or_default()
             .push(r.element);
     }
-    let coordinates = crate::location::Coordinates::new(bytes);
     let mut reported = HashSet::new();
     let mut issues = Vec::new();
     for reference in &references {
@@ -119,18 +118,12 @@ pub(super) fn unresolved(xml: &Xml, bytes: &[u8], names: &[String]) -> Vec<Diagn
             reference.value, reference.name
         );
         for element in elements {
-            let (line, column) = coordinates.position(bytes, element);
-            if reported.insert((line, column)) {
-                issues.push(Diagnostic::new(
-                    "xsd.validation",
-                    message.clone(),
-                    line,
-                    column,
-                ));
+            if reported.insert(element) {
+                issues.push((element, "xsd.validation", message.clone()));
             }
         }
     }
-    issues
+    crate::translator::located(bytes, issues.into_iter())
 }
 
 /// An unqualified attribute of the `xs:IDREF` names, with its normalized value.

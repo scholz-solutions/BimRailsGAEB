@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -23,6 +25,7 @@ pub(crate) struct V1 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -31,7 +34,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -103,6 +109,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -129,7 +136,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -139,11 +146,19 @@ impl V1 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
@@ -162,6 +177,7 @@ pub(crate) struct V2 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -170,7 +186,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -242,6 +261,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -268,7 +288,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -278,14 +299,23 @@ impl V2 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -296,6 +326,7 @@ pub(crate) struct V3 {
     pub(crate) address: Option<Box<super::address::V1>>,
     pub(crate) award_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -303,7 +334,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -343,6 +377,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -354,7 +389,9 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -369,7 +406,11 @@ impl V3 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
         });
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        to.require(v.address.is_some(), "Address");
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
@@ -379,6 +420,7 @@ impl V3 {
 pub(crate) struct V4 {
     pub(crate) award_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> =
@@ -386,7 +428,10 @@ static GRAMMAR_4: LazyLock<Regex> =
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -419,6 +464,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.award_no {
@@ -427,7 +473,8 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -440,7 +487,10 @@ impl V4 {
         to.lose_all(usize::from(c.cntry_type.is_some()), "CntryType");
         to.lose_all(usize::from(c.cntry_name.is_some()), "CntryName");
         to.lose_all(c.add_text.len(), "AddText");
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
@@ -451,6 +501,7 @@ pub(crate) struct V5 {
     pub(crate) award_no: Option<String>,
     pub(crate) acct_rec_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> =
@@ -458,7 +509,10 @@ static GRAMMAR_5: LazyLock<Regex> =
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -498,6 +552,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.award_no {
@@ -509,7 +564,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -521,8 +577,13 @@ impl V5 {
         to.lose_all(usize::from(c.cntry_type.is_some()), "CntryType");
         to.lose_all(usize::from(c.cntry_name.is_some()), "CntryName");
         to.lose_all(c.add_text.len(), "AddText");
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
@@ -534,6 +595,7 @@ pub(crate) struct V6 {
     pub(crate) award_no: Option<String>,
     pub(crate) acct_rec_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -542,7 +604,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -589,6 +654,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -603,7 +669,9 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -617,8 +685,14 @@ impl V6 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
         });
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        to.require(v.address.is_some(), "Address");
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
@@ -634,6 +708,7 @@ pub(crate) struct V7 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -642,7 +717,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -714,6 +792,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -740,7 +819,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -750,11 +829,19 @@ impl V7 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
@@ -773,6 +860,7 @@ pub(crate) struct V8 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -781,7 +869,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -853,6 +944,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -879,7 +971,8 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -889,14 +982,23 @@ impl V8 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -912,6 +1014,7 @@ pub(crate) struct V9 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -920,7 +1023,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -992,6 +1098,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1018,7 +1125,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1028,11 +1135,19 @@ impl V9 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
@@ -1051,6 +1166,7 @@ pub(crate) struct V10 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -1059,7 +1175,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1131,6 +1250,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1157,7 +1277,8 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1167,14 +1288,23 @@ impl V10 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -1185,6 +1315,7 @@ pub(crate) struct V11 {
     pub(crate) address: Option<Box<super::address::V3>>,
     pub(crate) award_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> =
@@ -1192,7 +1323,10 @@ static GRAMMAR_11: LazyLock<Regex> =
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1232,6 +1366,7 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1243,7 +1378,9 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1258,7 +1395,11 @@ impl V11 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        to.require(v.address.is_some(), "Address");
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
@@ -1270,6 +1411,7 @@ pub(crate) struct V12 {
     pub(crate) award_no: Option<String>,
     pub(crate) acct_rec_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
@@ -1278,7 +1420,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1325,6 +1470,7 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1339,7 +1485,9 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1353,8 +1501,14 @@ impl V12 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        to.require(v.address.is_some(), "Address");
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
@@ -1370,6 +1524,7 @@ pub(crate) struct V13 {
     pub(crate) cntry_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
@@ -1378,7 +1533,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1450,6 +1608,7 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1476,7 +1635,8 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1486,14 +1646,23 @@ impl V13 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V4::from_central(x, to)).map(Box::new)
         });
-        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, _| Some(x.clone()));
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
-        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V2::from_central(x, to))
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -1501,17 +1670,175 @@ impl V13 {
 /// A variant of `OWN`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V14 {
-    pub(crate) address: Option<Box<super::address::V2>>,
+    pub(crate) address: Option<Box<super::address::V4>>,
+    pub(crate) dp_no: Option<String>,
     pub(crate) award_no: Option<String>,
+    pub(crate) acct_rec_no: Option<String>,
+    pub(crate) cntry_type: Option<String>,
+    pub(crate) cntry_name: Option<String>,
+    pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_14: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:Address AwardNo )$").expect("generated grammar"));
+static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:Address (?:DPNo )?(?:AwardNo )?(?:AcctRecNo )?(?:(?:CntryType (?:CntryName )?))?(?:AddText )*)$").expect("generated grammar")
+});
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Address" => {
+                    let x = Some(Box::new(super::address::V4::read(r, c)));
+                    r.set(&mut v.address, x, "Address");
+                }
+                "DPNo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.dp_no, x, "DPNo");
+                }
+                "AwardNo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.award_no, x, "AwardNo");
+                }
+                "AcctRecNo" => {
+                    let x = r.text(c);
+                    r.set(&mut v.acct_rec_no, x, "AcctRecNo");
+                }
+                "CntryType" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cntry_type, x, "CntryType");
+                }
+                "CntryName" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cntry_name, x, "CntryName");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V2::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_14);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.address {
+            x.write(w, "Address");
+        }
+        if let Some(x) = &self.dp_no {
+            w.text_element("DPNo", x);
+        }
+        if let Some(x) = &self.award_no {
+            w.text_element("AwardNo", x);
+        }
+        if let Some(x) = &self.acct_rec_no {
+            w.text_element("AcctRecNo", x);
+        }
+        if let Some(x) = &self.cntry_type {
+            w.text_element("CntryType", x);
+        }
+        if let Some(x) = &self.cntry_name {
+            w.text_element("CntryName", x);
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
+        let mut c = central::OWN {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.address {
+            c.address = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.dp_no {
+            c.dp_no = Some(x);
+        }
+        if let Some(x) = self.award_no {
+            c.award_no = Some(x);
+        }
+        if let Some(x) = self.acct_rec_no {
+            c.acct_rec_no = Some(x);
+        }
+        if let Some(x) = self.cntry_type {
+            c.cntry_type = Some(x);
+        }
+        if let Some(x) = self.cntry_name {
+            c.cntry_name = Some(x);
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
         let mut v = Self::default();
+        v.address = to.one("Address", c.address.as_ref(), |x, to| {
+            Some(super::address::V4::from_central(x, to)).map(Box::new)
+        });
+        v.dp_no = to.one("DPNo", c.dp_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(8)]))
+        });
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.cntry_type = to.one("CntryType", c.cntry_type.as_ref(), |x, _| Some(x.clone()));
+        v.cntry_name = to.one("CntryName", c.cntry_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V2::from_central(x, to))
+        });
+        to.require(v.address.is_some(), "Address");
+        v
+    }
+}
+
+/// A variant of `OWN`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V15 {
+    pub(crate) address: Option<Box<super::address::V2>>,
+    pub(crate) award_no: Option<String>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_15: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:Address AwardNo )$").expect("generated grammar"));
+
+impl V15 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1531,7 +1858,7 @@ impl V14 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_14);
+        v.kept = r.close(n, &GRAMMAR_15);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1551,6 +1878,7 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1562,7 +1890,9 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1577,27 +1907,35 @@ impl V14 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
         });
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        to.require(v.address.is_some(), "Address");
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }
 
 /// A variant of `OWN`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V15 {
+pub(crate) struct V16 {
     pub(crate) address: Option<Box<super::address::V2>>,
     pub(crate) award_no: Option<String>,
     pub(crate) acct_rec_no: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:Address AwardNo (?:AcctRecNo )?)$").expect("generated grammar")
 });
 
-impl V15 {
+impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1621,7 +1959,7 @@ impl V15 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_15);
+        v.kept = r.close(n, &GRAMMAR_16);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -1644,6 +1982,7 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OWN {
         let mut c = central::OWN {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -1658,7 +1997,9 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::OWN, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
+            to.require(c.award_no.is_some(), "AwardNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1672,8 +2013,14 @@ impl V15 {
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
         });
-        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, _| Some(x.clone()));
-        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, _| Some(x.clone()));
+        v.award_no = to.one("AwardNo", c.award_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.acct_rec_no = to.one("AcctRecNo", c.acct_rec_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        to.require(v.address.is_some(), "Address");
+        to.require(v.award_no.is_some(), "AwardNo");
         v
     }
 }

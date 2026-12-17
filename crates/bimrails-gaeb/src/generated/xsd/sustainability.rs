@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -17,6 +18,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) indicator: Vec<super::sustainability_indicator::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -24,7 +26,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -56,6 +61,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Sustainability {
         let mut c = central::Sustainability {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.indicator {
@@ -64,7 +70,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Sustainability, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.indicator.is_empty(), "Indicator");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -74,6 +81,7 @@ impl V1 {
         v.indicator = to.many("Indicator", &c.indicator, |x, to| {
             Some(super::sustainability_indicator::V1::from_central(x, to))
         });
+        to.require(!v.indicator.is_empty(), "Indicator");
         v
     }
 }

@@ -1,34 +1,33 @@
 //! XML boundary for the X83 and X84 projections.
 mod acceptance;
-pub(super) mod confirmation;
+pub(in crate::translator) mod confirmation;
 use super::{
-    Node, error,
-    fields::{categories, child, position_number, required, text, token},
-    observe, scalar,
+    Source,
+    boq::{
+        self, Entry, Facts, category_parts, markup, observed, position_number, token, whole, yes,
+    },
 };
 use crate::{
-    BidRow, Diagnostic, Document,
+    At, BidRow, Diagnostic, Document,
     award::{
         self, Award, Layout, Position, SubItem, Term,
         complements::{Anchor, Description, Passage},
         time::Kind,
     },
-    bill::Markup,
+    bill::{MarkupReference, Portion},
+    generated::central::{self, Element},
+    model::{Trail, walk},
 };
 use std::collections::HashSet;
 
+// A decimal field of the XSDs is a number; any other field is text.
 fn term(name: &str, value: String) -> Term {
-    super::decimal_name(name)
-        .and_then(|_| crate::Decimal::parse(&value))
+    crate::generated::central::DECIMALS
+        .iter()
+        .any(|&(_, field)| field == name)
+        .then(|| crate::Decimal::parse(&value))
+        .flatten()
         .map_or(Term::Text(value), Term::Number)
-}
-
-pub(super) fn has_lots(bill: Node<'_, '_>) -> bool {
-    child(bill, "BoQInfo")
-        .and_then(|n| child(n, "BoQBkdn"))
-        .and_then(|level| text(level, "Type"))
-        .as_deref()
-        == Some("Lot")
 }
 
 // X83Z–X86ZE tgMastAgrItems, GAEB 3.2–3.4 §§4.2.1, 5.2–5.3.
@@ -43,106 +42,65 @@ pub(super) fn framework_item(name: &str) -> Option<Kind> {
     }
 }
 
-pub(super) fn alternative(node: Node<'_, '_>, name: &str) -> bool {
-    // GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgAccepted.
-    match text(node, "Accepted").as_deref() {
-        Some("AltAccept") => return false,
-        Some("BasReject") => return true,
-        _ => {}
-    }
-    text(node, name).is_some_and(|s| {
-        matches!(
-            s.trim(),
-            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-        )
-    })
-}
-
-// GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgBoQCtgy/NotApplBoQ.
-pub(super) fn unselected(node: Node<'_, '_>) -> bool {
-    node.ancestors().any(|a| {
-        a.has_tag_name((node.tag_name().namespace().unwrap_or_default(), "BoQCtgy"))
-            && (alternative(a, "ALNBSerNo") || text(a, "NotApplBoQ").as_deref() == Some("Yes"))
-    })
-}
-
-pub(super) fn markup(node: Node<'_, '_>) -> Markup {
-    match text(node, "MarkupType").as_deref() {
-        Some("AllInCat") => Markup::All,
-        Some("IdentAsMark") => Markup::Marked,
-        Some("ListInSubQty") => Markup::Listed,
-        _ => Markup::Other,
-    }
-}
-
-pub(super) fn omitted_item_ids(group: Node<'_, '_>) -> impl Iterator<Item = String> {
-    let ns = group.tag_name().namespace().unwrap_or_default();
-    group
-        .descendants()
-        .filter(move |n| n.has_tag_name((ns, "Item")))
-        .filter_map(|n| n.attribute("ID").map(str::to_owned))
-}
-
-fn indicators(node: Node<'_, '_>, ns: &str) -> Vec<award::sustainability::Entry> {
-    let Some(group) = child(node, "Sustainability") else {
-        return Vec::new();
-    };
-    group
-        .children()
-        .filter(|n| n.has_tag_name((ns, "Indicator")))
+fn indicators(item: &central::Item) -> Vec<award::sustainability::Entry> {
+    item.sustainability
+        .iter()
+        .flat_map(|s| &s.indicator)
         .map(|n| award::sustainability::Entry {
-            at: n.range().start,
-            key: n.attribute("Key").unwrap_or_default().into(),
-            unit: n.attribute("UoM").map(str::to_owned),
-            factor: n.attribute("ConversionFactor").map(str::to_owned),
+            at: n.at.start(),
+            key: n.key.clone().unwrap_or_default(),
+            unit: n.uo_m.clone(),
+            factor: n.conversion_factor.clone(),
             stages: n
-                .children()
-                .filter(|s| s.has_tag_name((ns, "Stage")))
-                .map(|s| {
-                    (
-                        s.attribute("Key").unwrap_or_default().into(),
-                        s.range().start,
-                    )
-                })
+                .stage
+                .iter()
+                .map(|s| (s.key.clone().unwrap_or_default(), s.at.start()))
                 .collect(),
         })
         .collect()
 }
 
-fn sub_number(part: Node<'_, '_>) -> Result<u8, Diagnostic> {
-    let n = required(part, "SubDNo")?;
-    scalar(n)
-        .and_then(|v| v.trim().parse().ok())
+fn sub_number(part: &central::SubDescr, src: Source<'_>) -> Result<u8, Diagnostic> {
+    let Some(number) = &part.sub_d_no else {
+        return Err(src.error(At::of(part.at), "gaeb.missing", "missing SubDNo"));
+    };
+    whole(Some(number))
         .filter(|n| (1..=99).contains(n))
-        .ok_or_else(|| error(n, "gaeb.number", "invalid tgSubDNo"))
+        .ok_or_else(|| {
+            src.error(
+                At::child(part.at, "SubDNo"),
+                "gaeb.number",
+                "invalid tgSubDNo",
+            )
+        })
 }
 
 fn subitems(
-    node: Node<'_, '_>,
+    item: &central::Item,
     profile: crate::Profile,
     labels: [bool; 6],
+    src: Source<'_>,
 ) -> Result<Vec<SubItem>, Diagnostic> {
-    let ns = profile.namespace;
     let mut parts = Vec::new();
     let mut seen = HashSet::new();
-    for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
-        let number = sub_number(part)?;
+    for part in &item.sub_descr {
+        let number = sub_number(part, src)?;
         if profile.phase == "83" && !seen.insert(number) {
-            return Err(error(
-                part,
+            return Err(src.error(
+                At::of(part.at),
                 "gaeb.duplicate",
                 "ambiguous SubDNo within one item (GAEB 3.1 §2.7.4.2, 3.2–3.4 §4.4.2)",
             ));
         }
-        let mut facts = super::item_facts(part, ns);
-        let breakdown = text(part, "UPBkdn").as_deref() == Some("Yes");
+        let mut facts = part.facts();
+        let breakdown = yes(part.up_bkdn.as_ref());
         // X84 tgSubDescr: UPComp fields are only possible with UP.
-        let price_required = text(part, "UPSpec").map_or(breakdown, |v| v == "Yes");
+        let price_required = part.up_spec.as_deref().map_or(breakdown, |v| v == "Yes");
         parts.push(SubItem {
-            offset: part.range().start,
+            offset: part.at.start(),
             number,
             unit: facts.lump_sum.unit.take(),
-            description: child(part, "Description").map_or_default(|d| description(d, ns)),
+            description: part.description.as_deref().map_or_default(description),
             facts,
             price_required,
             required_components: if price_required && breakdown {
@@ -156,41 +114,19 @@ fn subitems(
     Ok(parts)
 }
 
-fn projected_position(
-    node: Node<'_, '_>,
-    profile: crate::Profile,
-    labels: [bool; 6],
-) -> Result<Position, Diagnostic> {
-    let mut item = position(node, profile.namespace)?;
-    // X84 can omit quantities. Its amounts are checked against X83 by check_bid.
-    if profile.phase != "84"
-        && let Some(field) = child(node, "IT")
-        && let Some(amount) = scalar(field).as_deref().and_then(crate::Decimal::parse)
-    {
-        item.item.total = Some(Box::new(crate::rules::ReportedTotal {
-            offset: field.range().start,
-            amount,
-            unit_only: item.unit_only,
-        }));
-    }
-    if item.item.facts.content.lead.parts && matches!(profile.phase.as_str(), "83" | "84" | "85") {
-        item.subitems = subitems(node, profile, labels)?;
-    }
-    if profile.version.translator().bill.indicators {
-        item.indicators = indicators(node, profile.namespace);
-    }
-    Ok(item)
-}
-
-fn description(node: Node<'_, '_>, ns: &str) -> Description {
-    let labels = node
-        .descendants()
-        .filter(|n| n.has_tag_name((ns, "TextComplement")) && n.attribute("Kind") == Some("Bidder"))
-        .filter_map(|n| Some((n.attribute("MarkLbl")?.to_owned(), n.range().start)))
-        .collect();
+fn description(node: &central::Description) -> Description {
+    let mut labels = Vec::new();
+    walk("Description", Element::Description(node), &mut |trail| {
+        if let Some((_, Element::TextComplement(c))) = trail.last()
+            && c.kind.as_deref() == Some("Bidder")
+            && let Some(label) = &c.mark_lbl
+        {
+            labels.push((label.lexical().to_owned(), c.at.start()));
+        }
+    });
     Description {
-        id: node.attribute("ID").map(str::to_owned),
-        offset: node.range().start,
+        id: node.id.clone(),
+        offset: node.at.start(),
         labels,
     }
 }
@@ -198,42 +134,55 @@ fn description(node: Node<'_, '_>, ns: &str) -> Description {
 // GAEB 3.1 §2.7.4 and 3.2–3.4 §§4.4.3, 4.4.5: PerfNo identifies a
 // performance across the bill. A remark precedes its scope without an OZ.
 fn passage(
-    node: Node<'_, '_>,
+    trail: &Trail<'_>,
     profile: crate::Profile,
     items: usize,
     groups: usize,
+    src: Source<'_>,
 ) -> Result<Option<Passage>, Diagnostic> {
-    let ns = profile.namespace;
-    let descriptions: Vec<_> = node
-        .children()
-        .filter(|n| n.has_tag_name((ns, "Description")))
-        .map(|n| description(n, ns))
+    let Some(&(_, element)) = trail.last() else {
+        return Ok(None);
+    };
+    let (id, at, found, remark) = match element {
+        Element::Remark(r) => (
+            &r.id,
+            r.at,
+            r.description.iter().map(|d| &**d).collect::<Vec<_>>(),
+            true,
+        ),
+        Element::PerfDescr(p) => (&p.id, p.at, p.description.iter().collect(), false),
+        _ => return Ok(None),
+    };
+    let descriptions: Vec<_> = found
+        .into_iter()
+        .map(description)
         .filter(|d| profile.phase == "84" || d.id.is_some() || !d.labels.is_empty())
         .collect();
     if profile.phase == "83" && descriptions.is_empty() {
         return Ok(None);
     }
-    let remark = node.has_tag_name((ns, "Remark"));
-    let anchor = if remark {
-        let itemlist = node
-            .parent_element()
-            .is_some_and(|p| p.has_tag_name((ns, "Itemlist")));
+    let anchor = if let Element::PerfDescr(p) = element {
+        let Some(number) = &p.perf_no else {
+            return Err(src.error(At::of(p.at), "gaeb.missing", "missing PerfNo"));
+        };
+        Anchor::Performance(whole(Some(number)).ok_or_else(|| {
+            src.error(At::child(p.at, "PerfNo"), "gaeb.number", "invalid tgPerfNo")
+        })?)
+    } else {
+        let itemlist = trail
+            .len()
+            .checked_sub(2)
+            .and_then(|i| trail.get(i))
+            .is_some_and(|(name, _)| *name == "Itemlist");
         Anchor::Remark {
-            categories: categories(node, ns)?,
+            categories: category_parts(trail, src)?,
             itemlist,
             before: if itemlist { items } else { groups },
         }
-    } else {
-        let number = required(node, "PerfNo")?;
-        Anchor::Performance(
-            scalar(number)
-                .and_then(|v| v.trim().parse().ok())
-                .ok_or_else(|| error(number, "gaeb.number", "invalid tgPerfNo"))?,
-        )
     };
     Ok(Some(Passage {
-        id: node.attribute("ID").map_or_default(token).into(),
-        offset: node.range().start,
+        id: id.as_deref().map_or_default(token).into(),
+        offset: at.start(),
         anchor,
         descriptions,
         // DA84 (2009-12) drops Remark. X84 schemas and GAEB 2008-001 also allow its answer.
@@ -241,106 +190,157 @@ fn passage(
     }))
 }
 
-fn position(node: Node<'_, '_>, ns: &str) -> Result<Position, Diagnostic> {
-    let number = position_number(node, ns)?;
-    let details = child(node, "Description").map_or_default(|d| description(d, ns));
-    let comments = node
-        .children()
-        .filter(|n| n.has_tag_name((ns, "BidComm")))
-        .map(|n| n.range().start)
+pub(super) fn references(
+    item: &central::MarkupItem,
+    src: Source<'_>,
+) -> Result<Vec<MarkupReference>, Diagnostic> {
+    item.markup_sub_qty
+        .iter()
+        .map(|n| {
+            let id = n
+                .ref_item
+                .as_ref()
+                .and_then(|r| r.id_ref.as_deref())
+                .ok_or_else(|| src.error(At::of(n.at), "gaeb.missing", "missing RefItem/@IDRef"))?;
+            Ok(MarkupReference {
+                id: id.to_owned(),
+                portion: n.sub_qty.clone().map(Portion::Quantity),
+            })
+        })
+        .collect()
+}
+
+fn position<'a>(
+    trail: &Trail<'a>,
+    entry: Entry<'a>,
+    src: Source<'_>,
+) -> Result<Position<'a>, Diagnostic> {
+    let number = position_number(trail, entry, src)?;
+    let details = entry.description().map_or_default(description);
+    let comments = entry
+        .item()
+        .into_iter()
+        .flat_map(|i| &i.bid_comm)
+        .map(|n| n.at.start())
         .collect();
+    let (provis, accepted) = entry.provisional();
+    let markup_item = entry.markup();
     Ok(Position {
+        entry,
         indicators: Vec::new(),
         subitems: Vec::new(),
         number,
-        item: observe(node, ns),
+        item: observed(entry, trail),
         required_components: [false; 6],
-        references: if node.has_tag_name((ns, "MarkupItem")) {
-            totals::references(node, ns)?
-        } else {
-            Vec::new()
+        references: match markup_item {
+            Some(m) => references(m, src)?,
+            None => Vec::new(),
         },
-        markup: node.has_tag_name((ns, "MarkupItem")).then(|| markup(node)),
-        marked: text(node, "MarkupIt").as_deref() == Some("Yes"),
-        percentage: text(node, "Markup")
-            .as_deref()
-            .and_then(crate::Decimal::parse),
-        unit_only: match text(node, "ProvisAccpt").as_deref() {
+        markup: markup_item.map(|m| markup(m.markup_type.as_deref())),
+        marked: entry.item().is_some_and(|i| yes(i.markup_it.as_ref())),
+        percentage: markup_item.and_then(|m| m.markup.clone()),
+        unit_only: match accepted.map(String::as_str) {
             Some("Yes") => false,
             Some("No") => true,
-            _ => text(node, "Provis").as_deref() == Some("WithoutTotal"),
-        } || alternative(node, "ALNSerNo")
-            || node
-                .ancestors()
-                .any(|a| a.has_tag_name((ns, "BoQCtgy")) && alternative(a, "ALNBSerNo")),
+            _ => provis.map(String::as_str) == Some("WithoutTotal"),
+        } || boq::alternative(entry.accepted(), entry.serial())
+            || trail.iter().any(|(_, e)| match e {
+                Element::BoQCtgy(c) => {
+                    boq::alternative(c.accepted.as_ref(), c.alnb_ser_no.as_ref())
+                }
+                _ => false,
+            }),
         comments,
         description: details,
     })
 }
 
-// GAEB 3.1 §2.8.2.1 allows gaps. NoUPComps counts labels, not the highest index.
-pub(super) fn component_labels(info: Node<'_, '_>) -> [bool; 6] {
-    [
-        "LblUPComp1",
-        "LblUPComp2",
-        "LblUPComp3",
-        "LblUPComp4",
-        "LblUPComp5",
-        "LblUPComp6",
-    ]
-    .map(|label| child(info, label).is_some())
+fn projected_position<'a>(
+    trail: &Trail<'a>,
+    entry: Entry<'a>,
+    profile: crate::Profile,
+    labels: [bool; 6],
+    src: Source<'_>,
+) -> Result<Position<'a>, Diagnostic> {
+    let mut item = position(trail, entry, src)?;
+    // X84 can omit quantities. Its amounts are checked against X83 by check_bid.
+    if profile.phase != "84"
+        && let Some(amount) = entry.total()
+    {
+        item.item.total = Some(Box::new(crate::rules::ReportedTotal {
+            offset: At::child(entry.at(), "IT"),
+            amount: amount.clone(),
+            unit_only: item.unit_only,
+        }));
+    }
+    if let Some(source) = entry.item() {
+        if item.item.facts.content.lead.parts
+            && matches!(profile.phase.as_str(), "83" | "84" | "85")
+        {
+            item.subitems = subitems(source, profile, labels, src)?;
+        }
+        item.indicators = indicators(source);
+    }
+    Ok(item)
 }
 
-fn declared(node: Node<'_, '_>) -> award::Declared {
-    let value = |tag| {
-        let field = child(node, tag)?;
-        Some((field.range().start, crate::Decimal::parse(&scalar(field)?)?))
-    };
+fn declared(entry: Entry<'_>) -> award::Declared {
+    let at = entry.at();
     award::Declared {
-        vat: totals::number(node, "VAT").ok().flatten(),
-        basis: value("ITMarkup"),
-        total: value("IT"),
+        vat: entry.item().and_then(|i| i.vat.clone()),
+        basis: entry
+            .markup()
+            .and_then(|m| Some((At::child(at, "ITMarkup"), m.it_markup.clone()?))),
+        total: entry.total().map(|t| (At::child(at, "IT"), t.clone())),
     }
 }
 
-type OriginalLevels = Vec<Vec<(String, String)>>;
+type OriginalLevels = Vec<Vec<(&'static str, String)>>;
 
+// The breakdown as written, for masks that the projection cannot read.
 fn original_breakdown(doc: &Document) -> Result<OriginalLevels, Diagnostic> {
-    let xml = super::parse(doc)?;
-    let ns = doc.identified()?.namespace;
-    let group = required(xml.root_element(), "Award")?;
-    let info = required(required(group, "BoQ")?, "BoQInfo")?;
+    let info = doc
+        .central()
+        .and_then(central::Root::gaeb)
+        .and_then(|g| g.award.as_deref())
+        .and_then(|a| a.boq.as_deref())
+        .and_then(|b| b.boq_info.as_deref())
+        .ok_or_else(|| Diagnostic::unlocated("gaeb.missing", "missing Award/BoQ/BoQInfo"))?;
     Ok(info
-        .children()
-        .filter(|n| n.has_tag_name((ns, "BoQBkdn")))
+        .boq_bkdn
+        .iter()
         .map(|level| {
-            level
-                .children()
-                .filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns))
-                .map(|n| {
-                    (
-                        n.tag_name().name().to_owned(),
-                        scalar(n).unwrap_or_default(),
-                    )
-                })
-                .collect()
+            [
+                ("Type", level.type_.clone()),
+                ("LblBoQBkdn", level.lbl_boq_bkdn.clone()),
+                (
+                    "Length",
+                    level.length.as_ref().map(|l| l.lexical().to_owned()),
+                ),
+                ("Num", level.num.clone()),
+                ("Alignment", level.alignment.clone()),
+            ]
+            .into_iter()
+            .filter_map(|(name, value)| Some((name, value?)))
+            .collect()
         })
         .collect())
 }
 
 fn request_positions(
     labels: [bool; 6],
-    nodes: Vec<Node<'_, '_>>,
+    entries: &[Entry<'_>],
     positions: &mut [Position],
+    src: Source<'_>,
 ) -> Result<(), Diagnostic> {
     let mut seen = HashSet::with_capacity(positions.len());
-    for (node, item) in nodes.into_iter().zip(positions) {
-        if text(node, "UPBkdn").as_deref() == Some("Yes") {
+    for (entry, item) in entries.iter().zip(positions) {
+        if entry.item().is_some_and(|i| yes(i.up_bkdn.as_ref())) {
             item.required_components = labels;
         }
         if !seen.insert(&item.number) {
-            return Err(error(
-                node,
+            return Err(src.error(
+                At::of(entry.at()),
                 "gaeb.duplicate",
                 "ambiguous OZ in request (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
             ));
@@ -349,108 +349,171 @@ fn request_positions(
     Ok(())
 }
 
-fn bill_nodes<'a>(
-    award: Node<'a, 'a>,
-    phase: &str,
-) -> Result<(Node<'a, 'a>, Node<'a, 'a>), Diagnostic> {
-    // GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2 permit invoices without a bill.
-    if phase == "86" && child(award, "BoQ").is_none() {
-        return Ok((award, award));
-    }
-    let bill = required(award, "BoQ")?;
-    Ok((bill, required(bill, "BoQInfo")?))
-}
-
 // PrjInfo/NamePrj, PrjInfo/LblPrj and BoQInfo/Name, or their nearest parent.
-fn names_offset(project: Option<Node<'_, '_>>, info: Node<'_, '_>) -> [usize; 3] {
-    [
-        project.and_then(|p| child(p, "NamePrj")).or(project),
-        project.and_then(|p| child(p, "LblPrj")).or(project),
-        child(info, "Name"),
-    ]
-    .map(|node| node.unwrap_or(info).range().start)
+// One entry of the bill in document order.
+enum Part<'a> {
+    Category(&'a central::BoQCtgy, Vec<String>, bool),
+    Position(Entry<'a>, Box<Result<Position<'a>, Diagnostic>>),
+    Passage(Result<Option<Passage>, Diagnostic>),
 }
 
-pub(super) fn project(root: Node<'_, '_>, profile: crate::Profile) -> Result<Award, Diagnostic> {
+// The categories, positions and passages of a bill in document order.
+fn bill_parts<'a>(
+    bill: &'a central::BoQ,
+    profile: crate::Profile,
+    labels: [bool; 6],
+    src: Source<'_>,
+) -> Vec<Part<'a>> {
     let phase = profile.phase.as_str();
-    let ns = profile.namespace;
-    let project = child(root, "PrjInfo");
-    let award = required(root, "Award")?;
-    let details = child(award, "AwardInfo");
-    let key = details.and_then(|info| child(info, "BoQID"));
-    let project_id = project.and_then(|info| child(info, "PrjID"));
-    let currency = details.and_then(|info| child(info, "Cur"));
-    let (bill, info) = bill_nodes(award, phase)?;
-    let mut paths = Vec::new();
-    let mut passages = Vec::new();
-    let mut nodes = Vec::new();
-    let mut sections = vec![totals::bid_section(bill, 0, None, None)];
+    let mut parts = Vec::new();
+    let (mut items, mut groups) = (0usize, 0usize);
+    walk("BoQ", Element::BoQ(bill), &mut |trail| match trail.last() {
+        Some((_, Element::BoQCtgy(category))) => {
+            groups = groups.saturating_add(1);
+            parts.push(match category_parts(trail, src) {
+                Ok(path) => Part::Category(category, path, boq::unselected(trail)),
+                Err(e) => Part::Passage(Err(e)),
+            });
+        }
+        Some((name, Element::Remark(_) | Element::PerfDescr(_)))
+            if matches!(phase, "83" | "84")
+                && trail
+                    .len()
+                    .checked_sub(2)
+                    .and_then(|i| trail.get(i))
+                    .is_some_and(|(p, _)| matches!(*p, "BoQBody" | "Itemlist"))
+                && matches!(*name, "Remark" | "PerfDescr") =>
+        {
+            parts.push(Part::Passage(passage(trail, profile, items, groups, src)));
+        }
+        _ => {
+            if let Some(entry) = Entry::of(trail) {
+                items = items.saturating_add(1);
+                parts.push(Part::Position(
+                    entry,
+                    Box::new(projected_position(trail, entry, profile, labels, src)),
+                ));
+            }
+        }
+    });
+    parts
+}
+
+struct Assembled<'a> {
+    paths: Vec<Vec<String>>,
+    passages: Vec<Passage>,
+    entries: Vec<Entry<'a>>,
+    positions: Vec<Position<'a>>,
+    sections: Vec<crate::award::bid_amounts::Section>,
+}
+
+// Sections nest by category path; the first error of a part ends the projection.
+fn assemble<'a>(
+    bill: Option<&'a central::BoQ>,
+    parts: Vec<Part<'a>>,
+) -> Result<Assembled<'a>, Diagnostic> {
+    let mut out = Assembled {
+        paths: Vec::new(),
+        passages: Vec::new(),
+        entries: Vec::new(),
+        positions: Vec::new(),
+        sections: Vec::new(),
+    };
+    if let Some(bill) = bill {
+        out.sections.push(totals::bid_section(
+            Element::BoQ(bill),
+            0,
+            None,
+            None,
+            false,
+        ));
+    }
     let mut levels = vec![0usize];
-    for node in bill.descendants() {
-        if node.has_tag_name((ns, "BoQCtgy")) {
-            let path = categories(node, ns)?;
-            levels.truncate(path.len());
-            let parent = levels.last().copied();
-            levels.push(sections.len());
-            sections.push(totals::bid_section(
-                node,
-                nodes.len(),
-                parent,
-                parent.and_then(|i| sections.get(i)?.vat.as_ref()),
-            ));
-            paths.push(path);
-        } else if (node.has_tag_name((ns, "Item")) || node.has_tag_name((ns, "MarkupItem")))
-            && node
-                .parent_element()
-                .is_some_and(|n| n.has_tag_name((ns, "Itemlist")))
-        {
-            nodes.push(node);
-        } else if matches!(phase, "83" | "84")
-            && (node.has_tag_name((ns, "Remark")) || node.has_tag_name((ns, "PerfDescr")))
-            && node
-                .parent_element()
-                .is_some_and(|p| matches!(p.tag_name().name(), "BoQBody" | "Itemlist"))
-            && let Some(part) = passage(node, profile, nodes.len(), paths.len())?
-        {
-            passages.push(part);
+    for part in parts {
+        match part {
+            Part::Category(category, path, dropped) => {
+                levels.truncate(path.len());
+                let parent = levels.last().copied();
+                levels.push(out.sections.len());
+                let inherited = parent.and_then(|i| out.sections.get(i)?.vat.clone());
+                out.sections.push(totals::bid_section(
+                    Element::BoQCtgy(category),
+                    out.entries.len(),
+                    parent,
+                    inherited.as_ref(),
+                    dropped,
+                ));
+                out.paths.push(path);
+            }
+            Part::Position(entry, position) => {
+                out.entries.push(entry);
+                out.positions.push((*position)?);
+            }
+            Part::Passage(passage) => out.passages.extend(passage?),
         }
     }
-    let labels = component_labels(info);
-    let mut positions = nodes
-        .iter()
-        .map(|&node| projected_position(node, profile, labels))
-        .collect::<Result<Vec<_>, _>>()?;
+    Ok(out)
+}
+
+pub(super) fn project<'a>(
+    root: &'a central::GAEB,
+    profile: crate::Profile,
+    src: Source<'_>,
+) -> Result<Award<'a>, Diagnostic> {
+    let phase = profile.phase.as_str();
+    let project = root.prj_info.as_deref();
+    let award = root
+        .award
+        .as_deref()
+        .ok_or_else(|| src.error(At::of(root.at), "gaeb.missing", "missing Award"))?;
+    let details = award.award_info.as_deref();
+    // GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2 permit invoices without a bill.
+    let bill = match &award.boq {
+        Some(bill) => Some(&**bill),
+        None if phase == "86" => None,
+        None => return Err(src.error(At::of(award.at), "gaeb.missing", "missing BoQ")),
+    };
+    let info = match bill {
+        Some(b) => Some(
+            b.boq_info
+                .as_deref()
+                .ok_or_else(|| src.error(At::of(b.at), "gaeb.missing", "missing BoQInfo"))?,
+        ),
+        None => None,
+    };
+    let labels = info.map_or([false; 6], super::structure::component_labels);
+    let parts = bill.map_or_else(Vec::new, |bill| bill_parts(bill, profile, labels, src));
+    let Assembled {
+        paths,
+        passages,
+        entries,
+        mut positions,
+        sections,
+    } = assemble(bill, parts)?;
     let mut amounts = Vec::new();
     if phase == "83" {
-        request_positions(labels, nodes, &mut positions)?;
+        request_positions(labels, &entries, &mut positions, src)?;
     } else if phase == "84" {
-        amounts = nodes.into_iter().map(declared).collect();
+        amounts = entries.iter().copied().map(declared).collect();
     }
+    let info_at = info.map_or(award.at, |i| i.at);
     Ok(Award {
         amounts,
         sections,
-        project: project.and_then(|p| text(p, "NamePrj")),
-        project_id: project_id.and_then(scalar),
-        project_offset: project_id.or(project).unwrap_or(root).range().start,
-        currency: currency.and_then(scalar),
-        currency_offset: currency.or(details).unwrap_or(award).range().start,
-        key: key.and_then(scalar),
-        key_offset: key.or(details).unwrap_or(award).range().start,
-        label: project.and_then(|p| text(p, "LblPrj")),
-        // X84Z tgBoQInfo does not declare Name.
-        bill: text(info, "Name"),
-        names_offset: names_offset(project, info),
-        breakdown: super::numbering::breakdown(info, profile),
+        header: award::Header {
+            root: root.at,
+            award: award.at,
+            project,
+            details,
+            info,
+        },
+        breakdown: info.and_then(|i| super::numbering::breakdown(&i.boq_bkdn, profile)),
         categories: paths,
         passages,
         layout: Layout::from_positions(&positions, profile.rules()),
         positions,
         omitted: HashSet::new(),
-        offset: info.range().start,
-        comment_permission: project
-            .and_then(|p| child(p, "BidCommPerm"))
-            .filter(|&n| scalar(n).as_deref() == Some("Yes"))
-            .map(|n| n.range().start),
+        offset: info_at.start(),
     })
 }
 
@@ -469,14 +532,14 @@ fn check_prices(lines: &award::IndependentPrices<'_>) -> award::bid_amounts::Che
 
 fn matching<'a>(
     doc: &Document,
-    request: &Award,
+    request: &Award<'_>,
     bid: &'a Document,
-) -> Result<&'a Award, Diagnostic> {
+) -> Result<Award<'a>, Diagnostic> {
     let response = bid.bid_model("84")?;
     if let Some(issue) = award::check_terms(
         request,
-        response,
-        doc.unparsed_change(request, bid, response)?,
+        &response,
+        doc.unparsed_change(request, bid, &response)?,
     )
     .into_iter()
     .next()
@@ -486,15 +549,15 @@ fn matching<'a>(
     Ok(response)
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Compare an X84 with this X83. Diagnostics refer to the response.
     /// Check schema validity and single-document rules separately.
     ///
     /// # Errors
     /// Returns an error for an incompatible profile or an ambiguous source bill.
     pub fn check_bid(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
-        let request = self.source.bid_model("83")?;
-        let response = bid.bid_model("84")?;
+        let request = &self.source.bid_model("83")?;
+        let response = &bid.bid_model("84")?;
         let issues = bid.report(award::check_bid(
             request,
             response,
@@ -511,7 +574,7 @@ impl crate::Translated<'_, crate::Award> {
     /// Returns the first mismatch in the bid terms or a projection error.
     /// Prices are recalculated. Use [`Self::check_bid`] to check declared amounts.
     pub fn compare_bids(&self, bids: &[&Document]) -> Result<Vec<BidRow>, crate::Error> {
-        let request = self.source.bid_model("83")?;
+        let request = &self.source.bid_model("83")?;
         let responses = bids
             .iter()
             .map(|bid| matching(self.source, request, bid))
@@ -534,9 +597,9 @@ impl Document {
         Ok(Some(original_breakdown(self)? != original_breakdown(bid)?))
     }
 
-    pub(super) fn bid_model(&self, phase: &str) -> Result<&Award, Diagnostic> {
+    pub(super) fn bid_model(&self, phase: &str) -> Result<Award<'_>, Diagnostic> {
         if matches!(phase, "83" | "84" | "85") && self.profile().is_some_and(|p| p.phase == phase) {
-            return Ok(crate::Translated::<Award>::try_from(self)?.data);
+            return self.award_model();
         }
         Err(Diagnostic::unlocated(
             "gaeb.phase",
@@ -546,3 +609,53 @@ impl Document {
 }
 
 pub(super) mod totals;
+
+impl<'a> crate::Translated<'a, central::Award> {
+    /// Project name, from `PrjInfo/NamePrj`.
+    ///
+    /// # Errors
+    /// Returns the projection error of a bill that cannot be read.
+    pub fn project(&self) -> Result<Option<&'a str>, crate::Error> {
+        Ok(self.source.award_model()?.project())
+    }
+
+    /// Project identifier, from `PrjInfo/PrjID`.
+    ///
+    /// # Errors
+    /// Returns the projection error of a bill that cannot be read.
+    pub fn project_id(&self) -> Result<Option<&'a str>, crate::Error> {
+        Ok(self.source.award_model()?.project_id())
+    }
+
+    /// Currency of the bill, from `AwardInfo/Cur`.
+    ///
+    /// # Errors
+    /// Returns the projection error of a bill that cannot be read.
+    pub fn currency(&self) -> Result<Option<&'a str>, crate::Error> {
+        Ok(self.source.award_model()?.currency())
+    }
+
+    /// Name of the bill as supplied by the issuing party.
+    ///
+    /// # Errors
+    /// Returns the projection error of a bill that cannot be read.
+    pub fn name(&self) -> Result<Option<&'a str>, crate::Error> {
+        Ok(self.source.award_model()?.name())
+    }
+
+    /// Declared quantities, unit prices and totals in bill order.
+    ///
+    /// # Errors
+    /// Returns the projection error of a bill that cannot be read.
+    pub fn lines(&self) -> Result<Vec<crate::Line<'a>>, crate::Error> {
+        Ok(self.source.award_model()?.lines().collect())
+    }
+
+    /// Position numbers, including surcharges, in bill order.
+    ///
+    /// # Errors
+    /// Returns the projection error of a bill that cannot be read.
+    pub fn positions(&self) -> Result<Vec<crate::PositionNumber>, crate::Error> {
+        Ok(self.source.award_model()?.positions().cloned().collect())
+    }
+}

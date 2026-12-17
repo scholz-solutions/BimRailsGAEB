@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) service_provision_start_date: Option<String>,
     pub(crate) service_provision_end_date: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -29,7 +32,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -84,6 +90,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceHeader {
         let mut c = central::InvoiceHeader {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ref_invoice_no {
@@ -98,7 +105,15 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceHeader, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(
+                c.service_provision_start_date.is_some(),
+                "ServiceProvisionStartDate",
+            );
+            to.require(
+                c.service_provision_end_date.is_some(),
+                "ServiceProvisionEndDate",
+            );
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -124,6 +139,14 @@ impl V1 {
             c.service_provision_end_date.as_ref(),
             |x, _| Some(x.clone()),
         );
+        to.require(
+            v.service_provision_start_date.is_some(),
+            "ServiceProvisionStartDate",
+        );
+        to.require(
+            v.service_provision_end_date.is_some(),
+            "ServiceProvisionEndDate",
+        );
         v
     }
 }
@@ -140,6 +163,7 @@ pub(crate) struct V2 {
     pub(crate) service_provision_start_date: Option<String>,
     pub(crate) service_provision_end_date: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -148,7 +172,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -238,6 +265,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceHeader {
         let mut c = central::InvoiceHeader {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.invoice_no {
@@ -267,7 +295,18 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceHeader, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.invoice_no.is_some(), "InvoiceNo");
+            to.require(c.invoice_date.is_some(), "InvoiceDate");
+            to.require(c.invoice_type.is_some(), "InvoiceType");
+            to.require(
+                c.service_provision_start_date.is_some(),
+                "ServiceProvisionStartDate",
+            );
+            to.require(
+                c.service_provision_end_date.is_some(),
+                "ServiceProvisionEndDate",
+            );
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -275,7 +314,9 @@ impl V2 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.ref_invoice_no.is_some()), "RefInvoiceNo");
-        v.invoice_no = to.one("InvoiceNo", c.invoice_no.as_ref(), |x, _| Some(x.clone()));
+        v.invoice_no = to.one("InvoiceNo", c.invoice_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.invoice_date = to.one("InvoiceDate", c.invoice_date.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -298,6 +339,17 @@ impl V2 {
             "ServiceProvisionEndDate",
             c.service_provision_end_date.as_ref(),
             |x, _| Some(x.clone()),
+        );
+        to.require(v.invoice_no.is_some(), "InvoiceNo");
+        to.require(v.invoice_date.is_some(), "InvoiceDate");
+        to.require(v.invoice_type.is_some(), "InvoiceType");
+        to.require(
+            v.service_provision_start_date.is_some(),
+            "ServiceProvisionStartDate",
+        );
+        to.require(
+            v.service_provision_end_date.is_some(),
+            "ServiceProvisionEndDate",
         );
         v
     }

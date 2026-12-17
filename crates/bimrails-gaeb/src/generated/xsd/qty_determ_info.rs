@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -25,6 +27,7 @@ pub(crate) struct V1 {
     pub(crate) profiler: Option<Box<super::address::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -33,7 +36,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -125,6 +131,7 @@ impl V1 {
         let mut c = central::QtyDetermInfo {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.method_description {
@@ -154,7 +161,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.method_description.is_some(), "MethodDescription");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -167,8 +175,12 @@ impl V1 {
             c.method_description.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, _| Some(x.clone()));
-        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.service_provision_start_date = to.one(
             "ServiceProvisionStartDate",
             c.service_provision_start_date.as_ref(),
@@ -188,6 +200,7 @@ impl V1 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.method_description.is_some(), "MethodDescription");
         v
     }
 }
@@ -205,6 +218,7 @@ pub(crate) struct V2 {
     pub(crate) profiler: Option<Box<super::address::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -213,7 +227,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -305,6 +322,7 @@ impl V2 {
         let mut c = central::QtyDetermInfo {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.method_description {
@@ -334,7 +352,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.method_description.is_some(), "MethodDescription");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -347,8 +366,12 @@ impl V2 {
             c.method_description.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, _| Some(x.clone()));
-        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.service_provision_start_date = to.one(
             "ServiceProvisionStartDate",
             c.service_provision_start_date.as_ref(),
@@ -368,6 +391,7 @@ impl V2 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.method_description.is_some(), "MethodDescription");
         v
     }
 }
@@ -385,6 +409,7 @@ pub(crate) struct V3 {
     pub(crate) profiler: Option<Box<super::address::V2>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -393,7 +418,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -485,6 +513,7 @@ impl V3 {
         let mut c = central::QtyDetermInfo {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.method_description {
@@ -514,7 +543,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.method_description.is_some(), "MethodDescription");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -527,8 +557,12 @@ impl V3 {
             c.method_description.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, _| Some(x.clone()));
-        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.service_provision_start_date = to.one(
             "ServiceProvisionStartDate",
             c.service_provision_start_date.as_ref(),
@@ -548,6 +582,7 @@ impl V3 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.method_description.is_some(), "MethodDescription");
         v
     }
 }
@@ -563,6 +598,7 @@ pub(crate) struct V4 {
     pub(crate) creator: Option<Box<super::address::V3>>,
     pub(crate) profiler: Option<Box<super::address::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -571,7 +607,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -654,6 +693,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermInfo {
         let mut c = central::QtyDetermInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.method_description {
@@ -680,7 +720,8 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.method_description.is_some(), "MethodDescription");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -694,8 +735,12 @@ impl V4 {
             c.method_description.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, _| Some(x.clone()));
-        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.service_provision_start_date = to.one(
             "ServiceProvisionStartDate",
             c.service_provision_start_date.as_ref(),
@@ -712,6 +757,7 @@ impl V4 {
         v.profiler = to.one("Profiler", c.profiler.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.method_description.is_some(), "MethodDescription");
         v
     }
 }
@@ -729,6 +775,7 @@ pub(crate) struct V5 {
     pub(crate) profiler: Option<Box<super::address::V2>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -737,7 +784,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -829,6 +879,7 @@ impl V5 {
         let mut c = central::QtyDetermInfo {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.method_description {
@@ -858,7 +909,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.method_description.is_some(), "MethodDescription");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -871,8 +923,12 @@ impl V5 {
             c.method_description.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, _| Some(x.clone()));
-        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ord_descr = to.one("OrdDescr", c.ord_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.proj_descr = to.one("ProjDescr", c.proj_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.service_provision_start_date = to.one(
             "ServiceProvisionStartDate",
             c.service_provision_start_date.as_ref(),
@@ -892,6 +948,7 @@ impl V5 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.method_description.is_some(), "MethodDescription");
         v
     }
 }

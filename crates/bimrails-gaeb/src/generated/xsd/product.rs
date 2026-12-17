@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -19,6 +20,7 @@ pub(crate) struct V1 {
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) article: Vec<super::article::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -27,7 +29,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -68,6 +73,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Product {
         let mut c = central::Product {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -82,7 +88,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Product, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.article.is_empty(), "Article");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -98,6 +105,7 @@ impl V1 {
         v.article = to.many("Article", &c.article, |x, to| {
             Some(super::article::V1::from_central(x, to))
         });
+        to.require(!v.article.is_empty(), "Article");
         v
     }
 }
@@ -109,6 +117,7 @@ pub(crate) struct V2 {
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) article: Vec<super::article::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -117,7 +126,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -158,6 +170,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Product {
         let mut c = central::Product {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -172,7 +185,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Product, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.article.is_empty(), "Article");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -188,6 +202,7 @@ impl V2 {
         v.article = to.many("Article", &c.article, |x, to| {
             Some(super::article::V1::from_central(x, to))
         });
+        to.require(!v.article.is_empty(), "Article");
         v
     }
 }
@@ -199,6 +214,7 @@ pub(crate) struct V3 {
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) article: Vec<super::article::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -207,7 +223,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -248,6 +267,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Product {
         let mut c = central::Product {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -262,7 +282,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Product, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.article.is_empty(), "Article");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -278,6 +299,7 @@ impl V3 {
         v.article = to.many("Article", &c.article, |x, to| {
             Some(super::article::V1::from_central(x, to))
         });
+        to.require(!v.article.is_empty(), "Article");
         v
     }
 }
@@ -289,6 +311,7 @@ pub(crate) struct V4 {
     pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) article: Vec<super::article::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -297,7 +320,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -338,6 +364,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Product {
         let mut c = central::Product {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.address {
@@ -352,7 +379,8 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Product, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.article.is_empty(), "Article");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -368,6 +396,7 @@ impl V4 {
         v.article = to.many("Article", &c.article, |x, to| {
             Some(super::article::V2::from_central(x, to))
         });
+        to.require(!v.article.is_empty(), "Article");
         v
     }
 }

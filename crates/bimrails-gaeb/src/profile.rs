@@ -1,7 +1,9 @@
 //! Supported GAEB identities: version, exchange phase, namespace and document family.
-//! The table of supported profiles is [`crate::profiles`]; this module looks entries up in it.
+//! The table of supported profiles is [`crate::profiles`], read from the
+//! generated XSD catalog; this module looks entries up in it.
 
-use crate::{Version, profiles};
+use crate::{Version, generated::schemas::Xsd, profiles, rules::RuleContext};
+use std::sync::LazyLock;
 
 /// A phase declared by at least one supported GAEB schema.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -118,3 +120,179 @@ impl Profile {
             .copied()
     }
 }
+
+// Each phase of each XSD, once, by version and phase.
+static PROFILES: LazyLock<Vec<Profile>> = LazyLock::new(|| {
+    let mut profiles: Vec<Profile> = Xsd::ALL
+        .into_iter()
+        .flat_map(|x| {
+            x.phases().iter().filter_map(move |&phase| {
+                Some(Profile {
+                    version: Version::parse(x.version())?,
+                    phase: Phase(phase),
+                    namespace: x.namespace(),
+                    family: Family::parse(x.family())?,
+                })
+            })
+        })
+        .collect();
+    profiles.sort_by_key(|p| (p.version, p.phase));
+    profiles.dedup();
+    profiles
+});
+
+pub(crate) fn catalog() -> &'static [Profile] {
+    &PROFILES
+}
+
+impl Profile {
+    pub(crate) fn rules(self) -> RuleContext {
+        RuleContext::new(self.phase.as_str(), self.version)
+    }
+
+    // Whether an XSD of this profile names the release month; an XSD
+    // without a date (only GAEB 3.1 2007-06) leaves tgVersDate open.
+    pub(crate) fn supports(self, month: &str) -> bool {
+        Xsd::ALL.into_iter().any(|x| {
+            x.version() == self.version.as_str()
+                && x.namespace() == self.namespace
+                && x.family() == self.family.as_str()
+                && x.phases().contains(&self.phase.as_str())
+                && x.date().is_none_or(|d| d == month)
+        })
+    }
+}
+
+impl AsRef<str> for Version {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for Version {
+    type Err = crate::Error;
+
+    /// Parse the exact GAEBInfo/Version spelling, such as `3.3`.
+    ///
+    /// # Errors
+    /// Rejects any other text with `gaeb.unsupported`, without a location.
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::parse(name).ok_or_else(|| {
+            crate::Diagnostic::unlocated(
+                "gaeb.unsupported",
+                format!(
+                    "unsupported GAEB version {name:?}, expected one of {}",
+                    Self::ALL.map(Self::as_str).join(", ")
+                ),
+            )
+            .into()
+        })
+    }
+}
+
+impl Version {
+    pub(crate) const fn translator(self) -> &'static Translator {
+        match self {
+            Self::V31 => &XML31,
+            Self::V32 => &XML32,
+            Self::V33 => &XML33,
+            Self::V34 => &XML34,
+        }
+    }
+
+    /// Version as written in GAEBInfo/Version.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        self.translator().code
+    }
+
+    /// Identify a supported version by its exact GAEB spelling.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.as_str() == name)
+    }
+}
+
+// What GAEB 3.1 to 3.4 express differently beyond their XSDs.
+pub(crate) struct Translator {
+    code: &'static str,
+    pub(crate) order: OrderNames,
+    pub(crate) bill: BillFormat,
+    pub(crate) discount: (usize, usize),
+    pub(crate) difference_bids: bool,
+    // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2: an export names its own
+    // program and must not copy GAEBInfo from the imported document.
+    pub(crate) own_header: bool,
+    pub(crate) optional_phase: Option<&'static str>,
+}
+
+pub(crate) struct BillFormat {
+    pub(crate) bid: BidFormat,
+    pub(crate) supplements: bool,
+}
+
+pub(crate) struct BidFormat {
+    pub(crate) optional_remarks: bool,
+    pub(crate) general_markup: bool,
+}
+
+// Order tgOrder, tgOrderItem, tgRefItems. The 3.1 spellings are intentional.
+pub(crate) struct OrderNames {
+    pub(crate) untyped_factor: bool,
+}
+
+const XML31: Translator = Translator {
+    code: "3.1",
+    order: OrderNames {
+        untyped_factor: true,
+    },
+    bill: BillFormat {
+        bid: BidFormat {
+            optional_remarks: true,
+            general_markup: true,
+        },
+        supplements: false,
+    },
+    discount: (5, 2),
+    // GAEB 3.1 §2.8.2.12 and 3.2 §4.6.14.
+    difference_bids: true,
+    own_header: false,
+    optional_phase: None,
+};
+
+const XML32: Translator = Translator {
+    code: "3.2",
+    order: OrderNames {
+        untyped_factor: false,
+    },
+    bill: BillFormat {
+        bid: BidFormat {
+            optional_remarks: false,
+            general_markup: false,
+        },
+        supplements: true,
+    },
+    discount: (9, 6),
+    difference_bids: true,
+    own_header: true,
+    // GAEB_DA_XML_89_3.2_2013-10.xsd, tgGAEB/Invoice minOccurs=0.
+    optional_phase: Some("89"),
+};
+
+const XML33: Translator = Translator {
+    code: "3.3",
+    difference_bids: false,
+    optional_phase: None,
+    ..XML32
+};
+const XML34: Translator = Translator {
+    code: "3.4",
+    bill: BillFormat { ..XML33.bill },
+    ..XML33
+};

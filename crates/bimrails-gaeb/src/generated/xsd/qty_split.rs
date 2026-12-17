@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -28,7 +31,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -74,6 +80,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtySplit {
         let mut c = central::QtySplit {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty_pcnt {
@@ -88,18 +95,24 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::QtySplit, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty_pcnt.is_some() || c.qty.is_some(), "QtyPcnt or Qty");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.qty_pcnt = to.one("QtyPcnt", c.qty_pcnt.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty_pcnt = to.one("QtyPcnt", c.qty_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.qty_pcnt.is_some() || v.qty.is_some(), "QtyPcnt or Qty");
         v
     }
 }
@@ -111,6 +124,7 @@ pub(crate) struct V2 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -119,7 +133,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -165,6 +182,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::QtySplit {
         let mut c = central::QtySplit {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty_pcnt {
@@ -179,18 +197,130 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::QtySplit, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.ctlg_assign.is_empty(), "CtlgAssign");
+            to.require(c.qty_pcnt.is_some() || c.qty.is_some(), "QtyPcnt or Qty");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.qty_pcnt = to.one("QtyPcnt", c.qty_pcnt.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty_pcnt = to.one("QtyPcnt", c.qty_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
+        to.require(!v.ctlg_assign.is_empty(), "CtlgAssign");
+        to.require(v.qty_pcnt.is_some() || v.qty.is_some(), "QtyPcnt or Qty");
+        v
+    }
+}
+
+/// A variant of `QtySplit`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) qty_pcnt: Option<Decimal>,
+    pub(crate) qty: Option<Decimal>,
+    pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:QtyPcnt |Qty )(?:CtlgAssign )+)$").expect("generated grammar")
+});
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "QtyPcnt" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.qty_pcnt, x, "QtyPcnt");
+                }
+                "Qty" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.qty, x, "Qty");
+                }
+                "CtlgAssign" => v
+                    .ctlg_assign
+                    .extend(Some(super::ctlg_assign::V2::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.qty_pcnt {
+            w.decimal_element("QtyPcnt", x);
+        }
+        if let Some(x) = &self.qty {
+            w.decimal_element("Qty", x);
+        }
+        for x in &self.ctlg_assign {
+            x.write(w, "CtlgAssign");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::QtySplit {
+        let mut c = central::QtySplit {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.qty_pcnt {
+            c.qty_pcnt = Some(x);
+        }
+        if let Some(x) = self.qty {
+            c.qty = Some(x);
+        }
+        for x in self.ctlg_assign {
+            c.ctlg_assign.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::QtySplit, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.ctlg_assign.is_empty(), "CtlgAssign");
+            to.require(c.qty_pcnt.is_some() || c.qty.is_some(), "QtyPcnt or Qty");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.qty_pcnt = to.one("QtyPcnt", c.qty_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
+            Some(super::ctlg_assign::V2::from_central(x, to))
+        });
+        to.require(!v.ctlg_assign.is_empty(), "CtlgAssign");
+        to.require(v.qty_pcnt.is_some() || v.qty.is_some(), "QtyPcnt or Qty");
         v
     }
 }

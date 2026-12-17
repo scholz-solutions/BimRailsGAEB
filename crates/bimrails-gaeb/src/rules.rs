@@ -17,20 +17,20 @@ use bigdecimal::BigDecimal;
 #[derive(Clone, Debug)]
 pub(crate) struct Issue {
     pub code: &'static str,
-    pub offset: usize,
+    pub offset: crate::At,
     pub message: String,
     pub source: &'static str,
 }
 
 impl Issue {
     pub(crate) fn new(
-        offset: usize,
+        offset: impl Into<crate::At>,
         code: &'static str,
         detail: &str,
         source: &'static str,
     ) -> Self {
         Self {
-            offset,
+            offset: offset.into(),
             code,
             message: detail.into(),
             source,
@@ -105,12 +105,6 @@ impl ItemFacts {
         self.discount = discount;
     }
 
-    // Item 6, GAEB 3.3 §11.2.3 and 3.4 §12.2.3.
-    pub(crate) fn has_whole_split(&self) -> bool {
-        matches!((&self.quantity, self.allocations.as_slice()),
-            (Some(qty), [Some(Allocation::Quantity(part))]) if qty.value() == part.value())
-    }
-
     pub(crate) fn stated_price(&self) -> PriceTerms<'_> {
         PriceTerms {
             unit_price: self.unit_price.as_ref(),
@@ -155,7 +149,7 @@ pub(crate) struct ObservedItem {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ReportedTotal {
-    pub offset: usize,
+    pub offset: crate::At,
     pub amount: Decimal,
     pub unit_only: bool,
 }

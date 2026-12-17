@@ -7,6 +7,7 @@ mod billing;
 mod calculation;
 mod call_off;
 mod contract;
+mod derive;
 mod difference;
 mod estimate;
 mod framework;
@@ -17,18 +18,10 @@ mod supplier;
 mod takeoff;
 mod tender;
 mod time;
-use super::tree::{Builder, escape_attribute, escape_text};
-use super::{
-    fields::child as member,
-    parse, scalar,
-    shapes::{Edition, Shape},
-};
 use crate::{
     AwardData, BidData, Diagnostic, Document, IssueData, Loss, OrderReply, Purchase,
     transition::{self, Strategy, Transition},
 };
-use roxmltree::{Node, NodeType};
-use std::fmt::Write;
 
 /// A document for another exchange phase and outstanding issuer input.
 ///
@@ -48,16 +41,6 @@ pub struct Derivation {
     pub losses: Vec<Loss>,
     /// Missing fields, with locations in the source.
     pub open: Vec<Diagnostic>,
-}
-
-/// Escape an attribute value so that a parser reads it back unchanged.
-pub(super) fn attribute(value: &str) -> String {
-    escape_attribute(value)
-}
-
-/// Escape character data so that a parser reads it back unchanged.
-pub(super) fn escape(value: &str) -> String {
-    escape_text(value)
 }
 
 fn calendar(value: &str) -> bool {
@@ -81,7 +64,7 @@ enum Input<'a> {
     Takeoff(Option<&'a str>),
 }
 
-impl crate::Translated<'_, crate::Order> {
+impl crate::Translated<'_, crate::central::Order> {
     /// Prepare an X94 quotation or X97 confirmation from an X93 or X96.
     ///
     /// # Errors
@@ -118,7 +101,7 @@ impl crate::Translated<'_, crate::Order> {
     }
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Derive an X84 from this X83, retaining the invitation's award key.
     ///
     /// # Errors
@@ -218,605 +201,112 @@ impl Document {
             .map_err(Into::into)
     }
 
-    fn target(&self, root: Node<'_, '_>, phase: &str) -> Result<Edition, Diagnostic> {
-        let profile = self.identified()?;
-        let release = member(root, "GAEBInfo")
-            .and_then(|h| member(h, "VersDate"))
-            .and_then(scalar)
-            .ok_or_else(|| Diagnostic::unlocated("gaeb.missing", "missing GAEBInfo/VersDate"))?;
-        let release =
-            profile
-                .version
-                .translator()
-                .target_date(profile.phase.as_str(), phase, &release);
-        profile
-            .version
-            .edition(phase, Some(release))
-            .ok_or_else(|| {
-                Diagnostic::unlocated(
-                    "phase.edition",
-                    format!(
-                        "X{phase} is unavailable for {} ({release})",
-                        profile.version
-                    ),
-                )
-            })
-    }
-
-    fn writer<'a>(
-        &'a self,
-        data: &'a IssueData<'a>,
-        target: Edition,
-        route: &'static Transition,
-    ) -> Writer<'a> {
-        Writer {
-            source: self,
-            target,
-            route,
-            bid: None,
-            alternative: None,
-            time_bid: None,
-            stamp: time::Stamp::default(),
-            order: None,
-            skipped: std::collections::HashSet::new(),
-            markup: std::collections::HashSet::new(),
-            lost: Vec::new(),
-            changes: contract::Changes::new(),
-            resolved: std::collections::HashMap::new(),
-            lists: std::collections::HashMap::new(),
-            data,
-            open: Vec::new(),
-            losses: Vec::new(),
-            out: Builder::new(),
-        }
-    }
-
     fn project(
         &self,
         route: &'static Transition,
         data: &IssueData<'_>,
         input: Input<'_>,
     ) -> Result<Derivation, Diagnostic> {
-        let xml = parse(self)?;
-        let root = xml.root_element();
-        let target = self.target(root, route.target)?;
-        let details;
-        let offer;
-        let mut writer = self.writer(data, target, route);
-        writer.key_override(root)?;
+        if matches!(
+            route.strategy,
+            Strategy::Invitation { supplement: false } | Strategy::ContractBid
+        ) && matches!(input, Input::None)
+        {
+            return self.invitation(route, data);
+        }
         match (&route.strategy, input) {
-            (Strategy::Invoice, Input::Invoice(billing)) => {
-                details = billing.template(target)?;
-                writer.invoice(
-                    root,
-                    billing,
-                    details.as_ref().map(roxmltree::Document::root_element),
-                )?;
+            (Strategy::Confirmation, Input::None) => self.confirmation(route, data),
+            (Strategy::Estimate, Input::Estimate(estimate)) => self.estimate(route, data, estimate),
+            (Strategy::Bid, Input::Bid(bid)) => self.bid(route, data, bid),
+            (Strategy::Purchase, Input::Purchase(purchase)) => self.purchase(route, data, purchase),
+            (Strategy::Supplier(exchange), Input::Order(reply)) => {
+                self.supplier(route, data, *exchange, reply)
             }
-            (Strategy::TimeAward(selection), Input::Framework(doc, agreement)) => {
-                offer = parse(doc)?;
-                writer.framework(
-                    root,
-                    selection.missing,
-                    Some((doc, agreement, offer.root_element())),
-                )?;
+            (Strategy::Inquiry, Input::Inquiry(inquiry)) => self.inquiry(route, data, inquiry),
+            (Strategy::Invoice, Input::Invoice(billing)) => self.invoice(route, data, billing),
+            (Strategy::Takeoff, Input::Takeoff(method)) => self.takeoff(route, data, method),
+            (Strategy::CallOff, Input::CallOff(order)) => self.call_off(route, data, order),
+            (Strategy::TimeAward(selection), Input::Framework(bid, terms)) => {
+                self.time_award(route, data, selection.missing, Some((bid, terms)))
             }
             (Strategy::TimeAward(selection), Input::None) => {
-                writer.framework(root, selection.missing, None)?;
+                self.time_award(route, data, selection.missing, None)
             }
-            (Strategy::Contract(_), Input::Contract(doc, award)) => {
-                offer = parse(doc)?;
-                writer.award(root, doc, offer.root_element(), award)?;
+            (Strategy::TimeBid, Input::TimeBid(bid)) => self.time_bid(route, data, bid),
+            (Strategy::Invitation { supplement: true }, Input::Supplement(items)) => {
+                self.supplement(route, data, items)
+            }
+            (Strategy::Alternative, Input::Alternative(offer)) => {
+                self.alternative(route, data, offer)
+            }
+            (Strategy::Contract(_), Input::Contract(bid, award)) => {
+                self.contract(route, data, bid, award)
             }
             (Strategy::Contract(selection), Input::None) => {
-                writer.open.push(self.at(
-                    root.range().start,
-                    "phase.bid",
-                    selection.missing.into(),
-                ));
+                self.unselected(route, data, selection.missing)
             }
-            (Strategy::Supplier(exchange), Input::Order(order)) => {
-                writer.supply(root, *exchange, order)?;
-            }
-            (Strategy::CallOff, Input::CallOff(order)) => writer.call_off(root, order)?,
-            (Strategy::Alternative, Input::Alternative(data)) => writer.alternative(root, data)?,
-            (Strategy::TimeBid, Input::TimeBid(data)) => writer.time_offer(root, data)?,
-            (Strategy::Bid, Input::Bid(data)) => writer.prepare(data)?,
-            (Strategy::Inquiry, Input::Inquiry(data)) => writer.inquiry(root, data)?,
-            (Strategy::Purchase, Input::Purchase(data)) => writer.buy(root, data)?,
-            (Strategy::Invitation { supplement: true }, Input::Supplement(items)) => {
-                writer.supplement(root, items)?;
-            }
-            (Strategy::Estimate, Input::Estimate(data)) => writer.estimate(root, data)?,
-            (Strategy::Takeoff, Input::Takeoff(method)) => writer.takeoffs(root, method)?,
-            (
-                Strategy::Invitation { supplement: false }
-                | Strategy::ContractBid
-                | Strategy::Confirmation,
-                Input::None,
-            ) => {}
-            _ => {
-                return Err(Diagnostic::unlocated(
-                    "phase.input",
-                    "inputs do not match transition",
-                ));
-            }
-        }
-        writer.write(root)?;
-        writer.unvisited(root);
-        writer.outside(root);
-        writer.finish()
-    }
-}
-
-impl Writer<'_> {
-    fn finish(mut self) -> Result<Derivation, Diagnostic> {
-        let tree = self
-            .out
-            .finish()
-            .map_err(|e| Diagnostic::unlocated("phase.write", e))?;
-        let document = super::written(&tree)?;
-        self.losses.sort_by_key(|loss| loss.offset);
-        Ok(Derivation {
-            document,
-            losses: self.losses,
-            open: self.open,
-        })
-    }
-
-    fn lose(&mut self, node: Node<'_, '_>, path: String, reason: impl Into<String>) {
-        self.lost.push(node.range());
-        self.losses
-            .push(self.source.loss(path, reason.into(), node.range()));
-    }
-
-    fn unrepresentable(&self) -> String {
-        let profile = self.target.profile;
-        format!(
-            "not representable in GAEB {} ({}) X{}",
-            profile.version, self.target.date, profile.phase
-        )
-    }
-
-    // A dropped node outside the GAEB element tree: markup the writer has no
-    // target for. Its whole subtree is one loss.
-    fn foreign(&mut self, node: Node<'_, '_>) {
-        if !self.markup.insert(node.range().start) {
-            return;
-        }
-        // The path of a comment or instruction is that of its parent element.
-        let mut path = super::conversion::path(node);
-        if path.is_empty() {
-            path.push('/');
-        }
-        let reason = match node.node_type() {
-            NodeType::PI => "processing instruction is not written",
-            NodeType::Element => "element outside the GAEB namespace is not written",
-            NodeType::Root | NodeType::Text | NodeType::Comment => return,
-        };
-        self.lose(node, path, reason);
-    }
-
-    // Processing instructions and elements outside the GAEB namespace are
-    // not subject to the exchange rules, so wherever a route replaces or
-    // omits their surroundings they are reported here.
-    fn unvisited(&mut self, root: Node<'_, '_>) {
-        let ns = root.tag_name().namespace();
-        for node in root.descendants() {
-            let foreign = match node.node_type() {
-                NodeType::PI => true,
-                NodeType::Element => node.tag_name().namespace() != ns,
-                NodeType::Root | NodeType::Text | NodeType::Comment => false,
-            };
-            let inside = node
-                .ancestors()
-                .skip(1)
-                .any(|n| n.is_element() && n.tag_name().namespace() != ns);
-            let range = node.range();
-            let reported = self
-                .lost
-                .iter()
-                .any(|lost| lost.start <= range.start && range.end <= lost.end);
-            if foreign && !inside && !reported {
-                self.foreign(node);
-            }
-        }
-    }
-
-    // Processing instructions around the root element.
-    fn outside(&mut self, root: Node<'_, '_>) {
-        let outer = root.parent().into_iter().flat_map(|doc| doc.children());
-        for node in outer.filter(|n| !n.is_element()) {
-            self.foreign(node);
+            _ => Err(Diagnostic::unlocated(
+                "phase.input",
+                "inputs do not match transition",
+            )),
         }
     }
 }
 
-struct Writer<'a> {
-    source: &'a Document,
-    target: Edition,
-    route: &'a Transition,
-    data: &'a IssueData<'a>,
-    bid: Option<bid::Response<'a>>,
-    alternative: Option<&'a crate::AlternativeData>,
-    time_bid: Option<&'a crate::TimeBid>,
-    stamp: time::Stamp,
-    order: Option<supplier::Preparation<'a>>,
-    skipped: std::collections::HashSet<Node<'a, 'a>>,
-    // Source offsets of comments, instructions and foreign elements that
-    // were written or reported.
-    markup: std::collections::HashSet<usize>,
-    // Source ranges reported as a whole.
-    lost: Vec<std::ops::Range<usize>>,
-    changes: contract::Changes<'a>,
-    resolved: std::collections::HashMap<Node<'a, 'a>, Node<'a, 'a>>,
-    lists: std::collections::HashMap<Node<'a, 'a>, Vec<Node<'a, 'a>>>,
-    open: Vec<Diagnostic>,
-    losses: Vec<Loss>,
-    out: Builder,
+impl Document {
+    // GAEB 3.1 §4.3, 3.2–3.4 §3.3: the X83 invitation of an X81 or X82, and
+    // BVBS AVA 3.3 §§3.3–3.4 the X83 and X84 an X86 represents.
+    fn invitation(
+        &self,
+        route: &'static Transition,
+        data: &IssueData<'_>,
+    ) -> Result<Derivation, Diagnostic> {
+        let mut derive = derive::Derive::new(self, route, data)?;
+        // Which categories are unselected is read before the transfer drops
+        // the fields that tell.
+        derive.zero_unselected();
+        derive.transfer();
+        derive.clear_answers();
+        derive.header(None, None)?;
+        derive.award_phase()?;
+        derive.finish()
+    }
 }
 
-enum Step<'a> {
-    Start(Node<'a, 'a>, Shape),
-    End,
-    Field(&'static str, String),
-    Totals(Node<'a, 'a>),
-    Xml(String),
-}
-
-fn field(xml: &mut String, name: &str, text: &str) {
-    let _ = write!(xml, "<{name}>{}</{name}>", escape(text));
-}
-
-impl<'a> Writer<'a> {
-    fn field(&mut self, name: &str, text: &str) {
-        self.out.field(name, text);
+impl Document {
+    // GAEB 3.1 §4.3, 3.2–3.4 §3.3: the X87 confirmation of an X86 contract.
+    fn confirmation(
+        &self,
+        route: &'static Transition,
+        data: &IssueData<'_>,
+    ) -> Result<Derivation, Diagnostic> {
+        let mut derive = derive::Derive::new(self, route, data)?;
+        derive.keep_key()?;
+        derive.transfer();
+        derive.header(None, None)?;
+        derive.complete_surcharges();
+        derive.award_phase()?;
+        derive.finish()
     }
 
-    // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
-    fn header(&mut self, node: Node<'_, '_>) -> Result<(), Diagnostic> {
-        let offset = node.range().start;
-        self.field("Version", self.target.profile.version.as_str());
-        self.field("VersDate", self.target.date);
-        if let Some(date) = self.data.date {
-            self.field("Date", date.as_str());
-        } else {
-            self.open.push(
-                self.source
-                    .at(offset, "phase.date", "missing GAEBInfo/Date".into()),
-            );
-        }
-        if let Some(value) = self.stamp.time.as_deref() {
-            self.out.field("Time", value);
-        }
-        if self.data.program.chars().count() > 60 {
-            return Err(self.source.at(
-                offset,
-                "phase.program",
-                "ProgSystem exceeds 60 characters".into(),
-            ));
-        }
-        if !self.data.program.is_empty() {
-            self.field("ProgSystem", self.data.program);
-        }
-        if let Some(value) = self.stamp.program.as_deref() {
-            self.out.field("ProgName", value);
-        }
-        Ok(())
-    }
-
-    fn key_override(&self, root: Node<'_, '_>) -> Result<(), Diagnostic> {
-        if self.data.boq_id.is_none() || self.route.transfer.key != transition::Key::Preserve {
-            return Ok(());
-        }
-        let source_key = member(root, "Award")
-            .and_then(|a| member(a, "AwardInfo"))
-            .and_then(|a| member(a, "BoQID"))
-            .and_then(scalar);
-        if source_key.as_deref() != self.data.boq_id {
-            return Err(Diagnostic::unlocated(
-                "phase.key",
-                "confirmation cannot replace BoQID",
-            ));
-        }
-        Ok(())
-    }
-
-    fn key(&mut self, award: Node<'_, '_>, shape: Shape) -> Result<(), Diagnostic> {
-        let offset = award.range().start;
-        let key_type = shape.at("AwardInfo/BoQID");
-        let info = member(award, "AwardInfo");
-        let original = info.and_then(|n| member(n, "BoQID")).and_then(scalar);
-        if let Some(key) = self.data.boq_id {
-            if key_type.is_none()
-                || key.trim().is_empty()
-                || key_type
-                    .and_then(Shape::max_length)
-                    .is_some_and(|max| key.chars().count() > max)
-            {
-                return Err(self.source.at(
-                    offset,
-                    "phase.key",
-                    "unsupported or invalid AwardInfo/BoQID".into(),
-                ));
-            }
-            if original.as_deref().is_some_and(|id| id != key) {
-                return Err(self.source.at(
-                    offset,
-                    "phase.key",
-                    "conflicting AwardInfo/BoQID".into(),
-                ));
-            }
-            if info.is_none() {
-                self.out.open("AwardInfo");
-                self.field("BoQID", key);
-                self.out.close();
-            }
-        } else if key_type.is_some() && original.as_deref().is_none_or(|id| id.trim().is_empty()) {
-            self.open.push(self.source.at(
-                offset,
-                "phase.key",
-                "missing AwardInfo/BoQID (GAEB 3.2–3.4 §4.6.1)".into(),
-            ));
-        }
-        Ok(())
-    }
-
-    fn open_tag(&mut self, node: Node<'_, '_>, mut shape: Shape) -> Shape {
-        let name = node.tag_name().name();
-        self.out.open(name);
-        if node.parent_element().is_none() {
-            self.out.attribute("xmlns", self.target.profile.namespace);
-        }
-        // X94 and X96 restrict tgDP differently. A text field refined to
-        // tgDP can retain its value only through its declared base type.
-        let refinement = super::shapes::refinement(node);
-        let mut refined = false;
-        if let Some(local) = refinement
-            && let Some(actual) = shape.child(&format!("^{local}"))
-            && !actual.incompatible(shape, || scalar(node))
-        {
-            refined = true;
-            self.out.attribute("xmlns:xsi", super::shapes::XSI);
-            self.out.attribute("xsi:type", local);
-            shape = actual;
-        }
-        // GAEB 3.3 tgTextComplement and BVBS X81 mark unanswered bidder fields.
-        if self.blank_bidder(node)
-            && !node.has_attribute("Empty")
-            && shape.child("@Empty").is_some()
-        {
-            self.out.attribute("Empty", "Yes");
-        }
-        for attr in node.attributes() {
-            if attr.name() == "Empty" && self.filled_bidder(node) {
-                continue;
-            }
-            let field = match attr.namespace() {
-                None => attr.name().to_owned(),
-                Some("http://www.w3.org/XML/1998/namespace") => format!("xml:{}", attr.name()),
-                Some(super::shapes::XSI) if attr.name() == "type" && refined => continue,
-                Some(_) => {
-                    self.lose_attribute(
-                        node,
-                        &attr,
-                        attr.name(),
-                        "attribute outside the GAEB namespace is not written".into(),
-                    );
-                    continue;
-                }
-            };
-            if shape.child(&format!("@{field}")).is_some() {
-                self.out.attribute(&field, attr.value());
-            } else {
-                let reason = self.unrepresentable();
-                self.lose_attribute(node, &attr, &field, reason);
-            }
-        }
-        shape
-    }
-
-    fn lose_attribute(
-        &mut self,
-        node: Node<'_, '_>,
-        attr: &roxmltree::Attribute<'_, '_>,
-        name: &str,
-        reason: String,
-    ) {
-        let path = format!("{}/@{name}", super::conversion::path(node));
-        self.losses
-            .push(self.source.loss(path, reason, attr.range()));
-    }
-
-    fn overrides(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) -> bool {
-        if node.tag_name().name() == "COStatus"
-            && matches!(
-                self.route.strategy,
-                Strategy::Invitation { supplement: true }
-            )
-        {
-            self.out.markup(crate::award::supplement::FILED);
-            return true;
-        }
-        if let Some(rows) = self.lists.remove(&node) {
-            for child in rows.into_iter().rev() {
-                if let Some(kind) = shape.child(child.tag_name().name()) {
-                    stack.push(Step::Start(child, kind));
-                }
-            }
-            return true;
-        }
-        !self.changes.is_empty() && self.merge(node, shape, stack)
-    }
-
-    fn contents(&mut self, node: Node<'a, 'a>, shape: Shape, stack: &mut Vec<Step<'a>>) {
-        if self.overrides(node, shape, stack) {
-            return;
-        }
-        let ns = node.tag_name().namespace();
-        let name = node.tag_name().name();
-        let mut retained = Vec::new();
-        if self.bid.is_some() {
-            match name {
-                "BoQInfo" | "BoQCtgy" => {
-                    stack.push(Step::Totals(node));
-                    retained.push("Totals");
-                }
-                "Award" => retained.push("CTR"),
-                _ => {}
-            }
-        }
-        let surcharge = self.route.transfer.complete_surcharge
-            && name == "MarkupItem"
-            && member(node, "IT").is_none()
-            && shape.required().any(|field| field == "IT");
-        for child in node.children().rev() {
-            if child.is_text() {
-                stack.push(Step::Start(child, shape));
-                continue;
-            }
-            if !child.is_element() || child.tag_name().namespace() != ns {
-                if !self.takeoff_extension(child, stack) {
-                    self.foreign(child);
-                }
-                continue;
-            }
-            let tag = child.tag_name().name();
-            if !self.retains(node, child) {
-                continue;
-            }
-            let Some(kind) = shape.child(tag) else {
-                let reason = self.unrepresentable();
-                self.lose(child, super::conversion::path(child), reason);
-                continue;
-            };
-            retained.push(tag);
-            if matches!(name, "Award" | "Order") && tag == "DP" {
-                continue;
-            }
-            stack.push(Step::Start(child, kind));
-            // X87 tgMarkupItem requires IT immediately before Description.
-            if surcharge
-                && tag == "Description"
-                && let Some(total) = super::award::confirmation::surcharge(node)
-            {
-                stack.push(Step::Field("IT", total.to_plain_string()));
-                retained.push("IT");
-            }
-        }
-        self.required(node, shape, &retained);
-    }
-
-    fn required(&mut self, node: Node<'_, '_>, shape: Shape, retained: &[&str]) {
-        let name = node.tag_name().name();
-        for key in shape.missing(node, retained) {
-            if !self.route.transfer.supplied.contains(&key) {
-                self.open.push(self.source.at(
-                    node.range().start,
-                    "phase.required",
-                    format!("missing {name}/{key}"),
-                ));
-            }
-        }
-    }
-
-    fn start(
-        &mut self,
-        node: Node<'a, 'a>,
-        shape: Shape,
-        stack: &mut Vec<Step<'a>>,
-    ) -> Result<(), Diagnostic> {
-        if node.is_text() {
-            self.out.text(node.text().unwrap_or_default());
-            return Ok(());
-        }
-        let name = node.tag_name().name();
-        if self.skipped.contains(&node)
-            || (matches!(self.route.strategy, Strategy::Bid) && self.bid_text(node))
-        {
-            return Ok(());
-        }
-        if let Some(tag) = self.route.transfer.family(name) {
-            self.out.open(tag);
-            if tag == "Invoice" {
-                self.field("DP", self.route.target);
-            }
-            stack.push(Step::End);
-            self.contents(node, shape, stack);
-            return Ok(());
-        }
-        if name == "OrderItem"
-            && self
-                .order
-                .as_ref()
-                .is_some_and(|order| order.omits(node.range().start))
-        {
-            return Ok(());
-        }
-        if self.time_bid.is_some() && time::omits(node) {
-            return Ok(());
-        }
-        if name == "BoQ" && (self.bid.is_some() || self.time_bid.is_some()) {
-            self.contractor(node);
-            self.base_offer();
-        }
-        let shape = self.open_tag(node, shape);
-        stack.push(Step::End);
-        match name {
-            "GAEBInfo" => self.header(node)?,
-            "ComplBody" if node.parent_element().is_some_and(|p| self.blank_bidder(p)) => {}
-            "Totals" if self.omits_section(node) => self.field("Total", "0.00"),
-            "Order" if self.order.is_some() => {
-                self.order_header(node, shape);
-                self.contents(node, shape, stack);
-            }
-            "OrderInfo" | "OrderItem" if self.order.is_some() => {
-                self.order_fields(node, shape, stack);
-            }
-            "Item" | "MarkupItem" if matches!(self.route.strategy, Strategy::Bid) => {
-                self.bid_line(node)?;
-            }
-            "Award" => {
-                self.field("DP", self.route.target);
-                if self.route.transfer.key == transition::Key::Require {
-                    self.key(node, shape)?;
-                }
-                self.contents(node, shape, stack);
-            }
-            "AwardInfo" => {
-                if self.bid.is_none()
-                    && let Some(key) = self.data.boq_id
-                    && self.route.transfer.key != transition::Key::Preserve
-                    && member(node, "BoQID").is_none()
-                {
-                    self.field("BoQID", key);
-                }
-                self.contents(node, shape, stack);
-            }
-            _ => self.contents(node, shape, stack),
-        }
-        Ok(())
-    }
-
-    fn write(&mut self, root: Node<'a, 'a>) -> Result<(), Diagnostic> {
-        self.write_fragment(root, self.target.root)
-    }
-
-    fn write_fragment(&mut self, root: Node<'a, 'a>, shape: Shape) -> Result<(), Diagnostic> {
-        let mut stack = vec![Step::Start(root, shape)];
-        while let Some(step) = stack.pop() {
-            match step {
-                Step::Field(name, value) => self.field(name, &value),
-                Step::Xml(xml) => self.out.markup(&xml),
-                Step::Start(n, shape) => self.start(
-                    self.resolved.get(&n).copied().unwrap_or(n),
-                    shape,
-                    &mut stack,
-                )?,
-                Step::Totals(node) => self.totals(node)?,
-                Step::End => self.out.close(),
-            }
-        }
-        Ok(())
+    // An X86 before an offer is selected: the contract to be, with the
+    // selection open.
+    fn unselected(
+        &self,
+        route: &'static Transition,
+        data: &IssueData<'_>,
+        missing: &str,
+    ) -> Result<Derivation, Diagnostic> {
+        let mut derive = derive::Derive::new(self, route, data)?;
+        derive.keep_key()?;
+        let root = self
+            .central()
+            .map_or_else(Default::default, |r| r.element().1.at());
+        let selection = self.at(crate::At::of(root), "phase.bid", missing.into());
+        derive.open.push(selection);
+        derive.transfer();
+        derive.header(None, None)?;
+        derive.award_phase()?;
+        derive.finish()
     }
 }

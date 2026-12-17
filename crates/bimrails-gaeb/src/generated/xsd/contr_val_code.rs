@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -19,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) percent: Option<Decimal>,
     pub(crate) number: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -26,7 +29,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -66,6 +72,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::ContrValCode {
         let mut c = central::ContrValCode {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.percent {
@@ -77,15 +84,109 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ContrValCode, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.percent.is_some(), "Percent");
+            to.require(c.number.is_some(), "Number");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.percent = to.one("Percent", c.percent.as_ref(), |x, _| Some(x.clone()));
+        v.percent = to.one("Percent", c.percent.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.number = to.one("Number", c.number.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.percent.is_some(), "Percent");
+        to.require(v.number.is_some(), "Number");
+        v
+    }
+}
+
+/// A variant of `ContrValCode`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V2 {
+    pub(crate) percent: Option<Decimal>,
+    pub(crate) number: Option<Decimal>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_2: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:Percent Number )$").expect("generated grammar"));
+
+impl V2 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Percent" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.percent, x, "Percent");
+                }
+                "Number" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.number, x, "Number");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_2);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.percent {
+            w.decimal_element("Percent", x);
+        }
+        if let Some(x) = &self.number {
+            w.decimal_element("Number", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::ContrValCode {
+        let mut c = central::ContrValCode {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.percent {
+            c.percent = Some(x);
+        }
+        if let Some(x) = self.number {
+            c.number = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::ContrValCode, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.percent.is_some(), "Percent");
+            to.require(c.number.is_some(), "Number");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.percent = to.one("Percent", c.percent.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.number = to.one("Number", c.number.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.percent.is_some(), "Percent");
+        to.require(v.number.is_some(), "Number");
         v
     }
 }

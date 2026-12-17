@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -23,6 +25,7 @@ pub(crate) struct V1 {
     pub(crate) prog_name: Option<String>,
     pub(crate) certific: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -32,7 +35,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -107,6 +113,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEBInfo {
         let mut c = central::GAEBInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.version {
@@ -133,20 +140,32 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEBInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.version.is_some(), "Version");
+            to.require(c.vers_date.is_some(), "VersDate");
+            to.require(c.date.is_some(), "Date");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.version = to.one("Version", c.version.as_ref(), |x, _| Some(x.clone()));
+        v.version = to.one("Version", c.version.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(10)]))
+        });
         v.vers_date = to.one("VersDate", c.vers_date.as_ref(), |x, _| Some(x.clone()));
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
         v.time = to.one("Time", c.time.as_ref(), |x, _| Some(x.clone()));
-        v.prog_system = to.one("ProgSystem", c.prog_system.as_ref(), |x, _| Some(x.clone()));
-        v.prog_name = to.one("ProgName", c.prog_name.as_ref(), |x, _| Some(x.clone()));
+        v.prog_system = to.one("ProgSystem", c.prog_system.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.prog_name = to.one("ProgName", c.prog_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.certific = to.one("Certific", c.certific.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.version.is_some(), "Version");
+        to.require(v.vers_date.is_some(), "VersDate");
+        to.require(v.date.is_some(), "Date");
         v
     }
 }
@@ -162,6 +181,7 @@ pub(crate) struct V2 {
     pub(crate) prog_name: Option<String>,
     pub(crate) certific: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -171,7 +191,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -246,6 +269,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEBInfo {
         let mut c = central::GAEBInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.version {
@@ -272,20 +296,38 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEBInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.version.is_some(), "Version");
+            to.require(c.vers_date.is_some(), "VersDate");
+            to.require(c.date.is_some(), "Date");
+            to.require(c.time.is_some(), "Time");
+            to.require(c.prog_system.is_some(), "ProgSystem");
+            to.require(c.prog_name.is_some(), "ProgName");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.version = to.one("Version", c.version.as_ref(), |x, _| Some(x.clone()));
+        v.version = to.one("Version", c.version.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(10)]))
+        });
         v.vers_date = to.one("VersDate", c.vers_date.as_ref(), |x, _| Some(x.clone()));
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
         v.time = to.one("Time", c.time.as_ref(), |x, _| Some(x.clone()));
-        v.prog_system = to.one("ProgSystem", c.prog_system.as_ref(), |x, _| Some(x.clone()));
-        v.prog_name = to.one("ProgName", c.prog_name.as_ref(), |x, _| Some(x.clone()));
+        v.prog_system = to.one("ProgSystem", c.prog_system.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.prog_name = to.one("ProgName", c.prog_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.certific = to.one("Certific", c.certific.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.version.is_some(), "Version");
+        to.require(v.vers_date.is_some(), "VersDate");
+        to.require(v.date.is_some(), "Date");
+        to.require(v.time.is_some(), "Time");
+        to.require(v.prog_system.is_some(), "ProgSystem");
+        to.require(v.prog_name.is_some(), "ProgName");
         v
     }
 }

@@ -1,264 +1,440 @@
 //! X83 and X84 to X86 contract award, with the element replacement and totals other routes share.
-use super::{Node, Shape, Step, Writer, calendar, field, member};
 use crate::{
     AwardData, Diagnostic, Document,
     award::{
-        complements::{Passage, links},
+        complements::links,
         contract::{Choices, Prices, price},
     },
     rules::text::label,
-    translator::{
-        award::totals::{adjustment, number},
-        error,
-        fields::{categories, required, supplement_number, text},
-    },
 };
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
 
-type Element<'a> = Node<'a, 'a>;
+// --- On the central model ----------------------------------------------------
 
-pub(super) enum Change<'a> {
-    Copy(Vec<Element<'a>>),
-    Generated(String),
+use super::derive::{self, Edit, Edits, plan};
+use crate::generated::central::{self as model_types};
+use crate::model::{self as cm, Origin};
+
+/// An element of a document with where it was read.
+#[derive(Clone, Copy)]
+struct Part<'m> {
+    element: model_types::Element<'m>,
+    at: Origin,
+    // The ID of the bill that holds a `BoQInfo`.
+    owner: Option<&'m str>,
 }
 
-pub(super) type Changes<'a> = HashMap<Element<'a>, HashMap<&'static str, Change<'a>>>;
-
-/// GAEB 3.2–3.4 §2.1.2 and `tgDecimal_13_2`: an amount has at most 11
-/// integer digits. Caller prices or quantities that exceed it cannot be
-/// written as a valid document.
-pub(super) fn representable(
-    node: Element<'_>,
-    key: &str,
-    value: &BigDecimal,
-) -> Result<(), Diagnostic> {
-    if value.abs() < 100_000_000_000_i64 {
-        return Ok(());
+impl<'m> Part<'m> {
+    fn text(self, name: &str) -> Option<&'m str> {
+        cm::text(self.element, name)
     }
-    Err(error(
-        node,
-        "phase.input",
-        &format!(
-            "{key} {} exceeds the 11 integer digits of an amount (GAEB 3.2–3.4 §2.1.2)",
-            value.to_plain_string()
-        ),
-    ))
 }
 
-pub(super) fn nodes<'a>(
-    root: Element<'a>,
-    name: &'static str,
-) -> impl Iterator<Item = Element<'a>> {
-    let ns = root.tag_name().namespace().unwrap_or_default();
-    root.descendants()
-        .filter(move |n| n.has_tag_name((ns, name)))
-}
-
-pub(super) fn items(root: Element<'_>) -> impl Iterator<Item = Element<'_>> {
-    let ns = root.tag_name().namespace().unwrap_or_default();
-    nodes(root, "Itemlist")
-        .flat_map(|list| list.children())
-        .filter(move |n| n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
-}
-
-impl<'a> Writer<'a> {
-    pub(super) fn generated(&mut self, node: Element<'a>, key: &'static str, xml: String) {
-        self.changes
-            .entry(node)
-            .or_default()
-            .insert(key, Change::Generated(xml));
-    }
-
-    pub(super) fn replace(&mut self, node: Element<'a>, key: &'static str, value: Option<&str>) {
-        let mut xml = String::new();
-        if let Some(text) = value {
-            field(&mut xml, key, text);
-        }
-        self.generated(node, key, xml);
-    }
-
-    pub(super) fn copy(&mut self, node: Element<'a>, source: Element<'a>, key: &'static str) {
-        let ns = source.tag_name().namespace().unwrap_or_default();
-        let copies: Vec<_> = source
-            .children()
-            .filter(|n| n.has_tag_name((ns, key)))
-            .collect();
-        if !copies.is_empty() {
-            self.changes
-                .entry(node)
-                .or_default()
-                .insert(key, Change::Copy(copies));
-        }
-    }
-
-    pub(super) fn copy_fields(&mut self, node: Element<'a>, from: Element<'a>) {
-        for &key in self.route.transfer.copies(from.tag_name().name()) {
-            self.copy(node, from, key);
-        }
-    }
-
-    // X83 and X84 carry disjoint parts of the X86 sequence. Insert each
-    // replacement at its target schema position, including repeated elements.
-    pub(super) fn merge(
-        &mut self,
-        node: Element<'a>,
-        shape: Shape,
-        stack: &mut Vec<Step<'a>>,
-    ) -> bool {
-        let Some(mut changes) = self.changes.remove(&node) else {
-            return false;
+// The bill and category heads and the entries of a model, in document order.
+fn parts(root: &model_types::Root) -> (Vec<Part<'_>>, Vec<Part<'_>>, Vec<Part<'_>>) {
+    let (mut infos, mut categories, mut entries) = (Vec::new(), Vec::new(), Vec::new());
+    let (name, element) = root.element();
+    cm::walk(name, element, &mut |trail| {
+        let Some(&(_, element)) = trail.last() else {
+            return;
         };
-        let ns = node.tag_name().namespace().unwrap_or_default();
-        // Children are rebuilt by the target's names, so content the target
-        // cannot hold is reported here, as `contents` does; a takeoff keeps
-        // comments at the end.
-        let moved: Vec<Element<'a>> = changes
-            .values()
-            .filter_map(|change| match change {
-                Change::Copy(nodes) => Some(nodes.iter().copied()),
-                Change::Generated(_) => None,
-            })
-            .flatten()
-            .collect();
-        for child in node.children() {
-            if child.is_text() {
-                continue;
+        let part = |owner| Part {
+            element,
+            at: element.at(),
+            owner,
+        };
+        match element {
+            model_types::Element::BoQInfo(_) => {
+                let bill = trail.iter().rev().find_map(|&(_, e)| match e {
+                    model_types::Element::BoQ(b) => b.id.as_deref(),
+                    _ => None,
+                });
+                infos.push(part(bill));
             }
-            if !child.is_element() || child.tag_name().namespace() != Some(ns) {
-                self.takeoff_extension(child, stack);
-                continue;
+            model_types::Element::BoQCtgy(_) => categories.push(part(None)),
+            model_types::Element::Item(_) | model_types::Element::MarkupItem(_) => {
+                entries.push(part(None));
             }
-            let tag = child.tag_name().name();
-            if shape.child(tag).is_none()
-                && !changes.contains_key(tag)
-                && !moved.iter().any(|n| n.ancestors().any(|a| a == child))
-                && self.retains(node, child)
-            {
-                let reason = self.unrepresentable();
-                self.lose(child, crate::translator::conversion::path(child), reason);
+            _ => {}
+        }
+    });
+    (infos, categories, entries)
+}
+
+// The bidder's text complements below an element, by their label.
+fn bidder_gaps(element: model_types::Element<'_>) -> Vec<(String, &model_types::TextComplement)> {
+    let mut out = Vec::new();
+    cm::walk("", element, &mut |trail| {
+        if let Some(&(_, model_types::Element::TextComplement(t))) = trail.last()
+            && t.kind.as_deref() == Some("Bidder")
+            && let Some(id) = &t.mark_lbl
+        {
+            let (negative, digits) = label(id.lexical());
+            out.push((format!("{negative}{digits}"), t));
+        }
+    });
+    out
+}
+
+// The IDs of the items within a category.
+fn item_ids(element: model_types::Element<'_>) -> Vec<String> {
+    let mut ids = Vec::new();
+    cm::walk("", element, &mut |trail| {
+        if let Some(&(_, model_types::Element::Item(item))) = trail.last()
+            && let Some(id) = &item.id
+        {
+            ids.push(id.clone());
+        }
+    });
+    ids
+}
+
+// The text complements of the request that the bid answers.
+fn answer_complements<'m>(
+    work: &mut Award<'_, 'm>,
+    request: &crate::award::Award<'_>,
+    offer: &crate::award::Award<'_>,
+    request_root: &'m model_types::Root,
+    reply_root: &'m model_types::Root,
+) {
+    if offer.passages.is_empty() {
+        return;
+    }
+    let prompts = complements_at(request_root);
+    let answers = complements_at(reply_root);
+    for link in links(&request.passages, &offer.passages) {
+        let Some(&answer) = link.target.and_then(|at| answers.get(&at)) else {
+            continue;
+        };
+        if answer.empty.is_some() {
+            continue;
+        }
+        if let Some(&gap) = prompts.get(&link.source) {
+            work.answer(gap, answer);
+        }
+    }
+}
+
+// All text complements of a model by their source offset.
+fn complements_at(root: &model_types::Root) -> HashMap<usize, &model_types::TextComplement> {
+    let mut out = HashMap::new();
+    let (name, element) = root.element();
+    cm::walk(name, element, &mut |trail| {
+        if let Some(&(_, model_types::Element::TextComplement(t))) = trail.last()
+            && let Some(at) = t.at.offset()
+        {
+            out.insert(at, t);
+        }
+    });
+    out
+}
+
+struct Award<'a, 'm> {
+    source: &'a Document,
+    route: &'static super::Transition,
+    data: &'a AwardData,
+    edits: Edits<'m>,
+    open: Vec<Diagnostic>,
+}
+
+impl<'m> Award<'_, 'm> {
+    fn error(&self, at: Origin, code: &'static str, message: &str) -> Diagnostic {
+        self.source.at(crate::At::of(at), code, message.to_owned())
+    }
+
+    fn copies(&mut self, at: Origin, kind: &str, from: model_types::Element<'m>) {
+        for &key in self.route.transfer.copies(kind) {
+            plan(&mut self.edits, at, Edit::Copy(from, key));
+        }
+    }
+
+    // GAEB 3.1 §4.3 D84/D86, 3.2–3.4 §3.3 X84/X86 and tgTextComplement.
+    fn answer(
+        &mut self,
+        gap: &'m model_types::TextComplement,
+        reply: &'m model_types::TextComplement,
+    ) {
+        let (gap_element, reply_element) = (
+            model_types::Element::TextComplement(gap),
+            model_types::Element::TextComplement(reply),
+        );
+        let mut copied = false;
+        for &tag in self.route.transfer.copies("TextComplement") {
+            if cm::has(reply_element, tag) {
+                plan(&mut self.edits, gap.at, Edit::Copy(reply_element, tag));
+                copied = true;
+            } else if cm::has(gap_element, tag) {
+                plan(&mut self.edits, gap.at, Edit::Remove(tag));
             }
         }
-        let mut kept = vec![];
-        for (tag, kind) in shape.elements().rev() {
-            if tag == "DP" && !matches!(self.route.strategy, super::Strategy::Takeoff) {
-                kept.push(tag);
-                continue;
-            }
-            let children = match changes.remove(tag) {
-                Some(Change::Copy(copies)) => copies,
-                Some(Change::Generated(xml)) => {
-                    if !xml.is_empty() {
-                        stack.push(Step::Xml(xml));
-                        kept.push(tag);
-                    }
-                    continue;
+        // tgTextComplement: Empty=Yes marks a placeholder; an answer fills it.
+        if copied {
+            plan(&mut self.edits, gap.at, Edit::Set("@Empty", None));
+        }
+    }
+
+    // GAEB 3.1 DA84 and 3.2–3.4 §3.3. Keep the invitation's caption
+    // and tail and fill only the bidder's requested gap.
+    fn complements(&mut self, item: model_types::Element<'m>, response: model_types::Element<'m>) {
+        let descriptions = |e: model_types::Element<'m>| {
+            let mut found = Vec::new();
+            e.children(&mut |name, child| {
+                if name == "Description" {
+                    found.extend(bidder_gaps(child));
                 }
-                None if self.compact(node, tag) => continue,
-                None => node
-                    .children()
-                    .filter(|n| n.has_tag_name((ns, tag)))
-                    .collect(),
-            };
-            for child in children.into_iter().rev() {
-                stack.push(Step::Start(child, kind));
-                kept.push(tag);
+            });
+            found
+        };
+        let replies: HashMap<_, _> = descriptions(response).into_iter().collect();
+        for (label, gap) in descriptions(item) {
+            if let Some(&reply) = replies.get(&label)
+                && reply.empty.is_none()
+            {
+                self.answer(gap, reply);
             }
         }
-        self.required(node, shape, &kept);
-        true
+    }
+
+    fn offered(&mut self, request: Part<'m>, response: model_types::Element<'m>, kind: &str) {
+        self.copies(request.at, kind, response);
+        if cm::has(request.element, "QtyTBD") {
+            plan(&mut self.edits, request.at, Edit::Copy(response, "Qty"));
+            plan(
+                &mut self.edits,
+                request.at,
+                Edit::Copy(response, "QtyDeterm"),
+            );
+        }
+    }
+
+    fn detail(&mut self, item: Part<'m>, reply: Part<'m>) {
+        let kind = match item.element {
+            model_types::Element::MarkupItem(_) => "MarkupItem",
+            _ => "Item",
+        };
+        self.offered(item, reply.element, kind);
+        self.complements(item.element, reply.element);
+        // tgSubDNo is a positive integer up to 99. Preserve the request's spelling.
+        let subs = |e: model_types::Element<'m>| {
+            let mut found = Vec::new();
+            cm::walk("", e, &mut |trail| {
+                if let Some(&(_, model_types::Element::SubDescr(s))) = trail.last() {
+                    found.push(s);
+                }
+            });
+            found
+        };
+        let number = |s: &model_types::SubDescr| {
+            cm::text(model_types::Element::SubDescr(s), "SubDNo")?
+                .trim()
+                .parse::<u8>()
+                .ok()
+        };
+        let replies: HashMap<_, _> = subs(reply.element)
+            .into_iter()
+            .filter_map(|s| Some((number(s)?, s)))
+            .collect();
+        for part in subs(item.element) {
+            if let Some(&other) = number(part).and_then(|n| replies.get(&n)) {
+                let request = Part {
+                    element: model_types::Element::SubDescr(part),
+                    at: part.at,
+                    owner: None,
+                };
+                let response = model_types::Element::SubDescr(other);
+                self.offered(request, response, "SubDescr");
+                self.complements(request.element, response);
+            }
+        }
+    }
+
+    fn supplement_status(
+        &mut self,
+        node: Part<'m>,
+        choices: &mut Choices,
+    ) -> Result<(), Diagnostic> {
+        let Some(number) = node.text("CONo").and_then(|n| n.trim().parse::<u16>().ok()) else {
+            return Ok(());
+        };
+        if crate::bill::SupplementNumber::new(number).is_none() {
+            return Ok(());
+        }
+        let id = match node.element {
+            model_types::Element::BoQInfo(_) => node.owner,
+            element => cm::attribute(element, "ID"),
+        }
+        .ok_or_else(|| self.error(node.at, "phase.id", "missing supplement ID"))?;
+        let status = choices
+            .supplement(self.data, id.trim(), node.at.start())
+            .map_err(|issue| self.source.diagnostic(issue))?;
+        plan(
+            &mut self.edits,
+            node.at,
+            Edit::Set("COStatus", status.map(str::to_owned)),
+        );
+        Ok(())
+    }
+
+    fn execution(
+        &mut self,
+        node: Part<'m>,
+        choices: &mut Choices,
+    ) -> Result<Option<bool>, Diagnostic> {
+        self.supplement_status(node, choices)?;
+        let (group, serial) = if matches!(node.element, model_types::Element::BoQCtgy(_)) {
+            ("ALNBGroupNo", "ALNBSerNo")
+        } else {
+            ("ALNGroupNo", "ALNSerNo")
+        };
+        let at = node.at.start();
+        let mut include = Some(true);
+        if let Some(id) = node.text(group) {
+            let value = node
+                .text(serial)
+                .unwrap_or("0")
+                .parse::<u16>()
+                .map_err(|_| {
+                    self.error(node.at, "phase.alternative", "invalid execution serial")
+                })?;
+            include = choices.alternative(self.data, id, value, at);
+            let status = match (value, include) {
+                (0, Some(false)) => Some("BasReject"),
+                (1.., Some(true)) => Some("AltAccept"),
+                _ => None,
+            };
+            plan(
+                &mut self.edits,
+                node.at,
+                Edit::Set("Accepted", status.map(str::to_owned)),
+            );
+        }
+        if cm::has(node.element, "Provis") {
+            let id = cm::attribute(node.element, "ID")
+                .ok_or_else(|| self.error(node.at, "phase.id", "missing provisional item ID"))?;
+            let decision = choices.provisional(self.data, id, at);
+            plan(
+                &mut self.edits,
+                node.at,
+                Edit::Set(
+                    "ProvisAccpt",
+                    decision.map(|yes| if yes { "Yes" } else { "No" }.to_owned()),
+                ),
+            );
+            include = include.zip(decision).map(|(a, b)| a && b);
+        }
+        Ok(include)
+    }
+
+    // An amount the offer states keeps its spelling when it is the computed one.
+    fn amount(
+        &mut self,
+        item: Part<'m>,
+        reply: Part<'m>,
+        key: &'static str,
+        expected: Option<&BigDecimal>,
+    ) -> Result<(), Diagnostic> {
+        if let Some(value) = expected {
+            derive::representable(self.source, item.at, key, value)?;
+        }
+        let offered = reply.text(key).and_then(crate::Decimal::parse);
+        let edit = if expected.is_some() && offered.as_ref().map(crate::Decimal::value) == expected
+        {
+            Edit::Copy(reply.element, key)
+        } else {
+            Edit::Set(key, expected.map(BigDecimal::to_plain_string))
+        };
+        plan(&mut self.edits, item.at, edit);
+        Ok(())
     }
 
     // GAEB 3.1 §4.3, 3.2–3.4 §3.3, X86 tgAwardInfo and tgOWN.
-    fn contract_header(
+    fn header(
         &mut self,
-        request: Element<'a>,
-        response: Element<'a>,
-        data: &AwardData,
+        request: &'m model_types::Award,
+        response: &'m model_types::Award,
+        target: crate::generated::schemas::Xsd,
     ) -> Result<(), Diagnostic> {
-        self.copy_fields(request, response);
-        if member(response, "CTR").is_none() {
-            self.open.push(error(
-                request,
-                "phase.bidder",
-                "missing selected contractor",
-            ));
-            self.replace(request, "CTR", None);
+        let at = request.at;
+        let response_element = model_types::Element::Award(response);
+        self.copies(at, "Award", response_element);
+        if response.ctr.is_none() {
+            let missing = self.error(at, "phase.bidder", "missing selected contractor");
+            self.open.push(missing);
+            plan(&mut self.edits, at, Edit::Remove("CTR"));
         }
-        let info = member(request, "AwardInfo").or_else(|| {
-            self.copy(request, response, "AwardInfo");
-            member(response, "AwardInfo")
-        });
-        let at = info.unwrap_or(request);
-        let number = data
+        let info = request.award_info.as_deref();
+        let place = info.map_or(at, |i| i.at);
+        let number = self
+            .data
             .contract_number
             .as_deref()
             .filter(|v| !v.trim().is_empty());
-        let issued = data
+        let issued = self
+            .data
             .contract_date
             .as_deref()
             .filter(|v| !v.trim().is_empty());
-        if issued.is_some_and(|v| !calendar(v)) || number.is_some_and(|s| s.chars().count() > 20) {
-            return Err(error(
-                at,
-                "phase.contract",
-                "invalid contract date or number",
-            ));
+        if issued.is_some_and(|v| !super::calendar(v))
+            || number.is_some_and(|s| s.chars().count() > 20)
+        {
+            return Err(self.error(place, "phase.contract", "invalid contract date or number"));
         }
-        let mut xml = String::from("<AwardInfo>");
+        let mut fields = Vec::new();
         for (key, value) in [("ContrNo", number), ("ContrDate", issued)] {
             if value.is_none() {
-                self.open.push(error(
-                    at,
-                    "phase.contract",
-                    &format!("missing AwardInfo/{key}"),
-                ));
+                let missing =
+                    self.error(place, "phase.contract", &format!("missing AwardInfo/{key}"));
+                self.open.push(missing);
             }
-            if let Some(node) = info {
-                self.replace(node, key, value);
-            } else if let Some(v) = value {
-                field(&mut xml, key, v);
-            }
+            fields.push(Edit::Set(key, value.map(str::to_owned)));
         }
-        if let Some(node) = info {
-            if let Some(offer) = member(response, "AwardInfo") {
-                self.copy_fields(node, offer);
+        if let Some(info) = info {
+            for edit in fields {
+                plan(&mut self.edits, info.at, edit);
+            }
+            if let Some(offer) = response.award_info.as_deref() {
+                self.copies(info.at, "AwardInfo", model_types::Element::AwardInfo(offer));
             }
         } else {
-            xml.push_str("</AwardInfo>");
-            self.generated(request, "AwardInfo", xml);
+            plan(
+                &mut self.edits,
+                at,
+                Edit::Copy(response_element, "AwardInfo"),
+            );
+            plan(&mut self.edits, at, Edit::Child("AwardInfo", fields));
         }
-        self.owner(request, data)
+        self.owner(request, target)
     }
 
-    fn owner(&mut self, request: Element<'a>, data: &AwardData) -> Result<(), Diagnostic> {
-        let own = member(request, "OWN");
-        if own.and_then(|n| member(n, "Address")).is_some() {
-            if data.owner.is_some() {
-                return Err(error(
-                    request,
+    fn owner(
+        &mut self,
+        request: &'m model_types::Award,
+        target: crate::generated::schemas::Xsd,
+    ) -> Result<(), Diagnostic> {
+        let own = request.own.as_deref();
+        if own.and_then(|o| o.address.as_ref()).is_some() {
+            if self.data.owner.is_some() {
+                return Err(self.error(
+                    request.at,
                     "phase.owner",
                     "existing authority address cannot be replaced",
                 ));
             }
             return Ok(());
         }
-        let Some(owner) = &data.owner else {
-            if self
-                .target
-                .root
-                .child("Award")
-                .is_some_and(|a| a.requires("OWN"))
-            {
-                self.open.push(error(
-                    own.unwrap_or(request),
+        let Some(owner) = &self.data.owner else {
+            if derive::award_requires(target, "OWN") {
+                let missing = self.error(
+                    own.map_or(request.at, |o| o.at),
                     "phase.owner",
                     "missing contracting authority address",
-                ));
+                );
+                self.open.push(missing);
             }
             return Ok(());
         };
-        let mut address = String::from("<Address>");
+        let mut address = Vec::new();
         for (key, value) in [
             ("Name1", &owner.name),
             ("Street", &owner.street),
@@ -266,387 +442,213 @@ impl<'a> Writer<'a> {
             ("City", &owner.city),
         ] {
             if value.trim().is_empty() {
-                self.open.push(error(
-                    request,
+                let missing = self.error(
+                    request.at,
                     "phase.owner",
                     &format!("missing OWN/Address/{key}"),
-                ));
+                );
+                self.open.push(missing);
             } else {
-                field(&mut address, key, value);
+                address.push(Edit::Set(key, Some(value.clone())));
             }
         }
-        address.push_str("</Address>");
-        if let Some(node) = own {
-            self.generated(node, "Address", address);
-        } else {
-            self.generated(request, "OWN", format!("<OWN>{address}</OWN>"));
+        let address = Edit::Child("Address", address);
+        match own {
+            Some(own) => plan(&mut self.edits, own.at, address),
+            None => plan(
+                &mut self.edits,
+                request.at,
+                Edit::Child("OWN", vec![address]),
+            ),
         }
         Ok(())
     }
+}
 
-    // GAEB 3.1 DA84 and 3.2–3.4 §3.3. Keep the invitation's caption
-    // and tail and fill only the bidder's requested gap.
-    fn complements(&mut self, item: Element<'a>, response: Element<'a>) {
-        let labels = |row: Element<'a>| {
-            member(row, "Description")
-                .into_iter()
-                .flat_map(|d| nodes(d, "TextComplement"))
-                .filter(|n| n.attribute("Kind") == Some("Bidder"))
-                .filter_map(|n| Some((label(n.attribute("MarkLbl")?), n)))
+impl Document {
+    // GAEB 3.1 §4.3, 3.2–3.4 §3.3: the X86 contract of an X83 and the
+    // selected X84 or X85.
+    pub(super) fn contract(
+        &self,
+        route: &'static super::Transition,
+        data: &crate::IssueData<'_>,
+        bid: &Document,
+        award: &AwardData,
+    ) -> Result<super::Derivation, Diagnostic> {
+        let mut derive = derive::Derive::new(self, route, data)?;
+        derive.keep_key()?;
+        if self.identified()?.version != bid.identified()?.version {
+            return Err(Diagnostic::at(
+                "phase.edition",
+                "invitation and offer must have the same version",
+                "/GAEB",
+                None,
+            ));
+        }
+        let missing = |doc: &Document| {
+            doc.source()
+                .error(crate::At::from(0), "gaeb.missing", "missing Award")
         };
-        let replies: HashMap<_, _> = labels(response).collect();
-        for (label, gap) in labels(item) {
-            if let Some(&reply) = replies.get(&label)
-                && !reply.has_attribute("Empty")
-            {
-                self.answer(gap, reply);
-            }
-        }
-    }
-
-    // tgTextComplement: Empty=Yes marks a placeholder even when its ComplBody contains text.
-    pub(super) fn filled_bidder(&self, gap: Element<'a>) -> bool {
-        let Some(changes) = self.changes.get(&gap) else {
-            return false;
+        let request_root = self
+            .central()
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
+        let reply_root = bid
+            .central()
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
+        let request_award = request_root
+            .gaeb()
+            .and_then(|g| g.award.as_deref())
+            .ok_or_else(|| missing(self))?;
+        let reply_award = reply_root
+            .gaeb()
+            .and_then(|g| g.award.as_deref())
+            .ok_or_else(|| missing(bid))?;
+        let mut work = Award {
+            source: self,
+            route,
+            data: award,
+            edits: Edits::new(),
+            open: Vec::new(),
         };
-        self.alternative.is_some()
-            || matches!(self.route.strategy, super::Strategy::Contract(_))
-                && changes.values().any(|change| match change {
-                    Change::Copy(nodes) => nodes
-                        .first()
-                        .and_then(Node::parent_element)
-                        .is_some_and(|parent| !parent.has_attribute("Empty")),
-                    Change::Generated(_) => false,
-                })
-    }
-
-    // GAEB 3.1 §4.3 D84/D86, 3.2–3.4 §3.3 X84/X86 and tgTextComplement.
-    fn answer(&mut self, gap: Element<'a>, reply: Element<'a>) {
-        for &tag in self.route.transfer.copies("TextComplement") {
-            if member(reply, tag).is_some() {
-                self.copy(gap, reply, tag);
-            } else if member(gap, tag).is_some() {
-                self.replace(gap, tag, None);
+        work.header(request_award, reply_award, derive.target)?;
+        // GAEB §4.6.3 and tgCOInfo: item decisions take precedence. No collective
+        // status or award date is implied by an earlier invitation.
+        let (name, element) = request_root.element();
+        let mut infos = Vec::new();
+        cm::walk(name, element, &mut |trail| {
+            if let Some(&(_, model_types::Element::COInfo(info))) = trail.last() {
+                infos.push(info.at);
             }
-        }
-    }
-
-    fn contract_passages(
-        &mut self,
-        root: Element<'a>,
-        reply: Element<'a>,
-        source: &[Passage],
-        target: &[Passage],
-    ) {
-        if target.is_empty() {
-            return;
-        }
-        let labels = |root| {
-            nodes(root, "TextComplement")
-                .map(|n| (n.range().start, n))
-                .collect::<HashMap<_, _>>()
-        };
-        let prompts = labels(root);
-        let answers = labels(reply);
-        for link in links(source, target) {
-            let Some(&answer) = link.target.and_then(|at| answers.get(&at)) else {
-                continue;
-            };
-            if answer.has_attribute("Empty") {
-                continue;
-            }
-            if let Some(&gap) = prompts.get(&link.source) {
-                self.answer(gap, answer);
-            }
-        }
-    }
-
-    fn offered(&mut self, request: Element<'a>, response: Element<'a>) {
-        self.copy_fields(request, response);
-        if member(request, "QtyTBD").is_some() {
-            self.copy(request, response, "Qty");
-            self.copy(request, response, "QtyDeterm");
-        }
-    }
-    fn detail(&mut self, item: Element<'a>, reply: Element<'a>) {
-        self.offered(item, reply);
-        self.complements(item, reply);
-        // tgSubDNo is a positive integer up to 99. Preserve the request's spelling.
-        let number = |n| text(n, "SubDNo")?.trim().parse::<u8>().ok();
-        let sub: HashMap<_, _> = nodes(reply, "SubDescr")
-            .filter_map(|n| Some((number(n)?, n)))
-            .collect();
-        for part in nodes(item, "SubDescr") {
-            if let Some(other) = number(part).and_then(|id| sub.get(&id)) {
-                self.offered(part, *other);
-                self.complements(part, *other);
-            }
-        }
-    }
-    fn supplement_status(
-        &mut self,
-        node: Element<'a>,
-        choices: &mut Choices,
-        data: &AwardData,
-    ) -> Result<(), Diagnostic> {
-        if supplement_number(node).is_none() {
-            return Ok(());
-        }
-        let owner = if node.tag_name().name() == "BoQInfo" {
-            node.parent_element().unwrap_or(node)
-        } else {
-            node
-        };
-        let id = owner
-            .attribute("ID")
-            .ok_or_else(|| error(owner, "phase.id", "missing supplement ID"))?;
-        let status = choices
-            .supplement(data, id.trim(), node.range().start)
-            .map_err(|issue| self.source.diagnostic(issue))?;
-        self.replace(node, "COStatus", status);
-        Ok(())
-    }
-
-    fn execution(
-        &mut self,
-        node: Element<'a>,
-        choices: &mut Choices,
-        data: &AwardData,
-    ) -> Result<Option<bool>, Diagnostic> {
-        self.supplement_status(node, choices, data)?;
-        let (group, serial) = if node.tag_name().name() == "BoQCtgy" {
-            ("ALNBGroupNo", "ALNBSerNo")
-        } else {
-            ("ALNGroupNo", "ALNSerNo")
-        };
-        let at = node.range().start;
-        let mut include = Some(true);
-        if let Some(id) = text(node, group) {
-            let value = text(node, serial)
-                .unwrap_or_else(|| "0".to_owned())
-                .parse::<u16>()
-                .map_err(|_| error(node, "phase.alternative", "invalid execution serial"))?;
-            include = choices.alternative(data, &id, value, at);
-            let status = match (value, include) {
-                (0, Some(false)) => Some("BasReject"),
-                (1.., Some(true)) => Some("AltAccept"),
-                _ => None,
-            };
-            self.replace(node, "Accepted", status);
-        }
-        if member(node, "Provis").is_some() {
-            let id = node
-                .attribute("ID")
-                .ok_or_else(|| error(node, "phase.id", "missing provisional item ID"))?;
-            let decision = choices.provisional(data, id, at);
-            self.replace(
-                node,
-                "ProvisAccpt",
-                decision.map(|yes| if yes { "Yes" } else { "No" }),
+        });
+        for at in infos {
+            plan(
+                &mut work.edits,
+                at,
+                Edit::Set("COPhase", Some("SupplAgree".to_owned())),
             );
-            include = include.zip(decision).map(|(a, b)| a && b);
+            plan(&mut work.edits, at, Edit::Set("COStatus", None));
+            plan(&mut work.edits, at, Edit::Set("CODate", None));
         }
-        Ok(include)
+        self.valuation(&mut work, request_root, reply_root, bid)?;
+        let Award { edits, open, .. } = work;
+        derive.open.extend(open);
+        derive.transfer();
+        derive.edit(edits);
+        derive.header(None, None)?;
+        derive.award_phase()?;
+        derive.finish()
     }
 
-    pub(super) fn amount(
-        &mut self,
-        item: Element<'a>,
-        reply: Element<'a>,
-        key: &'static str,
-        expected: Option<&BigDecimal>,
+    fn valuation<'m>(
+        &self,
+        work: &mut Award<'_, 'm>,
+        request_root: &'m model_types::Root,
+        reply_root: &'m model_types::Root,
+        bid: &Document,
     ) -> Result<(), Diagnostic> {
-        if let Some(value) = expected {
-            representable(item, key, value)?;
-        }
-        if let Some(value) = expected
-            && text(reply, key)
-                .as_deref()
-                .and_then(crate::Decimal::parse)
-                .is_some_and(|offered| offered.value() == value)
-        {
-            self.copy(item, reply, key);
-        } else {
-            self.replace(
-                item,
-                key,
-                expected.map(BigDecimal::to_plain_string).as_deref(),
-            );
-        }
-        Ok(())
-    }
-
-    /// Write the totals of a category or bill from its priced lines and
-    /// return the net that carries upwards, if the lines determine it.
-    pub(super) fn totals_for_contract(
-        &mut self,
-        node: Element<'a>,
-        reply: Element<'a>,
-        include: bool,
-        prices: &mut Prices,
-    ) -> Result<Option<BigDecimal>, Diagnostic> {
-        let path = categories(node, self.source.identified()?.namespace)?;
-        let change = member(reply, "Totals")
-            .map(adjustment)
-            .transpose()?
-            .flatten();
-        let sums = prices.close(path, include, change.as_ref());
-        self.write_totals(node, reply, sums.as_ref())?;
-        Ok(sums.map(|(_, net)| net))
-    }
-
-    /// Write `Total` and the amounts derived from it into the `Totals` of
-    /// `node`, or clear them when the amounts are unknown.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "The two currency amounts have arbitrary precision and the same scale"
-    )]
-    pub(super) fn write_totals(
-        &mut self,
-        node: Element<'a>,
-        reply: Element<'a>,
-        sums: Option<&(BigDecimal, BigDecimal)>,
-    ) -> Result<(), Diagnostic> {
-        let totals = member(reply, "Totals");
-        let Some((total, net)) = sums else {
-            if let Some(group) = member(node, "Totals") {
-                for tag in [
-                    "Total",
-                    "TotAfterDisc",
-                    "TotalNet",
-                    "VATAmount",
-                    "TotalGross",
-                ] {
-                    self.replace(group, tag, None);
-                }
-            }
-            return Ok(());
-        };
-        representable(node, "Total", total)?;
-        representable(node, "TotAfterDisc", net)?;
-        let Some(group) = totals else {
-            self.generated(
-                node,
-                "Totals",
-                format!(
-                    "<Totals><Total>{}</Total></Totals>",
-                    total.to_plain_string()
-                ),
-            );
-            return Ok(());
-        };
-        self.copy(node, reply, "Totals");
-        // Each stated amount follows the computed one; an equal value keeps
-        // its spelling. An unchanged Total does not make a stale net right.
-        let set = |writer: &mut Self, tag: &'static str, value: &BigDecimal| {
-            if number(group, tag)?.is_none_or(|v| v.value() != value) {
-                writer.replace(group, tag, Some(&value.to_plain_string()));
-            }
-            Ok::<_, Diagnostic>(())
-        };
-        set(self, "Total", total)?;
-        for tag in ["TotAfterDisc", "TotalNet"] {
-            if member(group, tag).is_some() {
-                set(self, tag, net)?;
-            }
-        }
-        if let Some(rate) = number(group, "VAT")? {
-            let vat = crate::pricing::surcharge(net, &rate, None);
-            representable(node, "TotalGross", &(net + &vat))?;
-            if member(group, "VATAmount").is_some() {
-                set(self, "VATAmount", &vat)?;
-            }
-            set(self, "TotalGross", &(net + vat))?;
-        }
-        Ok(())
-    }
-
-    fn valuation(
-        &mut self,
-        root: Element<'a>,
-        reply: Element<'a>,
-        selected: &Document,
-        data: &AwardData,
-    ) -> Result<(), Diagnostic> {
-        let mut request = crate::Translated::<crate::Award>::try_from(self.source)?
-            .data
-            .clone();
-        let bid = selected.bid_model(selected.identified()?.phase.as_str())?;
-        self.contract_passages(root, reply, &request.passages, &bid.passages);
+        let mut request = self.award_model()?;
+        let offer = &bid.bid_model(bid.identified()?.phase.as_str())?;
+        answer_complements(work, &request, offer, request_root, reply_root);
         let mut choices = Choices::default();
-        let groups = |source: Element<'a>| nodes(source, "BoQInfo").chain(nodes(source, "BoQCtgy"));
+        let (request_infos, request_categories, request_entries) = parts(request_root);
+        let (reply_infos, reply_categories, reply_entries) = parts(reply_root);
         let mut categories = Vec::new();
-        for (category, response) in groups(root).zip(groups(reply)) {
-            let include = self.execution(category, &mut choices, data)? == Some(true)
-                && text(category, "NotApplBoQ").as_deref() != Some("Yes");
+        for (category, response) in request_infos
+            .into_iter()
+            .chain(request_categories)
+            .zip(reply_infos.into_iter().chain(reply_categories))
+        {
+            let include = work.execution(category, &mut choices)? == Some(true)
+                && category.text("NotApplBoQ") != Some("Yes");
             if !include {
-                request
-                    .omitted
-                    .extend(crate::translator::award::omitted_item_ids(category));
+                request.omitted.extend(item_ids(category.element));
             }
             categories.push((category, response, include));
         }
-        for ((item, offer), position) in items(root).zip(items(reply)).zip(&mut request.positions) {
-            self.detail(item, offer);
-            if text(offer, "AlterBidStatus").as_deref() == Some("N/A") {
-                self.supplement_status(item, &mut choices, data)?;
+        for ((item, reply), position) in request_entries
+            .iter()
+            .zip(&reply_entries)
+            .zip(&mut request.positions)
+        {
+            work.detail(*item, *reply);
+            if reply.text("AlterBidStatus") == Some("N/A") {
+                work.supplement_status(*item, &mut choices)?;
                 position.unit_only = true;
                 continue;
             }
-            let include = self.execution(item, &mut choices, data)?;
+            let include = work.execution(*item, &mut choices)?;
             position.unit_only = include != Some(true);
         }
-        let diagnostic = |i: crate::rules::Issue| self.source.diagnostic(i);
-        choices.check(data, request.offset).map_err(diagnostic)?;
+        let diagnostic = |i: crate::rules::Issue| self.diagnostic(i);
+        choices
+            .check(work.data, request.offset)
+            .map_err(diagnostic)?;
         let complete = choices.prices_known();
-        self.open.extend(choices.open.into_iter().map(diagnostic));
-        let mut prices = price(&request, bid);
-        for (((item, response), pos), line) in items(root)
-            .zip(items(reply))
-            .zip(request.positions)
+        let open = std::mem::take(&mut choices.open);
+        work.open.extend(self.report(open));
+        let mut prices = price(&request, offer);
+        for (((item, reply), position), line) in request_entries
+            .iter()
+            .zip(&reply_entries)
+            .zip(&request.positions)
             .zip(&prices.lines)
         {
-            if pos.markup.is_some() && !complete {
+            if position.markup.is_some() && !complete {
                 continue;
             }
-            self.amount(item, response, "IT", line.total.as_ref())?;
+            work.amount(*item, *reply, "IT", line.total.as_ref())?;
             if let Some(base) = &line.basis {
-                self.amount(item, response, "ITMarkup", Some(base))?;
+                work.amount(*item, *reply, "ITMarkup", Some(base))?;
             }
-            if line.total.is_none() && !pos.unit_only && !pos.item.facts.status.cancelled {
-                self.open
-                    .push(error(item, "phase.price", "missing offered amount"));
+            if line.total.is_none() && !position.unit_only && !position.item.facts.status.cancelled
+            {
+                let missing = work.error(item.at, "phase.price", "missing offered amount");
+                work.open.push(missing);
             }
         }
         if complete {
-            for (category, response, include) in categories.into_iter().rev() {
-                self.totals_for_contract(category, response, include, &mut prices)?;
-            }
+            self.close_sections(work, request_root, bid, &mut prices, categories)?;
         }
         Ok(())
     }
-    pub(super) fn award(
-        &mut self,
-        root: Element<'a>,
+
+    // GAEB 3.2 §4.6.16, 3.3–3.4 §4.6.17: the totals of every category,
+    // innermost first, from the prices of the bid.
+    fn close_sections<'m>(
+        &self,
+        work: &mut Award<'_, 'm>,
+        request_root: &'m model_types::Root,
         bid: &Document,
-        offer: Element<'a>,
-        data: &AwardData,
+        prices: &mut Prices,
+        categories: Vec<(Part<'m>, Part<'m>, bool)>,
     ) -> Result<(), Diagnostic> {
-        if self.source.identified()?.version != bid.identified()?.version {
-            return Err(error(
-                offer,
-                "phase.edition",
-                "invitation and offer must have the same version",
-            ));
+        let sections = derive::sections(request_root, self)?;
+        let paths: HashMap<_, _> = sections
+            .iter()
+            .filter_map(|s| Some((s.at.offset()?, s.path.clone())))
+            .collect();
+        for (category, response, include) in categories.into_iter().rev() {
+            let path = category
+                .at
+                .offset()
+                .and_then(|at| paths.get(&at).cloned())
+                .unwrap_or_default();
+            let stated = crate::translator::boq::totals(response.element);
+            let change = derive::adjustment(bid, stated)?;
+            let sums = prices.close(path, include, change.as_ref());
+            if sums.is_some() && stated.is_some() {
+                plan(
+                    &mut work.edits,
+                    category.at,
+                    Edit::Copy(response.element, "Totals"),
+                );
+            }
+            let own = crate::translator::boq::totals(category.element);
+            let basis = if sums.is_some() { stated } else { own };
+            if let Some(edit) = derive::totals(self, category.at, basis, sums.as_ref())? {
+                plan(&mut work.edits, category.at, edit);
+            }
         }
-        self.contract_header(required(root, "Award")?, required(offer, "Award")?, data)?;
-        // GAEB §4.6.3 and tgCOInfo: item decisions take precedence. No collective
-        // status or award date is implied by an earlier invitation.
-        for info in nodes(root, "COInfo") {
-            self.replace(info, "COPhase", Some("SupplAgree"));
-            self.replace(info, "COStatus", None);
-            self.replace(info, "CODate", None);
-        }
-        self.valuation(root, offer, bid, data)
+        Ok(())
     }
 }

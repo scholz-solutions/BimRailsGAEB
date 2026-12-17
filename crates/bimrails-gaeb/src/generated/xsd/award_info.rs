@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -42,6 +44,7 @@ pub(crate) struct V1 {
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -50,7 +53,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -246,6 +252,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -326,7 +333,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -339,27 +346,37 @@ impl V1 {
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -407,6 +424,7 @@ pub(crate) struct V2 {
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -415,7 +433,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -618,6 +639,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -701,7 +723,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -713,27 +735,37 @@ impl V2 {
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -783,6 +815,7 @@ pub(crate) struct V3 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -791,7 +824,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -988,6 +1024,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -1068,7 +1105,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1081,27 +1118,37 @@ impl V3 {
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -1128,6 +1175,7 @@ pub(crate) struct V4 {
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -1137,7 +1185,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1197,6 +1248,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -1217,7 +1269,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1246,8 +1298,12 @@ impl V4 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
         v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
             Some(super::cash_discount::V1::from_central(x, to))
@@ -1265,6 +1321,7 @@ pub(crate) struct V5 {
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -1274,7 +1331,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1333,6 +1393,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -1353,7 +1414,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1381,8 +1442,12 @@ impl V5 {
         to.lose_all(c.co_info.len(), "COInfo");
         to.lose_all(usize::from(c.maint_info.is_some()), "MaintInfo");
         to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
             Some(super::cash_discount::V1::from_central(x, to))
@@ -1416,6 +1481,7 @@ pub(crate) struct V6 {
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -1424,7 +1490,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1571,6 +1640,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -1630,7 +1700,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1645,22 +1715,30 @@ impl V6 {
         to.lose_all(usize::from(c.eval_end.is_some()), "EvalEnd");
         to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
         to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -1702,6 +1780,7 @@ pub(crate) struct V7 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -1710,7 +1789,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1851,6 +1933,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -1907,7 +1990,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1923,22 +2006,30 @@ impl V7 {
         to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
         to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -1968,6 +2059,7 @@ pub(crate) struct V8 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V2>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -1976,7 +2068,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2057,6 +2152,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -2086,7 +2182,10 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.cat.is_some(), "Cat");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2112,17 +2211,24 @@ impl V8 {
         to.lose_all(usize::from(c.maint_info.is_some()), "MaintInfo");
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.mast_agr_info = to.one("MastAgrInfo", c.mast_agr_info.as_ref(), |x, to| {
             Some(super::mast_agr_info::V2::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.cat.is_some(), "Cat");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.mast_agr_info.is_some(), "MastAgrInfo");
         v
     }
 }
@@ -2132,6 +2238,7 @@ impl V8 {
 pub(crate) struct V9 {
     pub(crate) bid_date: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> =
@@ -2139,7 +2246,10 @@ static GRAMMAR_9: LazyLock<Regex> =
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2172,6 +2282,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_date {
@@ -2180,7 +2291,8 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_date.is_some(), "BidDate");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2213,6 +2325,7 @@ impl V9 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.bid_date.is_some(), "BidDate");
         v
     }
 }
@@ -2225,6 +2338,7 @@ pub(crate) struct V10 {
     pub(crate) contr_no: Option<String>,
     pub(crate) contr_date: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -2233,7 +2347,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2287,6 +2404,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cnst_start {
@@ -2304,7 +2422,9 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.contr_no.is_some(), "ContrNo");
+            to.require(c.contr_date.is_some(), "ContrDate");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2335,8 +2455,12 @@ impl V10 {
         to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.contr_no.is_some(), "ContrNo");
+        to.require(v.contr_date.is_some(), "ContrDate");
         v
     }
 }
@@ -2349,6 +2473,7 @@ pub(crate) struct V11 {
     pub(crate) bid_date: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
@@ -2357,7 +2482,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2411,6 +2539,7 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -2428,7 +2557,11 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.cat.is_some(), "Cat");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.bid_date.is_some(), "BidDate");
+            to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2458,11 +2591,17 @@ impl V11 {
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.mast_agr_info = to.one("MastAgrInfo", c.mast_agr_info.as_ref(), |x, to| {
             Some(super::mast_agr_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.cat.is_some(), "Cat");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.bid_date.is_some(), "BidDate");
+        to.require(v.mast_agr_info.is_some(), "MastAgrInfo");
         v
     }
 }
@@ -2497,6 +2636,7 @@ pub(crate) struct V12 {
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
@@ -2505,7 +2645,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2708,6 +2851,7 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -2791,7 +2935,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2803,27 +2947,37 @@ impl V12 {
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -2873,6 +3027,7 @@ pub(crate) struct V13 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V4>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
@@ -2881,7 +3036,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3078,6 +3236,7 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -3158,7 +3317,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3171,27 +3330,37 @@ impl V13 {
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -3231,6 +3400,7 @@ pub(crate) struct V14 {
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
@@ -3239,7 +3409,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3386,6 +3559,7 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -3445,7 +3619,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3460,22 +3634,30 @@ impl V14 {
         to.lose_all(usize::from(c.eval_end.is_some()), "EvalEnd");
         to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
         to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -3517,6 +3699,7 @@ pub(crate) struct V15 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V4>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
@@ -3525,7 +3708,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3666,6 +3852,7 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -3722,7 +3909,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3738,22 +3925,30 @@ impl V15 {
         to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
         to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -3799,6 +3994,7 @@ pub(crate) struct V16 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -3807,7 +4003,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3997,6 +4196,7 @@ impl V16 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -4074,7 +4274,7 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4083,32 +4283,44 @@ impl V16 {
         let mut v = Self::default();
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
-        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, _| Some(x.clone()));
+        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(36)]))
+        });
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -4152,6 +4364,7 @@ pub(crate) struct V17 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V5>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -4160,7 +4373,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4357,6 +4573,7 @@ impl V17 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -4437,7 +4654,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4445,32 +4662,44 @@ impl V17 {
         }
         let mut v = Self::default();
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, _| Some(x.clone()));
+        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(36)]))
+        });
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -4516,6 +4745,7 @@ pub(crate) struct V18 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V5>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
@@ -4524,7 +4754,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4715,6 +4948,7 @@ impl V18 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_id {
@@ -4792,7 +5026,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4801,32 +5035,44 @@ impl V18 {
         let mut v = Self::default();
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, _| Some(x.clone()));
+        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(36)]))
+        });
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -4844,21 +5090,26 @@ impl V18 {
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V19 {
+    pub(crate) boq_id: Option<String>,
     pub(crate) cur: Option<String>,
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:(?:Cur (?:CurLbl )?))?(?:BidDate )?(?:CashDiscount ){0,3})$")
+    Regex::new("^(?:(?:BoQID )?(?:(?:Cur (?:CurLbl )?))?(?:BidDate )?(?:CashDiscount ){0,3})$")
         .expect("generated grammar")
 });
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4867,6 +5118,10 @@ impl V19 {
         }
         for c in r.children(n) {
             match &*r.key(c) {
+                "BoQID" => {
+                    let x = r.text(c);
+                    r.set(&mut v.boq_id, x, "BoQID");
+                }
                 "Cur" => {
                     let x = r.text(c);
                     r.set(&mut v.cur, x, "Cur");
@@ -4894,6 +5149,9 @@ impl V19 {
             return;
         }
         w.start(name);
+        if let Some(x) = &self.boq_id {
+            w.text_element("BoQID", x);
+        }
         if let Some(x) = &self.cur {
             w.text_element("Cur", x);
         }
@@ -4911,6 +5169,147 @@ impl V19 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.boq_id {
+            c.boq_id = Some(x);
+        }
+        if let Some(x) = self.cur {
+            c.cur = Some(x);
+        }
+        if let Some(x) = self.cur_lbl {
+            c.cur_lbl = Some(x);
+        }
+        if let Some(x) = self.bid_date {
+            c.bid_date = Some(x);
+        }
+        for x in self.cash_discount {
+            c.cash_discount.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.cat.is_some()), "Cat");
+        to.lose_all(usize::from(c.special_type.is_some()), "SpecialType");
+        to.lose_all(usize::from(c.open_date.is_some()), "OpenDate");
+        to.lose_all(usize::from(c.open_time.is_some()), "OpenTime");
+        to.lose_all(usize::from(c.eval_end.is_some()), "EvalEnd");
+        to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
+        to.lose_all(usize::from(c.cnst_start.is_some()), "CnstStart");
+        to.lose_all(usize::from(c.cnst_end.is_some()), "CnstEnd");
+        to.lose_all(usize::from(c.contr_no.is_some()), "ContrNo");
+        to.lose_all(usize::from(c.contr_date.is_some()), "ContrDate");
+        to.lose_all(usize::from(c.accept_type.is_some()), "AcceptType");
+        to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
+        to.lose_all(usize::from(c.warr_dur.is_some()), "WarrDur");
+        to.lose_all(usize::from(c.warr_unit.is_some()), "WarrUnit");
+        to.lose_all(usize::from(c.warr_end.is_some()), "WarrEnd");
+        to.lose_all(usize::from(c.perform_pcnt.is_some()), "PerformPcnt");
+        to.lose_all(usize::from(c.warrant_pcnt.is_some()), "WarrantPcnt");
+        to.lose_all(c.co_info.len(), "COInfo");
+        to.lose_all(usize::from(c.maint_info.is_some()), "MaintInfo");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
+        v.boq_id = to.one("BoQID", c.boq_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(36)]))
+        });
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
+        v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
+        v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
+            Some(super::cash_discount::V1::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `AwardInfo`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V20 {
+    pub(crate) cur: Option<String>,
+    pub(crate) cur_lbl: Option<String>,
+    pub(crate) bid_date: Option<String>,
+    pub(crate) cash_discount: Vec<super::cash_discount::V1>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:Cur (?:CurLbl )?))?(?:BidDate )?(?:CashDiscount ){0,3})$")
+        .expect("generated grammar")
+});
+
+impl V20 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Cur" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cur, x, "Cur");
+                }
+                "CurLbl" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cur_lbl, x, "CurLbl");
+                }
+                "BidDate" => {
+                    let x = r.text(c);
+                    r.set(&mut v.bid_date, x, "BidDate");
+                }
+                "CashDiscount" => v
+                    .cash_discount
+                    .extend(Some(super::cash_discount::V1::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_20);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.cur {
+            w.text_element("Cur", x);
+        }
+        if let Some(x) = &self.cur_lbl {
+            w.text_element("CurLbl", x);
+        }
+        if let Some(x) = &self.bid_date {
+            w.text_element("BidDate", x);
+        }
+        for x in &self.cash_discount {
+            x.write(w, "CashDiscount");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
+        let mut c = central::AwardInfo {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -4928,7 +5327,7 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4957,8 +5356,12 @@ impl V19 {
         to.lose_all(usize::from(c.maint_info.is_some()), "MaintInfo");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
             Some(super::cash_discount::V1::from_central(x, to))
@@ -4969,7 +5372,7 @@ impl V19 {
 
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V20 {
+pub(crate) struct V21 {
     pub(crate) cur: Option<String>,
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_date: Option<String>,
@@ -4988,15 +5391,19 @@ pub(crate) struct V20 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V5>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:(?:Cur (?:CurLbl )?))?(?:BidDate )?(?:CnstStart )?(?:CnstEnd )?(?:ContrNo )?(?:ContrDate )?(?:AcceptType )?(?:WarrDur )?(?:WarrUnit )?(?:WarrEnd )?(?:PerformPcnt )?(?:WarrantPcnt )?(?:COInfo )*(?:MaintInfo )?(?:MastAgrInfo )?(?:CashDiscount ){0,3})$").expect("generated grammar")
 });
 
-impl V20 {
+impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5072,7 +5479,7 @@ impl V20 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_20);
+        v.kept = r.close(n, &GRAMMAR_21);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5137,6 +5544,7 @@ impl V20 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cur {
@@ -5193,7 +5601,7 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5209,22 +5617,30 @@ impl V20 {
         to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
         to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V1::from_central(x, to))
@@ -5244,7 +5660,7 @@ impl V20 {
 
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V21 {
+pub(crate) struct V22 {
     pub(crate) cat: Option<String>,
     pub(crate) cur: Option<String>,
     pub(crate) open_date: Option<String>,
@@ -5253,18 +5669,22 @@ pub(crate) struct V21 {
     pub(crate) subm_loc: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V6>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         "^(?:Cat (?:Cur )(?:(?:OpenDate (?:OpenTime )?))?(?:EvalEnd )?(?:SubmLoc )?MastAgrInfo )$",
     )
     .expect("generated grammar")
 });
 
-impl V21 {
+impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5304,7 +5724,7 @@ impl V21 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_21);
+        v.kept = r.close(n, &GRAMMAR_22);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5339,6 +5759,7 @@ impl V21 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -5365,7 +5786,10 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.cat.is_some(), "Cat");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5392,35 +5816,46 @@ impl V21 {
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.mast_agr_info = to.one("MastAgrInfo", c.mast_agr_info.as_ref(), |x, to| {
             Some(super::mast_agr_info::V6::from_central(x, to)).map(Box::new)
         });
+        to.require(v.cat.is_some(), "Cat");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.mast_agr_info.is_some(), "MastAgrInfo");
         v
     }
 }
 
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V22 {
+pub(crate) struct V23 {
     pub(crate) cat: Option<String>,
     pub(crate) cur: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V7>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:Cat (?:Cur )BidDate MastAgrInfo )$").expect("generated grammar")
 });
 
-impl V22 {
+impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5448,7 +5883,7 @@ impl V22 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_22);
+        v.kept = r.close(n, &GRAMMAR_23);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5474,6 +5909,7 @@ impl V22 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -5491,7 +5927,11 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.cat.is_some(), "Cat");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.bid_date.is_some(), "BidDate");
+            to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5521,18 +5961,24 @@ impl V22 {
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.mast_agr_info = to.one("MastAgrInfo", c.mast_agr_info.as_ref(), |x, to| {
             Some(super::mast_agr_info::V7::from_central(x, to)).map(Box::new)
         });
+        to.require(v.cat.is_some(), "Cat");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.bid_date.is_some(), "BidDate");
+        to.require(v.mast_agr_info.is_some(), "MastAgrInfo");
         v
     }
 }
 
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V23 {
+pub(crate) struct V24 {
     pub(crate) cat: Option<String>,
     pub(crate) special_type: Option<String>,
     pub(crate) cur: Option<String>,
@@ -5556,17 +6002,21 @@ pub(crate) struct V23 {
     pub(crate) co_info: Vec<super::co_info::V2>,
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V8>>,
-    pub(crate) cash_discount: Vec<super::cash_discount::V1>,
+    pub(crate) cash_discount: Vec<super::cash_discount::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:(?:Cat )?(?:SpecialType )?(?:(?:Cur (?:CurLbl )?))?(?:BidDate )?(?:(?:OpenDate (?:OpenTime )?))?(?:EvalEnd )?(?:SubmLoc )?(?:CnstStart )?(?:CnstEnd )?(?:ContrNo )?(?:ContrDate )?(?:AcceptType )?(?:AcceptDate )?(?:WarrDur )?(?:WarrUnit )?(?:WarrEnd )?(?:PerformPcnt )?(?:WarrantPcnt )?(?:COInfo )*(?:MaintInfo )?(?:MastAgrInfo )?(?:CashDiscount ){0,3})$").expect("generated grammar")
 });
 
-impl V23 {
+impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5666,11 +6116,11 @@ impl V23 {
                 }
                 "CashDiscount" => v
                     .cash_discount
-                    .extend(Some(super::cash_discount::V1::read(r, c))),
+                    .extend(Some(super::cash_discount::V2::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_23);
+        v.kept = r.close(n, &GRAMMAR_24);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5756,6 +6206,7 @@ impl V23 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -5833,7 +6284,7 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5846,27 +6297,37 @@ impl V23 {
         v.special_type = to.one("SpecialType", c.special_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cnst_start = to.one("CnstStart", c.cnst_start.as_ref(), |x, _| Some(x.clone()));
         v.cnst_end = to.one("CnstEnd", c.cnst_end.as_ref(), |x, _| Some(x.clone()));
-        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, _| Some(x.clone()));
+        v.contr_no = to.one("ContrNo", c.contr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.contr_date = to.one("ContrDate", c.contr_date.as_ref(), |x, _| Some(x.clone()));
-        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, _| Some(x.clone()));
+        v.accept_type = to.one("AcceptType", c.accept_type.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.accept_date = to.one("AcceptDate", c.accept_date.as_ref(), |x, _| Some(x.clone()));
         v.warr_dur = to.one("WarrDur", c.warr_dur.as_ref(), |x, _| Some(x.clone()));
         v.warr_unit = to.one("WarrUnit", c.warr_unit.as_ref(), |x, _| Some(x.clone()));
         v.warr_end = to.one("WarrEnd", c.warr_end.as_ref(), |x, _| Some(x.clone()));
-        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.perform_pcnt = to.one("PerformPcnt", c.perform_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.warrant_pcnt = to.one("WarrantPcnt", c.warrant_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.co_info = to.many("COInfo", &c.co_info, |x, to| {
             Some(super::co_info::V2::from_central(x, to))
@@ -5878,7 +6339,7 @@ impl V23 {
             Some(super::mast_agr_info::V8::from_central(x, to)).map(Box::new)
         });
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
-            Some(super::cash_discount::V1::from_central(x, to))
+            Some(super::cash_discount::V2::from_central(x, to))
         });
         v
     }
@@ -5886,7 +6347,142 @@ impl V23 {
 
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V24 {
+pub(crate) struct V25 {
+    pub(crate) cur: Option<String>,
+    pub(crate) cur_lbl: Option<String>,
+    pub(crate) bid_date: Option<String>,
+    pub(crate) cash_discount: Vec<super::cash_discount::V2>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:(?:Cur (?:CurLbl )?))?(?:BidDate )?(?:CashDiscount ){0,3})$")
+        .expect("generated grammar")
+});
+
+impl V25 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "Cur" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cur, x, "Cur");
+                }
+                "CurLbl" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cur_lbl, x, "CurLbl");
+                }
+                "BidDate" => {
+                    let x = r.text(c);
+                    r.set(&mut v.bid_date, x, "BidDate");
+                }
+                "CashDiscount" => v
+                    .cash_discount
+                    .extend(Some(super::cash_discount::V2::read(r, c))),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_25);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.cur {
+            w.text_element("Cur", x);
+        }
+        if let Some(x) = &self.cur_lbl {
+            w.text_element("CurLbl", x);
+        }
+        if let Some(x) = &self.bid_date {
+            w.text_element("BidDate", x);
+        }
+        for x in &self.cash_discount {
+            x.write(w, "CashDiscount");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
+        let mut c = central::AwardInfo {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.cur {
+            c.cur = Some(x);
+        }
+        if let Some(x) = self.cur_lbl {
+            c.cur_lbl = Some(x);
+        }
+        if let Some(x) = self.bid_date {
+            c.bid_date = Some(x);
+        }
+        for x in self.cash_discount {
+            c.cash_discount.push(x.into_central(s));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.boq_id.is_some()), "BoQID");
+        to.lose_all(usize::from(c.cat.is_some()), "Cat");
+        to.lose_all(usize::from(c.special_type.is_some()), "SpecialType");
+        to.lose_all(usize::from(c.open_date.is_some()), "OpenDate");
+        to.lose_all(usize::from(c.open_time.is_some()), "OpenTime");
+        to.lose_all(usize::from(c.eval_end.is_some()), "EvalEnd");
+        to.lose_all(usize::from(c.subm_loc.is_some()), "SubmLoc");
+        to.lose_all(usize::from(c.cnst_start.is_some()), "CnstStart");
+        to.lose_all(usize::from(c.cnst_end.is_some()), "CnstEnd");
+        to.lose_all(usize::from(c.contr_no.is_some()), "ContrNo");
+        to.lose_all(usize::from(c.contr_date.is_some()), "ContrDate");
+        to.lose_all(usize::from(c.accept_type.is_some()), "AcceptType");
+        to.lose_all(usize::from(c.accept_date.is_some()), "AcceptDate");
+        to.lose_all(usize::from(c.warr_dur.is_some()), "WarrDur");
+        to.lose_all(usize::from(c.warr_unit.is_some()), "WarrUnit");
+        to.lose_all(usize::from(c.warr_end.is_some()), "WarrEnd");
+        to.lose_all(usize::from(c.perform_pcnt.is_some()), "PerformPcnt");
+        to.lose_all(usize::from(c.warrant_pcnt.is_some()), "WarrantPcnt");
+        to.lose_all(c.co_info.len(), "COInfo");
+        to.lose_all(usize::from(c.maint_info.is_some()), "MaintInfo");
+        to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
+        to.lose_all(usize::from(c.mast_agr_info.is_some()), "MastAgrInfo");
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
+        v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
+        v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
+            Some(super::cash_discount::V2::from_central(x, to))
+        });
+        v
+    }
+}
+
+/// A variant of `AwardInfo`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V26 {
     pub(crate) cat: Option<String>,
     pub(crate) cur: Option<String>,
     pub(crate) open_date: Option<String>,
@@ -5896,15 +6492,19 @@ pub(crate) struct V24 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V9>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:Cat (?:Cur )(?:(?:OpenDate (?:OpenTime )?))?(?:EvalEnd )?(?:SubmLoc )?MastAgrInfo (?:CtlgAssign )*)$").expect("generated grammar")
 });
 
-impl V24 {
+impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5947,7 +6547,7 @@ impl V24 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_24);
+        v.kept = r.close(n, &GRAMMAR_26);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -5985,6 +6585,7 @@ impl V24 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -6014,7 +6615,10 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.cat.is_some(), "Cat");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6040,38 +6644,49 @@ impl V24 {
         to.lose_all(usize::from(c.maint_info.is_some()), "MaintInfo");
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.open_date = to.one("OpenDate", c.open_date.as_ref(), |x, _| Some(x.clone()));
         v.open_time = to.one("OpenTime", c.open_time.as_ref(), |x, _| Some(x.clone()));
         v.eval_end = to.one("EvalEnd", c.eval_end.as_ref(), |x, _| Some(x.clone()));
-        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, _| Some(x.clone()));
+        v.subm_loc = to.one("SubmLoc", c.subm_loc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.mast_agr_info = to.one("MastAgrInfo", c.mast_agr_info.as_ref(), |x, to| {
             Some(super::mast_agr_info::V9::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.cat.is_some(), "Cat");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.mast_agr_info.is_some(), "MastAgrInfo");
         v
     }
 }
 
 /// A variant of `AwardInfo`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V25 {
+pub(crate) struct V27 {
     pub(crate) cat: Option<String>,
     pub(crate) cur: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V10>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:Cat (?:Cur )BidDate MastAgrInfo )$").expect("generated grammar")
 });
 
-impl V25 {
+impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6099,7 +6714,7 @@ impl V25 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_25);
+        v.kept = r.close(n, &GRAMMAR_27);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6125,6 +6740,7 @@ impl V25 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cat {
@@ -6142,7 +6758,11 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.cat.is_some(), "Cat");
+            to.require(c.cur.is_some(), "Cur");
+            to.require(c.bid_date.is_some(), "BidDate");
+            to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6172,11 +6792,17 @@ impl V25 {
         to.lose_all(c.cash_discount.len(), "CashDiscount");
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.cat = to.one("Cat", c.cat.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.bid_date = to.one("BidDate", c.bid_date.as_ref(), |x, _| Some(x.clone()));
         v.mast_agr_info = to.one("MastAgrInfo", c.mast_agr_info.as_ref(), |x, to| {
             Some(super::mast_agr_info::V10::from_central(x, to)).map(Box::new)
         });
+        to.require(v.cat.is_some(), "Cat");
+        to.require(v.cur.is_some(), "Cur");
+        to.require(v.bid_date.is_some(), "BidDate");
+        to.require(v.mast_agr_info.is_some(), "MastAgrInfo");
         v
     }
 }

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -61,6 +63,7 @@ pub(crate) struct V1 {
     pub(crate) metal_resources: Vec<super::metal_resources::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -69,7 +72,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -387,6 +393,7 @@ impl V1 {
         let mut c = central::OrderItem {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.item_chara {
@@ -527,7 +534,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -545,17 +552,23 @@ impl V1 {
             Some(x.clone())
         });
         v.service = to.one("Service", c.service.as_ref(), |x, _| Some(x.clone()));
-        v.ean = to.one("EAN", c.ean.as_ref(), |x, _| Some(x.clone()));
-        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, _| Some(x.clone()));
-        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, _| Some(x.clone()));
-        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, _| {
-            Some(x.clone())
+        v.ean = to.one("EAN", c.ean.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(0), Facet::TotalDigits(13)]))
         });
-        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
         });
-        v.customer_art_no = to.one("CustomerArtNo", c.customer_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
+        });
+        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.customer_art_no = to.one("CustomerArtNo", c.customer_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.catalog_art_no = to.one("CatalogArtNo", c.catalog_art_no.as_ref(), |x, _| {
             Some(x.clone())
@@ -572,9 +585,15 @@ impl V1 {
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
         });
-        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, _| Some(x.clone()));
-        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, _| Some(x.clone()));
-        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, _| Some(x.clone()));
+        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
         v.aqu = to.one("AQU", c.aqu.as_ref(), |x, _| Some(x.clone()));
         v.address = to.many("Address", &c.address, |x, to| {
             Some(super::address::V1::from_central(x, to))
@@ -598,7 +617,9 @@ impl V1 {
             Some(super::price_modification::V1::from_central(x, to))
         });
         v.price_chara = to.one("PriceChara", c.price_chara.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.provision_date = to.one("ProvisionDate", c.provision_date.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -608,7 +629,9 @@ impl V1 {
         v.dimension = to.one("Dimension", c.dimension.as_ref(), |x, to| {
             Some(super::dimension::V1::from_central(x, to)).map(Box::new)
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.techn_clarification = to.one(
             "TechnClarification",
@@ -681,6 +704,7 @@ pub(crate) struct V2 {
     pub(crate) discountable: Option<String>,
     pub(crate) metal_resources: Vec<super::metal_resources::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -689,7 +713,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1001,6 +1028,7 @@ impl V2 {
         let mut c = central::OrderItem {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.item_chara {
@@ -1138,7 +1166,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1157,17 +1185,23 @@ impl V2 {
             Some(x.clone())
         });
         v.service = to.one("Service", c.service.as_ref(), |x, _| Some(x.clone()));
-        v.ean = to.one("EAN", c.ean.as_ref(), |x, _| Some(x.clone()));
-        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, _| Some(x.clone()));
-        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, _| Some(x.clone()));
-        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, _| {
-            Some(x.clone())
+        v.ean = to.one("EAN", c.ean.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(0), Facet::TotalDigits(13)]))
         });
-        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
         });
-        v.customer_art_no = to.one("CustomerArtNo", c.customer_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
+        });
+        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.customer_art_no = to.one("CustomerArtNo", c.customer_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.catalog_art_no = to.one("CatalogArtNo", c.catalog_art_no.as_ref(), |x, _| {
             Some(x.clone())
@@ -1184,9 +1218,15 @@ impl V2 {
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
         });
-        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, _| Some(x.clone()));
-        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, _| Some(x.clone()));
-        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, _| Some(x.clone()));
+        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
         v.aqu = to.one("AQU", c.aqu.as_ref(), |x, _| Some(x.clone()));
         v.address = to.many("Address", &c.address, |x, to| {
             Some(super::address::V3::from_central(x, to))
@@ -1210,7 +1250,9 @@ impl V2 {
             Some(super::price_modification::V1::from_central(x, to))
         });
         v.price_chara = to.one("PriceChara", c.price_chara.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.provision_date = to.one("ProvisionDate", c.provision_date.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -1220,7 +1262,9 @@ impl V2 {
         v.dimension = to.one("Dimension", c.dimension.as_ref(), |x, to| {
             Some(super::dimension::V1::from_central(x, to)).map(Box::new)
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.techn_clarification = to.one(
             "TechnClarification",
@@ -1291,6 +1335,7 @@ pub(crate) struct V3 {
     pub(crate) metal_resources: Vec<super::metal_resources::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -1299,7 +1344,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1617,6 +1665,7 @@ impl V3 {
         let mut c = central::OrderItem {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.item_chara {
@@ -1757,7 +1806,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1775,17 +1824,23 @@ impl V3 {
             Some(x.clone())
         });
         v.service = to.one("Service", c.service.as_ref(), |x, _| Some(x.clone()));
-        v.ean = to.one("EAN", c.ean.as_ref(), |x, _| Some(x.clone()));
-        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, _| Some(x.clone()));
-        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, _| Some(x.clone()));
-        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, _| {
-            Some(x.clone())
+        v.ean = to.one("EAN", c.ean.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(0), Facet::TotalDigits(13)]))
         });
-        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
         });
-        v.customer_art_no = to.one("CustomerArtNo", c.customer_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
+        });
+        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.customer_art_no = to.one("CustomerArtNo", c.customer_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.catalog_art_no = to.one("CatalogArtNo", c.catalog_art_no.as_ref(), |x, _| {
             Some(x.clone())
@@ -1802,9 +1857,15 @@ impl V3 {
         v.bid_comm = to.many("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V1::from_central(x, to))
         });
-        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, _| Some(x.clone()));
-        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, _| Some(x.clone()));
-        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, _| Some(x.clone()));
+        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
         v.aqu = to.one("AQU", c.aqu.as_ref(), |x, _| Some(x.clone()));
         v.address = to.many("Address", &c.address, |x, to| {
             Some(super::address::V2::from_central(x, to))
@@ -1828,7 +1889,9 @@ impl V3 {
             Some(super::price_modification::V1::from_central(x, to))
         });
         v.price_chara = to.one("PriceChara", c.price_chara.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.provision_date = to.one("ProvisionDate", c.provision_date.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -1838,7 +1901,9 @@ impl V3 {
         v.dimension = to.one("Dimension", c.dimension.as_ref(), |x, to| {
             Some(super::dimension::V1::from_central(x, to)).map(Box::new)
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.techn_clarification = to.one(
             "TechnClarification",
@@ -1905,6 +1970,7 @@ pub(crate) struct V4 {
     pub(crate) uw: Option<String>,
     pub(crate) techn_clarification: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -1913,7 +1979,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2190,6 +2259,7 @@ impl V4 {
         let mut c = central::OrderItem {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.item_chara {
@@ -2303,7 +2373,9 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty.is_some(), "Qty");
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2330,17 +2402,23 @@ impl V4 {
         v.delivery_chara = to.one("DeliveryChara", c.delivery_chara.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.ean = to.one("EAN", c.ean.as_ref(), |x, _| Some(x.clone()));
-        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, _| Some(x.clone()));
-        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, _| Some(x.clone()));
-        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, _| {
-            Some(x.clone())
+        v.ean = to.one("EAN", c.ean.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(0), Facet::TotalDigits(13)]))
         });
-        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no_id = to.one("ArtNoID", c.art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
         });
-        v.customer_art_no = to.one("CustumerArtNo", c.customer_art_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.art_no = to.one("ArtNo", c.art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.supplier_art_no_id = to.one("SupplierArtNoID", c.supplier_art_no_id.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(13)]))
+        });
+        v.supplier_art_no = to.one("SupplierArtNo", c.supplier_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.customer_art_no = to.one("CustumerArtNo", c.customer_art_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.catalog_art_no = to.one("CatalogArtNo", c.catalog_art_no.as_ref(), |x, _| {
             Some(x.clone())
@@ -2361,9 +2439,15 @@ impl V4 {
         v.bid_comm = to.first("BidComm", &c.bid_comm, |x, to| {
             Some(super::ml_text::V2::from_central(x, to)).map(Box::new)
         });
-        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, _| Some(x.clone()));
-        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, _| Some(x.clone()));
-        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, _| Some(x.clone()));
+        v.offer_price = to.one("OfferPrice", c.offer_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.net_price = to.one("NetPrice", c.net_price.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.price_basis = to.one("PriceBasis", c.price_basis.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
         v.aqu = to.one("AQU", c.aqu.as_ref(), |x, _| Some(x.clone()));
         v.address = to.first("Address", &c.address, |x, to| {
             Some(super::address::V4::from_central(x, to)).map(Box::new)
@@ -2387,20 +2471,26 @@ impl V4 {
             Some(super::price_modification::V2::from_central(x, to))
         });
         v.price_chara = to.one("PriceChara", c.price_chara.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.user_value = to.many("UserValue", &c.user_value, |x, to| {
             Some(super::user_value::V1::from_central(x, to))
         });
         v.dimension = to.one("Dimension", c.dimension.as_ref(), |x, to| {
             Some(super::dimension::V1::from_central(x, to)).map(Box::new)
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.techn_clarification = to.one(
             "TechnClarification",
             c.techn_clarification.as_ref(),
             |x, _| Some(x.clone()),
         );
+        to.require(v.qty.is_some(), "Qty");
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }

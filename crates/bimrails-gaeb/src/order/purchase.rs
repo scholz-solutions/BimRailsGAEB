@@ -1,12 +1,8 @@
 //! X96 purchase orders placed on an X94 quotation or an earlier X96 call order.
 //! Implements GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
 
-use super::{
-    Line, Mismatch,
-    delivery::{self, Call},
-    error,
-};
-use crate::Decimal;
+use super::{Mismatch, delivery, error, header, id};
+use crate::{At, Decimal, generated::central as c};
 use std::collections::{BTreeMap, HashSet};
 
 /// Customer input for a purchase based on X94 or X96 (GAEB 3.1 §4.3, 3.2–3.4 §3.3).
@@ -29,7 +25,11 @@ pub(crate) struct Selection {
 }
 
 impl Purchase {
-    fn check_header(&self, call: Option<&Call>, selected: &mut Selection) -> Result<(), Mismatch> {
+    fn check_header(
+        &self,
+        call: Option<&c::Order>,
+        selected: &mut Selection,
+    ) -> Result<(), Mismatch> {
         if self.number.as_ref().is_some_and(|s| s.chars().count() > 15) {
             return Err(error(
                 0,
@@ -40,9 +40,10 @@ impl Purchase {
         // GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder. A call
         // against a previous call order requires that order as its source.
         if let Some(base) = call {
-            if !base.eligible() {
+            let at = header(base);
+            if !delivery::eligible(base) {
                 return Err(error(
-                    base.offset,
+                    at,
                     "phase.transition",
                     "X96 is not a call order (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo)",
                 ));
@@ -53,21 +54,21 @@ impl Purchase {
                 .is_some_and(|kind| kind != delivery::DELIVERY)
             {
                 return Err(error(
-                    base.offset,
+                    at,
                     "phase.input",
                     "expected COfromCO (GAEB tgOrderInfo/CallOrder)",
                 ));
             }
             if self.number.as_ref().is_none_or(|s| s.trim().is_empty()) {
                 selected.open.push(error(
-                    base.offset,
+                    at,
                     "phase.number",
                     "missing new delivery number (GAEB tgOrderInfo/PartNo)",
                 ));
             }
-            if base.provided_number().is_none() {
+            if delivery::number(base).is_none() {
                 selected.open.push(error(
-                    base.offset,
+                    at,
                     "phase.reference",
                     "missing call order number (GAEB tgOrderInfo/RepOrder)",
                 ));
@@ -85,27 +86,22 @@ impl Purchase {
         Ok(())
     }
 
-    pub(crate) fn select(
-        &self,
-        lines: &[Line],
-        call: Option<&Call>,
-    ) -> Result<Selection, Mismatch> {
+    /// Select the lines of `order`; `call` when the order is a call order
+    /// that the purchase calls a delivery off.
+    pub(crate) fn select(&self, order: &c::Order, call: bool) -> Result<Selection, Mismatch> {
+        let lines = &order.order_item;
         let mut selected = Selection::default();
-        self.check_header(call, &mut selected)?;
+        self.check_header(call.then_some(order), &mut selected)?;
         let mut seen = HashSet::new();
         for line in lines {
-            let Some(id) = line
-                .id
-                .as_deref()
-                .filter(|id| !id.is_empty() && seen.insert(*id))
-            else {
+            let Some(id) = id(line).filter(|id| !id.is_empty() && seen.insert(*id)) else {
                 return Err(error(
-                    line.offset,
+                    At::of(line.at),
                     "phase.id",
                     "missing or ambiguous OrderItem ID (GAEB tgOrderItem rule 1)",
                 ));
             };
-            self.select_line(id, line, &mut selected, call.is_some())?;
+            self.select_line(id, line, &mut selected, call)?;
         }
         if self
             .quantities
@@ -131,36 +127,39 @@ impl Purchase {
     fn select_line(
         &self,
         id: &str,
-        line: &Line,
+        line: &c::OrderItem,
         selected: &mut Selection,
         call: bool,
     ) -> Result<(), Mismatch> {
         // GAEB tgOrderItem/ItemChara and DeliveryChara. Require explicit
         // selection of alternatives and provisional items to avoid double orders.
-        let delivery = line.delivery.as_deref();
+        let delivery = line.delivery_chara.as_deref();
+        let offset = line.at.start();
+        let at = At::of(line.at);
+        let ordered = line.qty.as_ref().and_then(|q| q.value.as_ref());
         let unavailable = delivery == Some("no supply");
         if let Some(quantities) = &self.quantities {
             let Some(quantity) = quantities.get(id) else {
-                selected.omit.insert(line.offset);
+                selected.omit.insert(offset);
                 return Ok(());
             };
             if unavailable {
                 return Err(error(
-                    line.offset,
+                    at,
                     "phase.input",
                     "cannot order unavailable item (GAEB tgOrderItem/DeliveryChara)",
                 ));
             }
             if !super::reply::valid_decimal(quantity, 13) {
                 return Err(error(
-                    line.offset,
+                    at,
                     "phase.quantity",
                     "quantity outside GAEB tgDecimal_13_2",
                 ));
             }
-            if call && !delivery::permitted(quantity, line.quantity.as_ref().map(|q| &q.0)) {
+            if call && !delivery::permitted(quantity, ordered) {
                 return Err(error(
-                    line.offset,
+                    at,
                     "phase.quantity",
                     "delivery requires a positive quantity within the order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
                 ));
@@ -168,12 +167,12 @@ impl Purchase {
         } else if call
             || unavailable
             || delivery == Some("alternate")
-            || matches!(line.character.as_deref(), Some("alternate" | "provis"))
+            || matches!(line.item_chara.as_deref(), Some("alternate" | "provis"))
         {
-            selected.omit.insert(line.offset);
-        } else if line.quantity.is_none() {
+            selected.omit.insert(offset);
+        } else if ordered.is_none() {
             selected.open.push(error(
-                line.offset,
+                at,
                 "phase.quantity",
                 "missing order quantity (GAEB tgOrderItem/Qty)",
             ));
@@ -184,58 +183,71 @@ impl Purchase {
 
 const ITEM: &str = "order must reference each available quotation item at most once (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem)";
 
-impl super::Order {
-    /// Compare an X96 placed on this X94 quotation (GAEB 3.1 §§4.3, 7.1,
-    /// 3.2–3.4 §§3.3, 9.1). The order keeps the quotation's header and item
-    /// terms and customer positions, orders only supplied items and gives a
-    /// positive quantity for each.
-    pub(crate) fn compare_purchase(&self, reply: &Self) -> Vec<Mismatch> {
-        let mut issues = Vec::new();
-        // tgOrderInfo/CallOrder: COfromCO needs an X96 call order as source,
-        // V only permits calls in an X93 or X97.
-        if let Some((kind, at)) = &reply.header.kind
-            && !matches!(kind.as_str(), "CO" | "COfromOffer" | "CreateCOfromOffer")
-        {
+/// Compare an X96 placed on the X94 quotation `source` (GAEB 3.1 §§4.3,
+/// 7.1, 3.2–3.4 §§3.3, 9.1). The order keeps the quotation's header and item
+/// terms and customer positions, orders only supplied items and gives a
+/// positive quantity for each.
+pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
+    let mut issues = Vec::new();
+    let at = header(reply);
+    // tgOrderInfo/CallOrder: COfromCO needs an X96 call order as source,
+    // V only permits calls in an X93 or X97.
+    if let Some((kind, at)) = delivery::kind(reply)
+        && !matches!(kind, "CO" | "COfromOffer" | "CreateCOfromOffer")
+    {
+        issues.push(error(
+            at,
+            "order.call",
+            "an order on a quotation is CO, COfromOffer or CreateCOfromOffer (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder)",
+        ));
+    }
+    delivery::compare_terms(
+        &delivery::header_terms(source),
+        &delivery::header_terms(reply),
+        at,
+        &mut issues,
+    );
+    if reply.order_item.is_empty() {
+        issues.push(error(at, "order.item", ITEM));
+    }
+    let mut lines: std::collections::HashMap<_, _> = source
+        .order_item
+        .iter()
+        .filter(|line| line.delivery_chara.as_deref() != Some("no supply"))
+        .filter_map(|line| Some((id(line)?, line)))
+        .collect();
+    for line in &reply.order_item {
+        let at = At::of(line.at);
+        let Some(original) = id(line).and_then(|id| lines.remove(id)) else {
+            issues.push(error(at, "order.item", ITEM));
+            continue;
+        };
+        super::compare_customers(
+            std::iter::once(original),
+            std::iter::once(line),
+            at,
+            &mut issues,
+        );
+        let quantity = line
+            .qty
+            .as_ref()
+            .and_then(|q| Some((q.value.as_ref()?, At::of(q.at))));
+        if quantity.is_none_or(|(q, _)| {
+            !super::reply::valid_decimal(q, 13) || !delivery::permitted(q, None)
+        }) {
             issues.push(error(
-                *at,
-                "order.call",
-                "an order on a quotation is CO, COfromOffer or CreateCOfromOffer (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder)",
+                quantity.map_or(at, |q| q.1),
+                "order.quantity",
+                "invalid order quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)",
             ));
         }
-        delivery::compare_terms(&self.terms, &reply.terms, reply.header.offset, &mut issues);
-        if reply.lines.is_empty() {
-            issues.push(error(reply.header.offset, "order.item", ITEM));
-        }
-        let mut source: std::collections::HashMap<_, _> = self
-            .lines
-            .iter()
-            .filter(|line| line.delivery.as_deref() != Some("no supply"))
-            .filter_map(|line| Some((line.id.as_deref()?, line)))
-            .collect();
-        for line in &reply.lines {
-            let at = line.offset;
-            let Some(original) = line.id.as_deref().and_then(|id| source.remove(id)) else {
-                issues.push(error(at, "order.item", ITEM));
-                continue;
-            };
-            super::compare_customers(
-                original.customers.iter(),
-                line.customers.iter(),
-                at,
-                &mut issues,
-            );
-            if line.quantity.as_ref().is_none_or(|(q, _)| {
-                !super::reply::valid_decimal(q, 13) || !delivery::permitted(q, None)
-            }) {
-                issues.push(error(
-                    line.quantity.as_ref().map_or(at, |q| q.1),
-                    "order.quantity",
-                    "invalid order quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)",
-                ));
-            }
-            delivery::compare_terms(&original.terms, &line.terms, at, &mut issues);
-        }
-        issues.sort_by_key(|e| e.offset);
-        issues
+        delivery::compare_terms(
+            &delivery::item_terms(original),
+            &delivery::item_terms(line),
+            at,
+            &mut issues,
+        );
     }
+    issues.sort_by_key(|e| e.offset);
+    issues
 }

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 import costing as C
+import paths
 import pytest
 from check import Reference, Source, located, reference
 from foreign import Original, select
@@ -173,9 +174,9 @@ def checked(model: gaeb.Award, x80: ET._Element, raw52: bytes) -> None:
     x52 = ET.fromstring(raw52)
     findings = model.check_calculation(gaeb.Document(raw52))
     located(findings)
-    wanted = Counter(("cost.position", n.sourceline) for n in C.misplaced(x80, x52))
-    assert Counter((f.code, f.line) for f in findings) == wanted, [
-        (f.code, f.line, f.message) for f in findings[:3]
+    wanted = Counter(("cost.position", paths.path(n)) for n in C.misplaced(x80, x52))
+    assert Counter((f.code, f.path) for f in findings) == wanted, [
+        (f.code, f.path, f.message) for f in findings[:3]
     ]
 
 
@@ -296,15 +297,15 @@ def mutated(
         if oracle.validate(x52.xsd, raw) is None:
             oracle.record(PROP, f"{name} rejected by System.Xml")
             continue
-        line = ET.fromstring(raw).getroottree().xpath(path)[0].sourceline
+        at = paths.path(ET.fromstring(raw).getroottree().xpath(path)[0])
         findings = model.check_calculation(gaeb.Document(raw))
         located(findings)
         new = Counter(f.code for f in findings) - before
         assert set(new) == {code}, (name, new)
-        assert any(f.code == code and f.line == line for f in findings), (
+        assert any(f.code == code and f.path == at for f in findings), (
             name,
-            line,
-            [(f.code, f.line) for f in findings],
+            at,
+            [(f.code, f.path) for f in findings],
         )
         if not before:
             with pytest.raises(gaeb.GaebError) as refused:
@@ -497,10 +498,10 @@ def embedded(
     if raw52 is not None:
         findings = model.check_calculation(gaeb.Document(raw52))
         wanted = Counter(
-            ("cost.position", n.sourceline)
+            ("cost.position", paths.path(n))
             for n in C.misplaced(ET.fromstring(raw), ET.fromstring(raw52))
         )
-        assert Counter((f.code, f.line) for f in findings) == wanted
+        assert Counter((f.code, f.path) for f in findings) == wanted
         oracle.record("elemental", "checked X52 against embedded bill")
 
 

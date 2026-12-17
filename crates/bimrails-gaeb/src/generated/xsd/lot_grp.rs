@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -21,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -30,7 +32,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -85,6 +90,7 @@ impl V1 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -102,7 +108,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -120,6 +127,7 @@ impl V1 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
         v
     }
 }
@@ -132,6 +140,7 @@ pub(crate) struct V2 {
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -140,7 +149,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -188,6 +200,7 @@ impl V2 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -202,7 +215,9 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
+            to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -218,6 +233,8 @@ impl V2 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
+        to.require(!v.ref_lot_no.is_empty(), "RefLotNo");
         v
     }
 }
@@ -229,6 +246,7 @@ pub(crate) struct V3 {
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -236,7 +254,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -279,6 +300,7 @@ impl V3 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -290,7 +312,9 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -304,6 +328,8 @@ impl V3 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -317,6 +343,7 @@ pub(crate) struct V4 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -325,7 +352,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -380,6 +410,7 @@ impl V4 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -397,7 +428,10 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
+            to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -415,6 +449,9 @@ impl V4 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
+        to.require(!v.ref_lot_no.is_empty(), "RefLotNo");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -427,6 +464,7 @@ pub(crate) struct V5 {
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -435,7 +473,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -484,6 +525,7 @@ impl V5 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -498,7 +540,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -514,6 +557,7 @@ impl V5 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
         v
     }
 }
@@ -525,6 +569,7 @@ pub(crate) struct V6 {
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> =
@@ -532,7 +577,10 @@ static GRAMMAR_6: LazyLock<Regex> =
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -574,6 +622,7 @@ impl V6 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -585,7 +634,9 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
+            to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -599,6 +650,8 @@ impl V6 {
         v.ref_lot_no = to.many("RefLotNo", &c.ref_lot_no, |x, to| {
             Some(super::ref_boq_ctgy::V1::from_central(x, to))
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
+        to.require(!v.ref_lot_no.is_empty(), "RefLotNo");
         v
     }
 }
@@ -611,6 +664,7 @@ pub(crate) struct V7 {
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> =
@@ -618,7 +672,10 @@ static GRAMMAR_7: LazyLock<Regex> =
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -667,6 +724,7 @@ impl V7 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -681,7 +739,10 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
+            to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -697,6 +758,9 @@ impl V7 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
+        to.require(!v.ref_lot_no.is_empty(), "RefLotNo");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -709,6 +773,7 @@ pub(crate) struct V8 {
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -717,7 +782,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -766,6 +834,7 @@ impl V8 {
         let mut c = central::LotGrp {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lot_gr_no {
@@ -780,7 +849,9 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lot_gr_no.is_some(), "LotGrNo");
+            to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -796,6 +867,8 @@ impl V8 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lot_gr_no.is_some(), "LotGrNo");
+        to.require(!v.ref_lot_no.is_empty(), "RefLotNo");
         v
     }
 }

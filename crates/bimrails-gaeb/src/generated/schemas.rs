@@ -12,308 +12,308 @@ use crate::xml::{Reader, Writer};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Xsd {
     /// `GAEB_DA_XML_80_3.3_2021-05.xsd`, GAEB 3.3.
-    V33803320210512,
+    V33X80,
     /// `GAEB_DA_XML_81_3.3_2021-05.xsd`, GAEB 3.3.
-    V33813320210512,
+    V33X81,
     /// `GAEB_DA_XML_82_3.3_2021-05.xsd`, GAEB 3.3.
-    V33823320210512,
+    V33X82,
     /// `GAEB_DA_XML_83_3.3_2021-05.xsd`, GAEB 3.3.
-    V33833320210512,
+    V33X83,
     /// `GAEB_DA_XML_84_3.3_2021-05.xsd`, GAEB 3.3.
-    V33843320210512,
+    V33X84,
     /// `GAEB_DA_XML_85_3.3_2021-05.xsd`, GAEB 3.3.
-    V33853320210512,
+    V33X85,
     /// `GAEB_DA_XML_86_3.3_2021-05.xsd`, GAEB 3.3.
-    V33863320210512,
+    V33X86,
     /// `GAEB_DA_XML_87_3.3_2021-05.xsd`, GAEB 3.3.
-    V33873320210512,
+    V33X87,
     /// `GAEB_DA_XML_93_3.3_2021-05.xsd`, GAEB 3.3.
-    V33933320210513,
+    V33X93,
     /// `GAEB_DA_XML_94_3.3_2021-05.xsd`, GAEB 3.3.
-    V33943320210513,
+    V33X94,
     /// `GAEB_DA_XML_96_3.3_2021-05.xsd`, GAEB 3.3.
-    V33963320210513,
+    V33X96,
     /// `GAEB_DA_XML_97_3.3_2021-05.xsd`, GAEB 3.3.
-    V33973320210513,
+    V33X97,
     /// `GAEB_DA_XML_50.1_3.3_2021-05.xsd`, GAEB 3.3.
-    V335013320210514,
+    V33X50_1,
     /// `GAEB_DA_XML_50.2_3.3_2021-05.xsd`, GAEB 3.3.
-    V335023320210514,
+    V33X50_2,
     /// `GAEB_DA_XML_51.1_3.3_2021-05.xsd`, GAEB 3.3.
-    V335113320210514,
+    V33X51_1,
     /// `GAEB_DA_XML_51.2_3.3_2021-05.xsd`, GAEB 3.3.
-    V335123320210514,
+    V33X51_2,
     /// `GAEB_DA_XML_52_3.3_2021-05.xsd`, GAEB 3.3.
-    V33523320210514,
+    V33X52,
     /// `GAEB_DA_XML_31_3.3_2023-01.xsd`, GAEB 3.3.
-    V33313320230115,
+    V33X31D202301,
     /// `GAEB_DA_XML_89B_3.3_2021-05.xsd`, GAEB 3.3.
-    V3389B3320210516,
+    V33X89B,
     /// `GAEB_DA_XML_89_3.3_2021-05.xsd`, GAEB 3.3.
-    V33893320210516,
+    V33X89,
     /// `GAEB_DA_XML_83Z_3.3_2021-05.xsd`, GAEB 3.3.
-    V3383Z3320210518,
+    V33X83Z,
     /// `GAEB_DA_XML_84Z_3.3_2021-05.xsd`, GAEB 3.3.
-    V3384Z3320210518,
+    V33X84Z,
     /// `GAEB_DA_XML_86ZE_3.3_2021-05.xsd`, GAEB 3.3.
-    V3386ZE3320210518,
+    V33X86ZE,
     /// `GAEB_DA_XML_86ZR_3.3_2021-05.xsd`, GAEB 3.3.
-    V3386ZR3320210518,
+    V33X86ZR,
     /// `GAEB_DA_XML_80_3.4_2026-09.xsd`, GAEB 3.4.
-    V3480342026092,
+    V34X80,
     /// `GAEB_DA_XML_81_3.4_2026-09.xsd`, GAEB 3.4.
-    V3481342026092,
+    V34X81,
     /// `GAEB_DA_XML_82_3.4_2026-09.xsd`, GAEB 3.4.
-    V3482342026092,
+    V34X82,
     /// `GAEB_DA_XML_83_3.4_2026-09.xsd`, GAEB 3.4.
-    V3483342026092,
+    V34X83,
     /// `GAEB_DA_XML_84_3.4_2026-09.xsd`, GAEB 3.4.
-    V3484342026092,
+    V34X84,
     /// `GAEB_DA_XML_85_3.4_2026-09.xsd`, GAEB 3.4.
-    V3485342026092,
+    V34X85,
     /// `GAEB_DA_XML_86_3.4_2026-09.xsd`, GAEB 3.4.
-    V3486342026092,
+    V34X86,
     /// `GAEB_DA_XML_87_3.4_2026-09.xsd`, GAEB 3.4.
-    V3487342026092,
+    V34X87,
     /// `GAEB_DA_XML_31_3.3_2021-05.xsd`, GAEB 3.3.
-    V33313320210520,
+    V33X31D202105,
     /// `GAEB_DA_XML_80_3.2_2013-10.xsd`, GAEB 3.2.
-    V32803220131022,
+    V32X80,
     /// `GAEB_DA_XML_81_3.2_2013-10.xsd`, GAEB 3.2.
-    V32813220131022,
+    V32X81,
     /// `GAEB_DA_XML_82_3.2_2013-10.xsd`, GAEB 3.2.
-    V32823220131022,
+    V32X82,
     /// `GAEB_DA_XML_83_3.2_2013-10.xsd`, GAEB 3.2.
-    V32833220131022,
+    V32X83,
     /// `GAEB_DA_XML_84_3.2_2013-10.xsd`, GAEB 3.2.
-    V32843220131022,
+    V32X84,
     /// `GAEB_DA_XML_85_3.2_2013-10.xsd`, GAEB 3.2.
-    V32853220131022,
+    V32X85,
     /// `GAEB_DA_XML_86_3.2_2013-10.xsd`, GAEB 3.2.
-    V32863220131022,
+    V32X86,
     /// `GAEB_DA_XML_87_3.2_2013-10.xsd`, GAEB 3.2.
-    V32873220131022,
+    V32X87,
     /// `GAEB_DA_XML_93_3.2_2013-10.xsd`, GAEB 3.2.
-    V32933220131023,
+    V32X93,
     /// `GAEB_DA_XML_94_3.2_2013-10.xsd`, GAEB 3.2.
-    V32943220131023,
+    V32X94,
     /// `GAEB_DA_XML_96_3.2_2013-10.xsd`, GAEB 3.2.
-    V32963220131023,
+    V32X96,
     /// `GAEB_DA_XML_97_3.2_2013-10.xsd`, GAEB 3.2.
-    V32973220131023,
+    V32X97,
     /// `GAEB_DA_XML_52_3.2_2013-10.xsd`, GAEB 3.2.
-    V32523220131024,
+    V32X52,
     /// `GAEB_DA_XML_31_3.2_2013-10.xsd`, GAEB 3.2.
-    V32313220131025,
+    V32X31,
     /// `GAEB_DA_XML_89_3.2_2013-10.xsd`, GAEB 3.2.
-    V32893220131026,
+    V32X89,
     /// `GAEB_DA_XML_83Z_3.2_2014-03.xsd`, GAEB 3.2.
-    V3283Z3220140327,
+    V32X83Z,
     /// `GAEB_DA_XML_84Z_3.2_2014-03.xsd`, GAEB 3.2.
-    V3284Z3220140327,
+    V32X84Z,
     /// `GAEB_DA_XML_86ZE_3.2_2014-03.xsd`, GAEB 3.2.
-    V3286ZE3220140327,
+    V32X86ZE,
     /// `GAEB_DA_XML_86ZR_3.2_2014-03.xsd`, GAEB 3.2.
-    V3286ZR3220140327,
+    V32X86ZR,
     /// `GAEB_DA_XML_93_3.4_2026-09.xsd`, GAEB 3.4.
-    V3493342026093,
+    V34X93,
     /// `GAEB_DA_XML_94_3.4_2026-09.xsd`, GAEB 3.4.
-    V3494342026093,
+    V34X94,
     /// `GAEB_DA_XML_96_3.4_2026-09.xsd`, GAEB 3.4.
-    V3496342026093,
+    V34X96,
     /// `GAEB_DA_XML_97_3.4_2026-09.xsd`, GAEB 3.4.
-    V3497342026093,
+    V34X97,
     /// `GAEB_DA_XML 3.1 2009-12.xsd`, GAEB 3.1.
-    V313120091232,
+    V31AwardD200912,
     /// `GAEB_DA_XML_84 3.1 2009-12.xsd`, GAEB 3.1.
-    V31843120091233,
+    V31X84D200912,
     /// `GAEB_DA_XML.xsd`, GAEB 3.1.
-    V3139,
+    V31Award,
     /// `GAEB_DA_XML_50.1_3.4_2026-09.xsd`, GAEB 3.4.
-    V34501342026094,
+    V34X50_1,
     /// `GAEB_DA_XML_50.2_3.4_2026-09.xsd`, GAEB 3.4.
-    V34502342026094,
+    V34X50_2,
     /// `GAEB_DA_XML_51.1_3.4_2026-09.xsd`, GAEB 3.4.
-    V34511342026094,
+    V34X51_1,
     /// `GAEB_DA_XML_51.2_3.4_2026-09.xsd`, GAEB 3.4.
-    V34512342026094,
+    V34X51_2,
     /// `GAEB_DA_XML_52_3.4_2026-09.xsd`, GAEB 3.4.
-    V3452342026094,
+    V34X52,
     /// `GAEB_DA_XML_84.xsd`, GAEB 3.1.
-    V318440,
+    V31X84,
     /// `GAEB_DA_XML_Order.xsd`, GAEB 3.1.
-    V31Order41,
+    V31Order,
     /// `GAEB_DA_XML_31_3.4_2026-09.xsd`, GAEB 3.4.
-    V3431342026095,
+    V34X31,
     /// `GAEB_DA_XML_89B_3.4_2026-09.xsd`, GAEB 3.4.
-    V3489B342026096,
+    V34X89B,
     /// `GAEB_DA_XML_89_3.4_2026-09.xsd`, GAEB 3.4.
-    V3489342026096,
+    V34X89,
     /// `GAEB_DA_XML_83Z_3.4_2026-09.xsd`, GAEB 3.4.
-    V3483Z342026098,
+    V34X83Z,
     /// `GAEB_DA_XML_84Z_3.4_2026-09.xsd`, GAEB 3.4.
-    V3484Z342026098,
+    V34X84Z,
     /// `GAEB_DA_XML_86ZE_3.4_2026-09.xsd`, GAEB 3.4.
-    V3486ZE342026098,
+    V34X86ZE,
     /// `GAEB_DA_XML_86ZR_3.4_2026-09.xsd`, GAEB 3.4.
-    V3486ZR342026098,
+    V34X86ZR,
 }
 
 impl Xsd {
     /// Every XSD the models are generated from.
     pub const ALL: [Self; 73] = [
-        Self::V33803320210512,
-        Self::V33813320210512,
-        Self::V33823320210512,
-        Self::V33833320210512,
-        Self::V33843320210512,
-        Self::V33853320210512,
-        Self::V33863320210512,
-        Self::V33873320210512,
-        Self::V33933320210513,
-        Self::V33943320210513,
-        Self::V33963320210513,
-        Self::V33973320210513,
-        Self::V335013320210514,
-        Self::V335023320210514,
-        Self::V335113320210514,
-        Self::V335123320210514,
-        Self::V33523320210514,
-        Self::V33313320230115,
-        Self::V3389B3320210516,
-        Self::V33893320210516,
-        Self::V3383Z3320210518,
-        Self::V3384Z3320210518,
-        Self::V3386ZE3320210518,
-        Self::V3386ZR3320210518,
-        Self::V3480342026092,
-        Self::V3481342026092,
-        Self::V3482342026092,
-        Self::V3483342026092,
-        Self::V3484342026092,
-        Self::V3485342026092,
-        Self::V3486342026092,
-        Self::V3487342026092,
-        Self::V33313320210520,
-        Self::V32803220131022,
-        Self::V32813220131022,
-        Self::V32823220131022,
-        Self::V32833220131022,
-        Self::V32843220131022,
-        Self::V32853220131022,
-        Self::V32863220131022,
-        Self::V32873220131022,
-        Self::V32933220131023,
-        Self::V32943220131023,
-        Self::V32963220131023,
-        Self::V32973220131023,
-        Self::V32523220131024,
-        Self::V32313220131025,
-        Self::V32893220131026,
-        Self::V3283Z3220140327,
-        Self::V3284Z3220140327,
-        Self::V3286ZE3220140327,
-        Self::V3286ZR3220140327,
-        Self::V3493342026093,
-        Self::V3494342026093,
-        Self::V3496342026093,
-        Self::V3497342026093,
-        Self::V313120091232,
-        Self::V31843120091233,
-        Self::V3139,
-        Self::V34501342026094,
-        Self::V34502342026094,
-        Self::V34511342026094,
-        Self::V34512342026094,
-        Self::V3452342026094,
-        Self::V318440,
-        Self::V31Order41,
-        Self::V3431342026095,
-        Self::V3489B342026096,
-        Self::V3489342026096,
-        Self::V3483Z342026098,
-        Self::V3484Z342026098,
-        Self::V3486ZE342026098,
-        Self::V3486ZR342026098,
+        Self::V33X80,
+        Self::V33X81,
+        Self::V33X82,
+        Self::V33X83,
+        Self::V33X84,
+        Self::V33X85,
+        Self::V33X86,
+        Self::V33X87,
+        Self::V33X93,
+        Self::V33X94,
+        Self::V33X96,
+        Self::V33X97,
+        Self::V33X50_1,
+        Self::V33X50_2,
+        Self::V33X51_1,
+        Self::V33X51_2,
+        Self::V33X52,
+        Self::V33X31D202301,
+        Self::V33X89B,
+        Self::V33X89,
+        Self::V33X83Z,
+        Self::V33X84Z,
+        Self::V33X86ZE,
+        Self::V33X86ZR,
+        Self::V34X80,
+        Self::V34X81,
+        Self::V34X82,
+        Self::V34X83,
+        Self::V34X84,
+        Self::V34X85,
+        Self::V34X86,
+        Self::V34X87,
+        Self::V33X31D202105,
+        Self::V32X80,
+        Self::V32X81,
+        Self::V32X82,
+        Self::V32X83,
+        Self::V32X84,
+        Self::V32X85,
+        Self::V32X86,
+        Self::V32X87,
+        Self::V32X93,
+        Self::V32X94,
+        Self::V32X96,
+        Self::V32X97,
+        Self::V32X52,
+        Self::V32X31,
+        Self::V32X89,
+        Self::V32X83Z,
+        Self::V32X84Z,
+        Self::V32X86ZE,
+        Self::V32X86ZR,
+        Self::V34X93,
+        Self::V34X94,
+        Self::V34X96,
+        Self::V34X97,
+        Self::V31AwardD200912,
+        Self::V31X84D200912,
+        Self::V31Award,
+        Self::V34X50_1,
+        Self::V34X50_2,
+        Self::V34X51_1,
+        Self::V34X51_2,
+        Self::V34X52,
+        Self::V31X84,
+        Self::V31Order,
+        Self::V34X31,
+        Self::V34X89B,
+        Self::V34X89,
+        Self::V34X83Z,
+        Self::V34X84Z,
+        Self::V34X86ZE,
+        Self::V34X86ZR,
     ];
 
     /// The file name of the XSD.
     #[must_use]
     pub fn file(self) -> &'static str {
         match self {
-            Self::V33803320210512 => "GAEB_DA_XML_80_3.3_2021-05.xsd",
-            Self::V33813320210512 => "GAEB_DA_XML_81_3.3_2021-05.xsd",
-            Self::V33823320210512 => "GAEB_DA_XML_82_3.3_2021-05.xsd",
-            Self::V33833320210512 => "GAEB_DA_XML_83_3.3_2021-05.xsd",
-            Self::V33843320210512 => "GAEB_DA_XML_84_3.3_2021-05.xsd",
-            Self::V33853320210512 => "GAEB_DA_XML_85_3.3_2021-05.xsd",
-            Self::V33863320210512 => "GAEB_DA_XML_86_3.3_2021-05.xsd",
-            Self::V33873320210512 => "GAEB_DA_XML_87_3.3_2021-05.xsd",
-            Self::V33933320210513 => "GAEB_DA_XML_93_3.3_2021-05.xsd",
-            Self::V33943320210513 => "GAEB_DA_XML_94_3.3_2021-05.xsd",
-            Self::V33963320210513 => "GAEB_DA_XML_96_3.3_2021-05.xsd",
-            Self::V33973320210513 => "GAEB_DA_XML_97_3.3_2021-05.xsd",
-            Self::V335013320210514 => "GAEB_DA_XML_50.1_3.3_2021-05.xsd",
-            Self::V335023320210514 => "GAEB_DA_XML_50.2_3.3_2021-05.xsd",
-            Self::V335113320210514 => "GAEB_DA_XML_51.1_3.3_2021-05.xsd",
-            Self::V335123320210514 => "GAEB_DA_XML_51.2_3.3_2021-05.xsd",
-            Self::V33523320210514 => "GAEB_DA_XML_52_3.3_2021-05.xsd",
-            Self::V33313320230115 => "GAEB_DA_XML_31_3.3_2023-01.xsd",
-            Self::V3389B3320210516 => "GAEB_DA_XML_89B_3.3_2021-05.xsd",
-            Self::V33893320210516 => "GAEB_DA_XML_89_3.3_2021-05.xsd",
-            Self::V3383Z3320210518 => "GAEB_DA_XML_83Z_3.3_2021-05.xsd",
-            Self::V3384Z3320210518 => "GAEB_DA_XML_84Z_3.3_2021-05.xsd",
-            Self::V3386ZE3320210518 => "GAEB_DA_XML_86ZE_3.3_2021-05.xsd",
-            Self::V3386ZR3320210518 => "GAEB_DA_XML_86ZR_3.3_2021-05.xsd",
-            Self::V3480342026092 => "GAEB_DA_XML_80_3.4_2026-09.xsd",
-            Self::V3481342026092 => "GAEB_DA_XML_81_3.4_2026-09.xsd",
-            Self::V3482342026092 => "GAEB_DA_XML_82_3.4_2026-09.xsd",
-            Self::V3483342026092 => "GAEB_DA_XML_83_3.4_2026-09.xsd",
-            Self::V3484342026092 => "GAEB_DA_XML_84_3.4_2026-09.xsd",
-            Self::V3485342026092 => "GAEB_DA_XML_85_3.4_2026-09.xsd",
-            Self::V3486342026092 => "GAEB_DA_XML_86_3.4_2026-09.xsd",
-            Self::V3487342026092 => "GAEB_DA_XML_87_3.4_2026-09.xsd",
-            Self::V33313320210520 => "GAEB_DA_XML_31_3.3_2021-05.xsd",
-            Self::V32803220131022 => "GAEB_DA_XML_80_3.2_2013-10.xsd",
-            Self::V32813220131022 => "GAEB_DA_XML_81_3.2_2013-10.xsd",
-            Self::V32823220131022 => "GAEB_DA_XML_82_3.2_2013-10.xsd",
-            Self::V32833220131022 => "GAEB_DA_XML_83_3.2_2013-10.xsd",
-            Self::V32843220131022 => "GAEB_DA_XML_84_3.2_2013-10.xsd",
-            Self::V32853220131022 => "GAEB_DA_XML_85_3.2_2013-10.xsd",
-            Self::V32863220131022 => "GAEB_DA_XML_86_3.2_2013-10.xsd",
-            Self::V32873220131022 => "GAEB_DA_XML_87_3.2_2013-10.xsd",
-            Self::V32933220131023 => "GAEB_DA_XML_93_3.2_2013-10.xsd",
-            Self::V32943220131023 => "GAEB_DA_XML_94_3.2_2013-10.xsd",
-            Self::V32963220131023 => "GAEB_DA_XML_96_3.2_2013-10.xsd",
-            Self::V32973220131023 => "GAEB_DA_XML_97_3.2_2013-10.xsd",
-            Self::V32523220131024 => "GAEB_DA_XML_52_3.2_2013-10.xsd",
-            Self::V32313220131025 => "GAEB_DA_XML_31_3.2_2013-10.xsd",
-            Self::V32893220131026 => "GAEB_DA_XML_89_3.2_2013-10.xsd",
-            Self::V3283Z3220140327 => "GAEB_DA_XML_83Z_3.2_2014-03.xsd",
-            Self::V3284Z3220140327 => "GAEB_DA_XML_84Z_3.2_2014-03.xsd",
-            Self::V3286ZE3220140327 => "GAEB_DA_XML_86ZE_3.2_2014-03.xsd",
-            Self::V3286ZR3220140327 => "GAEB_DA_XML_86ZR_3.2_2014-03.xsd",
-            Self::V3493342026093 => "GAEB_DA_XML_93_3.4_2026-09.xsd",
-            Self::V3494342026093 => "GAEB_DA_XML_94_3.4_2026-09.xsd",
-            Self::V3496342026093 => "GAEB_DA_XML_96_3.4_2026-09.xsd",
-            Self::V3497342026093 => "GAEB_DA_XML_97_3.4_2026-09.xsd",
-            Self::V313120091232 => "GAEB_DA_XML 3.1 2009-12.xsd",
-            Self::V31843120091233 => "GAEB_DA_XML_84 3.1 2009-12.xsd",
-            Self::V3139 => "GAEB_DA_XML.xsd",
-            Self::V34501342026094 => "GAEB_DA_XML_50.1_3.4_2026-09.xsd",
-            Self::V34502342026094 => "GAEB_DA_XML_50.2_3.4_2026-09.xsd",
-            Self::V34511342026094 => "GAEB_DA_XML_51.1_3.4_2026-09.xsd",
-            Self::V34512342026094 => "GAEB_DA_XML_51.2_3.4_2026-09.xsd",
-            Self::V3452342026094 => "GAEB_DA_XML_52_3.4_2026-09.xsd",
-            Self::V318440 => "GAEB_DA_XML_84.xsd",
-            Self::V31Order41 => "GAEB_DA_XML_Order.xsd",
-            Self::V3431342026095 => "GAEB_DA_XML_31_3.4_2026-09.xsd",
-            Self::V3489B342026096 => "GAEB_DA_XML_89B_3.4_2026-09.xsd",
-            Self::V3489342026096 => "GAEB_DA_XML_89_3.4_2026-09.xsd",
-            Self::V3483Z342026098 => "GAEB_DA_XML_83Z_3.4_2026-09.xsd",
-            Self::V3484Z342026098 => "GAEB_DA_XML_84Z_3.4_2026-09.xsd",
-            Self::V3486ZE342026098 => "GAEB_DA_XML_86ZE_3.4_2026-09.xsd",
-            Self::V3486ZR342026098 => "GAEB_DA_XML_86ZR_3.4_2026-09.xsd",
+            Self::V33X80 => "GAEB_DA_XML_80_3.3_2021-05.xsd",
+            Self::V33X81 => "GAEB_DA_XML_81_3.3_2021-05.xsd",
+            Self::V33X82 => "GAEB_DA_XML_82_3.3_2021-05.xsd",
+            Self::V33X83 => "GAEB_DA_XML_83_3.3_2021-05.xsd",
+            Self::V33X84 => "GAEB_DA_XML_84_3.3_2021-05.xsd",
+            Self::V33X85 => "GAEB_DA_XML_85_3.3_2021-05.xsd",
+            Self::V33X86 => "GAEB_DA_XML_86_3.3_2021-05.xsd",
+            Self::V33X87 => "GAEB_DA_XML_87_3.3_2021-05.xsd",
+            Self::V33X93 => "GAEB_DA_XML_93_3.3_2021-05.xsd",
+            Self::V33X94 => "GAEB_DA_XML_94_3.3_2021-05.xsd",
+            Self::V33X96 => "GAEB_DA_XML_96_3.3_2021-05.xsd",
+            Self::V33X97 => "GAEB_DA_XML_97_3.3_2021-05.xsd",
+            Self::V33X50_1 => "GAEB_DA_XML_50.1_3.3_2021-05.xsd",
+            Self::V33X50_2 => "GAEB_DA_XML_50.2_3.3_2021-05.xsd",
+            Self::V33X51_1 => "GAEB_DA_XML_51.1_3.3_2021-05.xsd",
+            Self::V33X51_2 => "GAEB_DA_XML_51.2_3.3_2021-05.xsd",
+            Self::V33X52 => "GAEB_DA_XML_52_3.3_2021-05.xsd",
+            Self::V33X31D202301 => "GAEB_DA_XML_31_3.3_2023-01.xsd",
+            Self::V33X89B => "GAEB_DA_XML_89B_3.3_2021-05.xsd",
+            Self::V33X89 => "GAEB_DA_XML_89_3.3_2021-05.xsd",
+            Self::V33X83Z => "GAEB_DA_XML_83Z_3.3_2021-05.xsd",
+            Self::V33X84Z => "GAEB_DA_XML_84Z_3.3_2021-05.xsd",
+            Self::V33X86ZE => "GAEB_DA_XML_86ZE_3.3_2021-05.xsd",
+            Self::V33X86ZR => "GAEB_DA_XML_86ZR_3.3_2021-05.xsd",
+            Self::V34X80 => "GAEB_DA_XML_80_3.4_2026-09.xsd",
+            Self::V34X81 => "GAEB_DA_XML_81_3.4_2026-09.xsd",
+            Self::V34X82 => "GAEB_DA_XML_82_3.4_2026-09.xsd",
+            Self::V34X83 => "GAEB_DA_XML_83_3.4_2026-09.xsd",
+            Self::V34X84 => "GAEB_DA_XML_84_3.4_2026-09.xsd",
+            Self::V34X85 => "GAEB_DA_XML_85_3.4_2026-09.xsd",
+            Self::V34X86 => "GAEB_DA_XML_86_3.4_2026-09.xsd",
+            Self::V34X87 => "GAEB_DA_XML_87_3.4_2026-09.xsd",
+            Self::V33X31D202105 => "GAEB_DA_XML_31_3.3_2021-05.xsd",
+            Self::V32X80 => "GAEB_DA_XML_80_3.2_2013-10.xsd",
+            Self::V32X81 => "GAEB_DA_XML_81_3.2_2013-10.xsd",
+            Self::V32X82 => "GAEB_DA_XML_82_3.2_2013-10.xsd",
+            Self::V32X83 => "GAEB_DA_XML_83_3.2_2013-10.xsd",
+            Self::V32X84 => "GAEB_DA_XML_84_3.2_2013-10.xsd",
+            Self::V32X85 => "GAEB_DA_XML_85_3.2_2013-10.xsd",
+            Self::V32X86 => "GAEB_DA_XML_86_3.2_2013-10.xsd",
+            Self::V32X87 => "GAEB_DA_XML_87_3.2_2013-10.xsd",
+            Self::V32X93 => "GAEB_DA_XML_93_3.2_2013-10.xsd",
+            Self::V32X94 => "GAEB_DA_XML_94_3.2_2013-10.xsd",
+            Self::V32X96 => "GAEB_DA_XML_96_3.2_2013-10.xsd",
+            Self::V32X97 => "GAEB_DA_XML_97_3.2_2013-10.xsd",
+            Self::V32X52 => "GAEB_DA_XML_52_3.2_2013-10.xsd",
+            Self::V32X31 => "GAEB_DA_XML_31_3.2_2013-10.xsd",
+            Self::V32X89 => "GAEB_DA_XML_89_3.2_2013-10.xsd",
+            Self::V32X83Z => "GAEB_DA_XML_83Z_3.2_2014-03.xsd",
+            Self::V32X84Z => "GAEB_DA_XML_84Z_3.2_2014-03.xsd",
+            Self::V32X86ZE => "GAEB_DA_XML_86ZE_3.2_2014-03.xsd",
+            Self::V32X86ZR => "GAEB_DA_XML_86ZR_3.2_2014-03.xsd",
+            Self::V34X93 => "GAEB_DA_XML_93_3.4_2026-09.xsd",
+            Self::V34X94 => "GAEB_DA_XML_94_3.4_2026-09.xsd",
+            Self::V34X96 => "GAEB_DA_XML_96_3.4_2026-09.xsd",
+            Self::V34X97 => "GAEB_DA_XML_97_3.4_2026-09.xsd",
+            Self::V31AwardD200912 => "GAEB_DA_XML 3.1 2009-12.xsd",
+            Self::V31X84D200912 => "GAEB_DA_XML_84 3.1 2009-12.xsd",
+            Self::V31Award => "GAEB_DA_XML.xsd",
+            Self::V34X50_1 => "GAEB_DA_XML_50.1_3.4_2026-09.xsd",
+            Self::V34X50_2 => "GAEB_DA_XML_50.2_3.4_2026-09.xsd",
+            Self::V34X51_1 => "GAEB_DA_XML_51.1_3.4_2026-09.xsd",
+            Self::V34X51_2 => "GAEB_DA_XML_51.2_3.4_2026-09.xsd",
+            Self::V34X52 => "GAEB_DA_XML_52_3.4_2026-09.xsd",
+            Self::V31X84 => "GAEB_DA_XML_84.xsd",
+            Self::V31Order => "GAEB_DA_XML_Order.xsd",
+            Self::V34X31 => "GAEB_DA_XML_31_3.4_2026-09.xsd",
+            Self::V34X89B => "GAEB_DA_XML_89B_3.4_2026-09.xsd",
+            Self::V34X89 => "GAEB_DA_XML_89_3.4_2026-09.xsd",
+            Self::V34X83Z => "GAEB_DA_XML_83Z_3.4_2026-09.xsd",
+            Self::V34X84Z => "GAEB_DA_XML_84Z_3.4_2026-09.xsd",
+            Self::V34X86ZE => "GAEB_DA_XML_86ZE_3.4_2026-09.xsd",
+            Self::V34X86ZR => "GAEB_DA_XML_86ZR_3.4_2026-09.xsd",
         }
     }
 
@@ -321,79 +321,79 @@ impl Xsd {
     #[must_use]
     pub fn version(self) -> &'static str {
         match self {
-            Self::V33803320210512 => "3.3",
-            Self::V33813320210512 => "3.3",
-            Self::V33823320210512 => "3.3",
-            Self::V33833320210512 => "3.3",
-            Self::V33843320210512 => "3.3",
-            Self::V33853320210512 => "3.3",
-            Self::V33863320210512 => "3.3",
-            Self::V33873320210512 => "3.3",
-            Self::V33933320210513 => "3.3",
-            Self::V33943320210513 => "3.3",
-            Self::V33963320210513 => "3.3",
-            Self::V33973320210513 => "3.3",
-            Self::V335013320210514 => "3.3",
-            Self::V335023320210514 => "3.3",
-            Self::V335113320210514 => "3.3",
-            Self::V335123320210514 => "3.3",
-            Self::V33523320210514 => "3.3",
-            Self::V33313320230115 => "3.3",
-            Self::V3389B3320210516 => "3.3",
-            Self::V33893320210516 => "3.3",
-            Self::V3383Z3320210518 => "3.3",
-            Self::V3384Z3320210518 => "3.3",
-            Self::V3386ZE3320210518 => "3.3",
-            Self::V3386ZR3320210518 => "3.3",
-            Self::V3480342026092 => "3.4",
-            Self::V3481342026092 => "3.4",
-            Self::V3482342026092 => "3.4",
-            Self::V3483342026092 => "3.4",
-            Self::V3484342026092 => "3.4",
-            Self::V3485342026092 => "3.4",
-            Self::V3486342026092 => "3.4",
-            Self::V3487342026092 => "3.4",
-            Self::V33313320210520 => "3.3",
-            Self::V32803220131022 => "3.2",
-            Self::V32813220131022 => "3.2",
-            Self::V32823220131022 => "3.2",
-            Self::V32833220131022 => "3.2",
-            Self::V32843220131022 => "3.2",
-            Self::V32853220131022 => "3.2",
-            Self::V32863220131022 => "3.2",
-            Self::V32873220131022 => "3.2",
-            Self::V32933220131023 => "3.2",
-            Self::V32943220131023 => "3.2",
-            Self::V32963220131023 => "3.2",
-            Self::V32973220131023 => "3.2",
-            Self::V32523220131024 => "3.2",
-            Self::V32313220131025 => "3.2",
-            Self::V32893220131026 => "3.2",
-            Self::V3283Z3220140327 => "3.2",
-            Self::V3284Z3220140327 => "3.2",
-            Self::V3286ZE3220140327 => "3.2",
-            Self::V3286ZR3220140327 => "3.2",
-            Self::V3493342026093 => "3.4",
-            Self::V3494342026093 => "3.4",
-            Self::V3496342026093 => "3.4",
-            Self::V3497342026093 => "3.4",
-            Self::V313120091232 => "3.1",
-            Self::V31843120091233 => "3.1",
-            Self::V3139 => "3.1",
-            Self::V34501342026094 => "3.4",
-            Self::V34502342026094 => "3.4",
-            Self::V34511342026094 => "3.4",
-            Self::V34512342026094 => "3.4",
-            Self::V3452342026094 => "3.4",
-            Self::V318440 => "3.1",
-            Self::V31Order41 => "3.1",
-            Self::V3431342026095 => "3.4",
-            Self::V3489B342026096 => "3.4",
-            Self::V3489342026096 => "3.4",
-            Self::V3483Z342026098 => "3.4",
-            Self::V3484Z342026098 => "3.4",
-            Self::V3486ZE342026098 => "3.4",
-            Self::V3486ZR342026098 => "3.4",
+            Self::V33X80 => "3.3",
+            Self::V33X81 => "3.3",
+            Self::V33X82 => "3.3",
+            Self::V33X83 => "3.3",
+            Self::V33X84 => "3.3",
+            Self::V33X85 => "3.3",
+            Self::V33X86 => "3.3",
+            Self::V33X87 => "3.3",
+            Self::V33X93 => "3.3",
+            Self::V33X94 => "3.3",
+            Self::V33X96 => "3.3",
+            Self::V33X97 => "3.3",
+            Self::V33X50_1 => "3.3",
+            Self::V33X50_2 => "3.3",
+            Self::V33X51_1 => "3.3",
+            Self::V33X51_2 => "3.3",
+            Self::V33X52 => "3.3",
+            Self::V33X31D202301 => "3.3",
+            Self::V33X89B => "3.3",
+            Self::V33X89 => "3.3",
+            Self::V33X83Z => "3.3",
+            Self::V33X84Z => "3.3",
+            Self::V33X86ZE => "3.3",
+            Self::V33X86ZR => "3.3",
+            Self::V34X80 => "3.4",
+            Self::V34X81 => "3.4",
+            Self::V34X82 => "3.4",
+            Self::V34X83 => "3.4",
+            Self::V34X84 => "3.4",
+            Self::V34X85 => "3.4",
+            Self::V34X86 => "3.4",
+            Self::V34X87 => "3.4",
+            Self::V33X31D202105 => "3.3",
+            Self::V32X80 => "3.2",
+            Self::V32X81 => "3.2",
+            Self::V32X82 => "3.2",
+            Self::V32X83 => "3.2",
+            Self::V32X84 => "3.2",
+            Self::V32X85 => "3.2",
+            Self::V32X86 => "3.2",
+            Self::V32X87 => "3.2",
+            Self::V32X93 => "3.2",
+            Self::V32X94 => "3.2",
+            Self::V32X96 => "3.2",
+            Self::V32X97 => "3.2",
+            Self::V32X52 => "3.2",
+            Self::V32X31 => "3.2",
+            Self::V32X89 => "3.2",
+            Self::V32X83Z => "3.2",
+            Self::V32X84Z => "3.2",
+            Self::V32X86ZE => "3.2",
+            Self::V32X86ZR => "3.2",
+            Self::V34X93 => "3.4",
+            Self::V34X94 => "3.4",
+            Self::V34X96 => "3.4",
+            Self::V34X97 => "3.4",
+            Self::V31AwardD200912 => "3.1",
+            Self::V31X84D200912 => "3.1",
+            Self::V31Award => "3.1",
+            Self::V34X50_1 => "3.4",
+            Self::V34X50_2 => "3.4",
+            Self::V34X51_1 => "3.4",
+            Self::V34X51_2 => "3.4",
+            Self::V34X52 => "3.4",
+            Self::V31X84 => "3.1",
+            Self::V31Order => "3.1",
+            Self::V34X31 => "3.4",
+            Self::V34X89B => "3.4",
+            Self::V34X89 => "3.4",
+            Self::V34X83Z => "3.4",
+            Self::V34X84Z => "3.4",
+            Self::V34X86ZE => "3.4",
+            Self::V34X86ZR => "3.4",
         }
     }
 
@@ -401,79 +401,79 @@ impl Xsd {
     #[must_use]
     pub fn namespace(self) -> &'static str {
         match self {
-            Self::V33803320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA80/3.3",
-            Self::V33813320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA81/3.3",
-            Self::V33823320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA82/3.3",
-            Self::V33833320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA83/3.3",
-            Self::V33843320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA84/3.3",
-            Self::V33853320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA85/3.3",
-            Self::V33863320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA86/3.3",
-            Self::V33873320210512 => "http://www.gaeb.de/GAEB_DA_XML/DA87/3.3",
-            Self::V33933320210513 => "http://www.gaeb.de/GAEB_DA_XML/DA93/3.3",
-            Self::V33943320210513 => "http://www.gaeb.de/GAEB_DA_XML/DA94/3.3",
-            Self::V33963320210513 => "http://www.gaeb.de/GAEB_DA_XML/DA96/3.3",
-            Self::V33973320210513 => "http://www.gaeb.de/GAEB_DA_XML/DA97/3.3",
-            Self::V335013320210514 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.3",
-            Self::V335023320210514 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.3",
-            Self::V335113320210514 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.3",
-            Self::V335123320210514 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.3",
-            Self::V33523320210514 => "http://www.gaeb.de/GAEB_DA_XML/DA52/3.3",
-            Self::V33313320230115 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.3",
-            Self::V3389B3320210516 => "http://www.gaeb.de/GAEB_DA_XML/DA89B/3.3",
-            Self::V33893320210516 => "http://www.gaeb.de/GAEB_DA_XML/DA89/3.3",
-            Self::V3383Z3320210518 => "http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.3",
-            Self::V3384Z3320210518 => "http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.3",
-            Self::V3386ZE3320210518 => "http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.3",
-            Self::V3386ZR3320210518 => "http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.3",
-            Self::V3480342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA80/3.4",
-            Self::V3481342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA81/3.4",
-            Self::V3482342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA82/3.4",
-            Self::V3483342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA83/3.4",
-            Self::V3484342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA84/3.4",
-            Self::V3485342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA85/3.4",
-            Self::V3486342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA86/3.4",
-            Self::V3487342026092 => "http://www.gaeb.de/GAEB_DA_XML/DA87/3.4",
-            Self::V33313320210520 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.3",
-            Self::V32803220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA80/3.2",
-            Self::V32813220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA81/3.2",
-            Self::V32823220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA82/3.2",
-            Self::V32833220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA83/3.2",
-            Self::V32843220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA84/3.2",
-            Self::V32853220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA85/3.2",
-            Self::V32863220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA86/3.2",
-            Self::V32873220131022 => "http://www.gaeb.de/GAEB_DA_XML/DA87/3.2",
-            Self::V32933220131023 => "http://www.gaeb.de/GAEB_DA_XML/DA93/3.2",
-            Self::V32943220131023 => "http://www.gaeb.de/GAEB_DA_XML/DA94/3.2",
-            Self::V32963220131023 => "http://www.gaeb.de/GAEB_DA_XML/DA96/3.2",
-            Self::V32973220131023 => "http://www.gaeb.de/GAEB_DA_XML/DA97/3.2",
-            Self::V32523220131024 => "http://www.gaeb.de/GAEB_DA_XML/DA52/3.2",
-            Self::V32313220131025 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.2",
-            Self::V32893220131026 => "http://www.gaeb.de/GAEB_DA_XML/DA89/3.2",
-            Self::V3283Z3220140327 => "http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.2",
-            Self::V3284Z3220140327 => "http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.2",
-            Self::V3286ZE3220140327 => "http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.2",
-            Self::V3286ZR3220140327 => "http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.2",
-            Self::V3493342026093 => "http://www.gaeb.de/GAEB_DA_XML/DA93/3.4",
-            Self::V3494342026093 => "http://www.gaeb.de/GAEB_DA_XML/DA94/3.4",
-            Self::V3496342026093 => "http://www.gaeb.de/GAEB_DA_XML/DA96/3.4",
-            Self::V3497342026093 => "http://www.gaeb.de/GAEB_DA_XML/DA97/3.4",
-            Self::V313120091232 => "http://www.gaeb.de/GAEB_DA_XML/200407",
-            Self::V31843120091233 => "http://www.gaeb.de/GAEB_DA_XML/200407",
-            Self::V3139 => "http://www.gaeb.de/GAEB_DA_XML/200407",
-            Self::V34501342026094 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.4",
-            Self::V34502342026094 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.4",
-            Self::V34511342026094 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.4",
-            Self::V34512342026094 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.4",
-            Self::V3452342026094 => "http://www.gaeb.de/GAEB_DA_XML/DA52/3.4",
-            Self::V318440 => "http://www.gaeb.de/GAEB_DA_XML/200407",
-            Self::V31Order41 => "http://www.gaeb.de/GAEB_DA_XML/200706",
-            Self::V3431342026095 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.4",
-            Self::V3489B342026096 => "http://www.gaeb.de/GAEB_DA_XML/DA89B/3.4",
-            Self::V3489342026096 => "http://www.gaeb.de/GAEB_DA_XML/DA89/3.4",
-            Self::V3483Z342026098 => "http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.4",
-            Self::V3484Z342026098 => "http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.4",
-            Self::V3486ZE342026098 => "http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.4",
-            Self::V3486ZR342026098 => "http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.4",
+            Self::V33X80 => "http://www.gaeb.de/GAEB_DA_XML/DA80/3.3",
+            Self::V33X81 => "http://www.gaeb.de/GAEB_DA_XML/DA81/3.3",
+            Self::V33X82 => "http://www.gaeb.de/GAEB_DA_XML/DA82/3.3",
+            Self::V33X83 => "http://www.gaeb.de/GAEB_DA_XML/DA83/3.3",
+            Self::V33X84 => "http://www.gaeb.de/GAEB_DA_XML/DA84/3.3",
+            Self::V33X85 => "http://www.gaeb.de/GAEB_DA_XML/DA85/3.3",
+            Self::V33X86 => "http://www.gaeb.de/GAEB_DA_XML/DA86/3.3",
+            Self::V33X87 => "http://www.gaeb.de/GAEB_DA_XML/DA87/3.3",
+            Self::V33X93 => "http://www.gaeb.de/GAEB_DA_XML/DA93/3.3",
+            Self::V33X94 => "http://www.gaeb.de/GAEB_DA_XML/DA94/3.3",
+            Self::V33X96 => "http://www.gaeb.de/GAEB_DA_XML/DA96/3.3",
+            Self::V33X97 => "http://www.gaeb.de/GAEB_DA_XML/DA97/3.3",
+            Self::V33X50_1 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.3",
+            Self::V33X50_2 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.3",
+            Self::V33X51_1 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.3",
+            Self::V33X51_2 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.3",
+            Self::V33X52 => "http://www.gaeb.de/GAEB_DA_XML/DA52/3.3",
+            Self::V33X31D202301 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.3",
+            Self::V33X89B => "http://www.gaeb.de/GAEB_DA_XML/DA89B/3.3",
+            Self::V33X89 => "http://www.gaeb.de/GAEB_DA_XML/DA89/3.3",
+            Self::V33X83Z => "http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.3",
+            Self::V33X84Z => "http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.3",
+            Self::V33X86ZE => "http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.3",
+            Self::V33X86ZR => "http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.3",
+            Self::V34X80 => "http://www.gaeb.de/GAEB_DA_XML/DA80/3.4",
+            Self::V34X81 => "http://www.gaeb.de/GAEB_DA_XML/DA81/3.4",
+            Self::V34X82 => "http://www.gaeb.de/GAEB_DA_XML/DA82/3.4",
+            Self::V34X83 => "http://www.gaeb.de/GAEB_DA_XML/DA83/3.4",
+            Self::V34X84 => "http://www.gaeb.de/GAEB_DA_XML/DA84/3.4",
+            Self::V34X85 => "http://www.gaeb.de/GAEB_DA_XML/DA85/3.4",
+            Self::V34X86 => "http://www.gaeb.de/GAEB_DA_XML/DA86/3.4",
+            Self::V34X87 => "http://www.gaeb.de/GAEB_DA_XML/DA87/3.4",
+            Self::V33X31D202105 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.3",
+            Self::V32X80 => "http://www.gaeb.de/GAEB_DA_XML/DA80/3.2",
+            Self::V32X81 => "http://www.gaeb.de/GAEB_DA_XML/DA81/3.2",
+            Self::V32X82 => "http://www.gaeb.de/GAEB_DA_XML/DA82/3.2",
+            Self::V32X83 => "http://www.gaeb.de/GAEB_DA_XML/DA83/3.2",
+            Self::V32X84 => "http://www.gaeb.de/GAEB_DA_XML/DA84/3.2",
+            Self::V32X85 => "http://www.gaeb.de/GAEB_DA_XML/DA85/3.2",
+            Self::V32X86 => "http://www.gaeb.de/GAEB_DA_XML/DA86/3.2",
+            Self::V32X87 => "http://www.gaeb.de/GAEB_DA_XML/DA87/3.2",
+            Self::V32X93 => "http://www.gaeb.de/GAEB_DA_XML/DA93/3.2",
+            Self::V32X94 => "http://www.gaeb.de/GAEB_DA_XML/DA94/3.2",
+            Self::V32X96 => "http://www.gaeb.de/GAEB_DA_XML/DA96/3.2",
+            Self::V32X97 => "http://www.gaeb.de/GAEB_DA_XML/DA97/3.2",
+            Self::V32X52 => "http://www.gaeb.de/GAEB_DA_XML/DA52/3.2",
+            Self::V32X31 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.2",
+            Self::V32X89 => "http://www.gaeb.de/GAEB_DA_XML/DA89/3.2",
+            Self::V32X83Z => "http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.2",
+            Self::V32X84Z => "http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.2",
+            Self::V32X86ZE => "http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.2",
+            Self::V32X86ZR => "http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.2",
+            Self::V34X93 => "http://www.gaeb.de/GAEB_DA_XML/DA93/3.4",
+            Self::V34X94 => "http://www.gaeb.de/GAEB_DA_XML/DA94/3.4",
+            Self::V34X96 => "http://www.gaeb.de/GAEB_DA_XML/DA96/3.4",
+            Self::V34X97 => "http://www.gaeb.de/GAEB_DA_XML/DA97/3.4",
+            Self::V31AwardD200912 => "http://www.gaeb.de/GAEB_DA_XML/200407",
+            Self::V31X84D200912 => "http://www.gaeb.de/GAEB_DA_XML/200407",
+            Self::V31Award => "http://www.gaeb.de/GAEB_DA_XML/200407",
+            Self::V34X50_1 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.4",
+            Self::V34X50_2 => "http://www.gaeb.de/GAEB_DA_XML/DA50/3.4",
+            Self::V34X51_1 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.4",
+            Self::V34X51_2 => "http://www.gaeb.de/GAEB_DA_XML/DA51/3.4",
+            Self::V34X52 => "http://www.gaeb.de/GAEB_DA_XML/DA52/3.4",
+            Self::V31X84 => "http://www.gaeb.de/GAEB_DA_XML/200407",
+            Self::V31Order => "http://www.gaeb.de/GAEB_DA_XML/200706",
+            Self::V34X31 => "http://www.gaeb.de/GAEB_DA_XML/DA31/3.4",
+            Self::V34X89B => "http://www.gaeb.de/GAEB_DA_XML/DA89B/3.4",
+            Self::V34X89 => "http://www.gaeb.de/GAEB_DA_XML/DA89/3.4",
+            Self::V34X83Z => "http://www.gaeb.de/GAEB_DA_XML/DA83Z/3.4",
+            Self::V34X84Z => "http://www.gaeb.de/GAEB_DA_XML/DA84Z/3.4",
+            Self::V34X86ZE => "http://www.gaeb.de/GAEB_DA_XML/DA86ZE/3.4",
+            Self::V34X86ZR => "http://www.gaeb.de/GAEB_DA_XML/DA86ZR/3.4",
         }
     }
 
@@ -481,520 +481,564 @@ impl Xsd {
     #[must_use]
     pub fn phases(self) -> &'static [&'static str] {
         match self {
-            Self::V33803320210512 => &["80"],
-            Self::V33813320210512 => &["81"],
-            Self::V33823320210512 => &["82"],
-            Self::V33833320210512 => &["83"],
-            Self::V33843320210512 => &["84"],
-            Self::V33853320210512 => &["85"],
-            Self::V33863320210512 => &["86"],
-            Self::V33873320210512 => &["87"],
-            Self::V33933320210513 => &["93"],
-            Self::V33943320210513 => &["94"],
-            Self::V33963320210513 => &["96"],
-            Self::V33973320210513 => &["97"],
-            Self::V335013320210514 => &["50.1"],
-            Self::V335023320210514 => &["50.2"],
-            Self::V335113320210514 => &["51.1"],
-            Self::V335123320210514 => &["51.2"],
-            Self::V33523320210514 => &["52"],
-            Self::V33313320230115 => &["31"],
-            Self::V3389B3320210516 => &["89B"],
-            Self::V33893320210516 => &["89"],
-            Self::V3383Z3320210518 => &["83Z"],
-            Self::V3384Z3320210518 => &["84Z"],
-            Self::V3386ZE3320210518 => &["86ZE"],
-            Self::V3386ZR3320210518 => &["86ZR"],
-            Self::V3480342026092 => &["80"],
-            Self::V3481342026092 => &["81"],
-            Self::V3482342026092 => &["82"],
-            Self::V3483342026092 => &["83"],
-            Self::V3484342026092 => &["84"],
-            Self::V3485342026092 => &["85"],
-            Self::V3486342026092 => &["86"],
-            Self::V3487342026092 => &["87"],
-            Self::V33313320210520 => &["31"],
-            Self::V32803220131022 => &["80"],
-            Self::V32813220131022 => &["81"],
-            Self::V32823220131022 => &["82"],
-            Self::V32833220131022 => &["83"],
-            Self::V32843220131022 => &["84"],
-            Self::V32853220131022 => &["85"],
-            Self::V32863220131022 => &["86"],
-            Self::V32873220131022 => &["87"],
-            Self::V32933220131023 => &["93"],
-            Self::V32943220131023 => &["94"],
-            Self::V32963220131023 => &["96"],
-            Self::V32973220131023 => &["97"],
-            Self::V32523220131024 => &["52"],
-            Self::V32313220131025 => &["31"],
-            Self::V32893220131026 => &["89"],
-            Self::V3283Z3220140327 => &["83Z"],
-            Self::V3284Z3220140327 => &["84Z"],
-            Self::V3286ZE3220140327 => &["86ZE"],
-            Self::V3286ZR3220140327 => &["86ZR"],
-            Self::V3493342026093 => &["93"],
-            Self::V3494342026093 => &["94"],
-            Self::V3496342026093 => &["96"],
-            Self::V3497342026093 => &["97"],
-            Self::V313120091232 => &["81", "82", "83", "84", "85", "86", "87"],
-            Self::V31843120091233 => &["84"],
-            Self::V3139 => &["81", "82", "83", "84", "85", "86", "88"],
-            Self::V34501342026094 => &["50.1"],
-            Self::V34502342026094 => &["50.2"],
-            Self::V34511342026094 => &["51.1"],
-            Self::V34512342026094 => &["51.2"],
-            Self::V3452342026094 => &["52"],
-            Self::V318440 => &["84"],
-            Self::V31Order41 => &["93", "94", "96", "97"],
-            Self::V3431342026095 => &["31"],
-            Self::V3489B342026096 => &["89B"],
-            Self::V3489342026096 => &["89"],
-            Self::V3483Z342026098 => &["83Z"],
-            Self::V3484Z342026098 => &["84Z"],
-            Self::V3486ZE342026098 => &["86ZE"],
-            Self::V3486ZR342026098 => &["86ZR"],
+            Self::V33X80 => &["80"],
+            Self::V33X81 => &["81"],
+            Self::V33X82 => &["82"],
+            Self::V33X83 => &["83"],
+            Self::V33X84 => &["84"],
+            Self::V33X85 => &["85"],
+            Self::V33X86 => &["86"],
+            Self::V33X87 => &["87"],
+            Self::V33X93 => &["93"],
+            Self::V33X94 => &["94"],
+            Self::V33X96 => &["96"],
+            Self::V33X97 => &["97"],
+            Self::V33X50_1 => &["50.1"],
+            Self::V33X50_2 => &["50.2"],
+            Self::V33X51_1 => &["51.1"],
+            Self::V33X51_2 => &["51.2"],
+            Self::V33X52 => &["52"],
+            Self::V33X31D202301 => &["31"],
+            Self::V33X89B => &["89B"],
+            Self::V33X89 => &["89"],
+            Self::V33X83Z => &["83Z"],
+            Self::V33X84Z => &["84Z"],
+            Self::V33X86ZE => &["86ZE"],
+            Self::V33X86ZR => &["86ZR"],
+            Self::V34X80 => &["80"],
+            Self::V34X81 => &["81"],
+            Self::V34X82 => &["82"],
+            Self::V34X83 => &["83"],
+            Self::V34X84 => &["84"],
+            Self::V34X85 => &["85"],
+            Self::V34X86 => &["86"],
+            Self::V34X87 => &["87"],
+            Self::V33X31D202105 => &["31"],
+            Self::V32X80 => &["80"],
+            Self::V32X81 => &["81"],
+            Self::V32X82 => &["82"],
+            Self::V32X83 => &["83"],
+            Self::V32X84 => &["84"],
+            Self::V32X85 => &["85"],
+            Self::V32X86 => &["86"],
+            Self::V32X87 => &["87"],
+            Self::V32X93 => &["93"],
+            Self::V32X94 => &["94"],
+            Self::V32X96 => &["96"],
+            Self::V32X97 => &["97"],
+            Self::V32X52 => &["52"],
+            Self::V32X31 => &["31"],
+            Self::V32X89 => &["89"],
+            Self::V32X83Z => &["83Z"],
+            Self::V32X84Z => &["84Z"],
+            Self::V32X86ZE => &["86ZE"],
+            Self::V32X86ZR => &["86ZR"],
+            Self::V34X93 => &["93"],
+            Self::V34X94 => &["94"],
+            Self::V34X96 => &["96"],
+            Self::V34X97 => &["97"],
+            Self::V31AwardD200912 => &["81", "82", "83", "84", "85", "86", "87"],
+            Self::V31X84D200912 => &["84"],
+            Self::V31Award => &["81", "82", "83", "84", "85", "86", "88"],
+            Self::V34X50_1 => &["50.1"],
+            Self::V34X50_2 => &["50.2"],
+            Self::V34X51_1 => &["51.1"],
+            Self::V34X51_2 => &["51.2"],
+            Self::V34X52 => &["52"],
+            Self::V31X84 => &["84"],
+            Self::V31Order => &["93", "94", "96", "97"],
+            Self::V34X31 => &["31"],
+            Self::V34X89B => &["89B"],
+            Self::V34X89 => &["89"],
+            Self::V34X83Z => &["83Z"],
+            Self::V34X84Z => &["84Z"],
+            Self::V34X86ZE => &["86ZE"],
+            Self::V34X86ZR => &["86ZR"],
+        }
+    }
+
+    /// The child of `GAEB` that holds the phase, such as `Award`.
+    #[must_use]
+    pub fn family(self) -> &'static str {
+        match self {
+            Self::V33X80 => "Award",
+            Self::V33X81 => "Award",
+            Self::V33X82 => "Award",
+            Self::V33X83 => "Award",
+            Self::V33X84 => "Award",
+            Self::V33X85 => "Award",
+            Self::V33X86 => "Award",
+            Self::V33X87 => "Award",
+            Self::V33X93 => "Order",
+            Self::V33X94 => "Order",
+            Self::V33X96 => "Order",
+            Self::V33X97 => "Order",
+            Self::V33X50_1 => "ElementalCosting",
+            Self::V33X50_2 => "ElementalCosting",
+            Self::V33X51_1 => "ElementalCosting",
+            Self::V33X51_2 => "ElementalCosting",
+            Self::V33X52 => "Award",
+            Self::V33X31D202301 => "QtyDeterm",
+            Self::V33X89B => "Invoice",
+            Self::V33X89 => "Invoice",
+            Self::V33X83Z => "Award",
+            Self::V33X84Z => "Award",
+            Self::V33X86ZE => "Award",
+            Self::V33X86ZR => "Award",
+            Self::V34X80 => "Award",
+            Self::V34X81 => "Award",
+            Self::V34X82 => "Award",
+            Self::V34X83 => "Award",
+            Self::V34X84 => "Award",
+            Self::V34X85 => "Award",
+            Self::V34X86 => "Award",
+            Self::V34X87 => "Award",
+            Self::V33X31D202105 => "QtyDeterm",
+            Self::V32X80 => "Award",
+            Self::V32X81 => "Award",
+            Self::V32X82 => "Award",
+            Self::V32X83 => "Award",
+            Self::V32X84 => "Award",
+            Self::V32X85 => "Award",
+            Self::V32X86 => "Award",
+            Self::V32X87 => "Award",
+            Self::V32X93 => "Order",
+            Self::V32X94 => "Order",
+            Self::V32X96 => "Order",
+            Self::V32X97 => "Order",
+            Self::V32X52 => "Award",
+            Self::V32X31 => "QtyDeterm",
+            Self::V32X89 => "Invoice",
+            Self::V32X83Z => "Award",
+            Self::V32X84Z => "Award",
+            Self::V32X86ZE => "Award",
+            Self::V32X86ZR => "Award",
+            Self::V34X93 => "Order",
+            Self::V34X94 => "Order",
+            Self::V34X96 => "Order",
+            Self::V34X97 => "Order",
+            Self::V31AwardD200912 => "Award",
+            Self::V31X84D200912 => "Award",
+            Self::V31Award => "Award",
+            Self::V34X50_1 => "ElementalCosting",
+            Self::V34X50_2 => "ElementalCosting",
+            Self::V34X51_1 => "ElementalCosting",
+            Self::V34X51_2 => "ElementalCosting",
+            Self::V34X52 => "Award",
+            Self::V31X84 => "Award",
+            Self::V31Order => "Order",
+            Self::V34X31 => "QtyDeterm",
+            Self::V34X89B => "Invoice",
+            Self::V34X89 => "Invoice",
+            Self::V34X83Z => "Award",
+            Self::V34X84Z => "Award",
+            Self::V34X86ZE => "Award",
+            Self::V34X86ZR => "Award",
+        }
+    }
+
+    /// The value the XSD requires in `GAEBInfo/VersDate`, if it requires one.
+    #[must_use]
+    pub fn date(self) -> Option<&'static str> {
+        match self {
+            Self::V33X80 => Some("2021-05"),
+            Self::V33X81 => Some("2021-05"),
+            Self::V33X82 => Some("2021-05"),
+            Self::V33X83 => Some("2021-05"),
+            Self::V33X84 => Some("2021-05"),
+            Self::V33X85 => Some("2021-05"),
+            Self::V33X86 => Some("2021-05"),
+            Self::V33X87 => Some("2021-05"),
+            Self::V33X93 => Some("2021-05"),
+            Self::V33X94 => Some("2021-05"),
+            Self::V33X96 => Some("2021-05"),
+            Self::V33X97 => Some("2021-05"),
+            Self::V33X50_1 => Some("2021-05"),
+            Self::V33X50_2 => Some("2021-05"),
+            Self::V33X51_1 => Some("2021-05"),
+            Self::V33X51_2 => Some("2021-05"),
+            Self::V33X52 => Some("2021-05"),
+            Self::V33X31D202301 => Some("2023-01"),
+            Self::V33X89B => Some("2021-05"),
+            Self::V33X89 => Some("2021-05"),
+            Self::V33X83Z => Some("2021-05"),
+            Self::V33X84Z => Some("2021-05"),
+            Self::V33X86ZE => Some("2021-05"),
+            Self::V33X86ZR => Some("2021-05"),
+            Self::V34X80 => Some("2026-09"),
+            Self::V34X81 => Some("2026-09"),
+            Self::V34X82 => Some("2026-09"),
+            Self::V34X83 => Some("2026-09"),
+            Self::V34X84 => Some("2026-09"),
+            Self::V34X85 => Some("2026-09"),
+            Self::V34X86 => Some("2026-09"),
+            Self::V34X87 => Some("2026-09"),
+            Self::V33X31D202105 => Some("2021-05"),
+            Self::V32X80 => Some("2013-10"),
+            Self::V32X81 => Some("2013-10"),
+            Self::V32X82 => Some("2013-10"),
+            Self::V32X83 => Some("2013-10"),
+            Self::V32X84 => Some("2013-10"),
+            Self::V32X85 => Some("2013-10"),
+            Self::V32X86 => Some("2013-10"),
+            Self::V32X87 => Some("2013-10"),
+            Self::V32X93 => Some("2013-10"),
+            Self::V32X94 => Some("2013-10"),
+            Self::V32X96 => Some("2013-10"),
+            Self::V32X97 => Some("2013-10"),
+            Self::V32X52 => Some("2013-10"),
+            Self::V32X31 => Some("2013-10"),
+            Self::V32X89 => Some("2013-10"),
+            Self::V32X83Z => Some("2014-03"),
+            Self::V32X84Z => Some("2014-03"),
+            Self::V32X86ZE => Some("2014-03"),
+            Self::V32X86ZR => Some("2014-03"),
+            Self::V34X93 => Some("2026-09"),
+            Self::V34X94 => Some("2026-09"),
+            Self::V34X96 => Some("2026-09"),
+            Self::V34X97 => Some("2026-09"),
+            Self::V31AwardD200912 => Some("2009-12"),
+            Self::V31X84D200912 => Some("2009-12"),
+            Self::V31Award => None,
+            Self::V34X50_1 => Some("2026-09"),
+            Self::V34X50_2 => Some("2026-09"),
+            Self::V34X51_1 => Some("2026-09"),
+            Self::V34X51_2 => Some("2026-09"),
+            Self::V34X52 => Some("2026-09"),
+            Self::V31X84 => None,
+            Self::V31Order => None,
+            Self::V34X31 => Some("2026-09"),
+            Self::V34X89B => Some("2026-09"),
+            Self::V34X89 => Some("2026-09"),
+            Self::V34X83Z => Some("2026-09"),
+            Self::V34X84Z => Some("2026-09"),
+            Self::V34X86ZE => Some("2026-09"),
+            Self::V34X86ZR => Some("2026-09"),
         }
     }
 
     pub(crate) fn read(self, r: &mut Reader, n: Node<'_, '_>) -> central::Root {
         match self {
-            Self::V33803320210512 => {
-                central::Root::GAEB(xsd::gaeb::V1::read(r, n).into_central(self))
-            }
-            Self::V33813320210512 => {
-                central::Root::GAEB(xsd::gaeb::V2::read(r, n).into_central(self))
-            }
-            Self::V33823320210512 => {
-                central::Root::GAEB(xsd::gaeb::V2::read(r, n).into_central(self))
-            }
-            Self::V33833320210512 => {
-                central::Root::GAEB(xsd::gaeb::V3::read(r, n).into_central(self))
-            }
-            Self::V33843320210512 => {
-                central::Root::GAEB(xsd::gaeb::V4::read(r, n).into_central(self))
-            }
-            Self::V33853320210512 => {
-                central::Root::GAEB(xsd::gaeb::V5::read(r, n).into_central(self))
-            }
-            Self::V33863320210512 => {
-                central::Root::GAEB(xsd::gaeb::V6::read(r, n).into_central(self))
-            }
-            Self::V33873320210512 => {
-                central::Root::GAEB(xsd::gaeb::V7::read(r, n).into_central(self))
-            }
-            Self::V33933320210513 => {
-                central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self))
-            }
-            Self::V33943320210513 => {
-                central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self))
-            }
-            Self::V33963320210513 => {
-                central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self))
-            }
-            Self::V33973320210513 => {
-                central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self))
-            }
-            Self::V335013320210514 => {
+            Self::V33X80 => central::Root::GAEB(xsd::gaeb::V1::read(r, n).into_central(self)),
+            Self::V33X81 => central::Root::GAEB(xsd::gaeb::V2::read(r, n).into_central(self)),
+            Self::V33X82 => central::Root::GAEB(xsd::gaeb::V2::read(r, n).into_central(self)),
+            Self::V33X83 => central::Root::GAEB(xsd::gaeb::V3::read(r, n).into_central(self)),
+            Self::V33X84 => central::Root::GAEB(xsd::gaeb::V4::read(r, n).into_central(self)),
+            Self::V33X85 => central::Root::GAEB(xsd::gaeb::V5::read(r, n).into_central(self)),
+            Self::V33X86 => central::Root::GAEB(xsd::gaeb::V6::read(r, n).into_central(self)),
+            Self::V33X87 => central::Root::GAEB(xsd::gaeb::V7::read(r, n).into_central(self)),
+            Self::V33X93 => central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self)),
+            Self::V33X94 => central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self)),
+            Self::V33X96 => central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self)),
+            Self::V33X97 => central::Root::GAEB(xsd::gaeb::V8::read(r, n).into_central(self)),
+            Self::V33X50_1 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V1::read(r, n).into_central(self))
             }
-            Self::V335023320210514 => {
+            Self::V33X50_2 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V2::read(r, n).into_central(self))
             }
-            Self::V335113320210514 => {
+            Self::V33X51_1 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V3::read(r, n).into_central(self))
             }
-            Self::V335123320210514 => {
+            Self::V33X51_2 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V4::read(r, n).into_central(self))
             }
-            Self::V33523320210514 => {
-                central::Root::GAEB(xsd::gaeb::V9::read(r, n).into_central(self))
-            }
-            Self::V33313320230115 => {
+            Self::V33X52 => central::Root::GAEB(xsd::gaeb::V9::read(r, n).into_central(self)),
+            Self::V33X31D202301 => {
                 central::Root::GAEB(xsd::gaeb::V10::read(r, n).into_central(self))
             }
-            Self::V3389B3320210516 => {
-                central::Root::GAEB(xsd::gaeb::V11::read(r, n).into_central(self))
-            }
-            Self::V33893320210516 => {
-                central::Root::GAEB(xsd::gaeb::V12::read(r, n).into_central(self))
-            }
-            Self::V3383Z3320210518 => {
-                central::Root::GAEB(xsd::gaeb::V13::read(r, n).into_central(self))
-            }
-            Self::V3384Z3320210518 => {
-                central::Root::GAEB(xsd::gaeb::V14::read(r, n).into_central(self))
-            }
-            Self::V3386ZE3320210518 => {
-                central::Root::GAEB(xsd::gaeb::V15::read(r, n).into_central(self))
-            }
-            Self::V3386ZR3320210518 => {
-                central::Root::GAEB(xsd::gaeb::V16::read(r, n).into_central(self))
-            }
-            Self::V3480342026092 => {
-                central::Root::GAEB(xsd::gaeb::V17::read(r, n).into_central(self))
-            }
-            Self::V3481342026092 => {
-                central::Root::GAEB(xsd::gaeb::V18::read(r, n).into_central(self))
-            }
-            Self::V3482342026092 => {
-                central::Root::GAEB(xsd::gaeb::V18::read(r, n).into_central(self))
-            }
-            Self::V3483342026092 => {
-                central::Root::GAEB(xsd::gaeb::V19::read(r, n).into_central(self))
-            }
-            Self::V3484342026092 => {
-                central::Root::GAEB(xsd::gaeb::V20::read(r, n).into_central(self))
-            }
-            Self::V3485342026092 => {
-                central::Root::GAEB(xsd::gaeb::V21::read(r, n).into_central(self))
-            }
-            Self::V3486342026092 => {
-                central::Root::GAEB(xsd::gaeb::V22::read(r, n).into_central(self))
-            }
-            Self::V3487342026092 => {
-                central::Root::GAEB(xsd::gaeb::V23::read(r, n).into_central(self))
-            }
-            Self::V33313320210520 => {
+            Self::V33X89B => central::Root::GAEB(xsd::gaeb::V11::read(r, n).into_central(self)),
+            Self::V33X89 => central::Root::GAEB(xsd::gaeb::V12::read(r, n).into_central(self)),
+            Self::V33X83Z => central::Root::GAEB(xsd::gaeb::V13::read(r, n).into_central(self)),
+            Self::V33X84Z => central::Root::GAEB(xsd::gaeb::V14::read(r, n).into_central(self)),
+            Self::V33X86ZE => central::Root::GAEB(xsd::gaeb::V15::read(r, n).into_central(self)),
+            Self::V33X86ZR => central::Root::GAEB(xsd::gaeb::V16::read(r, n).into_central(self)),
+            Self::V34X80 => central::Root::GAEB(xsd::gaeb::V17::read(r, n).into_central(self)),
+            Self::V34X81 => central::Root::GAEB(xsd::gaeb::V18::read(r, n).into_central(self)),
+            Self::V34X82 => central::Root::GAEB(xsd::gaeb::V18::read(r, n).into_central(self)),
+            Self::V34X83 => central::Root::GAEB(xsd::gaeb::V19::read(r, n).into_central(self)),
+            Self::V34X84 => central::Root::GAEB(xsd::gaeb::V20::read(r, n).into_central(self)),
+            Self::V34X85 => central::Root::GAEB(xsd::gaeb::V21::read(r, n).into_central(self)),
+            Self::V34X86 => central::Root::GAEB(xsd::gaeb::V22::read(r, n).into_central(self)),
+            Self::V34X87 => central::Root::GAEB(xsd::gaeb::V23::read(r, n).into_central(self)),
+            Self::V33X31D202105 => {
                 central::Root::GAEB(xsd::gaeb::V24::read(r, n).into_central(self))
             }
-            Self::V32803220131022 => {
-                central::Root::GAEB(xsd::gaeb::V25::read(r, n).into_central(self))
-            }
-            Self::V32813220131022 => {
-                central::Root::GAEB(xsd::gaeb::V26::read(r, n).into_central(self))
-            }
-            Self::V32823220131022 => {
-                central::Root::GAEB(xsd::gaeb::V26::read(r, n).into_central(self))
-            }
-            Self::V32833220131022 => {
-                central::Root::GAEB(xsd::gaeb::V27::read(r, n).into_central(self))
-            }
-            Self::V32843220131022 => {
-                central::Root::GAEB(xsd::gaeb::V28::read(r, n).into_central(self))
-            }
-            Self::V32853220131022 => {
-                central::Root::GAEB(xsd::gaeb::V29::read(r, n).into_central(self))
-            }
-            Self::V32863220131022 => {
-                central::Root::GAEB(xsd::gaeb::V30::read(r, n).into_central(self))
-            }
-            Self::V32873220131022 => {
-                central::Root::GAEB(xsd::gaeb::V31::read(r, n).into_central(self))
-            }
-            Self::V32933220131023 => {
-                central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self))
-            }
-            Self::V32943220131023 => {
-                central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self))
-            }
-            Self::V32963220131023 => {
-                central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self))
-            }
-            Self::V32973220131023 => {
-                central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self))
-            }
-            Self::V32523220131024 => {
-                central::Root::GAEB(xsd::gaeb::V33::read(r, n).into_central(self))
-            }
-            Self::V32313220131025 => {
-                central::Root::GAEB(xsd::gaeb::V34::read(r, n).into_central(self))
-            }
-            Self::V32893220131026 => {
-                central::Root::GAEB(xsd::gaeb::V35::read(r, n).into_central(self))
-            }
-            Self::V3283Z3220140327 => {
-                central::Root::GAEB(xsd::gaeb::V36::read(r, n).into_central(self))
-            }
-            Self::V3284Z3220140327 => {
-                central::Root::GAEB(xsd::gaeb::V37::read(r, n).into_central(self))
-            }
-            Self::V3286ZE3220140327 => {
-                central::Root::GAEB(xsd::gaeb::V38::read(r, n).into_central(self))
-            }
-            Self::V3286ZR3220140327 => {
-                central::Root::GAEB(xsd::gaeb::V39::read(r, n).into_central(self))
-            }
-            Self::V3493342026093 => {
-                central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self))
-            }
-            Self::V3494342026093 => {
-                central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self))
-            }
-            Self::V3496342026093 => {
-                central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self))
-            }
-            Self::V3497342026093 => {
-                central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self))
-            }
-            Self::V313120091232 => {
+            Self::V32X80 => central::Root::GAEB(xsd::gaeb::V25::read(r, n).into_central(self)),
+            Self::V32X81 => central::Root::GAEB(xsd::gaeb::V26::read(r, n).into_central(self)),
+            Self::V32X82 => central::Root::GAEB(xsd::gaeb::V26::read(r, n).into_central(self)),
+            Self::V32X83 => central::Root::GAEB(xsd::gaeb::V27::read(r, n).into_central(self)),
+            Self::V32X84 => central::Root::GAEB(xsd::gaeb::V28::read(r, n).into_central(self)),
+            Self::V32X85 => central::Root::GAEB(xsd::gaeb::V29::read(r, n).into_central(self)),
+            Self::V32X86 => central::Root::GAEB(xsd::gaeb::V30::read(r, n).into_central(self)),
+            Self::V32X87 => central::Root::GAEB(xsd::gaeb::V31::read(r, n).into_central(self)),
+            Self::V32X93 => central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self)),
+            Self::V32X94 => central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self)),
+            Self::V32X96 => central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self)),
+            Self::V32X97 => central::Root::GAEB(xsd::gaeb::V32::read(r, n).into_central(self)),
+            Self::V32X52 => central::Root::GAEB(xsd::gaeb::V33::read(r, n).into_central(self)),
+            Self::V32X31 => central::Root::GAEB(xsd::gaeb::V34::read(r, n).into_central(self)),
+            Self::V32X89 => central::Root::GAEB(xsd::gaeb::V35::read(r, n).into_central(self)),
+            Self::V32X83Z => central::Root::GAEB(xsd::gaeb::V36::read(r, n).into_central(self)),
+            Self::V32X84Z => central::Root::GAEB(xsd::gaeb::V37::read(r, n).into_central(self)),
+            Self::V32X86ZE => central::Root::GAEB(xsd::gaeb::V38::read(r, n).into_central(self)),
+            Self::V32X86ZR => central::Root::GAEB(xsd::gaeb::V39::read(r, n).into_central(self)),
+            Self::V34X93 => central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self)),
+            Self::V34X94 => central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self)),
+            Self::V34X96 => central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self)),
+            Self::V34X97 => central::Root::GAEB(xsd::gaeb::V40::read(r, n).into_central(self)),
+            Self::V31AwardD200912 => {
                 central::Root::GAEB(xsd::gaeb::V41::read(r, n).into_central(self))
             }
-            Self::V31843120091233 => {
+            Self::V31X84D200912 => {
                 central::Root::GAEB(xsd::gaeb::V42::read(r, n).into_central(self))
             }
-            Self::V3139 => central::Root::GAEB(xsd::gaeb::V41::read(r, n).into_central(self)),
-            Self::V34501342026094 => {
+            Self::V31Award => central::Root::GAEB(xsd::gaeb::V43::read(r, n).into_central(self)),
+            Self::V34X50_1 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V5::read(r, n).into_central(self))
             }
-            Self::V34502342026094 => {
+            Self::V34X50_2 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V6::read(r, n).into_central(self))
             }
-            Self::V34511342026094 => {
+            Self::V34X51_1 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V7::read(r, n).into_central(self))
             }
-            Self::V34512342026094 => {
+            Self::V34X51_2 => {
                 central::Root::GAEBCost(xsd::gaeb_cost::V8::read(r, n).into_central(self))
             }
-            Self::V3452342026094 => {
-                central::Root::GAEB(xsd::gaeb::V43::read(r, n).into_central(self))
-            }
-            Self::V318440 => central::Root::GAEB(xsd::gaeb::V42::read(r, n).into_central(self)),
-            Self::V31Order41 => central::Root::GAEB(xsd::gaeb::V44::read(r, n).into_central(self)),
-            Self::V3431342026095 => {
-                central::Root::GAEB(xsd::gaeb::V45::read(r, n).into_central(self))
-            }
-            Self::V3489B342026096 => {
-                central::Root::GAEB(xsd::gaeb::V46::read(r, n).into_central(self))
-            }
-            Self::V3489342026096 => {
-                central::Root::GAEB(xsd::gaeb::V47::read(r, n).into_central(self))
-            }
-            Self::V3483Z342026098 => {
-                central::Root::GAEB(xsd::gaeb::V48::read(r, n).into_central(self))
-            }
-            Self::V3484Z342026098 => {
-                central::Root::GAEB(xsd::gaeb::V49::read(r, n).into_central(self))
-            }
-            Self::V3486ZE342026098 => {
-                central::Root::GAEB(xsd::gaeb::V50::read(r, n).into_central(self))
-            }
-            Self::V3486ZR342026098 => {
-                central::Root::GAEB(xsd::gaeb::V51::read(r, n).into_central(self))
-            }
+            Self::V34X52 => central::Root::GAEB(xsd::gaeb::V44::read(r, n).into_central(self)),
+            Self::V31X84 => central::Root::GAEB(xsd::gaeb::V45::read(r, n).into_central(self)),
+            Self::V31Order => central::Root::GAEB(xsd::gaeb::V46::read(r, n).into_central(self)),
+            Self::V34X31 => central::Root::GAEB(xsd::gaeb::V47::read(r, n).into_central(self)),
+            Self::V34X89B => central::Root::GAEB(xsd::gaeb::V48::read(r, n).into_central(self)),
+            Self::V34X89 => central::Root::GAEB(xsd::gaeb::V49::read(r, n).into_central(self)),
+            Self::V34X83Z => central::Root::GAEB(xsd::gaeb::V50::read(r, n).into_central(self)),
+            Self::V34X84Z => central::Root::GAEB(xsd::gaeb::V51::read(r, n).into_central(self)),
+            Self::V34X86ZE => central::Root::GAEB(xsd::gaeb::V52::read(r, n).into_central(self)),
+            Self::V34X86ZR => central::Root::GAEB(xsd::gaeb::V53::read(r, n).into_central(self)),
         }
     }
 
     pub(crate) fn write(self, root: &central::Root, to: &mut To, w: &mut Writer) {
         match (self, root) {
-            (Self::V33803320210512, central::Root::GAEB(x)) => {
+            (Self::V33X80, central::Root::GAEB(x)) => {
                 xsd::gaeb::V1::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33813320210512, central::Root::GAEB(x)) => {
+            (Self::V33X81, central::Root::GAEB(x)) => {
                 xsd::gaeb::V2::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33823320210512, central::Root::GAEB(x)) => {
+            (Self::V33X82, central::Root::GAEB(x)) => {
                 xsd::gaeb::V2::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33833320210512, central::Root::GAEB(x)) => {
+            (Self::V33X83, central::Root::GAEB(x)) => {
                 xsd::gaeb::V3::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33843320210512, central::Root::GAEB(x)) => {
+            (Self::V33X84, central::Root::GAEB(x)) => {
                 xsd::gaeb::V4::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33853320210512, central::Root::GAEB(x)) => {
+            (Self::V33X85, central::Root::GAEB(x)) => {
                 xsd::gaeb::V5::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33863320210512, central::Root::GAEB(x)) => {
+            (Self::V33X86, central::Root::GAEB(x)) => {
                 xsd::gaeb::V6::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33873320210512, central::Root::GAEB(x)) => {
+            (Self::V33X87, central::Root::GAEB(x)) => {
                 xsd::gaeb::V7::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33933320210513, central::Root::GAEB(x)) => {
+            (Self::V33X93, central::Root::GAEB(x)) => {
                 xsd::gaeb::V8::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33943320210513, central::Root::GAEB(x)) => {
+            (Self::V33X94, central::Root::GAEB(x)) => {
                 xsd::gaeb::V8::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33963320210513, central::Root::GAEB(x)) => {
+            (Self::V33X96, central::Root::GAEB(x)) => {
                 xsd::gaeb::V8::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33973320210513, central::Root::GAEB(x)) => {
+            (Self::V33X97, central::Root::GAEB(x)) => {
                 xsd::gaeb::V8::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V335013320210514, central::Root::GAEBCost(x)) => {
+            (Self::V33X50_1, central::Root::GAEBCost(x)) => {
                 xsd::gaeb_cost::V1::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V335023320210514, central::Root::GAEBCost(x)) => {
+            (Self::V33X50_2, central::Root::GAEBCost(x)) => {
                 xsd::gaeb_cost::V2::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V335113320210514, central::Root::GAEBCost(x)) => {
+            (Self::V33X51_1, central::Root::GAEBCost(x)) => {
                 xsd::gaeb_cost::V3::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V335123320210514, central::Root::GAEBCost(x)) => {
+            (Self::V33X51_2, central::Root::GAEBCost(x)) => {
                 xsd::gaeb_cost::V4::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33523320210514, central::Root::GAEB(x)) => {
+            (Self::V33X52, central::Root::GAEB(x)) => {
                 xsd::gaeb::V9::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33313320230115, central::Root::GAEB(x)) => {
+            (Self::V33X31D202301, central::Root::GAEB(x)) => {
                 xsd::gaeb::V10::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3389B3320210516, central::Root::GAEB(x)) => {
+            (Self::V33X89B, central::Root::GAEB(x)) => {
                 xsd::gaeb::V11::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33893320210516, central::Root::GAEB(x)) => {
+            (Self::V33X89, central::Root::GAEB(x)) => {
                 xsd::gaeb::V12::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3383Z3320210518, central::Root::GAEB(x)) => {
+            (Self::V33X83Z, central::Root::GAEB(x)) => {
                 xsd::gaeb::V13::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3384Z3320210518, central::Root::GAEB(x)) => {
+            (Self::V33X84Z, central::Root::GAEB(x)) => {
                 xsd::gaeb::V14::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3386ZE3320210518, central::Root::GAEB(x)) => {
+            (Self::V33X86ZE, central::Root::GAEB(x)) => {
                 xsd::gaeb::V15::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3386ZR3320210518, central::Root::GAEB(x)) => {
+            (Self::V33X86ZR, central::Root::GAEB(x)) => {
                 xsd::gaeb::V16::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3480342026092, central::Root::GAEB(x)) => {
+            (Self::V34X80, central::Root::GAEB(x)) => {
                 xsd::gaeb::V17::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3481342026092, central::Root::GAEB(x)) => {
+            (Self::V34X81, central::Root::GAEB(x)) => {
                 xsd::gaeb::V18::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3482342026092, central::Root::GAEB(x)) => {
+            (Self::V34X82, central::Root::GAEB(x)) => {
                 xsd::gaeb::V18::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3483342026092, central::Root::GAEB(x)) => {
+            (Self::V34X83, central::Root::GAEB(x)) => {
                 xsd::gaeb::V19::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3484342026092, central::Root::GAEB(x)) => {
+            (Self::V34X84, central::Root::GAEB(x)) => {
                 xsd::gaeb::V20::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3485342026092, central::Root::GAEB(x)) => {
+            (Self::V34X85, central::Root::GAEB(x)) => {
                 xsd::gaeb::V21::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3486342026092, central::Root::GAEB(x)) => {
+            (Self::V34X86, central::Root::GAEB(x)) => {
                 xsd::gaeb::V22::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3487342026092, central::Root::GAEB(x)) => {
+            (Self::V34X87, central::Root::GAEB(x)) => {
                 xsd::gaeb::V23::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V33313320210520, central::Root::GAEB(x)) => {
+            (Self::V33X31D202105, central::Root::GAEB(x)) => {
                 xsd::gaeb::V24::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32803220131022, central::Root::GAEB(x)) => {
+            (Self::V32X80, central::Root::GAEB(x)) => {
                 xsd::gaeb::V25::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32813220131022, central::Root::GAEB(x)) => {
+            (Self::V32X81, central::Root::GAEB(x)) => {
                 xsd::gaeb::V26::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32823220131022, central::Root::GAEB(x)) => {
+            (Self::V32X82, central::Root::GAEB(x)) => {
                 xsd::gaeb::V26::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32833220131022, central::Root::GAEB(x)) => {
+            (Self::V32X83, central::Root::GAEB(x)) => {
                 xsd::gaeb::V27::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32843220131022, central::Root::GAEB(x)) => {
+            (Self::V32X84, central::Root::GAEB(x)) => {
                 xsd::gaeb::V28::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32853220131022, central::Root::GAEB(x)) => {
+            (Self::V32X85, central::Root::GAEB(x)) => {
                 xsd::gaeb::V29::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32863220131022, central::Root::GAEB(x)) => {
+            (Self::V32X86, central::Root::GAEB(x)) => {
                 xsd::gaeb::V30::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32873220131022, central::Root::GAEB(x)) => {
+            (Self::V32X87, central::Root::GAEB(x)) => {
                 xsd::gaeb::V31::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32933220131023, central::Root::GAEB(x)) => {
+            (Self::V32X93, central::Root::GAEB(x)) => {
                 xsd::gaeb::V32::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32943220131023, central::Root::GAEB(x)) => {
+            (Self::V32X94, central::Root::GAEB(x)) => {
                 xsd::gaeb::V32::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32963220131023, central::Root::GAEB(x)) => {
+            (Self::V32X96, central::Root::GAEB(x)) => {
                 xsd::gaeb::V32::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32973220131023, central::Root::GAEB(x)) => {
+            (Self::V32X97, central::Root::GAEB(x)) => {
                 xsd::gaeb::V32::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32523220131024, central::Root::GAEB(x)) => {
+            (Self::V32X52, central::Root::GAEB(x)) => {
                 xsd::gaeb::V33::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32313220131025, central::Root::GAEB(x)) => {
+            (Self::V32X31, central::Root::GAEB(x)) => {
                 xsd::gaeb::V34::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V32893220131026, central::Root::GAEB(x)) => {
+            (Self::V32X89, central::Root::GAEB(x)) => {
                 xsd::gaeb::V35::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3283Z3220140327, central::Root::GAEB(x)) => {
+            (Self::V32X83Z, central::Root::GAEB(x)) => {
                 xsd::gaeb::V36::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3284Z3220140327, central::Root::GAEB(x)) => {
+            (Self::V32X84Z, central::Root::GAEB(x)) => {
                 xsd::gaeb::V37::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3286ZE3220140327, central::Root::GAEB(x)) => {
+            (Self::V32X86ZE, central::Root::GAEB(x)) => {
                 xsd::gaeb::V38::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3286ZR3220140327, central::Root::GAEB(x)) => {
+            (Self::V32X86ZR, central::Root::GAEB(x)) => {
                 xsd::gaeb::V39::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3493342026093, central::Root::GAEB(x)) => {
+            (Self::V34X93, central::Root::GAEB(x)) => {
                 xsd::gaeb::V40::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3494342026093, central::Root::GAEB(x)) => {
+            (Self::V34X94, central::Root::GAEB(x)) => {
                 xsd::gaeb::V40::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3496342026093, central::Root::GAEB(x)) => {
+            (Self::V34X96, central::Root::GAEB(x)) => {
                 xsd::gaeb::V40::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3497342026093, central::Root::GAEB(x)) => {
+            (Self::V34X97, central::Root::GAEB(x)) => {
                 xsd::gaeb::V40::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V313120091232, central::Root::GAEB(x)) => {
+            (Self::V31AwardD200912, central::Root::GAEB(x)) => {
                 xsd::gaeb::V41::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V31843120091233, central::Root::GAEB(x)) => {
+            (Self::V31X84D200912, central::Root::GAEB(x)) => {
                 xsd::gaeb::V42::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3139, central::Root::GAEB(x)) => {
-                xsd::gaeb::V41::from_central(x, to).write(w, "GAEB");
-            }
-            (Self::V34501342026094, central::Root::GAEBCost(x)) => {
-                xsd::gaeb_cost::V5::from_central(x, to).write(w, "GAEB");
-            }
-            (Self::V34502342026094, central::Root::GAEBCost(x)) => {
-                xsd::gaeb_cost::V6::from_central(x, to).write(w, "GAEB");
-            }
-            (Self::V34511342026094, central::Root::GAEBCost(x)) => {
-                xsd::gaeb_cost::V7::from_central(x, to).write(w, "GAEB");
-            }
-            (Self::V34512342026094, central::Root::GAEBCost(x)) => {
-                xsd::gaeb_cost::V8::from_central(x, to).write(w, "GAEB");
-            }
-            (Self::V3452342026094, central::Root::GAEB(x)) => {
+            (Self::V31Award, central::Root::GAEB(x)) => {
                 xsd::gaeb::V43::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V318440, central::Root::GAEB(x)) => {
-                xsd::gaeb::V42::from_central(x, to).write(w, "GAEB");
+            (Self::V34X50_1, central::Root::GAEBCost(x)) => {
+                xsd::gaeb_cost::V5::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V31Order41, central::Root::GAEB(x)) => {
+            (Self::V34X50_2, central::Root::GAEBCost(x)) => {
+                xsd::gaeb_cost::V6::from_central(x, to).write(w, "GAEB");
+            }
+            (Self::V34X51_1, central::Root::GAEBCost(x)) => {
+                xsd::gaeb_cost::V7::from_central(x, to).write(w, "GAEB");
+            }
+            (Self::V34X51_2, central::Root::GAEBCost(x)) => {
+                xsd::gaeb_cost::V8::from_central(x, to).write(w, "GAEB");
+            }
+            (Self::V34X52, central::Root::GAEB(x)) => {
                 xsd::gaeb::V44::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3431342026095, central::Root::GAEB(x)) => {
+            (Self::V31X84, central::Root::GAEB(x)) => {
                 xsd::gaeb::V45::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3489B342026096, central::Root::GAEB(x)) => {
+            (Self::V31Order, central::Root::GAEB(x)) => {
                 xsd::gaeb::V46::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3489342026096, central::Root::GAEB(x)) => {
+            (Self::V34X31, central::Root::GAEB(x)) => {
                 xsd::gaeb::V47::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3483Z342026098, central::Root::GAEB(x)) => {
+            (Self::V34X89B, central::Root::GAEB(x)) => {
                 xsd::gaeb::V48::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3484Z342026098, central::Root::GAEB(x)) => {
+            (Self::V34X89, central::Root::GAEB(x)) => {
                 xsd::gaeb::V49::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3486ZE342026098, central::Root::GAEB(x)) => {
+            (Self::V34X83Z, central::Root::GAEB(x)) => {
                 xsd::gaeb::V50::from_central(x, to).write(w, "GAEB");
             }
-            (Self::V3486ZR342026098, central::Root::GAEB(x)) => {
+            (Self::V34X84Z, central::Root::GAEB(x)) => {
                 xsd::gaeb::V51::from_central(x, to).write(w, "GAEB");
+            }
+            (Self::V34X86ZE, central::Root::GAEB(x)) => {
+                xsd::gaeb::V52::from_central(x, to).write(w, "GAEB");
+            }
+            (Self::V34X86ZR, central::Root::GAEB(x)) => {
+                xsd::gaeb::V53::from_central(x, to).write(w, "GAEB");
             }
             _ => to.lose_root(),
         }

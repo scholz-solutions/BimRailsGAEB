@@ -24,7 +24,7 @@ fn check_header(source: &QtyDeterm, reply: &QtyDeterm, errors: &mut Vec<Issue>) 
         }
     }
     if reply.edition.is_none() || source.method_at.is_some() && source.edition != reply.edition {
-        let at = reply.method_at.unwrap_or(reply.at);
+        let at = reply.method_at.unwrap_or(reply.at.into());
         errors.push(Issue::new(
             at,
             "measurement.method",
@@ -130,7 +130,7 @@ fn compare_entry(original: &Entry, actual: &Entry, errors: &mut Vec<Issue>) {
         != actual.stated.as_ref().map(crate::Decimal::value)
     {
         errors.push(Issue::new(
-            actual.quantity.unwrap_or(at),
+            actual.quantity.unwrap_or(at.into()),
             "measurement.quantity",
             "changed takeoff Qty",
             SOURCE,

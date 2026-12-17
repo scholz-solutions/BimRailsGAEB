@@ -10,7 +10,7 @@ import bimrails_gaeb as gaeb
 import pytest
 import xmlschema
 from branches import Component
-from canonical import same, subtree
+from canonical import XML_SPACE, same, subtree
 from generate import Draw, Options, values
 from hypothesis import event
 from hypothesis import strategies as st
@@ -444,11 +444,13 @@ def inspect_entry(
     assert result[0].get("RNoPart") == number
     label = result[0].find("{*}" + field)
     assert label is not None
-    assert "".join(label.itertext()) == text
+    # Canonical XML 2.0 trims the XML whitespace around the content (goals:
+    # round trip), and only that: not U+00A0 as str.strip would.
+    assert "".join(label.itertext()) == text.strip(XML_SPACE)
     if qty is not None:
         stated = Decimal(str(result[0].findtext("{*}Qty")))
         assert stated.as_tuple() == qty.as_tuple()
-        assert result[0].findtext("{*}QU") == unit
+        assert result[0].findtext("{*}QU") == (unit or "").strip(XML_SPACE)
     event("constructed " + ET.QName(result[0]).localname)
 
 

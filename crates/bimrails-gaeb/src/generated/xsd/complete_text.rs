@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V1>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -29,7 +31,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -83,6 +88,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_tsa {
@@ -100,7 +106,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -115,6 +122,7 @@ impl V1 {
         v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
             Some(super::outline_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }
@@ -124,6 +132,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> =
@@ -131,7 +140,10 @@ static GRAMMAR_2: LazyLock<Regex> =
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -164,6 +176,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.detail_txt {
@@ -172,7 +185,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -185,6 +199,7 @@ impl V2 {
         v.detail_txt = to.one("DetailTxt", c.detail_txt.as_ref(), |x, to| {
             Some(super::boq_text::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }
@@ -196,6 +211,7 @@ pub(crate) struct V3 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V3>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -204,7 +220,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -251,6 +270,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_tsa {
@@ -265,7 +285,9 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
+            to.require(c.outline_text.is_some(), "OutlineText");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -280,6 +302,8 @@ impl V3 {
         v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
             Some(super::outline_text::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
+        to.require(v.outline_text.is_some(), "OutlineText");
         v
     }
 }
@@ -292,6 +316,7 @@ pub(crate) struct V4 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V4>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -301,7 +326,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -355,6 +383,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_tsa {
@@ -372,7 +401,8 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -387,6 +417,7 @@ impl V4 {
         v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
             Some(super::outline_text::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }
@@ -396,6 +427,7 @@ impl V4 {
 pub(crate) struct V5 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V5>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> =
@@ -403,7 +435,10 @@ static GRAMMAR_5: LazyLock<Regex> =
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -436,6 +471,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.detail_txt {
@@ -444,7 +480,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -457,6 +494,7 @@ impl V5 {
         v.detail_txt = to.one("DetailTxt", c.detail_txt.as_ref(), |x, to| {
             Some(super::boq_text::V5::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }
@@ -468,6 +506,7 @@ pub(crate) struct V6 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V6>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -476,7 +515,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -523,6 +565,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_tsa {
@@ -537,7 +580,9 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
+            to.require(c.outline_text.is_some(), "OutlineText");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -552,6 +597,8 @@ impl V6 {
         v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
             Some(super::outline_text::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
+        to.require(v.outline_text.is_some(), "OutlineText");
         v
     }
 }
@@ -564,6 +611,7 @@ pub(crate) struct V7 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V7>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -573,7 +621,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -627,6 +678,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_tsa {
@@ -644,7 +696,8 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -659,6 +712,7 @@ impl V7 {
         v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
             Some(super::outline_text::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }
@@ -668,6 +722,7 @@ impl V7 {
 pub(crate) struct V8 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V8>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> =
@@ -675,7 +730,10 @@ static GRAMMAR_8: LazyLock<Regex> =
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -708,6 +766,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.detail_txt {
@@ -716,7 +775,8 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -729,6 +789,7 @@ impl V8 {
         v.detail_txt = to.one("DetailTxt", c.detail_txt.as_ref(), |x, to| {
             Some(super::boq_text::V8::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }
@@ -741,6 +802,7 @@ pub(crate) struct V9 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V9>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -750,7 +812,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -804,6 +869,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_tsa {
@@ -821,7 +887,8 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -836,6 +903,7 @@ impl V9 {
         v.outline_text = to.one("OutlineText", c.outline_text.as_ref(), |x, to| {
             Some(super::outline_text::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_txt.is_some(), "DetailTxt");
         v
     }
 }

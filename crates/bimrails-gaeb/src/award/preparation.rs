@@ -172,7 +172,7 @@ fn terms(
 }
 
 struct Quote<'a> {
-    position: &'a Position,
+    position: &'a Position<'a>,
     input: ItemFacts,
     percentage: Option<&'a Decimal>,
 }
@@ -191,7 +191,7 @@ impl Plan {
                 .and_then(|&i| award.positions.get(i))
                 .ok_or_else(|| issue(award.offset, "unknown bidder comment item"))?;
             let at = item.item.offset;
-            if award.comment_permission.is_none() {
+            if award.comment_permission().is_none() {
                 return Err(issue(at, "bidder comments were not enabled by X83"));
             }
             if item.markup.is_some() {

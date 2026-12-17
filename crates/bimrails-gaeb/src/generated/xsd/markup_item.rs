@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -42,6 +44,7 @@ pub(crate) struct V1 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -50,7 +53,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -237,6 +243,7 @@ impl V1 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -308,7 +315,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -333,7 +342,9 @@ impl V1 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -344,12 +355,18 @@ impl V1 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V1::from_central(x, to)).map(Box::new)
         });
@@ -359,6 +376,8 @@ impl V1 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -384,6 +403,7 @@ pub(crate) struct V2 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -392,7 +412,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -523,6 +546,7 @@ impl V2 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -570,7 +594,9 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -598,7 +624,9 @@ impl V2 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -615,6 +643,8 @@ impl V2 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -631,6 +661,7 @@ pub(crate) struct V3 {
     pub(crate) it: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V5>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -640,7 +671,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -710,6 +744,7 @@ impl V3 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.it_markup {
@@ -730,7 +765,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -758,12 +793,18 @@ impl V3 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.check_note.len(), "CheckNote");
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
@@ -795,6 +836,7 @@ pub(crate) struct V4 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -803,7 +845,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -955,6 +1000,7 @@ impl V4 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -1011,7 +1057,9 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1034,7 +1082,9 @@ impl V4 {
         v.provis = to.one("Provis", c.provis.as_ref(), |x, _| Some(x.clone()));
         v.hour_it = to.one("HourIt", c.hour_it.as_ref(), |x, _| Some(x.clone()));
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -1045,12 +1095,18 @@ impl V4 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -1060,6 +1116,8 @@ impl V4 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -1093,6 +1151,7 @@ pub(crate) struct V5 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -1101,7 +1160,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1288,6 +1350,7 @@ impl V5 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -1359,7 +1422,11 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.it_markup.is_some(), "ITMarkup");
+            to.require(c.markup.is_some(), "Markup");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1384,7 +1451,9 @@ impl V5 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -1395,12 +1464,18 @@ impl V5 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -1410,6 +1485,10 @@ impl V5 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.it_markup.is_some(), "ITMarkup");
+        to.require(v.markup.is_some(), "Markup");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -1443,6 +1522,7 @@ pub(crate) struct V6 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -1451,7 +1531,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1638,6 +1721,7 @@ impl V6 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -1709,7 +1793,10 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1734,7 +1821,9 @@ impl V6 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -1745,12 +1834,18 @@ impl V6 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -1760,6 +1855,9 @@ impl V6 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -1793,6 +1891,7 @@ pub(crate) struct V7 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -1801,7 +1900,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1988,6 +2090,7 @@ impl V7 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -2059,7 +2162,8 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2084,7 +2188,9 @@ impl V7 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -2095,12 +2201,18 @@ impl V7 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -2110,6 +2222,7 @@ impl V7 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -2142,6 +2255,7 @@ pub(crate) struct V8 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -2150,7 +2264,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2327,6 +2444,7 @@ impl V8 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -2395,7 +2513,12 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.it_markup.is_some(), "ITMarkup");
+            to.require(c.markup.is_some(), "Markup");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2420,7 +2543,9 @@ impl V8 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -2431,12 +2556,18 @@ impl V8 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -2446,6 +2577,11 @@ impl V8 {
         v.check_note = to.many("CheckNote", &c.check_note, |x, to| {
             Some(super::check_note::V1::from_central(x, to))
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.it_markup.is_some(), "ITMarkup");
+        to.require(v.markup.is_some(), "Markup");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -2479,6 +2615,7 @@ pub(crate) struct V9 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -2487,7 +2624,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2674,6 +2814,7 @@ impl V9 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -2745,7 +2886,9 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2770,7 +2913,9 @@ impl V9 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -2781,12 +2926,18 @@ impl V9 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
@@ -2796,6 +2947,8 @@ impl V9 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -2821,6 +2974,7 @@ pub(crate) struct V10 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -2829,7 +2983,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2960,6 +3117,7 @@ impl V10 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -3007,7 +3165,9 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3035,7 +3195,9 @@ impl V10 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -3052,6 +3214,8 @@ impl V10 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -3068,6 +3232,7 @@ pub(crate) struct V11 {
     pub(crate) it: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V11>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
@@ -3077,7 +3242,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3147,6 +3315,7 @@ impl V11 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.it_markup {
@@ -3167,7 +3336,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3195,12 +3364,18 @@ impl V11 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.check_note.len(), "CheckNote");
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V11::from_central(x, to)).map(Box::new)
         });
@@ -3232,6 +3407,7 @@ pub(crate) struct V12 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
@@ -3240,7 +3416,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3392,6 +3571,7 @@ impl V12 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -3448,7 +3628,9 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3471,7 +3653,9 @@ impl V12 {
         v.provis = to.one("Provis", c.provis.as_ref(), |x, _| Some(x.clone()));
         v.hour_it = to.one("HourIt", c.hour_it.as_ref(), |x, _| Some(x.clone()));
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -3482,12 +3666,18 @@ impl V12 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -3497,6 +3687,8 @@ impl V12 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -3530,6 +3722,7 @@ pub(crate) struct V13 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
@@ -3538,7 +3731,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3725,6 +3921,7 @@ impl V13 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -3796,7 +3993,11 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.it_markup.is_some(), "ITMarkup");
+            to.require(c.markup.is_some(), "Markup");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3821,7 +4022,9 @@ impl V13 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -3832,12 +4035,18 @@ impl V13 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -3847,6 +4056,10 @@ impl V13 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.it_markup.is_some(), "ITMarkup");
+        to.require(v.markup.is_some(), "Markup");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -3880,6 +4093,7 @@ pub(crate) struct V14 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
@@ -3888,7 +4102,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4075,6 +4292,7 @@ impl V14 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -4146,7 +4364,10 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4171,7 +4392,9 @@ impl V14 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -4182,12 +4405,18 @@ impl V14 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -4197,6 +4426,9 @@ impl V14 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -4230,6 +4462,7 @@ pub(crate) struct V15 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
@@ -4238,7 +4471,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4425,6 +4661,7 @@ impl V15 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -4496,7 +4733,8 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4521,7 +4759,9 @@ impl V15 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -4532,12 +4772,18 @@ impl V15 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -4547,6 +4793,7 @@ impl V15 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -4579,6 +4826,7 @@ pub(crate) struct V16 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -4587,7 +4835,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4764,6 +5015,7 @@ impl V16 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -4832,7 +5084,12 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.it_markup.is_some(), "ITMarkup");
+            to.require(c.markup.is_some(), "Markup");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4857,7 +5114,9 @@ impl V16 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -4868,12 +5127,18 @@ impl V16 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -4883,6 +5148,11 @@ impl V16 {
         v.check_note = to.many("CheckNote", &c.check_note, |x, to| {
             Some(super::check_note::V1::from_central(x, to))
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.it_markup.is_some(), "ITMarkup");
+        to.require(v.markup.is_some(), "Markup");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -4916,6 +5186,7 @@ pub(crate) struct V17 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -4924,7 +5195,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5111,6 +5385,7 @@ impl V17 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -5182,7 +5457,9 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.markup_type.is_some(), "MarkupType");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5207,7 +5484,9 @@ impl V17 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -5218,12 +5497,18 @@ impl V17 {
         v.markup_sub_qty = to.many("MarkupSubQty", &c.markup_sub_qty, |x, to| {
             Some(super::markup_sub_qty::V1::from_central(x, to))
         });
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V13::from_central(x, to)).map(Box::new)
         });
@@ -5233,6 +5518,8 @@ impl V17 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.markup_type.is_some(), "MarkupType");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -5249,6 +5536,7 @@ pub(crate) struct V18 {
     pub(crate) it: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V14>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
@@ -5258,7 +5546,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5328,6 +5619,7 @@ impl V18 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.it_markup {
@@ -5348,7 +5640,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5376,12 +5668,18 @@ impl V18 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         to.lose_all(usize::from(c.alter_bid_status.is_some()), "AlterBidStatus");
         to.lose_all(c.check_note.len(), "CheckNote");
-        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.it_markup = to.one("ITMarkup", c.it_markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V14::from_central(x, to)).map(Box::new)
         });

@@ -31,9 +31,9 @@ pub(crate) struct Selection {
     pub open: Vec<Mismatch>,
 }
 
-const fn error(offset: usize, code: &'static str, message: &'static str) -> Mismatch {
+fn error(offset: impl Into<crate::At>, code: &'static str, message: &'static str) -> Mismatch {
     Mismatch {
-        offset: Some(offset),
+        offset: Some(offset.into()),
         code,
         message,
     }

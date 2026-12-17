@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -18,6 +20,7 @@ pub(crate) struct V1 {
     pub(crate) id_no: Option<String>,
     pub(crate) address: Option<Box<super::address::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -25,7 +28,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -65,6 +71,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::DeliveryPlaceInfo {
         let mut c = central::DeliveryPlaceInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.id_no {
@@ -76,17 +83,21 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::DeliveryPlaceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, _| Some(x.clone()));
+        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -97,6 +108,7 @@ pub(crate) struct V2 {
     pub(crate) id_no: Option<String>,
     pub(crate) address: Option<Box<super::address::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> =
@@ -104,7 +116,10 @@ static GRAMMAR_2: LazyLock<Regex> =
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -144,6 +159,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::DeliveryPlaceInfo {
         let mut c = central::DeliveryPlaceInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.id_no {
@@ -155,17 +171,21 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::DeliveryPlaceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, _| Some(x.clone()));
+        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -176,6 +196,7 @@ pub(crate) struct V3 {
     pub(crate) id_no: Option<String>,
     pub(crate) address: Option<Box<super::address::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -183,7 +204,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -223,6 +247,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::DeliveryPlaceInfo {
         let mut c = central::DeliveryPlaceInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.id_no {
@@ -234,17 +259,21 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::DeliveryPlaceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, _| Some(x.clone()));
+        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }
@@ -255,6 +284,7 @@ pub(crate) struct V4 {
     pub(crate) id_no: Option<String>,
     pub(crate) address: Option<Box<super::address::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> =
@@ -262,7 +292,10 @@ static GRAMMAR_4: LazyLock<Regex> =
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -302,6 +335,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::DeliveryPlaceInfo {
         let mut c = central::DeliveryPlaceInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.id_no {
@@ -313,17 +347,21 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::DeliveryPlaceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, _| Some(x.clone()));
+        v.id_no = to.one("IDNo", c.id_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.address = to.one("Address", c.address.as_ref(), |x, to| {
             Some(super::address::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.address.is_some(), "Address");
         v
     }
 }

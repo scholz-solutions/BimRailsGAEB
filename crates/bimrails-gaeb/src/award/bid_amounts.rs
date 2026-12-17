@@ -13,9 +13,9 @@ const VAT: &str = "GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTo
 pub(crate) struct Part {
     pub rate: Decimal,
     pub net: Decimal,
-    pub net_at: usize,
+    pub net_at: crate::At,
     pub amount: Decimal,
-    pub at: usize,
+    pub at: crate::At,
 }
 
 #[derive(Clone, Debug)]
@@ -25,13 +25,13 @@ pub(crate) struct Section {
     pub first: usize,
     pub parent: Option<usize>,
     pub active: bool,
-    pub total: Option<(usize, Decimal)>,
-    pub after: Option<(usize, Decimal)>,
-    pub net: Option<(usize, Decimal)>,
+    pub total: Option<(crate::At, Decimal)>,
+    pub after: Option<(crate::At, Decimal)>,
+    pub net: Option<(crate::At, Decimal)>,
     pub adjustment: Option<Adjustment>,
     pub vat: Option<Decimal>,
-    pub tax: Option<(usize, Decimal)>,
-    pub gross: Option<(usize, Decimal)>,
+    pub tax: Option<(crate::At, Decimal)>,
+    pub gross: Option<(crate::At, Decimal)>,
     pub parts: Vec<Option<Part>>,
 }
 

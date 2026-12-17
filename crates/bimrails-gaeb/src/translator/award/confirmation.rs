@@ -1,73 +1,80 @@
 //! Reads X86 and X87 contract terms for the order confirmation check.
 //! It also derives the total of a `MarkupItem` from its surcharge operands.
 
-use super::{child, position_number, required, text};
 use crate::{
-    Decimal, Diagnostic, Document,
+    At, Decimal, Diagnostic, Document,
     award::{
         Term, Terms,
         confirmation::{self, Contract, Line},
     },
-    translator::{Node, fields::change_number, parse, scalar},
+    generated::central::{self, Element},
+    model::{Trail, walk},
+    translator::{Source, boq},
 };
 use bigdecimal::BigDecimal;
 
-pub(in crate::translator) fn surcharge(node: Node<'_, '_>) -> Option<BigDecimal> {
-    let number = |name| text(node, name).as_deref().and_then(Decimal::parse);
-    let discount = if child(node, "DiscountPcnt").is_some() {
-        Some(number("DiscountPcnt")?)
-    } else {
-        None
-    };
+/// The total of a markup item from its surcharge operands.
+pub(in crate::translator) fn surcharge(item: &central::MarkupItem) -> Option<BigDecimal> {
     Some(crate::pricing::surcharge(
-        number("ITMarkup")?.value(),
-        &number("Markup")?,
-        discount.as_ref(),
+        item.it_markup.as_ref()?.value(),
+        item.markup.as_ref()?,
+        item.discount_pcnt.as_ref(),
     ))
 }
 
-fn add(terms: &mut Terms, node: Node<'_, '_>) {
-    let name = node.tag_name().name();
-    let Some(text) = scalar(node) else { return };
-    let value = super::term(name, text);
-    terms.insert(name.to_owned(), (node.range().start, value));
+// The child elements with simple content of an element, by name.
+fn add(terms: &mut Terms, element: Element<'_>, keys: Option<&str>) {
+    let at = element.at();
+    element.values(&mut |name, text| {
+        if !name.is_empty() && keys.is_none_or(|k| k.split_whitespace().any(|n| n == name)) {
+            terms.insert(
+                name.to_owned(),
+                (At::child(at, name), super::term(name, text.to_owned())),
+            );
+        }
+    });
 }
 
-fn line(node: Node<'_, '_>, ns: &str, amended: bool) -> Result<Line, Diagnostic> {
-    let number = position_number(node, ns)?;
-    let offset = node.range().start;
+fn line(
+    trail: &Trail<'_>,
+    entry: boq::Entry<'_>,
+    amended: bool,
+    src: Source<'_>,
+) -> Result<Line, Diagnostic> {
+    let number = boq::position_number(trail, entry, src)?;
+    let at = entry.at();
+    let (element, name) = match entry {
+        boq::Entry::Item(x) => (Element::Item(x), "Item"),
+        boq::Entry::Markup(x) => (Element::MarkupItem(x), "MarkupItem"),
+    };
     let mut terms = Terms::new();
-    terms.insert(
-        "kind".into(),
-        (offset, Term::Text(node.tag_name().name().to_owned())),
-    );
-    for field in node
-        .children()
-        .filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns))
-    {
-        if !field.children().any(|n| n.is_element()) {
-            add(&mut terms, field);
-        }
-    }
-    if node.has_tag_name((ns, "MarkupItem"))
-        && child(node, "IT").is_none()
-        && let Some(total) = surcharge(node)
+    terms.insert("kind".into(), (At::of(at), Term::Text(name.to_owned())));
+    add(&mut terms, element, None);
+    if let Some(item) = entry.markup()
+        && item.it.is_none()
+        && let Some(total) = surcharge(item)
     {
         terms.insert(
             "IT".into(),
-            (offset, Term::Number(Decimal::calculated(total))),
+            (At::of(at), Term::Number(Decimal::calculated(total))),
         );
     }
     let supplement = amended
-        && node
-            .ancestors()
-            .filter(|n| matches!(n.tag_name().name(), "Item" | "MarkupItem" | "BoQCtgy"))
-            .find_map(change_number)
+        && trail
+            .iter()
+            .rev()
+            .find_map(|(_, e)| match e {
+                Element::Item(x) => x.co_no.as_ref(),
+                Element::MarkupItem(x) => x.co_no.as_ref(),
+                Element::BoQCtgy(x) => x.co_no.as_ref(),
+                _ => None,
+            })
+            .and_then(|n| boq::whole::<u16>(Some(n)))
             .and_then(crate::bill::SupplementNumber::new)
             .is_some();
     Ok(Line {
         number,
-        offset,
+        offset: at.start(),
         supplement,
         terms,
     })
@@ -75,44 +82,49 @@ fn line(node: Node<'_, '_>, ns: &str, amended: bool) -> Result<Line, Diagnostic>
 
 fn terms(doc: &Document) -> Result<Contract, Diagnostic> {
     let profile = doc.identified()?;
-    let ns = profile.namespace;
-    let xml = parse(doc)?;
-    let root = xml.root_element();
-    let award = required(root, "Award")?;
+    let src = doc.source();
+    let root = doc
+        .central()
+        .and_then(central::Root::gaeb)
+        .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
+    let award = root
+        .award
+        .as_deref()
+        .ok_or_else(|| src.error(At::of(root.at), "gaeb.missing", "missing Award"))?;
     let mut header = Terms::new();
-    for (parent, keys) in [
-        (child(root, "PrjInfo"), "NamePrj PrjID"),
-        (child(award, "AwardInfo"), "BoQID Cur"),
-        (
-            child(award, "BoQ").and_then(|n| child(n, "BoQInfo")),
-            "Name",
-        ),
-    ] {
-        if let Some(node) = parent {
-            for key in keys.split_whitespace() {
-                if let Some(field) = child(node, key) {
-                    add(&mut header, field);
-                }
+    if let Some(p) = &root.prj_info {
+        add(&mut header, Element::PrjInfo(p), Some("NamePrj PrjID"));
+    }
+    if let Some(i) = &award.award_info {
+        add(&mut header, Element::AwardInfo(i), Some("BoQID Cur"));
+    }
+    if let Some(i) = award.boq.as_ref().and_then(|b| b.boq_info.as_deref()) {
+        add(&mut header, Element::BoQInfo(i), Some("Name"));
+    }
+    let amended = profile.version.translator().bill.supplements;
+    let mut lines = Vec::new();
+    let mut failure = None;
+    walk("Award", Element::Award(award), &mut |trail| {
+        if failure.is_none()
+            && let Some(entry) = boq::Entry::of(trail)
+        {
+            match line(trail, entry, amended, src) {
+                Ok(l) => lines.push(l),
+                Err(e) => failure = Some(e),
             }
         }
+    });
+    if let Some(e) = failure {
+        return Err(e);
     }
-    let lines = award
-        .descendants()
-        .filter(|n| {
-            (n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
-                && n.parent_element()
-                    .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
-        })
-        .map(|node| line(node, ns, profile.version.translator().bill.supplements))
-        .collect::<Result<Vec<_>, _>>()?;
     Ok(Contract {
-        offset: award.range().start,
+        offset: award.at.start(),
         header,
         lines,
     })
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Check X87 project and main-contract positions against this X86.
     ///
     /// # Errors

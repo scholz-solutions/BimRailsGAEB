@@ -363,7 +363,7 @@ fn validate(
 
 // Parser errors carry the parser's own `int` line counter; validation errors
 // carry the line stored in the offending node (see `node_line`).
-fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<usize>) -> Diagnostic {
+fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<u32>) -> Diagnostic {
     let line = error.line.and_then(line);
     Diagnostic {
         line,
@@ -382,14 +382,14 @@ fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<usize>) 
 // `xmlNode.line`). The `libxml` crate 0.3 cannot set that option, so a
 // reported line of 65535 or more may name any later line. Treat it as unknown
 // rather than report a wrong location. Zero and negative lines are unknown too.
-const LINE_LIMIT: usize = 65_535;
+const LINE_LIMIT: u32 = 65_535;
 
-fn node_line(line: std::ffi::c_int) -> Option<usize> {
+fn node_line(line: std::ffi::c_int) -> Option<u32> {
     parser_line(line).filter(|&line| line < LINE_LIMIT)
 }
 
-fn parser_line(line: std::ffi::c_int) -> Option<usize> {
-    usize::try_from(line).ok().filter(|&line| line > 0)
+fn parser_line(line: std::ffi::c_int) -> Option<u32> {
+    u32::try_from(line).ok().filter(|&line| line > 0)
 }
 
 // The offset of the `>` or `/>` that ends the start tag of an element. Only
@@ -416,6 +416,9 @@ fn tag_end(bytes: &[u8], node: roxmltree::Node<'_, '_>) -> Option<usize> {
 // The marked copy has one line per start tag, so in documents with 65535 or
 // more start tags later lines are unreliable (see `node_line`); those
 // issues keep the line from the first parse, or no location at all.
+// libxml2 reports the line of the element; the document is Canonical XML
+// 2.0, which has few lines. Validating a copy with a line break in each start
+// tag gives every element a line of its own, and its path names it.
 fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Diagnostic]) {
     let Some(xml) = std::str::from_utf8(bytes)
         .ok()
@@ -423,38 +426,48 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
     else {
         return;
     };
-    let coordinates = crate::location::Coordinates::new(bytes);
-    let mut positions = std::collections::HashMap::new();
+    let mut elements = std::collections::HashMap::new();
     let mut marked = Vec::with_capacity(bytes.len());
     let mut start = 0;
+    let mut line = 1_u32;
     for node in xml.descendants().filter(roxmltree::Node::is_element) {
-        let offset = node.range().start;
         let Some(at) = tag_end(bytes, node) else {
             return;
         };
         let Some(part) = bytes.get(start..at) else {
             return;
         };
+        line = line.saturating_add(
+            u32::try_from(memchr::memchr_iter(b'\n', part).count()).unwrap_or(u32::MAX),
+        );
         marked.extend_from_slice(part);
         marked.extend_from_slice(b" \n");
         start = at;
-        let line = coordinates
-            .position(bytes, at)
-            .0
-            .saturating_add(positions.len())
-            .saturating_add(1);
-        positions.insert(line, coordinates.position(bytes, offset));
+        // libxml2 stores the line at the end of the start tag, after the break.
+        line = line.saturating_add(1);
+        elements.insert(line, node.range().start);
     }
     let Some(rest) = bytes.get(start..) else {
         return;
     };
     marked.extend_from_slice(rest);
     let details = validate(context, &marked).err().unwrap_or_default();
-    for (issue, detail) in issues.iter_mut().zip(details) {
+    let mut found = Vec::new();
+    for (index, (issue, detail)) in issues.iter_mut().zip(details).enumerate() {
+        (issue.line, issue.column) = (None, None);
         if issue.message == detail.message
-            && let Some(&(line, column)) = detail.line.and_then(|line| positions.get(&line))
+            && let Some(&offset) = detail.line.and_then(|line| elements.get(&line))
         {
-            (issue.line, issue.column) = (Some(line), Some(column));
+            found.push((index, offset));
+        }
+    }
+    let places = crate::translator::located(
+        bytes,
+        found.iter().map(|&(_, offset)| (offset, "", String::new())),
+    );
+    for ((index, _), place) in found.into_iter().zip(places) {
+        if let Some(issue) = issues.get_mut(index) {
+            (issue.path, issue.oz) = (place.path, place.oz);
         }
     }
 }

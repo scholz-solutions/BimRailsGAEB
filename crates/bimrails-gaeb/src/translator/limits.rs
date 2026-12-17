@@ -4,7 +4,7 @@
 //! Projections that follow ancestor chains would then cost time and memory
 //! quadratic in the depth. libxml2 rejects the same documents for validation.
 
-use super::{Node, error};
+use super::Node;
 use crate::Diagnostic;
 
 /// Deepest accepted element nesting, counting the root element as level 1.
@@ -33,11 +33,14 @@ pub(super) fn too_deep<'a, 'input>(root: Node<'a, 'input>) -> Option<Node<'a, 'i
     None
 }
 
+// Like malformed XML, this is not a GAEB problem, so it has a parser position.
 pub(super) fn depth_error(node: Node<'_, '_>) -> Diagnostic {
-    error(
-        node,
+    let pos = node.document().text_pos_at(node.range().start);
+    Diagnostic::new(
         "xml.depth",
-        &format!("element nesting exceeds {MAX_DEPTH} levels"),
+        format!("element nesting exceeds {MAX_DEPTH} levels"),
+        pos.row,
+        pos.col,
     )
 }
 

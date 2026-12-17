@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -25,6 +27,7 @@ pub(crate) struct V1 {
     pub(crate) type_: Option<String>,
     pub(crate) cad_id: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -33,7 +36,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -115,6 +121,7 @@ impl V1 {
         let mut c = central::Property {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -141,7 +148,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Property, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -149,7 +158,9 @@ impl V1 {
         }
         let mut v = Self::default();
         v.id.clone_from(&c.id);
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.lbl_prop = to.one("LblProp", c.lbl_prop.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -161,11 +172,15 @@ impl V1 {
         v.value_quantity_approach = to.one(
             "ValueQuantityApproach",
             c.value_quantity_approach.as_ref(),
-            |x, _| Some(x.clone()),
+            |x, to| Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)])),
         );
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.type_ = to.one("Type", c.type_.as_ref(), |x, _| Some(x.clone()));
         v.cad_id = to.one("CAD_ID", c.cad_id.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.name.is_some(), "Name");
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }

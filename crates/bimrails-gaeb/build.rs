@@ -7,7 +7,7 @@ use std::{env, fs, path::Path};
 
 const RULES: &str = "rules/rules.tsv";
 const PHASES: &str = "rules/phases.tsv";
-const SHAPES: &str = "src/translator/shapes.tsv";
+const SCHEMAS: &str = "src/generated/schemas.rs";
 
 fn read(path: &str) -> String {
     fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"))
@@ -42,11 +42,18 @@ fn identifier(name: &str, path: &str, line: usize) {
     );
 }
 
-/// Every phase of the supported schemas.
+/// Every phase of the supported schemas, as the generated `Xsd::phases` lists them.
 fn known_phases() -> BTreeSet<String> {
-    read(SHAPES)
-        .lines()
-        .filter_map(|l| l.split('\t').nth(1))
+    let text = read(SCHEMAS);
+    let (_, body) = text
+        .split_once("pub fn phases(")
+        .unwrap_or_else(|| panic!("{SCHEMAS}: no Xsd::phases"));
+    let body = body
+        .split_once("pub fn ")
+        .map_or(body, |(phases, _)| phases);
+    body.lines()
+        .filter_map(|l| l.split_once("=> &[").map(|(_, list)| list))
+        .flat_map(|list| list.split('"').skip(1).step_by(2))
         .map(str::to_owned)
         .collect()
 }
@@ -83,7 +90,7 @@ fn versions(cell: &str, path: &str, line: usize) -> String {
 }
 
 fn main() {
-    for path in [RULES, PHASES, SHAPES] {
+    for path in [RULES, PHASES, SCHEMAS] {
         println!("cargo::rerun-if-changed={path}");
     }
     let known = known_phases();

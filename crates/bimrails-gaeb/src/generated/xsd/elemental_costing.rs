@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -21,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) ec_info: Option<Box<super::ec_info::V1>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -28,7 +30,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -82,6 +87,7 @@ impl V1 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -99,7 +105,10 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -117,6 +126,9 @@ impl V1 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -130,6 +142,7 @@ pub(crate) struct V2 {
     pub(crate) ec_info: Option<Box<super::ec_info::V2>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> =
@@ -137,7 +150,10 @@ static GRAMMAR_2: LazyLock<Regex> =
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -191,6 +207,7 @@ impl V2 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -208,7 +225,10 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -226,6 +246,9 @@ impl V2 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -239,6 +262,7 @@ pub(crate) struct V3 {
     pub(crate) ec_info: Option<Box<super::ec_info::V1>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> =
@@ -246,7 +270,10 @@ static GRAMMAR_3: LazyLock<Regex> =
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -300,6 +327,7 @@ impl V3 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -317,7 +345,10 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -335,6 +366,9 @@ impl V3 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -348,6 +382,7 @@ pub(crate) struct V4 {
     pub(crate) ec_info: Option<Box<super::ec_info::V2>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> =
@@ -355,7 +390,10 @@ static GRAMMAR_4: LazyLock<Regex> =
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -409,6 +447,7 @@ impl V4 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -426,7 +465,10 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -444,6 +486,9 @@ impl V4 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -457,6 +502,7 @@ pub(crate) struct V5 {
     pub(crate) ec_info: Option<Box<super::ec_info::V3>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V5>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> =
@@ -464,7 +510,10 @@ static GRAMMAR_5: LazyLock<Regex> =
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -518,6 +567,7 @@ impl V5 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -535,7 +585,10 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -553,6 +606,9 @@ impl V5 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V5::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -566,6 +622,7 @@ pub(crate) struct V6 {
     pub(crate) ec_info: Option<Box<super::ec_info::V4>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V6>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> =
@@ -573,7 +630,10 @@ static GRAMMAR_6: LazyLock<Regex> =
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -627,6 +687,7 @@ impl V6 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -644,7 +705,10 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -662,6 +726,9 @@ impl V6 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V6::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -675,6 +742,7 @@ pub(crate) struct V7 {
     pub(crate) ec_info: Option<Box<super::ec_info::V3>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V7>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> =
@@ -682,7 +750,10 @@ static GRAMMAR_7: LazyLock<Regex> =
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -736,6 +807,7 @@ impl V7 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -753,7 +825,10 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -771,6 +846,9 @@ impl V7 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V7::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }
@@ -784,6 +862,7 @@ pub(crate) struct V8 {
     pub(crate) ec_info: Option<Box<super::ec_info::V4>>,
     pub(crate) ec_body: Option<Box<super::ec_body::V8>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> =
@@ -791,7 +870,10 @@ static GRAMMAR_8: LazyLock<Regex> =
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -845,6 +927,7 @@ impl V8 {
         let mut c = central::ElementalCosting {
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -862,7 +945,10 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::ElementalCosting, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ec_info.is_some(), "ECInfo");
+            to.require(c.ec_body.is_some(), "ECBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -880,6 +966,9 @@ impl V8 {
         v.ec_body = to.one("ECBody", c.ec_body.as_ref(), |x, to| {
             Some(super::ec_body::V8::from_central(x, to)).map(Box::new)
         });
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ec_info.is_some(), "ECInfo");
+        to.require(v.ec_body.is_some(), "ECBody");
         v
     }
 }

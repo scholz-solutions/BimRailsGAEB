@@ -1,38 +1,15 @@
 //! Import of X52 calculation data into an existing X80 (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
-use super::{Derivation, Node, Writer, contract::nodes, framework::content, member, parse};
+use super::{
+    Derivation,
+    derive::{Derive, Row, rows, rows_mut},
+};
 use crate::{
     Diagnostic, Document, IssueData,
-    translator::{
-        costs::cost_key,
-        error,
-        fields::{position_number, required},
-        positions,
-        text::label,
-        tree::{Place, Tree},
-        written,
-    },
+    generated::central as c,
+    model,
+    translator::{costs::cost_key, text::label},
 };
 use std::collections::{HashMap, HashSet};
-
-type Element<'a> = Node<'a, 'a>;
-
-// Copy writer output to `place`. Its names are unprefixed GAEB names.
-fn graft(tree: &mut Tree, parts: &[Tree], ns: &str, place: Place) {
-    let mut place = place;
-    for part in parts {
-        for node in part.children(part.root()) {
-            let copy = tree.graft(part, node, place);
-            if tree.parent(copy).is_some_and(|p| !tree.is_default(p, ns)) {
-                tree.set_attribute(copy, "xmlns", ns);
-            }
-            place = Place::After(copy);
-        }
-    }
-}
-
-fn written_part(result: Result<Tree, String>) -> Result<Tree, Diagnostic> {
-    result.map_err(|e| Diagnostic::unlocated("phase.write", e))
-}
 
 pub(super) fn missing_bill() -> Diagnostic {
     Diagnostic::unlocated(
@@ -41,7 +18,7 @@ pub(super) fn missing_bill() -> Diagnostic {
     )
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Import X52 calculation data into this existing X80 (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2).
     /// Replace approaches per position and cost key, retaining unmentioned costs.
     ///
@@ -61,179 +38,221 @@ impl crate::Translated<'_, crate::Award> {
         if let Some(issue) = self.check_calculation(calculation)?.into_iter().next() {
             return Err(issue.into());
         }
-        let xml = parse(self.source)?;
-        let root = xml.root_element();
-        let other = parse(calculation)?;
-        let mut writer = self
-            .source
-            .writer(data, self.source.target(root, route.target)?, route);
-        if data.boq_id.is_some() {
-            writer.key_override(root)?;
+        let mut derive = Derive::new(self.source, route, data)?;
+        derive.keep_key()?;
+        derive.header(None, None)?;
+        let missing = |doc: &Document, name: &str| {
+            doc.at(
+                crate::At::from(0),
+                "gaeb.missing",
+                format!("missing {name}"),
+            )
+        };
+        let other = calculation
+            .central()
+            .and_then(c::Root::gaeb)
+            .and_then(|g| g.award.as_deref())
+            .and_then(|a| a.boq.as_deref())
+            .ok_or_else(|| missing(calculation, "Award/BoQ"))?;
+        let Some(boq) = derive.award().and_then(|a| a.boq.as_deref_mut()) else {
+            return Err(missing(self.source, "Award/BoQ").into());
+        };
+        if let (Some(left), Some(right)) = (boq.boq_info.as_deref_mut(), other.boq_info.as_deref())
+        {
+            types(self.source, calculation, left, right)?;
         }
-        let header = required(root, "GAEBInfo")?;
-        writer.header(header)?;
-        let mut tree = Tree::read(&xml);
-        let ns = bill.namespace;
-        let info = tree.new_in(Tree::node(root), ns, "GAEBInfo");
-        tree.attach(info, Place::Before(Tree::node(header)));
-        tree.detach(Tree::node(header));
-        let fields = written_part(writer.out.take())?;
-        graft(&mut tree, &[fields], ns, Place::End(info));
-        let changes = &mut tree;
-        let left = required(required(root, "Award")?, "BoQ")?;
-        let right = required(required(other.root_element(), "Award")?, "BoQ")?;
-        writer.types(
-            required(left, "BoQInfo")?,
-            required(right, "BoQInfo")?,
-            changes,
-        )?;
-        let mut lines = HashMap::new();
-        for line in positions(left, bill.namespace) {
-            lines.insert(position_number(line, bill.namespace)?, line);
+        let mut quoted = HashMap::new();
+        for (number, row) in rows(other.boq_body.as_deref()) {
+            quoted.insert(number, row);
         }
-        for item in positions(right, costs.namespace) {
-            if let Some(&line) = lines.get(&position_number(item, costs.namespace)?) {
-                writer.approaches(line, item, changes)?;
-                writer.additions(line, item, changes)?;
-            }
-        }
-        Ok(Derivation {
-            document: written(&tree)?,
-            // The import edits the existing X80 and keeps all its other content.
-            losses: Vec::new(),
-            open: writer.open,
-        })
-    }
-}
-
-// X80 tgBoQInfo / tgItem place costs before measurement and sustainability data.
-fn append(parent: Element<'_>, parts: &[Tree], tree: &mut Tree) {
-    let after = ["QtyDetermInfo", "QtyDeterm", "Sustainability"]
-        .into_iter()
-        .find_map(|tag| member(parent, tag));
-    let place = after.map_or(Place::End(Tree::node(parent)), |next| {
-        Place::Before(Tree::node(next))
-    });
-    let ns = parent.tag_name().namespace().unwrap_or_default();
-    graft(tree, parts, ns, place);
-}
-
-fn gaps(line: Element<'_>) -> impl Iterator<Item = Element<'_>> {
-    nodes(line, "TextComplement").filter(|n| n.attribute("Kind") == Some("Bidder"))
-}
-
-fn mark(gap: Element<'_>) -> Option<(bool, &str)> {
-    gap.attribute("MarkLbl").map(label)
-}
-
-impl<'a> Writer<'a> {
-    fn fragment(&mut self, node: Element<'a>) -> Result<Tree, Diagnostic> {
-        let path: Vec<_> = node.ancestors().filter(Node::is_element).collect();
-        let shape = path
-            .iter()
-            .rev()
-            .skip(1)
-            .try_fold(self.target.root, |s, n| s.child(n.tag_name().name()))
-            .ok_or_else(|| error(node, "phase.content", "field unavailable in X80"))?;
-        self.write_fragment(node, shape)?;
-        written_part(self.out.take())
-    }
-
-    fn types(
-        &mut self,
-        left: Element<'a>,
-        right: Element<'a>,
-        changes: &mut Tree,
-    ) -> Result<(), Diagnostic> {
-        let mut types = HashMap::new();
-        for kind in nodes(left, "CostType") {
-            if types.insert(cost_key(kind), kind).is_some() {
-                return Err(error(
-                    kind,
-                    "cost.key-duplicate",
-                    "ambiguous cost type in X80",
-                ));
-            }
-        }
-        let mut xml = Vec::new();
-        for kind in nodes(right, "CostType") {
-            if let Some(&original) = types.get(&cost_key(kind)) {
-                if ["CostDescription", "CostTypeUnit", "Markup"]
-                    .iter()
-                    .any(|tag| member(original, tag).map(content) != member(kind, tag).map(content))
+        if let Some(body) = boq.boq_body.as_deref_mut() {
+            let mut failure = None;
+            rows_mut(body, &mut |number, row| {
+                let row = match row {
+                    c::ItemlistMember::Item(x) => c::ElementMut::Item(x),
+                    c::ItemlistMember::MarkupItem(x) => c::ElementMut::MarkupItem(x),
+                    _ => return,
+                };
+                if failure.is_none()
+                    && let Some(item) = quoted.get(&number)
+                    && let Err(e) = import(calculation, row, item)
                 {
-                    return Err(error(
-                        kind,
-                        "cost.conflict",
-                        "cost type differs from existing X80 definition",
-                    ));
+                    failure = Some(e);
                 }
-            } else {
-                xml.push(self.fragment(kind)?);
+            });
+            if let Some(e) = failure {
+                return Err(e.into());
             }
         }
-        append(left, &xml, changes);
-        Ok(())
+        derive.finish().map_err(Into::into)
     }
+}
 
-    fn approaches(
-        &mut self,
-        line: Element<'a>,
-        item: Element<'a>,
-        changes: &mut Tree,
-    ) -> Result<(), Diagnostic> {
-        let mut xml = Vec::new();
-        let mut keys = HashSet::new();
-        for term in nodes(item, "CostApproach") {
-            keys.insert(cost_key(term));
-            xml.push(self.fragment(term)?);
+/// An element taken from the calculation: its origin names nothing in the X80.
+fn foreign(mut element: c::ElementMut<'_>, name: &'static str) {
+    model::walk_mut(name, element.reborrow(), &mut |_, part| {
+        part.reborrow().forget_origin();
+    });
+}
+
+/// Equal content, wherever it was read from.
+fn same<T: Clone + PartialEq>(
+    a: &T,
+    b: &T,
+    name: &'static str,
+    wrap: fn(&mut T) -> c::ElementMut<'_>,
+) -> bool {
+    let (mut a, mut b) = (a.clone(), b.clone());
+    foreign(wrap(&mut a), name);
+    foreign(wrap(&mut b), name);
+    a == b
+}
+
+fn types(
+    bill: &Document,
+    calculation: &Document,
+    left: &mut c::BoQInfo,
+    right: &c::BoQInfo,
+) -> Result<(), Diagnostic> {
+    let mut types = HashMap::new();
+    for kind in &left.cost_type {
+        if types.insert(cost_key(kind.key.as_deref()), kind).is_some() {
+            return Err(bill.at(
+                crate::At::of(kind.at),
+                "cost.key-duplicate",
+                "ambiguous cost type in X80".into(),
+            ));
         }
-        for old in nodes(line, "CostApproach").filter(|n| keys.contains(&cost_key(*n))) {
-            changes.remove_indented(Tree::node(old));
-        }
-        append(line, &xml, changes);
-        Ok(())
     }
-
-    // GAEB 3.2 §4.6.15, 3.3/3.4 §4.6.16 and tgTextComplement:
-    // numeric additions repeat their value in ComplBody. The caption and tail belong to the bill.
-    fn additions(
-        &mut self,
-        line: Element<'a>,
-        item: Element<'a>,
-        changes: &mut Tree,
-    ) -> Result<(), Diagnostic> {
-        let ns = line.tag_name().namespace().unwrap_or_default();
-        let mut requests = HashMap::new();
-        for gap in gaps(line) {
-            requests
-                .entry(mark(gap))
-                .and_modify(|g| *g = None)
-                .or_insert(Some(gap));
-        }
-        for answer in gaps(item).filter(|n| !n.has_attribute("Empty")) {
-            let Some(&Some(gap)) = requests.get(&mark(answer)) else {
-                return Err(error(
-                    answer,
-                    "cost.complement",
-                    "ambiguous bidder addition",
-                ));
+    let mut added = Vec::new();
+    for kind in &right.cost_type {
+        if let Some(original) = types.get(&cost_key(kind.key.as_deref())) {
+            let description = match (&original.cost_description, &kind.cost_description) {
+                (Some(a), Some(b)) => {
+                    same(&**a, &**b, "CostDescription", |x| c::ElementMut::PMLText(x))
+                }
+                (a, b) => a.is_none() && b.is_none(),
             };
-            let mut xml = Vec::new();
-            for tag in ["ComplBodyInt", "ComplBodyDec"] {
-                if let Some(old) = member(gap, tag) {
-                    changes.detach(Tree::node(old));
-                }
-                if let Some(new) = member(answer, tag) {
-                    xml.push(self.fragment(new)?);
-                }
+            if !description
+                || original.cost_type_unit != kind.cost_type_unit
+                || original.markup != kind.markup
+            {
+                return Err(calculation.at(
+                    crate::At::of(kind.at),
+                    "cost.conflict",
+                    "cost type differs from existing X80 definition".into(),
+                ));
             }
-            changes.remove_attribute(Tree::node(gap), "Empty");
-            xml.push(self.fragment(required(answer, "ComplBody")?)?);
-            let body = Tree::node(required(gap, "ComplBody")?);
-            graft(changes, &xml, ns, Place::Before(body));
-            changes.detach(body);
+        } else {
+            let mut kind = kind.clone();
+            foreign(c::ElementMut::CostType(&mut kind), "CostType");
+            added.push(kind);
         }
-        Ok(())
     }
+    left.cost_type.extend(added);
+    Ok(())
+}
+
+fn import(
+    calculation: &Document,
+    mut line: c::ElementMut<'_>,
+    item: &Row<'_>,
+) -> Result<(), Diagnostic> {
+    if let (c::ElementMut::Item(line), Row::Item(item)) = (&mut line, item) {
+        approaches(line, item);
+    }
+    let shared = match item {
+        Row::Item(x) => c::Element::Item(x),
+        Row::Markup(x) => c::Element::MarkupItem(x),
+    };
+    additions(calculation, line, shared)
+}
+
+fn approaches(line: &mut c::Item, item: &c::Item) {
+    let keys: HashSet<_> = item
+        .cost_approach
+        .iter()
+        .map(|t| cost_key(t.key.as_deref()))
+        .collect();
+    line.cost_approach
+        .retain(|t| !keys.contains(&cost_key(t.key.as_deref())));
+    for term in &item.cost_approach {
+        let mut term = term.clone();
+        foreign(c::ElementMut::CostApproach(&mut term), "CostApproach");
+        line.cost_approach.push(term);
+    }
+}
+
+fn mark(gap: &c::TextComplement) -> Option<(bool, String)> {
+    gap.mark_lbl.as_ref().map(|m| {
+        let (negative, digits) = label(m.lexical());
+        (negative, digits.to_owned())
+    })
+}
+
+fn bidder(gap: &c::TextComplement) -> bool {
+    gap.kind.as_deref() == Some("Bidder")
+}
+
+// GAEB 3.2 §4.6.15, 3.3/3.4 §4.6.16 and tgTextComplement:
+// numeric additions repeat their value in ComplBody. The caption and tail belong to the bill.
+fn additions(
+    calculation: &Document,
+    mut line: c::ElementMut<'_>,
+    item: c::Element<'_>,
+) -> Result<(), Diagnostic> {
+    let mut answers = Vec::new();
+    model::walk("", item, &mut |trail| {
+        if let Some(&(_, c::Element::TextComplement(answer))) = trail.last()
+            && bidder(answer)
+            && answer.empty.is_none()
+        {
+            answers.push(answer);
+        }
+    });
+    if answers.is_empty() {
+        return Ok(());
+    }
+    // A mark the bill uses twice answers no request.
+    let mut requests: HashMap<Option<(bool, String)>, usize> = HashMap::new();
+    model::walk_mut("", line.reborrow(), &mut |_, element| {
+        if let c::ElementMut::TextComplement(gap) = element
+            && bidder(gap)
+        {
+            let count = requests.entry(mark(gap)).or_default();
+            *count = count.saturating_add(1);
+        }
+    });
+    let mut chosen = HashMap::new();
+    for &answer in &answers {
+        let at = crate::At::of(answer.at);
+        if requests.get(&mark(answer)) != Some(&1) {
+            return Err(calculation.at(at, "cost.complement", "ambiguous bidder addition".into()));
+        }
+        if answer.compl_body.is_none() {
+            return Err(calculation.at(at, "gaeb.missing", "missing ComplBody".into()));
+        }
+        chosen.insert(mark(answer), answer);
+    }
+    model::walk_mut("", line, &mut |_, element| {
+        if let c::ElementMut::TextComplement(gap) = element
+            && bidder(gap)
+            && let Some(answer) = chosen.get(&mark(gap))
+        {
+            gap.empty = None;
+            gap.compl_body_int.clone_from(&answer.compl_body_int);
+            gap.compl_body_dec.clone_from(&answer.compl_body_dec);
+            gap.compl_body.clone_from(&answer.compl_body);
+            if let Some(x) = gap.compl_body_int.as_deref_mut() {
+                foreign(c::ElementMut::ComplBodyInt(x), "ComplBodyInt");
+            }
+            if let Some(x) = gap.compl_body_dec.as_deref_mut() {
+                foreign(c::ElementMut::ComplBodyDec(x), "ComplBodyDec");
+            }
+            if let Some(x) = gap.compl_body.as_deref_mut() {
+                foreign(c::ElementMut::MLText(x), "ComplBody");
+            }
+        }
+    });
+    Ok(())
 }

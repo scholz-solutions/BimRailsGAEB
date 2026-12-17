@@ -20,10 +20,11 @@ from pairs import (
     generated_answer,
     published_pairs,
 )
+from paths import path, within
 from profiles import Entry, entries
 
 # The session fixtures and inputs of the profile properties.
-from test_profiles import oracle, published, reported, root, valid_input
+from test_profiles import oracle, published, root, valid_input
 
 __all__ = ["oracle", "root"]
 
@@ -60,7 +61,7 @@ def confirm(oracle: Reference, prop: str, pair: Pair) -> list[gaeb.Document]:
     sources = documents(pair)
     findings = CHECKS[pair.kind](sources, gaeb.Document(ET.tostring(pair.answer)))
     located(findings)
-    assert not findings, [(e.code, e.line, e.message) for e in findings]
+    assert not findings, [(e.code, e.path, e.message) for e in findings]
     oracle.record(prop, f"confirmed {pair.kind}")
     return sources
 
@@ -93,14 +94,12 @@ def mutate(
     for index in reversed(steps(node)):
         placed = placed[index]
     # The changed node or the position that contains it.
-    lines = {
-        reported(n.sourceline) for n in (placed, *placed.iterancestors(*POSITIONS))
-    }
+    lines = {path(n) for n in (placed, *placed.iterancestors(*POSITIONS))}
     findings = CHECKS[pair.kind](sources, gaeb.Document(raw))
     located(findings)
     found = Counter(e.code for e in findings)
     expected = mutation.codes[pair.kind]
-    detail = (mutation.name, mutation.rule, lines, [(e.code, e.line) for e in findings])
+    detail = (mutation.name, mutation.rule, lines, [(e.code, e.path) for e in findings])
     if not expected:
         assert not found, detail
         oracle.record(prop, f"{pair.kind}: permitted {mutation.name}")
@@ -108,7 +107,11 @@ def mutate(
     assert expected <= set(found), detail
     if mutation.anchored:
         for code in expected:
-            assert any(reported(e.line) in lines for e in findings if e.code == code), (
+            assert any(
+                e.path in lines or within(e.path, placed)
+                for e in findings
+                if e.code == code
+            ), (
                 code,
                 detail,
             )

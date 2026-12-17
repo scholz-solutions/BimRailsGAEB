@@ -1,6 +1,7 @@
 //! Prepares and checks X84Z time contract bids against their X83Z invitation (GAEB 3.2–3.4 §5.2).
 //! `Bill` and `Row` also describe the bills that `framework` and `call_off` compare.
 use super::Issue;
+use crate::At;
 use crate::{Bidder, Decimal};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -65,14 +66,14 @@ impl Kind {
 }
 
 pub(crate) struct Row {
-    pub at: usize,
+    pub at: At,
     pub id: String,
     pub kind: Kind,
     pub categories: Vec<String>,
     pub part: String,
     pub index: Option<String>,
     pub requested: bool,
-    pub value: Option<(usize, Option<Decimal>)>,
+    pub value: Option<(At, Option<Decimal>)>,
 }
 
 impl Row {
@@ -91,22 +92,22 @@ impl Row {
 }
 
 pub(crate) struct Bill {
-    pub at: usize,
+    pub at: At,
     pub id: String,
-    pub award: (usize, String),
-    pub breakdown: Vec<BTreeMap<String, (usize, String)>>,
+    pub award: (At, String),
+    pub breakdown: Vec<BTreeMap<String, (At, String)>>,
     pub rows: Vec<Row>,
 }
 
 // §5.2 allows one pricing level per service area. GAEB's 2014-03 example 01
 // answers both levels, with explicit zero on the categories above priced items.
-type ActiveLevel = ((usize, Kind), usize);
+type ActiveLevel = ((usize, Kind), At);
 
 #[derive(Default)]
 struct Levels<'a>(HashMap<&'a str, Vec<ActiveLevel>>);
 
 impl<'a> Levels<'a> {
-    fn observe(&mut self, row: &'a Row, value: &Decimal, at: usize) {
+    fn observe(&mut self, row: &'a Row, value: &Decimal, at: At) {
         if matches!(row.kind, Kind::Category | Kind::Item) && value.value() != 0 {
             let group = row.categories.first().unwrap_or(&row.part);
             self.0

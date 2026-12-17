@@ -5,8 +5,10 @@ use super::super::central;
 use super::super::open::Open as _;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Hand;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -35,6 +37,7 @@ pub(crate) struct V1 {
     pub(crate) award_agency_adr: Option<Box<super::address::V1>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -43,7 +46,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -181,6 +187,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -236,7 +243,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -249,7 +256,9 @@ impl V1 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -265,20 +274,20 @@ impl V1 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.contr_val_code = to.one("ContrValCode", c.contr_val_code.as_ref(), |x, to| {
             Some(super::contr_val_code::V1::from_central(x, to)).map(Box::new)
@@ -307,6 +316,7 @@ pub(crate) struct V2 {
     pub(crate) award_agency_adr: Option<Box<super::address::V1>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -315,7 +325,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -411,6 +424,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -448,7 +462,12 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down.is_some(), "BidUpDown");
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.descrip.is_some(), "Descrip");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(c.mast_agr_end.is_some(), "MastAgrEnd");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -467,7 +486,9 @@ impl V2 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -477,11 +498,11 @@ impl V2 {
         v.mast_agr_end = to.one("MastAgrEnd", c.mast_agr_end.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.award_agency_adr = to.one("AwardAgencyAdr", c.award_agency_adr.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
@@ -489,6 +510,11 @@ impl V2 {
         v.cost_responsible = to.one("CostResponsible", c.cost_responsible.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bid_up_down.is_some(), "BidUpDown");
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.descrip.is_some(), "Descrip");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(v.mast_agr_end.is_some(), "MastAgrEnd");
         v
     }
 }
@@ -508,6 +534,7 @@ pub(crate) struct V3 {
     pub(crate) award_agency_adr: Option<Box<super::address::V1>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -516,7 +543,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -619,6 +649,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -659,7 +690,13 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down.is_some(), "BidUpDown");
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.descrip.is_some(), "Descrip");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(c.mast_agr_end.is_some(), "MastAgrEnd");
+            to.require(c.mast_agr_date.is_some(), "MastAgrDate");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -677,7 +714,9 @@ impl V3 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -690,11 +729,11 @@ impl V3 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.award_agency_adr = to.one("AwardAgencyAdr", c.award_agency_adr.as_ref(), |x, to| {
             Some(super::address::V1::from_central(x, to)).map(Box::new)
@@ -702,6 +741,12 @@ impl V3 {
         v.cost_responsible = to.one("CostResponsible", c.cost_responsible.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bid_up_down.is_some(), "BidUpDown");
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.descrip.is_some(), "Descrip");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(v.mast_agr_end.is_some(), "MastAgrEnd");
+        to.require(v.mast_agr_date.is_some(), "MastAgrDate");
         v
     }
 }
@@ -726,6 +771,7 @@ pub(crate) struct V4 {
     pub(crate) award_agency_adr: Option<Box<super::address::V2>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -734,7 +780,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -872,6 +921,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -927,7 +977,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -940,7 +990,9 @@ impl V4 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -956,20 +1008,20 @@ impl V4 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.contr_val_code = to.one("ContrValCode", c.contr_val_code.as_ref(), |x, to| {
             Some(super::contr_val_code::V1::from_central(x, to)).map(Box::new)
@@ -1004,6 +1056,7 @@ pub(crate) struct V5 {
     pub(crate) award_agency_adr: Option<Box<super::address::V3>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -1012,7 +1065,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1150,6 +1206,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -1205,7 +1262,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1218,7 +1275,9 @@ impl V5 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -1234,20 +1293,20 @@ impl V5 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.contr_val_code = to.one("ContrValCode", c.contr_val_code.as_ref(), |x, to| {
             Some(super::contr_val_code::V1::from_central(x, to)).map(Box::new)
@@ -1276,6 +1335,7 @@ pub(crate) struct V6 {
     pub(crate) award_agency_adr: Option<Box<super::address::V3>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -1284,7 +1344,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1380,6 +1443,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -1417,7 +1481,12 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down.is_some(), "BidUpDown");
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.descrip.is_some(), "Descrip");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(c.mast_agr_end.is_some(), "MastAgrEnd");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1436,7 +1505,9 @@ impl V6 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -1446,11 +1517,11 @@ impl V6 {
         v.mast_agr_end = to.one("MastAgrEnd", c.mast_agr_end.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.award_agency_adr = to.one("AwardAgencyAdr", c.award_agency_adr.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
@@ -1458,6 +1529,11 @@ impl V6 {
         v.cost_responsible = to.one("CostResponsible", c.cost_responsible.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bid_up_down.is_some(), "BidUpDown");
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.descrip.is_some(), "Descrip");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(v.mast_agr_end.is_some(), "MastAgrEnd");
         v
     }
 }
@@ -1477,6 +1553,7 @@ pub(crate) struct V7 {
     pub(crate) award_agency_adr: Option<Box<super::address::V3>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -1485,7 +1562,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1588,6 +1668,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -1628,7 +1709,13 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down.is_some(), "BidUpDown");
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.descrip.is_some(), "Descrip");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(c.mast_agr_end.is_some(), "MastAgrEnd");
+            to.require(c.mast_agr_date.is_some(), "MastAgrDate");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1646,7 +1733,9 @@ impl V7 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -1659,11 +1748,11 @@ impl V7 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.award_agency_adr = to.one("AwardAgencyAdr", c.award_agency_adr.as_ref(), |x, to| {
             Some(super::address::V3::from_central(x, to)).map(Box::new)
@@ -1671,6 +1760,12 @@ impl V7 {
         v.cost_responsible = to.one("CostResponsible", c.cost_responsible.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bid_up_down.is_some(), "BidUpDown");
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.descrip.is_some(), "Descrip");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(v.mast_agr_end.is_some(), "MastAgrEnd");
+        to.require(v.mast_agr_date.is_some(), "MastAgrDate");
         v
     }
 }
@@ -1689,8 +1784,9 @@ pub(crate) struct V8 {
     pub(crate) min_contr_val: Option<Decimal>,
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) max_contr_val: Option<Decimal>,
-    pub(crate) contr_val_code: Option<Box<super::contr_val_code::V1>>,
+    pub(crate) contr_val_code: Option<Box<super::contr_val_code::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -1699,7 +1795,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1753,7 +1852,7 @@ impl V8 {
                     r.set(&mut v.max_contr_val, x, "MaxContrVal");
                 }
                 "ContrValCode" => {
-                    let x = Some(Box::new(super::contr_val_code::V1::read(r, c)));
+                    let x = Some(Box::new(super::contr_val_code::V2::read(r, c)));
                     r.set(&mut v.contr_val_code, x, "ContrValCode");
                 }
                 _ => r.unexpected(c),
@@ -1809,6 +1908,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -1850,7 +1950,13 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(
+                c.mast_agr_dur.is_some() || c.mast_agr_end.is_some(),
+                "MastAgrDur or MastAgrEnd",
+            );
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1877,24 +1983,30 @@ impl V8 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mast_agr_vers = to.one("MastAgrVers", c.mast_agr_vers.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
-        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.tot_contr_val = to.one("TotContrVal", c.tot_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.max_contr_val = to.one("MaxContrVal", c.max_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.contr_val_code = to.one("ContrValCode", c.contr_val_code.as_ref(), |x, to| {
-            Some(super::contr_val_code::V1::from_central(x, to)).map(Box::new)
+            Some(super::contr_val_code::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(
+            v.mast_agr_dur.is_some() || v.mast_agr_end.is_some(),
+            "MastAgrDur or MastAgrEnd",
+        );
         v
     }
 }
@@ -1913,6 +2025,7 @@ pub(crate) struct V9 {
     pub(crate) award_agency_adr: Option<Box<super::address::V2>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -1921,7 +2034,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2017,6 +2133,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -2054,7 +2171,12 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down.is_some(), "BidUpDown");
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.descrip.is_some(), "Descrip");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(c.mast_agr_end.is_some(), "MastAgrEnd");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2073,7 +2195,9 @@ impl V9 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -2083,11 +2207,11 @@ impl V9 {
         v.mast_agr_end = to.one("MastAgrEnd", c.mast_agr_end.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.award_agency_adr = to.one("AwardAgencyAdr", c.award_agency_adr.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
@@ -2095,6 +2219,11 @@ impl V9 {
         v.cost_responsible = to.one("CostResponsible", c.cost_responsible.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bid_up_down.is_some(), "BidUpDown");
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.descrip.is_some(), "Descrip");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(v.mast_agr_end.is_some(), "MastAgrEnd");
         v
     }
 }
@@ -2114,6 +2243,7 @@ pub(crate) struct V10 {
     pub(crate) award_agency_adr: Option<Box<super::address::V2>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -2122,7 +2252,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2225,6 +2358,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down {
@@ -2265,7 +2399,13 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down.is_some(), "BidUpDown");
+            to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
+            to.require(c.descrip.is_some(), "Descrip");
+            to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
+            to.require(c.mast_agr_end.is_some(), "MastAgrEnd");
+            to.require(c.mast_agr_date.is_some(), "MastAgrDate");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2283,7 +2423,9 @@ impl V10 {
                 .map(|y| super::ml_text::V1::from_central(&y, to))
                 .map(Box::new)
         });
-        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, _| Some(x.clone()));
+        v.mast_agr_no = to.one("MastAgrNo", c.mast_agr_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.descrip = to.one("Descrip", c.descrip.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -2296,11 +2438,11 @@ impl V10 {
         v.mast_agr_date = to.one("MastAgrDate", c.mast_agr_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_val = to.one("MinContrVal", c.min_contr_val.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, _| {
-            Some(x.clone())
+        v.min_contr_awd = to.one("MinContrAwd", c.min_contr_awd.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         v.award_agency_adr = to.one("AwardAgencyAdr", c.award_agency_adr.as_ref(), |x, to| {
             Some(super::address::V2::from_central(x, to)).map(Box::new)
@@ -2308,6 +2450,12 @@ impl V10 {
         v.cost_responsible = to.one("CostResponsible", c.cost_responsible.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bid_up_down.is_some(), "BidUpDown");
+        to.require(v.mast_agr_lbl.is_some(), "MastAgrLbl");
+        to.require(v.descrip.is_some(), "Descrip");
+        to.require(v.mast_agr_beg.is_some(), "MastAgrBeg");
+        to.require(v.mast_agr_end.is_some(), "MastAgrEnd");
+        to.require(v.mast_agr_date.is_some(), "MastAgrDate");
         v
     }
 }

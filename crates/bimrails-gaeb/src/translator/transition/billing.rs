@@ -1,17 +1,8 @@
 //! X86 to X89 or X89B invoices, from billed quantities or without positions.
-use super::{
-    Derivation, Edition, Node, Strategy, Writer,
-    contract::{Change, items},
-    member, parse,
-};
+use super::{Derivation, Strategy};
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
     rules::invoice::{BILL, IMAGE, Observation},
-    translator::{
-        award::{totals::adjustment, unselected},
-        error,
-        fields::{required, token},
-    },
 };
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, HashMap};
@@ -30,31 +21,7 @@ pub(super) struct Inputs<'a> {
     scope: Scope<'a>,
 }
 
-impl<'a> Inputs<'a> {
-    pub(super) fn template(
-        self,
-        target: Edition,
-    ) -> Result<Option<roxmltree::Document<'a>>, Diagnostic> {
-        let Some(details) = self.details else {
-            return Ok(None);
-        };
-        let profile = details.identified()?;
-        if profile != target.profile {
-            return Err(Diagnostic::unlocated(
-                "phase.input",
-                "expected invoice details in the target profile",
-            ));
-        }
-        let xml = parse(details)?;
-        let invoice = required(xml.root_element(), "Invoice")?;
-        if let Some(bill) = member(invoice, "BoQ") {
-            return Err(error(bill, "phase.input", "invoice details must omit BoQ"));
-        }
-        Ok(Some(xml))
-    }
-}
-
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Derive X89 or X89B from X86. Supply billed quantities by contract ID.
     /// The optional target-phase document supplies invoice details without a `BoQ`.
     ///
@@ -80,7 +47,7 @@ impl crate::Translated<'_, crate::Award> {
     }
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Issue an invoice without positions (GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2).
     /// The caller supplies the invoice details and amounts.
     ///
@@ -123,153 +90,325 @@ impl Document {
     }
 }
 
-impl<'a> Writer<'a> {
+// --- On the central model ----------------------------------------------------
+
+use super::derive::{self, Derive, Edit, Edits, plan, steps};
+use super::estimate::entries;
+use crate::generated::central as c;
+use crate::model::{self as cm, Lost};
+use std::collections::HashSet;
+
+impl Document {
+    // GAEB 3.2 §8.4, 3.3/3.4 §§8.1.3 and 8.2.2: the X89 or X89B of an X86.
     pub(super) fn invoice(
-        &mut self,
-        root: Node<'a, 'a>,
+        &self,
+        route: &'static super::Transition,
+        data: &IssueData<'_>,
         input: Inputs<'_>,
-        template: Option<Node<'a, 'a>>,
-    ) -> Result<(), Diagnostic> {
-        let award = required(root, "Award")?;
-        self.changes
-            .entry(root)
-            .or_default()
-            .insert("Invoice", Change::Copy(vec![award]));
-        self.changes.entry(award).or_default();
-        if let (Some(data), Some(target)) = (template, self.target.root.child("Invoice")) {
-            let invoice = required(data, "Invoice")?;
-            for (key, _) in target.elements() {
-                if !matches!(key, "DP" | "BoQ") {
-                    self.copy(award, invoice, key);
-                }
-            }
-        }
+    ) -> Result<Derivation, Diagnostic> {
+        let mut derive = Derive::new(self, route, data)?;
+        let version = self.identified()?.version;
+        let rules = crate::rules::RuleContext::new(route.target, version);
+        let source = self
+            .central()
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
+        let root_at = source.element().1.at();
+        let award = source
+            .gaeb()
+            .and_then(|g| g.award.as_deref())
+            .ok_or_else(|| {
+                self.at(
+                    crate::At::of(root_at),
+                    "gaeb.missing",
+                    "missing Award".into(),
+                )
+            })?;
+        let template = details(input.details, route.target, version)?;
         let empty = BTreeMap::new();
+        let mut drop_bill = false;
         let quantities = match input.scope {
             Scope::Draft => &empty,
             Scope::Items(values) => values,
             Scope::WithoutItems => {
-                if let Some(bill) = member(award, "BoQ") {
-                    if BILL.rejects(self.target.profile.rules(), &Observation::Bill(true, false)) {
-                        return Err(error(
-                            bill,
+                if let Some(bill) = &award.boq {
+                    if BILL.rejects(rules, &Observation::Bill(true, false)) {
+                        return Err(self.at(
+                            crate::At::of(bill.at),
                             "phase.input",
-                            &format!("{} ({})", BILL.meta.message(), BILL.meta.source()),
+                            format!("{} ({})", BILL.meta.message(), BILL.meta.source()),
                         ));
                     }
-                    self.skipped.insert(bill);
+                    drop_bill = true;
                 }
-                return Ok(());
+                &empty
             }
         };
+        let mut edits = Edits::new();
+        let mut skipped = HashSet::new();
+        if !drop_bill && matches!(input.scope, Scope::Draft | Scope::Items(_)) {
+            if award.boq.is_none() {
+                if !quantities.is_empty() {
+                    return Err(self.at(
+                        crate::At::of(award.at),
+                        "phase.input",
+                        "no contract bill for these quantities".into(),
+                    ));
+                }
+            } else {
+                self.billing(source, quantities, &mut derive, &mut edits, &mut skipped)?;
+            }
+        }
         // GAEB 3.2 §8.3: images are not transmitted in invoice texts; the
         // exchange rule omits them, so they are no loss.
-        if IMAGE.rejects(self.target.profile.rules(), &Observation::Image) {
-            let ns = award.tag_name().namespace();
-            self.skipped.extend(
-                award
-                    .descendants()
-                    .filter(|n| n.tag_name().name() == "image" && n.tag_name().namespace() == ns),
-            );
+        let images = !drop_bill
+            && !matches!(input.scope, Scope::WithoutItems)
+            && IMAGE.rejects(rules, &Observation::Image);
+        derive.transfer();
+        derive.edit(edits);
+        prune(&mut derive.model, images, &skipped);
+        let c::Root::GAEB(gaeb) = &mut derive.model else {
+            return Err(Diagnostic::unlocated("gaeb.identity", "no GAEB document"));
+        };
+        let Some(award) = gaeb.award.take() else {
+            return Err(self.at(
+                crate::At::of(root_at),
+                "gaeb.missing",
+                "missing Award".into(),
+            ));
+        };
+        let mut invoice = into_invoice(*award, route.target, drop_bill, &mut derive.dropped);
+        if let Some(template) = template {
+            take_details(&mut invoice, template);
         }
-        if member(award, "BoQ").is_none() {
-            if !quantities.is_empty() {
-                return Err(error(
-                    award,
-                    "phase.input",
-                    "no contract bill for these quantities",
-                ));
-            }
-            return Ok(());
-        }
-        self.billing_lines(root, quantities)
+        gaeb.invoice = Some(Box::new(invoice));
+        derive.header(None, None)?;
+        derive.finish()
     }
 
-    fn billing_lines(
-        &mut self,
-        root: Node<'a, 'a>,
+    // The billed amounts of the items and the sums above them.
+    fn billing<'m>(
+        &self,
+        source: &'m c::Root,
         quantities: &BTreeMap<String, Decimal>,
+        derive: &mut Derive<'_>,
+        edits: &mut Edits<'m>,
+        skipped: &mut HashSet<Option<usize>>,
     ) -> Result<(), Diagnostic> {
-        let profile = self.source.identified()?;
-        let mut bill = crate::Translated::<crate::Award>::try_from(self.source)?
-            .data
-            .clone();
-        for (node, line) in items(root).zip(&mut bill.positions) {
-            if unselected(node) {
+        let unselected = unselected(source);
+        let mut bill = self.award_model()?;
+        for line in &mut bill.positions {
+            if unselected.contains(&Some(line.item.offset)) {
                 line.unit_only = true;
             }
         }
-        let diagnostic = |issue: crate::rules::Issue| self.source.diagnostic(issue);
-        let mut valuation = invoice::prepare(&mut bill, quantities).map_err(diagnostic)?;
-        self.open.extend(valuation.open.into_iter().map(diagnostic));
-        let mut amounts = valuation.prices.lines.iter();
-        for n in items(root) {
-            let id = n.attribute("ID").unwrap_or_default();
+        let mut valuation =
+            invoice::prepare(&mut bill, quantities).map_err(|i| self.diagnostic(i))?;
+        derive
+            .open
+            .extend(self.report(std::mem::take(&mut valuation.open)));
+        skipped.extend(self.price_lines(source, quantities, &bill, &valuation.prices, edits)?);
+        let mut nets = HashMap::new();
+        for section in derive::sections(source, self)?.into_iter().rev() {
+            if unselected.contains(&section.at.offset()) {
+                skipped.insert(section.at.offset());
+                if let Some(id) = section.id {
+                    nets.insert(id, Some(BigDecimal::from(0)));
+                }
+                continue;
+            }
+            let change = derive::adjustment(self, section.totals)?;
+            let sums = valuation.prices.close(section.path, true, change.as_ref());
+            if let Some(edit) = derive::totals(self, section.at, section.totals, sums.as_ref())? {
+                plan(edits, section.at, edit);
+            }
+            if let Some(id) = section.id {
+                nets.insert(id, sums.map(|(_, net)| net));
+            }
+        }
+        derive::lot_groups(source, self, &nets, edits)
+    }
+}
+
+impl Document {
+    // The billed quantity and amounts of every item and markup item.
+    fn price_lines<'m>(
+        &self,
+        source: &'m c::Root,
+        quantities: &BTreeMap<String, Decimal>,
+        bill: &crate::award::Award<'_>,
+        prices: &crate::award::contract::Prices,
+        edits: &mut Edits<'m>,
+    ) -> Result<HashSet<Option<usize>>, Diagnostic> {
+        let mut skipped = HashSet::new();
+        let mut lines = Vec::new();
+        let (name, element) = source.element();
+        cm::walk(name, element, &mut |trail| {
+            if let Some(&(_, element @ (c::Element::Item(_) | c::Element::MarkupItem(_)))) =
+                trail.last()
+            {
+                lines.push(element);
+            }
+        });
+        let entries = entries(source);
+        let mut amounts = prices.lines.iter();
+        for element in lines {
+            let id = cm::attribute(element, "ID").unwrap_or_default();
+            let at = element.at();
             if bill.omitted.contains(id) {
-                self.skipped.insert(n);
+                skipped.insert(at.offset());
                 continue;
             }
             let Some(amount) = amounts.next() else {
-                return Err(error(n, "phase.input", "missing contract line"));
+                return Err(self.at(
+                    crate::At::of(at),
+                    "phase.input",
+                    "missing contract line".into(),
+                ));
             };
-            if n.has_tag_name((profile.namespace, "Item")) {
-                self.replace(n, "BillQty", quantities.get(id).map(Decimal::lexical));
-            } else {
-                self.amount(n, n, "ITMarkup", amount.basis.as_ref())?;
-            }
-            self.amount(n, n, "IT", amount.total.as_ref())?;
-        }
-        let ns = profile.namespace;
-        let mut nets = HashMap::new();
-        for group in root
-            .descendants()
-            .rev()
-            .filter(|n| n.has_tag_name((ns, "BoQCtgy")) || n.has_tag_name((ns, "BoQInfo")))
-        {
-            let id = group.attribute("ID").map(token);
-            if unselected(group) {
-                self.skipped.insert(group);
-                nets.extend(id.map(|id| (id, Some(BigDecimal::from(0)))));
+            let Some(&entry) = at.offset().and_then(|o| entries.get(&o)) else {
                 continue;
+            };
+            if matches!(entry, super::estimate::Entry::Item(_)) {
+                let billed = quantities.get(id).map(|q| q.lexical().to_owned());
+                plan(edits, at, Edit::Set("BillQty", billed));
+            } else if let Some(edit) = derive::amount(
+                self,
+                at,
+                "ITMarkup",
+                entry.stated("ITMarkup"),
+                amount.basis.as_ref(),
+            )? {
+                plan(edits, at, edit);
             }
-            let net = self.totals_for_contract(group, group, true, &mut valuation.prices)?;
-            nets.extend(id.map(|id| (id, net)));
+            if let Some(edit) =
+                derive::amount(self, at, "IT", entry.stated("IT"), amount.total.as_ref())?
+            {
+                plan(edits, at, edit);
+            }
         }
-        self.lot_groups(root, &nets)
+        Ok(skipped)
     }
+}
 
-    // GAEB 3.2–3.4 §2.1.2: sums add the amounts below them, so a lot group
-    // totals the net totals of the lots it refers to.
-    pub(super) fn lot_groups(
-        &mut self,
-        root: Node<'a, 'a>,
-        nets: &HashMap<&str, Option<BigDecimal>>,
-    ) -> Result<(), Diagnostic> {
-        let ns = root.tag_name().namespace().unwrap_or_default();
-        for group in root
-            .descendants()
-            .filter(|n| n.has_tag_name((ns, "LotGrp")))
-        {
-            let total: Option<BigDecimal> = group
-                .children()
-                .filter(|n| n.has_tag_name((ns, "RefLotNo")))
-                .map(|lot| {
-                    lot.attribute("IDRef")
-                        .and_then(|id| nets.get(token(id)).cloned().flatten())
+// Without the skipped elements, and without images where the target has none.
+fn prune(model: &mut c::Root, images: bool, skipped: &HashSet<Option<usize>>) {
+    let (name, element) = model.element_mut();
+    cm::walk_mut(name, element, &mut |_, element| {
+        element.reborrow().retain(&mut |tag, child| {
+            !(images && tag == "image")
+                && child.is_none_or(|e| {
+                    e.at().offset().is_none() || !skipped.contains(&e.at().offset())
                 })
-                .sum();
-            let change = member(group, "Totals")
-                .map(adjustment)
-                .transpose()?
-                .flatten();
-            let sums = total.map(|total| {
-                let net = change
-                    .as_ref()
-                    .map_or_else(|| total.clone(), |change| change.apply(&total));
-                (total, net)
-            });
-            self.write_totals(group, group, sums.as_ref())?;
+        });
+    });
+}
+
+// Items and categories in or below an unselected category.
+fn unselected(source: &c::Root) -> HashSet<Option<usize>> {
+    let mut unselected = HashSet::new();
+    let mut stack: Vec<bool> = Vec::new();
+    let (name, element) = source.element();
+    cm::walk(name, element, &mut |trail| {
+        let Some(&(_, element)) = trail.last() else {
+            return;
+        };
+        stack.truncate(trail.len().saturating_sub(1));
+        let mine =
+            matches!(element, c::Element::BoQCtgy(_)) && derive::unselected_category(element);
+        let here = stack.last().copied().unwrap_or_default() || mine;
+        stack.push(here);
+        if here {
+            unselected.insert(element.at().offset());
         }
-        Ok(())
+    });
+    unselected
+}
+
+// The invoice details of the target profile, without a bill.
+fn details<'d>(
+    details: Option<&'d Document>,
+    target: &str,
+    version: crate::Version,
+) -> Result<Option<&'d c::Invoice>, Diagnostic> {
+    let Some(details) = details else {
+        return Ok(None);
+    };
+    let profile = details.identified()?;
+    if profile.phase.as_str() != target || profile.version != version {
+        return Err(Diagnostic::unlocated(
+            "phase.input",
+            "expected invoice details in the target profile",
+        ));
+    }
+    let invoice = details
+        .central()
+        .and_then(|r| r.gaeb())
+        .and_then(|g| g.invoice.as_deref())
+        .ok_or_else(|| details.at(crate::At::from(0), "gaeb.missing", "missing Invoice".into()))?;
+    if let Some(bill) = &invoice.boq {
+        return Err(details.at(
+            crate::At::of(bill.at),
+            "phase.input",
+            "invoice details must omit BoQ".into(),
+        ));
+    }
+    Ok(Some(invoice))
+}
+
+// X89 tgInvoice takes the award's parties and bill; the rest is lost.
+fn into_invoice(
+    award: c::Award,
+    target: &str,
+    drop_bill: bool,
+    dropped: &mut Vec<Lost>,
+) -> c::Invoice {
+    let mut lost = steps(c::Element::Award(&award));
+    // The element as written does not carry over to the invoice.
+    if award.kept.is_some() {
+        lost.push(("", String::new()));
+    }
+    for (name, below) in lost {
+        if !matches!(
+            name,
+            "DP" | "OWN" | "Requester" | "CTR" | "AddText" | "BoQ" | "CnstSite" | "NotifSite"
+        ) {
+            dropped.push(Lost {
+                path: String::new(),
+                within: Some((award.at, below)),
+                reason: "the target XSD has no such element here".to_owned(),
+            });
+        }
+    }
+    c::Invoice {
+        dp: Some(target.to_owned()),
+        own: award.own,
+        requester: award.requester,
+        ctr: award.ctr,
+        add_text: award.add_text,
+        boq: if drop_bill { None } else { award.boq },
+        items: award
+            .items
+            .into_iter()
+            .map(|m| match m {
+                c::AwardMember::CnstSite(x) => c::InvoiceMember::CnstSite(x),
+                c::AwardMember::NotifSite(x) => c::InvoiceMember::NotifSite(x),
+            })
+            .collect(),
+        at: award.at,
+        ..Default::default()
+    }
+}
+
+// The invoice details that the caller supplies replace those of the award.
+fn take_details(invoice: &mut c::Invoice, template: &c::Invoice) {
+    let from = c::Element::Invoice(template);
+    let mut names = Vec::new();
+    from.values(&mut |name, _| names.push(name));
+    from.children(&mut |name, _| names.push(name));
+    names.dedup();
+    for name in names {
+        if !matches!(name, "DP" | "BoQ") {
+            c::ElementMut::Invoice(invoice).copy(from, name);
+        }
     }
 }

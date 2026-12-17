@@ -62,7 +62,7 @@ flowchart LR
     gaeb[XSDs from gaeb.de] -- download, checksum --> codegen[codegen/rust.py]
   end
   codegen -- writes, committed --> generated[generated/]
-  model[model/: hand-written] -- implements open functions --> generated
+  model[model.rs: hand-written] -- implements open functions --> generated
 ```
 
 The structure of GAEB is not written by hand. `codegen/rust.py` reads
@@ -79,7 +79,7 @@ in 3.1. The XSDs cannot say that two names mean the same thing, so
 generator treats them as one type or one field. Where the same child element
 has a different type in different XSDs, the generator emits a function
 without a body. Its body is
-written by hand in `model/`, and the crate does not compile until it exists.
+written by hand in `model.rs`, and the crate does not compile until it exists.
 Content that has no way into the target XSD is reported as a loss.
 
 The generated code is committed, so the crate builds without the network and
@@ -161,16 +161,18 @@ that are the same in every XSD, with the conversions in both directions. The
 functions it cannot generate are declared here without a body.
 
 **Architecture Invariant:** files in `generated/` are only changed by running
-the generator. The names, order and occurrence of GAEB elements appear only
-here.
+the generator. The order and occurrence of GAEB elements appear only here.
+Other code names an element only to reach a field of the central model.
 
-### `crates/bimrails-gaeb/src/model`
+### `crates/bimrails-gaeb/src/model.rs`
 
 The hand-written part of the central model: the fields whose XSD types
 differ, the bodies of the open functions from `generated/`, the parts kept
-as written and the record of what a target XSD cannot hold.
+as written and the record of what a target XSD cannot hold. It also holds the
+walk over the central model that the rest of the crate uses to visit
+elements, read their text and find where each was read from.
 
-### `crates/bimrails-gaeb/src/xml`
+### `crates/bimrails-gaeb/src/xml.rs`
 
 What the generated code needs from XML: it reads roxmltree nodes into the
 generated types, notes the parts that do not fit, and writes Canonical XML
@@ -181,7 +183,20 @@ generated types, notes the parts that do not fit, and writes Canonical XML
 Turns bytes into a `Document` and a `Document` into Canonical XML 2.0. It
 decodes the bytes, lets roxmltree parse them, picks the XSD from the
 namespace, `GAEBInfo/Version` and `DP`, and runs the generated reading. On
-the way out it runs the generated writing and the canonical writer.
+the way out it runs the generated writing and the canonical writer. Only the
+identity of a file and the length limits of its numbers are read from the
+parse tree; every other fact comes from the central model.
+
+The operations on a document live here too. `edits` changes positions and
+categories in a copy of the central model, `conversion` writes the model with
+the XSD of another version, and `transition/` holds one module per route
+between phases, each a sequence of business steps on a copy of the central
+model. Each step changes the generated types directly: a bid sets the prices
+of `Item`, a contract award takes over the bid's `Totals`. Where a step needs
+a calculation across many positions, such as the totals of a bid or the
+amounts of an invoice, it builds a short-lived view that borrows from the
+central model, computes with it and is dropped; no view holds a copy of the
+document.
 
 **Architecture Invariant:** roxmltree is the only XML parser that reads
 content, and the canonical writer in `xml` is the only place that writes XML.
@@ -224,14 +239,15 @@ findings and never change the document.
 ### `transition`
 
 Which phase may follow which, for example a bid (X84) after a tender (X83).
-Each permitted route is a constant in `transition.rs`. A route carries out its
-business steps on the central model, such as adding the bidder's prices and
-totals, and the result is written with the XSD of the target phase.
+Each permitted route is a constant in `transition.rs`, with the elements it
+carries over. Its business steps are in `translator/transition/`, and the
+result is written with the XSD of the target phase. What that XSD cannot hold
+is reported as a loss, so nothing disappears silently.
 
 ### `difference`, `reconcile`
 
-`difference` compares the central models of two documents and reports
-changed paths. `reconcile` compares the amounts of two bills or cost documents
+`difference` compares two documents path by path as they are written in
+Canonical XML 2.0 and reports the changed paths. `reconcile` compares the amounts of two bills or cost documents
 position by position, matched by OZ.
 
 ### `schema`

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -26,6 +28,7 @@ pub(crate) struct V1 {
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V1>>,
     pub(crate) items: Vec<V1Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,7 +43,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -128,6 +134,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -167,7 +174,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.invoice_creator.is_some(), "InvoiceCreator");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -233,6 +242,8 @@ impl V1 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.invoice_creator.is_some(), "InvoiceCreator");
         v
     }
 }
@@ -260,6 +271,7 @@ pub(crate) struct V2 {
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -274,7 +286,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -427,6 +442,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -496,7 +512,13 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.invoice_header.is_some(), "InvoiceHeader");
+            to.require(c.invoice_creator.is_some(), "InvoiceCreator");
+            to.require(c.invoice_recipient.is_some(), "InvoiceRecipient");
+            to.require(!c.invoice_share.is_empty(), "InvoiceShare");
+            to.require(c.total_gross.is_some(), "TotalGross");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -550,7 +572,9 @@ impl V2 {
         v.invoice_made_out = to.many("InvoiceMadeOut", &c.invoice_made_out, |x, to| {
             Some(super::invoice_made_out::V1::from_central(x, to))
         });
-        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, _| Some(x.clone()));
+        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
             let name = m.name();
@@ -572,6 +596,12 @@ impl V2 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.invoice_header.is_some(), "InvoiceHeader");
+        to.require(v.invoice_creator.is_some(), "InvoiceCreator");
+        to.require(v.invoice_recipient.is_some(), "InvoiceRecipient");
+        to.require(!v.invoice_share.is_empty(), "InvoiceShare");
+        to.require(v.total_gross.is_some(), "TotalGross");
         v
     }
 }
@@ -599,6 +629,7 @@ pub(crate) struct V3 {
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) items: Vec<V3Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -613,7 +644,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -766,6 +800,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -835,7 +870,13 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.invoice_header.is_some(), "InvoiceHeader");
+            to.require(c.invoice_creator.is_some(), "InvoiceCreator");
+            to.require(c.invoice_recipient.is_some(), "InvoiceRecipient");
+            to.require(!c.invoice_share.is_empty(), "InvoiceShare");
+            to.require(c.total_gross.is_some(), "TotalGross");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -889,7 +930,9 @@ impl V3 {
         v.invoice_made_out = to.many("InvoiceMadeOut", &c.invoice_made_out, |x, to| {
             Some(super::invoice_made_out::V1::from_central(x, to))
         });
-        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, _| Some(x.clone()));
+        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
             let name = m.name();
@@ -911,6 +954,12 @@ impl V3 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.invoice_header.is_some(), "InvoiceHeader");
+        to.require(v.invoice_creator.is_some(), "InvoiceCreator");
+        to.require(v.invoice_recipient.is_some(), "InvoiceRecipient");
+        to.require(!v.invoice_share.is_empty(), "InvoiceShare");
+        to.require(v.total_gross.is_some(), "TotalGross");
         v
     }
 }
@@ -928,6 +977,7 @@ pub(crate) struct V4 {
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V3>>,
     pub(crate) items: Vec<V4Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -942,7 +992,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1030,6 +1083,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1069,7 +1123,9 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.invoice_creator.is_some(), "InvoiceCreator");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1135,6 +1191,8 @@ impl V4 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.invoice_creator.is_some(), "InvoiceCreator");
         v
     }
 }
@@ -1162,6 +1220,7 @@ pub(crate) struct V5 {
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) items: Vec<V5Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1176,7 +1235,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1329,6 +1391,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1398,7 +1461,13 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.invoice_header.is_some(), "InvoiceHeader");
+            to.require(c.invoice_creator.is_some(), "InvoiceCreator");
+            to.require(c.invoice_recipient.is_some(), "InvoiceRecipient");
+            to.require(!c.invoice_share.is_empty(), "InvoiceShare");
+            to.require(c.total_gross.is_some(), "TotalGross");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1452,7 +1521,9 @@ impl V5 {
         v.invoice_made_out = to.many("InvoiceMadeOut", &c.invoice_made_out, |x, to| {
             Some(super::invoice_made_out::V1::from_central(x, to))
         });
-        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, _| Some(x.clone()));
+        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
             let name = m.name();
@@ -1474,6 +1545,12 @@ impl V5 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.invoice_header.is_some(), "InvoiceHeader");
+        to.require(v.invoice_creator.is_some(), "InvoiceCreator");
+        to.require(v.invoice_recipient.is_some(), "InvoiceRecipient");
+        to.require(!v.invoice_share.is_empty(), "InvoiceShare");
+        to.require(v.total_gross.is_some(), "TotalGross");
         v
     }
 }

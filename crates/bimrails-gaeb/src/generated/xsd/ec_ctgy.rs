@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -25,6 +27,7 @@ pub(crate) struct V1 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -34,7 +37,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -104,6 +110,7 @@ impl V1 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.descr {
@@ -127,7 +134,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -146,13 +154,16 @@ impl V1 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -170,6 +181,7 @@ pub(crate) struct V2 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -181,7 +193,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -258,6 +273,7 @@ impl V2 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ele_no {
@@ -284,7 +300,9 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ele_no.is_some(), "EleNo");
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -303,13 +321,17 @@ impl V2 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.ele_no.is_some(), "EleNo");
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -326,6 +348,7 @@ pub(crate) struct V3 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -335,7 +358,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -405,6 +431,7 @@ impl V3 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.descr {
@@ -428,7 +455,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -447,13 +475,16 @@ impl V3 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -471,6 +502,7 @@ pub(crate) struct V4 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -482,7 +514,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -559,6 +594,7 @@ impl V4 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ele_no {
@@ -585,7 +621,9 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ele_no.is_some(), "EleNo");
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -604,13 +642,17 @@ impl V4 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.ele_no.is_some(), "EleNo");
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -627,6 +669,7 @@ pub(crate) struct V5 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -636,7 +679,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -706,6 +752,7 @@ impl V5 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.descr {
@@ -729,7 +776,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -748,13 +796,16 @@ impl V5 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -772,6 +823,7 @@ pub(crate) struct V6 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -783,7 +835,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -860,6 +915,7 @@ impl V6 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ele_no {
@@ -886,7 +942,9 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ele_no.is_some(), "EleNo");
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -905,13 +963,17 @@ impl V6 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.ele_no.is_some(), "EleNo");
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -928,6 +990,7 @@ pub(crate) struct V7 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -937,7 +1000,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1007,6 +1073,7 @@ impl V7 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.descr {
@@ -1030,7 +1097,8 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1049,13 +1117,16 @@ impl V7 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }
@@ -1073,6 +1144,7 @@ pub(crate) struct V8 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -1084,7 +1156,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1161,6 +1236,7 @@ impl V8 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ele_no {
@@ -1187,7 +1263,9 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::ECCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ele_no.is_some(), "EleNo");
+            to.require(c.descr.is_some(), "Descr");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1206,13 +1284,17 @@ impl V8 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.portion = to.one("Portion", c.portion.as_ref(), |x, _| Some(x.clone()));
+        v.portion = to.one("Portion", c.portion.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.ele_no.is_some(), "EleNo");
+        to.require(v.descr.is_some(), "Descr");
         v
     }
 }

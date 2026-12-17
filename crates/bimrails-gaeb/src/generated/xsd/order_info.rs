@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -52,6 +54,7 @@ pub(crate) struct V1 {
     pub(crate) provision_date: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -60,7 +63,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -324,6 +330,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderInfo {
         let mut c = central::OrderInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.inquiry {
@@ -434,7 +441,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -443,12 +450,20 @@ impl V1 {
         let mut v = Self::default();
         v.inquiry = to.one("Inquiry", c.inquiry.as_ref(), |x, _| Some(x.clone()));
         v.call_order = to.one("CallOrder", c.call_order.as_ref(), |x, _| Some(x.clone()));
-        v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, _| Some(x.clone()));
-        v.inquiry_no = to.one("InquiryNo", c.inquiry_no.as_ref(), |x, _| Some(x.clone()));
-        v.offer_no = to.one("OfferNo", c.offer_no.as_ref(), |x, _| Some(x.clone()));
-        v.part_no = to.one("PartNo", c.part_no.as_ref(), |x, _| Some(x.clone()));
-        v.order_conf_no = to.one("OrderConfNo", c.order_conf_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.inquiry_no = to.one("InquiryNo", c.inquiry_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.offer_no = to.one("OfferNo", c.offer_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.part_no = to.one("PartNo", c.part_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.order_conf_no = to.one("OrderConfNo", c.order_conf_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.tender_date = to.one("TenderDate", c.tender_date.as_ref(), |x, _| Some(x.clone()));
         v.delivery_type = to.one("DeliveryType", c.delivery_type.as_ref(), |x, _| {
@@ -466,13 +481,15 @@ impl V1 {
         v.fixed_price_date = to.one("FixedPriceDate", c.fixed_price_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mode_of_shipment = to.one("ModeOfShipment", c.mode_of_shipment.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mode_of_shipment = to.one("ModeOfShipment", c.mode_of_shipment.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(30)]))
         });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V1::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.add_text = to.one("AddText", c.add_text.as_ref(), |x, to| {
             Some(super::add_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -495,7 +512,9 @@ impl V1 {
         v.price_modification = to.many("PriceModification", &c.price_modification, |x, to| {
             Some(super::price_modification::V1::from_central(x, to))
         });
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
             Some(super::cash_discount::V1::from_central(x, to))
         });
@@ -524,8 +543,8 @@ impl V1 {
             c.delivery_note_voucher_date.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.total_weight = to.one("TotalWeight", c.total_weight.as_ref(), |x, _| {
-            Some(x.clone())
+        v.total_weight = to.one("TotalWeight", c.total_weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.provision_date = to.one("ProvisionDate", c.provision_date.as_ref(), |x, _| {
@@ -576,6 +595,7 @@ pub(crate) struct V2 {
     pub(crate) uw: Option<String>,
     pub(crate) provision_date: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -584,7 +604,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -842,6 +865,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderInfo {
         let mut c = central::OrderInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.inquiry {
@@ -949,7 +973,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -959,12 +983,20 @@ impl V2 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.inquiry = to.one("Inquiry", c.inquiry.as_ref(), |x, _| Some(x.clone()));
         v.call_order = to.one("CallOrder", c.call_order.as_ref(), |x, _| Some(x.clone()));
-        v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, _| Some(x.clone()));
-        v.inquiry_no = to.one("InquiryNo", c.inquiry_no.as_ref(), |x, _| Some(x.clone()));
-        v.offer_no = to.one("OfferNo", c.offer_no.as_ref(), |x, _| Some(x.clone()));
-        v.part_no = to.one("PartNo", c.part_no.as_ref(), |x, _| Some(x.clone()));
-        v.order_conf_no = to.one("OrderConfNo", c.order_conf_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.inquiry_no = to.one("InquiryNo", c.inquiry_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.offer_no = to.one("OfferNo", c.offer_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.part_no = to.one("PartNo", c.part_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.order_conf_no = to.one("OrderConfNo", c.order_conf_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.tender_date = to.one("TenderDate", c.tender_date.as_ref(), |x, _| Some(x.clone()));
         v.delivery_type = to.one("DeliveryType", c.delivery_type.as_ref(), |x, _| {
@@ -982,13 +1014,15 @@ impl V2 {
         v.fixed_price_date = to.one("FixedPriceDate", c.fixed_price_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mode_of_shipment = to.one("ModeOfShipment", c.mode_of_shipment.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mode_of_shipment = to.one("ModeOfShipment", c.mode_of_shipment.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(30)]))
         });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V1::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.add_text = to.one("AddText", c.add_text.as_ref(), |x, to| {
             Some(super::add_text::V1::from_central(x, to)).map(Box::new)
         });
@@ -1011,7 +1045,9 @@ impl V2 {
         v.price_modification = to.many("PriceModification", &c.price_modification, |x, to| {
             Some(super::price_modification::V1::from_central(x, to))
         });
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
             Some(super::cash_discount::V1::from_central(x, to))
         });
@@ -1040,8 +1076,8 @@ impl V2 {
             c.delivery_note_voucher_date.as_ref(),
             |x, _| Some(x.clone()),
         );
-        v.total_weight = to.one("TotalWeight", c.total_weight.as_ref(), |x, _| {
-            Some(x.clone())
+        v.total_weight = to.one("TotalWeight", c.total_weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.provision_date = to.one("ProvisionDate", c.provision_date.as_ref(), |x, _| {
@@ -1077,11 +1113,12 @@ pub(crate) struct V3 {
     pub(crate) supplier_boq_bkdn: Vec<super::boq_bkdn::V1>,
     pub(crate) price_modification: Vec<super::price_modification::V2>,
     pub(crate) vat: Option<Decimal>,
-    pub(crate) cash_discount: Vec<super::cash_discount::V1>,
+    pub(crate) cash_discount: Vec<super::cash_discount::V2>,
     pub(crate) quotation: Vec<super::quotation::V3>,
     pub(crate) special_pay_time: Option<String>,
-    pub(crate) ctlg: Vec<super::ctlg::V2>,
+    pub(crate) ctlg: Vec<super::ctlg::V3>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -1090,7 +1127,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1190,13 +1230,13 @@ impl V3 {
                 }
                 "CashDiscount" => v
                     .cash_discount
-                    .extend(Some(super::cash_discount::V1::read(r, c))),
+                    .extend(Some(super::cash_discount::V2::read(r, c))),
                 "Quotation" => v.quotation.extend(Some(super::quotation::V3::read(r, c))),
                 "SpecialPayTime" => {
                     let x = r.text(c);
                     r.set(&mut v.special_pay_time, x, "SpecialPayTime");
                 }
-                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V2::read(r, c))),
+                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V3::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -1295,6 +1335,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderInfo {
         let mut c = central::OrderInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.inquiry {
@@ -1381,7 +1422,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.inquiry.is_some(), "Inquiry");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1407,12 +1449,20 @@ impl V3 {
         to.lose_all(c.ctlg_assign.len(), "CtlgAssign");
         v.inquiry = to.one("Inquiry", c.inquiry.as_ref(), |x, _| Some(x.clone()));
         v.call_order = to.one("CallOrder", c.call_order.as_ref(), |x, _| Some(x.clone()));
-        v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, _| Some(x.clone()));
-        v.inquiry_no = to.one("InquiryNo", c.inquiry_no.as_ref(), |x, _| Some(x.clone()));
-        v.offer_no = to.one("OfferNo", c.offer_no.as_ref(), |x, _| Some(x.clone()));
-        v.part_no = to.one("PartNo", c.part_no.as_ref(), |x, _| Some(x.clone()));
-        v.order_conf_no = to.one("OrderConfNo", c.order_conf_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.rep_order = to.one("RepOrder", c.rep_order.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.inquiry_no = to.one("InquiryNo", c.inquiry_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.offer_no = to.one("OfferNo", c.offer_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.part_no = to.one("PartNo", c.part_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
+        });
+        v.order_conf_no = to.one("OrderConfNo", c.order_conf_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(15)]))
         });
         v.tender_date = to.one("TenderDate", c.tender_date.as_ref(), |x, _| Some(x.clone()));
         v.delivery_type = to.one("DeliveryType", c.delivery_type.as_ref(), |x, _| {
@@ -1430,13 +1480,15 @@ impl V3 {
         v.fixed_price_date = to.one("FixedPriceDate", c.fixed_price_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.mode_of_shipment = to.one("ModeOfShipment", c.mode_of_shipment.as_ref(), |x, _| {
-            Some(x.clone())
+        v.mode_of_shipment = to.one("ModeOfShipment", c.mode_of_shipment.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(30)]))
         });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V2::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.add_text = to.one("AddText", c.add_text.as_ref(), |x, to| {
             Some(super::add_text::V2::from_central(x, to)).map(Box::new)
         });
@@ -1459,9 +1511,11 @@ impl V3 {
         v.price_modification = to.many("PriceModification", &c.price_modification, |x, to| {
             Some(super::price_modification::V2::from_central(x, to))
         });
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.cash_discount = to.many("CashDiscount", &c.cash_discount, |x, to| {
-            Some(super::cash_discount::V1::from_central(x, to))
+            Some(super::cash_discount::V2::from_central(x, to))
         });
         v.quotation = to.many("Quotation", &c.quotation, |x, to| {
             Some(super::quotation::V3::from_central(x, to))
@@ -1470,8 +1524,9 @@ impl V3 {
             Some(x.clone())
         });
         v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
-            Some(super::ctlg::V2::from_central(x, to))
+            Some(super::ctlg::V3::from_central(x, to))
         });
+        to.require(v.inquiry.is_some(), "Inquiry");
         v
     }
 }

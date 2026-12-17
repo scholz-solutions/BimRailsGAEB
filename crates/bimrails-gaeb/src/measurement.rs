@@ -51,45 +51,26 @@ pub(crate) enum Edition {
     Reb2009,
 }
 
-pub(crate) type Fields = BTreeMap<&'static str, (usize, String)>;
+pub(crate) type Fields = BTreeMap<&'static str, (crate::At, String)>;
 
+/// The takeoffs of a bill or an X31, read from the central model for evaluation.
 #[derive(Debug)]
-/// Quantities recorded against bill positions.
-pub struct QtyDeterm {
+pub(crate) struct QtyDeterm {
     pub(crate) at: usize,
     pub(crate) references: Fields,
     pub(crate) info_at: usize,
-    pub(crate) method_at: Option<usize>,
+    pub(crate) method_at: Option<crate::At>,
     pub(crate) edition: Option<Edition>,
     pub(crate) levels: Option<Vec<crate::bill::Level>>,
-    pub(crate) level_offsets: Vec<[usize; 4]>,
+    pub(crate) level_offsets: Vec<[crate::At; 4]>,
     pub(crate) entries: Vec<Entry>,
-}
-
-impl QtyDeterm {
-    /// Declared quantities before evaluation of the takeoff records.
-    pub fn lines(&self) -> impl ExactSizeIterator<Item = crate::Line<'_>> {
-        self.entries.iter().map(|entry| crate::Line {
-            id: Some(entry.id.as_str()),
-            number: Some(&entry.number),
-            quantity: entry.stated.as_ref(),
-            unit_price: None,
-            total: None,
-            source: crate::Span(entry.at),
-        })
-    }
-
-    /// Position numbers and declared quantities, before evaluating the takeoffs.
-    pub fn quantities(&self) -> impl ExactSizeIterator<Item = (&PositionNumber, Option<&Decimal>)> {
-        self.entries.iter().map(|e| (&e.number, e.stated.as_ref()))
-    }
 }
 
 #[derive(Debug)]
 pub(crate) struct Entry {
     pub at: usize,
     pub detail: Option<usize>,
-    pub quantity: Option<usize>,
+    pub quantity: Option<crate::At>,
     pub assignments: Vec<(usize, String)>,
     pub key: Option<[u8; 14]>,
     pub id: String,

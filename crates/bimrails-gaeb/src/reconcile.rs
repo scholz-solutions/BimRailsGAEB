@@ -105,23 +105,15 @@ impl Bill {
 
 // GAEB 3.3–3.4 §§10.1–2, Lib5x tgCostElement. A catalogue price range
 // does not identify the actual unit price. Markup has no specified basis.
-#[derive(Debug)]
-pub(crate) struct CostElement {
-    pub quantity: Option<Decimal>,
-    pub price: Option<Decimal>,
-    pub amount: Option<Decimal>,
-    pub markup: Option<Decimal>,
-}
-
-impl CostElement {
-    pub(crate) fn total(&self) -> Option<BigDecimal> {
-        if let (Some(qty), Some(up)) = (&self.quantity, &self.price)
-            && self.markup.as_ref().is_none_or(|m| m.value().is_zero())
-        {
-            return Some(crate::line_amounts(qty, up, None).after_discount.0);
-        }
-        self.amount.as_ref().map(|a| a.value().clone())
+pub(crate) fn element_total(
+    element: &crate::generated::central::CostElement,
+) -> Option<BigDecimal> {
+    if let (Some(qty), Some(up)) = (&element.qty, &element.up)
+        && element.markup.as_ref().is_none_or(|m| m.value().is_zero())
+    {
+        return Some(crate::line_amounts(qty, up, None).after_discount.0);
     }
+    element.it.as_ref().map(|a| a.value().clone())
 }
 
 // GAEB 3.3–3.4 §§10.1–2. The dotted form is the recommended spelling

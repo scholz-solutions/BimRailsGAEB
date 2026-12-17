@@ -5,6 +5,7 @@ use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -28,6 +29,7 @@ pub(crate) struct V1 {
     pub(crate) compl_tail: Option<Box<super::ml_text::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -36,7 +38,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -121,6 +126,7 @@ impl V1 {
             kind: self.kind,
             mark_lbl: self.mark_lbl,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_caption {
@@ -144,7 +150,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -174,6 +181,7 @@ impl V1 {
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.compl_body.is_some(), "ComplBody");
         v
     }
 }
@@ -190,6 +198,7 @@ pub(crate) struct V2 {
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -198,7 +207,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -263,6 +275,7 @@ impl V2 {
             kind: self.kind,
             mark_lbl: self.mark_lbl,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_body_dec {
@@ -277,7 +290,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -301,6 +315,7 @@ impl V2 {
         v.compl_body = to.one("ComplBody", c.compl_body.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.compl_body.is_some(), "ComplBody");
         v
     }
 }
@@ -319,6 +334,7 @@ pub(crate) struct V3 {
     pub(crate) compl_body: Option<Box<super::ml_text::V1>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -330,7 +346,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -409,6 +428,7 @@ impl V3 {
             kind: self.kind,
             mark_lbl: self.mark_lbl,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_caption {
@@ -429,7 +449,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -457,6 +478,7 @@ impl V3 {
         v.compl_tail = to.one("ComplTail", c.compl_tail.as_ref(), |x, to| {
             Some(super::ml_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.compl_body.is_some(), "ComplBody");
         v
     }
 }
@@ -474,6 +496,7 @@ pub(crate) struct V4 {
     pub(crate) compl_body: Option<Box<super::ml_text::V2>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -483,7 +506,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -559,6 +585,7 @@ impl V4 {
             kind: self.kind,
             mark_lbl: self.mark_lbl,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_caption {
@@ -579,7 +606,10 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.compl_caption.is_some(), "ComplCaption");
+            to.require(c.compl_body.is_some(), "ComplBody");
+            to.require(c.compl_tail.is_some(), "ComplTail");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -607,6 +637,9 @@ impl V4 {
         v.compl_tail = to.one("ComplTail", c.compl_tail.as_ref(), |x, to| {
             Some(super::ml_text::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.compl_caption.is_some(), "ComplCaption");
+        to.require(v.compl_body.is_some(), "ComplBody");
+        to.require(v.compl_tail.is_some(), "ComplTail");
         v
     }
 }
@@ -622,6 +655,7 @@ pub(crate) struct V5 {
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -630,7 +664,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -692,6 +729,7 @@ impl V5 {
             kind: self.kind,
             mark_lbl: self.mark_lbl,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_body_dec {
@@ -706,7 +744,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -730,6 +769,7 @@ impl V5 {
         v.compl_body = to.one("ComplBody", c.compl_body.as_ref(), |x, to| {
             Some(super::ml_text::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.compl_body.is_some(), "ComplBody");
         v
     }
 }
@@ -747,6 +787,7 @@ pub(crate) struct V6 {
     pub(crate) compl_body: Option<Box<super::ml_text::V2>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -756,7 +797,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -832,6 +876,7 @@ impl V6 {
             kind: self.kind,
             mark_lbl: self.mark_lbl,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.compl_caption {
@@ -852,7 +897,10 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.compl_caption.is_some(), "ComplCaption");
+            to.require(c.compl_body.is_some(), "ComplBody");
+            to.require(c.compl_tail.is_some(), "ComplTail");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -880,6 +928,9 @@ impl V6 {
         v.compl_tail = to.one("ComplTail", c.compl_tail.as_ref(), |x, to| {
             Some(super::ml_text::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.compl_caption.is_some(), "ComplCaption");
+        to.require(v.compl_body.is_some(), "ComplBody");
+        to.require(v.compl_tail.is_some(), "ComplTail");
         v
     }
 }

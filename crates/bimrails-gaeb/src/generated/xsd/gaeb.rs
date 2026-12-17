@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) award: Option<Box<super::award::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -28,7 +30,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -79,6 +84,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -96,7 +102,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -120,6 +128,8 @@ impl V1 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -132,6 +142,7 @@ pub(crate) struct V2 {
     pub(crate) award: Option<Box<super::award::V2>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -140,7 +151,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -191,6 +205,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -208,7 +223,9 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -232,6 +249,8 @@ impl V2 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -244,6 +263,7 @@ pub(crate) struct V3 {
     pub(crate) award: Option<Box<super::award::V3>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -252,7 +272,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -303,6 +326,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -320,7 +344,9 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -344,6 +370,8 @@ impl V3 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -355,6 +383,7 @@ pub(crate) struct V4 {
     pub(crate) prj_info: Option<Box<super::prj_info::V2>>,
     pub(crate) award: Option<Box<super::award::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> =
@@ -362,7 +391,10 @@ static GRAMMAR_4: LazyLock<Regex> =
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -409,6 +441,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -423,7 +456,9 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -445,6 +480,8 @@ impl V4 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -457,6 +494,7 @@ pub(crate) struct V5 {
     pub(crate) award: Option<Box<super::award::V5>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -465,7 +503,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -516,6 +557,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -533,7 +575,9 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -557,6 +601,8 @@ impl V5 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -569,6 +615,7 @@ pub(crate) struct V6 {
     pub(crate) award: Option<Box<super::award::V6>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -577,7 +624,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -628,6 +678,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -645,7 +696,9 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -669,6 +722,8 @@ impl V6 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -681,6 +736,7 @@ pub(crate) struct V7 {
     pub(crate) award: Option<Box<super::award::V7>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -689,7 +745,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -740,6 +799,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -757,7 +817,9 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -781,6 +843,8 @@ impl V7 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -793,6 +857,7 @@ pub(crate) struct V8 {
     pub(crate) order: Option<Box<super::order::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -801,7 +866,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -852,6 +920,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -869,7 +938,9 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.order.is_some(), "Order");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -893,6 +964,8 @@ impl V8 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.order.is_some(), "Order");
         v
     }
 }
@@ -905,6 +978,7 @@ pub(crate) struct V9 {
     pub(crate) award: Option<Box<super::award::V8>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -913,7 +987,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -964,6 +1041,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -981,7 +1059,9 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1005,6 +1085,8 @@ impl V9 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1015,6 +1097,7 @@ pub(crate) struct V10 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determination::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> =
@@ -1022,7 +1105,10 @@ static GRAMMAR_10: LazyLock<Regex> =
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1062,6 +1148,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1073,7 +1160,9 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.qty_determ.is_some(), "QtyDeterm");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1093,6 +1182,8 @@ impl V10 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determination::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.qty_determ.is_some(), "QtyDeterm");
         v
     }
 }
@@ -1105,6 +1196,7 @@ pub(crate) struct V11 {
     pub(crate) invoice: Option<Box<super::invoice::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
@@ -1113,7 +1205,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1164,6 +1259,7 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1181,7 +1277,9 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.invoice.is_some(), "Invoice");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1205,6 +1303,8 @@ impl V11 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.invoice.is_some(), "Invoice");
         v
     }
 }
@@ -1217,6 +1317,7 @@ pub(crate) struct V12 {
     pub(crate) invoice: Option<Box<super::invoice::V2>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
@@ -1225,7 +1326,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1276,6 +1380,7 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1293,7 +1398,9 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.invoice.is_some(), "Invoice");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1317,6 +1424,8 @@ impl V12 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.invoice.is_some(), "Invoice");
         v
     }
 }
@@ -1327,6 +1436,7 @@ pub(crate) struct V13 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V9>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> =
@@ -1334,7 +1444,10 @@ static GRAMMAR_13: LazyLock<Regex> =
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1374,6 +1487,7 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1385,7 +1499,9 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1405,6 +1521,8 @@ impl V13 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V9::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1415,6 +1533,7 @@ pub(crate) struct V14 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V10>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_14: LazyLock<Regex> =
@@ -1422,7 +1541,10 @@ static GRAMMAR_14: LazyLock<Regex> =
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1462,6 +1584,7 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1473,7 +1596,9 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1493,6 +1618,8 @@ impl V14 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V10::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1503,6 +1630,7 @@ pub(crate) struct V15 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V11>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_15: LazyLock<Regex> =
@@ -1510,7 +1638,10 @@ static GRAMMAR_15: LazyLock<Regex> =
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1550,6 +1681,7 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1561,7 +1693,9 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1581,6 +1715,8 @@ impl V15 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V11::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1591,6 +1727,7 @@ pub(crate) struct V16 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V12>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> =
@@ -1598,7 +1735,10 @@ static GRAMMAR_16: LazyLock<Regex> =
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1638,6 +1778,7 @@ impl V16 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1649,7 +1790,9 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1669,6 +1812,8 @@ impl V16 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V12::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1681,6 +1826,7 @@ pub(crate) struct V17 {
     pub(crate) award: Option<Box<super::award::V13>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -1689,7 +1835,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1740,6 +1889,7 @@ impl V17 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1757,7 +1907,9 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1781,6 +1933,8 @@ impl V17 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1793,6 +1947,7 @@ pub(crate) struct V18 {
     pub(crate) award: Option<Box<super::award::V14>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
@@ -1801,7 +1956,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1852,6 +2010,7 @@ impl V18 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1869,7 +2028,9 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1893,6 +2054,8 @@ impl V18 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -1905,6 +2068,7 @@ pub(crate) struct V19 {
     pub(crate) award: Option<Box<super::award::V15>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
@@ -1913,7 +2077,10 @@ static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1964,6 +2131,7 @@ impl V19 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -1981,7 +2149,9 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2005,6 +2175,8 @@ impl V19 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2016,6 +2188,7 @@ pub(crate) struct V20 {
     pub(crate) prj_info: Option<Box<super::prj_info::V2>>,
     pub(crate) award: Option<Box<super::award::V16>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_20: LazyLock<Regex> =
@@ -2023,7 +2196,10 @@ static GRAMMAR_20: LazyLock<Regex> =
 
 impl V20 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2070,6 +2246,7 @@ impl V20 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2084,7 +2261,9 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2106,6 +2285,8 @@ impl V20 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V16::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2118,6 +2299,7 @@ pub(crate) struct V21 {
     pub(crate) award: Option<Box<super::award::V17>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
@@ -2126,7 +2308,10 @@ static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2177,6 +2362,7 @@ impl V21 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2194,7 +2380,9 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2218,6 +2406,8 @@ impl V21 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2230,6 +2420,7 @@ pub(crate) struct V22 {
     pub(crate) award: Option<Box<super::award::V18>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
@@ -2238,7 +2429,10 @@ static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2289,6 +2483,7 @@ impl V22 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2306,7 +2501,9 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2330,6 +2527,8 @@ impl V22 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2342,6 +2541,7 @@ pub(crate) struct V23 {
     pub(crate) award: Option<Box<super::award::V19>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
@@ -2350,7 +2550,10 @@ static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2401,6 +2604,7 @@ impl V23 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2418,7 +2622,9 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2442,6 +2648,8 @@ impl V23 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2452,6 +2660,7 @@ pub(crate) struct V24 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determination::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_24: LazyLock<Regex> =
@@ -2459,7 +2668,10 @@ static GRAMMAR_24: LazyLock<Regex> =
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2499,6 +2711,7 @@ impl V24 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2510,7 +2723,9 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.qty_determ.is_some(), "QtyDeterm");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2530,6 +2745,8 @@ impl V24 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determination::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.qty_determ.is_some(), "QtyDeterm");
         v
     }
 }
@@ -2542,6 +2759,7 @@ pub(crate) struct V25 {
     pub(crate) award: Option<Box<super::award::V20>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
@@ -2550,7 +2768,10 @@ static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2601,6 +2822,7 @@ impl V25 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2618,7 +2840,9 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2642,6 +2866,8 @@ impl V25 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2654,6 +2880,7 @@ pub(crate) struct V26 {
     pub(crate) award: Option<Box<super::award::V21>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
@@ -2662,7 +2889,10 @@ static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2713,6 +2943,7 @@ impl V26 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2730,7 +2961,9 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2754,6 +2987,8 @@ impl V26 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2766,6 +3001,7 @@ pub(crate) struct V27 {
     pub(crate) award: Option<Box<super::award::V22>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
@@ -2774,7 +3010,10 @@ static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2825,6 +3064,7 @@ impl V27 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2842,7 +3082,9 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2866,6 +3108,8 @@ impl V27 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2877,6 +3121,7 @@ pub(crate) struct V28 {
     pub(crate) prj_info: Option<Box<super::prj_info::V7>>,
     pub(crate) award: Option<Box<super::award::V23>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_28: LazyLock<Regex> =
@@ -2884,7 +3129,10 @@ static GRAMMAR_28: LazyLock<Regex> =
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2931,6 +3179,7 @@ impl V28 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -2945,7 +3194,9 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2967,6 +3218,8 @@ impl V28 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V23::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -2979,6 +3232,7 @@ pub(crate) struct V29 {
     pub(crate) award: Option<Box<super::award::V24>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
@@ -2987,7 +3241,10 @@ static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V29 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3038,6 +3295,7 @@ impl V29 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3055,7 +3313,9 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3079,6 +3339,8 @@ impl V29 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -3091,6 +3353,7 @@ pub(crate) struct V30 {
     pub(crate) award: Option<Box<super::award::V25>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
@@ -3099,7 +3362,10 @@ static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3150,6 +3416,7 @@ impl V30 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3167,7 +3434,9 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3191,6 +3460,8 @@ impl V30 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -3203,6 +3474,7 @@ pub(crate) struct V31 {
     pub(crate) award: Option<Box<super::award::V26>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
@@ -3211,7 +3483,10 @@ static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3262,6 +3537,7 @@ impl V31 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3279,7 +3555,9 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3303,6 +3581,8 @@ impl V31 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -3315,6 +3595,7 @@ pub(crate) struct V32 {
     pub(crate) order: Option<Box<super::order::V2>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
@@ -3323,7 +3604,10 @@ static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3374,6 +3658,7 @@ impl V32 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3391,7 +3676,9 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.order.is_some(), "Order");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3415,6 +3702,8 @@ impl V32 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.order.is_some(), "Order");
         v
     }
 }
@@ -3427,6 +3716,7 @@ pub(crate) struct V33 {
     pub(crate) award: Option<Box<super::award::V27>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
@@ -3435,7 +3725,10 @@ static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3486,6 +3779,7 @@ impl V33 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3503,7 +3797,9 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3527,6 +3823,8 @@ impl V33 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -3537,6 +3835,7 @@ pub(crate) struct V34 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determination::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_34: LazyLock<Regex> =
@@ -3544,7 +3843,10 @@ static GRAMMAR_34: LazyLock<Regex> =
 
 impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3584,6 +3886,7 @@ impl V34 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3595,7 +3898,9 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.qty_determ.is_some(), "QtyDeterm");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3615,6 +3920,8 @@ impl V34 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determination::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.qty_determ.is_some(), "QtyDeterm");
         v
     }
 }
@@ -3627,6 +3934,7 @@ pub(crate) struct V35 {
     pub(crate) invoice: Option<Box<super::invoice::V3>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
@@ -3635,7 +3943,10 @@ static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V35 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3686,6 +3997,7 @@ impl V35 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3703,7 +4015,8 @@ impl V35 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3727,6 +4040,7 @@ impl V35 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
         v
     }
 }
@@ -3737,6 +4051,7 @@ pub(crate) struct V36 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V28>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_36: LazyLock<Regex> =
@@ -3744,7 +4059,10 @@ static GRAMMAR_36: LazyLock<Regex> =
 
 impl V36 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3784,6 +4102,7 @@ impl V36 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3795,7 +4114,9 @@ impl V36 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3815,6 +4136,8 @@ impl V36 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V28::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -3825,6 +4148,7 @@ pub(crate) struct V37 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V29>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_37: LazyLock<Regex> =
@@ -3832,7 +4156,10 @@ static GRAMMAR_37: LazyLock<Regex> =
 
 impl V37 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3872,6 +4199,7 @@ impl V37 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3883,7 +4211,9 @@ impl V37 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3903,6 +4233,8 @@ impl V37 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V29::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -3913,6 +4245,7 @@ pub(crate) struct V38 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V30>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_38: LazyLock<Regex> =
@@ -3920,7 +4253,10 @@ static GRAMMAR_38: LazyLock<Regex> =
 
 impl V38 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3960,6 +4296,7 @@ impl V38 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -3971,7 +4308,9 @@ impl V38 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3991,6 +4330,8 @@ impl V38 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V30::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -4001,6 +4342,7 @@ pub(crate) struct V39 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V31>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_39: LazyLock<Regex> =
@@ -4008,7 +4350,10 @@ static GRAMMAR_39: LazyLock<Regex> =
 
 impl V39 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4048,6 +4393,7 @@ impl V39 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4059,7 +4405,9 @@ impl V39 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4079,6 +4427,8 @@ impl V39 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V31::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -4091,6 +4441,7 @@ pub(crate) struct V40 {
     pub(crate) order: Option<Box<super::order::V3>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_40: LazyLock<Regex> = LazyLock::new(|| {
@@ -4099,7 +4450,10 @@ static GRAMMAR_40: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V40 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4150,6 +4504,7 @@ impl V40 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4167,7 +4522,9 @@ impl V40 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.order.is_some(), "Order");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4191,6 +4548,8 @@ impl V40 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.order.is_some(), "Order");
         v
     }
 }
@@ -4205,6 +4564,7 @@ pub(crate) struct V41 {
     pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) signature: Vec<Xml>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_41: LazyLock<Regex> = LazyLock::new(|| {
@@ -4213,7 +4573,10 @@ static GRAMMAR_41: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V41 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4280,6 +4643,7 @@ impl V41 {
         let mut c = central::GAEB {
             xml_space: self.xml_space,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4300,7 +4664,9 @@ impl V41 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4324,6 +4690,8 @@ impl V41 {
             Some(super::add_text::V2::from_central(x, to))
         });
         v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -4337,6 +4705,7 @@ pub(crate) struct V42 {
     pub(crate) award: Option<Box<super::award::V33>>,
     pub(crate) signature: Vec<Xml>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_42: LazyLock<Regex> = LazyLock::new(|| {
@@ -4345,7 +4714,10 @@ static GRAMMAR_42: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V42 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4408,6 +4780,7 @@ impl V42 {
         let mut c = central::GAEB {
             xml_space: self.xml_space,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4425,7 +4798,9 @@ impl V42 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4447,6 +4822,8 @@ impl V42 {
             Some(super::award::V33::from_central(x, to)).map(Box::new)
         });
         v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -4454,20 +4831,166 @@ impl V42 {
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V43 {
+    pub(crate) xml_space: Option<String>,
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V12>>,
     pub(crate) award: Option<Box<super::award::V34>>,
-    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) add_text: Vec<super::add_text::V2>,
+    pub(crate) signature: Vec<Xml>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_43: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*(?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
 });
 
 impl V43 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (Some("http://www.w3.org/XML/1998/namespace"), "space") => {
+                    v.xml_space = Some(a.value().to_owned())
+                }
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V12::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V34::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V2::read(r, c))),
+                "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
+                    v.signature.extend(Some(Xml::of(c)))
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_43);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute_in(
+            "http://www.w3.org/XML/1998/namespace",
+            "xml",
+            "space",
+            self.xml_space.as_deref(),
+        );
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        for x in &self.signature {
+            w.xml(x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            xml_space: self.xml_space,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        for x in self.signature {
+            c.signature.push(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
         let mut v = Self::default();
+        v.xml_space.clone_from(&c.xml_space);
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V12::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V34::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V2::from_central(x, to))
+        });
+        v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V44 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V1>>,
+    pub(crate) award: Option<Box<super::award::V35>>,
+    pub(crate) add_text: Vec<super::add_text::V1>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_44: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:AddText )*)$").expect("generated grammar")
+});
+
+impl V44 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4485,14 +5008,14 @@ impl V43 {
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Award" => {
-                    let x = Some(Box::new(super::award::V34::read(r, c)));
+                    let x = Some(Box::new(super::award::V35::read(r, c)));
                     r.set(&mut v.award, x, "Award");
                 }
                 "AddText" => v.add_text.extend(Some(super::add_text::V1::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_43);
+        v.kept = r.close(n, &GRAMMAR_44);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4518,6 +5041,7 @@ impl V43 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4535,7 +5059,9 @@ impl V43 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4554,34 +5080,39 @@ impl V43 {
             Some(super::prj_info::V1::from_central(x, to)).map(Box::new)
         });
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V34::from_central(x, to)).map(Box::new)
+            Some(super::award::V35::from_central(x, to)).map(Box::new)
         });
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V44 {
+pub(crate) struct V45 {
     pub(crate) xml_space: Option<String>,
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
-    pub(crate) prj_info: Option<Box<super::prj_info::V10>>,
-    pub(crate) order: Option<Box<super::order::V4>>,
-    pub(crate) add_text: Vec<super::add_text::V2>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V13>>,
+    pub(crate) award: Option<Box<super::award::V36>>,
     pub(crate) signature: Vec<Xml>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_44: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*(?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
+static GRAMMAR_45: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Award (?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
 });
 
-impl V44 {
+impl V45 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4598,7 +5129,140 @@ impl V44 {
                     r.set(&mut v.gaeb_info, x, "GAEBInfo");
                 }
                 "PrjInfo" => {
-                    let x = Some(Box::new(super::prj_info::V10::read(r, c)));
+                    let x = Some(Box::new(super::prj_info::V13::read(r, c)));
+                    r.set(&mut v.prj_info, x, "PrjInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V36::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                "{http://www.w3.org/2000/09/xmldsig#}Signature" => {
+                    v.signature.extend(Some(Xml::of(c)))
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_45);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        w.attribute_in(
+            "http://www.w3.org/XML/1998/namespace",
+            "xml",
+            "space",
+            self.xml_space.as_deref(),
+        );
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.prj_info {
+            x.write(w, "PrjInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        for x in &self.signature {
+            w.xml(x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            xml_space: self.xml_space,
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.prj_info {
+            c.prj_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.signature {
+            c.signature.push(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.xml_space.clone_from(&c.xml_space);
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
+        });
+        v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
+            Some(super::prj_info::V13::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V36::from_central(x, to)).map(Box::new)
+        });
+        v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V46 {
+    pub(crate) xml_space: Option<String>,
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
+    pub(crate) prj_info: Option<Box<super::prj_info::V14>>,
+    pub(crate) order: Option<Box<super::order::V4>>,
+    pub(crate) add_text: Vec<super::add_text::V2>,
+    pub(crate) signature: Vec<Xml>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_46: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:GAEBInfo (?:PrjInfo )?Order (?:AddText )*(?:\\{http://www\\.w3\\.org/2000/09/xmldsig\\#\\}Signature )*)$").expect("generated grammar")
+});
+
+impl V46 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (Some("http://www.w3.org/XML/1998/namespace"), "space") => {
+                    v.xml_space = Some(a.value().to_owned())
+                }
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V1::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "PrjInfo" => {
+                    let x = Some(Box::new(super::prj_info::V14::read(r, c)));
                     r.set(&mut v.prj_info, x, "PrjInfo");
                 }
                 "Order" => {
@@ -4612,7 +5276,7 @@ impl V44 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_44);
+        v.kept = r.close(n, &GRAMMAR_46);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4648,6 +5312,7 @@ impl V44 {
         let mut c = central::GAEB {
             xml_space: self.xml_space,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4668,7 +5333,9 @@ impl V44 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.order.is_some(), "Order");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4683,7 +5350,7 @@ impl V44 {
             Some(super::gaeb_info::V1::from_central(x, to)).map(Box::new)
         });
         v.prj_info = to.one("PrjInfo", c.prj_info.as_ref(), |x, to| {
-            Some(super::prj_info::V10::from_central(x, to)).map(Box::new)
+            Some(super::prj_info::V14::from_central(x, to)).map(Box::new)
         });
         v.order = to.one("Order", c.order.as_ref(), |x, to| {
             Some(super::order::V4::from_central(x, to)).map(Box::new)
@@ -4692,24 +5359,30 @@ impl V44 {
             Some(super::add_text::V2::from_central(x, to))
         });
         v.signature = to.many("Signature", &c.signature, |x, _| Some(x.clone()));
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.order.is_some(), "Order");
         v
     }
 }
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V45 {
+pub(crate) struct V47 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determination::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_45: LazyLock<Regex> =
+static GRAMMAR_47: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:GAEBInfo QtyDeterm )$").expect("generated grammar"));
 
-impl V45 {
+impl V47 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4729,7 +5402,7 @@ impl V45 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_45);
+        v.kept = r.close(n, &GRAMMAR_47);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4749,6 +5422,7 @@ impl V45 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4760,7 +5434,9 @@ impl V45 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.qty_determ.is_some(), "QtyDeterm");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4780,27 +5456,33 @@ impl V45 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determination::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.qty_determ.is_some(), "QtyDeterm");
         v
     }
 }
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V46 {
+pub(crate) struct V48 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
     pub(crate) invoice: Option<Box<super::invoice::V4>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_46: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_48: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:GAEBInfo (?:PrjInfo )?Invoice (?:AddText )*)$").expect("generated grammar")
 });
 
-impl V46 {
+impl V48 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4825,7 +5507,7 @@ impl V46 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_46);
+        v.kept = r.close(n, &GRAMMAR_48);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4851,6 +5533,7 @@ impl V46 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4868,7 +5551,9 @@ impl V46 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.invoice.is_some(), "Invoice");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4892,27 +5577,33 @@ impl V46 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.invoice.is_some(), "Invoice");
         v
     }
 }
 
 /// A variant of `GAEB`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V47 {
+pub(crate) struct V49 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V1>>,
     pub(crate) prj_info: Option<Box<super::prj_info::V5>>,
     pub(crate) invoice: Option<Box<super::invoice::V5>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_47: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_49: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:GAEBInfo (?:PrjInfo )?Invoice (?:AddText )*)$").expect("generated grammar")
 });
 
-impl V47 {
+impl V49 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4937,7 +5628,7 @@ impl V47 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_47);
+        v.kept = r.close(n, &GRAMMAR_49);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -4963,6 +5654,7 @@ impl V47 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -4980,7 +5672,9 @@ impl V47 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.invoice.is_some(), "Invoice");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5004,182 +5698,8 @@ impl V47 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V48 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V35>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_48: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
-
-impl V48 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V35::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_48);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V35::from_central(x, to)).map(Box::new)
-        });
-        v
-    }
-}
-
-/// A variant of `GAEB`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V49 {
-    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
-    pub(crate) award: Option<Box<super::award::V36>>,
-    pub(crate) kept: Option<Xml>,
-}
-
-static GRAMMAR_49: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
-
-impl V49 {
-    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
-        r.open(n);
-        for a in n.attributes() {
-            match (a.namespace(), a.name()) {
-                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
-            }
-        }
-        for c in r.children(n) {
-            match &*r.key(c) {
-                "GAEBInfo" => {
-                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
-                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
-                }
-                "Award" => {
-                    let x = Some(Box::new(super::award::V36::read(r, c)));
-                    r.set(&mut v.award, x, "Award");
-                }
-                _ => r.unexpected(c),
-            }
-        }
-        v.kept = r.close(n, &GRAMMAR_49);
-        v
-    }
-    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
-        if let Some(x) = &self.kept {
-            w.xml(x);
-            return;
-        }
-        w.start(name);
-        if let Some(x) = &self.gaeb_info {
-            x.write(w, "GAEBInfo");
-        }
-        if let Some(x) = &self.award {
-            x.write(w, "Award");
-        }
-        w.end(name);
-    }
-    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
-        let mut c = central::GAEB {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
-            ..Default::default()
-        };
-        if let Some(x) = self.gaeb_info {
-            c.gaeb_info = Some(Box::new((*x).into_central(s)));
-        }
-        if let Some(x) = self.award {
-            c.award = Some(Box::new((*x).into_central(s)));
-        }
-        c
-    }
-    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
-            return Self {
-                kept: Some(xml),
-                ..Default::default()
-            };
-        }
-        let mut v = Self::default();
-        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
-        to.lose_all(c.add_text.len(), "AddText");
-        to.lose_all(usize::from(c.order.is_some()), "Order");
-        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
-        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
-        to.lose_attribute(c.xml_space.is_some(), "space");
-        to.lose_all(c.signature.len(), "Signature");
-        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
-            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
-        });
-        v.award = to.one("Award", c.award.as_ref(), |x, to| {
-            Some(super::award::V36::from_central(x, to)).map(Box::new)
-        });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.invoice.is_some(), "Invoice");
         v
     }
 }
@@ -5190,6 +5710,7 @@ pub(crate) struct V50 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V37>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_50: LazyLock<Regex> =
@@ -5197,7 +5718,10 @@ static GRAMMAR_50: LazyLock<Regex> =
 
 impl V50 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5237,6 +5761,7 @@ impl V50 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -5248,7 +5773,9 @@ impl V50 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5268,6 +5795,8 @@ impl V50 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V37::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }
@@ -5278,6 +5807,7 @@ pub(crate) struct V51 {
     pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
     pub(crate) award: Option<Box<super::award::V38>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_51: LazyLock<Regex> =
@@ -5285,7 +5815,10 @@ static GRAMMAR_51: LazyLock<Regex> =
 
 impl V51 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5325,6 +5858,7 @@ impl V51 {
     pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
         let mut c = central::GAEB {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.gaeb_info {
@@ -5336,7 +5870,9 @@ impl V51 {
         c
     }
     pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5356,6 +5892,202 @@ impl V51 {
         v.award = to.one("Award", c.award.as_ref(), |x, to| {
             Some(super::award::V38::from_central(x, to)).map(Box::new)
         });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V52 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V39>>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_52: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
+
+impl V52 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V39::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_52);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V39::from_central(x, to)).map(Box::new)
+        });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
+        v
+    }
+}
+
+/// A variant of `GAEB`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V53 {
+    pub(crate) gaeb_info: Option<Box<super::gaeb_info::V2>>,
+    pub(crate) award: Option<Box<super::award::V40>>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_53: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:GAEBInfo Award )$").expect("generated grammar"));
+
+impl V53 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "GAEBInfo" => {
+                    let x = Some(Box::new(super::gaeb_info::V2::read(r, c)));
+                    r.set(&mut v.gaeb_info, x, "GAEBInfo");
+                }
+                "Award" => {
+                    let x = Some(Box::new(super::award::V40::read(r, c)));
+                    r.set(&mut v.award, x, "Award");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_53);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.gaeb_info {
+            x.write(w, "GAEBInfo");
+        }
+        if let Some(x) = &self.award {
+            x.write(w, "Award");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::GAEB {
+        let mut c = central::GAEB {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.gaeb_info {
+            c.gaeb_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.award {
+            c.award = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::GAEB, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.gaeb_info.is_some(), "GAEBInfo");
+            to.require(c.award.is_some(), "Award");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.prj_info.is_some()), "PrjInfo");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.order.is_some()), "Order");
+        to.lose_all(usize::from(c.qty_determ.is_some()), "QtyDeterm");
+        to.lose_all(usize::from(c.invoice.is_some()), "Invoice");
+        to.lose_attribute(c.xml_space.is_some(), "space");
+        to.lose_all(c.signature.len(), "Signature");
+        v.gaeb_info = to.one("GAEBInfo", c.gaeb_info.as_ref(), |x, to| {
+            Some(super::gaeb_info::V2::from_central(x, to)).map(Box::new)
+        });
+        v.award = to.one("Award", c.award.as_ref(), |x, to| {
+            Some(super::award::V40::from_central(x, to)).map(Box::new)
+        });
+        to.require(v.gaeb_info.is_some(), "GAEBInfo");
+        to.require(v.award.is_some(), "Award");
         v
     }
 }

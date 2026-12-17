@@ -1,6 +1,6 @@
 //! Compares two GAEB documents element by element along indexed paths.
 
-use super::{Document, Node, parse};
+use super::{Document, Node, parse_written};
 use crate::{
     Difference,
     difference::{self, Branch, Value},
@@ -59,7 +59,10 @@ impl Branch for Element<'_> {
                 ));
             } else if let Some(text) = node
                 .text()
-                .filter(|text| node.is_text() && !text.trim().is_empty())
+                // Blank as Canonical XML 2.0 trims it: XML whitespace only.
+                .filter(|text| {
+                    node.is_text() && !text.trim_matches([' ', '\t', '\r', '\n']).is_empty()
+                })
             {
                 texts = texts.saturating_add(1);
                 entries.push((format!("text()[{texts}]"), Value::Text(text.into())));
@@ -82,9 +85,10 @@ impl Document {
             return Ok(vec![]);
         }
         let (left, right) = if self.xml_bytes().len().min(other.xml_bytes().len()) < 256 * 1024 {
-            (parse(self)?, parse(other)?)
+            (parse_written(self)?, parse_written(other)?)
         } else {
-            let (left, right) = super::parallel::both(|| parse(self), || parse(other));
+            let (left, right) =
+                super::parallel::both(|| parse_written(self), || parse_written(other));
             (left?, right?)
         };
         Ok(difference::compare(

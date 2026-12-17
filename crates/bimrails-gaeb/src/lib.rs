@@ -1,4 +1,5 @@
-//! Lossless GAEB DA XML documents and their typed business models.
+//! GAEB DA XML documents, read into the central model generated from the
+//! official XSDs and written as Canonical XML 2.0.
 //!
 //! ```no_run
 //! use bimrails_gaeb::{Document, Model};
@@ -6,8 +7,10 @@
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let bytes = std::fs::read("tender.x83")?;
 //! let document = Document::read(&bytes);
-//! if let Model::Award(bill) = document.model()? {
-//!     println!("{} positions", bill.model().lines().len());
+//! if let Model::Award(award) = document.model()? {
+//!     let bill = award.model().boq.as_deref();
+//!     println!("{:?}", bill.and_then(|b| b.boq_info.as_ref()?.name.as_deref()));
+//!     println!("{} positions", award.lines()?.len());
 //! }
 //! # Ok(())
 //! # }
@@ -42,6 +45,7 @@ mod cost;
     clippy::restriction
 )]
 mod generated;
+pub use generated::central;
 #[allow(
     dead_code,
     unreachable_pub,
@@ -54,14 +58,52 @@ mod model;
     reason = "the document reads and writes through it from the next step on"
 )]
 mod xml;
-pub use cost::{CostApproach, ElementalCosting};
+pub use cost::CostApproach;
 mod decimal;
 mod difference;
 mod invoice;
-mod location;
-pub use location::Span;
+
+/// Opaque location in one translated document.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Span(pub(crate) At);
+
+/// Where a finding is: an element read from the source, or a child element
+/// of it with simple content, which the central model holds as a value.
+/// Findings sort in document order.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct At {
+    pub(crate) offset: usize,
+    pub(crate) child: Option<&'static str>,
+}
+
+impl At {
+    /// The element itself.
+    pub(crate) fn of(origin: model::Origin) -> Self {
+        Self {
+            offset: origin.offset().unwrap_or_default(),
+            child: None,
+        }
+    }
+
+    /// A child element of simple content, by its name.
+    pub(crate) fn child(origin: model::Origin, name: &'static str) -> Self {
+        Self {
+            child: Some(name),
+            ..Self::of(origin)
+        }
+    }
+}
+
+impl From<usize> for At {
+    fn from(offset: usize) -> Self {
+        Self {
+            offset,
+            child: None,
+        }
+    }
+}
 mod measurement;
-pub use measurement::{Measurement, QtyDeterm, Takeoff};
+pub use measurement::{Measurement, Takeoff};
 mod order;
 mod pricing;
 mod reconcile;
@@ -84,12 +126,10 @@ pub use award::preparation::{BidData, Bidder, SubBid};
 pub use award::sustainability::Indicator;
 pub use award::time::TimeBid;
 pub use award::totals::BillTotal;
-pub use award::{Award, BidRow, BidStatistics, Offer, bid_subtotal};
+pub use award::{BidRow, BidStatistics, Offer, bid_subtotal};
 pub use bill::{ItemData, Line, PositionNumber};
 pub use decimal::{Decimal, Number};
 pub use difference::Difference;
-pub use invoice::Statement as Invoice;
-pub use order::OrderDocument as Order;
 pub use order::inquiry::Inquiry;
 pub use order::purchase::Purchase;
 pub use order::reply::{OrderPrice, OrderReply};
@@ -116,27 +156,27 @@ pub use translator::{
 // elsewhere, so a family can gain a capability without a breaking change.
 mod sealed {
     pub trait Family {}
-    impl Family for crate::Award {}
-    impl Family for crate::ElementalCosting {}
-    impl Family for crate::Invoice {}
-    impl Family for crate::QtyDeterm {}
+    impl Family for crate::central::Award {}
+    impl Family for crate::central::ElementalCosting {}
+    impl Family for crate::central::Invoice {}
+    impl Family for crate::central::QtyDetermination {}
 }
 
 /// Families which carry bill prices or cost elements. Sealed.
 pub trait CostSource: sealed::Family {}
-impl CostSource for Award {}
-impl CostSource for ElementalCosting {}
+impl CostSource for central::Award {}
+impl CostSource for central::ElementalCosting {}
 
 /// Families that can supply an X31 from embedded takeoffs. Sealed.
 pub trait TakeoffSource: sealed::Family {}
-impl TakeoffSource for Award {}
-impl TakeoffSource for Invoice {}
+impl TakeoffSource for central::Award {}
+impl TakeoffSource for central::Invoice {}
 
 /// Families with REB calculations. Sealed.
 pub trait Measured: sealed::Family {}
-impl Measured for Award {}
-impl Measured for Invoice {}
-impl Measured for QtyDeterm {}
+impl Measured for central::Award {}
+impl Measured for central::Invoice {}
+impl Measured for central::QtyDetermination {}
 
 /// A borrowed family model with access to the original spelling for writing.
 #[derive(Debug)]
@@ -168,15 +208,15 @@ impl<'a, T> Translated<'a, T> {
 #[non_exhaustive]
 pub enum Model<'a> {
     /// Tender, offer or contract.
-    Award(Translated<'a, Award>),
+    Award(Translated<'a, central::Award>),
     /// Invoice.
-    Invoice(Translated<'a, Invoice>),
+    Invoice(Translated<'a, central::Invoice>),
     /// Supplier exchange.
-    Order(Translated<'a, Order>),
+    Order(Translated<'a, central::Order>),
     /// Quantity determination.
-    QtyDeterm(Translated<'a, QtyDeterm>),
+    QtyDeterm(Translated<'a, central::QtyDetermination>),
     /// Elemental costing.
-    ElementalCosting(Translated<'a, ElementalCosting>),
+    ElementalCosting(Translated<'a, central::ElementalCosting>),
 }
 
 /// A GAEB DA XML version. The release date and exchange phase select its XSD.
@@ -206,13 +246,14 @@ pub fn profiles() -> &'static [Profile] {
     translator::profiles()
 }
 
-/// A finding or failure, located in the source where a location exists.
+/// A finding or failure, located in the document where a location exists.
 ///
+/// A finding in a GAEB document names the element by its [`path`](Self::path)
+/// and, inside a bill, the position number [`oz`](Self::oz). Only a file that
+/// is not well-formed XML has no elements; its single diagnostic carries the
+/// parser's [`line`](Self::line) and [`column`](Self::column) instead.
 /// Operations on caller input (an unknown phase, an invalid issue date, an
-/// unknown ID) and failures of the validator itself have no source location;
-/// their [`line`](Self::line) and [`column`](Self::column) are `None`. Some
-/// validator messages carry only a line, so [`column`](Self::column) is `None`
-/// while [`line`](Self::line) is set. A column is never set without a line.
+/// unknown ID) and failures of the validator itself have no location at all.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct Diagnostic {
@@ -222,16 +263,21 @@ pub struct Diagnostic {
     pub message: String,
     /// GAEB or BVBS reference for a registered business rule.
     pub rule_source: Option<&'static str>,
-    /// One-based source line, if the diagnostic has a location.
-    pub line: Option<usize>,
-    /// One-based source column, if known.
-    pub column: Option<usize>,
+    /// The element, such as `/GAEB/Award/BoQ/BoQBody/Itemlist/Item[3]/Qty`.
+    pub path: Option<String>,
+    /// The position number of the enclosing bill position, such as `01.02.0010`.
+    pub oz: Option<String>,
+    /// One-based line of a syntax error in a file that is not well-formed XML.
+    pub line: Option<u32>,
+    /// One-based column of that syntax error, if the parser names one.
+    pub column: Option<u32>,
 }
 
 impl Diagnostic {
-    /// Create a diagnostic at one-based source coordinates.
+    /// Create a diagnostic for a file that is not well-formed XML, at the
+    /// parser's one-based line and column.
     #[must_use]
-    pub fn new(code: &'static str, message: impl Into<String>, line: usize, column: usize) -> Self {
+    pub fn new(code: &'static str, message: impl Into<String>, line: u32, column: u32) -> Self {
         Self {
             line: Some(line),
             column: Some(column),
@@ -239,13 +285,30 @@ impl Diagnostic {
         }
     }
 
-    /// Create a diagnostic without a source location.
+    /// Create a diagnostic at an element of the document.
+    #[must_use]
+    pub fn at(
+        code: &'static str,
+        message: impl Into<String>,
+        path: impl Into<String>,
+        oz: Option<String>,
+    ) -> Self {
+        Self {
+            path: Some(path.into()),
+            oz,
+            ..Self::unlocated(code, message)
+        }
+    }
+
+    /// Create a diagnostic without a location.
     #[must_use]
     pub fn unlocated(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
             rule_source: None,
+            path: None,
+            oz: None,
             line: None,
             column: None,
         }
@@ -253,10 +316,17 @@ impl Diagnostic {
 }
 
 impl std::fmt::Display for Diagnostic {
-    /// Format as `code at line:column: message`, `code at line N: message`
-    /// or, without a location, `code: message`, followed by the rule source.
+    /// Format as `code at path (OZ oz): message`, `code at line:column:
+    /// message` or, without a location, `code: message`, followed by the rule
+    /// source.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.code)?;
+        if let Some(path) = &self.path {
+            write!(f, " at {path}")?;
+        }
+        if let Some(oz) = &self.oz {
+            write!(f, " (OZ {oz})")?;
+        }
         match (self.line, self.column) {
             (Some(line), Some(column)) => write!(f, " at {line}:{column}")?,
             (Some(line), None) => write!(f, " at line {line}")?,
@@ -312,10 +382,15 @@ mod tests {
             Diagnostic::new("xml.syntax", "unexpected end", 3, 7).to_string(),
             "xml.syntax at 3:7: unexpected end"
         );
-        let line_only = Diagnostic {
-            line: Some(4),
-            ..Diagnostic::unlocated("xsd.validation", "invalid")
-        };
-        assert_eq!(line_only.to_string(), "xsd.validation at line 4: invalid");
+        let element = Diagnostic::at(
+            "item.total",
+            "wrong total",
+            "/GAEB/Award/BoQ/BoQBody/Itemlist/Item[2]/IT",
+            Some("01.0020".to_owned()),
+        );
+        assert_eq!(
+            element.to_string(),
+            "item.total at /GAEB/Award/BoQ/BoQBody/Itemlist/Item[2]/IT (OZ 01.0020): wrong total"
+        );
     }
 }

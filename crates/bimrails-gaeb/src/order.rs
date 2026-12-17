@@ -5,54 +5,60 @@ pub(crate) mod delivery;
 pub(crate) mod inquiry;
 pub(crate) mod purchase;
 pub(crate) mod reply;
-use crate::Decimal;
-use delivery::{Call, Terms};
+use crate::{At, generated::central as c};
 use reply::Exchange;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
-#[derive(Debug)]
-/// Orders and supplier responses.
-pub struct OrderDocument {
-    pub(crate) orders: Vec<Order>,
+/// A customer position of a supplier line: the number and its sub number.
+type Customer<'a> = (&'a str, Option<&'a str>);
+
+// tgRefItems: the customer positions of a line, each where it was read.
+fn customers(item: &c::OrderItem) -> Vec<(Customer<'_>, At)> {
+    let mut out: Vec<(Customer<'_>, At)> = vec![];
+    for member in item.ref_items.iter().flat_map(|r| &r.items) {
+        match member {
+            c::RefItemsMember::Customer(n) => {
+                out.push(((n.value.as_deref().unwrap_or_default(), None), At::of(n.at)));
+            }
+            // The sub number follows its customer number directly.
+            c::RefItemsMember::CustomerSubNo(sub) => {
+                if let Some(((_, last), _)) = out.last_mut()
+                    && last.is_none()
+                {
+                    *last = Some(sub);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
-#[derive(Debug)]
-pub(crate) struct Order {
-    pub offset: usize,
-    pub header: Call,
-    pub reference: Option<(String, usize)>,
-    pub terms: Terms,
-    pub lines: Vec<Line>,
+// The ID of a line, as tgOrderItem compares it.
+fn id(item: &c::OrderItem) -> Option<&str> {
+    item.id.as_deref().map(str::trim)
 }
 
-#[derive(Debug)]
-pub(crate) struct Line {
-    pub offset: usize,
-    pub id: Option<String>,
-    pub reference: Option<(String, usize)>,
-    pub customers: Vec<(Customer, usize)>,
-    pub quantity: Option<(Decimal, usize)>,
-    pub delivery: Option<String>,
-    pub character: Option<String>,
-    pub terms: Terms,
+// The header of an order: its OrderInfo, or the order where there is none.
+fn header(order: &c::Order) -> At {
+    At::of(order.order_info.as_deref().map_or(order.at, |i| i.at))
 }
 
-#[derive(Debug, Eq, Hash, PartialEq)]
-pub(crate) struct Customer {
-    pub number: String,
-    pub sub: Option<String>,
+// tgOrderInfo/RepOrder and tgOrderItem/RepOrder.
+fn reference(at: crate::model::Origin, value: Option<&String>) -> Option<(&str, At)> {
+    Some((value?.as_str(), At::child(at, "RepOrder")))
 }
 
 pub(crate) struct Mismatch {
     /// `None` for a mismatch in caller input without a source location.
-    pub offset: Option<usize>,
+    pub offset: Option<crate::At>,
     pub code: &'static str,
     pub message: &'static str,
 }
 
-const fn error(offset: usize, code: &'static str, message: &'static str) -> Mismatch {
+fn error(offset: impl Into<crate::At>, code: &'static str, message: &'static str) -> Mismatch {
     Mismatch {
-        offset: Some(offset),
+        offset: Some(offset.into()),
         code,
         message,
     }
@@ -68,23 +74,23 @@ const CUSTOMER: &str =
     reason = "Counts are bounded by the two input lengths and decremented only when positive"
 )]
 fn compare_customers<'a>(
-    source: impl Iterator<Item = &'a (Customer, usize)>,
-    reply: impl Iterator<Item = &'a (Customer, usize)>,
-    at: usize,
+    source: impl Iterator<Item = &'a c::OrderItem>,
+    reply: impl Iterator<Item = &'a c::OrderItem>,
+    at: At,
     issues: &mut Vec<Mismatch>,
 ) {
     let mut expected = HashMap::new();
-    for (customer, _) in source {
+    for (customer, _) in source.flat_map(customers) {
         *expected.entry(customer).or_insert(0usize) += 1;
     }
     let mut changed = 0;
-    for (customer, offset) in reply {
-        if let Some(n) = expected.get_mut(customer)
+    for (customer, offset) in reply.flat_map(customers) {
+        if let Some(n) = expected.get_mut(&customer)
             && *n != 0
         {
             *n -= 1;
         } else {
-            issues.push(error(*offset, "order.customer", CUSTOMER));
+            issues.push(error(offset, "order.customer", CUSTOMER));
             changed += 1;
         }
     }
@@ -93,113 +99,51 @@ fn compare_customers<'a>(
     }
 }
 
-impl Order {
-    fn key(&self, exchange: Exchange) -> Option<(&str, usize)> {
-        match exchange {
-            Exchange::Quotation => {
-                let (delivery::Value::Text(number), at) =
-                    self.terms.get(&delivery::Term::Inquiry)?
-                else {
-                    return None;
-                };
-                Some((number, *at))
-            }
-            Exchange::Confirmation => Some((self.header.number.as_deref()?, self.header.number_at)),
-        }
-    }
-
-    fn compare(&self, response: &Self, exchange: Exchange, issues: &mut Vec<Mismatch>) {
-        let reply = response.key(exchange);
-        if self.key(exchange).map(|p| p.0) != reply.map(|p| p.0) {
-            issues.push(error(
-                reply.map_or(response.offset, |p| p.1),
-                "order.reference",
-                REFERENCE,
-            ));
-        }
-        compare_customers(
-            self.lines.iter().flat_map(|line| &line.customers),
-            response.lines.iter().flat_map(|line| &line.customers),
-            response.offset,
-            issues,
-        );
-    }
+// The number that pairs a reply with its order.
+fn key(order: &c::Order, exchange: Exchange) -> Option<(&str, At)> {
+    let info = order.order_info.as_deref()?;
+    let (value, name) = match exchange {
+        Exchange::Quotation => (info.inquiry_no.as_deref()?, "InquiryNo"),
+        Exchange::Confirmation => (info.part_no.as_deref()?, "PartNo"),
+    };
+    Some((value, At::child(info.at, name)))
 }
 
-impl OrderDocument {
-    /// Supplier lines in document order, across all orders.
-    pub fn lines(&self) -> impl Iterator<Item = crate::Line<'_>> {
-        self.orders
-            .iter()
-            .flat_map(|o| &o.lines)
-            .map(|item| crate::Line {
-                id: item.id.as_deref(),
-                number: None,
-                quantity: item.quantity.as_ref().map(|(value, _)| value),
-                unit_price: None,
-                total: None,
-                source: crate::Span(item.offset),
-            })
-    }
-
-    /// Item identifiers and quantities, in order and line sequence.
-    pub fn items(&self) -> impl Iterator<Item = (Option<&str>, Option<&Decimal>)> {
-        self.orders
-            .iter()
-            .flat_map(|o| &o.lines)
-            .map(|line| (line.id.as_deref(), line.quantity.as_ref().map(|(q, _)| q)))
-    }
-
-    #[expect(
-        clippy::indexing_slicing,
-        reason = "The lookup records indices from self.orders and paired has the same length"
-    )]
-    pub(crate) fn compare(&self, response: &Self, exchange: Exchange) -> Vec<Mismatch> {
-        let mut keyed: HashMap<&str, VecDeque<usize>> = HashMap::new();
-        for (index, order) in self.orders.iter().enumerate() {
-            if let Some((key, _)) = order.key(exchange) {
-                keyed.entry(key).or_default().push_back(index);
+/// Compare the order of a response with the order of its originating
+/// document. A document holds at most one order.
+pub(crate) fn compare(
+    source: Option<&c::Order>,
+    response: Option<&c::Order>,
+    exchange: Exchange,
+) -> Vec<Mismatch> {
+    let mut issues = vec![];
+    match (source, response) {
+        (Some(source), Some(response)) => {
+            let reply = key(response, exchange);
+            if key(source, exchange).map(|p| p.0) != reply.map(|p| p.0) {
+                issues.push(error(
+                    reply.map_or(At::of(response.at), |p| p.1),
+                    "order.reference",
+                    REFERENCE,
+                ));
             }
+            compare_customers(
+                source.order_item.iter(),
+                response.order_item.iter(),
+                At::of(response.at),
+                &mut issues,
+            );
         }
-        let mut paired = vec![false; self.orders.len()];
-        let mut issues = vec![];
-        let mut rest = vec![];
-        for order in &response.orders {
-            let index = order
-                .key(exchange)
-                .and_then(|(key, _)| keyed.get_mut(key))
-                .and_then(VecDeque::pop_front);
-            if let Some(i) = index {
-                paired[i] = true;
-                self.orders[i].compare(order, exchange, &mut issues);
-            } else {
-                rest.push(order);
-            }
+        (None, Some(response)) => {
+            issues.push(error(At::of(response.at), "order.unexpected", REFERENCE));
         }
-        let mut others = self.orders.iter().zip(paired).filter(|(_, found)| !*found);
-        for reply in rest {
-            if let Some((source, _)) = others.next() {
-                source.compare(reply, exchange, &mut issues);
-            } else {
-                issues.push(error(reply.offset, "order.unexpected", REFERENCE));
-            }
-        }
-        for _ in others {
-            issues.push(Mismatch {
-                offset: None,
-                code: "order.missing",
-                message: REFERENCE,
-            });
-        }
-        issues.sort_by_key(|v| v.offset);
-        issues
+        (Some(_), None) => issues.push(Mismatch {
+            offset: None,
+            code: "order.missing",
+            message: REFERENCE,
+        }),
+        (None, None) => {}
     }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CustomerField {
-    Info,
-    Article,
-    Number,
-    SubNumber,
+    issues.sort_by_key(|v| v.offset);
+    issues
 }

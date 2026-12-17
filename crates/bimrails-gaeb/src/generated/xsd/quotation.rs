@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -26,6 +28,7 @@ pub(crate) struct V1 {
     pub(crate) uw: Option<String>,
     pub(crate) weight_part: Vec<super::weight_part::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -34,7 +37,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -122,6 +128,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Quotation {
         let mut c = central::Quotation {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.kind {
@@ -154,7 +161,11 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Quotation, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.kind.is_some(), "Kind");
+            to.require(c.price_from.is_some(), "PriceFrom");
+            to.require(c.weight.is_some(), "Weight");
+            to.require(c.uw.is_some(), "UW");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -164,20 +175,32 @@ impl V1 {
         v.kind = to.one("Kind", c.kind.as_ref(), |x, to| {
             Some(super::quotation_kind::V1::from_central(x, to)).map(Box::new)
         });
-        v.price_from = to.one("PriceFrom", c.price_from.as_ref(), |x, _| Some(x.clone()));
-        v.price_to = to.one("PriceTo", c.price_to.as_ref(), |x, _| Some(x.clone()));
+        v.price_from = to.one("PriceFrom", c.price_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.price_to = to.one("PriceTo", c.price_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V1::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
-        v.conversion_rate = to.one("ConversionRate", c.conversion_rate.as_ref(), |x, _| {
-            Some(x.clone())
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.conversion_rate = to.one("ConversionRate", c.conversion_rate.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.weight_part = to.many("WeightPart", &c.weight_part, |x, to| {
             Some(super::weight_part::V1::from_central(x, to))
         });
+        to.require(v.kind.is_some(), "Kind");
+        to.require(v.price_from.is_some(), "PriceFrom");
+        to.require(v.weight.is_some(), "Weight");
+        to.require(v.uw.is_some(), "UW");
         v
     }
 }
@@ -195,6 +218,7 @@ pub(crate) struct V2 {
     pub(crate) uw: Option<String>,
     pub(crate) weight_part: Vec<super::weight_part::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -203,7 +227,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -291,6 +318,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Quotation {
         let mut c = central::Quotation {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.kind {
@@ -323,7 +351,11 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Quotation, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.kind.is_some(), "Kind");
+            to.require(c.price_from.is_some(), "PriceFrom");
+            to.require(c.weight.is_some(), "Weight");
+            to.require(c.uw.is_some(), "UW");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -333,20 +365,32 @@ impl V2 {
         v.kind = to.one("Kind", c.kind.as_ref(), |x, to| {
             Some(super::quotation_kind::V1::from_central(x, to)).map(Box::new)
         });
-        v.price_from = to.one("PriceFrom", c.price_from.as_ref(), |x, _| Some(x.clone()));
-        v.price_to = to.one("PriceTo", c.price_to.as_ref(), |x, _| Some(x.clone()));
+        v.price_from = to.one("PriceFrom", c.price_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.price_to = to.one("PriceTo", c.price_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V1::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
-        v.conversion_rate = to.one("ConversionRate", c.conversion_rate.as_ref(), |x, _| {
-            Some(x.clone())
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.conversion_rate = to.one("ConversionRate", c.conversion_rate.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
         v.weight_part = to.many("WeigthPart", &c.weight_part, |x, to| {
             Some(super::weight_part::V1::from_central(x, to))
         });
+        to.require(v.kind.is_some(), "Kind");
+        to.require(v.price_from.is_some(), "PriceFrom");
+        to.require(v.weight.is_some(), "Weight");
+        to.require(v.uw.is_some(), "UW");
         v
     }
 }
@@ -363,6 +407,7 @@ pub(crate) struct V3 {
     pub(crate) weight: Option<Decimal>,
     pub(crate) uw: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -371,7 +416,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -453,6 +501,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Quotation {
         let mut c = central::Quotation {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.kind {
@@ -482,7 +531,9 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Quotation, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.kind.is_some(), "Kind");
+            to.require(c.price_from.is_some(), "PriceFrom");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -493,17 +544,27 @@ impl V3 {
         v.kind = to.one("Kind", c.kind.as_ref(), |x, to| {
             Some(super::quotation_kind::V1::from_central(x, to)).map(Box::new)
         });
-        v.price_from = to.one("PriceFrom", c.price_from.as_ref(), |x, _| Some(x.clone()));
-        v.price_to = to.one("PriceTo", c.price_to.as_ref(), |x, _| Some(x.clone()));
+        v.price_from = to.one("PriceFrom", c.price_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.price_to = to.one("PriceTo", c.price_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
             Some(super::iso_cur::V2::from_central(x, to)).map(Box::new)
         });
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
-        v.conversion_rate = to.one("ConversionRate", c.conversion_rate.as_ref(), |x, _| {
-            Some(x.clone())
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
         });
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.conversion_rate = to.one("ConversionRate", c.conversion_rate.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.kind.is_some(), "Kind");
+        to.require(v.price_from.is_some(), "PriceFrom");
         v
     }
 }

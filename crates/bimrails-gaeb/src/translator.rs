@@ -1,10 +1,11 @@
-//! Reads GAEB XML into a `Document` and derives its models and observations.
-//! Reading uses the read-only parse tree of roxmltree, which retains source
-//! ranges for nodes and attribute values to locate diagnostics. Writing goes
-//! through the mutable tree in `tree`, built from the same parse.
+//! Reads GAEB XML into a `Document`: the central model of the XSD the file
+//! follows, the parts that do not fit it, and the facts the business rules
+//! observe in the model. Only the identity and the length limits of numbers
+//! come from the parse tree. Writing goes from the central model through the
+//! target XSD into Canonical XML 2.0.
 
-use self::decimals::decimal_name;
-use crate::location::Coordinates;
+use crate::generated::{central, schemas::Xsd};
+pub(crate) use crate::profile::catalog as profiles;
 use crate::{
     Decimal, Diagnostic, Profile,
     rules::{
@@ -13,8 +14,7 @@ use crate::{
     },
 };
 use roxmltree::{Document as Xml, Node};
-use std::sync::{Arc, OnceLock};
-pub(crate) use version::profiles;
+use std::sync::Arc;
 
 fn raw<'a>(node: Node<'_, 'a>) -> &'a str {
     node.document()
@@ -39,21 +39,22 @@ pub struct Field {
 /// document can still expose item observations when a bill is ambiguous.
 #[derive(Debug, Default)]
 struct Projection {
-    edition: Option<shapes::Edition>,
     family: Option<Result<family::Family, Diagnostic>>,
     // An X86 can supply invoice terms even if it has no bill (GAEB §8).
-    contract: Option<Result<crate::invoice::Statement, Diagnostic>>,
-    lots: Vec<crate::award::LotGroup>,
     other: Vec<ObservedItem>,
-    coordinates: OnceLock<Coordinates>,
     observations: Observations,
     // Stated takeoff totals checked against their rows (measurement.total).
-    totals: Vec<(usize, crate::rules::takeoff::Observation)>,
+    totals: Vec<(crate::At, crate::rules::takeoff::Observation)>,
     overlong: Vec<usize>,
 }
 
 impl Projection {
-    fn read(root: Node<'_, '_>, profile: Profile, edition: Option<shapes::Edition>) -> Self {
+    fn read(
+        root: Node<'_, '_>,
+        model: Option<&central::Root>,
+        src: Source<'_>,
+        profile: Profile,
+    ) -> Self {
         // A tree that bypassed `parse_bytes` must not reach the projection.
         if let Some(node) = limits::too_deep(root) {
             return Self {
@@ -61,33 +62,32 @@ impl Projection {
                 ..Self::default()
             };
         }
-        let family = family::Family::project(root, profile);
-        let other = if family.as_ref().is_ok_and(|f| f.bill().is_some()) {
+        let family = family::Family::project(model, profile, src);
+        let other = if family.as_ref().is_ok_and(|f| f.positions().is_some()) {
             Vec::new()
         } else {
-            positions(root, profile.namespace)
-                .map(|node| observe(node, profile.namespace))
-                .collect()
+            model.map_or_else(Vec::new, |m| {
+                let (name, element) = m.element();
+                boq::observe_all(name, element)
+            })
         };
         Self {
             family: Some(family),
-            contract: (profile.phase == "86").then(|| invoice::project(root, profile)),
-            lots: family::lots(root, profile),
-            edition,
             other,
-            coordinates: OnceLock::new(),
             overlong: overlong_decimals(root, profile),
-            totals: measurements::totals(root, profile),
+            totals: model.map_or_else(Vec::new, |m| measurements::totals(m, profile, src)),
             observations: Observations {
                 widths: vec![],
-                costs: costs::observe(root, profile),
-                invoice: invoice::observe(root, profile),
-                order: order::observe(root, profile),
-                structure: structure::observe(root, profile),
-                sustainability: sustainability::observe(root, profile),
-                takeoffs: measurements::observe(root, profile),
-                texts: text::observe(root, profile),
-                masks: numbering::masks(root, profile),
+                costs: model.map_or_else(Vec::new, |m| costs::observe(m, profile)),
+                invoice: model.map_or_else(Vec::new, |m| invoice::observe(m, profile)),
+                order: model.map_or_else(Vec::new, |m| order::observe(m, profile)),
+                structure: model.map_or_else(Vec::new, |m| structure::observe(m, profile)),
+                sustainability: model.map_or_else(Vec::new, |m| {
+                    sustainability::observe(m, profile.phase.as_str())
+                }),
+                takeoffs: model.map_or_else(Vec::new, |m| measurements::observe(m, profile)),
+                texts: model.map_or_else(Vec::new, |m| text::observe(m, profile)),
+                masks: model.map_or_else(Vec::new, |m| numbering::masks(m, profile)),
             },
         }
     }
@@ -101,26 +101,36 @@ impl Projection {
             self.family
                 .as_ref()
                 .and_then(|f| f.as_ref().ok())
-                .and_then(family::Family::bill)
+                .and_then(family::Family::positions)
                 .into_iter()
-                .flat_map(|b| b.positions.iter())
-                .map(|p| &p.item),
+                .flatten(),
         )
     }
 }
 
-/// Lossless translation result. Even malformed input can be recovered with
+/// A read GAEB file: its central model, written as Canonical XML 2.0 by
+/// [`Document::to_bytes`]. Even malformed input can be recovered with
 /// [`Document::as_bytes`]. Identity checks are separate from XSD validation.
 #[derive(Clone, Debug)]
 pub struct Document {
+    // The input as given.
+    source: Arc<[u8]>,
+    // The input decoded to UTF-8, which the projections parse again.
     bytes: Arc<[u8]>,
-    encoded: Option<utf16::Utf16>,
-    view: Option<Arc<[u8]>>,
+    // The central model as Canonical XML 2.0, or the input if it is not XML.
+    written: Arc<[u8]>,
+    xsd: Option<Xsd>,
+    root: Option<Arc<central::Root>>,
+    // The prefix the file binds to its GAEB namespace, kept on writing.
+    prefix: Option<Arc<str>>,
     profile: Option<Profile>,
     diagnostics: Vec<Diagnostic>,
+    warnings: Vec<Diagnostic>,
     decimals: Vec<Field>,
     content: Arc<Projection>,
     well_formed: bool,
+    // Where findings are, indexed on first use.
+    locations: Arc<std::sync::OnceLock<locations::Locations>>,
 }
 
 impl Document {
@@ -146,44 +156,79 @@ impl Document {
     /// [`Self::decimals`] and the models. See [`crate::Decimal::parse`].
     #[must_use]
     pub fn read(bytes: &[u8]) -> Self {
-        if let Some((encoded, text)) = utf16::Utf16::decode(bytes) {
-            let mut doc = Self::read_inner(text.as_bytes(), Some(encoded.order));
-            for field in &mut doc.decimals {
-                field.offset = encoded.offset(&doc.bytes, field.offset);
-            }
-            doc.encoded = Some(encoded);
-            return doc;
-        }
-        Self::read_inner(bytes, None)
-    }
-
-    fn read_inner(bytes: &[u8], order: Option<utf16::Order>) -> Self {
-        let view = declaration::view(bytes, order);
         let mut doc = Self {
+            source: bytes.into(),
             bytes: bytes.into(),
-            encoded: None,
-            view,
+            written: bytes.into(),
+            xsd: None,
+            root: None,
+            prefix: None,
             profile: None,
             diagnostics: vec![],
+            warnings: vec![],
             decimals: vec![],
             content: Arc::default(),
             well_formed: false,
+            locations: Arc::default(),
         };
-        match parse_bytes(doc.view.as_deref().unwrap_or(bytes), order) {
-            Err(error) => doc.diagnostics.push(error),
-            Ok(xml) => {
-                doc.well_formed = true;
-                let root = xml.root_element();
-                match detect(root) {
-                    Ok(profile) => {
-                        doc.profile = Some(profile);
-                        (doc.decimals, doc.content) = translate(root, profile);
-                    }
-                    Err(errors) => doc.diagnostics = errors,
-                }
+        let text = match crate::xml::decode(bytes) {
+            Ok(text) => text,
+            Err(error) => {
+                doc.diagnostics.push(error);
+                return doc;
             }
+        };
+        doc.bytes = text.as_bytes().into();
+        let xml = match parse_text(&text) {
+            Ok(xml) => xml,
+            Err(error) => {
+                doc.diagnostics.push(error);
+                return doc;
+            }
+        };
+        doc.well_formed = true;
+        let root = xml.root_element();
+        match detect(root) {
+            Ok(profile) => doc.profile = Some(profile),
+            Err(errors) => doc.diagnostics = errors,
+        }
+        doc.write_model(root);
+        if let Some(profile) = doc.profile {
+            (doc.decimals, doc.content) =
+                translate(root, doc.root.as_deref(), Source(&doc.bytes), profile);
         }
         doc.with_limits()
+    }
+
+    // Read the central model with the XSD the file follows and write it as
+    // Canonical XML 2.0.
+    fn write_model(&mut self, root: Node<'_, '_>) {
+        // Without a GAEB model there is nothing to write: the file comes back as read.
+        let Some((xsd, model, unfit)) = self.profile.and_then(|p| central_model(root, p)) else {
+            return;
+        };
+        let mut to = crate::model::To::new(xsd);
+        let namespace = xsd.namespace();
+        self.prefix = root.lookup_prefix(namespace).map(Into::into);
+        let mut w = crate::xml::Writer::new(namespace, self.prefix.as_deref());
+        xsd.write(&model, &mut to, &mut w);
+        self.written = w.finish().into_bytes().into();
+        for part in unfit {
+            let oz = oz(root.document(), &part.path);
+            let diagnostic = Diagnostic::at(
+                if part.error { "gaeb.type" } else { "xsd.unfit" },
+                part.message,
+                part.path,
+                oz,
+            );
+            if part.error {
+                self.diagnostics.push(diagnostic);
+            } else {
+                self.warnings.push(diagnostic);
+            }
+        }
+        self.xsd = Some(xsd);
+        self.root = Some(Arc::new(model));
     }
 
     // Report decimals that `Decimal::parse` refuses for their length. They are
@@ -203,61 +248,137 @@ impl Document {
     /// Return the bytes this document was read from, including BOM, comments and unknown markup.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
-        self.serialized()
+        &self.source
     }
 
-    fn serialized(&self) -> &Arc<[u8]> {
-        self.encoded
-            .as_ref()
-            .map_or(&self.bytes, |source| &source.raw)
-    }
-
-    /// Well-formed XML for an external validator, normalized to UTF-8.
+    /// The document as Canonical XML 2.0 for an external validator.
     /// On parse failure use [`Self::diagnostics`] instead.
     #[must_use]
     pub fn validation_source(&self) -> Option<Arc<[u8]>> {
-        self.well_formed
-            .then(|| Arc::clone(self.view.as_ref().unwrap_or(&self.bytes)))
+        self.well_formed.then(|| Arc::clone(&self.written))
     }
 
     pub(super) fn xml_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
-    fn original_offset(&self, offset: usize) -> usize {
-        self.encoded
-            .as_ref()
-            .map_or(offset, |source| source.offset(&self.bytes, offset))
+    /// The decoded source, to locate findings of the central model.
+    pub(super) fn source(&self) -> Source<'_> {
+        Source(&self.bytes)
     }
 
-    /// Return the serialized XML in an owned immutable buffer. Cloning the
-    /// handle shares the bytes and leaves them valid after the document drops.
+    /// The document as Canonical XML 2.0, written from its central model, in
+    /// an owned immutable buffer. A file that is not a GAEB document comes back as read.
+    /// Cloning the handle shares the bytes and leaves them valid after the
+    /// document drops.
     #[must_use]
     pub fn to_bytes(&self) -> Arc<[u8]> {
-        Arc::clone(self.serialized())
+        Arc::clone(&self.written)
     }
 
-    /// Resolve a span obtained from this document to a one-based line and column.
+    /// The central model, if the document is a known GAEB document.
+    pub(crate) fn central(&self) -> Option<&central::Root> {
+        self.root.as_deref()
+    }
+
+    /// The parts of the file that do not fit its XSD. Each is kept as written
+    /// and comes out unchanged when the document is written in the same XSD.
     #[must_use]
-    pub fn locate(&self, source: crate::Span) -> Option<(usize, usize)> {
-        self.xml_bytes()
-            .get(source.0)
-            .map(|_| self.position(source.0))
+    pub fn warnings(&self) -> &[Diagnostic] {
+        &self.warnings
     }
 
-    pub(super) fn position(&self, offset: usize) -> (usize, usize) {
-        self.content
-            .coordinates
-            .get_or_init(|| Coordinates::new(&self.bytes))
-            .position(&self.bytes, offset)
+    /// Resolve a span obtained from this document to the path of its element.
+    #[must_use]
+    pub fn locate(&self, source: crate::Span) -> Option<String> {
+        self.locate_all([source]).pop().flatten()
     }
 
-    fn at(&self, offset: usize, code: &'static str, message: String) -> Diagnostic {
-        let (line, column) = self.position(offset);
-        Diagnostic::new(code, message, line, column)
+    /// Resolve spans obtained from this document to the paths of their
+    /// elements, with one parse of the document.
+    #[must_use]
+    pub fn locate_all(
+        &self,
+        sources: impl IntoIterator<Item = crate::Span>,
+    ) -> Vec<Option<String>> {
+        let xml = std::str::from_utf8(&self.bytes)
+            .ok()
+            .and_then(|text| Xml::parse(text).ok());
+        sources
+            .into_iter()
+            .map(|span| {
+                xml.as_ref()
+                    .and_then(|xml| element_at(xml, span.0))
+                    .map(crate::xml::path)
+            })
+            .collect()
     }
 
-    fn located(&self, offset: Option<usize>, code: &'static str, message: String) -> Diagnostic {
+    fn at(&self, at: impl Into<crate::At>, code: &'static str, message: String) -> Diagnostic {
+        self.at_all([(at.into(), code, message)].into_iter())
+            .pop()
+            .unwrap_or_else(|| Diagnostic::unlocated(code, String::new()))
+    }
+
+    // Locate many findings with one parse of the document.
+    fn at_all<A: Into<crate::At>>(
+        &self,
+        findings: impl Iterator<Item = (A, &'static str, String)>,
+    ) -> Vec<Diagnostic> {
+        let index = self
+            .locations
+            .get_or_init(|| locations::Locations::new(&self.bytes));
+        place(index, findings)
+    }
+
+    /// The path and OZ of a place below an element read from this document.
+    pub(crate) fn place(
+        &self,
+        at: crate::model::Origin,
+        below: &str,
+    ) -> Option<(String, Option<String>)> {
+        let index = self
+            .locations
+            .get_or_init(|| locations::Locations::new(&self.bytes));
+        let node = index.element(crate::At::from(at.offset()?))?;
+        // The source's own path where it reaches, such as `Remark` for the
+        // only `Remark[1]`.
+        let (found, rest) = index.descend(node, below);
+        let mut path = index.path(found);
+        path.push_str(rest);
+        Some((path, index.oz(node)))
+    }
+
+    /// The path and OZ of the deepest source element on a path below a read
+    /// one.
+    pub(crate) fn place_found(
+        &self,
+        at: crate::model::Origin,
+        below: &str,
+    ) -> Option<(String, Option<String>)> {
+        let index = self
+            .locations
+            .get_or_init(|| locations::Locations::new(&self.bytes));
+        let node = index.element(crate::At::from(at.offset()?))?;
+        let (found, _) = index.descend(node, below);
+        Some((index.path(found), index.oz(found)))
+    }
+
+    /// Where an element below a read one starts in the source.
+    pub(crate) fn start_below(&self, at: crate::model::Origin, below: &str) -> Option<usize> {
+        let index = self
+            .locations
+            .get_or_init(|| locations::Locations::new(&self.bytes));
+        let node = index.element(crate::At::from(at.offset()?))?;
+        index.start_below(node, below)
+    }
+
+    fn located(
+        &self,
+        offset: Option<impl Into<crate::At>>,
+        code: &'static str,
+        message: String,
+    ) -> Diagnostic {
         match offset {
             Some(offset) => self.at(offset, code, message),
             None => Diagnostic::unlocated(code, message),
@@ -302,34 +423,31 @@ impl Document {
     }
 }
 
-fn source(bytes: &[u8], order: Option<utf16::Order>) -> Result<&str, Diagnostic> {
-    let source = std::str::from_utf8(bytes).map_err(|e| {
-        let (line, column) = crate::location::prefix_at(bytes, e.valid_up_to());
-        Diagnostic::new("xml.encoding", e.to_string(), line, column)
-    })?;
-    declaration::check(source, order)?;
-    Ok(source)
-}
-
-/// Read the document a tree serializes to. The result must still be a GAEB document.
-pub(super) fn written(tree: &tree::Tree) -> Result<Document, Diagnostic> {
-    let result = Document::read(&tree.serialize());
-    result.identified()?;
-    Ok(result)
+/// Parse the document as written from its central model.
+pub(super) fn parse_written(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
+    let text = std::str::from_utf8(&doc.written)
+        .map_err(|e| Diagnostic::unlocated("xml.encoding", e.to_string()))?;
+    parse_text(text)
 }
 
 pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
-    parse_bytes(
-        doc.view.as_deref().unwrap_or(&doc.bytes),
-        doc.encoded.as_ref().map(|s| s.order),
-    )
+    let text = std::str::from_utf8(&doc.bytes)
+        .map_err(|e| Diagnostic::unlocated("xml.encoding", e.to_string()))?;
+    parse_text(text)
 }
 
-fn parse_bytes(bytes: &[u8], order: Option<utf16::Order>) -> Result<Xml<'_>, Diagnostic> {
-    let source = source(bytes, order)?;
-    let xml = Xml::parse(source).map_err(|e| {
-        let (line, column) = syntax_position(source, e.pos());
-        Diagnostic::new("xml.syntax", syntax_message(&e), line, column)
+// A file that is not well-formed XML is not a GAEB problem: one diagnostic,
+// with the parser's message and position, and nothing else runs.
+pub(super) fn parse_text(text: &str) -> Result<Xml<'_>, Diagnostic> {
+    let xml = Xml::parse(text).map_err(|e| {
+        let pos = e.pos();
+        let message = e.to_string().replacen(&format!(" at {pos}"), "", 1);
+        Diagnostic::new(
+            "xml.syntax",
+            format!("not well-formed XML, not a GAEB error: {message}"),
+            pos.row,
+            pos.col,
+        )
     })?;
     if let Some(node) = limits::too_deep(xml.root_element()) {
         return Err(limits::depth_error(node));
@@ -337,41 +455,169 @@ fn parse_bytes(bytes: &[u8], order: Option<utf16::Order>) -> Result<Xml<'_>, Dia
     Ok(xml)
 }
 
-// The diagnostic carries the corrected position. roxmltree's own position in
-// its message would contradict it for bare CR line ends.
-fn syntax_message(error: &roxmltree::Error) -> String {
-    error
-        .to_string()
-        .replacen(&format!(" at {}", error.pos()), "", 1)
+/// The decoded source a central model was read from, to locate findings.
+#[derive(Clone, Copy)]
+pub(super) struct Source<'a>(&'a [u8]);
+
+impl Source<'_> {
+    /// A finding at an element of the source, by its path and OZ.
+    pub(super) fn error(
+        self,
+        at: impl Into<crate::At>,
+        code: &'static str,
+        message: &str,
+    ) -> Diagnostic {
+        located(
+            self.0,
+            std::iter::once((at.into(), code, message.to_owned())),
+        )
+        .pop()
+        .unwrap_or_else(|| Diagnostic::unlocated(code, message))
+    }
 }
 
-// roxmltree 0.21 counts only LF. Recover the offset before normalizing bare CR.
-fn syntax_position(source: &str, pos: roxmltree::TextPos) -> (usize, usize) {
-    let (row, col) = (pos.row as usize, pos.col as usize);
-    if !source.contains('\r') || row == 0 || col == 0 {
-        return (row, col);
+/// Locate findings at byte offsets of an XML text by the path and OZ of their
+/// elements, with one parse of the text.
+pub(crate) fn located<A: Into<crate::At>>(
+    bytes: &[u8],
+    findings: impl Iterator<Item = (A, &'static str, String)>,
+) -> Vec<Diagnostic> {
+    place(&locations::Locations::new(bytes), findings)
+}
+
+fn place<A: Into<crate::At>>(
+    index: &locations::Locations,
+    findings: impl Iterator<Item = (A, &'static str, String)>,
+) -> Vec<Diagnostic> {
+    findings
+        .map(|(at, code, message)| match index.element(at.into()) {
+            Some(node) => Diagnostic::at(code, message, index.path(node), index.oz(node)),
+            None => Diagnostic::unlocated(code, message),
+        })
+        .collect()
+}
+
+// The element of a finding: the element whose markup holds the offset, or
+// its first child of the given name if it has one.
+fn element_at<'a, 'input>(xml: &'a Xml<'input>, at: crate::At) -> Option<Node<'a, 'input>> {
+    let node = element_holding(xml, at.offset)?;
+    let child = at.child.and_then(|name| {
+        node.children()
+            .find(|c| c.is_element() && c.tag_name().name() == name)
+    });
+    Some(child.unwrap_or(node))
+}
+
+// The element whose markup holds a byte offset of the parsed text.
+fn element_holding<'a, 'input>(xml: &'a Xml<'input>, offset: usize) -> Option<Node<'a, 'input>> {
+    let node = |i: u32| xml.get_node(roxmltree::NodeId::new(i));
+    let mut end = 1_u32;
+    while node(end).is_some() {
+        end = end.checked_mul(2)?;
     }
-    let start = if row == 1 {
-        0
+    // The last node that starts at or before the offset.
+    let (mut low, mut high) = (0_u32, end);
+    while low.saturating_add(1) < high {
+        let mid = low.midpoint(high);
+        match node(mid) {
+            Some(n) if n.range().start <= offset => low = mid,
+            _ => high = mid,
+        }
+    }
+    node(low)?
+        .ancestors()
+        .find(|n| n.is_element() && n.range().contains(&offset))
+}
+
+// GAEB tgItem and tgBoQCtgy: the OZ joins the RNoPart of the categories and
+// the position, and the position's RNoIndex.
+pub(super) fn oz_of(node: Node<'_, '_>) -> Option<String> {
+    let mut parts: Vec<&str> = Vec::new();
+    let mut position = false;
+    for n in node.ancestors().filter(Node::is_element) {
+        match n.tag_name().name() {
+            "Item" | "MarkupItem" => {
+                position = true;
+                if let Some(index) = n.attribute("RNoIndex") {
+                    parts.push(index);
+                }
+                parts.extend(n.attribute("RNoPart"));
+            }
+            "BoQCtgy" => parts.extend(n.attribute("RNoPart")),
+            _ => {}
+        }
+    }
+    (position || !parts.is_empty()).then_some(())?;
+    parts.reverse();
+    Some(parts.join("."))
+}
+
+// The OZ at a path the reader reported, in the parsed document.
+pub(super) fn oz(xml: &Xml<'_>, path: &str) -> Option<String> {
+    let mut node = xml.root();
+    for step in path.split('/').filter(|s| !s.is_empty()) {
+        let (name, index) = match step.split_once('[') {
+            Some((name, rest)) => (name, rest.trim_end_matches(']').parse().ok()?),
+            None => (step, 1_usize),
+        };
+        node = node
+            .children()
+            .filter(|n| n.is_element() && n.tag_name().name() == name)
+            .nth(index.checked_sub(1)?)?;
+    }
+    oz_of(node)
+}
+
+// The XSD among those of a profile that the file fits best: the one its
+// GAEBInfo/VersDate names, else one without a date, else the latest.
+fn central_model(
+    root: Node<'_, '_>,
+    profile: Profile,
+) -> Option<(Xsd, central::Root, Vec<crate::xml::Unfit>)> {
+    let date = fields::child(root, "GAEBInfo")
+        .and_then(|n| fields::text(n, "VersDate"))
+        .and_then(|d| lexical::year_month(&d).map(str::to_owned));
+    let candidates: Vec<Xsd> = Xsd::ALL
+        .into_iter()
+        .filter(|x| {
+            x.namespace() == profile.namespace
+                && x.version() == profile.version.as_str()
+                && x.phases().contains(&profile.phase.as_str())
+        })
+        .collect();
+    let dated = candidates
+        .iter()
+        .filter(|x| x.date().is_some() && x.date() == date.as_deref())
+        .copied()
+        .collect::<Vec<_>>();
+    let open = candidates
+        .iter()
+        .filter(|x| x.date().is_none())
+        .copied()
+        .collect::<Vec<_>>();
+    let latest = candidates.iter().map(|x| x.date()).max().flatten();
+    let pool = if !dated.is_empty() {
+        dated
+    } else if !open.is_empty() {
+        open
     } else {
-        source
-            .match_indices('\n')
-            .nth(row.saturating_sub(2))
-            .map_or(source.len(), |(i, _)| i.saturating_add(1))
+        candidates
+            .into_iter()
+            .filter(|x| x.date() == latest)
+            .collect()
     };
-    let offset = source
-        .get(start..)
-        .unwrap_or_default()
-        .char_indices()
-        .nth(col.saturating_sub(1))
-        .map_or(source.len(), |(i, _)| start.saturating_add(i));
-    crate::location::prefix_at(source.as_bytes(), offset)
+    // GAEB 3.1 §5.1 permits two XSDs for X84: read with the one that fits.
+    pool.into_iter()
+        .map(|xsd| {
+            let mut r = crate::xml::Reader::new(xsd.namespace());
+            let model = xsd.read(&mut r, root);
+            (xsd, model, r.unfit)
+        })
+        .min_by_key(|(_, _, unfit)| unfit.len())
 }
 
 fn error(node: Node<'_, '_>, code: &'static str, message: &str) -> Diagnostic {
-    let (line, column) =
-        crate::location::prefix_at(node.document().input_text().as_bytes(), node.range().start);
-    Diagnostic::new(code, message, line, column)
+    Diagnostic::at(code, message, crate::xml::path(node), oz_of(node))
 }
 
 fn single(parent: Node<'_, '_>, name: &str, errors: &mut Vec<Diagnostic>) -> Option<String> {
@@ -409,7 +655,7 @@ fn check_release(header: Node<'_, '_>, profile: Profile, errors: &mut Vec<Diagno
         errors.push(error(extra, "gaeb.duplicate", "duplicate VersDate"));
     }
     if let Some(value) = scalar(date)
-        && let Some(month) = shapes::year_month(&value)
+        && let Some(month) = lexical::year_month(&value)
         && !profile.supports(month)
     {
         errors.push(error(
@@ -502,13 +748,18 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
     selected.filter(|_| errors.is_empty()).ok_or(errors)
 }
 
-fn translate(root: Node<'_, '_>, profile: Profile) -> (Vec<Field>, Arc<Projection>) {
+fn translate(
+    root: Node<'_, '_>,
+    model: Option<&central::Root>,
+    src: Source<'_>,
+    profile: Profile,
+) -> (Vec<Field>, Arc<Projection>) {
     let decimals = || {
         let mut widths = Vec::new();
         let fields = fields(root, profile, &mut widths);
         (fields, widths)
     };
-    let content = || profile.version.translator().read(root, profile);
+    let content = || Projection::read(root, model, src, profile);
     let ((fields, widths), mut model) = if root.range().len() < 256 * 1024 {
         (decimals(), content())
     } else {
@@ -569,22 +820,16 @@ fn decimal_elements<'a>(
     root.descendants()
         .filter(move |n| n.is_element() && n.tag_name().namespace() == Some(profile.namespace))
         .filter_map(move |node| {
-            let name = decimal_name(node.tag_name().name())?;
+            // GAEB Lib: tgDimension/Length vs tgBoQBkdn and tgECBkdn;
+            // tgCostApproach/Value vs the string in tgUserValue.
+            let parent = node.parent_element()?;
+            let key = (parent.tag_name().name(), node.tag_name().name());
+            let index = central::DECIMALS.binary_search(&key).ok()?;
+            let &(_, name) = central::DECIMALS.get(index)?;
             if name == "Multiplicator"
                 && profile.version.translator().order.untyped_factor
                 && !decimal_factor(node, profile.namespace)
             {
-                return None;
-            }
-            // GAEB Lib: tgDimension/Length vs tgBoQBkdn and tgECBkdn;
-            // tgCostApproach/Value vs the string in tgUserValue.
-            let parent = node.parent_element()?;
-            let context = match name {
-                "Length" => "Dimension",
-                "Value" => "CostApproach",
-                _ => "",
-            };
-            if !context.is_empty() && !parent.has_tag_name((profile.namespace, context)) {
                 return None;
             }
             Some((name, node, parent))
@@ -672,10 +917,21 @@ impl Document {
         }
     }
 
+    // Locate many issues with one parse of the document.
     fn report(&self, issues: Vec<Issue>) -> Vec<Diagnostic> {
-        issues
+        let sources: Vec<_> = issues.iter().map(|issue| issue.source).collect();
+        let located = self.at_all(
+            issues
+                .into_iter()
+                .map(|issue| (issue.offset, issue.code, issue.message)),
+        );
+        located
             .into_iter()
-            .map(|issue| self.diagnostic(issue))
+            .zip(sources)
+            .map(|(diagnostic, source)| Diagnostic {
+                rule_source: Some(source),
+                ..diagnostic
+            })
             .collect()
     }
 
@@ -695,140 +951,15 @@ impl Document {
     }
 }
 
-fn items<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
-    positions(root, ns).filter(move |n| n.has_tag_name((ns, "Item")))
-}
-
-fn positions<'a>(root: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
-    root.descendants().filter(move |n| {
-        (n.has_tag_name((ns, "Item")) || n.has_tag_name((ns, "MarkupItem")))
-            && n.parent_element()
-                .is_some_and(|p| p.has_tag_name((ns, "Itemlist")))
-    })
-}
-
-fn observe(node: Node<'_, '_>, ns: &str) -> ObservedItem {
-    let mut facts = item_facts(node, ns);
-    // GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3: a position inside a bill or category
-    // marked with CONo is a supplement position.
-    let supplement = node.ancestors().skip(1).any(|scope| {
-        let marked = |n: Node<'_, '_>| n.children().any(|c| c.has_tag_name((ns, "CONo")));
-        scope.has_tag_name((ns, "BoQCtgy")) && marked(scope)
-            || scope.has_tag_name((ns, "BoQ"))
-                && scope
-                    .children()
-                    .find(|c| c.has_tag_name((ns, "BoQInfo")))
-                    .is_some_and(marked)
-    });
-    if supplement {
-        facts.content.scope = crate::rules::contents::Scope::Supplement;
-    }
-    let mut sub_prices = vec![];
-    if facts.content.lead.parts {
-        for part in node.children().filter(|n| n.has_tag_name((ns, "SubDescr"))) {
-            let price = item_facts(part, ns);
-            if !price.components.is_empty() {
-                sub_prices.push((part.range().start, price));
-            }
-        }
-    }
-    ObservedItem {
-        is_markup: node.has_tag_name((ns, "MarkupItem")),
-        id: node.attribute("ID").map(str::to_owned),
-        offset: node.range().start,
-        facts,
-        total: None,
-        sub_prices,
-    }
-}
-
-fn allocation(node: Node<'_, '_>, ns: &str) -> Option<crate::rules::Allocation> {
-    use crate::rules::Allocation;
-    let mut parts = node
-        .children()
-        .filter(|n| n.has_tag_name((ns, "Qty")) || n.has_tag_name((ns, "QtyPcnt")));
-    let part = parts.next()?;
-    if parts.next().is_some() {
-        return None;
-    }
-    let amount = Decimal::parse(&scalar(part)?)?;
-    Some(if part.tag_name().name() == "Qty" {
-        Allocation::Quantity(amount)
-    } else {
-        Allocation::Percent(amount)
-    })
-}
-
 const COMPONENTS: [&str; 6] = [
     "UPComp1", "UPComp2", "UPComp3", "UPComp4", "UPComp5", "UPComp6",
 ];
 
-// GAEB Lib tgItem. Only direct children are price components of this item.
-// SubDescr has its own fields which must not be added to the main price.
-fn item_facts(node: Node<'_, '_>, ns: &str) -> crate::rules::ItemFacts {
-    item_fields(node.children(), ns)
-}
-
-fn item_fields<'a>(
-    fields: impl Iterator<Item = Node<'a, 'a>>,
-    ns: &str,
-) -> crate::rules::ItemFacts {
-    let mut facts = crate::rules::ItemFacts::default();
-    for child in fields.filter(|n| n.is_element() && n.tag_name().namespace() == Some(ns)) {
-        let number = || scalar(child).as_deref().and_then(Decimal::parse);
-        let content = &mut facts.content;
-        match child.tag_name().name() {
-            "Qty" | "QtyTBD" | "LumpSumItem" => content.quantity_or_exception = true,
-            "QU" => content.unit = true,
-            "Description" => content.description = true,
-            "SumDescr" => content.lead.declared = true,
-            "SubDescr" => content.lead.parts = true,
-            "RefRNo" => content.lead.repetition = true,
-            "CONo" => {
-                content.supplement = scalar(child)
-                    .and_then(|s| s.trim().parse().ok())
-                    .and_then(crate::bill::SupplementNumber::new);
-            }
-            "COStatus" => content.change_status = scalar(child),
-            "AlterBidStatus" => {
-                facts.status.full_alternative =
-                    matches!(scalar(child).as_deref(), Some("New" | "Modified"));
-            }
-            _ => {}
-        }
-        match child.tag_name().name() {
-            "Qty" => facts.observe_quantity(number()),
-            "BillQty" => facts.observe_billing(number()),
-            "LumpSumItem" => facts.lump_sum.declared = scalar(child).as_deref() == Some("Yes"),
-            "QU" => facts.lump_sum.unit = scalar(child),
-            "Provis" => {
-                facts.lump_sum.without_total = scalar(child).as_deref() == Some("WithoutTotal");
-            }
-            "QtyTBD" => facts.free_quantity = scalar(child).as_deref() == Some("Yes"),
-            "QtySplit" => facts.allocations.push(allocation(child, ns)),
-            "NotOffered" => facts.status.not_offered = scalar(child).as_deref() == Some("Yes"),
-            "NotAppl" => facts.status.cancelled = scalar(child).as_deref() == Some("Yes"),
-            "DiscountPcnt" => facts.observe_discount(number()),
-            "UP" => facts.unit_price = number(),
-            name if name.starts_with("UPComp") => {
-                if let Some(index) = COMPONENTS.iter().position(|&tag| tag == name) {
-                    facts.components.resize_with(COMPONENTS.len(), || None);
-                    if let Some(slot) = facts.components.get_mut(index) {
-                        *slot = number();
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    facts
-}
 mod answer;
 mod award;
+pub(crate) mod boq;
 pub(crate) mod conversion;
 mod costs;
-mod decimals;
-mod declaration;
 mod difference;
 mod edits;
 mod family;
@@ -836,31 +967,38 @@ mod fields;
 mod invoice;
 mod issue;
 mod limits;
+mod locations;
 mod structure;
 mod sustainability;
 mod text;
-mod utf16;
-mod version;
 pub use edits::{
     BillEdit, BillEntry,
     editor::{Editor, Element},
 };
+mod lexical;
 mod measurements;
 mod numbering;
-mod order;
+pub(crate) mod order;
 mod parallel;
 mod reconcile;
-mod shapes;
 pub(crate) mod transition;
-pub(crate) mod tree;
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn syntax_messages_omit_the_uncorrected_position() {
-        let doc = super::Document::read(b"<a>\r\r<b></a>");
-        let error = doc.diagnostics().first().unwrap();
+    fn malformed_xml_is_one_diagnostic_with_the_parser_position() {
+        let doc = super::Document::read(b"<a>\n<b></a>");
+        let [error] = doc.diagnostics() else {
+            panic!("{:?}", doc.diagnostics());
+        };
         assert_eq!(error.code, "xml.syntax");
+        assert!(
+            error
+                .message
+                .starts_with("not well-formed XML, not a GAEB error")
+        );
         assert!(!error.message.contains(" at "), "{}", error.message);
+        // The mismatched end tag `</a>` starts in line 2, column 4.
+        assert_eq!((error.line, error.column), (Some(2), Some(4)));
     }
 }

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -22,6 +24,7 @@ pub(crate) struct V1 {
     pub(crate) percent: Option<Decimal>,
     pub(crate) counter_claim: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -31,7 +34,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -92,6 +98,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceShare {
         let mut c = central::InvoiceShare {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.invoice_share_type {
@@ -112,7 +119,10 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceShare, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.invoice_share_type.is_some(), "InvoiceShareType");
+            to.require(c.description.is_some(), "Description");
+            to.require(c.total.is_some() || c.percent.is_some(), "Total or Percent");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -122,14 +132,21 @@ impl V1 {
         v.invoice_share_type = to.one("InvoiceShareType", c.invoice_share_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.description = to.one("Description", c.description.as_ref(), |x, _| {
-            Some(x.clone())
+        v.description = to.one("Description", c.description.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(256)]))
         });
-        v.total = to.one("Total", c.total.as_ref(), |x, _| Some(x.clone()));
-        v.percent = to.one("Percent", c.percent.as_ref(), |x, _| Some(x.clone()));
+        v.total = to.one("Total", c.total.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.percent = to.one("Percent", c.percent.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v.counter_claim = to.one("CounterClaim", c.counter_claim.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.invoice_share_type.is_some(), "InvoiceShareType");
+        to.require(v.description.is_some(), "Description");
+        to.require(v.total.is_some() || v.percent.is_some(), "Total or Percent");
         v
     }
 }

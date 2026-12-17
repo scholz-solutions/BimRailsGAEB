@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -38,6 +40,7 @@ pub(crate) struct V1 {
     pub(crate) cost_type: Vec<super::cost_type::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -46,7 +49,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -206,6 +212,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -274,7 +281,11 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -282,8 +293,12 @@ impl V1 {
         }
         let mut v = Self::default();
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -313,7 +328,9 @@ impl V1 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -329,6 +346,10 @@ impl V1 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -357,6 +378,7 @@ pub(crate) struct V2 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -365,7 +387,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -521,6 +546,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -586,7 +612,11 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -595,8 +625,12 @@ impl V2 {
         let mut v = Self::default();
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -626,7 +660,9 @@ impl V2 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -639,6 +675,10 @@ impl V2 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -666,6 +706,7 @@ pub(crate) struct V3 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -674,7 +715,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -823,6 +867,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -885,7 +930,11 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -895,8 +944,12 @@ impl V3 {
         to.lose_all(usize::from(c.totals.is_some()), "Totals");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -926,7 +979,9 @@ impl V3 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -936,6 +991,10 @@ impl V3 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -948,6 +1007,7 @@ pub(crate) struct V4 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -957,7 +1017,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1008,6 +1071,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -1025,7 +1089,9 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1050,7 +1116,9 @@ impl V4 {
         to.lose_all(c.ctlg.len(), "Ctlg");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V1::from_central(x, to))
         });
@@ -1060,6 +1128,8 @@ impl V4 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -1085,6 +1155,7 @@ pub(crate) struct V5 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -1093,7 +1164,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1231,6 +1305,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -1287,7 +1362,11 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1299,8 +1378,12 @@ impl V5 {
         to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
         v.outl_compl = to.one("OutlCompl", c.outl_compl.as_ref(), |x, _| Some(x.clone()));
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
@@ -1325,7 +1408,9 @@ impl V5 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -1338,6 +1423,10 @@ impl V5 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -1366,6 +1455,7 @@ pub(crate) struct V6 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) cost_type: Vec<super::cost_type::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -1374,7 +1464,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1527,6 +1620,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -1592,7 +1686,11 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1601,8 +1699,12 @@ impl V6 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -1632,7 +1734,9 @@ impl V6 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -1645,6 +1749,10 @@ impl V6 {
         v.cost_type = to.many("CostType", &c.cost_type, |x, to| {
             Some(super::cost_type::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -1671,6 +1779,7 @@ pub(crate) struct V7 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -1679,7 +1788,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1821,6 +1933,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -1880,7 +1993,12 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1891,8 +2009,12 @@ impl V7 {
         to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -1920,7 +2042,9 @@ impl V7 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -1933,6 +2057,11 @@ impl V7 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -1946,6 +2075,7 @@ pub(crate) struct V8 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -1955,7 +2085,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2009,6 +2142,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -2029,7 +2163,9 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2053,8 +2189,12 @@ impl V8 {
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V2::from_central(x, to))
         });
@@ -2064,6 +2204,8 @@ impl V8 {
         v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
             Some(super::ctlg::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -2073,6 +2215,7 @@ impl V8 {
 pub(crate) struct V9 {
     pub(crate) boq_bkdn: Vec<super::boq_bkdn::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> =
@@ -2080,7 +2223,10 @@ static GRAMMAR_9: LazyLock<Regex> =
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2110,6 +2256,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.boq_bkdn {
@@ -2118,7 +2265,8 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2149,6 +2297,7 @@ impl V9 {
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V2::from_central(x, to))
         });
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -2161,6 +2310,7 @@ pub(crate) struct V10 {
     pub(crate) date: Option<String>,
     pub(crate) boq_bkdn: Vec<super::boq_bkdn::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -2169,7 +2319,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2220,6 +2373,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -2237,7 +2391,10 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.date.is_some(), "Date");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2262,12 +2419,19 @@ impl V10 {
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V2::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.date.is_some(), "Date");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -2298,6 +2462,7 @@ pub(crate) struct V11 {
     pub(crate) cost_type: Vec<super::cost_type::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
@@ -2306,7 +2471,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2472,6 +2640,7 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -2543,15 +2712,23 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -2581,7 +2758,9 @@ impl V11 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -2600,6 +2779,10 @@ impl V11 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -2629,6 +2812,7 @@ pub(crate) struct V12 {
     pub(crate) ctlg_sustainability: Vec<super::ctlg_sustainability::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
@@ -2637,7 +2821,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2799,6 +2986,7 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -2867,7 +3055,11 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2875,8 +3067,12 @@ impl V12 {
         }
         let mut v = Self::default();
         to.lose_all(c.cost_type.len(), "CostType");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -2906,7 +3102,9 @@ impl V12 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -2922,6 +3120,10 @@ impl V12 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -2950,6 +3152,7 @@ pub(crate) struct V13 {
     pub(crate) ctlg_sustainability: Vec<super::ctlg_sustainability::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
@@ -2958,7 +3161,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3113,6 +3319,7 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -3178,7 +3385,11 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3187,8 +3398,12 @@ impl V13 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.totals.is_some()), "Totals");
         to.lose_all(c.cost_type.len(), "CostType");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -3218,7 +3433,9 @@ impl V13 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -3231,6 +3448,10 @@ impl V13 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -3243,6 +3464,7 @@ pub(crate) struct V14 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
@@ -3252,7 +3474,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3303,6 +3528,7 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -3320,7 +3546,9 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3345,7 +3573,9 @@ impl V14 {
         to.lose_all(c.ctlg.len(), "Ctlg");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V1::from_central(x, to))
         });
@@ -3355,6 +3585,8 @@ impl V14 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -3381,6 +3613,7 @@ pub(crate) struct V15 {
     pub(crate) ctlg_sustainability: Vec<super::ctlg_sustainability::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
@@ -3389,7 +3622,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3533,6 +3769,7 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -3592,7 +3829,11 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3603,8 +3844,12 @@ impl V15 {
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
         to.lose_all(c.cost_type.len(), "CostType");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
         v.outl_compl = to.one("OutlCompl", c.outl_compl.as_ref(), |x, _| Some(x.clone()));
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
@@ -3629,7 +3874,9 @@ impl V15 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -3645,6 +3892,10 @@ impl V15 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -3674,6 +3925,7 @@ pub(crate) struct V16 {
     pub(crate) cost_type: Vec<super::cost_type::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -3682,7 +3934,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3842,6 +4097,7 @@ impl V16 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -3910,7 +4166,11 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3918,8 +4178,12 @@ impl V16 {
         }
         let mut v = Self::default();
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -3949,7 +4213,9 @@ impl V16 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -3965,6 +4231,10 @@ impl V16 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -3993,6 +4263,7 @@ pub(crate) struct V17 {
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -4001,7 +4272,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4157,6 +4431,7 @@ impl V17 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -4222,7 +4497,11 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4231,8 +4510,12 @@ impl V17 {
         let mut v = Self::default();
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -4262,7 +4545,9 @@ impl V17 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -4275,6 +4560,10 @@ impl V17 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -4302,6 +4591,7 @@ pub(crate) struct V18 {
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
@@ -4310,7 +4600,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4459,6 +4752,7 @@ impl V18 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -4521,7 +4815,11 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4531,8 +4829,12 @@ impl V18 {
         to.lose_all(usize::from(c.totals.is_some()), "Totals");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -4562,7 +4864,9 @@ impl V18 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -4572,6 +4876,10 @@ impl V18 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -4584,6 +4892,7 @@ pub(crate) struct V19 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
@@ -4593,7 +4902,10 @@ static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4644,6 +4956,7 @@ impl V19 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -4661,7 +4974,9 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4686,7 +5001,9 @@ impl V19 {
         to.lose_all(c.ctlg.len(), "Ctlg");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V1::from_central(x, to))
         });
@@ -4696,6 +5013,8 @@ impl V19 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -4721,6 +5040,7 @@ pub(crate) struct V20 {
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
@@ -4729,7 +5049,10 @@ static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V20 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4867,6 +5190,7 @@ impl V20 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -4923,7 +5247,11 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4935,8 +5263,12 @@ impl V20 {
         to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
         v.outl_compl = to.one("OutlCompl", c.outl_compl.as_ref(), |x, _| Some(x.clone()));
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
@@ -4961,7 +5293,9 @@ impl V20 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -4974,6 +5308,10 @@ impl V20 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -5002,6 +5340,7 @@ pub(crate) struct V21 {
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) cost_type: Vec<super::cost_type::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
@@ -5010,7 +5349,10 @@ static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5163,6 +5505,7 @@ impl V21 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -5228,7 +5571,11 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5237,8 +5584,12 @@ impl V21 {
         let mut v = Self::default();
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -5268,7 +5619,9 @@ impl V21 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -5281,6 +5634,10 @@ impl V21 {
         v.cost_type = to.many("CostType", &c.cost_type, |x, to| {
             Some(super::cost_type::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -5307,6 +5664,7 @@ pub(crate) struct V22 {
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
@@ -5315,7 +5673,10 @@ static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5457,6 +5818,7 @@ impl V22 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -5516,7 +5878,12 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5527,8 +5894,12 @@ impl V22 {
         to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -5556,7 +5927,9 @@ impl V22 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -5569,6 +5942,11 @@ impl V22 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V4::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -5582,6 +5960,7 @@ pub(crate) struct V23 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
@@ -5591,7 +5970,10 @@ static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5645,6 +6027,7 @@ impl V23 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -5665,7 +6048,9 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5689,8 +6074,12 @@ impl V23 {
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V2::from_central(x, to))
         });
@@ -5700,6 +6089,8 @@ impl V23 {
         v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
             Some(super::ctlg::V2::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -5725,8 +6116,9 @@ pub(crate) struct V24 {
     pub(crate) lbl_time: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
-    pub(crate) ctlg: Vec<super::ctlg::V2>,
+    pub(crate) ctlg: Vec<super::ctlg::V3>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
@@ -5735,7 +6127,10 @@ static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5809,7 +6204,7 @@ impl V24 {
                     let x = Some(Box::new(super::totals::V2::read(r, c)));
                     r.set(&mut v.totals, x, "Totals");
                 }
-                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V2::read(r, c))),
+                "Ctlg" => v.ctlg.extend(Some(super::ctlg::V3::read(r, c))),
                 _ => r.unexpected(c),
             }
         }
@@ -5884,6 +6279,7 @@ impl V24 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -5964,7 +6360,11 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5974,8 +6374,12 @@ impl V24 {
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -6005,7 +6409,9 @@ impl V24 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             x.value_only("LblUPComp6", to)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
@@ -6013,8 +6419,12 @@ impl V24 {
             Some(super::totals::V2::from_central(x, to)).map(Box::new)
         });
         v.ctlg = to.many("Ctlg", &c.ctlg, |x, to| {
-            Some(super::ctlg::V2::from_central(x, to))
+            Some(super::ctlg::V3::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -6026,6 +6436,7 @@ pub(crate) struct V25 {
     pub(crate) boq_bkdn: Vec<super::boq_bkdn::V1>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_25: LazyLock<Regex> =
@@ -6033,7 +6444,10 @@ static GRAMMAR_25: LazyLock<Regex> =
 
 impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6077,6 +6491,7 @@ impl V25 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -6091,7 +6506,10 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6117,13 +6535,18 @@ impl V25 {
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
         to.lose_all(c.ctlg_sustainability.len(), "CtlgSustainability");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V1::from_central(x, to))
         });
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -6153,6 +6576,7 @@ pub(crate) struct V26 {
     pub(crate) ctlg_sustainability: Vec<super::ctlg_sustainability::V1>,
     pub(crate) cost_type: Vec<super::cost_type::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
@@ -6161,7 +6585,10 @@ static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6320,6 +6747,7 @@ impl V26 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -6388,7 +6816,11 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6396,8 +6828,12 @@ impl V26 {
         }
         let mut v = Self::default();
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -6427,7 +6863,9 @@ impl V26 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -6443,6 +6881,10 @@ impl V26 {
         v.cost_type = to.many("CostType", &c.cost_type, |x, to| {
             Some(super::cost_type::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }
@@ -6470,6 +6912,7 @@ pub(crate) struct V27 {
     pub(crate) ctlg_sustainability: Vec<super::ctlg_sustainability::V1>,
     pub(crate) qty_determ_info: Option<Box<super::qty_determ_info::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
@@ -6478,7 +6921,10 @@ static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6626,6 +7072,7 @@ impl V27 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -6688,7 +7135,12 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(c.lbl_boq.is_some(), "LblBoQ");
+            to.require(c.outl_compl.is_some(), "OutlCompl");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6698,8 +7150,12 @@ impl V27 {
         to.lose_all(usize::from(c.co_no.is_some()), "CONo");
         to.lose_all(usize::from(c.co_status.is_some()), "COStatus");
         to.lose_all(c.cost_type.len(), "CostType");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.cpv_code = to.many("CPVCode", &c.cpv_code, |x, to| {
             Some(super::cpv_code::V1::from_central(x, to))
         });
@@ -6727,7 +7183,9 @@ impl V27 {
         v.lbl_up_comp6 = to.one("LblUPComp6", c.lbl_up_comp6.as_ref(), |x, to| {
             Some(super::lbl_up_comp::V1::from_central(x, to)).map(Box::new)
         });
-        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, _| Some(x.clone()));
+        v.lbl_time = to.one("LblTime", c.lbl_time.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
@@ -6743,6 +7201,11 @@ impl V27 {
         v.qty_determ_info = to.one("QtyDetermInfo", c.qty_determ_info.as_ref(), |x, to| {
             Some(super::qty_determ_info::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(v.lbl_boq.is_some(), "LblBoQ");
+        to.require(v.outl_compl.is_some(), "OutlCompl");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -6757,6 +7220,7 @@ pub(crate) struct V28 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) ctlg_sustainability: Vec<super::ctlg_sustainability::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
@@ -6765,7 +7229,10 @@ static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6825,6 +7292,7 @@ impl V28 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQInfo {
         let mut c = central::BoQInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -6848,7 +7316,9 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
+            to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6871,8 +7341,12 @@ impl V28 {
         to.lose_all(usize::from(c.totals.is_some()), "Totals");
         to.lose_all(c.cost_type.len(), "CostType");
         to.lose_all(usize::from(c.qty_determ_info.is_some()), "QtyDetermInfo");
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_boq = to.one("LblBoQ", c.lbl_boq.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.boq_bkdn = to.many("BoQBkdn", &c.boq_bkdn, |x, to| {
             Some(super::boq_bkdn::V2::from_central(x, to))
         });
@@ -6885,6 +7359,8 @@ impl V28 {
         v.ctlg_sustainability = to.many("CtlgSustainability", &c.ctlg_sustainability, |x, to| {
             Some(super::ctlg_sustainability::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
+        to.require(!v.boq_bkdn.is_empty(), "BoQBkdn");
         v
     }
 }

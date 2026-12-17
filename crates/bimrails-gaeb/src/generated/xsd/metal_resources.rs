@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -24,6 +26,7 @@ pub(crate) struct V1 {
     pub(crate) base_del_quotation: Option<Decimal>,
     pub(crate) cur_del_quotation: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -33,7 +36,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -108,6 +114,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::MetalResources {
         let mut c = central::MetalResources {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.resource {
@@ -134,7 +141,14 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MetalResources, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.resource.is_some(), "Resource");
+            to.require(c.weigth_part_value.is_some(), "WeigthPartValue");
+            to.require(c.wpu.is_some(), "WPU");
+            to.require(c.base_value.is_some(), "BaseValue");
+            to.require(c.bu.is_some(), "BU");
+            to.require(c.base_del_quotation.is_some(), "BaseDELQuotation");
+            to.require(c.cur_del_quotation.is_some(), "CurDELQuotation");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -142,18 +156,29 @@ impl V1 {
         }
         let mut v = Self::default();
         v.resource = to.one("Resource", c.resource.as_ref(), |x, _| Some(x.clone()));
-        v.weigth_part_value = to.one("WeigthPartValue", c.weigth_part_value.as_ref(), |x, _| {
-            Some(x.clone())
+        v.weigth_part_value = to.one("WeigthPartValue", c.weigth_part_value.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
         v.wpu = to.one("WPU", c.wpu.as_ref(), |x, _| Some(x.clone()));
-        v.base_value = to.one("BaseValue", c.base_value.as_ref(), |x, _| Some(x.clone()));
+        v.base_value = to.one("BaseValue", c.base_value.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.bu = to.one("BU", c.bu.as_ref(), |x, _| Some(x.clone()));
-        v.base_del_quotation = to.one("BaseDELQuotation", c.base_del_quotation.as_ref(), |x, _| {
-            Some(x.clone())
+        v.base_del_quotation = to.one(
+            "BaseDELQuotation",
+            c.base_del_quotation.as_ref(),
+            |x, to| Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)])),
+        );
+        v.cur_del_quotation = to.one("CurDELQuotation", c.cur_del_quotation.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.cur_del_quotation = to.one("CurDELQuotation", c.cur_del_quotation.as_ref(), |x, _| {
-            Some(x.clone())
-        });
+        to.require(v.resource.is_some(), "Resource");
+        to.require(v.weigth_part_value.is_some(), "WeigthPartValue");
+        to.require(v.wpu.is_some(), "WPU");
+        to.require(v.base_value.is_some(), "BaseValue");
+        to.require(v.bu.is_some(), "BU");
+        to.require(v.base_del_quotation.is_some(), "BaseDELQuotation");
+        to.require(v.cur_del_quotation.is_some(), "CurDELQuotation");
         v
     }
 }

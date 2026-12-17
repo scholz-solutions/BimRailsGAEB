@@ -26,6 +26,7 @@ from hypothesis import HealthCheck, given, reject, settings
 from hypothesis import strategies as st
 from hypothesis.errors import Unsatisfiable
 from lxml import etree as ET
+from paths import within
 from profiles import Entry, entries
 from test_profiles import oracle, published, root  # noqa: F401
 
@@ -149,13 +150,8 @@ def as_entry(files: Path, original: Original) -> Entry:
     )
 
 
-def span(node: ET._Element) -> range:
-    lines = [n.sourceline for n in node.iter() if n.sourceline]
-    return range(min(lines), max(lines) + 1)
-
-
-def found(findings: list[gaeb.Diagnostic], code: str, lines: range) -> bool:
-    return any(d.code == code and d.line in lines for d in findings)
+def found(findings: list[gaeb.Diagnostic], code: str, node: ET._Element) -> bool:
+    return any(d.code == code and within(d.path, node) for d in findings)
 
 
 VALID: dict[tuple[str, str], bool] = {}
@@ -185,7 +181,7 @@ def mutant(
     # Elements the mutation inserted have no source line and no location in
     # the twin; otherwise the anchor's lines are its twin location.
     before = gaeb.Document(base.raw).check_rules()
-    if anchor.sourceline is not None and found(before, case.code, span(anchor)):
+    if anchor.sourceline is not None and found(before, case.code, anchor):
         return "twin already reports"
     return path, normalized(ET.tostring(twin))
 
@@ -195,19 +191,26 @@ def detect(
 ) -> str:
     """Assert the finding at the anchor and no unrelated new finding."""
     code = case.code
-    lines = span(ET.fromstring(raw).getroottree().xpath(path)[0])
-    findings = gaeb.Document(raw).check_rules()
+    anchor = ET.fromstring(raw).getroottree().xpath(path)[0]
+    document = gaeb.Document(raw)
+    findings = document.check_rules()
     located(findings)
-    assert found(findings, code, lines), (
+    valid = reference.validate(base.row.xsd, raw) is not None
+    # A part the XSD does not admit is warned and kept unread, so no business
+    # rule sees it; only the BVBS extension is read from such a part.
+    unfit = found(document.warnings, "xsd.unfit", anchor)
+    if not valid and code not in EXTENSION and unfit:
+        reference.record(f"rule {code}", "warned as unfit (schema-invalid)")
+        return "warned as unfit in invalid mutant"
+    assert found(findings, code, anchor), (
         code,
         base.label,
         path,
-        [(d.code, d.line) for d in findings],
+        [(d.code, d.path) for d in findings],
     )
     before = gaeb.Document(base.raw).check_rules()
     new = Counter(d.code for d in findings) - Counter(d.code for d in before)
     assert set(new) <= {code, *case.also}, (code, base.label, new)
-    valid = reference.validate(base.row.xsd, raw) is not None
     reference.record(
         f"rule {code}", "detected" if valid else "detected (schema-invalid)"
     )

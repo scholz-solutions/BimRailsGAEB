@@ -1,6 +1,7 @@
 """Integration properties on the installed Python binding and its Rust core."""
 
 import base64
+import fcntl
 import json
 import queue
 import subprocess
@@ -16,6 +17,7 @@ from typing import Protocol
 import bimrails_gaeb as gaeb
 import branches
 import edits
+import paths
 import reach
 import xmlschema
 from canonical import canonical
@@ -38,6 +40,8 @@ class OracleError(RuntimeError):
 class Located(Protocol):
     @property
     def code(self) -> str: ...
+    @property
+    def path(self) -> str | None: ...
     @property
     def line(self) -> int | None: ...
     @property
@@ -167,9 +171,10 @@ def located(errors: Iterable[Located]) -> None:
 
 
 def position(e: Located) -> None:
-    # Known positions are one-based. A column needs a line; a line can come
-    # without a column, e.g. from libxml2.
-    assert e.line is None or e.line > 0, e
+    # A finding names an element by its path from the root. Only a file that
+    # is not well-formed XML has a parser position, one-based, instead.
+    assert e.path is None or e.path.startswith("/GAEB"), e
+    assert e.line is None or (e.path is None and e.line > 0), e
     assert e.column is None or (e.line is not None and e.column > 0), e
 
 
@@ -185,8 +190,11 @@ def fuzz(oracle: Reference, path: Path, doc: gaeb.Document, draw: Draw) -> None:
 def check(
     oracle: Reference, path: Path, raw: bytes, expected: Identity | None = None
 ) -> tuple[gaeb.Document, bool]:
-    fields = oracle.validate(path, raw)
+    # The library validates the document it writes: Canonical XML 2.0 with
+    # trimmed text for a GAEB document, else the input. System.Xml judges
+    # the same bytes.
     doc = gaeb.Document(raw)
+    fields = oracle.validate(path, bytes(doc.to_bytes()))
     errors = schema(path).validate(doc)
     assert (not errors) == (fields is not None), (path, errors[:1])
     located(errors)
@@ -225,11 +233,10 @@ def translated(
     expected: Identity,
 ) -> gaeb.Document:
     located(result.open)
+    root = ET.fromstring(source)
     for loss in result.losses:
-        assert loss.original, loss
         assert loss.reason, loss
-        assert loss.path, loss
-        assert source[loss.offset : loss.offset + len(loss.original)] == loss.original
+        assert lost_in(root, loss.path), loss
     raw = result.document.to_bytes()
     doc, valid = check(oracle, xsd, raw, expected)
     assert valid or result.open, (xsd, schema(xsd).validate(doc)[0].message)
@@ -243,11 +250,26 @@ FieldKey = (
 )
 
 
+def lost_in(root: ET._Element, where: str) -> bool:
+    """Whether a loss path names an element, attribute or instruction."""
+    owner, _, last = where.rpartition("/")
+    if last.startswith("@"):
+        node = paths.element(root, owner)
+        return node is not None and last[1:] in {
+            paths.attribute(key) for key in node.attrib
+        }
+    if last.startswith("processing-instruction("):
+        node = paths.element(root, owner)
+        return node is not None and any(
+            paths.place(pi) == where
+            for pi in node.iterchildren(ET.ProcessingInstruction)
+        )
+    return paths.element(root, where) is not None
+
+
 def content(raw: bytes, losses: Sequence[gaeb.Loss] = ()) -> Counter[FieldKey]:
-    kept = bytearray(raw)
-    for loss in reversed(losses):
-        del kept[loss.offset : loss.offset + len(loss.original)]
-    root = ET.fromstring(bytes(kept))
+    root = ET.fromstring(raw)
+    paths.remove(root, [loss.path for loss in losses])
     ns = f"{{{ET.QName(root).namespace}}}"
     fields: Counter[FieldKey] = Counter()
     for node in root.iter("*"):
@@ -379,9 +401,14 @@ def profile(
 def reference(root: Path, timeout: float) -> Generator[Reference]:
     if not __debug__:
         raise RuntimeError("Assertions must be enabled")
+    # Parallel test workers (pytest-xdist) share one build: the build
+    # directory of a file-based program cannot be written twice at once.
     out = root / "oracle"
+    out.mkdir(parents=True, exist_ok=True)
     src = Path(__file__).with_name("Oracle.cs")
-    subprocess.run(["dotnet", "build", src, "-o", out, "--nologo"], check=True)
+    with (out / "build.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run(["dotnet", "build", src, "-o", out, "--nologo"], check=True)
     with subprocess.Popen(
         ["dotnet", out / "Oracle.dll"],
         stdin=subprocess.PIPE,

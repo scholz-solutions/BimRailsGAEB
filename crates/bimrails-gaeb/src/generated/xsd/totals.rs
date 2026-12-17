@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -28,6 +30,7 @@ pub(crate) struct V1 {
     pub(crate) vat_amount: Option<Decimal>,
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -36,7 +39,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -136,6 +142,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Totals {
         let mut c = central::Totals {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.total {
@@ -174,34 +181,48 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Totals, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.total.is_some(), "Total");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.total = to.one("Total", c.total.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.total = to.one("Total", c.total.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.discount_amt = to.one("DiscountAmt", c.discount_amt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.tot_after_disc = to.one("TotAfterDisc", c.tot_after_disc.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_amt = to.one("DiscountAmt", c.discount_amt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.total_lsum = to.one("TotalLSUM", c.total_lsum.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.total_net = to.one("TotalNet", c.total_net.as_ref(), |x, _| Some(x.clone()));
+        v.tot_after_disc = to.one("TotAfterDisc", c.tot_after_disc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.total_lsum = to.one("TotalLSUM", c.total_lsum.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.total_net = to.one("TotalNet", c.total_net.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.total_net_up_comp = to.one("TotalNetUpComp", c.total_net_up_comp.as_ref(), |x, to| {
             Some(super::total_net_up_comp::V1::from_central(x, to)).map(Box::new)
         });
         v.vat_part = to.many("VATPart", &c.vat_part, |x, to| {
             Some(super::vat_part::V1::from_central(x, to))
         });
-        v.vat_amount = to.one("VATAmount", c.vat_amount.as_ref(), |x, _| Some(x.clone()));
-        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, _| Some(x.clone()));
+        v.vat_amount = to.one("VATAmount", c.vat_amount.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        to.require(v.total.is_some(), "Total");
         v
     }
 }
@@ -217,6 +238,7 @@ pub(crate) struct V2 {
     pub(crate) vat: Option<Decimal>,
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -225,7 +247,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -300,6 +325,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Totals {
         let mut c = central::Totals {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.total {
@@ -326,7 +352,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Totals, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.total.is_some(), "Total");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -337,19 +364,28 @@ impl V2 {
         to.lose_all(usize::from(c.total_net_up_comp.is_some()), "TotalNetUpComp");
         to.lose_all(c.vat_part.len(), "VATPart");
         to.lose_all(usize::from(c.vat_amount.is_some()), "VATAmount");
-        v.total = to.one("Total", c.total.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.total = to.one("Total", c.total.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.discount_amt = to.one("DiscountAmt", c.discount_amt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.tot_after_disc = to.one("TotAfterDisc", c.tot_after_disc.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_amt = to.one("DiscountAmt", c.discount_amt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.total_lsum = to.one("TotalLSUM", c.total_lsum.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, _| Some(x.clone()));
+        v.tot_after_disc = to.one("TotAfterDisc", c.tot_after_disc.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.total_lsum = to.one("TotalLSUM", c.total_lsum.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.total_gross = to.one("TotalGross", c.total_gross.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        to.require(v.total.is_some(), "Total");
         v
     }
 }

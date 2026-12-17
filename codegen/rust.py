@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -56,6 +56,8 @@ class Leaf:
     """A simple value: text, a decimal or an element kept as XML."""
 
     kind: str  # "text", "number" or "xml"
+    # The XSD facets the value must meet: maxLength, totalDigits, fractionDigits.
+    facets: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -106,12 +108,48 @@ class Node:
     key: int = -1
 
 
+FACETS = ("maxLength", "totalDigits", "fractionDigits")
+
+
+def facets(t: object) -> tuple[tuple[str, int], ...]:
+    """The length and digit facets of a simple type, the nearest restriction first."""
+    found: dict[str, int] = {}
+    while t is not None:
+        own = getattr(t, "facets", None) or {}
+        for name in FACETS:
+            facet = own.get(f"{{http://www.w3.org/2001/XMLSchema}}{name}")
+            if facet is not None and name not in found:
+                found[name] = int(facet.value)
+        t = getattr(t, "base_type", None)
+    return tuple(sorted(found.items()))
+
+
 def leaf_kind(t: object) -> str:
     while t is not None:
         if getattr(t, "name", None) in NUMBER_BASES:
             return "number"
         t = getattr(t, "base_type", None)
     return "text"
+
+
+# The elements whose XSD type derives from xs:decimal other than through
+# xs:integer, by the type that holds them and their field name.
+DECIMAL_FIELDS: set[tuple[str, str]] = set()
+
+
+def decimal(t: object) -> bool:
+    """Whether a type is a decimal: xs:decimal, but not an integer."""
+    content = getattr(t, "content", None)
+    if isinstance(t, XsdComplexType):
+        t = content if isinstance(content, XsdSimpleType) else None
+    while t is not None:
+        name = getattr(t, "name", None) or ""
+        if name.endswith("}integer"):
+            return False
+        if name in NUMBER_BASES:
+            return True
+        t = getattr(t, "base_type", None)
+    return False
 
 
 def type_name(t: object, owner: str, element: str) -> str:
@@ -132,7 +170,7 @@ class Reader:
         self, t: XsdComplexType | XsdSimpleType, owner: str, element: str
     ) -> Node | Leaf:
         if isinstance(t, XsdSimpleType):
-            return Leaf(leaf_kind(t))
+            return Leaf(leaf_kind(t), facets(t))
         if t.local_name == "anyType":
             return Leaf("xml")
         if id(t) in self.nodes:
@@ -167,7 +205,7 @@ class Reader:
             )
         )
         if isinstance(content, XsdSimpleType):
-            n.simple = Leaf(leaf_kind(content))
+            n.simple = Leaf(leaf_kind(content), facets(content))
         elif group is not None and elements:
             n.content = self.group(group, n.name)
         elif t.mixed:
@@ -191,24 +229,26 @@ class Reader:
                     items.append(inner)
             elif isinstance(p, XsdAnyElement) and not isinstance(p, XsdElement):
                 raise TypeError("wildcard in a GAEB type")
-            elif p.target_namespace != self.namespace:
-                items.append(
-                    Child(
-                        p.local_name,
-                        p.target_namespace,
-                        Leaf("xml"),
-                        p.min_occurs,
-                        p.max_occurs,
-                        p.local_name,
-                    )
-                )
             else:
-                node = self.node(p.type, owner, p.local_name)
-                field = renamed.get(p.local_name, p.local_name)
-                items.append(
-                    Child(p.local_name, "", node, p.min_occurs, p.max_occurs, field)
-                )
+                items.append(self.child(p, owner, renamed))
         return Group(g.model, g.min_occurs, g.max_occurs, tuple(items))
+
+    def child(self, p: XsdElement, owner: str, renamed: dict[str, str]) -> Child:
+        """A child element: of a GAEB type, or foreign and kept as XML."""
+        if p.target_namespace != self.namespace:
+            return Child(
+                p.local_name,
+                p.target_namespace,
+                Leaf("xml"),
+                p.min_occurs,
+                p.max_occurs,
+                p.local_name,
+            )
+        node = self.node(p.type, owner, p.local_name)
+        field = renamed.get(p.local_name, p.local_name)
+        if decimal(p.type):
+            DECIMAL_FIELDS.add((owner, field))
+        return Child(p.local_name, "", node, p.min_occurs, p.max_occurs, field)
 
 
 @dataclass
@@ -218,6 +258,26 @@ class Schema:
     namespace: str
     root: Node
     nodes: list[Node]
+    date: str | None  # the GAEBInfo/VersDate the XSD requires, if any
+    name: str = ""  # the Rust name, set by `name_schemas`
+
+
+def release(s: xmlschema.XMLSchema10) -> str | None:
+    """The one value of GAEBInfo/VersDate, absent where the XSD leaves it open."""
+
+    def child(parent: xmlschema.XsdElement, name: str) -> xmlschema.XsdElement:
+        assert isinstance(parent.type, XsdComplexType)
+        assert isinstance(parent.type.content, XsdGroup)
+        found = next(
+            e for e in parent.type.content.iter_elements() if e.local_name == name
+        )
+        assert isinstance(found, xmlschema.XsdElement)
+        return found
+
+    date = child(child(s.elements["GAEB"], "GAEBInfo"), "VersDate")
+    values = getattr(date.type, "enumeration", None) or []
+    assert len(values) <= 1, values
+    return str(values[0]) if values else None
 
 
 def load(files: Path) -> list[Schema]:
@@ -232,7 +292,9 @@ def load(files: Path) -> list[Schema]:
         r = Reader(s)
         root = r.node(s.elements["GAEB"].type, "", "GAEB")
         assert isinstance(root, Node)
-        schemas.append(Schema(xsd, es, r.namespace, root, list(r.nodes.values())))
+        schemas.append(
+            Schema(xsd, es, r.namespace, root, list(r.nodes.values()), release(s))
+        )
     return schemas
 
 
@@ -302,6 +364,7 @@ class Field:
     many: bool = False
     ident: str = ""  # the name in the central model
     xml_key: str = ""  # the child's key in XML
+    facets: tuple[tuple[str, int], ...] = ()  # of a simple value
 
     def __post_init__(self) -> None:
         self.ident = self.ident or self.name
@@ -319,12 +382,26 @@ class Shape:
     )  # flat keys and "*items" in XSD order
 
 
+def facet_list(facets: tuple[tuple[str, int], ...]) -> str:
+    """The facets as Rust `crate::model::Facet` values."""
+    names = {
+        "maxLength": "MaxLength",
+        "totalDigits": "TotalDigits",
+        "fractionDigits": "FractionDigits",
+    }
+    return ", ".join(f"Facet::{names[n]}({v})" for n, v in facets)
+
+
 def repeated(p: Group | Child) -> bool:
     return p.max is None or p.max > 1
 
 
 def target(c: Child) -> str:
     return c.node.kind if isinstance(c.node, Leaf) else c.node.name
+
+
+def leaf_facets(c: Child) -> tuple[tuple[str, int], ...]:
+    return c.node.facets if isinstance(c.node, Leaf) else ()
 
 
 def members(g: Group) -> list[Child]:
@@ -345,6 +422,41 @@ def most(p: Group | Child, key: str) -> int:
         counts = [most(i, key) for i in p.items]
         inner = sum(counts) if p.model == "sequence" else max(counts, default=0)
     return min(INF, inner * (INF if p.max is None else p.max))
+
+
+def least(p: Group | Child, key: str) -> int:
+    """How often the element `key` must occur at least in particle p."""
+    if isinstance(p, Child):
+        inner = 1 if p.field_key == key else 0
+    else:
+        counts = [least(i, key) for i in p.items]
+        inner = sum(counts) if p.model == "sequence" else min(counts, default=0)
+    return inner * p.min
+
+
+def nullable(p: Group | Child) -> bool:
+    """Whether particle p may be empty."""
+    if p.min == 0 or isinstance(p, Child):
+        return p.min == 0
+    inner = [nullable(i) for i in p.items]
+    return all(inner) if p.model == "sequence" else any(inner) or not inner
+
+
+def keys(p: Group | Child) -> list[str]:
+    """The element keys inside particle p, in document order."""
+    if isinstance(p, Child):
+        return [p.field_key]
+    return [k for i in p.items for k in keys(i)]
+
+
+def choices(p: Group | Child) -> list[list[str]]:
+    """The choices that must be answered: the keys of each required choice no
+    single element of which is itself required."""
+    if isinstance(p, Child) or p.min == 0:
+        return []
+    if p.model == "sequence":
+        return [c for i in p.items for c in choices(i)]
+    return [] if nullable(p) else [keys(p)]
 
 
 class ShapeBuilder:
@@ -377,6 +489,7 @@ class ShapeBuilder:
                     many=True,
                     ident=c.field,
                     xml_key=c.key,
+                    facets=leaf_facets(c),
                 ),
             )
             if f.target != target(c):
@@ -399,6 +512,7 @@ class ShapeBuilder:
             many,
             ident=p.field,
             xml_key=p.key,
+            facets=leaf_facets(p),
         )
         self.sh.order.append(p.field_key)
 
@@ -596,7 +710,7 @@ def resolve(f: CentralField, centrals: dict[str, Central]) -> None:
 
 
 def name_fields(c: Central) -> None:
-    used = {"kept", "items", "value"}
+    used = {"kept", "items", "value", "at"}
     for f in c.fields.values():
         name = snake(f.name)
         if f.attr and f.namespace == XML_NAMESPACE:
@@ -663,6 +777,8 @@ def emit_struct(o: Out, c: Central) -> None:
         o(f"    pub items: Vec<{c.rust}Member>,")
     o("    /// The element as written, when it does not fit its XSD.")
     o("    pub kept: Option<Kept>,")
+    o("    /// Where the element was read from.")
+    o("    pub at: Origin,")
     o("}")
 
 
@@ -696,7 +812,7 @@ def emit_central(centrals: dict[str, Central], roots: list[str]) -> str:
     )
     o()
     o("use crate::Decimal;")
-    o("use crate::model::Kept;")
+    o("use crate::model::{Kept, Origin};")
     o("use crate::xml::Xml;")
     o()
     o("/// The root element of a document, by the XSD type of its entry element.")
@@ -710,7 +826,414 @@ def emit_central(centrals: dict[str, Central], roots: list[str]) -> str:
         emit_struct(o, c)
         if c.has_items:
             emit_members(o, c)
+    emit_elements(o, centrals)
+    emit_decimals(o, centrals, roots)
     return o.text()
+
+
+def element_names(
+    centrals: dict[str, Central], roots: list[str]
+) -> dict[str, set[str]]:
+    """The names of the elements of each GAEB type, in every version."""
+    names: dict[str, set[str]] = defaultdict(set)
+    for r in roots:
+        names[r].add("GAEB")
+    for c in centrals.values():
+        # A version may spell an element differently, see hints.toml.
+        spelled = defaultdict(set)
+        for old, new in HINTS["names"].get(c.name, {}).items():
+            spelled[new].add(old)
+        for f in c.fields.values():
+            if f.attr:
+                continue
+            for t in f.targets - set(LEAF_RUST):
+                names[t] |= {f.name, *spelled[f.name]}
+    return names
+
+
+def emit_decimals(o: Out, centrals: dict[str, Central], roots: list[str]) -> None:
+    """The decimal elements, by the name of the element that holds them."""
+    names = element_names(centrals, roots)
+    pairs = {
+        (parent, f.name)
+        for c in centrals.values()
+        for f in c.fields.values()
+        if not f.attr and (c.name, f.name) in DECIMAL_FIELDS
+        for parent in names[c.name]
+    }
+    o()
+    o("/// The elements whose XSD type is a decimal: the name of the element that")
+    o("/// holds one, and its own name.")
+    o("pub(crate) const DECIMALS: &[(&str, &str)] = &[")
+    for parent, name in sorted(pairs):
+        o(f"    ({rust_str(parent)}, {rust_str(name)}),")
+    o("];")
+
+
+def child_fields(c: Central) -> list[CentralField | None]:
+    """The fields holding elements of a GAEB type, None for the repeated group."""
+    out: list[CentralField | None] = []
+    for f in c.fields.values():
+        if f.member:
+            if None not in out:
+                out.append(None)
+        elif not f.attr and not f.open and f.target not in LEAF_RUST:
+            out.append(f)
+    return out
+
+
+def emit_elements(o: Out, centrals: dict[str, Central]) -> None:
+    ordered = sorted(centrals.values(), key=lambda c: c.rust)
+    o()
+    o("/// An element of the central model, of any GAEB type.")
+    o("#[derive(Clone, Copy, Debug)]")
+    o("pub enum Element<'a> {")
+    for c in ordered:
+        o(f"    /// The GAEB type `{c.name}`.")
+        o(f"    {c.rust}(&'a {c.rust}),")
+    o("}")
+    o()
+    o("impl<'a> Element<'a> {")
+    emit_method(
+        o,
+        ["Where the element was read from."],
+        "#[must_use]\n    pub const fn at(self) -> Origin",
+        [f"            Self::{c.rust}(x) => x.at," for c in ordered],
+    )
+    o()
+    emit_method(
+        o,
+        ["The element as written, if it did not fit its XSD."],
+        "#[must_use]\n    pub const fn kept(self) -> Option<&'a Kept>",
+        [f"            Self::{c.rust}(x) => x.kept.as_ref()," for c in ordered],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            'Call `f` with the text of the element\'s simple content, named `""`,',
+            "and the name and text of each child element with simple content.",
+        ],
+        "pub fn values(self, f: &mut dyn FnMut(&'static str, &'a str))",
+        [line for c in ordered for line in arm(c, value_lines(c), "{}")],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            "Call `f` with the name and value of each attribute, in the order of the XSD."
+        ],
+        "pub fn attributes(self, f: &mut dyn FnMut(&'static str, &'a str))",
+        [line for c in ordered for line in arm(c, attribute_lines(c), "{}")],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            "Call `f` with the name and value of each child element of a GAEB",
+            "type, in the order of the XSD.",
+        ],
+        "pub fn children(self, f: &mut dyn FnMut(&'static str, Self))",
+        [line for c in ordered for line in arm(c, child_lines(c, "&", "Self"), "{}")],
+    )
+    o("}")
+    emit_elements_mut(o, ordered)
+
+
+def emit_method(o: Out, doc: list[str], signature: str, arms: list[str]) -> None:
+    """A method that matches on the element, one arm per GAEB type."""
+    for line in doc:
+        o(f"    /// {line}")
+    o(f"    {signature} {{")
+    o("        match self {")
+    for line in arms:
+        o(line)
+    o("        }")
+    o("    }")
+
+
+def arm(c: Central, lines: list[str], empty: str) -> list[str]:
+    """The match arm of one GAEB type: a block of lines, or `empty` without."""
+    if not lines:
+        comma = "" if empty == "{}" else ","
+        return [f"            Self::{c.rust}(_) => {empty}{comma}"]
+    return [f"            Self::{c.rust}(x) => {{", *lines, "            }"]
+
+
+def lexical(target: str) -> str:
+    return "y.lexical()" if target == "number" else "y"
+
+
+def present(cf: CentralField, call: str, ref: str = "&") -> list[str]:
+    """Call for each value of a field: a loop for a list, else an `if let`."""
+    if cf.many:
+        head = f"                for y in {ref}x.{cf.rust} {{"
+    else:
+        head = f"                if let Some(y) = {ref}x.{cf.rust} {{"
+    return [head, f"                    {call}", "                }"]
+
+
+def value_lines(c: Central) -> list[str]:
+    lines = []
+    if c.value in ("text", "number"):
+        lines += [
+            "                if let Some(y) = &x.value {",
+            f'                    f("", {lexical(c.value)});',
+            "                }",
+        ]
+    leaves = [
+        cf
+        for cf in c.fields.values()
+        if not cf.attr and not cf.open and cf.target in ("text", "number")
+    ]
+    for cf in leaves:
+        if not cf.member:
+            lines += present(cf, f"f({rust_str(cf.name)}, {lexical(cf.target)});")
+    members = [cf for cf in leaves if cf.member]
+    if members:
+        lines += [
+            "                for m in &x.items {",
+            "                    match m {",
+        ]
+        lines += [
+            f"                        {c.rust}Member::{camel(cf.name)}(y) => f({rust_str(cf.name)}, {lexical(cf.target)}),"
+            for cf in members
+        ]
+        lines += [
+            "                        _ => {}",
+            "                    }",
+            "                }",
+        ]
+    return lines
+
+
+def attribute_lines(c: Central) -> list[str]:
+    return [
+        line
+        for cf in c.fields.values()
+        if cf.attr and not cf.open
+        for line in present(cf, f"f({rust_str(cf.name)}, {lexical(cf.target)});")
+    ]
+
+
+def child_lines(c: Central, ref: str, kind: str) -> list[str]:
+    """Call `f` for each child element of a GAEB type, as `kind`."""
+    lines = []
+    for cf in child_fields(c):
+        if cf is not None:
+            lines += present(
+                cf, f"f({rust_str(cf.name)}, {kind}::{camel(cf.target)}(y));", ref
+            )
+            continue
+        lines += [
+            f"                for m in {ref}x.items {{",
+            "                    match m {",
+        ]
+        for m in c.members():
+            member = f"                        {c.rust}Member::{camel(m.name)}"
+            if m.open or m.target in LEAF_RUST:
+                lines.append(f"{member}(_) => {{}}")
+            else:
+                lines.append(
+                    f"{member}(y) => f({rust_str(m.name)}, {kind}::{camel(m.target)}(y)),"
+                )
+        lines += ["                    }", "                }"]
+    return lines
+
+
+def emit_elements_mut(o: Out, ordered: list[Central]) -> None:
+    o()
+    o("/// An element of the central model that can be changed.")
+    o("#[derive(Debug)]")
+    o("pub enum ElementMut<'a> {")
+    for c in ordered:
+        o(f"    /// The GAEB type `{c.name}`.")
+        o(f"    {c.rust}(&'a mut {c.rust}),")
+    o("}")
+    o()
+    o("impl<'a> ElementMut<'a> {")
+    emit_method(
+        o,
+        ["The element, to read."],
+        "#[must_use]\n    pub fn shared(&self) -> Element<'_>",
+        [f"            Self::{c.rust}(x) => Element::{c.rust}(x)," for c in ordered],
+    )
+    o()
+    emit_method(
+        o,
+        ["The element, to change it again."],
+        "pub fn reborrow(&mut self) -> ElementMut<'_>",
+        [f"            Self::{c.rust}(x) => ElementMut::{c.rust}(x)," for c in ordered],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            "Call `f` with the name of each child element of a GAEB type and the",
+            "element, in the order of the XSD.",
+        ],
+        "pub fn children_mut(self, f: &mut dyn FnMut(&'static str, ElementMut<'_>))",
+        [
+            line
+            for c in ordered
+            for line in arm(c, child_lines(c, "&mut ", "ElementMut"), "{}")
+        ],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            "Forget where the element was read from: it now belongs to another",
+            "document.",
+        ],
+        "pub fn forget_origin(self)",
+        [
+            f"            Self::{c.rust}(x) => x.at = Origin::default(),"
+            for c in ordered
+        ],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            "The single child element of a GAEB type with this name, created",
+            "empty if absent.",
+        ],
+        "pub fn child(self, name: &str) -> Option<ElementMut<'a>>",
+        [line for c in ordered for line in single_arm(c)],
+    )
+    o()
+    emit_method(
+        o,
+        [
+            "Set or, with `None`, remove a child element with simple content, or",
+            "an attribute named with a leading `@`. Returns false if the type",
+            "has no such child or the value is no decimal where one is required.",
+        ],
+        "pub fn set(self, name: &str, value: Option<&str>) -> bool",
+        [line for c in ordered for line in set_arm(c)],
+    )
+    o()
+    emit_copy(o, ordered)
+    o()
+    emit_method(
+        o,
+        [
+            "Remove the child elements for which `keep` is false. `keep` gets the",
+            "name and, for an element of a GAEB type, the element.",
+        ],
+        "pub fn retain(self, keep: &mut dyn FnMut(&'static str, Option<Element<'_>>) -> bool)",
+        [line for c in ordered for line in arm(c, retain_lines(c), "{}")],
+    )
+    o("}")
+
+
+def name_arm(c: Central, cases: list[str], empty: str) -> list[str]:
+    """A match arm of one GAEB type that matches the name of a child."""
+    if not cases:
+        return [f"            Self::{c.rust}(_) => {empty},"]
+    return [
+        f"            Self::{c.rust}(x) => match name {{",
+        *cases,
+        f"                _ => {empty},",
+        "            },",
+    ]
+
+
+def single_arm(c: Central) -> list[str]:
+    singles = [
+        cf
+        for cf in c.flat()
+        if not cf.attr and not cf.many and not cf.open and cf.target not in LEAF_RUST
+    ]
+    cases = [
+        f"                {rust_str(cf.name)} => Some(ElementMut::{camel(cf.target)}(x.{cf.rust}.get_or_insert_default())),"
+        for cf in singles
+    ]
+    return name_arm(c, cases, "None")
+
+
+def set_arm(c: Central) -> list[str]:
+    cases = []
+    for cf in c.flat():
+        if cf.many or cf.open or cf.target not in ("text", "number"):
+            continue
+        key = rust_str(("@" if cf.attr else "") + cf.name)
+        if cf.target == "number":
+            cases += [
+                f"                {key} => match value {{",
+                "                    None => {",
+                f"                        x.{cf.rust} = None;",
+                "                        true",
+                "                    }",
+                f"                    Some(v) => {{ x.{cf.rust} = Decimal::parse(v); x.{cf.rust}.is_some() }}",
+                "                },",
+            ]
+        else:
+            cases += [
+                f"                {key} => {{",
+                f"                    x.{cf.rust} = value.map(str::to_owned);",
+                "                    true",
+                "                }",
+            ]
+    return name_arm(c, cases, "false")
+
+
+def emit_copy(o: Out, ordered: list[Central]) -> None:
+    o("    /// Take the child elements of one name from an element of the same type.")
+    o("    /// Returns false if the types differ or have no such child.")
+    o("    pub fn copy(self, from: Element<'_>, name: &str) -> bool {")
+    o("        match (self, from) {")
+    for c in ordered:
+        fields = [cf for cf in c.flat() if not cf.attr]
+        if not fields:
+            continue
+        o(f"            (Self::{c.rust}(x), Element::{c.rust}(y)) => match name {{")
+        for cf in fields:
+            o(f"                {rust_str(cf.name)} => {{")
+            o(f"                    x.{cf.rust}.clone_from(&y.{cf.rust});")
+            o("                    true")
+            o("                }")
+        o("                _ => false,")
+        o("            },")
+    o("            _ => false,")
+    o("        }")
+    o("    }")
+
+
+def retain_field(cf: CentralField) -> list[str]:
+    name = rust_str(cf.name)
+    typed = not (cf.open or cf.target in LEAF_RUST)
+    if cf.many:
+        arg = f"Some(Element::{camel(cf.target)}(y))" if typed else "None"
+        var = "y" if typed else "_"
+        return [f"                x.{cf.rust}.retain(|{var}| keep({name}, {arg}));"]
+    if typed:
+        test = f"x.{cf.rust}.as_deref().is_some_and(|y| !keep({name}, Some(Element::{camel(cf.target)}(y))))"
+    else:
+        test = f"x.{cf.rust}.is_some() && !keep({name}, None)"
+    return [
+        f"                if {test} {{",
+        f"                    x.{cf.rust} = None;",
+        "                }",
+    ]
+
+
+def retain_lines(c: Central) -> list[str]:
+    lines = [line for cf in c.flat() if not cf.attr for line in retain_field(cf)]
+    if c.has_items:
+        lines.append("                x.items.retain(|m| match m {")
+        for m in c.members():
+            member = f"                    {c.rust}Member::{camel(m.name)}"
+            name = rust_str(m.name)
+            if m.open or m.target in LEAF_RUST:
+                lines.append(f"{member}(_) => keep({name}, None),")
+            else:
+                lines.append(
+                    f"{member}(y) => keep({name}, Some(Element::{camel(m.target)}(y))),"
+                )
+        lines.append("                });")
+    return lines
 
 
 @dataclass
@@ -757,6 +1280,14 @@ def emit_open(centrals: dict[str, Central]) -> tuple[str, list[str]]:
     return o.text(), names
 
 
+def open_choice(c: Central, v: Variant, group: list[str]) -> bool:
+    """A choice of which the XSD requires one, all of them direct fields."""
+    content = v.node.content
+    if content is None or any(least(content, k) > 0 for k in group):
+        return False
+    return all(k in v.shape.flat and not c.fields[k].member for k in group)
+
+
 class ModuleWriter:
     def __init__(
         self, centrals: dict[str, Central], variant_of: dict[int, Variant]
@@ -787,6 +1318,8 @@ class ModuleWriter:
             ("Decimal", "use crate::Decimal;"),
             ("Hand::", "use crate::model::Hand;"),
             ("Kept", "use crate::model::Kept;"),
+            ("Facet::", "use crate::model::Facet;"),
+            ("Origin", "use crate::model::Origin;"),
             ("To", "use crate::model::To;"),
             ("Xsd", "use super::super::schemas::Xsd;"),
             ("Xml", "use crate::xml::Xml;"),
@@ -848,6 +1381,7 @@ class ModuleWriter:
         if sh.items is not None:
             o(f"    pub(crate) items: Vec<{v.rust}Member>,")
         o("    pub(crate) kept: Option<Xml>,")
+        o("    pub(crate) at: Origin,")
         o("}")
         if sh.items is not None:
             o()
@@ -866,7 +1400,7 @@ class ModuleWriter:
     def read(self, o: Out, c: Central, v: Variant, nodes: dict[str, Node]) -> None:
         sh, n = v.shape, v.node
         o("    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {")
-        o("        let mut v = Self::default();")
+        o("        let mut v = Self { at: Origin::of(n), ..Self::default() };")
         o("        r.open(n);")
         o("        for a in n.attributes() {")
         o("            match (a.namespace(), a.name()) {")
@@ -1032,6 +1566,7 @@ class ModuleWriter:
         if sh.value:
             o("            value: self.value,")
         o("            kept: self.kept.map(|xml| Kept { schema: s, xml }),")
+        o("            at: self.at,")
         o("            ..Default::default()")
         o("        };")
         for key in sh.order:
@@ -1099,6 +1634,8 @@ class ModuleWriter:
         if cf.promoted and f.target in LEAF_RUST:
             return f"x.value_only({rust_str(f.name)}, to)"
         if f.target in LEAF_RUST:
+            if f.target != "xml" and f.facets:
+                return f"Some(to.fits(x, &[{facet_list(f.facets)}]))"
             return "Some(x.clone())"
         return f"Some({self.child_type(f, nodes)}::from_central(x, to))"
 
@@ -1109,7 +1646,10 @@ class ModuleWriter:
         o(
             f"    pub(crate) fn from_central(c: &central::{c.rust}, to: &mut To) -> Self {{"
         )
-        o("        if let Some(xml) = to.kept(c.kept.as_ref()) {")
+        o("        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {")
+        # Kept XML fits its XSD as far as it was read: what it lacks is
+        # still missing.
+        self.require(o, c, v, "c")
         o("            return Self { kept: Some(xml), ..Default::default() };")
         o("        }")
         start = len(o.lines)
@@ -1125,10 +1665,39 @@ class ModuleWriter:
         self.from_central_flat(o, c, v, nodes)
         if c.has_items:
             self.from_central_items(o, c, v, nodes)
+        self.require(o, c, v)
         if not any(re.search(r"\bv\.", line) for line in o.lines[start + 1 :]):
             o.lines[start] = "        let v = Self::default();"
         o("        v")
         o("    }")
+
+    def require(self, o: Out, c: Central, v: Variant, of: str = "v") -> None:
+        """Report the elements the variant's XSD requires and the model lacks,
+        in the written value `v` or in the central value `c`."""
+        if v.node.content is None:
+            return
+
+        def present(key: str, f: Field) -> str:
+            cf = c.fields[key]
+            many = cf.many if of == "c" else f.many
+            return (
+                f"!{of}.{cf.rust}.is_empty()" if many else f"{of}.{cf.rust}.is_some()"
+            )
+
+        indent = "            " if of == "c" else "        "
+        for key, f in v.shape.flat.items():
+            if least(v.node.content, key) == 0 or c.fields[key].member:
+                continue
+            o(f"{indent}to.require({present(key, f)}, {rust_str(f.name)});")
+        for group in choices(v.node.content):
+            if not open_choice(c, v, group):
+                continue
+            fields = [v.shape.flat[k] for k in group]
+            either = " || ".join(
+                present(k, f) for k, f in zip(group, fields, strict=True)
+            )
+            name = " or ".join(dict.fromkeys(f.name for f in fields))
+            o(f"{indent}to.require({either}, {rust_str(name)});")
 
     def lose_missing(self, o: Out, c: Central, v: Variant) -> None:
         """Report the central fields this variant has no place for."""
@@ -1238,11 +1807,26 @@ def value_only(c: Central) -> list[str]:
     return lines
 
 
+def schema_base(s: Schema) -> str:
+    """Version and phase, or the family where one XSD holds several phases."""
+    version = s.entries[0].version.replace(".", "")
+    if len(s.entries) == 1:
+        return f"V{version}X{s.entries[0].phase.replace('.', '_')}"
+    return f"V{version}{s.entries[0].family}"
+
+
+def name_schemas(schemas: list[Schema]) -> None:
+    """A name per XSD; the date tells apart XSDs of the same phases."""
+    count = Counter(schema_base(s) for s in schemas)
+    for s in schemas:
+        s.name = schema_base(s)
+        if count[s.name] > 1 and s.date:
+            s.name += "D" + s.date.replace("-", "")
+    assert len({s.name for s in schemas}) == len(schemas)
+
+
 def schema_ident(s: Schema) -> str:
-    v = s.entries[0].version.replace(".", "_")
-    stem = re.sub(r"[^A-Za-z0-9]+", "_", s.xsd.stem)
-    stem = re.sub(r"GAEB_DA_XML_?", "", stem).strip("_")
-    return camel(f"V{v}_{stem}_{s.xsd.parent.name}")
+    return s.name
 
 
 def emit_schemas(schemas: list[Schema], variant_of: dict[int, Variant]) -> str:
@@ -1295,6 +1879,18 @@ def emit_schemas(schemas: list[Schema], variant_of: dict[int, Variant]) -> str:
             "&'static [&'static str]",
             lambda s: "&[" + ", ".join(rust_str(e.phase) for e in s.entries) + "]",
         ),
+        (
+            "family",
+            "The child of `GAEB` that holds the phase, such as `Award`.",
+            "&'static str",
+            lambda s: rust_str(s.entries[0].family),
+        ),
+        (
+            "date",
+            "The value the XSD requires in `GAEBInfo/VersDate`, if it requires one.",
+            "Option<&'static str>",
+            lambda s: f"Some({rust_str(s.date)})" if s.date else "None",
+        ),
     ]:
         o()
         o(f"    /// {doc}")
@@ -1344,6 +1940,7 @@ def emit_schemas(schemas: list[Schema], variant_of: dict[int, Variant]) -> str:
 
 def generate(files: Path) -> dict[Path, str]:
     schemas = load(files)
+    name_schemas(schemas)
     classify([n for s in schemas for n in s.nodes])
     centrals = build(schemas)
     variant_of: dict[int, Variant] = {}

@@ -9,9 +9,9 @@ from check import Reference, Source, check, located
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
+from paths import path
 from profiles import entries
 from test_profiles import draw_input
-from violations import offsets
 
 # Shared fixtures and parametrization of the profile properties.
 oracle = test_profiles.oracle
@@ -120,10 +120,8 @@ def contradict(
 
 
 def places(raw: bytes, doc: gaeb.Document, family: str) -> None:
-    """Each identity error names the start tag of the contradicting field's owner."""
-    starts = offsets(raw)
+    """Each identity error names the contradicting field's owner."""
     tree = ET.fromstring(raw)
-    order = {n: i for i, n in enumerate(tree.iter("*"))}
     owner = {
         "gaeb.namespace": tree,
         "gaeb.version": tree.find("{*}GAEBInfo"),
@@ -132,4 +130,4 @@ def places(raw: bytes, doc: gaeb.Document, family: str) -> None:
     for d in doc.diagnostics:
         node = owner.get(d.code)
         if node is not None:
-            assert (d.line, d.column) == starts[order[node]], d
+            assert d.path == path(node), d

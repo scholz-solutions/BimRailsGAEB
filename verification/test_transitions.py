@@ -13,14 +13,14 @@ from decimal import Decimal
 from functools import cache, lru_cache
 from pathlib import Path
 from typing import NamedTuple
-from xml.parsers import expat
 
 import bimrails_gaeb as gaeb
+import paths
 import pytest
 import transitions as T
 import xmlschema
 from canonical import same
-from check import Reference, Source, located, reference, render
+from check import Reference, Source, located, lost_in, reference, render
 from foreign import Original, foreign
 from generate import Options, Sample, collect, plans, values
 from hypothesis import given, reject
@@ -151,39 +151,31 @@ def issued(doc: gaeb.Document, day: str, program: str) -> None:
 
 
 def without_losses(raw: bytes, losses: tuple[gaeb.Loss, ...]) -> ET._Element:
-    kept = bytearray(raw)
-    for loss in reversed(losses):
-        del kept[loss.offset : loss.offset + len(loss.original)]
-    return ET.fromstring(bytes(kept), PARSER)
+    root = ET.fromstring(raw, PARSER)
+    paths.remove(root, [loss.path for loss in losses])
+    return root
 
 
 def lost(raw: bytes, losses: tuple[gaeb.Loss, ...]) -> None:
-    """Each loss quotes the source bytes at its offset (Derivation.losses)."""
-    end, before = 0, ""
+    """Each loss names source content by its path (Derivation.losses)."""
+    root = ET.fromstring(raw, PARSER)
+    seen: list[str] = []
     for loss in losses:
-        assert loss.path, loss
         assert loss.reason, loss
-        assert raw[loss.offset : loss.offset + len(loss.original)] == loss.original
-        # Each piece of content is reported once, in source order.
-        assert loss.offset >= end, (before, loss.path, loss.reason)
-        end, before = loss.offset + len(loss.original), loss.path
-
-
-def by_line(raw: bytes) -> ET._Element:
-    """The source parsed so that ``sourceline`` counts lines as XML does.
-
-    XML 1.0 §2.11 ends a line with CR LF or a lone CR as with LF; libxml2
-    counts only LF.
-    """
-    return Starts(raw).tree
+        assert lost_in(root, loss.path), loss
+        # Each piece of content is reported once.
+        assert not any(
+            loss.path == before or loss.path.startswith(before + "/") for before in seen
+        ), (seen, loss.path, loss.reason)
+        seen.append(loss.path)
 
 
 def opened(raw: bytes, result: gaeb.Derivation) -> None:
-    lines = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n").count(b"\n") + 1
+    source = Starts(raw)
     located(result.open)
     for e in result.open:
         assert e.message, e
-        assert e.line is None or e.line <= lines, e
+        assert e.path is None or source.element(e.path) is not None, e
 
 
 @given(st.data())
@@ -267,12 +259,11 @@ def repeatable(case: Derived) -> None:
 
 def flagged(raw: bytes, result: gaeb.Derivation) -> Counter[T.Fact]:
     """Content of source elements an open entry points the caller to."""
-    original = by_line(raw)
-    unique = T.identifiers(original)
-    lines = {o.line for o in result.open if o.line is not None}
+    source = Starts(raw)
+    unique = T.identifiers(source.tree)
     found: Counter[T.Fact] = Counter()
-    for node in original.iter("*"):
-        if node.sourceline in lines:
+    for o in result.open:
+        if (node := source.element(o.path)) is not None:
             found.update(T.facts(node, unique))
     return found
 
@@ -312,16 +303,28 @@ def foreign_markup(case: Derived, host: ET._Element) -> None:
     comment = ET.Comment("k7")
     extra: list[ET._Element] = [comment, ET.ProcessingInstruction("k7", "x")]
     extra.append(ET.Element("{urn:k7}k7", nsmap={"k": "urn:k7"}))
-    spellings = [ET.tostring(node) for node in extra if node is not comment]
+    # Canonical XML 2.0 writes an empty element with a start and an end tag.
+    spellings = [
+        ET.tostring(node, method="c14n2")
+        if isinstance(node.tag, str)
+        else ET.tostring(node)
+        for node in extra
+    ]
     for node in reversed(extra):
         host.insert(0, node)
+    # The comment has no place: it is not content and never reported.
+    places = [paths.place(node) for node in extra[1:]]
     marked = ET.tostring(host.getroottree())
     result = gaeb.Document(marked).derive(case.target, case.day, case.program)
     written = result.document.to_bytes()
-    for spelled in spellings:
+    for spelled, place in zip(spellings[1:], places, strict=True):
         # Each piece is either carried into the result or reported lost,
         # alone or with the element around it.
-        reported = [loss for loss in result.losses if spelled in loss.original]
+        reported = [
+            loss
+            for loss in result.losses
+            if place == loss.path or place.startswith(loss.path + "/")
+        ]
         where = (case.target, spelled, ET.QName(host).localname)
         assert len(reported) + (spelled in written) == 1, where
     assert ET.tostring(comment) not in written, case.target
@@ -394,28 +397,13 @@ bidders = st.builds(gaeb.Bidder, texts, texts, texts, texts)
 
 
 class Starts:
-    """Source elements by the line and column where their start tag begins."""
+    """Source elements by the path a diagnostic names."""
 
     def __init__(self, raw: bytes) -> None:
-        normal = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-        self.tree = ET.fromstring(normal, PARSER)
-        starts: list[tuple[int, int]] = []
-        parser = expat.ParserCreate()
+        self.tree = ET.fromstring(raw, PARSER)
 
-        def start(*_: object) -> None:
-            # Expat counts columns from zero; diagnostics from one.
-            starts.append((parser.CurrentLineNumber, parser.CurrentColumnNumber + 1))
-
-        parser.StartElementHandler = start
-        parser.Parse(normal, True)  # noqa: FBT003 positional-only in typeshed
-        self.at = dict(zip(starts, self.tree.iter("*"), strict=True))
-
-    def element(self, line: int | None, column: int | None) -> ET._Element | None:
-        if line is None:
-            return None
-        if column is not None and (line, column) in self.at:
-            return self.at[line, column]
-        return next((n for n in self.tree.iter("*") if n.sourceline == line), None)
+    def element(self, where: str | None) -> ET._Element | None:
+        return paths.element(self.tree, where)
 
 
 def owner_id(node: ET._Element | None) -> str | None:
@@ -534,17 +522,15 @@ def answer(
     chosen = [o for o in fillable if data.draw(st.booleans())] or fillable
     for o in chosen:
         name = codes[o.code]
-        key = (
-            None if name in SINGLE else entry_key(name, tree.element(o.line, o.column))
-        )
+        key = None if name in SINGLE else entry_key(name, tree.element(o.path))
         inputs.setdefault(name, {})[key] = data.draw(content(target, name))
     return chosen
 
 
 def entry_ids(
     entries: Sequence[gaeb.Diagnostic],
-) -> set[tuple[str, int | None, int | None, str]]:
-    return {(o.code, o.line, o.column, o.message) for o in entries}
+) -> set[tuple[str, str | None, str]]:
+    return {(o.code, o.path, o.message) for o in entries}
 
 
 @given(st.data())

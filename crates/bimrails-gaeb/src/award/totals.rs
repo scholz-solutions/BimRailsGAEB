@@ -21,31 +21,31 @@ pub struct BillTotal {
     pub gross: Option<crate::Number>,
 }
 
-pub(crate) struct Line {
-    pub position: Position,
+pub(crate) struct Line<'a> {
+    pub position: Position<'a>,
     pub vat: Option<Decimal>,
 }
 
-pub(crate) struct Section {
+pub(crate) struct Section<'a> {
     pub id: String,
     pub parent: Option<usize>,
     pub adjustment: Option<Adjustment>,
     pub vat: Option<Decimal>,
-    pub lines: Vec<Line>,
+    pub lines: Vec<Line<'a>>,
 }
 
-pub(crate) struct Contract {
+pub(crate) struct Contract<'a> {
     pub id: String,
-    pub sections: Vec<Section>,
+    pub sections: Vec<Section<'a>>,
     pub omitted: HashSet<String>,
 }
 
 // GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4, 3.4 §12.2.3 MarkupItem 3–4.
 // A reference can point into an earlier category of the same bill.
-pub(super) fn referenced<'a>(
+pub(super) fn referenced<'a, 'b: 'a>(
     lines: &[MarkupReference],
     omitted: &HashSet<String>,
-    lookup: impl Fn(&str) -> Option<(&'a Position, &'a super::ItemFacts)>,
+    lookup: impl Fn(&str) -> Option<(&'a Position<'b>, &'a super::ItemFacts)>,
 ) -> Option<BigDecimal> {
     if lines.is_empty() {
         return None;
@@ -225,7 +225,7 @@ impl Amounts {
     }
 }
 
-impl Contract {
+impl Contract<'_> {
     fn calculate(&self, mut record: impl FnMut(&str, Option<&BigDecimal>)) -> Option<Amounts> {
         let items: HashMap<_, _> = self
             .sections

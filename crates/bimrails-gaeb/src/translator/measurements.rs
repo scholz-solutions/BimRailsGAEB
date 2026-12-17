@@ -1,98 +1,166 @@
-//! XML boundary for REB 23.003 takeoffs in X31 and in bills with embedded takeoffs.
-//! The row arithmetic lives in `crate::measurement`.
+//! Reads REB 23.003 takeoffs in X31 and in bills with embedded takeoffs from
+//! the central model. The row arithmetic lives in `crate::measurement`.
 
 mod edits;
 mod pair;
 use super::{
-    Diagnostic, Document, Node, error,
-    fields::{child, position_number, required, text},
-    numbering::level,
-    parse,
+    Diagnostic, Document, Source,
+    boq::{Entry as Position, position_number},
+    invoice::family,
 };
 use crate::{
-    Decimal, Measurement, Profile,
+    At, Measurement, Profile,
+    generated::central::{self, Element},
     measurement::{self, Edition, Entry, QtyDeterm},
+    model::{Origin, Trail, walk},
     rules::{
         numbering::Sequence,
         takeoff::{self, Observation},
     },
+    xml::{Content, Xml},
 };
 
-fn edition(method: Node<'_, '_>) -> Option<Edition> {
-    match super::scalar(method)?.as_str() {
+pub(super) fn edition(method: &str) -> Option<Edition> {
+    match method {
         "REB23003-1979" => Some(Edition::Reb1979),
         "REB23003-2009" => Some(Edition::Reb2009),
         _ => None,
     }
 }
 
-pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
-    let mut facts = vec![];
-    let ns = profile.namespace;
-    let Some(group) = child(root, profile.family.as_str()) else {
-        return facts;
+// BVBS Muster Lange Erlaeuterung und Kriterien.x31 declares xmlns:BVBS="BVBS".
+// The XSD does not have the element, so the row keeps it as written.
+pub(super) fn explanations(line: &central::QDetermItem) -> Vec<String> {
+    let Some(kept) = &line.kept else {
+        return Vec::new();
     };
-    let Some(boq) = child(group, "BoQ") else {
+    kept.xml
+        .content
+        .iter()
+        .filter_map(|c| match c {
+            Content::Element(x)
+                if x.name.namespace.as_deref() == Some("BVBS") && x.name.local == "Explanation" =>
+            {
+                Some(text(x))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn text(xml: &Xml) -> String {
+    xml.content
+        .iter()
+        .map(|c| match c {
+            Content::Text(t) => t.clone(),
+            Content::Element(x) => text(x),
+            Content::Instruction(..) => String::new(),
+        })
+        .collect()
+}
+
+// The bill of a document: the BoQ of its family element.
+pub(super) fn bill(root: &central::Root, profile: Profile) -> Option<(Element<'_>, &central::BoQ)> {
+    let group = family(root, profile.family.as_str())?;
+    let bill = match group {
+        Element::Award(x) => x.boq.as_deref(),
+        Element::Invoice(x) => x.boq.as_deref(),
+        Element::QtyDetermination(x) => x.boq.as_deref(),
+        _ => None,
+    }?;
+    Some((group, bill))
+}
+
+// The items of a bill with their trails, in document order.
+pub(super) fn items<'a>(
+    bill: &'a central::BoQ,
+) -> Vec<(Vec<(&'static str, Element<'a>)>, &'a central::Item)> {
+    let mut out = Vec::new();
+    walk("BoQ", Element::BoQ(bill), &mut |trail: &Trail<'a>| {
+        if let Some(Position::Item(item)) = Position::of(trail) {
+            out.push((trail.to_vec(), item));
+        }
+    });
+    out
+}
+
+pub(super) fn method<'a>(
+    group: Element<'a>,
+    bill: &'a central::BoQ,
+) -> (Origin, Option<&'a String>) {
+    let info = match group {
+        Element::QtyDetermination(x) => x.qty_determ_info.as_deref(),
+        _ => bill
+            .boq_info
+            .as_ref()
+            .and_then(|i| i.qty_determ_info.as_deref()),
+    };
+    let scope = match group {
+        Element::QtyDetermination(x) => x.at,
+        _ => bill.boq_info.as_ref().map_or(group.at(), |i| i.at),
+    };
+    match info {
+        Some(i) => (i.at, i.method_description.as_ref()),
+        None => (scope, None),
+    }
+}
+
+pub(super) fn observe(root: &central::Root, profile: Profile) -> Vec<(At, Observation)> {
+    let mut facts = vec![];
+    let Some((group, boq)) = bill(root, profile) else {
         return facts;
     };
     let mut seen = std::collections::HashSet::new();
-    let mut rows = super::items(boq, ns)
-        .filter_map(|item| child(item, "QtyDeterm"))
-        .filter(|qty| {
-            qty.ancestors()
-                .filter(Node::is_element)
-                .all(|n| n.tag_name().namespace() == Some(ns))
-        })
-        .flat_map(|qty| qty.children())
-        .filter(|n| n.has_tag_name((ns, "QDetermItem")))
-        .peekable();
-    let header = child(boq, "BoQInfo").unwrap_or(group);
-    let method = child(header, "QtyDetermInfo").and_then(|n| child(n, "MethodDescription"));
-    if rows.peek().is_some() && method.is_none() {
-        facts.push((header.range().start, Observation::MissingMethod));
+    let rows: Vec<_> = items(boq)
+        .into_iter()
+        .filter_map(|(_, item)| item.qty_determ.as_deref())
+        .flat_map(|q| &q.q_determ_item)
+        .collect();
+    let header = boq.boq_info.as_ref().map_or(group.at(), |i| i.at);
+    let (_, method) = method(group, boq);
+    if !rows.is_empty() && method.is_none() {
+        facts.push((At::of(header), Observation::MissingMethod));
     }
-    let reb_2009 = method.and_then(edition) == Some(Edition::Reb2009);
+    let reb_2009 = method.and_then(|m| edition(m)) == Some(Edition::Reb2009);
     for line in rows {
-        let Some(takeoff) = child(line, "QTakeoff") else {
+        let Some(takeoff) = &line.q_takeoff else {
             continue;
         };
-        let Some(row) = takeoff.attribute("Row") else {
+        let Some(row) = &takeoff.row else {
             continue;
         };
         if let Some(issue) = takeoff::address(row, &mut seen) {
-            facts.push((takeoff.range().start, issue));
+            facts.push((At::of(takeoff.at), issue));
         }
         if reb_2009 {
             let chars: Vec<_> = row.chars().take(81).collect();
             for issue in measurement::field_issues(&chars) {
-                facts.push((takeoff.range().start, Observation::Field(issue)));
+                facts.push((At::of(takeoff.at), Observation::Field(issue)));
             }
         }
-        // BVBS Muster Lange Erlaeuterung und Kriterien.x31 declares xmlns:BVBS="BVBS".
-        for detail in line
-            .children()
-            .filter(|n| n.has_tag_name(("BVBS", "Explanation")))
-        {
-            if let Some(value) = super::scalar(detail) {
-                facts.push((detail.range().start, takeoff::explanation(row, &value)));
-            }
+        for value in explanations(line) {
+            facts.push((At::of(line.at), takeoff::explanation(row, &value)));
         }
     }
-    attachments(root, boq, profile, &mut facts);
+    attachments(boq, &mut facts);
     facts
 }
 
 // GAEB 3.2–3.4 §7.3: the total of a position (QtyDeterm/Qty) is formed by
 // the sum of its takeoff rows. Rows that REB-VB 23.003 cannot evaluate are
 // reported by Translated::measurements, so no total is compared then.
-pub(super) fn totals(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
+pub(super) fn totals(
+    root: &central::Root,
+    profile: Profile,
+    src: Source<'_>,
+) -> Vec<(At, Observation)> {
     if !matches!(
         profile.family,
         crate::Family::Award | crate::Family::Invoice
     ) {
         return vec![];
     }
-    let Ok(model) = pair::read(root, profile, true) else {
+    let Ok(model) = pair::read(root, profile, true, src) else {
         return vec![];
     };
     let Some(edition) = model.edition else {
@@ -113,89 +181,61 @@ pub(super) fn totals(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observ
         .collect()
 }
 
-fn attachments(
-    root: Node<'_, '_>,
-    boq: Node<'_, '_>,
-    profile: crate::Profile,
-    facts: &mut Vec<(usize, Observation)>,
-) {
-    let Some(catalog) = child(boq, "CtlgAttachment") else {
+// GAEB 3.3/2023 and 3.4 §7.5.4: the names of attached files are unique and
+// their data is Base64.
+fn attachments(boq: &central::BoQ, facts: &mut Vec<(At, Observation)>) {
+    let Some(catalog) = &boq.ctlg_attachment else {
         return;
     };
-    let Some(date) = child(root, "GAEBInfo").and_then(|n| text(n, "VersDate")) else {
-        return;
-    };
-    let supported = profile
-        .version
-        .edition(profile.phase.as_str(), Some(&date))
-        .and_then(|e| e.root.child(profile.family.as_str()))
-        .and_then(|s| s.child("BoQ"))
-        .and_then(|s| s.child("CtlgAttachment"));
-    if supported.is_none() {
-        return;
-    }
     let mut names = std::collections::HashSet::new();
-    for file in catalog
-        .children()
-        .filter(|n| n.has_tag_name((profile.namespace, "Attachment")))
-    {
-        if let Some(name) = child(file, "Name")
-            && let Some(key) = super::scalar(name)
-            && !names.insert(key)
+    for file in &catalog.attachment {
+        if let Some(name) = &file.name
+            && !names.insert(name.clone())
         {
-            facts.push((name.range().start, Observation::AttachmentName));
+            facts.push((At::child(file.at, "Name"), Observation::AttachmentName));
         }
-        if let Some(data) = child(file, "Data")
-            && !data.children().any(|n| n.is_element())
+        if let Some(data) = &file.data
+            && !takeoff::base64(data.bytes())
         {
-            let bytes = data
-                .children()
-                .filter(Node::is_text)
-                .filter_map(|n| n.text())
-                .flat_map(str::bytes);
-            if !takeoff::base64(bytes) {
-                facts.push((data.range().start, Observation::AttachmentData));
-            }
+            facts.push((At::child(file.at, "Data"), Observation::AttachmentData));
         }
     }
 }
 
-fn entry(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<Entry, Diagnostic> {
-    let id = node
-        .attribute("ID")
-        .ok_or_else(|| error(node, "measurement.id", "missing Item ID"))?
-        .to_owned();
-    let number = position_number(node, ns)?;
+pub(super) fn entry(
+    trail: &Trail<'_>,
+    item: &central::Item,
+    order: Option<&Sequence<'_>>,
+    src: Source<'_>,
+) -> Result<Entry, Diagnostic> {
+    let id = item
+        .id
+        .clone()
+        .ok_or_else(|| src.error(At::of(item.at), "measurement.id", "missing Item ID"))?;
+    let number = position_number(trail, Position::Item(item), src)?;
     let mut rows = vec![];
     let mut assignments = vec![];
-    let detail = child(node, "QtyDeterm");
-    let quantity = detail.and_then(|n| child(n, "Qty"));
-    let mut stated = None;
+    let detail = item.qty_determ.as_deref();
+    let stated = detail.and_then(|d| d.qty.clone());
     if let Some(detail) = detail {
-        if let Some(qty) = quantity {
-            stated = Some(
-                super::scalar(qty)
-                    .as_deref()
-                    .and_then(Decimal::parse)
-                    .ok_or_else(|| {
-                        error(qty, "measurement.quantity", "invalid declared quantity")
-                    })?,
-            );
-        }
-        for line in detail
-            .children()
-            .filter(|n| n.has_tag_name((ns, "QDetermItem")))
-        {
-            let takeoff = child(line, "QTakeoff")
-                .ok_or_else(|| error(line, "measurement.row", "missing QTakeoff"))?;
-            let row = takeoff
-                .attribute("Row")
-                .ok_or_else(|| error(takeoff, "measurement.row", "missing QTakeoff/Row"))?;
-            rows.push((takeoff.range().start, row.to_owned()));
-            for field in line.children().filter(|n| {
-                n.has_tag_name((ns, "CtlgAssign")) || n.has_tag_name(("BVBS", "Explanation"))
-            }) {
-                assignments.push((field.range().start, pair::assignment(row, field, ns)));
+        for line in &detail.q_determ_item {
+            let takeoff = line
+                .q_takeoff
+                .as_deref()
+                .ok_or_else(|| src.error(At::of(line.at), "measurement.row", "missing QTakeoff"))?;
+            let row = takeoff.row.as_deref().ok_or_else(|| {
+                src.error(
+                    At::of(takeoff.at),
+                    "measurement.row",
+                    "missing QTakeoff/Row",
+                )
+            })?;
+            rows.push((takeoff.at.start(), row.to_owned()));
+            for field in &line.ctlg_assign {
+                assignments.push((field.at.start(), pair::assignment(row, field)));
+            }
+            for value in explanations(line) {
+                assignments.push((line.at.start(), pair::explained(row, &value)));
             }
         }
     }
@@ -204,9 +244,11 @@ fn entry(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<E
         seq.key(&path, &number.item, number.index.as_deref())
     });
     Ok(Entry {
-        at: node.range().start,
-        detail: detail.map(|n| n.range().start),
-        quantity: quantity.map(|n| n.range().start),
+        at: item.at.start(),
+        detail: detail.map(|n| n.at.start()),
+        quantity: detail
+            .filter(|d| d.qty.is_some())
+            .map(|d| At::child(d.at, "Qty")),
         assignments,
         key,
         id,
@@ -216,8 +258,12 @@ fn entry(node: Node<'_, '_>, ns: &str, order: Option<&Sequence<'_>>) -> Result<E
     })
 }
 
-pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<QtyDeterm, Diagnostic> {
-    pair::read(root, profile, false)
+pub(super) fn project(
+    root: &central::Root,
+    profile: Profile,
+    src: Source<'_>,
+) -> Result<QtyDeterm, Diagnostic> {
+    pair::read(root, profile, false, src)
 }
 
 impl<T: crate::Measured> crate::Translated<'_, T> {
@@ -228,14 +274,19 @@ impl<T: crate::Measured> crate::Translated<'_, T> {
     /// Rejects unsupported methods, invalid rows, undefined calculations and circular references.
     pub fn measurements(&self) -> Result<Vec<Measurement>, crate::Error> {
         let profile = self.source.identified()?;
+        let root = || {
+            self.source
+                .central()
+                .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))
+        };
         let embedded;
         let model = match profile.family {
             crate::Family::QtyDeterm if profile.phase == "31" => {
-                crate::Translated::<crate::QtyDeterm>::try_from(self.source)?.data
+                embedded = pair::read(root()?, profile, false, self.source.source())?;
+                &embedded
             }
             crate::Family::Award | crate::Family::Invoice => {
-                let xml = parse(self.source)?;
-                embedded = pair::read(xml.root_element(), profile, true)?;
+                embedded = pair::read(root()?, profile, true, self.source.source())?;
                 &embedded
             }
             _ => {
@@ -262,5 +313,27 @@ impl<T: crate::Measured> crate::Translated<'_, T> {
                 )
                 .into()
         })
+    }
+}
+
+impl<'a> crate::Translated<'a, central::QtyDetermination> {
+    /// Declared quantities in bill order, before evaluation of the takeoff records.
+    #[must_use]
+    pub fn lines(&self) -> Vec<crate::Line<'a>> {
+        let src = self.source.source();
+        let Some(bill) = self.data.boq.as_deref() else {
+            return Vec::new();
+        };
+        items(bill)
+            .into_iter()
+            .map(|(trail, item)| crate::Line {
+                id: item.id.as_deref(),
+                number: position_number(&trail, Position::Item(item), src).ok(),
+                quantity: item.qty_determ.as_deref().and_then(|d| d.qty.as_ref()),
+                unit_price: None,
+                total: None,
+                source: crate::Span(At::of(item.at)),
+            })
+            .collect()
     }
 }

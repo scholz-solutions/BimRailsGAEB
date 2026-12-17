@@ -7,8 +7,8 @@ use pyo3::{
 
 /// One position line of a bill, order, invoice or quantity determination.
 ///
-/// Amounts keep the document's spelling. ``source`` is the one-based
-/// ``(line, column)`` of the position in the document. An immutable value:
+/// Amounts keep the document's spelling. ``source`` is the path of the
+/// position in the document. An immutable value:
 /// compares equal by content (decimals by spelling), hashes, and pickles.
 #[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
 #[derive(PartialEq, Eq, Hash)]
@@ -25,9 +25,9 @@ pub(super) struct Line {
     /// Item index, if any.
     #[pyo3(get)]
     index: Option<String>,
-    /// One-based ``(line, column)`` of the position in the document.
+    /// The path of the position in the document.
     #[pyo3(get)]
-    source: Option<(usize, usize)>,
+    source: Option<String>,
     quantity: Option<Amount>,
     unit_price: Option<Amount>,
     total: Option<Amount>,
@@ -46,7 +46,7 @@ impl Line {
         categories: Vec<String>,
         item: Option<String>,
         index: Option<String>,
-        source: Option<(usize, usize)>,
+        source: Option<String>,
         quantity: Option<&Bound<'_, PyAny>>,
         unit_price: Option<&Bound<'_, PyAny>>,
         total: Option<&Bound<'_, PyAny>>,
@@ -96,7 +96,7 @@ impl Value for Line {
         fields.set_item("categories", &self.categories)?;
         fields.set_item("item", &self.item)?;
         fields.set_item("index", &self.index)?;
-        fields.set_item("source", self.source)?;
+        fields.set_item("source", &self.source)?;
         fields.set_item("quantity", self.quantity(py)?)?;
         fields.set_item("unit_price", self.unit_price(py)?)?;
         fields.set_item("total", self.total(py)?)?;
@@ -177,15 +177,20 @@ pub(super) struct ElementalCosting {
 }
 
 pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> {
-    let line = |v: gaeb::Line<'_>| Line {
+    let line = |(v, source): (gaeb::Line<'_>, Option<String>)| Line {
         id: v.id.map(str::to_owned),
-        categories: v.number.map_or_default(|n| n.categories.clone()),
-        item: v.number.map(|n| n.item.clone()),
-        index: v.number.and_then(|n| n.index.clone()),
+        categories: v.number.as_ref().map_or_default(|n| n.categories.clone()),
+        item: v.number.as_ref().map(|n| n.item.clone()),
+        index: v.number.and_then(|n| n.index),
         quantity: v.quantity.map(Amount::lexical),
         unit_price: v.unit_price.map(Amount::lexical),
         total: v.total.map(Amount::lexical),
-        source: doc.locate(v.source),
+        source,
+    };
+    // One parse of the document locates every line.
+    let lines = |all: Vec<gaeb::Line<'_>>| {
+        let sources = doc.locate_all(all.iter().map(|v| v.source));
+        all.into_iter().zip(sources).map(line).collect()
     };
     let tuple = |lines: Vec<Line>| PyTuple::new(py, lines).map(Bound::unbind);
     Ok(match doc.model().map_err(failure)? {
@@ -193,11 +198,11 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Award {
                 source: doc.clone(),
-                name: v.model().name().map(str::to_owned),
-                project: v.model().project().map(str::to_owned),
-                project_id: v.model().project_id().map(str::to_owned),
-                currency: v.model().currency().map(str::to_owned),
-                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
+                name: v.name().map_err(failure)?.map(str::to_owned),
+                project: v.project().map_err(failure)?.map(str::to_owned),
+                project_id: v.project_id().map_err(failure)?.map(str::to_owned),
+                currency: v.currency().map_err(failure)?.map(str::to_owned),
+                lines: tuple(py.detach(|| v.lines().map(lines)).map_err(failure)?)?,
             },
         )?
         .into_any(),
@@ -205,7 +210,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Order {
                 source: doc.clone(),
-                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
+                lines: tuple(py.detach(|| lines(v.lines())))?,
             },
         )?
         .into_any(),
@@ -213,7 +218,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             Invoice {
                 source: doc.clone(),
-                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
+                lines: tuple(py.detach(|| lines(v.lines())))?,
             },
         )?
         .into_any(),
@@ -221,17 +226,19 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             py,
             QtyDeterm {
                 source: doc.clone(),
-                lines: tuple(py.detach(|| v.model().lines().map(line).collect()))?,
+                lines: tuple(py.detach(|| lines(v.lines())))?,
             },
         )?
         .into_any(),
         gaeb::Model::ElementalCosting(v) => {
-            let entries = py.detach(|| v.model().approaches().cloned().collect());
+            // A document whose approaches cannot all be resolved shows none here;
+            // cost_approaches() raises the reason.
+            let entries = py.detach(|| v.cost_approaches().unwrap_or_default());
             Py::new(
                 py,
                 ElementalCosting {
                     source: doc.clone(),
-                    currency: v.model().currency().map(str::to_owned),
+                    currency: v.model().ec_info.as_ref().and_then(|i| i.cur.clone()),
                     approaches: PyTuple::new(py, costs(entries))?.unbind(),
                 },
             )?
@@ -265,31 +272,35 @@ pub(super) fn costs(entries: Vec<gaeb::CostApproach>) -> Vec<CostApproach> {
 }
 
 impl Award {
-    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::Award>, gaeb::Error> {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::central::Award>, gaeb::Error> {
         (&self.source).try_into()
     }
 }
 
 impl Order {
-    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::Order>, gaeb::Error> {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::central::Order>, gaeb::Error> {
         (&self.source).try_into()
     }
 }
 
 impl Invoice {
-    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::Invoice>, gaeb::Error> {
+    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::central::Invoice>, gaeb::Error> {
         (&self.source).try_into()
     }
 }
 
 impl ElementalCosting {
-    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::ElementalCosting>, gaeb::Error> {
+    pub(super) fn view(
+        &self,
+    ) -> Result<gaeb::Translated<'_, gaeb::central::ElementalCosting>, gaeb::Error> {
         (&self.source).try_into()
     }
 }
 
 impl QtyDeterm {
-    pub(super) fn view(&self) -> Result<gaeb::Translated<'_, gaeb::QtyDeterm>, gaeb::Error> {
+    pub(super) fn view(
+        &self,
+    ) -> Result<gaeb::Translated<'_, gaeb::central::QtyDetermination>, gaeb::Error> {
         (&self.source).try_into()
     }
 }

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -74,6 +76,7 @@ pub(crate) struct V1 {
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -82,7 +85,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -483,6 +489,7 @@ impl V1 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -650,7 +657,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -684,7 +691,9 @@ impl V1 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -694,7 +703,9 @@ impl V1 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -702,37 +713,79 @@ impl V1 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V1::from_central(x, to)).map(Box::new)
         });
@@ -819,6 +872,7 @@ pub(crate) struct V2 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -827,7 +881,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1222,6 +1279,7 @@ impl V2 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -1386,7 +1444,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1421,7 +1479,9 @@ impl V2 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -1431,7 +1491,9 @@ impl V2 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -1439,37 +1501,79 @@ impl V2 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V1::from_central(x, to)).map(Box::new)
         });
@@ -1528,6 +1632,7 @@ pub(crate) struct V3 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -1536,7 +1641,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1759,6 +1867,7 @@ impl V3 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -1848,7 +1957,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1903,7 +2013,9 @@ impl V3 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -1913,7 +2025,9 @@ impl V3 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -1921,15 +2035,21 @@ impl V3 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -1943,6 +2063,7 @@ impl V3 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -1972,6 +2093,7 @@ pub(crate) struct V4 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -1980,7 +2102,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2135,6 +2260,7 @@ impl V4 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.not_offered {
@@ -2194,7 +2320,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2246,20 +2372,42 @@ impl V4 {
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
         v.not_offered = to.one("NotOffered", c.not_offered.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
@@ -2325,6 +2473,7 @@ pub(crate) struct V5 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -2333,7 +2482,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2630,6 +2782,7 @@ impl V5 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -2752,7 +2905,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2794,7 +2948,9 @@ impl V5 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -2804,36 +2960,64 @@ impl V5 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -2853,6 +3037,7 @@ impl V5 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -2909,6 +3094,7 @@ pub(crate) struct V6 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -2917,7 +3103,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3256,6 +3445,7 @@ impl V6 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -3396,7 +3586,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3439,7 +3629,9 @@ impl V6 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -3449,7 +3641,9 @@ impl V6 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -3457,29 +3651,57 @@ impl V6 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -3563,6 +3785,7 @@ pub(crate) struct V7 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -3571,7 +3794,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3965,6 +4191,7 @@ impl V7 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -4129,7 +4356,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4164,7 +4391,9 @@ impl V7 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -4174,7 +4403,9 @@ impl V7 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -4182,37 +4413,79 @@ impl V7 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -4245,6 +4518,7 @@ pub(crate) struct V8 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -4253,7 +4527,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4301,6 +4578,7 @@ impl V8 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty_determ {
@@ -4312,7 +4590,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4436,6 +4714,7 @@ pub(crate) struct V9 {
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
@@ -4444,7 +4723,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4751,6 +5033,7 @@ impl V9 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -4876,7 +5159,11 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bill_qty.is_some(), "BillQty");
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4923,7 +5210,9 @@ impl V9 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -4933,32 +5222,58 @@ impl V9 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -4975,6 +5290,10 @@ impl V9 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bill_qty.is_some(), "BillQty");
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -4991,6 +5310,7 @@ pub(crate) struct V10 {
     pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -5000,7 +5320,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5069,6 +5392,7 @@ impl V10 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qu {
@@ -5089,7 +5413,11 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.up.is_some(), "UP");
+            to.require(c.description.is_some(), "Description");
+            to.require(c.bid_up_down_req.is_some(), "BidUpDownReq");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5153,17 +5481,25 @@ impl V10 {
         to.lose_all(c.check_note.len(), "CheckNote");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.up.is_some(), "UP");
+        to.require(v.description.is_some(), "Description");
+        to.require(v.bid_up_down_req.is_some(), "BidUpDownReq");
         v
     }
 }
@@ -5176,6 +5512,7 @@ pub(crate) struct V11 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> =
@@ -5183,7 +5520,10 @@ static GRAMMAR_11: LazyLock<Regex> =
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5225,6 +5565,7 @@ impl V11 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.bid_up_down_pct {
@@ -5233,7 +5574,8 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bid_up_down_pct.is_some(), "BidUpDownPct");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5301,9 +5643,10 @@ impl V11 {
         to.lose_all(c.check_note.len(), "CheckNote");
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
+        to.require(v.bid_up_down_pct.is_some(), "BidUpDownPct");
         v
     }
 }
@@ -5317,6 +5660,7 @@ pub(crate) struct V12 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V8>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> =
@@ -5324,7 +5668,10 @@ static GRAMMAR_12: LazyLock<Regex> =
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5373,6 +5720,7 @@ impl V12 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty {
@@ -5384,7 +5732,9 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qty.is_some(), "Qty");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5451,10 +5801,14 @@ impl V12 {
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V8::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qty.is_some(), "Qty");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -5471,6 +5825,7 @@ pub(crate) struct V13 {
     pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
@@ -5480,7 +5835,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5549,6 +5907,7 @@ impl V13 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qu {
@@ -5569,7 +5928,10 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.up.is_some(), "UP");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5633,17 +5995,24 @@ impl V13 {
         to.lose_all(c.check_note.len(), "CheckNote");
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V7::from_central(x, to)).map(Box::new)
         });
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.up.is_some(), "UP");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -5710,6 +6079,7 @@ pub(crate) struct V14 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
@@ -5718,7 +6088,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6126,6 +6499,7 @@ impl V14 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -6296,7 +6670,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6329,7 +6703,9 @@ impl V14 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -6339,7 +6715,9 @@ impl V14 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -6347,37 +6725,79 @@ impl V14 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V1::from_central(x, to)).map(Box::new)
         });
@@ -6468,6 +6888,7 @@ pub(crate) struct V15 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
@@ -6476,7 +6897,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6878,6 +7302,7 @@ impl V15 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -7045,7 +7470,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -7079,7 +7504,9 @@ impl V15 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -7089,7 +7516,9 @@ impl V15 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -7097,37 +7526,79 @@ impl V15 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V1::from_central(x, to)).map(Box::new)
         });
@@ -7190,6 +7661,7 @@ pub(crate) struct V16 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -7198,7 +7670,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -7428,6 +7903,7 @@ impl V16 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -7520,7 +7996,8 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -7574,7 +8051,9 @@ impl V16 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -7584,7 +8063,9 @@ impl V16 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -7592,15 +8073,21 @@ impl V16 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -7617,6 +8104,7 @@ impl V16 {
         v.sustainability = to.one("Sustainability", c.sustainability.as_ref(), |x, to| {
             Some(super::sustainability::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -7647,6 +8135,7 @@ pub(crate) struct V17 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -7655,7 +8144,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -7817,6 +8309,7 @@ impl V17 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.not_offered {
@@ -7879,7 +8372,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -7930,20 +8423,42 @@ impl V17 {
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         v.not_offered = to.one("NotOffered", c.not_offered.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V5::from_central(x, to)).map(Box::new)
         });
@@ -8013,6 +8528,7 @@ pub(crate) struct V18 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
@@ -8021,7 +8537,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -8325,6 +8844,7 @@ impl V18 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -8450,7 +8970,8 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -8491,7 +9012,9 @@ impl V18 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -8501,36 +9024,64 @@ impl V18 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -8553,6 +9104,7 @@ impl V18 {
         v.sustainability = to.one("Sustainability", c.sustainability.as_ref(), |x, to| {
             Some(super::sustainability::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -8610,6 +9162,7 @@ pub(crate) struct V19 {
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
@@ -8618,7 +9171,10 @@ static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -8964,6 +9520,7 @@ impl V19 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -9107,7 +9664,7 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -9149,7 +9706,9 @@ impl V19 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -9159,7 +9718,9 @@ impl V19 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -9167,29 +9728,57 @@ impl V19 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -9277,6 +9866,7 @@ pub(crate) struct V20 {
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
@@ -9285,7 +9875,10 @@ static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V20 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -9686,6 +10279,7 @@ impl V20 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -9853,7 +10447,7 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -9887,7 +10481,9 @@ impl V20 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -9897,7 +10493,9 @@ impl V20 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -9905,37 +10503,79 @@ impl V20 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V2::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
@@ -10022,6 +10662,7 @@ pub(crate) struct V21 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
@@ -10030,7 +10671,10 @@ static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -10425,6 +11069,7 @@ impl V21 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -10589,7 +11234,7 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -10624,7 +11269,9 @@ impl V21 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -10634,7 +11281,9 @@ impl V21 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -10642,37 +11291,79 @@ impl V21 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V2::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V9::from_central(x, to)).map(Box::new)
         });
@@ -10731,6 +11422,7 @@ pub(crate) struct V22 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
@@ -10739,7 +11431,10 @@ static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -10962,6 +11657,7 @@ impl V22 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -11051,7 +11747,8 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -11106,7 +11803,9 @@ impl V22 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -11116,7 +11815,9 @@ impl V22 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -11124,15 +11825,21 @@ impl V22 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V2::from_central(x, to))
         });
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -11146,6 +11853,7 @@ impl V22 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -11175,6 +11883,7 @@ pub(crate) struct V23 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
@@ -11183,7 +11892,10 @@ static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -11338,6 +12050,7 @@ impl V23 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.not_offered {
@@ -11397,7 +12110,7 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -11449,20 +12162,42 @@ impl V23 {
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
         v.not_offered = to.one("NotOffered", c.not_offered.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V11::from_central(x, to)).map(Box::new)
         });
@@ -11528,6 +12263,7 @@ pub(crate) struct V24 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
@@ -11536,7 +12272,10 @@ static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -11833,6 +12572,7 @@ impl V24 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -11955,7 +12695,8 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -11997,7 +12738,9 @@ impl V24 {
         v.key_it = to.one("KeyIt", c.key_it.as_ref(), |x, _| Some(x.clone()));
         v.up_bkdn = to.one("UPBkdn", c.up_bkdn.as_ref(), |x, _| Some(x.clone()));
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -12007,36 +12750,64 @@ impl V24 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V2::from_central(x, to))
         });
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -12056,6 +12827,7 @@ impl V24 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -12112,6 +12884,7 @@ pub(crate) struct V25 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
@@ -12120,7 +12893,10 @@ static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -12459,6 +13235,7 @@ impl V25 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -12599,7 +13376,7 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -12642,7 +13419,9 @@ impl V25 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -12652,7 +13431,9 @@ impl V25 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -12660,29 +13441,57 @@ impl V25 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V2::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -12766,6 +13575,7 @@ pub(crate) struct V26 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
@@ -12774,7 +13584,10 @@ static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -13168,6 +13981,7 @@ impl V26 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -13332,7 +14146,7 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -13367,7 +14181,9 @@ impl V26 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -13377,7 +14193,9 @@ impl V26 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -13385,37 +14203,79 @@ impl V26 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V2::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -13447,6 +14307,7 @@ pub(crate) struct V27 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_27: LazyLock<Regex> =
@@ -13454,7 +14315,10 @@ static GRAMMAR_27: LazyLock<Regex> =
 
 impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -13496,6 +14360,7 @@ impl V27 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty_determ {
@@ -13504,7 +14369,7 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -13626,6 +14491,7 @@ pub(crate) struct V28 {
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
@@ -13634,7 +14500,10 @@ static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -13941,6 +14810,7 @@ impl V28 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -14066,7 +14936,11 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bill_qty.is_some(), "BillQty");
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -14113,7 +14987,9 @@ impl V28 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -14123,32 +14999,58 @@ impl V28 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V10::from_central(x, to)).map(Box::new)
         });
@@ -14165,6 +15067,10 @@ impl V28 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bill_qty.is_some(), "BillQty");
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -14181,6 +15087,7 @@ pub(crate) struct V29 {
     pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
@@ -14190,7 +15097,10 @@ static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V29 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -14259,6 +15169,7 @@ impl V29 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qu {
@@ -14279,7 +15190,11 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.up.is_some(), "UP");
+            to.require(c.description.is_some(), "Description");
+            to.require(c.bid_up_down_req.is_some(), "BidUpDownReq");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -14343,17 +15258,25 @@ impl V29 {
         to.lose_all(c.check_note.len(), "CheckNote");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.up.is_some(), "UP");
+        to.require(v.description.is_some(), "Description");
+        to.require(v.bid_up_down_req.is_some(), "BidUpDownReq");
         v
     }
 }
@@ -14370,6 +15293,7 @@ pub(crate) struct V30 {
     pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
@@ -14379,7 +15303,10 @@ static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -14448,6 +15375,7 @@ impl V30 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qu {
@@ -14468,7 +15396,10 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.up.is_some(), "UP");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -14532,17 +15463,24 @@ impl V30 {
         to.lose_all(c.check_note.len(), "CheckNote");
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V12::from_central(x, to)).map(Box::new)
         });
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.up.is_some(), "UP");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }
@@ -14571,7 +15509,7 @@ pub(crate) struct V31 {
     pub(crate) ref_perf_no: Option<Box<super::ref_item::V1>>,
     pub(crate) qty_tbd: Option<String>,
     pub(crate) qty: Option<Decimal>,
-    pub(crate) qty_split: Vec<super::qty_split::V2>,
+    pub(crate) qty_split: Vec<super::qty_split::V3>,
     pub(crate) pred_qty: Option<Decimal>,
     pub(crate) bill_qty: Option<Decimal>,
     pub(crate) qu: Option<String>,
@@ -14602,6 +15540,7 @@ pub(crate) struct V31 {
     pub(crate) product: Option<Box<super::product::V4>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
@@ -14610,7 +15549,10 @@ static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -14694,7 +15636,7 @@ impl V31 {
                     let x = r.text_decimal(c);
                     r.set(&mut v.qty, x, "Qty");
                 }
-                "QtySplit" => v.qty_split.extend(Some(super::qty_split::V2::read(r, c))),
+                "QtySplit" => v.qty_split.extend(Some(super::qty_split::V3::read(r, c))),
                 "PredQty" => {
                     let x = r.text_decimal(c);
                     r.set(&mut v.pred_qty, x, "PredQty");
@@ -14971,6 +15913,7 @@ impl V31 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -15120,7 +16063,7 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -15168,37 +16111,79 @@ impl V31 {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
-            Some(super::qty_split::V2::from_central(x, to))
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
+            Some(super::qty_split::V3::from_central(x, to))
+        });
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V13::from_central(x, to)).map(Box::new)
         });
@@ -15243,6 +16228,7 @@ pub(crate) struct V32 {
     pub(crate) sub_descr: Vec<super::sub_descr::V12>,
     pub(crate) product: Option<Box<super::product::V4>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
@@ -15251,7 +16237,10 @@ static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -15399,6 +16388,7 @@ impl V32 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.qty {
@@ -15455,7 +16445,7 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -15507,21 +16497,45 @@ impl V32 {
         to.lose_all(usize::from(c.bid_up_down_req.is_some()), "BidUpDownReq");
         to.lose_all(usize::from(c.bid_up_down_pct.is_some()), "BidUpDownPct");
         to.lose_all(usize::from(c.sustainability.is_some()), "Sustainability");
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V14::from_central(x, to)).map(Box::new)
         });
@@ -15599,6 +16613,7 @@ pub(crate) struct V33 {
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
@@ -15607,7 +16622,10 @@ static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -16008,6 +17026,7 @@ impl V33 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -16175,7 +17194,7 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -16209,7 +17228,9 @@ impl V33 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -16219,7 +17240,9 @@ impl V33 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
@@ -16227,37 +17250,79 @@ impl V33 {
             Some(super::ref_item::V1::from_central(x, to))
         });
         v.qty_tbd = to.one("QtyTBD", c.qty_tbd.as_ref(), |x, _| Some(x.clone()));
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
         v.qty_split = to.many("QtySplit", &c.qty_split, |x, to| {
             Some(super::qty_split::V1::from_central(x, to))
         });
-        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, _| Some(x.clone()));
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.pred_qty = to.one("PredQty", c.pred_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up110 = to.one("UP110", c.up110.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, _| Some(x.clone()));
-        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, _| Some(x.clone()));
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up110 = to.one("UP110", c.up110.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.up_from = to.one("UPFrom", c.up_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_avg = to.one("UPAvg", c.up_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_to = to.one("UPTo", c.up_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_from = to.one("UPWgFrom", c.up_wg_from.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_avg = to.one("UPWgAvg", c.up_wg_avg.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_wg_to = to.one("UPWgTo", c.up_wg_to.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -16331,6 +17396,7 @@ pub(crate) struct V34 {
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
@@ -16339,7 +17405,10 @@ static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -16646,6 +17715,7 @@ impl V34 {
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.aln_group_no {
@@ -16771,7 +17841,11 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.bill_qty.is_some(), "BillQty");
+            to.require(c.qu.is_some(), "QU");
+            to.require(c.it.is_some(), "IT");
+            to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -16818,7 +17892,9 @@ impl V34 {
         v.markup_it = to.one("MarkupIt", c.markup_it.as_ref(), |x, _| Some(x.clone()));
         v.co_no = to.one("CONo", c.co_no.as_ref(), |x, _| Some(x.clone()));
         v.co_status = to.one("COStatus", c.co_status.as_ref(), |x, _| Some(x.clone()));
-        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, _| Some(x.clone()));
+        v.ref_descr = to.one("RefDescr", c.ref_descr.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(3)]))
+        });
         v.ref_r_no = to.one("RefRNo", c.ref_r_no.as_ref(), |x, to| {
             Some(super::ref_item::V1::from_central(x, to)).map(Box::new)
         });
@@ -16828,32 +17904,58 @@ impl V34 {
         v.hold_out_type = to.one("HoldOutType", c.hold_out_type.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, _| Some(x.clone()));
+        v.use_dur = to.one("UseDur", c.use_dur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.use_dur_lbl_time = to.one("UseDurLblTime", c.use_dur_lbl_time.as_ref(), |x, _| {
             Some(x.clone())
         });
         v.ref_base_item = to.many("RefBaseItem", &c.ref_base_item, |x, to| {
             Some(super::ref_item::V1::from_central(x, to))
         });
-        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
+        v.bill_qty = to.one("BillQty", c.bill_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.up = to.one("UP", c.up.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, _| Some(x.clone()));
-        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, _| Some(x.clone()));
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.up = to.one("UP", c.up.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
         });
-        v.it = to.one("IT", c.it.as_ref(), |x, _| Some(x.clone()));
-        v.vat = to.one("VAT", c.vat.as_ref(), |x, _| Some(x.clone()));
+        v.up_comp1 = to.one("UPComp1", c.up_comp1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp2 = to.one("UPComp2", c.up_comp2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp3 = to.one("UPComp3", c.up_comp3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp4 = to.one("UPComp4", c.up_comp4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp5 = to.one("UPComp5", c.up_comp5.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.up_comp6 = to.one("UPComp6", c.up_comp6.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.it = to.one("IT", c.it.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        v.vat = to.one("VAT", c.vat.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
         v.price_info = to.one("PriceInfo", c.price_info.as_ref(), |x, _| Some(x.clone()));
-        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, _| Some(x.clone()));
+        v.time_qu = to.one("TimeQu", c.time_qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(13)]))
+        });
         v.description = to.one("Description", c.description.as_ref(), |x, to| {
             Some(super::description::V3::from_central(x, to)).map(Box::new)
         });
@@ -16870,6 +17972,10 @@ impl V34 {
         v.qty_determ = to.one("QtyDeterm", c.qty_determ.as_ref(), |x, to| {
             Some(super::qty_determ::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.bill_qty.is_some(), "BillQty");
+        to.require(v.qu.is_some(), "QU");
+        to.require(v.it.is_some(), "IT");
+        to.require(v.description.is_some(), "Description");
         v
     }
 }

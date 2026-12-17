@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -21,6 +23,7 @@ pub(crate) struct V1 {
     pub(crate) base: Option<Decimal>,
     pub(crate) unit_base: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -29,7 +32,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -83,6 +89,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::WeightPart {
         let mut c = central::WeightPart {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.weight {
@@ -100,17 +107,25 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::WeightPart, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.weight.is_some(), "Weight");
+            to.require(c.uw.is_some(), "UW");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.weight = to.one("Weight", c.weight.as_ref(), |x, _| Some(x.clone()));
+        v.weight = to.one("Weight", c.weight.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.uw = to.one("UW", c.uw.as_ref(), |x, _| Some(x.clone()));
-        v.base = to.one("Base", c.base.as_ref(), |x, _| Some(x.clone()));
+        v.base = to.one("Base", c.base.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.unit_base = to.one("UnitBase", c.unit_base.as_ref(), |x, _| Some(x.clone()));
+        to.require(v.weight.is_some(), "Weight");
+        to.require(v.uw.is_some(), "UW");
         v
     }
 }

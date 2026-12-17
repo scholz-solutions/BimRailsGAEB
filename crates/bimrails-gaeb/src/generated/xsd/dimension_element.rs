@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -27,6 +29,7 @@ pub(crate) struct V1 {
     pub(crate) qu: Option<String>,
     pub(crate) markup: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -38,7 +41,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -122,6 +128,7 @@ impl V1 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.descr {
@@ -151,7 +158,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::DimensionElement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.descr.is_some(), "Descr");
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -174,9 +183,17 @@ impl V1 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        to.require(v.descr.is_some(), "Descr");
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }
@@ -196,6 +213,7 @@ pub(crate) struct V2 {
     pub(crate) qu: Option<String>,
     pub(crate) markup: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -204,7 +222,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -295,6 +316,7 @@ impl V2 {
             ele_part: self.ele_part,
             id: self.id,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.ele_no {
@@ -327,7 +349,10 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::DimensionElement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.ele_no.is_some(), "EleNo");
+            to.require(c.descr.is_some(), "Descr");
+            to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -350,9 +375,18 @@ impl V2 {
         v.property = to.many("Property", &c.property, |x, to| {
             Some(super::property::V1::from_central(x, to))
         });
-        v.qty = to.one("Qty", c.qty.as_ref(), |x, _| Some(x.clone()));
-        v.qu = to.one("QU", c.qu.as_ref(), |x, _| Some(x.clone()));
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.qty = to.one("Qty", c.qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(3), Facet::TotalDigits(11)]))
+        });
+        v.qu = to.one("QU", c.qu.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        to.require(v.ele_no.is_some(), "EleNo");
+        to.require(v.descr.is_some(), "Descr");
+        to.require(v.qu.is_some(), "QU");
         v
     }
 }

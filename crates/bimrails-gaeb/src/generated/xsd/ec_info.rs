@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -31,6 +33,7 @@ pub(crate) struct V1 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -39,7 +42,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -159,6 +165,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::ECInfo {
         let mut c = central::ECInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -209,20 +216,29 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ECInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.ec_type = to.one("ECType", c.ec_type.as_ref(), |x, _| Some(x.clone()));
         v.ec_method = to.one("ECMethod", c.ec_method.as_ref(), |x, _| Some(x.clone()));
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.date_of_information = to.one(
             "DateOfInformation",
             c.date_of_information.as_ref(),
@@ -249,6 +265,7 @@ impl V1 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
         v
     }
 }
@@ -272,6 +289,7 @@ pub(crate) struct V2 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -280,7 +298,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -400,6 +421,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::ECInfo {
         let mut c = central::ECInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -450,20 +472,29 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::ECInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.ec_type = to.one("ECType", c.ec_type.as_ref(), |x, _| Some(x.clone()));
         v.ec_method = to.one("ECMethod", c.ec_method.as_ref(), |x, _| Some(x.clone()));
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.date_of_information = to.one(
             "DateOfInformation",
             c.date_of_information.as_ref(),
@@ -490,6 +521,7 @@ impl V2 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
         v
     }
 }
@@ -513,6 +545,7 @@ pub(crate) struct V3 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -521,7 +554,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -641,6 +677,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::ECInfo {
         let mut c = central::ECInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -691,20 +728,29 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::ECInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.ec_type = to.one("ECType", c.ec_type.as_ref(), |x, _| Some(x.clone()));
         v.ec_method = to.one("ECMethod", c.ec_method.as_ref(), |x, _| Some(x.clone()));
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.date_of_information = to.one(
             "DateOfInformation",
             c.date_of_information.as_ref(),
@@ -731,6 +777,7 @@ impl V3 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
         v
     }
 }
@@ -754,6 +801,7 @@ pub(crate) struct V4 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -762,7 +810,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -882,6 +933,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::ECInfo {
         let mut c = central::ECInfo {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name {
@@ -932,20 +984,29 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::ECInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name.is_some(), "Name");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
-        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, _| Some(x.clone()));
+        v.name = to.one("Name", c.name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.lbl_ec = to.one("LblEC", c.lbl_ec.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
         v.ec_type = to.one("ECType", c.ec_type.as_ref(), |x, _| Some(x.clone()));
         v.ec_method = to.one("ECMethod", c.ec_method.as_ref(), |x, _| Some(x.clone()));
         v.date = to.one("Date", c.date.as_ref(), |x, _| Some(x.clone()));
-        v.cur = to.one("Cur", c.cur.as_ref(), |x, _| Some(x.clone()));
-        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, _| Some(x.clone()));
+        v.cur = to.one("Cur", c.cur.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
+        });
+        v.cur_lbl = to.one("CurLbl", c.cur_lbl.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(50)]))
+        });
         v.date_of_information = to.one(
             "DateOfInformation",
             c.date_of_information.as_ref(),
@@ -972,6 +1033,7 @@ impl V4 {
         v.add_text = to.many("AddText", &c.add_text, |x, to| {
             Some(super::add_text::V1::from_central(x, to))
         });
+        to.require(v.name.is_some(), "Name");
         v
     }
 }

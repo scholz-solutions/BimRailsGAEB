@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -21,6 +23,7 @@ pub(crate) struct V1 {
     pub(crate) cost_type_unit: Option<String>,
     pub(crate) markup: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -30,7 +33,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -80,6 +86,7 @@ impl V1 {
         let mut c = central::CostType {
             key: self.key,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cost_description {
@@ -94,7 +101,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CostType, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -105,10 +112,12 @@ impl V1 {
         v.cost_description = to.one("CostDescription", c.cost_description.as_ref(), |x, to| {
             Some(super::p_ml_text::V1::from_central(x, to)).map(Box::new)
         });
-        v.cost_type_unit = to.one("CostTypeUnit", c.cost_type_unit.as_ref(), |x, _| {
-            Some(x.clone())
+        v.cost_type_unit = to.one("CostTypeUnit", c.cost_type_unit.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(4)]))
         });
-        v.markup = to.one("Markup", c.markup.as_ref(), |x, _| Some(x.clone()));
+        v.markup = to.one("Markup", c.markup.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
         v
     }
 }

@@ -180,7 +180,7 @@ def time_award(
     assert valid(oracle, framework, out, "86ZR")
     oracle.record(PROP, "complete X86ZR")
     findings = model.check_time_award(bid, result.document)
-    assert not findings, [(f.code, f.line, f.message) for f in findings[:3]]
+    assert not findings, [(f.code, f.path, f.message) for f in findings[:3]]
     oracle.record(PROP, "time award confirmed")
     return out
 
@@ -300,7 +300,7 @@ def ordered(
     assert valid(oracle, framework, out, "86ZE")
     oracle.record(PROP, f"complete X86ZE from X{origin}")
     findings = model.check_call_off(result.document)
-    assert not findings, [(f.code, f.line, f.message) for f in findings[:3]]
+    assert not findings, [(f.code, f.path, f.message) for f in findings[:3]]
     oracle.record(PROP, "call-off confirmed")
     called = [
         (

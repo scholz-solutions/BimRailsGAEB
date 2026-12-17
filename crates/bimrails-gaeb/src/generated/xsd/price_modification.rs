@@ -5,8 +5,10 @@ use super::super::central;
 use super::super::open::Open as _;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Hand;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -29,6 +31,7 @@ pub(crate) struct V1 {
     pub(crate) markup_abs: Option<Decimal>,
     pub(crate) multiplicator: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -37,7 +40,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -135,6 +141,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::PriceModification {
         let mut c = central::PriceModification {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.type_ {
@@ -172,7 +179,15 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::PriceModification, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(
+                c.discount_pcnt.is_some()
+                    || c.discount_abs.is_some()
+                    || c.markup_pcnt.is_some()
+                    || c.markup_abs.is_some()
+                    || c.multiplicator.is_some(),
+                "DiscountPcnt or DiscountAbs or MarkupPcnt or MarkupAbs or Multiplicator",
+            );
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -180,23 +195,39 @@ impl V1 {
         }
         let mut v = Self::default();
         v.type_ = to.one("Type", c.type_.as_ref(), |x, _| Some(x.clone()));
-        v.sub_qty = to.one("SubQty", c.sub_qty.as_ref(), |x, _| Some(x.clone()));
-        v.threshold = to.one("Threshold", c.threshold.as_ref(), |x, _| Some(x.clone()));
+        v.sub_qty = to.one("SubQty", c.sub_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.threshold = to.one("Threshold", c.threshold.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
         v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
         v.quotation = to.one("Quotation", c.quotation.as_ref(), |x, to| {
             Some(super::price_modification_quotation::V1::from_central(x, to)).map(Box::new)
         });
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
-        v.discount_abs = to.one("DiscountAbs", c.discount_abs.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_abs = to.one("DiscountAbs", c.discount_abs.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.markup_pcnt = to.one("MarkupPcnt", c.markup_pcnt.as_ref(), |x, _| Some(x.clone()));
-        v.markup_abs = to.one("MarkupAbs", c.markup_abs.as_ref(), |x, _| Some(x.clone()));
+        v.markup_pcnt = to.one("MarkupPcnt", c.markup_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        v.markup_abs = to.one("MarkupAbs", c.markup_abs.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.multiplicator = to.one("Multiplicator", c.multiplicator.as_ref(), |x, to| {
             Hand::price_modification_multiplicator_number_out(x, to)
         });
+        to.require(
+            v.discount_pcnt.is_some()
+                || v.discount_abs.is_some()
+                || v.markup_pcnt.is_some()
+                || v.markup_abs.is_some()
+                || v.multiplicator.is_some(),
+            "DiscountPcnt or DiscountAbs or MarkupPcnt or MarkupAbs or Multiplicator",
+        );
         v
     }
 }
@@ -215,6 +246,7 @@ pub(crate) struct V2 {
     pub(crate) markup_abs: Option<Decimal>,
     pub(crate) multiplicator: Option<Xml>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -223,7 +255,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -321,6 +356,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::PriceModification {
         let mut c = central::PriceModification {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.type_ {
@@ -356,7 +392,15 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::PriceModification, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(
+                c.discount_pcnt.is_some()
+                    || c.discount_abs.is_some()
+                    || c.markup_pcnt.is_some()
+                    || c.markup_abs.is_some()
+                    || c.multiplicator.is_some(),
+                "DiscountPcnt or DiscountAbs or MarkupPcnt or MarkupAbs or Multiplicator",
+            );
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -364,23 +408,39 @@ impl V2 {
         }
         let mut v = Self::default();
         v.type_ = to.one("Type", c.type_.as_ref(), |x, _| Some(x.clone()));
-        v.sub_qty = to.one("SubQty", c.sub_qty.as_ref(), |x, _| Some(x.clone()));
-        v.threshold = to.one("Threshold", c.threshold.as_ref(), |x, _| Some(x.clone()));
+        v.sub_qty = to.one("SubQty", c.sub_qty.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
+        v.threshold = to.one("Threshold", c.threshold.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(10)]))
+        });
         v.name = to.one("Name", c.name.as_ref(), |x, _| Some(x.clone()));
         v.quotation = to.one("Quotation", c.quotation.as_ref(), |x, to| {
             Some(super::price_modification_quotation::V2::from_central(x, to)).map(Box::new)
         });
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
-        v.discount_abs = to.one("DiscountAbs", c.discount_abs.as_ref(), |x, _| {
-            Some(x.clone())
+        v.discount_abs = to.one("DiscountAbs", c.discount_abs.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.markup_pcnt = to.one("MarkupPcnt", c.markup_pcnt.as_ref(), |x, _| Some(x.clone()));
-        v.markup_abs = to.one("MarkupAbs", c.markup_abs.as_ref(), |x, _| Some(x.clone()));
+        v.markup_pcnt = to.one("MarkupPcnt", c.markup_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        v.markup_abs = to.one("MarkupAbs", c.markup_abs.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
         v.multiplicator = to.one("Multiplicator", c.multiplicator.as_ref(), |x, to| {
             Hand::price_modification_multiplicator_xml_out(x, to)
         });
+        to.require(
+            v.discount_pcnt.is_some()
+                || v.discount_abs.is_some()
+                || v.markup_pcnt.is_some()
+                || v.markup_abs.is_some()
+                || v.multiplicator.is_some(),
+            "DiscountPcnt or DiscountAbs or MarkupPcnt or MarkupAbs or Multiplicator",
+        );
         v
     }
 }

@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -18,6 +19,7 @@ pub(crate) struct V1 {
     pub(crate) outline_add_text: Option<Box<super::ml_text::V1>>,
     pub(crate) detail_add_text: Option<Box<super::f_text::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -26,7 +28,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -66,6 +71,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AddText {
         let mut c = central::AddText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.outline_add_text {
@@ -77,7 +83,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::AddText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_add_text.is_some(), "DetailAddText");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -90,6 +97,7 @@ impl V1 {
         v.detail_add_text = to.one("DetailAddText", c.detail_add_text.as_ref(), |x, to| {
             Some(super::f_text::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_add_text.is_some(), "DetailAddText");
         v
     }
 }
@@ -100,6 +108,7 @@ pub(crate) struct V2 {
     pub(crate) outline_add_text: Option<Box<super::ml_text::V2>>,
     pub(crate) detail_add_text: Option<Box<super::f_text::V7>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -108,7 +117,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -148,6 +160,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::AddText {
         let mut c = central::AddText {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.outline_add_text {
@@ -159,7 +172,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::AddText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.detail_add_text.is_some(), "DetailAddText");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -172,6 +186,7 @@ impl V2 {
         v.detail_add_text = to.one("DetailAddText", c.detail_add_text.as_ref(), |x, to| {
             Some(super::f_text::V7::from_central(x, to)).map(Box::new)
         });
+        to.require(v.detail_add_text.is_some(), "DetailAddText");
         v
     }
 }

@@ -1,49 +1,52 @@
 //! X86 or X86ZR framework to X86ZE call-off orders, and their check against the framework.
 use super::{
-    Derivation, Input, Node, Writer, attribute, calendar, field, member, parse, scalar,
-    time::{lines, nonempty, project, project_services},
+    Derivation, Input, calendar,
+    time::{award_of, lines, nonempty, project, project_services},
 };
 use crate::{
-    CallOff, Decimal, Diagnostic, Document, IssueData, Profile,
+    At, CallOff, Decimal, Diagnostic, Document, IssueData, Profile,
     award::{
         Issue,
         call_off::{self, Entry, Selection},
         time::{Bill, Kind},
     },
-    translator::{
-        award::{alternative, unselected},
-        error,
-        fields::{required, text},
-    },
+    generated::central as c,
+    model::{self as cm, Origin},
 };
-use std::fmt::Write;
 
 // GAEB 3.2–3.4 §§5.1, 5.3 and X86 tgAwardInfo. MastAgrInfo is specific
 // to framework agreements. An ordinary X86 does not authorize call-offs.
-fn framework(award: Node<'_, '_>, profile: Profile) -> Result<Bill, Diagnostic> {
+fn framework(doc: &Document, award: &c::Award, profile: Profile) -> Result<Bill, Diagnostic> {
     if profile.phase == crate::transition::TIME_AWARD.target {
-        return project(award, profile.namespace);
+        return project(doc, award);
     }
-    if member(award, "AwardInfo")
-        .and_then(|n| member(n, "MastAgrInfo"))
+    if award
+        .award_info
+        .as_deref()
+        .and_then(|i| i.mast_agr_info.as_deref())
         .is_none()
     {
-        return Err(error(
-            award,
+        return Err(doc.at(
+            At::of(award.at),
             "phase.transition",
-            "X86 call-offs require a framework agreement (MastAgrInfo, GAEB §5.1)",
+            "X86 call-offs require a framework agreement (MastAgrInfo, GAEB §5.1)".into(),
         ));
     }
     // GAEB §§4.5.1–4.5.2, X86 tgItem/NotAppl and tgBoQCtgy/NotApplBoQ.
-    project_services(award, profile.namespace, |node| {
-        !unselected(node)
-            && !alternative(node, "ALNSerNo")
-            && text(node, "NotAppl").as_deref() != Some("Yes")
-            && text(node, "ProvisAccpt").as_deref() != Some("No")
+    project_services(doc, award, |trail| {
+        let Some(&(_, node)) = trail.last() else {
+            return false;
+        };
+        !trail
+            .iter()
+            .any(|&(name, e)| name == "BoQCtgy" && super::derive::unselected_category(e))
+            && !super::derive::alternative(node, "ALNSerNo")
+            && cm::text(node, "NotAppl") != Some("Yes")
+            && cm::text(node, "ProvisAccpt") != Some("No")
     })
 }
 
-impl crate::Translated<'_, crate::Award> {
+impl crate::Translated<'_, crate::central::Award> {
     /// Issue X86ZE for selected services under this X86 or X86ZR framework.
     ///
     /// # Errors
@@ -74,16 +77,22 @@ impl crate::Translated<'_, crate::Award> {
             )
             .into());
         }
-        let source_xml = parse(self.source)?;
-        let target_xml = parse(order)?;
-        let award = required(target_xml.root_element(), "Award")?;
-        let entries: Vec<_> = lines(required(award, "BoQ")?, target.namespace)
-            .filter(|(_, kind)| *kind != Kind::Category)
-            .map(|(line, _)| entry(line, target.namespace))
-            .collect();
+        let award = award_of(order)?;
+        let bill = award
+            .boq
+            .as_deref()
+            .ok_or_else(|| order.at(At::of(award.at), "gaeb.missing", "missing BoQ".into()))?;
+        let mut entries = Vec::new();
+        lines(bill, &mut |trail, kind| {
+            if kind != Kind::Category
+                && let Some(&(_, line)) = trail.last()
+            {
+                entries.push(entry(line));
+            }
+        });
         let issues = call_off::check(
-            &framework(required(source_xml.root_element(), "Award")?, source)?,
-            &project(award, target.namespace)?,
+            &framework(self.source, award_of(self.source)?, source)?,
+            &project(order, award)?,
             &entries,
         );
         Ok(Document::with_header(
@@ -94,107 +103,315 @@ impl crate::Translated<'_, crate::Award> {
     }
 }
 
-fn entry(node: Node<'_, '_>, ns: &str) -> Entry {
-    let wic = member(node, "Description").and_then(|d| member(d, "WICNo"));
-    let value = member(
-        node,
-        if node.tag_name().name() == "MaterialItem" {
-            "PredIT"
-        } else {
-            "Qty"
-        },
-    );
+fn entry(line: c::Element<'_>) -> Entry {
+    let origin = line.at();
+    let mut wic = None;
+    line.children(&mut |name, child| {
+        if name == "Description"
+            && let Some(number) = cm::text(child, "WICNo")
+        {
+            wic = Some((At::child(child.at(), "WICNo"), number.to_owned()));
+        }
+    });
+    let field = if matches!(line, c::Element::MaterialItem(_)) {
+        "PredIT"
+    } else {
+        "Qty"
+    };
+    let mut references = Vec::new();
+    line.children(&mut |name, child| {
+        if name == "RefItem" {
+            references.push((
+                At::of(child.at()),
+                cm::attribute(child, "IDRef").unwrap_or_default().to_owned(),
+            ));
+        }
+    });
     Entry {
-        original: (
-            wic.unwrap_or(node).range().start,
-            wic.and_then(scalar).unwrap_or_default(),
-        ),
-        value: value.map(|v| {
-            (
-                v.range().start,
-                scalar(v).as_deref().and_then(Decimal::parse),
-            )
-        }),
-        references: node
-            .children()
-            .filter(|n| n.has_tag_name((ns, "RefItem")))
-            .map(|r| {
-                (
-                    r.range().start,
-                    r.attribute("IDRef").unwrap_or_default().to_owned(),
-                )
-            })
-            .collect(),
+        original: wic.unwrap_or((At::of(origin), String::new())),
+        value: cm::text(line, field).map(|v| (At::child(origin, field), Decimal::parse(v))),
+        references,
     }
+}
+
+// --- On the central model ----------------------------------------------------
+
+use super::derive::Derive;
+
+fn decimal(value: usize) -> Option<Decimal> {
+    Decimal::parse(&value.to_string())
+}
+
+fn reference(id: &str) -> c::RefItem {
+    c::RefItem {
+        id_ref: Some(id.to_owned()),
+        ..Default::default()
+    }
+}
+
+fn original(item: &Selection<'_>) -> Box<c::Description> {
+    Box::new(c::Description {
+        wic_no: Some(item.original.clone()),
+        ..Default::default()
+    })
 }
 
 // X86ZE restricts tgItem to Qty and Description/WICNo. The text and price
 // of §5.3 remain in the framework identified by the original OZ.
-fn service(xml: &mut String, item: &Selection<'_>, number: usize, width: usize) {
-    let tag = match item.kind {
-        Kind::Item => "Item",
-        Kind::Material => "MaterialItem",
-        Kind::Hour => "HourItem",
-        Kind::Markup => "MarkupItemCTR",
-        Kind::OwnerMarkup => "MarkupItemOWN",
-        Kind::Category => return,
-    };
-    let _ = write!(
-        xml,
-        r#"<{tag} ID="{}" RNoPart="{number:0width$}">"#,
-        attribute(item.id)
-    );
-    if let Some(q) = &item.line.quantity {
-        field(xml, "Qty", q.lexical());
-    }
-    if let Some(q) = &item.line.material {
-        field(xml, "PredIT", q.lexical());
-    }
-    for id in &item.line.references {
-        let _ = write!(xml, r#"<RefItem IDRef="{}"/>"#, attribute(id));
-    }
-    xml.push_str("<Description>");
-    field(xml, "WICNo", &item.original);
-    let _ = write!(xml, "</Description></{tag}>");
-}
-
-fn body(items: &[Selection<'_>], width: usize) -> String {
-    let mut xml = String::from("<BoQBody><Itemlist>");
-    let mut group = false;
-    for (index, item) in items.iter().enumerate() {
-        let special = item.kind != Kind::Item;
-        if special != group {
-            xml.push_str(if special {
-                "<MastAgrItems>"
-            } else {
-                "</MastAgrItems>"
-            });
-            group = special;
+fn ordered(item: &Selection<'_>, number: usize, width: usize) -> Option<c::ItemlistMember> {
+    let id = Some(item.id.to_owned());
+    let part = Some(format!("{number:0width$}"));
+    let refs = || item.line.references.iter().map(|r| reference(r)).collect();
+    Some(match item.kind {
+        Kind::Item => c::ItemlistMember::Item(Box::new(c::Item {
+            id,
+            r_no_part: part,
+            qty: item.line.quantity.clone(),
+            description: Some(original(item)),
+            ..Default::default()
+        })),
+        Kind::Category => return None,
+        kind => {
+            let member = match kind {
+                Kind::Material => c::MastAgrItemsMember::MaterialItem(Box::new(c::MaterialItem {
+                    id,
+                    r_no_part: part,
+                    pred_it: item.line.material.clone(),
+                    description: Some(original(item)),
+                    ..Default::default()
+                })),
+                Kind::Hour => c::MastAgrItemsMember::HourItem(Box::new(c::HourItem {
+                    id,
+                    r_no_part: part,
+                    qty: item.line.quantity.clone(),
+                    description: Some(original(item)),
+                    ..Default::default()
+                })),
+                Kind::Markup => c::MastAgrItemsMember::MarkupItemCTR(Box::new(c::MarkupItemCTR {
+                    id,
+                    r_no_part: part,
+                    ref_item: refs(),
+                    description: Some(original(item)),
+                    ..Default::default()
+                })),
+                _ => c::MastAgrItemsMember::MarkupItemOWN(Box::new(c::MarkupItemOWN {
+                    id,
+                    r_no_part: part,
+                    ref_item: refs(),
+                    description: Some(original(item)),
+                    ..Default::default()
+                })),
+            };
+            c::ItemlistMember::MastAgrItems(Box::new(c::MastAgrItems {
+                items: vec![member],
+                ..Default::default()
+            }))
         }
-        service(
-            &mut xml,
-            item,
-            index.saturating_add(1).saturating_mul(10),
-            width,
-        );
-    }
-    if group {
-        xml.push_str("</MastAgrItems>");
-    }
-    xml.push_str("</Itemlist></BoQBody>");
-    xml
+    })
 }
 
-impl<'a> Writer<'a> {
-    // GAEB 3.2–3.4 §5.3, X86ZE tgAwardInfo, tgBoQInfo, tgCnstSite.
-    fn order_dates(&mut self, award: Node<'a, 'a>, data: &CallOff) -> Result<(), Diagnostic> {
-        let mut xml = String::from("<AwardInfo>");
-        for (key, value) in [
-            ("CnstStart", &data.start),
-            ("CnstEnd", &data.end),
-            ("ContrNo", &data.contract_number),
-            ("ContrDate", &data.contract_date),
-            ("Date", &data.bill_date),
+// Consecutive framework services share one MastAgrItems.
+fn ordered_body(items: &[Selection<'_>], width: usize) -> c::BoQBody {
+    let mut list: Vec<c::ItemlistMember> = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let number = index.saturating_add(1).saturating_mul(10);
+        let Some(member) = ordered(item, number, width) else {
+            continue;
+        };
+        match (list.last_mut(), member) {
+            (
+                Some(c::ItemlistMember::MastAgrItems(group)),
+                c::ItemlistMember::MastAgrItems(new),
+            ) => {
+                group.items.extend(new.items);
+            }
+            (_, member) => list.push(member),
+        }
+    }
+    c::BoQBody {
+        itemlist: Some(Box::new(c::Itemlist {
+            items: list,
+            ..Default::default()
+        })),
+        ..Default::default()
+    }
+}
+
+impl Document {
+    // GAEB 3.2–3.4 §5.3 and example 01 (2014-03): a new, flat OZ in
+    // steps of ten. The original framework OZ is retained in WICNo.
+    pub(super) fn call_off(
+        &self,
+        route: &'static super::Transition,
+        data: &IssueData<'_>,
+        order: &CallOff,
+    ) -> Result<Derivation, Diagnostic> {
+        let mut derive = Derive::new(self, route, data)?;
+        derive.cover(&[
+            "Time",
+            "ProgName",
+            "ProgSystem",
+            "AwardInfo/ContrNo",
+            "AwardInfo/ContrDate",
+            "BoQInfo/Date",
+            "Address/Name1",
+            "Address/Street",
+            "Address/PCode",
+            "Address/City",
+        ]);
+        let (time, program) =
+            derive.time_stamp(order.time.as_deref(), order.program_name.as_deref())?;
+        let error = |at: Origin, code: &'static str, message: &str| {
+            self.at(At::of(at), code, message.into())
+        };
+        let model = award_of(self)?;
+        let award = model.at;
+        let source = framework(self, model, self.identified()?)?;
+        // X86 tgOWN/AwardNo is optional, X86ZE tgOWN requires it.
+        let owner = model
+            .own
+            .as_deref()
+            .ok_or_else(|| error(award, "gaeb.missing", "missing OWN"))?
+            .at;
+        let award_no = self.award_number(order, &source.award.1, owner)?;
+        let info = self.award_info(order, award, &mut derive.open)?;
+        let sites = self.sites(order, award, &mut derive.open)?;
+        let boq = model
+            .boq
+            .as_deref()
+            .ok_or_else(|| error(award, "gaeb.missing", "missing BoQ"))?;
+        let bill = boq.at;
+        let bill_info = boq
+            .boq_info
+            .as_deref()
+            .ok_or_else(|| error(bill, "gaeb.missing", "missing BoQInfo"))?;
+        let mut open = vec![];
+        let selected = order
+            .select(&source, &mut open)
+            .map_err(|i: Issue| self.diagnostic(i))?;
+        derive
+            .open
+            .extend(open.into_iter().map(|i| self.diagnostic(i)));
+        if selected
+            .iter()
+            .any(|s| !super::super::lexical::NC_NAME.is_match(s.id))
+        {
+            return Err(error(bill, "phase.id", "invalid X86ZE ID"));
+        }
+        let width = (selected.len().saturating_mul(10)).to_string().len().max(4);
+        if width > 14 {
+            return Err(error(bill, "phase.position", "X86ZE OZ exceeds 14 digits"));
+        }
+        let heading = heading(route, bill_info, order, &source, width);
+        let body = ordered_body(&selected, width);
+        derive.transfer();
+        if let Some(target) = derive.award() {
+            target.award_info = Some(Box::new(info));
+            target.indiv_agr_info = Some(Box::default());
+            target
+                .items
+                .retain(|m| !matches!(m, c::AwardMember::CnstSite(_)));
+            target.items.extend(sites);
+            if let (Some(own), AwardNo::Set(value)) = (target.own.as_deref_mut(), award_no) {
+                own.award_no = value;
+            }
+            if let Some(boq) = target.boq.as_deref_mut() {
+                boq.boq_info = Some(Box::new(heading));
+                boq.boq_body = Some(Box::new(body));
+            }
+        }
+        derive.header(time.as_deref(), program.as_deref())?;
+        derive.award_phase()?;
+        derive.finish()
+    }
+}
+
+// The award number of the call-off: the framework's, or the one it sets.
+enum AwardNo {
+    Keep,
+    Set(Option<String>),
+}
+
+// GAEB 3.2–3.4 §5.3, X86ZE tgBoQInfo: the heading of the new, flat bill.
+fn heading(
+    route: &super::Transition,
+    bill_info: &c::BoQInfo,
+    order: &CallOff,
+    source: &Bill,
+    width: usize,
+) -> c::BoQInfo {
+    let mut heading = c::BoQInfo {
+        date: nonempty(order.bill_date.as_deref()).map(str::to_owned),
+        ..Default::default()
+    };
+    for &key in route.transfer.copies("BoQInfo") {
+        let value = cm::text(c::Element::BoQInfo(bill_info), key).map(str::to_owned);
+        match key {
+            "Name" => heading.name = value,
+            "LblBoQ" => heading.lbl_boq = value,
+            _ => {}
+        }
+    }
+    let label = source
+        .breakdown
+        .iter()
+        .find(|r| r.get("Type").is_some_and(|p| p.1 == "Item"))
+        .and_then(|level| level.get("LblBoQBkdn"))
+        .map(|(_, label)| label.clone());
+    heading.boq_bkdn = vec![c::BoQBkdn {
+        type_: Some("Item".to_owned()),
+        lbl_boq_bkdn: label,
+        length: decimal(width),
+        num: Some("Yes".to_owned()),
+        ..Default::default()
+    }];
+    heading
+}
+
+impl Document {
+    fn error(&self, at: Origin, code: &'static str, message: &str) -> Diagnostic {
+        self.at(At::of(at), code, message.into())
+    }
+
+    // X86 tgOWN/AwardNo: kept as the framework states it, or set where it
+    // states none.
+    fn award_number(
+        &self,
+        order: &CallOff,
+        number: &str,
+        owner: Origin,
+    ) -> Result<AwardNo, Diagnostic> {
+        if let Some(value) = nonempty(order.award_number.as_deref()) {
+            if value.chars().count() > 60 || (!number.trim().is_empty() && value != number) {
+                return Err(self.error(owner, "phase.award", "invalid or changed OWN/AwardNo"));
+            }
+            return Ok(AwardNo::Set(Some(value.to_owned())));
+        }
+        Ok(if number.trim().is_empty() {
+            AwardNo::Set(None)
+        } else {
+            AwardNo::Keep
+        })
+    }
+
+    // GAEB 3.2–3.4 §5.3, X86ZE tgAwardInfo and tgBoQInfo/Date.
+    fn award_info(
+        &self,
+        order: &CallOff,
+        award: Origin,
+        open: &mut Vec<Diagnostic>,
+    ) -> Result<c::AwardInfo, Diagnostic> {
+        let mut info = c::AwardInfo::default();
+        for (key, value, slot) in [
+            ("CnstStart", &order.start, Some(&mut info.cnst_start)),
+            ("CnstEnd", &order.end, Some(&mut info.cnst_end)),
+            ("ContrNo", &order.contract_number, Some(&mut info.contr_no)),
+            (
+                "ContrDate",
+                &order.contract_date,
+                Some(&mut info.contr_date),
+            ),
+            ("Date", &order.bill_date, None),
         ] {
             let code = if key == "Date" {
                 "phase.bill-date"
@@ -203,8 +420,7 @@ impl<'a> Writer<'a> {
             };
             let Some(text) = nonempty(value.as_deref()) else {
                 if !key.starts_with("Cnst") {
-                    self.open
-                        .push(error(award, code, &format!("missing X86ZE {key}")));
+                    open.push(self.error(award, code, &format!("missing X86ZE {key}")));
                 }
                 continue;
             };
@@ -214,131 +430,52 @@ impl<'a> Writer<'a> {
                 calendar(text)
             };
             if !valid {
-                return Err(error(award, code, &format!("invalid X86ZE {key}")));
+                return Err(self.error(award, code, &format!("invalid X86ZE {key}")));
             }
-            if key != "Date" {
-                field(&mut xml, key, text);
+            if let Some(slot) = slot {
+                *slot = Some(text.to_owned());
             }
         }
-        xml.push_str("</AwardInfo>");
-        self.generated(award, "AwardInfo", xml);
-        self.generated(award, "IndivAgrInfo", "<IndivAgrInfo/>".into());
-        Ok(())
+        Ok(info)
     }
 
-    // X86 tgOWN/AwardNo is optional, X86ZE tgOWN requires it.
-    fn reference(
-        &mut self,
-        award: Node<'a, 'a>,
-        data: &CallOff,
-        number: &str,
-    ) -> Result<(), Diagnostic> {
-        let owner = required(award, "OWN")?;
-        if let Some(value) = nonempty(data.award_number.as_deref()) {
-            if value.chars().count() > 60 || (!number.trim().is_empty() && value != number) {
-                return Err(error(
-                    owner,
-                    "phase.award",
-                    "invalid or changed OWN/AwardNo",
-                ));
-            }
-            self.replace(owner, "AwardNo", Some(value));
-        } else if number.trim().is_empty() {
-            self.replace(owner, "AwardNo", None);
+    // GAEB 3.2–3.4 §5.3, X86ZE tgCnstSite.
+    fn sites(
+        &self,
+        order: &CallOff,
+        award: Origin,
+        open: &mut Vec<Diagnostic>,
+    ) -> Result<Vec<c::AwardMember>, Diagnostic> {
+        if order.sites.is_empty() {
+            open.push(self.error(award, "phase.site", "missing X86ZE CnstSite"));
         }
-        Ok(())
-    }
-
-    fn sites(&mut self, award: Node<'a, 'a>, data: &CallOff) -> Result<(), Diagnostic> {
-        let mut xml = String::new();
-        if data.sites.is_empty() {
-            self.open
-                .push(error(award, "phase.site", "missing X86ZE CnstSite"));
-        }
-        for site in &data.sites {
-            xml.push_str("<CnstSite><Address>");
-            for (key, value, limit) in [
-                ("Name1", &site.name, 40),
-                ("Street", &site.street, 40),
-                ("PCode", &site.postal_code, 20),
-                ("City", &site.city, 40),
+        let mut sites = Vec::new();
+        for site in &order.sites {
+            let mut address = c::Address::default();
+            for (key, value, limit, slot) in [
+                ("Name1", &site.name, 40, &mut address.name1),
+                ("Street", &site.street, 40, &mut address.street),
+                ("PCode", &site.postal_code, 20, &mut address.p_code),
+                ("City", &site.city, 40, &mut address.city),
             ] {
                 if value.chars().count() > limit {
-                    return Err(error(
+                    return Err(self.error(
                         award,
                         "phase.site",
                         &format!("invalid CnstSite {key}"),
                     ));
                 }
                 if value.trim().is_empty() {
-                    self.open.push(error(
-                        award,
-                        "phase.site",
-                        &format!("missing CnstSite {key}"),
-                    ));
+                    open.push(self.error(award, "phase.site", &format!("missing CnstSite {key}")));
                 } else {
-                    field(&mut xml, key, value);
+                    *slot = Some(value.clone());
                 }
             }
-            xml.push_str("</Address></CnstSite>");
+            sites.push(c::AwardMember::CnstSite(Box::new(c::CnstSite {
+                address: Some(Box::new(address)),
+                ..Default::default()
+            })));
         }
-        self.generated(award, "CnstSite", xml);
-        Ok(())
-    }
-
-    // GAEB 3.2–3.4 §5.3 and example 01 (2014-03): a new, flat OZ in
-    // steps of ten. The original framework OZ is retained in WICNo.
-    pub(super) fn call_off(
-        &mut self,
-        root: Node<'a, 'a>,
-        data: &CallOff,
-    ) -> Result<(), Diagnostic> {
-        self.time_header(root, data.time.as_deref(), data.program_name.as_deref())?;
-        let award = required(root, "Award")?;
-        let source = framework(award, self.source.identified()?)?;
-        self.reference(award, data, &source.award.1)?;
-        self.order_dates(award, data)?;
-        self.sites(award, data)?;
-        let bill = required(award, "BoQ")?;
-        let info = required(bill, "BoQInfo")?;
-        let mut open = vec![];
-        let diagnostic = |i: Issue| self.source.diagnostic(i);
-        let selected = data.select(&source, &mut open).map_err(diagnostic)?;
-        self.open.extend(open.into_iter().map(diagnostic));
-        if selected
-            .iter()
-            .any(|s| !super::super::shapes::NC_NAME.is_match(s.id))
-        {
-            return Err(error(bill, "phase.id", "invalid X86ZE ID"));
-        }
-        let width = (selected.len().saturating_mul(10)).to_string().len().max(4);
-        if width > 14 {
-            return Err(error(bill, "phase.position", "X86ZE OZ exceeds 14 digits"));
-        }
-        let mut xml = String::from("<BoQInfo>");
-        for &key in self.route.transfer.copies("BoQInfo") {
-            if let Some(value) = text(info, key) {
-                field(&mut xml, key, &value);
-            }
-        }
-        if let Some(value) = nonempty(data.bill_date.as_deref()) {
-            field(&mut xml, "Date", value);
-        }
-        xml.push_str("<BoQBkdn><Type>Item</Type>");
-        if let Some((_, label)) = source
-            .breakdown
-            .iter()
-            .find(|r| r.get("Type").is_some_and(|p| p.1 == "Item"))
-            .and_then(|level| level.get("LblBoQBkdn"))
-        {
-            field(&mut xml, "LblBoQBkdn", label);
-        }
-        let _ = write!(
-            xml,
-            "<Length>{width}</Length><Num>Yes</Num></BoQBkdn></BoQInfo>"
-        );
-        self.generated(bill, "BoQInfo", xml);
-        self.generated(bill, "BoQBody", body(&selected, width));
-        Ok(())
+        Ok(sites)
     }
 }

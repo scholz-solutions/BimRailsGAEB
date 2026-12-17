@@ -22,9 +22,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
 from pairs import by_number, positions
+from paths import path, within
 from profiles import entries
 from test_pairs import steps
-from test_profiles import published, reported
+from test_profiles import published
 from test_transitions import (
     Starts,
     bidders,
@@ -148,7 +149,7 @@ def test_alternative(
         return
     findings = checked(request, answer, built)
     located(findings)
-    assert not findings, [(e.code, e.line, e.message) for e in findings]
+    assert not findings, [(e.code, e.path, e.message) for e in findings]
     oracle.record(PROP, f"confirmed {kind(answer)} X85")
     for mutation in applicable(answer):
         tree = deepcopy(answer.tree)
@@ -159,9 +160,7 @@ def test_alternative(
         placed = ET.fromstring(changed)
         for index in reversed(steps(node)):
             placed = placed[index]
-        lines = {
-            reported(n.sourceline) for n in (placed, *placed.iterancestors(*POSITIONS))
-        }
+        lines = {path(n) for n in (placed, *placed.iterancestors(*POSITIONS))}
         findings = checked(request, answer, changed)
         located(findings)
         found = Counter(e.code for e in findings)
@@ -169,7 +168,7 @@ def test_alternative(
             mutation.name,
             mutation.rule,
             lines,
-            [(e.code, e.line) for e in findings],
+            [(e.code, e.path) for e in findings],
         )
         if not mutation.codes:
             assert not found, detail
@@ -178,9 +177,11 @@ def test_alternative(
         assert set(mutation.codes) <= set(found), detail
         if mutation.anchored:
             code = mutation.codes[0]
-            assert any(reported(e.line) in lines for e in findings if e.code == code), (
-                detail
-            )
+            assert any(
+                e.path in lines or within(e.path, placed)
+                for e in findings
+                if e.code == code
+            ), detail
         oracle.record(PROP, f"detected {mutation.name}")
 
 
@@ -276,8 +277,7 @@ def test_alternative_limit(
         result = derive()
         for _ in range(3):
             answered = [
-                caller.answer(o, starts.element(o.line, o.column), data.draw)
-                for o in result.open
+                caller.answer(o, starts.element(o.path), data.draw) for o in result.open
             ]
             if not any(answered):
                 break

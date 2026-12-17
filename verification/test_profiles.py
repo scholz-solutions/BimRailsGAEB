@@ -15,10 +15,11 @@ from typing import IO, NamedTuple
 import bimrails_gaeb as gaeb
 import branches
 import edits
+import paths
 import prices
 import pytest
 import xmlschema
-from canonical import canonical, same
+from canonical import XML_SPACE, canonical, same
 from check import (
     Fields,
     Reference,
@@ -185,6 +186,8 @@ def valid_input(
     return drawn
 
 
+# One worker writes the whole coverage report (pytest-xdist --dist loadgroup).
+@pytest.mark.xdist_group("coverage")
 def test_coverage(oracle: Reference, root: Path, entry: Entry, report: IO[str]) -> None:
     model, samples = schema_inputs(entry.xsd)
     result = profile(oracle, root / "types", model, entry, samples)
@@ -218,14 +221,8 @@ def test_detection(oracle: Reference, source: Source, data: st.DataObject) -> No
     identity(doc, (source.version, source.phase, source.family))
 
 
-def duplicated(root: ET._Element) -> Counter[int | None]:
-    return Counter(reported(node.sourceline) for node in edits.duplicates(root))
-
-
-def reported(line: int | None) -> int | None:
-    # libxml2 and the core cannot place lines past 65534 exactly: diagnostics
-    # carry 16-bit line numbers.
-    return None if line is None or line > 65534 else line
+def duplicated(root: ET._Element) -> Counter[str | None]:
+    return Counter(paths.path(node) for node in edits.duplicates(root))
 
 
 @given(st.data())
@@ -258,8 +255,8 @@ def test_rules(oracle: Reference, source: Source, data: st.DataObject) -> None:
     expected = duplicated(ET.fromstring(raw))
     assert expected
     findings = rules(gaeb.Document(raw))
-    found = Counter(reported(e.line) for e in findings if e.code == "oz.duplicate")
-    assert found == expected, (raw, [(e.code, e.line) for e in findings])
+    found = Counter(e.path for e in findings if e.code == "oz.duplicate")
+    assert found == expected, (raw, [(e.code, e.path) for e in findings])
     oracle.record("rules", "detected duplicate OZ")
 
 
@@ -276,6 +273,26 @@ def xpath(node: ET._Element, namespace: str) -> str:
     return "".join(steps)
 
 
+XML_SPACE_ATTRIBUTE = "{http://www.w3.org/XML/1998/namespace}space"
+
+
+def preserved(node: ET._Element) -> bool:
+    """Whether the nearest xml:space around a node says preserve."""
+    for n in [node, *node.iterancestors()]:
+        if (value := n.get(XML_SPACE_ATTRIBUTE)) is not None:
+            return value == "preserve"
+    return False
+
+
+def written(node: ET._Element | None) -> str | None:
+    """The text of an element as Canonical XML 2.0 writes it: trimmed, unless
+    xml:space="preserve" is in scope."""
+    if node is None:
+        return None
+    text = node.text or ""
+    return text if preserved(node) else text.strip(XML_SPACE)
+
+
 def changeable(root: ET._Element) -> list[tuple[ET._Element, str | None]]:
     """Leaf text nodes (None) and attributes that a change affects in isolation."""
     # Version, release and phase identify the profile; changing them makes
@@ -288,9 +305,16 @@ def changeable(root: ET._Element) -> list[tuple[ET._Element, str | None]]:
     texts: list[tuple[ET._Element, str | None]] = [
         (n, None)
         for n in root.iter("*")
-        if not len(n) and n.text and n.text.strip() and n not in identifying
+        if not len(n) and n.text and n.text.strip(XML_SPACE) and n not in identifying
     ]
-    attributes = [(n, str(key)) for n in root.iter("*") for key in n.attrib]
+    # xml:space decides whether Canonical XML 2.0 trims the text in its scope,
+    # so a change of it is no change in isolation.
+    attributes = [
+        (n, str(key))
+        for n in root.iter("*")
+        for key in n.attrib
+        if key != XML_SPACE_ATTRIBUTE
+    ]
     return texts + attributes
 
 
@@ -303,8 +327,15 @@ def test_difference(oracle: Reference, source: Source, data: st.DataObject) -> N
     before = node.text if attribute is None else node.get(attribute)
     assert before is not None
     text = st.characters(codec="utf-8", min_codepoint=32, max_codepoint=0xFFFD)
+
+    # Canonical XML 2.0 trims text but not attribute values.
+    def canonical(value: str) -> str:
+        return value if attribute is not None else value.strip(XML_SPACE)
+
     after = data.draw(
-        st.text(text, min_size=1).filter(lambda v: v.strip() and v != before)
+        st.text(text, min_size=1).filter(
+            lambda v: v.strip(XML_SPACE) and canonical(v) != canonical(before)
+        )
     )
     path = xpath(node, ET.QName(changed).namespace or "")
     if attribute is None:
@@ -315,7 +346,7 @@ def test_difference(oracle: Reference, source: Source, data: st.DataObject) -> N
         path += f"/@{attribute}"
     other = gaeb.Document(ET.tostring(changed))
     found = [(d.path, d.before, d.after) for d in doc.differences(other)]
-    assert found == [(path, before, after)]
+    assert found == [(path, canonical(before), canonical(after))]
     oracle.record("difference", "localized change")
 
 
@@ -443,7 +474,7 @@ def test_model(oracle: Reference, source: Source, data: st.DataObject) -> None:
     family = source.family
     assert type(model).__name__ == family
     if isinstance(model, gaeb.Award):
-        assert model.name == tree.findtext("{*}Award/{*}BoQ/{*}BoQInfo/{*}Name")
+        assert model.name == written(tree.find("{*}Award/{*}BoQ/{*}BoQInfo/{*}Name"))
     if fields is None:
         # Declared values are only compared for schema-valid inputs.
         return
@@ -465,10 +496,10 @@ def model_lines(tree: ET._Element, lines: Sequence[gaeb.Line], family: str) -> N
     nodes = {n.get("ID"): n for n in tree.iter("*") if n.get("ID")}
     for line in lines:
         assert line.source
-        assert min(line.source) > 0
         if not line.id:
             continue
         row = nodes[line.id]
+        assert line.source == paths.path(row)
         assert row.get("RNoPart") == line.item
         assert row.get("RNoIndex") == line.index
         quantity = {"QtyDeterm": "{*}QtyDeterm/{*}Qty", "Invoice": "{*}BillQty"}.get(

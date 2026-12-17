@@ -4,17 +4,18 @@ use super::{
     BusinessRule, ITEM_RULES, ITEM_TOTAL, Issue, ObservedItem, PRICE_COMPONENTS, Rule, RuleContext,
     contents, costs, digits, invoice, numbering, order, structure, sustainability, takeoff, text,
 };
+use crate::At;
 
 #[derive(Debug, Default)]
 pub(crate) struct Observations {
     pub widths: Vec<(usize, digits::Width)>,
-    pub costs: Vec<(usize, costs::Observation)>,
-    pub invoice: Vec<(usize, invoice::Observation)>,
-    pub order: Vec<(usize, order::Observation)>,
-    pub structure: Vec<(usize, structure::Observation)>,
-    pub sustainability: Vec<(usize, sustainability::Observation)>,
-    pub takeoffs: Vec<(usize, takeoff::Observation)>,
-    pub texts: Vec<(usize, text::Observation)>,
+    pub costs: Vec<(At, costs::Observation)>,
+    pub invoice: Vec<(At, invoice::Observation)>,
+    pub order: Vec<(At, order::Observation)>,
+    pub structure: Vec<(At, structure::Observation)>,
+    pub sustainability: Vec<(At, sustainability::Observation)>,
+    pub takeoffs: Vec<(At, takeoff::Observation)>,
+    pub texts: Vec<(At, text::Observation)>,
     pub masks: Vec<numbering::Mask>,
 }
 
@@ -23,8 +24,8 @@ struct Evaluation {
     issues: Vec<Issue>,
 }
 
-fn located<T>(entries: &[(usize, T)]) -> impl Iterator<Item = (usize, &T)> {
-    entries.iter().map(|(offset, value)| (*offset, value))
+fn located<A: Copy + Into<At>, T>(entries: &[(A, T)]) -> impl Iterator<Item = (At, &T)> {
+    entries.iter().map(|(at, value)| ((*at).into(), value))
 }
 
 impl Evaluation {
@@ -42,7 +43,7 @@ impl Evaluation {
     fn apply<'a, T: 'static>(
         &mut self,
         rules: &'static [Rule<T>],
-        entries: impl Iterator<Item = (usize, &'a T)>,
+        entries: impl Iterator<Item = (At, &'a T)>,
     ) {
         let active = self.active(rules);
         if active.is_empty() {
@@ -86,7 +87,10 @@ impl Evaluation {
     }
 
     fn numbering(&mut self, masks: &[numbering::Mask]) {
-        self.apply(numbering::MASK_RULES, masks.iter().map(|m| (m.offset, m)));
+        self.apply(
+            numbering::MASK_RULES,
+            masks.iter().map(|m| (m.offset.into(), m)),
+        );
         self.apply(
             numbering::DEPTH_RULES,
             masks.iter().flat_map(|m| located(&m.depths)),
@@ -96,19 +100,24 @@ impl Evaluation {
             masks
                 .iter()
                 .flat_map(|m| &m.categories)
-                .map(|c| (c.offset, c)),
+                .map(|c| (c.offset.into(), c)),
         );
         self.apply(
             numbering::POSITION_RULES,
             masks
                 .iter()
                 .flat_map(|m| &m.positions)
-                .map(|p| (p.offset, p)),
+                .map(|p| (p.offset.into(), p)),
         );
     }
 }
 
-fn violations<T>(rules: &[&Rule<T>], offset: usize, facts: &T, issues: &mut Vec<Issue>) {
+fn violations<T>(
+    rules: &[&Rule<T>],
+    offset: impl Into<At> + Copy,
+    facts: &T,
+    issues: &mut Vec<Issue>,
+) {
     for rule in rules.iter().filter(|r| (r.violated)(facts)) {
         issues.push(Issue::new(
             offset,
@@ -155,7 +164,7 @@ impl Observations {
 
     pub(crate) fn check_totals(
         context: RuleContext,
-        totals: &[(usize, takeoff::Observation)],
+        totals: &[(At, takeoff::Observation)],
     ) -> Vec<Issue> {
         let mut run = Evaluation::new(context);
         run.apply(takeoff::RULES, located(totals));
@@ -165,7 +174,7 @@ impl Observations {
     pub(crate) fn check_costs(
         &self,
         context: RuleContext,
-        pair: &[(usize, costs::Observation)],
+        pair: &[(At, costs::Observation)],
     ) -> Vec<Issue> {
         let mut run = Evaluation::new(context);
         run.apply(costs::RULES, located(pair).chain(located(&self.costs)));
@@ -175,7 +184,7 @@ impl Observations {
     pub(crate) fn check_invoice(
         &self,
         context: RuleContext,
-        pair: &[(usize, invoice::Observation)],
+        pair: &[(At, invoice::Observation)],
     ) -> Vec<Issue> {
         let mut run = Evaluation::new(context);
         run.apply(invoice::RULES, located(pair).chain(located(&self.invoice)));

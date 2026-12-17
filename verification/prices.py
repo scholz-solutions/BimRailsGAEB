@@ -10,6 +10,7 @@ import bimrails_gaeb as gaeb
 from generate import Draw
 from hypothesis import strategies as st
 from lxml import etree as ET
+from paths import path
 
 Request = tuple[str | None, str | None]
 Requests = dict[Request, tuple[gaeb.Document, ET._ElementTree]]
@@ -151,13 +152,13 @@ def items(original: gaeb.Document, doc: gaeb.Document, tree: ET._ElementTree) ->
     if doc.phase in ("82", "86"):
         changed = ET.fromstring(doc.to_bytes())
         assert not any(e.code == "item.total" for e in original.check_rules())
-        expected_lines = Counter(
-            n.sourceline
+        expected_paths = Counter(
+            path(n)
             for _, n in lines(changed)
             if (item := n.getparent()) is not None and inconsistent(item, str(n.text))
         )
-        found = Counter(e.line for e in doc.check_rules() if e.code == "item.total")
-        assert found == expected_lines
+        found = Counter(e.path for e in doc.check_rules() if e.code == "item.total")
+        assert found == expected_paths
     return len(expected)
 
 

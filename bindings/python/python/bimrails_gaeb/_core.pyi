@@ -8,8 +8,8 @@ Exceptions:
 
 - GaebError (a ValueError subclass) for everything the GAEB core rejects:
   unsupported versions or phases, invalid dates, documents that cannot be
-  read, failed checks. ``code``, ``message``, ``rule_source``, ``line`` and
-  ``column`` describe the cause.
+  read, failed checks. ``code``, ``message``, ``rule_source``, ``path``,
+  ``oz``, ``line`` and ``column`` describe the cause.
 - OSError subclasses for files: ``Schema(path)`` raises FileNotFoundError,
   PermissionError or OSError.
 - TypeError for an argument of the wrong type and ValueError for an unusable
@@ -122,7 +122,10 @@ def business_rules() -> list[BusinessRule]: ...
 
 @final
 class Diagnostic:
-    """A finding or failure; line and column are None without a location."""
+    """A finding or failure, at an element path and OZ where they exist.
+
+    Only a file that is not well-formed XML has line and column instead.
+    """
 
     def __new__(
         cls,
@@ -130,6 +133,8 @@ class Diagnostic:
         code: str,
         message: str,
         rule_source: str | None = None,
+        path: str | None = None,
+        oz: str | None = None,
         line: int | None = None,
         column: int | None = None,
     ) -> Diagnostic: ...
@@ -143,6 +148,10 @@ class Diagnostic:
     @property
     def rule_source(self) -> str | None: ...
     @property
+    def path(self) -> str | None: ...
+    @property
+    def oz(self) -> str | None: ...
+    @property
     def line(self) -> int | None: ...
     @property
     def column(self) -> int | None: ...
@@ -153,6 +162,8 @@ class GaebError(ValueError):
     code: str
     message: str
     rule_source: str | None
+    path: str | None
+    oz: str | None
     line: int | None
     column: int | None
 
@@ -494,20 +505,16 @@ class BillTotal:
 class Loss:
     """Content that a conversion or derivation could not carry over."""
 
-    def __new__(
-        cls, *, path: str, reason: str, original: _Bytes, offset: int
-    ) -> Loss: ...
+    def __new__(cls, *, path: str, reason: str, oz: str | None = None) -> Loss: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __hash__(self) -> int: ...
     def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def path(self) -> str: ...
     @property
+    def oz(self) -> str | None: ...
+    @property
     def reason(self) -> str: ...
-    @property
-    def original(self) -> bytes: ...
-    @property
-    def offset(self) -> int: ...
 
 @final
 class Conversion:
@@ -559,7 +566,7 @@ class Line:
         categories: Sequence[str] = (),
         item: str | None = None,
         index: str | None = None,
-        source: tuple[int, int] | None = None,
+        source: str | None = None,
         quantity: Decimal | None = None,
         unit_price: Decimal | None = None,
         total: Decimal | None = None,
@@ -576,7 +583,7 @@ class Line:
     @property
     def index(self) -> str | None: ...
     @property
-    def source(self) -> tuple[int, int] | None: ...
+    def source(self) -> str | None: ...
     @property
     def quantity(self) -> Decimal | None: ...
     @property
@@ -862,6 +869,7 @@ class Document:
     def __new__(cls, data: _Bytes) -> Document: ...
     def __reduce__(self) -> tuple[Any, ...]: ...
     def to_bytes(self) -> bytes: ...
+    def as_bytes(self) -> bytes: ...
     def derive(
         self, phase: str, date: str, program: str, *, boq_id: str | None = None
     ) -> Derivation: ...
@@ -880,6 +888,8 @@ class Document:
     def family(self) -> str: ...
     @property
     def diagnostics(self) -> tuple[Diagnostic, ...]: ...
+    @property
+    def warnings(self) -> list[Diagnostic]: ...
     @property
     def decimals(self) -> tuple[Field, ...]: ...
 

@@ -9,6 +9,7 @@ same name, compared as two maps.
 from collections.abc import Iterator
 from copy import deepcopy
 
+from canonical import XML_SPACE
 from generate import Draw
 from hypothesis import strategies as st
 from lxml import etree as ET
@@ -40,7 +41,7 @@ def members(node: ET._Element, namespace: str) -> Iterator[tuple[str, object]]:
     count = 0
     counts: dict[str, int] = {}
     for child, text in texts(node):
-        if text and text.strip():
+        if text and text.strip(XML_SPACE):
             count += 1
             yield f"text()[{count}]", text
         if child is not None and isinstance(child.tag, str):
@@ -95,7 +96,7 @@ def change(root: ET._Element, draw: Draw) -> str | None:
     texts = [
         (n, None)
         for n in root.iter("*")
-        if not len(n) and n.text and n.text.strip() and n not in keep
+        if not len(n) and n.text and n.text.strip(XML_SPACE) and n not in keep
     ]
     attributes = [(n, str(key)) for n in root.iter("*") for key in n.attrib]
     options = texts + attributes
@@ -104,7 +105,9 @@ def change(root: ET._Element, draw: Draw) -> str | None:
     node, attribute = draw(st.sampled_from(options))
     before = node.text if attribute is None else node.get(attribute)
     text = st.characters(codec="utf-8", min_codepoint=32, max_codepoint=0xFFFD)
-    after = draw(st.text(text, min_size=1).filter(lambda v: v.strip() and v != before))
+    after = draw(
+        st.text(text, min_size=1).filter(lambda v: v.strip(XML_SPACE) and v != before)
+    )
     if attribute is None:
         node.text = after
     else:

@@ -2,21 +2,24 @@
 //! It also checks an X52 calculation against the bill it prices.
 
 use super::{
-    Node, error,
-    fields::{child, position_number, required, text},
-    parse, positions, scalar,
-    text::label,
+    Source,
+    boq::{self, Entry, position_number},
+    invoice::family,
 };
 use crate::{
-    CostApproach, Decimal, Diagnostic, Document, Profile,
-    cost::{BillId, ElementalCosting, EmbeddedBill},
-    rules::costs::{Bill, Catalog, Definition, Line, Observation, PHASES},
+    At, CostApproach, Decimal, Diagnostic, Document, Profile,
+    generated::central::{self, Element},
+    model::walk,
+    rules::{
+        costs::{Bill, Catalog, Definition, Line, Observation, PHASES},
+        text::label,
+    },
 };
 use std::{borrow::Cow, collections::HashMap};
 
 // GAEB Lib tgCostType/@Key and tgCostApproach/@Key use xs:normalizedString.
-pub(super) fn cost_key<'a>(node: Node<'a, '_>) -> Option<Cow<'a, str>> {
-    node.attribute("Key").map(normalized_key)
+pub(super) fn cost_key(key: Option<&str>) -> Option<Cow<'_, str>> {
+    key.map(normalized_key)
 }
 
 // XSD 1.0 §3.3.1 replaces whitespace left by character references without collapsing it.
@@ -29,154 +32,203 @@ pub(super) fn normalized_key(key: &str) -> Cow<'_, str> {
     }
 }
 
-fn has_text(node: Node<'_, '_>, name: &str, ns: &str) -> bool {
-    node.children()
-        .filter(|n| n.has_tag_name((ns, name)))
-        .flat_map(|n| n.descendants())
-        .any(|n| n.is_text() && n.text().is_some_and(|t| !t.trim().is_empty()))
+fn blank(value: &str) -> bool {
+    value.trim().is_empty()
 }
 
-fn bills<'a>(root: Node<'a, 'a>, profile: Profile) -> impl Iterator<Item = Node<'a, 'a>> {
-    let ns = profile.namespace;
-    root.children()
-        .filter(move |n| n.has_tag_name((ns, profile.family.as_str())))
-        .flat_map(|family| family.children())
-        .filter(move |n| n.has_tag_name((ns, "BoQ")))
+// Whether formatted text holds any character other than whitespace.
+fn has_text(text: &central::PMLText) -> bool {
+    let mut found = false;
+    walk("CostDescription", Element::PMLText(text), &mut |trail| {
+        if let Some(&(_, element)) = trail.last() {
+            element.values(&mut |_, value| found |= !blank(value));
+        }
+    });
+    found
 }
 
-fn definitions<'a>(bill: Node<'a, 'a>, ns: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
-    bill.children()
-        .filter(move |n| n.has_tag_name((ns, "BoQInfo")))
-        .flat_map(|info| info.children())
-        .filter(move |n| n.has_tag_name((ns, "CostType")))
+/// The bills of quantities of a document's family element.
+pub(super) fn bills(root: &central::Root, profile: Profile) -> Vec<&central::BoQ> {
+    match family(root, profile.family.as_str()) {
+        Some(Element::Award(x)) => x.boq.as_deref().into_iter().collect(),
+        Some(Element::Invoice(x)) => x.boq.as_deref().into_iter().collect(),
+        Some(Element::QtyDetermination(x)) => x.boq.as_deref().into_iter().collect(),
+        Some(Element::ElementalCosting(x)) => x.boq.iter().collect(),
+        _ => Vec::new(),
+    }
 }
 
-pub(super) fn observe(root: Node<'_, '_>, profile: Profile) -> Vec<(usize, Observation)> {
+fn definitions(bill: &central::BoQ) -> &[central::CostType] {
+    bill.boq_info.as_deref().map_or(&[], |info| &info.cost_type)
+}
+
+// The items of a bill, in document order.
+fn items(bill: &central::BoQ) -> impl Iterator<Item = &central::Item> {
+    boq::entries("BoQ", Element::BoQ(bill))
+        .into_iter()
+        .filter_map(|(_, entry)| entry.item())
+}
+
+pub(super) fn observe(root: &central::Root, profile: Profile) -> Vec<(At, Observation)> {
     let mut observations = Vec::new();
     if !PHASES.contains(&profile.phase.as_str()) {
         return observations;
     }
-    let ns = profile.namespace;
     for bill in bills(root, profile) {
         let mut types = Catalog::default();
-        for kind in definitions(bill, ns) {
+        for kind in definitions(bill) {
             let fields = Definition {
-                description: has_text(kind, "CostDescription", ns),
-                unit: has_text(kind, "CostTypeUnit", ns),
-                markup: kind.children().any(|n| n.has_tag_name((ns, "Markup"))),
+                description: kind.cost_description.as_deref().is_some_and(has_text),
+                unit: kind.cost_type_unit.as_deref().is_some_and(|u| !blank(u)),
+                markup: kind.markup.is_some(),
             };
-            observations.push((kind.range().start, types.define(cost_key(kind), fields)));
+            observations.push((
+                At::of(kind.at),
+                types.define(cost_key(kind.key.as_deref()), fields),
+            ));
         }
-        for item in super::items(bill, ns) {
-            for n in item
-                .children()
-                .filter(|n| n.has_tag_name((ns, "CostApproach")))
-            {
-                observations.push((n.range().start, types.reference(cost_key(n).as_deref())));
+        for item in items(bill) {
+            for n in &item.cost_approach {
+                observations.push((
+                    At::of(n.at),
+                    types.reference(cost_key(n.key.as_deref()).as_deref()),
+                ));
             }
         }
     }
     observations
 }
 
-fn calculation_bill<'a>(root: Node<'a, 'a>, profile: Profile) -> Result<Bill<'a>, Diagnostic> {
-    let ns = profile.namespace;
-    let family = required(root, profile.family.as_str())?;
-    let info = match profile.family {
-        crate::Family::Award => "AwardInfo",
-        crate::Family::ElementalCosting => "ECInfo",
-        _ => return Err(error(family, "gaeb.phase", "expected a bill of quantities")),
+// GAEB 3.2–3.4 tgTextComplement: the bidder additions a position asks for, by label.
+fn complements(entry: Entry<'_>) -> Vec<(At, (bool, &str))> {
+    let (name, element) = match entry {
+        Entry::Item(x) => ("Item", Element::Item(x)),
+        Entry::Markup(x) => ("MarkupItem", Element::MarkupItem(x)),
     };
-    let currency = child(family, info)
-        .and_then(|n| child(n, "Cur"))
-        .and_then(|n| Some((n.range().start, scalar(n)?)));
-    let bill = required(family, "BoQ")?;
-    if let Some(extra) = bill
-        .next_siblings()
-        .skip(1)
-        .find(|n| n.has_tag_name((ns, "BoQ")))
-    {
-        return Err(error(extra, "bill.ambiguous", "expected one bill"));
-    }
+    let mut out = Vec::new();
+    walk(name, element, &mut |trail| {
+        if let Some(&(_, Element::TextComplement(gap))) = trail.last()
+            && gap.kind.as_deref() == Some("Bidder")
+            && let Some(mark) = &gap.mark_lbl
+        {
+            out.push((At::of(gap.at), label(mark.lexical())));
+        }
+    });
+    out
+}
+
+fn calculation_bill<'a>(
+    root: &'a central::Root,
+    profile: Profile,
+    src: Source<'_>,
+) -> Result<Bill<'a>, Diagnostic> {
+    let (_, top) = root.element();
+    let group = family(root, profile.family.as_str()).ok_or_else(|| {
+        src.error(
+            At::of(top.at()),
+            "gaeb.missing",
+            &format!("missing {}", profile.family.as_str()),
+        )
+    })?;
+    let currency =
+        |info: Option<&'a String>, at| info.map(|cur| (At::child(at, "Cur"), cur.clone()));
+    let (currency, bills, at) = match group {
+        Element::Award(x) if profile.family == crate::Family::Award => (
+            x.award_info
+                .as_deref()
+                .and_then(|i| currency(i.cur.as_ref(), i.at)),
+            x.boq.as_deref().map_or(&[][..], std::slice::from_ref),
+            x.at,
+        ),
+        Element::ElementalCosting(x) => (
+            x.ec_info
+                .as_deref()
+                .and_then(|i| currency(i.cur.as_ref(), i.at)),
+            x.boq.as_slice(),
+            x.at,
+        ),
+        _ => {
+            return Err(src.error(
+                At::of(group.at()),
+                "gaeb.phase",
+                "expected a bill of quantities",
+            ));
+        }
+    };
+    let bill = match bills {
+        [] => return Err(src.error(At::of(at), "gaeb.missing", "missing BoQ")),
+        [bill] => bill,
+        [_, extra, ..] => {
+            return Err(src.error(At::of(extra.at), "bill.ambiguous", "expected one bill"));
+        }
+    };
     let mut lines = vec![];
-    for node in positions(bill, ns) {
-        let approaches = node
-            .children()
-            .filter(|n| n.has_tag_name((ns, "CostApproach")))
-            .map(|n| n.range().start)
-            .collect();
-        let complements = node
-            .descendants()
-            .filter(|n| {
-                n.has_tag_name((ns, "TextComplement")) && n.attribute("Kind") == Some("Bidder")
-            })
-            .filter_map(|n| Some((n.range().start, label(n.attribute("MarkLbl")?))))
-            .collect();
+    for (trail, entry) in boq::entries("BoQ", Element::BoQ(bill)) {
         lines.push(Line {
-            number: position_number(node, ns)?,
-            offset: node.range().start,
-            surcharge: node.has_tag_name((ns, "MarkupItem")),
-            approaches,
-            complements,
+            number: position_number(&trail, entry, src)?,
+            offset: At::of(entry.at()),
+            surcharge: entry.is_markup(),
+            approaches: entry.item().map_or_else(Vec::new, |item| {
+                item.cost_approach.iter().map(|n| At::of(n.at)).collect()
+            }),
+            complements: complements(entry),
         });
     }
     Ok(Bill { currency, lines })
 }
 
-fn units<'a>(bill: Node<'a, 'a>, ns: &'static str) -> HashMap<Cow<'a, str>, Option<String>> {
+fn units(bill: &central::BoQ) -> HashMap<Cow<'_, str>, Option<String>> {
     let mut units = HashMap::new();
-    for kind in definitions(bill, ns) {
-        if let Some(key) = cost_key(kind) {
+    for kind in definitions(bill) {
+        if let Some(key) = cost_key(kind.key.as_deref()) {
             units
                 .entry(key)
                 .and_modify(|unit| *unit = None)
-                .or_insert_with(|| text(kind, "CostTypeUnit"));
+                .or_insert_with(|| kind.cost_type_unit.clone());
         }
     }
     units
 }
 
 fn approach(
-    item: Node<'_, '_>,
-    node: Node<'_, '_>,
+    item: &central::Item,
+    node: &central::CostApproach,
     catalog: &HashMap<Cow<'_, str>, Option<String>>,
+    src: Source<'_>,
 ) -> Result<CostApproach, Diagnostic> {
     let id = item
-        .attribute("ID")
-        .ok_or_else(|| error(item, "gaeb.missing", "missing Item/@ID"))?;
-    let normalized =
-        cost_key(node).ok_or_else(|| error(node, "gaeb.missing", "missing CostApproach/@Key"))?;
+        .id
+        .as_deref()
+        .ok_or_else(|| src.error(At::of(item.at), "gaeb.missing", "missing Item/@ID"))?;
+    let normalized = cost_key(node.key.as_deref())
+        .ok_or_else(|| src.error(At::of(node.at), "gaeb.missing", "missing CostApproach/@Key"))?;
     let key = normalized.as_ref();
     // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2. Keys are local to the containing BoQ.
     // A blank unit is no unit transferred, so the cost type's unit applies.
-    let blank = |s: &String| !s.trim().is_empty();
-    let unit = text(node, "CostApproachQU")
-        .filter(blank)
+    let unit = node
+        .cost_approach_qu
+        .clone()
+        .filter(|s| !blank(s))
         .or_else(|| catalog.get(key)?.clone())
-        .filter(blank)
+        .filter(|s| !blank(s))
         .ok_or_else(|| {
-            error(
-                node,
+            src.error(
+                At::of(node.at),
                 "cost.unit",
                 "missing or ambiguous unit (GAEB 3.2 §10.2, 3.3/3.4 §10.3.2)",
             )
         })?;
-    let number = |name| {
-        let Some(field) = child(node, name) else {
-            return Ok(None);
-        };
-        let value = scalar(field).unwrap_or_default();
-        if value.trim().is_empty() {
-            return Ok(None);
-        }
-        Decimal::parse(&value)
-            .filter(|v| v.fits(13, 3))
-            .map(Some)
-            .ok_or_else(|| error(field, "gaeb.number", "expected tgDecimal_13_3"))
+    let number = |value: Option<&Decimal>, name| match value {
+        Some(v) if !v.fits(13, 3) => Err(src.error(
+            At::child(node.at, name),
+            "gaeb.number",
+            "expected tgDecimal_13_3",
+        )),
+        _ => Ok(value.cloned()),
     };
-    let quantity = number("CostApproachQty")?;
-    let performance = number("Performance")?;
-    let value = number("Value")?;
+    let quantity = number(node.cost_approach_qty.as_ref(), "CostApproachQty")?;
+    let performance = number(node.performance.as_ref(), "Performance")?;
+    let value = number(node.value_.as_ref(), "Value")?;
     Ok(CostApproach {
         item_id: id.to_owned(),
         key: normalized.into_owned(),
@@ -189,81 +241,12 @@ fn approach(
     })
 }
 
-#[derive(Debug)]
-pub(super) struct Projection {
-    pub model: ElementalCosting,
-    pub price_errors: Vec<Diagnostic>,
-    approach_errors: Vec<Diagnostic>,
-}
-
-fn retain<T>(value: Result<T, Diagnostic>, errors: &mut Vec<Diagnostic>) -> Option<T> {
-    match value {
-        Ok(value) => Some(value),
-        Err(issue) => {
-            errors.push(issue);
-            None
-        }
-    }
-}
-
-fn approaches<'a>(
-    bill: Node<'a, 'a>,
-    ns: &'static str,
-) -> impl Iterator<Item = Result<CostApproach, Diagnostic>> {
-    let catalog = units(bill, ns);
-    super::items(bill, ns)
-        .flat_map(move |item| {
-            item.children()
-                .filter(move |n| n.has_tag_name((ns, "CostApproach")))
-                .map(move |node| (item, node))
-        })
-        .map(move |(item, node)| approach(item, node, &catalog))
-}
-
-pub(super) fn project(root: Node<'_, '_>, profile: Profile) -> Result<Projection, Diagnostic> {
-    let family = required(root, "ElementalCosting")?;
-    let ns = profile.namespace;
-    let currency = child(family, "ECInfo").and_then(|i| text(i, "Cur"));
-    let elements = child(family, "ECBody").map(|body| super::reconcile::elements(body, profile));
-    let mut price_errors = Vec::new();
-    let mut approach_errors = Vec::new();
-    let additions = retain(super::reconcile::additions(family, ns), &mut price_errors);
-    let mut embedded = std::collections::BTreeMap::new();
-    for bill in bills(root, profile) {
-        let identity = BillId {
-            offset: bill.range().start,
-            id: bill
-                .attribute("ID")
-                .map(super::fields::token)
-                .map(str::to_owned),
-        };
-        let prices = additions.as_ref().and_then(|entries| {
-            retain(
-                super::reconcile::priced(bill, ns, currency.clone(), entries),
-                &mut price_errors,
-            )
-        });
-        embedded.insert(
-            identity,
-            EmbeddedBill {
-                prices,
-                approaches: approaches(bill, ns)
-                    .filter_map(|entry| retain(entry, &mut approach_errors))
-                    .collect(),
-            },
-        );
-    }
-    let model = ElementalCosting {
-        offset: family.range().start,
-        currency,
-        elements,
-        bills: embedded,
-    };
-    Ok(Projection {
-        model,
-        price_errors,
-        approach_errors,
-    })
+fn approaches(bill: &central::BoQ, src: Source<'_>) -> Vec<Result<CostApproach, Diagnostic>> {
+    let catalog = units(bill);
+    items(bill)
+        .flat_map(|item| item.cost_approach.iter().map(move |node| (item, node)))
+        .map(|(item, node)| approach(item, node, &catalog, src))
+        .collect()
 }
 
 impl<T: crate::CostSource> crate::Translated<'_, T> {
@@ -281,10 +264,11 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
         if target.phase != "52" {
             return Err(Diagnostic::unlocated("gaeb.phase", "expected X52").into());
         }
-        let left = parse(self.source)?;
-        let right = parse(calculation)?;
-        let findings = calculation_bill(left.root_element(), source)?
-            .compare(&calculation_bill(right.root_element(), target)?);
+        let missing = || Diagnostic::unlocated("gaeb.identity", "no central model");
+        let left = self.source.central().ok_or_else(missing)?;
+        let right = calculation.central().ok_or_else(missing)?;
+        let findings = calculation_bill(left, source, self.source.source())?
+            .compare(&calculation_bill(right, target, calculation.source())?);
         let issues = calculation
             .content
             .observations
@@ -308,16 +292,13 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
                 Diagnostic::unlocated("gaeb.phase", "expected X50, X51, X52 or X80").into(),
             );
         }
-        if profile.family == crate::Family::ElementalCosting {
-            let projection = self.source.elemental_projection()?;
-            if let Some(issue) = projection.approach_errors.first() {
-                return Err(issue.clone().into());
-            }
-            return Ok(projection.model.approaches().cloned().collect());
-        }
-        let doc = parse(self.source)?;
-        bills(doc.root_element(), profile)
-            .flat_map(|bill| approaches(bill, profile.namespace))
+        let root = self
+            .source
+            .central()
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
+        bills(root, profile)
+            .into_iter()
+            .flat_map(|bill| approaches(bill, self.source.source()))
             .map(|result| result.map_err(Into::into))
             .collect()
     }

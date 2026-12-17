@@ -1,48 +1,44 @@
 //! Writes the `GAEBInfo` creation date and issuing program of a reissued or edited document.
 //! GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2.
 
-use super::{
-    Node, error,
-    fields::child,
-    parse,
-    tree::{Place, Tree},
-    written,
-};
-use crate::{Diagnostic, Document, IssueData, SchemaValidator};
+use crate::{At, Diagnostic, Document, IssueData, SchemaValidator, generated::central as c};
 
 // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2; tgGAEBInfo(QD).
-pub(super) fn header<'a>(
-    tree: &mut Tree,
-    root: Node<'a, 'a>,
+pub(super) fn header<'m>(
+    doc: &Document,
+    model: &'m mut c::Root,
     data: &IssueData<'_>,
-) -> Result<Node<'a, 'a>, Diagnostic> {
-    let info =
-        child(root, "GAEBInfo").ok_or_else(|| error(root, "gaeb.missing", "missing GAEBInfo"))?;
-    let issued =
-        child(info, "Date").ok_or_else(|| error(info, "gaeb.missing", "missing GAEBInfo/Date"))?;
-    let creation = data
-        .date
-        .ok_or_else(|| error(issued, "phase.date", "missing creation date"))?;
-    tree.set_text(Tree::node(issued), creation.as_str());
-    if data.program.chars().count() > 60 {
-        return Err(error(
-            info,
-            "phase.program",
-            "ProgSystem exceeds 60 characters",
+) -> Result<&'m mut c::GAEBInfo, Diagnostic> {
+    let root = model.element().1.at();
+    let info = match model {
+        c::Root::GAEB(g) => g.gaeb_info.as_deref_mut(),
+        c::Root::GAEBCost(g) => g.gaeb_info.as_deref_mut(),
+    }
+    .ok_or_else(|| doc.at(At::of(root), "gaeb.missing", "missing GAEBInfo".into()))?;
+    if info.date.is_none() {
+        return Err(doc.at(
+            At::of(info.at),
+            "gaeb.missing",
+            "missing GAEBInfo/Date".into(),
         ));
     }
-    if data.program.is_empty() {
-        return Ok(info);
+    let creation = data.date.ok_or_else(|| {
+        doc.at(
+            At::child(info.at, "Date"),
+            "phase.date",
+            "missing creation date".into(),
+        )
+    })?;
+    info.date = Some(creation.as_str().to_owned());
+    if data.program.chars().count() > 60 {
+        return Err(doc.at(
+            At::of(info.at),
+            "phase.program",
+            "ProgSystem exceeds 60 characters".into(),
+        ));
     }
-    if let Some(program) = child(info, "ProgSystem") {
-        tree.set_text(Tree::node(program), data.program);
-    } else {
-        let after = Tree::node(child(info, "Time").unwrap_or(issued));
-        let ns = info.tag_name().namespace().unwrap_or_default();
-        let field = tree.new_in(Tree::node(info), ns, "ProgSystem");
-        let text = tree.new_text(data.program);
-        tree.attach(text, Place::End(field));
-        tree.insert_indented(field, Place::After(after));
+    if !data.program.is_empty() {
+        info.prog_system = Some(data.program.to_owned());
     }
     Ok(info)
 }
@@ -60,21 +56,23 @@ impl Document {
         program: &str,
     ) -> Result<Self, crate::Error> {
         self.identified()?;
-        let xml = parse(self)?;
-        let root = xml.root_element();
+        let mut model = self
+            .central()
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?
+            .clone();
         // BVBS Texterstellung 3.3 §2.13 requires the issuing program and version.
         if program.trim().is_empty() {
-            return Err(error(root, "phase.program", "missing ProgSystem").into());
+            let root = At::of(model.element().1.at());
+            return Err(self
+                .at(root, "phase.program", "missing ProgSystem".into())
+                .into());
         }
         let issuer = IssueData::try_new(date, program, None)?;
-        let mut tree = Tree::read(&xml);
-        let info = header(&mut tree, root, &issuer)?;
-        for name in ["Time", "ProgName", "Certific"] {
-            if let Some(node) = child(info, name) {
-                tree.remove_indented(Tree::node(node));
-            }
-        }
-        let result = written(&tree)?;
+        let info = header(self, &mut model, &issuer)?;
+        info.time = None;
+        info.prog_name = None;
+        info.certific = None;
+        let result = self.rewrite(&model)?;
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());
         }

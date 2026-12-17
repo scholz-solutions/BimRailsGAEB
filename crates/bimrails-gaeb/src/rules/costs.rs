@@ -47,19 +47,19 @@ type Label<'a> = (bool, &'a str);
 
 pub(crate) struct Line<'a> {
     pub number: PositionNumber,
-    pub offset: usize,
+    pub offset: crate::At,
     pub surcharge: bool,
-    pub approaches: Vec<usize>,
-    pub complements: Vec<(usize, Label<'a>)>,
+    pub approaches: Vec<crate::At>,
+    pub complements: Vec<(crate::At, Label<'a>)>,
 }
 
 pub(crate) struct Bill<'a> {
-    pub currency: Option<(usize, String)>,
+    pub currency: Option<(crate::At, String)>,
     pub lines: Vec<Line<'a>>,
 }
 
 impl Bill<'_> {
-    pub(crate) fn compare(&self, calculation: &Self) -> Vec<(usize, Observation)> {
+    pub(crate) fn compare(&self, calculation: &Self) -> Vec<(crate::At, Observation)> {
         let mut findings = Vec::new();
         if let (Some((_, expected)), Some((at, actual))) = (&self.currency, &calculation.currency)
             && expected != actual

@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -19,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) style: Option<String>,
     pub(crate) items: Vec<V1Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -37,7 +40,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -95,6 +101,7 @@ impl V1 {
             class: self.class,
             style: self.style,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -120,7 +127,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Li, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -152,7 +159,7 @@ impl V1 {
                     }
                 }
                 central::LiMember::Br(x) => {
-                    if let Some(y) = Some(x.clone()) {
+                    if let Some(y) = Some(to.fits(x, &[Facet::MaxLength(0)])) {
                         v.items.push(V1Member::Br(y));
                     }
                 }
@@ -181,6 +188,7 @@ pub(crate) struct V2 {
     pub(crate) style: Option<String>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -201,7 +209,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -264,6 +275,7 @@ impl V2 {
             class: self.class,
             style: self.style,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -292,7 +304,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Li, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -324,7 +336,7 @@ impl V2 {
                     }
                 }
                 central::LiMember::Br(x) => {
-                    if let Some(y) = Some(x.clone()) {
+                    if let Some(y) = Some(to.fits(x, &[Facet::MaxLength(0)])) {
                         v.items.push(V2Member::Br(y));
                     }
                 }
@@ -359,6 +371,7 @@ pub(crate) struct V3 {
     pub(crate) style: Option<String>,
     pub(crate) items: Vec<V3Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -376,7 +389,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -433,6 +449,7 @@ impl V3 {
             class: self.class,
             style: self.style,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -457,7 +474,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Li, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -516,6 +533,7 @@ pub(crate) struct V4 {
     pub(crate) style: Option<String>,
     pub(crate) items: Vec<V4Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -536,7 +554,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -599,6 +620,7 @@ impl V4 {
             class: self.class,
             style: self.style,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -627,7 +649,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Li, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -659,7 +681,7 @@ impl V4 {
                     }
                 }
                 central::LiMember::Br(x) => {
-                    if let Some(y) = Some(x.clone()) {
+                    if let Some(y) = Some(to.fits(x, &[Facet::MaxLength(0)])) {
                         v.items.push(V4Member::Br(y));
                     }
                 }
@@ -693,6 +715,7 @@ pub(crate) struct V5 {
     pub(crate) style: Option<String>,
     pub(crate) items: Vec<V5Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -708,7 +731,10 @@ static GRAMMAR_5: LazyLock<Regex> =
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -755,6 +781,7 @@ impl V5 {
         let mut c = central::Li {
             style: self.style,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for m in self.items {
@@ -774,7 +801,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Li, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -806,7 +833,7 @@ impl V5 {
                     }
                 }
                 central::LiMember::Br(x) => {
-                    if let Some(y) = Some(x.clone()) {
+                    if let Some(y) = Some(to.fits(x, &[Facet::MaxLength(0)])) {
                         v.items.push(V5Member::Br(y));
                     }
                 }

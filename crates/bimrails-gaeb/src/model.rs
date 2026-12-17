@@ -8,6 +8,40 @@ use crate::generated::open::Open;
 use crate::generated::schemas::Xsd;
 use crate::xml::{Content, Xml};
 
+/// Where an element was read from: the start of its tag in the decoded
+/// source, which [`crate::Document`] turns into a path and an OZ. Elements
+/// the library creates have none. Where an element was read from does not
+/// change what it is, so all origins compare equal.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Origin(pub(crate) Option<usize>);
+
+impl Origin {
+    pub(crate) fn of(node: roxmltree::Node<'_, '_>) -> Self {
+        Self(Some(node.range().start))
+    }
+
+    /// The start of the tag in the decoded source.
+    pub(crate) const fn offset(self) -> Option<usize> {
+        self.0
+    }
+
+    /// The start of the tag, or 0 for an element the library created.
+    pub(crate) const fn start(self) -> usize {
+        match self.0 {
+            Some(offset) => offset,
+            None => 0,
+        }
+    }
+}
+
+impl PartialEq for Origin {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Origin {}
+
 /// An element that did not fit its XSD, as it was written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kept {
@@ -22,6 +56,9 @@ pub struct Kept {
 pub struct Lost {
     /// Where it is in the central model, such as `/GAEB/Award/BoQ/BoQInfo/Name`.
     pub path: String,
+    /// The nearest element read from a document that holds it, and the rest
+    /// of the path below that element, such as `/Name`.
+    pub within: Option<(Origin, String)>,
     /// What is lost.
     pub reason: String,
 }
@@ -30,8 +67,58 @@ pub struct Lost {
 pub(crate) struct To {
     schema: Xsd,
     path: Vec<String>,
+    // The elements read from a document on the path: depth and origin.
+    read: Vec<(usize, Origin)>,
     /// What the XSD cannot hold, in document order.
     pub(crate) lost: Vec<Lost>,
+    /// The elements the XSD requires and the model lacks.
+    pub(crate) missing: Vec<Lost>,
+    /// The values the XSD's length and digit facets do not admit.
+    pub(crate) invalid: Vec<Lost>,
+}
+
+/// A length or digit facet of an XSD simple type.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Facet {
+    MaxLength(usize),
+    TotalDigits(usize),
+    FractionDigits(usize),
+}
+
+/// A simple value an XSD facet can restrict.
+pub(crate) trait Restricted: Clone {
+    /// Why the value does not meet the facet, if it does not.
+    fn violates(&self, facet: Facet) -> Option<String>;
+}
+
+impl Restricted for String {
+    fn violates(&self, facet: Facet) -> Option<String> {
+        match facet {
+            Facet::MaxLength(max) if self.chars().count() > max => Some(format!(
+                "longer than the {max} characters of the target XSD"
+            )),
+            _ => None,
+        }
+    }
+}
+
+impl Restricted for crate::Decimal {
+    fn violates(&self, facet: Facet) -> Option<String> {
+        let token = self.lexical().trim().trim_start_matches(['+', '-']);
+        let (integer, fraction) = token.split_once('.').unwrap_or((token, ""));
+        let fraction = fraction.trim_end_matches('0');
+        let integer = integer.trim_start_matches('0');
+        let digits = integer.len().saturating_add(fraction.len());
+        match facet {
+            Facet::TotalDigits(max) if digits > max => {
+                Some(format!("more than the {max} digits of the target XSD"))
+            }
+            Facet::FractionDigits(max) if fraction.len() > max => Some(format!(
+                "more than the {max} fraction digits of the target XSD"
+            )),
+            _ => None,
+        }
+    }
 }
 
 impl To {
@@ -39,7 +126,10 @@ impl To {
         Self {
             schema,
             path: vec!["GAEB".to_owned()],
+            read: Vec::new(),
             lost: Vec::new(),
+            missing: Vec::new(),
+            invalid: Vec::new(),
         }
     }
 
@@ -53,10 +143,27 @@ impl To {
     }
 
     fn lose(&mut self, path: String, reason: &str) {
-        self.lost.push(Lost {
-            path,
-            reason: reason.to_owned(),
+        let lost = self.place(path, reason);
+        self.lost.push(lost);
+    }
+
+    fn place(&self, path: String, reason: &str) -> Lost {
+        let within = self.read.last().map(|&(depth, at)| {
+            let rest = self.path.get(depth..).unwrap_or_default();
+            let mut below = String::new();
+            for step in rest {
+                below.push('/');
+                below.push_str(step);
+            }
+            let here = self.here();
+            below.push_str(path.get(here.len()..).unwrap_or_default());
+            (at, below)
         });
+        Lost {
+            path,
+            within,
+            reason: reason.to_owned(),
+        }
     }
 
     /// Enter a child element; `index` counts equally named siblings from 1,
@@ -71,10 +178,22 @@ impl To {
 
     pub(crate) fn leave(&mut self) {
         self.path.pop();
+        let depth = self.path.len();
+        while self.read.last().is_some_and(|&(d, _)| d > depth) {
+            self.read.pop();
+        }
     }
 
     /// The element as written, if the target XSD is the one it was read with.
-    pub(crate) fn kept(&mut self, kept: Option<&Kept>) -> Option<Xml> {
+    /// Every element passes here first, with where it was read from.
+    pub(crate) fn kept(&mut self, kept: Option<&Kept>, at: Origin) -> Option<Xml> {
+        if at.0.is_some() {
+            let depth = self.path.len();
+            while self.read.last().is_some_and(|&(d, _)| d >= depth) {
+                self.read.pop();
+            }
+            self.read.push((depth, at));
+        }
         let kept = kept?;
         if kept.schema == self.schema {
             return Some(kept.xml.clone());
@@ -85,6 +204,27 @@ impl To {
             "the element does not fit its XSD and is written from what could be read",
         );
         None
+    }
+
+    /// The value, noting each facet of the target XSD it does not meet.
+    pub(crate) fn fits<T: Restricted>(&mut self, value: &T, facets: &[Facet]) -> T {
+        for &facet in facets {
+            if let Some(reason) = value.violates(facet) {
+                let here = self.here();
+                let invalid = self.place(here, &reason);
+                self.invalid.push(invalid);
+            }
+        }
+        value.clone()
+    }
+
+    /// Note a required element of the target XSD that has no value.
+    pub(crate) fn require(&mut self, present: bool, name: &str) {
+        if !present {
+            let path = format!("{}/{name}", self.here());
+            let missing = self.place(path, "required by the target XSD");
+            self.missing.push(missing);
+        }
     }
 
     pub(crate) fn lose_text(&mut self, present: bool, _name: &str) {
@@ -340,6 +480,127 @@ impl Open for Hand {
                 attributes: Vec::new(),
                 content: vec![Content::Text(x.lexical().to_owned())],
             }),
+        }
+    }
+}
+
+/// An element with the elements around it, outermost first.
+pub(crate) type Trail<'a> = [(&'static str, central::Element<'a>)];
+
+/// Visit `root` and every element below it in the order of the XSD, each
+/// with its trail: the root first, the element itself last.
+pub(crate) fn walk<'a>(
+    name: &'static str,
+    root: central::Element<'a>,
+    f: &mut dyn FnMut(&Trail<'a>),
+) {
+    fn visit<'a>(
+        trail: &mut Vec<(&'static str, central::Element<'a>)>,
+        f: &mut dyn FnMut(&Trail<'a>),
+    ) {
+        f(trail);
+        let Some(&(_, element)) = trail.last() else {
+            return;
+        };
+        let mut children = Vec::new();
+        element.children(&mut |name, child| children.push((name, child)));
+        for child in children {
+            trail.push(child);
+            visit(trail, f);
+            trail.pop();
+        }
+    }
+    visit(&mut vec![(name, root)], f);
+}
+
+/// Visit `root` and every element below it in the order of the XSD, each
+/// with the names of the elements around it, the element's own name last.
+pub(crate) fn walk_mut(
+    name: &'static str,
+    root: central::ElementMut<'_>,
+    f: &mut dyn FnMut(&[&'static str], &mut central::ElementMut<'_>),
+) {
+    fn visit(
+        trail: &mut Vec<&'static str>,
+        name: &'static str,
+        mut element: central::ElementMut<'_>,
+        f: &mut dyn FnMut(&[&'static str], &mut central::ElementMut<'_>),
+    ) {
+        trail.push(name);
+        f(trail, &mut element);
+        element.children_mut(&mut |child, inner| visit(trail, child, inner, f));
+        trail.pop();
+    }
+    visit(&mut Vec::new(), name, root, f);
+}
+
+/// The text of a child element with simple content.
+pub(crate) fn text<'a>(element: central::Element<'a>, name: &str) -> Option<&'a str> {
+    let mut found = None;
+    element.values(&mut |child, value| {
+        if found.is_none() && child == name {
+            found = Some(value);
+        }
+    });
+    found
+}
+
+/// The value of an attribute.
+pub(crate) fn attribute<'a>(element: central::Element<'a>, name: &str) -> Option<&'a str> {
+    let mut found = None;
+    element.attributes(&mut |attribute, value| {
+        if found.is_none() && attribute == name {
+            found = Some(value);
+        }
+    });
+    found
+}
+
+/// The characters of an element and of every element below it, in the order
+/// of the XSD.
+pub(crate) fn characters(name: &'static str, element: central::Element<'_>) -> String {
+    let mut out = String::new();
+    walk(name, element, &mut |trail| {
+        if let Some(&(_, element)) = trail.last() {
+            element.values(&mut |name, value| {
+                if name.is_empty() {
+                    out.push_str(value);
+                }
+            });
+        }
+    });
+    out
+}
+
+/// Whether the element has a child element of this name.
+pub(crate) fn has(element: central::Element<'_>, name: &str) -> bool {
+    let mut found = text(element, name).is_some();
+    element.children(&mut |child, _| found |= child == name);
+    found
+}
+
+impl central::Root {
+    /// The entry element, to change.
+    pub(crate) fn element_mut(&mut self) -> (&'static str, central::ElementMut<'_>) {
+        match self {
+            Self::GAEB(x) => ("GAEB", central::ElementMut::GAEB(x)),
+            Self::GAEBCost(x) => ("GAEB", central::ElementMut::GAEBCost(x)),
+        }
+    }
+
+    /// The entry element.
+    pub(crate) fn element(&self) -> (&'static str, central::Element<'_>) {
+        match self {
+            Self::GAEB(x) => ("GAEB", central::Element::GAEB(x)),
+            Self::GAEBCost(x) => ("GAEB", central::Element::GAEBCost(x)),
+        }
+    }
+
+    /// The GAEB document, unless it is an elemental costing.
+    pub(crate) fn gaeb(&self) -> Option<&central::GAEB> {
+        match self {
+            Self::GAEB(x) => Some(x),
+            Self::GAEBCost(_) => None,
         }
     }
 }

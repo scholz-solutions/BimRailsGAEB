@@ -1,30 +1,31 @@
 //! Checks of billed markups against the surcharge base of the billed contract items.
 //! A `SubQty` covers its share of the billed amount (GAEB 3.2 §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9).
 
-use super::{Line, Observation, PositionNumber, Pricing, Statement};
+use super::{Line, Observation, PositionNumber, Statement};
 use crate::{
     Decimal,
     award::totals::share_of,
     bill::{MarkupReference, Portion},
     pricing::{Basis, surcharge},
+    translator::boq::{Entry, markup, yes},
 };
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
 
-type Replies<'a> = HashMap<&'a PositionNumber, Option<&'a Pricing>>;
+type Replies<'a> = HashMap<&'a PositionNumber, Option<Entry<'a>>>;
 // The billed amount and the contract quantity of each ordered item.
 type Amounts<'a> = HashMap<&'a str, (&'a BigDecimal, Option<&'a Decimal>)>;
 
-fn active(line: &Line) -> bool {
-    !line.cancelled && !line.unapproved
-}
-
-fn billed<'a>(line: &Line, replies: &Replies<'a>, zero: &'a BigDecimal) -> Option<&'a BigDecimal> {
-    if !active(line) {
+fn billed<'a>(
+    line: &Line<'_>,
+    replies: &Replies<'a>,
+    zero: &'a BigDecimal,
+) -> Option<&'a BigDecimal> {
+    if !line.active() {
         return Some(zero);
     }
     match replies.get(&line.number) {
-        Some(Some(Pricing::BilledItem(Some(it)))) => Some(it.value()),
+        Some(Some(Entry::Item(x))) => x.it.as_ref().map(Decimal::value),
         None => Some(zero),
         _ => None,
     }
@@ -49,32 +50,35 @@ fn listed(references: &[MarkupReference], amounts: &Amounts<'_>) -> Option<BigDe
 }
 
 fn compare(
-    line: &Line,
+    line: &Line<'_>,
     basis: &mut Basis,
     references: &Amounts<'_>,
     replies: &Replies<'_>,
-    at: usize,
-) -> Option<(usize, Observation)> {
-    let Pricing::OrderedMarkup {
-        kind,
-        rate,
-        discount,
-        references: items,
-    } = &line.pricing
-    else {
+    at: crate::At,
+) -> Option<(crate::At, Observation)> {
+    let Entry::Markup(ordered) = line.entry else {
         return None;
     };
-    let list = listed(items, references);
-    let base = basis.surcharge_base(kind, list.as_ref())?;
-    if !active(line) || base == 0 {
+    let list = listed(&line.references, references);
+    let kind = markup(ordered.markup_type.as_deref());
+    let base = basis.surcharge_base(&kind, list.as_ref())?;
+    if !line.active() || base == 0 {
         return None;
     }
     match replies.get(&line.number) {
-        Some(Some(Pricing::BilledMarkup {
-            basis: Some((offset, stated)),
-            ..
-        })) if stated.value() != base => Some((*offset, Observation::MarkupBase)),
-        None if surcharge(base, rate.as_ref()?, discount.as_ref()) != 0 => {
+        Some(Some(Entry::Markup(billed))) => {
+            let stated = billed.it_markup.as_ref()?;
+            (stated.value() != base).then_some((
+                crate::At::child(billed.at, "ITMarkup"),
+                Observation::MarkupBase,
+            ))
+        }
+        None if surcharge(
+            base,
+            ordered.markup.as_ref()?,
+            ordered.discount_pcnt.as_ref(),
+        ) != 0 =>
+        {
             Some((at, Observation::MarkupMissing))
         }
         _ => None,
@@ -82,12 +86,12 @@ fn compare(
 }
 
 pub(super) fn check(
-    contract: &Statement,
-    invoice: &Statement,
+    contract: &Statement<'_>,
+    invoice: &Statement<'_>,
     replies: &Replies<'_>,
-    issues: &mut Vec<(usize, Observation)>,
+    issues: &mut Vec<(crate::At, Observation)>,
 ) {
-    if !invoice.bill || !contract.lines.iter().any(|line| line.pricing.is_markup()) {
+    if !invoice.bill || !contract.lines.iter().any(|line| line.entry.is_markup()) {
         return;
     }
     let zero = BigDecimal::default();
@@ -95,28 +99,20 @@ pub(super) fn check(
         .lines
         .iter()
         .filter_map(|line| {
-            if let Pricing::OrderedItem {
-                id: Some(id),
-                quantity,
-                ..
-            } = &line.pricing
-            {
-                Some((
-                    id.as_str(),
-                    (billed(line, replies, &zero)?, quantity.as_ref()),
-                ))
-            } else {
-                None
-            }
+            let item = line.entry.item()?;
+            Some((
+                item.id.as_deref()?,
+                (billed(line, replies, &zero)?, item.qty.as_ref()),
+            ))
         })
         .collect();
     let mut groups = HashMap::new();
     for line in &contract.lines {
         let basis: &mut Basis = groups.entry(&line.number.categories).or_default();
-        if let Pricing::OrderedItem { marked, .. } = &line.pricing {
-            basis.include(*marked, billed(line, replies, &zero));
+        if let Entry::Item(item) = line.entry {
+            basis.include(yes(item.markup_it.as_ref()), billed(line, replies, &zero));
         } else {
-            issues.extend(compare(line, basis, &amounts, replies, invoice.offset));
+            issues.extend(compare(line, basis, &amounts, replies, invoice.at));
         }
     }
 }

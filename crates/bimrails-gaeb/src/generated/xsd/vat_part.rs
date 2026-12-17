@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) total_net_part: Option<Decimal>,
     pub(crate) vat_amount: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> =
@@ -27,7 +30,10 @@ static GRAMMAR_1: LazyLock<Regex> =
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -70,6 +76,7 @@ impl V1 {
         let mut c = central::VATPart {
             vat_pcnt: self.vat_pcnt,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.total_net_part {
@@ -81,7 +88,9 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::VATPart, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.total_net_part.is_some(), "TotalNetPart");
+            to.require(c.vat_amount.is_some(), "VATAmount");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -89,10 +98,14 @@ impl V1 {
         }
         let mut v = Self::default();
         v.vat_pcnt.clone_from(&c.vat_pcnt);
-        v.total_net_part = to.one("TotalNetPart", c.total_net_part.as_ref(), |x, _| {
-            Some(x.clone())
+        v.total_net_part = to.one("TotalNetPart", c.total_net_part.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
         });
-        v.vat_amount = to.one("VATAmount", c.vat_amount.as_ref(), |x, _| Some(x.clone()));
+        v.vat_amount = to.one("VATAmount", c.vat_amount.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(13)]))
+        });
+        to.require(v.total_net_part.is_some(), "TotalNetPart");
+        to.require(v.vat_amount.is_some(), "VATAmount");
         v
     }
 }

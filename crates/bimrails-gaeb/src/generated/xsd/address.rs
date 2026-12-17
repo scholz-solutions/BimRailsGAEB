@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -32,6 +34,7 @@ pub(crate) struct V1 {
     pub(crate) vatid: Option<String>,
     pub(crate) bank: Vec<super::bank::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -40,7 +43,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -174,6 +180,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Address {
         let mut c = central::Address {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name1 {
@@ -227,33 +234,69 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Address, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name1.is_some(), "Name1");
+            to.require(c.street.is_some(), "Street");
+            to.require(c.p_code.is_some(), "PCode");
+            to.require(c.city.is_some(), "City");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name1 = to.one("Name1", c.name1.as_ref(), |x, _| Some(x.clone()));
-        v.name2 = to.one("Name2", c.name2.as_ref(), |x, _| Some(x.clone()));
-        v.name3 = to.one("Name3", c.name3.as_ref(), |x, _| Some(x.clone()));
-        v.name4 = to.one("Name4", c.name4.as_ref(), |x, _| Some(x.clone()));
-        v.street = to.one("Street", c.street.as_ref(), |x, _| Some(x.clone()));
-        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, _| Some(x.clone()));
-        v.city = to.one("City", c.city.as_ref(), |x, _| Some(x.clone()));
-        v.country = to.one("Country", c.country.as_ref(), |x, _| Some(x.clone()));
-        v.iln = to.one("ILN", c.iln.as_ref(), |x, _| Some(x.clone()));
+        v.name1 = to.one("Name1", c.name1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name2 = to.one("Name2", c.name2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name3 = to.one("Name3", c.name3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name4 = to.one("Name4", c.name4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.street = to.one("Street", c.street.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.city = to.one("City", c.city.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.country = to.one("Country", c.country.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.iln = to.one("ILN", c.iln.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.contact = to.one("Contact", c.contact.as_ref(), |x, _| Some(x.clone()));
-        v.phone = to.one("Phone", c.phone.as_ref(), |x, _| Some(x.clone()));
-        v.fax = to.one("Fax", c.fax.as_ref(), |x, _| Some(x.clone()));
-        v.email = to.one("Email", c.email.as_ref(), |x, _| Some(x.clone()));
-        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, _| Some(x.clone()));
+        v.contact = to.one("Contact", c.contact.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.phone = to.one("Phone", c.phone.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.fax = to.one("Fax", c.fax.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.email = to.one("Email", c.email.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(256)]))
+        });
+        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.bank = to.many("Bank", &c.bank, |x, to| {
             Some(super::bank::V1::from_central(x, to))
         });
+        to.require(v.name1.is_some(), "Name1");
+        to.require(v.street.is_some(), "Street");
+        to.require(v.p_code.is_some(), "PCode");
+        to.require(v.city.is_some(), "City");
         v
     }
 }
@@ -278,6 +321,7 @@ pub(crate) struct V2 {
     pub(crate) vatid: Option<String>,
     pub(crate) bank: Vec<super::bank::V2>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -286,7 +330,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -420,6 +467,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Address {
         let mut c = central::Address {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name1 {
@@ -473,33 +521,69 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Address, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name1.is_some(), "Name1");
+            to.require(c.street.is_some(), "Street");
+            to.require(c.p_code.is_some(), "PCode");
+            to.require(c.city.is_some(), "City");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name1 = to.one("Name1", c.name1.as_ref(), |x, _| Some(x.clone()));
-        v.name2 = to.one("Name2", c.name2.as_ref(), |x, _| Some(x.clone()));
-        v.name3 = to.one("Name3", c.name3.as_ref(), |x, _| Some(x.clone()));
-        v.name4 = to.one("Name4", c.name4.as_ref(), |x, _| Some(x.clone()));
-        v.street = to.one("Street", c.street.as_ref(), |x, _| Some(x.clone()));
-        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, _| Some(x.clone()));
-        v.city = to.one("City", c.city.as_ref(), |x, _| Some(x.clone()));
-        v.country = to.one("Country", c.country.as_ref(), |x, _| Some(x.clone()));
-        v.iln = to.one("ILN", c.iln.as_ref(), |x, _| Some(x.clone()));
+        v.name1 = to.one("Name1", c.name1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name2 = to.one("Name2", c.name2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name3 = to.one("Name3", c.name3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name4 = to.one("Name4", c.name4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.street = to.one("Street", c.street.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.city = to.one("City", c.city.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.country = to.one("Country", c.country.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.iln = to.one("ILN", c.iln.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
-        v.contact = to.one("Contact", c.contact.as_ref(), |x, _| Some(x.clone()));
-        v.phone = to.one("Phone", c.phone.as_ref(), |x, _| Some(x.clone()));
-        v.fax = to.one("Fax", c.fax.as_ref(), |x, _| Some(x.clone()));
-        v.email = to.one("Email", c.email.as_ref(), |x, _| Some(x.clone()));
-        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, _| Some(x.clone()));
+        v.contact = to.one("Contact", c.contact.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.phone = to.one("Phone", c.phone.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.fax = to.one("Fax", c.fax.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.email = to.one("Email", c.email.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(256)]))
+        });
+        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.bank = to.many("Bank", &c.bank, |x, to| {
             Some(super::bank::V2::from_central(x, to))
         });
+        to.require(v.name1.is_some(), "Name1");
+        to.require(v.street.is_some(), "Street");
+        to.require(v.p_code.is_some(), "PCode");
+        to.require(v.city.is_some(), "City");
         v
     }
 }
@@ -524,6 +608,7 @@ pub(crate) struct V3 {
     pub(crate) vatid: Option<String>,
     pub(crate) bank: Vec<super::bank::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -532,7 +617,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -666,6 +754,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Address {
         let mut c = central::Address {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name1 {
@@ -719,33 +808,69 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Address, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name1.is_some(), "Name1");
+            to.require(c.street.is_some(), "Street");
+            to.require(c.p_code.is_some(), "PCode");
+            to.require(c.city.is_some(), "City");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name1 = to.one("Name1", c.name1.as_ref(), |x, _| Some(x.clone()));
-        v.name2 = to.one("Name2", c.name2.as_ref(), |x, _| Some(x.clone()));
-        v.name3 = to.one("Name3", c.name3.as_ref(), |x, _| Some(x.clone()));
-        v.name4 = to.one("Name4", c.name4.as_ref(), |x, _| Some(x.clone()));
-        v.street = to.one("Street", c.street.as_ref(), |x, _| Some(x.clone()));
-        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, _| Some(x.clone()));
-        v.city = to.one("City", c.city.as_ref(), |x, _| Some(x.clone()));
-        v.country = to.one("Country", c.country.as_ref(), |x, _| Some(x.clone()));
-        v.iln = to.one("ILN", c.iln.as_ref(), |x, _| Some(x.clone()));
+        v.name1 = to.one("Name1", c.name1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name2 = to.one("Name2", c.name2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name3 = to.one("Name3", c.name3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name4 = to.one("Name4", c.name4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.street = to.one("Street", c.street.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.city = to.one("City", c.city.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.country = to.one("Country", c.country.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.iln = to.one("ILN", c.iln.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.contact = to.one("Contact", c.contact.as_ref(), |x, _| Some(x.clone()));
-        v.phone = to.one("Phone", c.phone.as_ref(), |x, _| Some(x.clone()));
-        v.fax = to.one("Fax", c.fax.as_ref(), |x, _| Some(x.clone()));
-        v.email = to.one("Email", c.email.as_ref(), |x, _| Some(x.clone()));
-        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, _| Some(x.clone()));
+        v.contact = to.one("Contact", c.contact.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.phone = to.one("Phone", c.phone.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.fax = to.one("Fax", c.fax.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.email = to.one("Email", c.email.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(256)]))
+        });
+        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.bank = to.many("Bank", &c.bank, |x, to| {
             Some(super::bank::V1::from_central(x, to))
         });
+        to.require(v.name1.is_some(), "Name1");
+        to.require(v.street.is_some(), "Street");
+        to.require(v.p_code.is_some(), "PCode");
+        to.require(v.city.is_some(), "City");
         v
     }
 }
@@ -770,6 +895,7 @@ pub(crate) struct V4 {
     pub(crate) vatid: Option<String>,
     pub(crate) bank: Vec<super::bank::V3>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -778,7 +904,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -912,6 +1041,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Address {
         let mut c = central::Address {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.name1 {
@@ -965,33 +1095,65 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Address, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.name1.is_some(), "Name1");
+            to.require(c.p_code.is_some(), "PCode");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.name1 = to.one("Name1", c.name1.as_ref(), |x, _| Some(x.clone()));
-        v.name2 = to.one("Name2", c.name2.as_ref(), |x, _| Some(x.clone()));
-        v.name3 = to.one("Name3", c.name3.as_ref(), |x, _| Some(x.clone()));
-        v.name4 = to.one("Name4", c.name4.as_ref(), |x, _| Some(x.clone()));
-        v.street = to.one("Street", c.street.as_ref(), |x, _| Some(x.clone()));
-        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, _| Some(x.clone()));
-        v.city = to.one("City", c.city.as_ref(), |x, _| Some(x.clone()));
-        v.country = to.one("Country", c.country.as_ref(), |x, _| Some(x.clone()));
-        v.iln = to.one("ILN", c.iln.as_ref(), |x, _| Some(x.clone()));
+        v.name1 = to.one("Name1", c.name1.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name2 = to.one("Name2", c.name2.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name3 = to.one("Name3", c.name3.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.name4 = to.one("Name4", c.name4.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.street = to.one("Street", c.street.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.p_code = to.one("PCode", c.p_code.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.city = to.one("City", c.city.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.country = to.one("Country", c.country.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.iln = to.one("ILN", c.iln.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V2::from_central(x, to))
         });
-        v.contact = to.one("Contact", c.contact.as_ref(), |x, _| Some(x.clone()));
-        v.phone = to.one("Phone", c.phone.as_ref(), |x, _| Some(x.clone()));
-        v.fax = to.one("Fax", c.fax.as_ref(), |x, _| Some(x.clone()));
-        v.email = to.one("Email", c.email.as_ref(), |x, _| Some(x.clone()));
-        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, _| Some(x.clone()));
+        v.contact = to.one("Contact", c.contact.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(40)]))
+        });
+        v.phone = to.one("Phone", c.phone.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.fax = to.one("Fax", c.fax.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
+        });
+        v.email = to.one("Email", c.email.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(256)]))
+        });
+        v.vatid = to.one("VATID", c.vatid.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(80)]))
+        });
         v.bank = to.many("Bank", &c.bank, |x, to| {
             Some(super::bank::V3::from_central(x, to))
         });
+        to.require(v.name1.is_some(), "Name1");
+        to.require(v.p_code.is_some(), "PCode");
         v
     }
 }

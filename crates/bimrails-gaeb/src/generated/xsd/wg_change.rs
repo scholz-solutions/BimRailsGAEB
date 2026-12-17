@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) red_price_comp: Option<Decimal>,
     pub(crate) items: Vec<V1Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -37,7 +40,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -101,6 +107,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::WgChange {
         let mut c = central::WgChange {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_ref_wage {
@@ -129,18 +136,19 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::WgChange, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_ref_wage.is_some(), "LblRefWage");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.lbl_ref_wage = to.one("LblRefWage", c.lbl_ref_wage.as_ref(), |x, _| {
-            Some(x.clone())
+        v.lbl_ref_wage = to.one("LblRefWage", c.lbl_ref_wage.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(120)]))
         });
-        v.red_price_comp = to.one("RedPriceComp", c.red_price_comp.as_ref(), |x, _| {
-            Some(x.clone())
+        v.red_price_comp = to.one("RedPriceComp", c.red_price_comp.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
@@ -173,13 +181,16 @@ impl V1 {
                     }
                 }
                 central::WgChangeMember::WgChangeRate(x) => {
-                    if let Some(y) = Some(x.clone()) {
+                    if let Some(y) =
+                        Some(to.fits(x, &[Facet::FractionDigits(4), Facet::TotalDigits(6)]))
+                    {
                         v.items.push(V1Member::WgChangeRate(y));
                     }
                 }
             }
             to.leave();
         }
+        to.require(v.lbl_ref_wage.is_some(), "LblRefWage");
         v
     }
 }
@@ -191,6 +202,7 @@ pub(crate) struct V2 {
     pub(crate) red_price_comp: Option<Decimal>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -203,12 +215,15 @@ pub(crate) enum V2Member {
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:LblRefWage (?:RedPriceComp )?(?:(?:(?:(?:RefBoQ |RefLotNo |RefLotGrNo |RefItem ))+WgChangeRate ))+)$").expect("generated grammar")
+    Regex::new("^(?:LblRefWage (?:RedPriceComp )?(?:(?:(?:(?:RefBoQ |RefLotNo |RefLotGrNo |RefItem ))+(?:WgChangeRate )?))+)$").expect("generated grammar")
 });
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -272,6 +287,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::WgChange {
         let mut c = central::WgChange {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_ref_wage {
@@ -300,18 +316,19 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::WgChange, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_ref_wage.is_some(), "LblRefWage");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.lbl_ref_wage = to.one("LblRefWage", c.lbl_ref_wage.as_ref(), |x, _| {
-            Some(x.clone())
+        v.lbl_ref_wage = to.one("LblRefWage", c.lbl_ref_wage.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(120)]))
         });
-        v.red_price_comp = to.one("RedPriceComp", c.red_price_comp.as_ref(), |x, _| {
-            Some(x.clone())
+        v.red_price_comp = to.one("RedPriceComp", c.red_price_comp.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
         });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
@@ -344,13 +361,196 @@ impl V2 {
                     }
                 }
                 central::WgChangeMember::WgChangeRate(x) => {
-                    if let Some(y) = Some(x.clone()) {
+                    if let Some(y) =
+                        Some(to.fits(x, &[Facet::FractionDigits(4), Facet::TotalDigits(6)]))
+                    {
                         v.items.push(V2Member::WgChangeRate(y));
                     }
                 }
             }
             to.leave();
         }
+        to.require(v.lbl_ref_wage.is_some(), "LblRefWage");
+        v
+    }
+}
+
+/// A variant of `WgChange`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V3 {
+    pub(crate) lbl_ref_wage: Option<String>,
+    pub(crate) red_price_comp: Option<Decimal>,
+    pub(crate) items: Vec<V3Member>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V3Member {
+    RefBoQ(Box<super::ref_boq::V1>),
+    RefLotNo(Box<super::ref_boq_ctgy::V1>),
+    RefLotGrNo(Box<super::ref_lot_grp::V1>),
+    RefItem(Box<super::ref_item::V1>),
+    WgChangeRate(Decimal),
+}
+
+static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:LblRefWage (?:RedPriceComp )?(?:(?:(?:(?:RefBoQ |RefLotNo |RefLotGrNo |RefItem ))+WgChangeRate ))+)$").expect("generated grammar")
+});
+
+impl V3 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "LblRefWage" => {
+                    let x = r.text(c);
+                    r.set(&mut v.lbl_ref_wage, x, "LblRefWage");
+                }
+                "RedPriceComp" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.red_price_comp, x, "RedPriceComp");
+                }
+                "RefBoQ" => v
+                    .items
+                    .extend(Some(Box::new(super::ref_boq::V1::read(r, c))).map(V3Member::RefBoQ)),
+                "RefLotNo" => v.items.extend(
+                    Some(Box::new(super::ref_boq_ctgy::V1::read(r, c))).map(V3Member::RefLotNo),
+                ),
+                "RefLotGrNo" => v.items.extend(
+                    Some(Box::new(super::ref_lot_grp::V1::read(r, c))).map(V3Member::RefLotGrNo),
+                ),
+                "RefItem" => v
+                    .items
+                    .extend(Some(Box::new(super::ref_item::V1::read(r, c))).map(V3Member::RefItem)),
+                "WgChangeRate" => v
+                    .items
+                    .extend(r.text_decimal(c).map(V3Member::WgChangeRate)),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_3);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.lbl_ref_wage {
+            w.text_element("LblRefWage", x);
+        }
+        if let Some(x) = &self.red_price_comp {
+            w.decimal_element("RedPriceComp", x);
+        }
+        for m in &self.items {
+            match m {
+                V3Member::RefBoQ(x) => x.write(w, "RefBoQ"),
+                V3Member::RefLotNo(x) => x.write(w, "RefLotNo"),
+                V3Member::RefLotGrNo(x) => x.write(w, "RefLotGrNo"),
+                V3Member::RefItem(x) => x.write(w, "RefItem"),
+                V3Member::WgChangeRate(x) => w.decimal_element("WgChangeRate", x),
+            }
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::WgChange {
+        let mut c = central::WgChange {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.lbl_ref_wage {
+            c.lbl_ref_wage = Some(x);
+        }
+        if let Some(x) = self.red_price_comp {
+            c.red_price_comp = Some(x);
+        }
+        for m in self.items {
+            match m {
+                V3Member::RefBoQ(x) => c.items.push(central::WgChangeMember::RefBoQ(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V3Member::RefLotNo(x) => c.items.push(central::WgChangeMember::RefLotNo(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V3Member::RefLotGrNo(x) => c.items.push(central::WgChangeMember::RefLotGrNo(
+                    Box::new((*x).into_central(s)),
+                )),
+                V3Member::RefItem(x) => c.items.push(central::WgChangeMember::RefItem(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V3Member::WgChangeRate(x) => c.items.push(central::WgChangeMember::WgChangeRate(x)),
+            }
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::WgChange, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_ref_wage.is_some(), "LblRefWage");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.lbl_ref_wage = to.one("LblRefWage", c.lbl_ref_wage.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(120)]))
+        });
+        v.red_price_comp = to.one("RedPriceComp", c.red_price_comp.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::WgChangeMember::RefBoQ(x) => {
+                    if let Some(y) = Some(super::ref_boq::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::RefBoQ(y));
+                    }
+                }
+                central::WgChangeMember::RefLotNo(x) => {
+                    if let Some(y) =
+                        Some(super::ref_boq_ctgy::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V3Member::RefLotNo(y));
+                    }
+                }
+                central::WgChangeMember::RefLotGrNo(x) => {
+                    if let Some(y) = Some(super::ref_lot_grp::V1::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V3Member::RefLotGrNo(y));
+                    }
+                }
+                central::WgChangeMember::RefItem(x) => {
+                    if let Some(y) = Some(super::ref_item::V1::from_central(x, to)).map(Box::new) {
+                        v.items.push(V3Member::RefItem(y));
+                    }
+                }
+                central::WgChangeMember::WgChangeRate(x) => {
+                    if let Some(y) =
+                        Some(to.fits(x, &[Facet::FractionDigits(4), Facet::TotalDigits(6)]))
+                    {
+                        v.items.push(V3Member::WgChangeRate(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        to.require(v.lbl_ref_wage.is_some(), "LblRefWage");
         v
     }
 }

@@ -226,8 +226,7 @@ def refused(
         # Selected positions refer to positions left out (tgRefItem).
         assert linked(tree, choice.chosen, choice.selection), exc.message
         outcome = "reference outside the selection"
-    if exc.line is not None:
-        located([exc])
+    located([exc])
     oracle.record("supplement", f"refused {outcome}")
 
 

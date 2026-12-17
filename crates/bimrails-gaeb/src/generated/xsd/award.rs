@@ -4,6 +4,7 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -25,6 +26,7 @@ pub(crate) struct V1 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V1Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,7 +41,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -127,6 +132,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -166,7 +172,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -217,6 +224,7 @@ impl V1 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -235,6 +243,7 @@ pub(crate) struct V2 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V2Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -249,7 +258,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -344,6 +356,7 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -386,7 +399,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -439,6 +453,7 @@ impl V2 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -455,6 +470,7 @@ pub(crate) struct V3 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V3Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -469,7 +485,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -550,6 +569,7 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -586,7 +606,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -635,6 +656,7 @@ impl V3 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -648,6 +670,7 @@ pub(crate) struct V4 {
     pub(crate) boq: Option<Box<super::boq::V4>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
@@ -656,7 +679,10 @@ static GRAMMAR_4: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -717,6 +743,7 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -737,7 +764,10 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -773,6 +803,9 @@ impl V4 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -787,6 +820,7 @@ pub(crate) struct V5 {
     pub(crate) boq: Option<Box<super::boq::V5>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -796,7 +830,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -861,6 +898,7 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -884,7 +922,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -922,6 +961,7 @@ impl V5 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -939,6 +979,7 @@ pub(crate) struct V6 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V6Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -953,7 +994,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1041,6 +1085,7 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1080,7 +1125,10 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1131,6 +1179,9 @@ impl V6 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
         v
     }
 }
@@ -1148,6 +1199,7 @@ pub(crate) struct V7 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V7Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1162,7 +1214,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1250,6 +1305,7 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1289,7 +1345,10 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1340,6 +1399,9 @@ impl V7 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
         v
     }
 }
@@ -1358,6 +1420,7 @@ pub(crate) struct V8 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V8Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1372,7 +1435,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1467,6 +1533,7 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1509,7 +1576,8 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1562,6 +1630,7 @@ impl V8 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -1575,6 +1644,7 @@ pub(crate) struct V9 {
     pub(crate) boq: Option<Box<super::boq::V11>>,
     pub(crate) items: Vec<V9Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1588,7 +1658,10 @@ static GRAMMAR_9: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1650,6 +1723,7 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1674,7 +1748,11 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1712,6 +1790,10 @@ impl V9 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -1725,6 +1807,7 @@ pub(crate) struct V10 {
     pub(crate) ctr: Option<Box<super::ctr::V4>>,
     pub(crate) boq: Option<Box<super::boq::V12>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> =
@@ -1732,7 +1815,10 @@ static GRAMMAR_10: LazyLock<Regex> =
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1793,6 +1879,7 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1813,7 +1900,12 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1849,6 +1941,11 @@ impl V10 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -1863,6 +1960,7 @@ pub(crate) struct V11 {
     pub(crate) boq: Option<Box<super::boq::V13>>,
     pub(crate) items: Vec<V11Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1877,7 +1975,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1946,6 +2047,7 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -1973,7 +2075,12 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.indiv_agr_info.is_some(), "IndivAgrInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2013,6 +2120,11 @@ impl V11 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.indiv_agr_info.is_some(), "IndivAgrInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -2027,6 +2139,7 @@ pub(crate) struct V12 {
     pub(crate) boq: Option<Box<super::boq::V14>>,
     pub(crate) items: Vec<V12Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2040,7 +2153,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2109,6 +2225,7 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -2136,7 +2253,12 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2176,6 +2298,11 @@ impl V12 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -2193,6 +2320,7 @@ pub(crate) struct V13 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V13Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2207,7 +2335,10 @@ static GRAMMAR_13: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2295,6 +2426,7 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -2334,7 +2466,8 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2385,6 +2518,7 @@ impl V13 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -2403,6 +2537,7 @@ pub(crate) struct V14 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V14Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2417,7 +2552,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2512,6 +2650,7 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -2554,7 +2693,8 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2607,6 +2747,7 @@ impl V14 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -2623,6 +2764,7 @@ pub(crate) struct V15 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V15Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2637,7 +2779,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2718,6 +2863,7 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -2754,7 +2900,8 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2803,6 +2950,7 @@ impl V15 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -2816,6 +2964,7 @@ pub(crate) struct V16 {
     pub(crate) boq: Option<Box<super::boq::V18>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -2824,7 +2973,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2885,6 +3037,7 @@ impl V16 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -2905,7 +3058,10 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2941,6 +3097,9 @@ impl V16 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -2955,6 +3114,7 @@ pub(crate) struct V17 {
     pub(crate) boq: Option<Box<super::boq::V19>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -2964,7 +3124,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3029,6 +3192,7 @@ impl V17 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -3052,7 +3216,8 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3090,6 +3255,7 @@ impl V17 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -3107,6 +3273,7 @@ pub(crate) struct V18 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V18Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3121,7 +3288,10 @@ static GRAMMAR_18: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3209,6 +3379,7 @@ impl V18 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -3248,7 +3419,10 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3299,6 +3473,9 @@ impl V18 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
         v
     }
 }
@@ -3316,6 +3493,7 @@ pub(crate) struct V19 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V19Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3330,7 +3508,10 @@ static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3418,6 +3599,7 @@ impl V19 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -3457,7 +3639,10 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3508,6 +3693,9 @@ impl V19 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
         v
     }
 }
@@ -3525,6 +3713,7 @@ pub(crate) struct V20 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V20Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3539,7 +3728,10 @@ static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V20 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3627,6 +3819,7 @@ impl V20 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -3666,7 +3859,8 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3717,6 +3911,7 @@ impl V20 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -3735,6 +3930,7 @@ pub(crate) struct V21 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V21Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3749,7 +3945,10 @@ static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3844,6 +4043,7 @@ impl V21 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -3886,7 +4086,8 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3939,6 +4140,7 @@ impl V21 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -3955,6 +4157,7 @@ pub(crate) struct V22 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V22Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3969,7 +4172,10 @@ static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4050,6 +4256,7 @@ impl V22 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -4086,7 +4293,8 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4135,6 +4343,7 @@ impl V22 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -4143,11 +4352,12 @@ impl V22 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V23 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V4>>,
+    pub(crate) award_info: Option<Box<super::award_info::V19>>,
     pub(crate) ctr: Option<Box<super::ctr::V9>>,
     pub(crate) boq: Option<Box<super::boq::V26>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
@@ -4156,7 +4366,10 @@ static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4170,7 +4383,7 @@ impl V23 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V4::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V19::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "CTR" => {
@@ -4217,6 +4430,7 @@ impl V23 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -4237,7 +4451,10 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4250,7 +4467,7 @@ impl V23 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V4::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V19::from_central(x, to)).map(Box::new)
         });
         v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
             Some(super::ctr::V9::from_central(x, to)).map(Box::new)
@@ -4273,6 +4490,9 @@ impl V23 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -4281,12 +4501,13 @@ impl V23 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V24 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V19>>,
+    pub(crate) award_info: Option<Box<super::award_info::V20>>,
     pub(crate) ctr: Option<Box<super::ctr::V8>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) boq: Option<Box<super::boq::V27>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
@@ -4296,7 +4517,10 @@ static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4310,7 +4534,7 @@ impl V24 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V19::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V20::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "CTR" => {
@@ -4361,6 +4585,7 @@ impl V24 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -4384,7 +4609,8 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4396,7 +4622,7 @@ impl V24 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V19::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V20::from_central(x, to)).map(Box::new)
         });
         v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
             Some(super::ctr::V8::from_central(x, to)).map(Box::new)
@@ -4422,6 +4648,7 @@ impl V24 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -4430,7 +4657,7 @@ impl V24 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V25 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V20>>,
+    pub(crate) award_info: Option<Box<super::award_info::V21>>,
     pub(crate) own: Option<Box<super::own::V10>>,
     pub(crate) requester: Vec<super::requester::V3>,
     pub(crate) ctr: Option<Box<super::ctr::V10>>,
@@ -4439,6 +4666,7 @@ pub(crate) struct V25 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V25Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4453,7 +4681,10 @@ static GRAMMAR_25: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4467,7 +4698,7 @@ impl V25 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V20::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V21::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
@@ -4541,6 +4772,7 @@ impl V25 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -4580,7 +4812,10 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4590,7 +4825,7 @@ impl V25 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V20::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V21::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
             Some(super::own::V10::from_central(x, to)).map(Box::new)
@@ -4631,6 +4866,9 @@ impl V25 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
         v
     }
 }
@@ -4639,7 +4877,7 @@ impl V25 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V26 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V20>>,
+    pub(crate) award_info: Option<Box<super::award_info::V21>>,
     pub(crate) own: Option<Box<super::own::V10>>,
     pub(crate) requester: Vec<super::requester::V3>,
     pub(crate) ctr: Option<Box<super::ctr::V10>>,
@@ -4648,6 +4886,7 @@ pub(crate) struct V26 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V26Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4662,7 +4901,10 @@ static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4676,7 +4918,7 @@ impl V26 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V20::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V21::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
@@ -4750,6 +4992,7 @@ impl V26 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -4789,7 +5032,10 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4799,7 +5045,7 @@ impl V26 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V20::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V21::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
             Some(super::own::V10::from_central(x, to)).map(Box::new)
@@ -4840,6 +5086,9 @@ impl V26 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
         v
     }
 }
@@ -4858,6 +5107,7 @@ pub(crate) struct V27 {
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
     pub(crate) items: Vec<V27Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -4872,7 +5122,10 @@ static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4967,6 +5220,7 @@ impl V27 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5009,7 +5263,8 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5062,6 +5317,7 @@ impl V27 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
@@ -5070,11 +5326,12 @@ impl V27 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V28 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V21>>,
+    pub(crate) award_info: Option<Box<super::award_info::V22>>,
     pub(crate) own: Option<Box<super::own::V11>>,
     pub(crate) boq: Option<Box<super::boq::V33>>,
     pub(crate) items: Vec<V28Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -5088,7 +5345,10 @@ static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5102,7 +5362,7 @@ impl V28 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V21::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V22::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
@@ -5150,6 +5410,7 @@ impl V28 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5174,7 +5435,11 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5188,7 +5453,7 @@ impl V28 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V21::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V22::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
             Some(super::own::V11::from_central(x, to)).map(Box::new)
@@ -5212,6 +5477,10 @@ impl V28 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -5225,6 +5494,7 @@ pub(crate) struct V29 {
     pub(crate) ctr: Option<Box<super::ctr::V11>>,
     pub(crate) boq: Option<Box<super::boq::V12>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_29: LazyLock<Regex> =
@@ -5232,7 +5502,10 @@ static GRAMMAR_29: LazyLock<Regex> =
 
 impl V29 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5293,6 +5566,7 @@ impl V29 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5313,7 +5587,12 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5349,6 +5628,11 @@ impl V29 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -5363,6 +5647,7 @@ pub(crate) struct V30 {
     pub(crate) boq: Option<Box<super::boq::V13>>,
     pub(crate) items: Vec<V30Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -5377,7 +5662,10 @@ static GRAMMAR_30: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5446,6 +5734,7 @@ impl V30 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5473,7 +5762,12 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.indiv_agr_info.is_some(), "IndivAgrInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5514,6 +5808,11 @@ impl V30 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.indiv_agr_info.is_some(), "IndivAgrInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -5522,12 +5821,13 @@ impl V30 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V31 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V22>>,
+    pub(crate) award_info: Option<Box<super::award_info::V23>>,
     pub(crate) own: Option<Box<super::own::V12>>,
     pub(crate) ctr: Option<Box<super::ctr::V11>>,
     pub(crate) boq: Option<Box<super::boq::V34>>,
     pub(crate) items: Vec<V31Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -5541,7 +5841,10 @@ static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5555,7 +5858,7 @@ impl V31 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V22::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V23::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
@@ -5610,6 +5913,7 @@ impl V31 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5637,7 +5941,12 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5650,7 +5959,7 @@ impl V31 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V22::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V23::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
             Some(super::own::V12::from_central(x, to)).map(Box::new)
@@ -5677,6 +5986,11 @@ impl V31 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -5685,15 +5999,16 @@ impl V31 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V32 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V23>>,
+    pub(crate) award_info: Option<Box<super::award_info::V24>>,
     pub(crate) own: Option<Box<super::own::V13>>,
     pub(crate) requester: Vec<super::requester::V4>,
     pub(crate) ctr: Option<Box<super::ctr::V12>>,
     pub(crate) add_text: Vec<super::add_text::V2>,
     pub(crate) boq: Option<Box<super::boq::V35>>,
-    pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
+    pub(crate) wg_change: Option<Box<super::wg_change::V2>>,
     pub(crate) items: Vec<V32Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -5708,7 +6023,10 @@ static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5722,7 +6040,7 @@ impl V32 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V23::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V24::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
@@ -5740,7 +6058,7 @@ impl V32 {
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "WgChange" => {
-                    let x = Some(Box::new(super::wg_change::V1::read(r, c)));
+                    let x = Some(Box::new(super::wg_change::V2::read(r, c)));
                     r.set(&mut v.wg_change, x, "WgChange");
                 }
                 "CnstSite" => v.items.extend(
@@ -5796,6 +6114,7 @@ impl V32 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5835,7 +6154,9 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5845,7 +6166,7 @@ impl V32 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V23::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V24::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
             Some(super::own::V13::from_central(x, to)).map(Box::new)
@@ -5863,7 +6184,7 @@ impl V32 {
             Some(super::boq::V35::from_central(x, to)).map(Box::new)
         });
         v.wg_change = to.one("WgChange", c.wg_change.as_ref(), |x, to| {
-            Some(super::wg_change::V1::from_central(x, to)).map(Box::new)
+            Some(super::wg_change::V2::from_central(x, to)).map(Box::new)
         });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
@@ -5887,6 +6208,8 @@ impl V32 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -5895,11 +6218,12 @@ impl V32 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V33 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V19>>,
+    pub(crate) award_info: Option<Box<super::award_info::V25>>,
     pub(crate) ctr: Option<Box<super::ctr::V12>>,
     pub(crate) boq: Option<Box<super::boq::V36>>,
-    pub(crate) wg_change: Option<Box<super::wg_change::V2>>,
+    pub(crate) wg_change: Option<Box<super::wg_change::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
@@ -5908,7 +6232,10 @@ static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5922,7 +6249,7 @@ impl V33 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V19::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V25::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "CTR" => {
@@ -5934,7 +6261,7 @@ impl V33 {
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "WgChange" => {
-                    let x = Some(Box::new(super::wg_change::V2::read(r, c)));
+                    let x = Some(Box::new(super::wg_change::V3::read(r, c)));
                     r.set(&mut v.wg_change, x, "WgChange");
                 }
                 _ => r.unexpected(c),
@@ -5969,6 +6296,7 @@ impl V33 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -5989,7 +6317,9 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6002,7 +6332,7 @@ impl V33 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V19::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V25::from_central(x, to)).map(Box::new)
         });
         v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
             Some(super::ctr::V12::from_central(x, to)).map(Box::new)
@@ -6011,7 +6341,7 @@ impl V33 {
             Some(super::boq::V36::from_central(x, to)).map(Box::new)
         });
         v.wg_change = to.one("WgChange", c.wg_change.as_ref(), |x, to| {
-            Some(super::wg_change::V2::from_central(x, to)).map(Box::new)
+            Some(super::wg_change::V3::from_central(x, to)).map(Box::new)
         });
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for m in &c.items {
@@ -6025,6 +6355,8 @@ impl V33 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
@@ -6032,6 +6364,225 @@ impl V33 {
 /// A variant of `Award`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V34 {
+    pub(crate) dp: Option<String>,
+    pub(crate) award_info: Option<Box<super::award_info::V24>>,
+    pub(crate) own: Option<Box<super::own::V14>>,
+    pub(crate) requester: Vec<super::requester::V4>,
+    pub(crate) ctr: Option<Box<super::ctr::V13>>,
+    pub(crate) add_text: Vec<super::add_text::V2>,
+    pub(crate) boq: Option<Box<super::boq::V35>>,
+    pub(crate) wg_change: Option<Box<super::wg_change::V2>>,
+    pub(crate) items: Vec<V34Member>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V34Member {
+    CnstSite(Box<super::cnst_site::V11>),
+    NotifSite(Box<super::notif_site::V4>),
+}
+
+static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:DP (?:AwardInfo )?(?:OWN )?(?:Requester )*(?:CTR )?(?:(?:CnstSite (?:NotifSite )?))*(?:AddText )*BoQ (?:WgChange )?)$").expect("generated grammar")
+});
+
+impl V34 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "DP" => {
+                    let x = r.text(c);
+                    r.set(&mut v.dp, x, "DP");
+                }
+                "AwardInfo" => {
+                    let x = Some(Box::new(super::award_info::V24::read(r, c)));
+                    r.set(&mut v.award_info, x, "AwardInfo");
+                }
+                "OWN" => {
+                    let x = Some(Box::new(super::own::V14::read(r, c)));
+                    r.set(&mut v.own, x, "OWN");
+                }
+                "Requester" => v.requester.extend(Some(super::requester::V4::read(r, c))),
+                "CTR" => {
+                    let x = Some(Box::new(super::ctr::V13::read(r, c)));
+                    r.set(&mut v.ctr, x, "CTR");
+                }
+                "AddText" => v.add_text.extend(Some(super::add_text::V2::read(r, c))),
+                "BoQ" => {
+                    let x = Some(Box::new(super::boq::V35::read(r, c)));
+                    r.set(&mut v.boq, x, "BoQ");
+                }
+                "WgChange" => {
+                    let x = Some(Box::new(super::wg_change::V2::read(r, c)));
+                    r.set(&mut v.wg_change, x, "WgChange");
+                }
+                "CnstSite" => v.items.extend(
+                    Some(Box::new(super::cnst_site::V11::read(r, c))).map(V34Member::CnstSite),
+                ),
+                "NotifSite" => v.items.extend(
+                    Some(Box::new(super::notif_site::V4::read(r, c))).map(V34Member::NotifSite),
+                ),
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_34);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.dp {
+            w.text_element("DP", x);
+        }
+        if let Some(x) = &self.award_info {
+            x.write(w, "AwardInfo");
+        }
+        if let Some(x) = &self.own {
+            x.write(w, "OWN");
+        }
+        for x in &self.requester {
+            x.write(w, "Requester");
+        }
+        if let Some(x) = &self.ctr {
+            x.write(w, "CTR");
+        }
+        for m in &self.items {
+            match m {
+                V34Member::CnstSite(x) => x.write(w, "CnstSite"),
+                V34Member::NotifSite(x) => x.write(w, "NotifSite"),
+            }
+        }
+        for x in &self.add_text {
+            x.write(w, "AddText");
+        }
+        if let Some(x) = &self.boq {
+            x.write(w, "BoQ");
+        }
+        if let Some(x) = &self.wg_change {
+            x.write(w, "WgChange");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Award {
+        let mut c = central::Award {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.dp {
+            c.dp = Some(x);
+        }
+        if let Some(x) = self.award_info {
+            c.award_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.own {
+            c.own = Some(Box::new((*x).into_central(s)));
+        }
+        for x in self.requester {
+            c.requester.push(x.into_central(s));
+        }
+        if let Some(x) = self.ctr {
+            c.ctr = Some(Box::new((*x).into_central(s)));
+        }
+        for m in self.items {
+            match m {
+                V34Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
+                    (*x).into_central(s),
+                ))),
+                V34Member::NotifSite(x) => c.items.push(central::AwardMember::NotifSite(Box::new(
+                    (*x).into_central(s),
+                ))),
+            }
+        }
+        for x in self.add_text {
+            c.add_text.push(x.into_central(s));
+        }
+        if let Some(x) = self.boq {
+            c.boq = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.wg_change {
+            c.wg_change = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
+        v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
+        v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
+            Some(super::award_info::V24::from_central(x, to)).map(Box::new)
+        });
+        v.own = to.one("OWN", c.own.as_ref(), |x, to| {
+            Some(super::own::V14::from_central(x, to)).map(Box::new)
+        });
+        v.requester = to.many("Requester", &c.requester, |x, to| {
+            Some(super::requester::V4::from_central(x, to))
+        });
+        v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
+            Some(super::ctr::V13::from_central(x, to)).map(Box::new)
+        });
+        v.add_text = to.many("AddText", &c.add_text, |x, to| {
+            Some(super::add_text::V2::from_central(x, to))
+        });
+        v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
+            Some(super::boq::V35::from_central(x, to)).map(Box::new)
+        });
+        v.wg_change = to.one("WgChange", c.wg_change.as_ref(), |x, to| {
+            Some(super::wg_change::V2::from_central(x, to)).map(Box::new)
+        });
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::AwardMember::CnstSite(x) => {
+                    if let Some(y) = Some(super::cnst_site::V11::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V34Member::CnstSite(y));
+                    }
+                }
+                central::AwardMember::NotifSite(x) => {
+                    if let Some(y) = Some(super::notif_site::V4::from_central(x, to)).map(Box::new)
+                    {
+                        v.items.push(V34Member::NotifSite(y));
+                    }
+                }
+            }
+            to.leave();
+        }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
+        v
+    }
+}
+
+/// A variant of `Award`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V35 {
     pub(crate) dp: Option<String>,
     pub(crate) award_info: Option<Box<super::award_info::V12>>,
     pub(crate) indiv_agr_info: Option<Box<super::indiv_agr_info::V1>>,
@@ -6041,23 +6592,27 @@ pub(crate) struct V34 {
     pub(crate) add_text: Vec<super::add_text::V1>,
     pub(crate) boq: Option<Box<super::boq::V37>>,
     pub(crate) wg_change: Option<Box<super::wg_change::V1>>,
-    pub(crate) items: Vec<V34Member>,
+    pub(crate) items: Vec<V35Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V34Member {
+pub(crate) enum V35Member {
     CnstSite(Box<super::cnst_site::V5>),
     NotifSite(Box<super::notif_site::V2>),
 }
 
-static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:DP (?:AwardInfo )?(?:IndivAgrInfo )?(?:OWN )?(?:Requester )*(?:CTR )?(?:(?:CnstSite (?:NotifSite )?))*(?:AddText )*(?:BoQ )?(?:WgChange )?)$").expect("generated grammar")
 });
 
-impl V34 {
+impl V35 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6097,15 +6652,15 @@ impl V34 {
                     r.set(&mut v.wg_change, x, "WgChange");
                 }
                 "CnstSite" => v.items.extend(
-                    Some(Box::new(super::cnst_site::V5::read(r, c))).map(V34Member::CnstSite),
+                    Some(Box::new(super::cnst_site::V5::read(r, c))).map(V35Member::CnstSite),
                 ),
                 "NotifSite" => v.items.extend(
-                    Some(Box::new(super::notif_site::V2::read(r, c))).map(V34Member::NotifSite),
+                    Some(Box::new(super::notif_site::V2::read(r, c))).map(V35Member::NotifSite),
                 ),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_34);
+        v.kept = r.close(n, &GRAMMAR_35);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6134,8 +6689,8 @@ impl V34 {
         }
         for m in &self.items {
             match m {
-                V34Member::CnstSite(x) => x.write(w, "CnstSite"),
-                V34Member::NotifSite(x) => x.write(w, "NotifSite"),
+                V35Member::CnstSite(x) => x.write(w, "CnstSite"),
+                V35Member::NotifSite(x) => x.write(w, "NotifSite"),
             }
         }
         for x in &self.add_text {
@@ -6152,6 +6707,7 @@ impl V34 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -6174,10 +6730,10 @@ impl V34 {
         }
         for m in self.items {
             match m {
-                V34Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
+                V35Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
                     (*x).into_central(s),
                 ))),
-                V34Member::NotifSite(x) => c.items.push(central::AwardMember::NotifSite(Box::new(
+                V35Member::NotifSite(x) => c.items.push(central::AwardMember::NotifSite(Box::new(
                     (*x).into_central(s),
                 ))),
             }
@@ -6194,7 +6750,8 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6235,45 +6792,45 @@ impl V34 {
             match m {
                 central::AwardMember::CnstSite(x) => {
                     if let Some(y) = Some(super::cnst_site::V5::from_central(x, to)).map(Box::new) {
-                        v.items.push(V34Member::CnstSite(y));
+                        v.items.push(V35Member::CnstSite(y));
                     }
                 }
                 central::AwardMember::NotifSite(x) => {
                     if let Some(y) = Some(super::notif_site::V2::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V34Member::NotifSite(y));
+                        v.items.push(V35Member::NotifSite(y));
                     }
                 }
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
         v
     }
 }
 
 /// A variant of `Award`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V35 {
+pub(crate) struct V36 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V24>>,
-    pub(crate) own: Option<Box<super::own::V14>>,
-    pub(crate) boq: Option<Box<super::boq::V11>>,
-    pub(crate) items: Vec<V35Member>,
+    pub(crate) award_info: Option<Box<super::award_info::V25>>,
+    pub(crate) ctr: Option<Box<super::ctr::V13>>,
+    pub(crate) boq: Option<Box<super::boq::V36>>,
+    pub(crate) wg_change: Option<Box<super::wg_change::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V35Member {
-    CnstSite(Box<super::cnst_site::V12>),
-}
-
-static GRAMMAR_35: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:DP AwardInfo OWN (?:(?:CnstSite ))*BoQ )$").expect("generated grammar")
+static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:DP (?:AwardInfo )?(?:CTR )?BoQ (?:WgChange )?)$").expect("generated grammar")
 });
 
-impl V35 {
+impl V36 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6287,11 +6844,163 @@ impl V35 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V24::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V25::read(r, c)));
+                    r.set(&mut v.award_info, x, "AwardInfo");
+                }
+                "CTR" => {
+                    let x = Some(Box::new(super::ctr::V13::read(r, c)));
+                    r.set(&mut v.ctr, x, "CTR");
+                }
+                "BoQ" => {
+                    let x = Some(Box::new(super::boq::V36::read(r, c)));
+                    r.set(&mut v.boq, x, "BoQ");
+                }
+                "WgChange" => {
+                    let x = Some(Box::new(super::wg_change::V3::read(r, c)));
+                    r.set(&mut v.wg_change, x, "WgChange");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_36);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.dp {
+            w.text_element("DP", x);
+        }
+        if let Some(x) = &self.award_info {
+            x.write(w, "AwardInfo");
+        }
+        if let Some(x) = &self.ctr {
+            x.write(w, "CTR");
+        }
+        if let Some(x) = &self.boq {
+            x.write(w, "BoQ");
+        }
+        if let Some(x) = &self.wg_change {
+            x.write(w, "WgChange");
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::Award {
+        let mut c = central::Award {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.dp {
+            c.dp = Some(x);
+        }
+        if let Some(x) = self.award_info {
+            c.award_info = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.ctr {
+            c.ctr = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.boq {
+            c.boq = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.wg_change {
+            c.wg_change = Some(Box::new((*x).into_central(s)));
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.boq.is_some(), "BoQ");
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        to.lose_all(usize::from(c.own.is_some()), "OWN");
+        to.lose_all(c.requester.len(), "Requester");
+        to.lose_all(c.add_text.len(), "AddText");
+        to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
+        v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
+        v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
+            Some(super::award_info::V25::from_central(x, to)).map(Box::new)
+        });
+        v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
+            Some(super::ctr::V13::from_central(x, to)).map(Box::new)
+        });
+        v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
+            Some(super::boq::V36::from_central(x, to)).map(Box::new)
+        });
+        v.wg_change = to.one("WgChange", c.wg_change.as_ref(), |x, to| {
+            Some(super::wg_change::V3::from_central(x, to)).map(Box::new)
+        });
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for m in &c.items {
+            let name = m.name();
+            let index = seen.entry(name).or_default();
+            *index += 1;
+            to.enter(name, *index);
+            match m {
+                central::AwardMember::CnstSite(_) => to.lose_here(),
+                central::AwardMember::NotifSite(_) => to.lose_here(),
+            }
+            to.leave();
+        }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.boq.is_some(), "BoQ");
+        v
+    }
+}
+
+/// A variant of `Award`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V37 {
+    pub(crate) dp: Option<String>,
+    pub(crate) award_info: Option<Box<super::award_info::V26>>,
+    pub(crate) own: Option<Box<super::own::V15>>,
+    pub(crate) boq: Option<Box<super::boq::V11>>,
+    pub(crate) items: Vec<V37Member>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum V37Member {
+    CnstSite(Box<super::cnst_site::V12>),
+}
+
+static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:DP AwardInfo OWN (?:(?:CnstSite ))*BoQ )$").expect("generated grammar")
+});
+
+impl V37 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "DP" => {
+                    let x = r.text(c);
+                    r.set(&mut v.dp, x, "DP");
+                }
+                "AwardInfo" => {
+                    let x = Some(Box::new(super::award_info::V26::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
-                    let x = Some(Box::new(super::own::V14::read(r, c)));
+                    let x = Some(Box::new(super::own::V15::read(r, c)));
                     r.set(&mut v.own, x, "OWN");
                 }
                 "BoQ" => {
@@ -6299,12 +7008,12 @@ impl V35 {
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "CnstSite" => v.items.extend(
-                    Some(Box::new(super::cnst_site::V12::read(r, c))).map(V35Member::CnstSite),
+                    Some(Box::new(super::cnst_site::V12::read(r, c))).map(V37Member::CnstSite),
                 ),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_35);
+        v.kept = r.close(n, &GRAMMAR_37);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6324,7 +7033,7 @@ impl V35 {
         }
         for m in &self.items {
             match m {
-                V35Member::CnstSite(x) => x.write(w, "CnstSite"),
+                V37Member::CnstSite(x) => x.write(w, "CnstSite"),
             }
         }
         if let Some(x) = &self.boq {
@@ -6335,6 +7044,7 @@ impl V35 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -6348,7 +7058,7 @@ impl V35 {
         }
         for m in self.items {
             match m {
-                V35Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
+                V37Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
                     (*x).into_central(s),
                 ))),
             }
@@ -6359,7 +7069,11 @@ impl V35 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6373,10 +7087,10 @@ impl V35 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V24::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V26::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
-            Some(super::own::V14::from_central(x, to)).map(Box::new)
+            Some(super::own::V15::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V11::from_central(x, to)).map(Box::new)
@@ -6391,34 +7105,42 @@ impl V35 {
                 central::AwardMember::CnstSite(x) => {
                     if let Some(y) = Some(super::cnst_site::V12::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V35Member::CnstSite(y));
+                        v.items.push(V37Member::CnstSite(y));
                     }
                 }
                 central::AwardMember::NotifSite(_) => to.lose_here(),
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
 
 /// A variant of `Award`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V36 {
+pub(crate) struct V38 {
     pub(crate) dp: Option<String>,
     pub(crate) award_info: Option<Box<super::award_info::V9>>,
     pub(crate) own: Option<Box<super::own::V4>>,
-    pub(crate) ctr: Option<Box<super::ctr::V13>>,
+    pub(crate) ctr: Option<Box<super::ctr::V14>>,
     pub(crate) boq: Option<Box<super::boq::V12>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
-static GRAMMAR_36: LazyLock<Regex> =
+static GRAMMAR_38: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:DP AwardInfo OWN CTR BoQ )$").expect("generated grammar"));
 
-impl V36 {
+impl V38 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6440,7 +7162,7 @@ impl V36 {
                     r.set(&mut v.own, x, "OWN");
                 }
                 "CTR" => {
-                    let x = Some(Box::new(super::ctr::V13::read(r, c)));
+                    let x = Some(Box::new(super::ctr::V14::read(r, c)));
                     r.set(&mut v.ctr, x, "CTR");
                 }
                 "BoQ" => {
@@ -6450,7 +7172,7 @@ impl V36 {
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_36);
+        v.kept = r.close(n, &GRAMMAR_38);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6479,6 +7201,7 @@ impl V36 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -6499,7 +7222,12 @@ impl V36 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6518,7 +7246,7 @@ impl V36 {
             Some(super::own::V4::from_central(x, to)).map(Box::new)
         });
         v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
-            Some(super::ctr::V13::from_central(x, to)).map(Box::new)
+            Some(super::ctr::V14::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V12::from_central(x, to)).map(Box::new)
@@ -6535,35 +7263,44 @@ impl V36 {
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
 
 /// A variant of `Award`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V37 {
+pub(crate) struct V39 {
     pub(crate) dp: Option<String>,
     pub(crate) award_info: Option<Box<super::award_info::V10>>,
     pub(crate) indiv_agr_info: Option<Box<super::indiv_agr_info::V1>>,
     pub(crate) own: Option<Box<super::own::V5>>,
     pub(crate) boq: Option<Box<super::boq::V13>>,
-    pub(crate) items: Vec<V37Member>,
+    pub(crate) items: Vec<V39Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V37Member {
+pub(crate) enum V39Member {
     CnstSite(Box<super::cnst_site::V13>),
 }
 
-static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_39: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:DP AwardInfo IndivAgrInfo OWN (?:(?:CnstSite ))+BoQ )$")
         .expect("generated grammar")
 });
 
-impl V37 {
+impl V39 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6593,12 +7330,12 @@ impl V37 {
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "CnstSite" => v.items.extend(
-                    Some(Box::new(super::cnst_site::V13::read(r, c))).map(V37Member::CnstSite),
+                    Some(Box::new(super::cnst_site::V13::read(r, c))).map(V39Member::CnstSite),
                 ),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_37);
+        v.kept = r.close(n, &GRAMMAR_39);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6621,7 +7358,7 @@ impl V37 {
         }
         for m in &self.items {
             match m {
-                V37Member::CnstSite(x) => x.write(w, "CnstSite"),
+                V39Member::CnstSite(x) => x.write(w, "CnstSite"),
             }
         }
         if let Some(x) = &self.boq {
@@ -6632,6 +7369,7 @@ impl V37 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -6648,7 +7386,7 @@ impl V37 {
         }
         for m in self.items {
             match m {
-                V37Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
+                V39Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
                     (*x).into_central(s),
                 ))),
             }
@@ -6659,7 +7397,12 @@ impl V37 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.indiv_agr_info.is_some(), "IndivAgrInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6693,41 +7436,50 @@ impl V37 {
                 central::AwardMember::CnstSite(x) => {
                     if let Some(y) = Some(super::cnst_site::V13::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V37Member::CnstSite(y));
+                        v.items.push(V39Member::CnstSite(y));
                     }
                 }
                 central::AwardMember::NotifSite(_) => to.lose_here(),
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.indiv_agr_info.is_some(), "IndivAgrInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }
 
 /// A variant of `Award`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct V38 {
+pub(crate) struct V40 {
     pub(crate) dp: Option<String>,
-    pub(crate) award_info: Option<Box<super::award_info::V25>>,
-    pub(crate) own: Option<Box<super::own::V15>>,
-    pub(crate) ctr: Option<Box<super::ctr::V13>>,
+    pub(crate) award_info: Option<Box<super::award_info::V27>>,
+    pub(crate) own: Option<Box<super::own::V16>>,
+    pub(crate) ctr: Option<Box<super::ctr::V14>>,
     pub(crate) boq: Option<Box<super::boq::V39>>,
-    pub(crate) items: Vec<V38Member>,
+    pub(crate) items: Vec<V40Member>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum V38Member {
+pub(crate) enum V40Member {
     CnstSite(Box<super::cnst_site::V12>),
 }
 
-static GRAMMAR_38: LazyLock<Regex> = LazyLock::new(|| {
+static GRAMMAR_40: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:DP AwardInfo OWN CTR (?:(?:CnstSite ))*BoQ )$").expect("generated grammar")
 });
 
-impl V38 {
+impl V40 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6741,15 +7493,15 @@ impl V38 {
                     r.set(&mut v.dp, x, "DP");
                 }
                 "AwardInfo" => {
-                    let x = Some(Box::new(super::award_info::V25::read(r, c)));
+                    let x = Some(Box::new(super::award_info::V27::read(r, c)));
                     r.set(&mut v.award_info, x, "AwardInfo");
                 }
                 "OWN" => {
-                    let x = Some(Box::new(super::own::V15::read(r, c)));
+                    let x = Some(Box::new(super::own::V16::read(r, c)));
                     r.set(&mut v.own, x, "OWN");
                 }
                 "CTR" => {
-                    let x = Some(Box::new(super::ctr::V13::read(r, c)));
+                    let x = Some(Box::new(super::ctr::V14::read(r, c)));
                     r.set(&mut v.ctr, x, "CTR");
                 }
                 "BoQ" => {
@@ -6757,12 +7509,12 @@ impl V38 {
                     r.set(&mut v.boq, x, "BoQ");
                 }
                 "CnstSite" => v.items.extend(
-                    Some(Box::new(super::cnst_site::V12::read(r, c))).map(V38Member::CnstSite),
+                    Some(Box::new(super::cnst_site::V12::read(r, c))).map(V40Member::CnstSite),
                 ),
                 _ => r.unexpected(c),
             }
         }
-        v.kept = r.close(n, &GRAMMAR_38);
+        v.kept = r.close(n, &GRAMMAR_40);
         v
     }
     pub(crate) fn write(&self, w: &mut Writer, name: &str) {
@@ -6785,7 +7537,7 @@ impl V38 {
         }
         for m in &self.items {
             match m {
-                V38Member::CnstSite(x) => x.write(w, "CnstSite"),
+                V40Member::CnstSite(x) => x.write(w, "CnstSite"),
             }
         }
         if let Some(x) = &self.boq {
@@ -6796,6 +7548,7 @@ impl V38 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Award {
         let mut c = central::Award {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.dp {
@@ -6812,7 +7565,7 @@ impl V38 {
         }
         for m in self.items {
             match m {
-                V38Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
+                V40Member::CnstSite(x) => c.items.push(central::AwardMember::CnstSite(Box::new(
                     (*x).into_central(s),
                 ))),
             }
@@ -6823,7 +7576,12 @@ impl V38 {
         c
     }
     pub(crate) fn from_central(c: &central::Award, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.dp.is_some(), "DP");
+            to.require(c.award_info.is_some(), "AwardInfo");
+            to.require(c.own.is_some(), "OWN");
+            to.require(c.ctr.is_some(), "CTR");
+            to.require(c.boq.is_some(), "BoQ");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6836,13 +7594,13 @@ impl V38 {
         to.lose_all(usize::from(c.indiv_agr_info.is_some()), "IndivAgrInfo");
         v.dp = to.one("DP", c.dp.as_ref(), |x, _| Some(x.clone()));
         v.award_info = to.one("AwardInfo", c.award_info.as_ref(), |x, to| {
-            Some(super::award_info::V25::from_central(x, to)).map(Box::new)
+            Some(super::award_info::V27::from_central(x, to)).map(Box::new)
         });
         v.own = to.one("OWN", c.own.as_ref(), |x, to| {
-            Some(super::own::V15::from_central(x, to)).map(Box::new)
+            Some(super::own::V16::from_central(x, to)).map(Box::new)
         });
         v.ctr = to.one("CTR", c.ctr.as_ref(), |x, to| {
-            Some(super::ctr::V13::from_central(x, to)).map(Box::new)
+            Some(super::ctr::V14::from_central(x, to)).map(Box::new)
         });
         v.boq = to.one("BoQ", c.boq.as_ref(), |x, to| {
             Some(super::boq::V39::from_central(x, to)).map(Box::new)
@@ -6857,13 +7615,18 @@ impl V38 {
                 central::AwardMember::CnstSite(x) => {
                     if let Some(y) = Some(super::cnst_site::V12::from_central(x, to)).map(Box::new)
                     {
-                        v.items.push(V38Member::CnstSite(y));
+                        v.items.push(V40Member::CnstSite(y));
                     }
                 }
                 central::AwardMember::NotifSite(_) => to.lose_here(),
             }
             to.leave();
         }
+        to.require(v.dp.is_some(), "DP");
+        to.require(v.award_info.is_some(), "AwardInfo");
+        to.require(v.own.is_some(), "OWN");
+        to.require(v.ctr.is_some(), "CTR");
+        to.require(v.boq.is_some(), "BoQ");
         v
     }
 }

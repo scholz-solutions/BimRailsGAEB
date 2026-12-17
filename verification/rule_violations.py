@@ -74,11 +74,12 @@ class Context:
         raise LookupError(name)
 
     def allows(self, parent: Node, name: str) -> bool:
+        """Whether the XSD lets the parent hold the child; maxOccurs 0 forbids it."""
         try:
-            self.child_decl(self.decl(parent), name)
+            decl = self.child_decl(self.decl(parent), name)
         except LookupError:
             return False
-        return True
+        return decl.max_occurs != 0
 
     def pick(self, options: Options) -> str:
         """The first enumerated value, or a value drawn from a facet strategy."""

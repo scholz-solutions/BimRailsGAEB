@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -31,6 +33,7 @@ pub(crate) struct V1 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -39,7 +42,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -151,6 +157,7 @@ impl V1 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -192,7 +199,8 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -231,6 +239,7 @@ impl V1 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -253,6 +262,7 @@ pub(crate) struct V2 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
@@ -261,7 +271,10 @@ static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V2 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -373,6 +386,7 @@ impl V2 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -414,7 +428,8 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -453,6 +468,7 @@ impl V2 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -472,6 +488,7 @@ pub(crate) struct V3 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V3>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
@@ -480,7 +497,10 @@ static GRAMMAR_3: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V3 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -571,6 +591,7 @@ impl V3 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -603,7 +624,8 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -638,6 +660,7 @@ impl V3 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V3::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -650,6 +673,7 @@ pub(crate) struct V4 {
     pub(crate) boq_body: Option<Box<super::boq_body::V4>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_4: LazyLock<Regex> =
@@ -657,7 +681,10 @@ static GRAMMAR_4: LazyLock<Regex> =
 
 impl V4 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -703,6 +730,7 @@ impl V4 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_body {
@@ -714,7 +742,8 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -741,6 +770,7 @@ impl V4 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -758,6 +788,7 @@ pub(crate) struct V5 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
@@ -766,7 +797,10 @@ static GRAMMAR_5: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V5 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -846,6 +880,7 @@ impl V5 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -872,7 +907,8 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -907,6 +943,7 @@ impl V5 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -929,6 +966,7 @@ pub(crate) struct V6 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
@@ -937,7 +975,10 @@ static GRAMMAR_6: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V6 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1049,6 +1090,7 @@ impl V6 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -1090,7 +1132,9 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1129,6 +1173,8 @@ impl V6 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -1151,6 +1197,7 @@ pub(crate) struct V7 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
@@ -1159,7 +1206,10 @@ static GRAMMAR_7: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V7 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1271,6 +1321,7 @@ impl V7 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -1312,7 +1363,9 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1351,6 +1404,8 @@ impl V7 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -1373,6 +1428,7 @@ pub(crate) struct V8 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
@@ -1381,7 +1437,10 @@ static GRAMMAR_8: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V8 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1493,6 +1552,7 @@ impl V8 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -1534,7 +1594,8 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1573,6 +1634,7 @@ impl V8 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -1585,6 +1647,7 @@ pub(crate) struct V9 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_9: LazyLock<Regex> =
@@ -1592,7 +1655,10 @@ static GRAMMAR_9: LazyLock<Regex> =
 
 impl V9 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1637,6 +1703,7 @@ impl V9 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.ctlg_assign {
@@ -1648,7 +1715,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1693,6 +1760,7 @@ pub(crate) struct V10 {
     pub(crate) boq_body: Option<Box<super::boq_body::V10>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
@@ -1701,7 +1769,10 @@ static GRAMMAR_10: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V10 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1785,6 +1856,7 @@ impl V10 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -1814,7 +1886,9 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1849,6 +1923,8 @@ impl V10 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -1863,6 +1939,7 @@ pub(crate) struct V11 {
     pub(crate) boq_body: Option<Box<super::boq_body::V11>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
@@ -1872,7 +1949,10 @@ static GRAMMAR_11: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V11 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -1931,6 +2011,7 @@ impl V11 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -1948,7 +2029,9 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.bid_up_down_req.is_some(), "BidUpDownReq");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1979,6 +2062,8 @@ impl V11 {
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.bid_up_down_req.is_some(), "BidUpDownReq");
         v
     }
 }
@@ -1991,6 +2076,7 @@ pub(crate) struct V12 {
     pub(crate) boq_body: Option<Box<super::boq_body::V12>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
@@ -1999,7 +2085,10 @@ static GRAMMAR_12: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V12 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2045,6 +2134,7 @@ impl V12 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_body {
@@ -2056,7 +2146,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2080,8 +2170,8 @@ impl V12 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V12::from_central(x, to)).map(Box::new)
         });
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
         v
     }
@@ -2094,6 +2184,7 @@ pub(crate) struct V13 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) boq_body: Option<Box<super::boq_body::V13>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_13: LazyLock<Regex> =
@@ -2101,7 +2192,10 @@ static GRAMMAR_13: LazyLock<Regex> =
 
 impl V13 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2140,6 +2234,7 @@ impl V13 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_body {
@@ -2148,7 +2243,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2187,6 +2282,7 @@ pub(crate) struct V14 {
     pub(crate) boq_body: Option<Box<super::boq_body::V14>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
@@ -2196,7 +2292,10 @@ static GRAMMAR_14: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V14 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2255,6 +2354,7 @@ impl V14 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -2272,7 +2372,8 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2300,9 +2401,10 @@ impl V14 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V14::from_central(x, to)).map(Box::new)
         });
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -2325,6 +2427,7 @@ pub(crate) struct V15 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
@@ -2333,7 +2436,10 @@ static GRAMMAR_15: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V15 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2445,6 +2551,7 @@ impl V15 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -2486,7 +2593,8 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2525,6 +2633,7 @@ impl V15 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -2547,6 +2656,7 @@ pub(crate) struct V16 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
@@ -2555,7 +2665,10 @@ static GRAMMAR_16: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V16 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2667,6 +2780,7 @@ impl V16 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -2708,7 +2822,8 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2747,6 +2862,7 @@ impl V16 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -2766,6 +2882,7 @@ pub(crate) struct V17 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V17>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
@@ -2774,7 +2891,10 @@ static GRAMMAR_17: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V17 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2865,6 +2985,7 @@ impl V17 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -2897,7 +3018,8 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2932,6 +3054,7 @@ impl V17 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V17::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -2944,6 +3067,7 @@ pub(crate) struct V18 {
     pub(crate) boq_body: Option<Box<super::boq_body::V18>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_18: LazyLock<Regex> =
@@ -2951,7 +3075,10 @@ static GRAMMAR_18: LazyLock<Regex> =
 
 impl V18 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -2997,6 +3124,7 @@ impl V18 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_body {
@@ -3008,7 +3136,8 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3035,6 +3164,7 @@ impl V18 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -3052,6 +3182,7 @@ pub(crate) struct V19 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
@@ -3060,7 +3191,10 @@ static GRAMMAR_19: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V19 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3140,6 +3274,7 @@ impl V19 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -3166,7 +3301,8 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3201,6 +3337,7 @@ impl V19 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -3223,6 +3360,7 @@ pub(crate) struct V20 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
@@ -3231,7 +3369,10 @@ static GRAMMAR_20: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V20 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3343,6 +3484,7 @@ impl V20 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -3384,7 +3526,9 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3423,6 +3567,8 @@ impl V20 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -3445,6 +3591,7 @@ pub(crate) struct V21 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
@@ -3453,7 +3600,10 @@ static GRAMMAR_21: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V21 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3565,6 +3715,7 @@ impl V21 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -3606,7 +3757,9 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3645,6 +3798,8 @@ impl V21 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -3667,6 +3822,7 @@ pub(crate) struct V22 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
@@ -3675,7 +3831,10 @@ static GRAMMAR_22: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V22 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -3787,6 +3946,7 @@ impl V22 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -3828,7 +3988,8 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3867,6 +4028,7 @@ impl V22 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -3889,6 +4051,7 @@ pub(crate) struct V23 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
@@ -3897,7 +4060,10 @@ static GRAMMAR_23: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V23 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4009,6 +4175,7 @@ impl V23 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -4050,7 +4217,8 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4089,6 +4257,7 @@ impl V23 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -4108,6 +4277,7 @@ pub(crate) struct V24 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) boq_body: Option<Box<super::boq_body::V24>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
@@ -4116,7 +4286,10 @@ static GRAMMAR_24: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V24 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4207,6 +4380,7 @@ impl V24 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -4239,7 +4413,8 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4274,6 +4449,7 @@ impl V24 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V24::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -4286,6 +4462,7 @@ pub(crate) struct V25 {
     pub(crate) boq_body: Option<Box<super::boq_body::V25>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_25: LazyLock<Regex> =
@@ -4293,7 +4470,10 @@ static GRAMMAR_25: LazyLock<Regex> =
 
 impl V25 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4339,6 +4519,7 @@ impl V25 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_body {
@@ -4350,7 +4531,8 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4377,6 +4559,7 @@ impl V25 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -4394,6 +4577,7 @@ pub(crate) struct V26 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
@@ -4402,7 +4586,10 @@ static GRAMMAR_26: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V26 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4482,6 +4669,7 @@ impl V26 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -4508,7 +4696,8 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4543,6 +4732,7 @@ impl V26 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -4565,6 +4755,7 @@ pub(crate) struct V27 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
@@ -4573,7 +4764,10 @@ static GRAMMAR_27: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V27 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4685,6 +4879,7 @@ impl V27 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -4726,7 +4921,9 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4765,6 +4962,8 @@ impl V27 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -4787,6 +4986,7 @@ pub(crate) struct V28 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
@@ -4795,7 +4995,10 @@ static GRAMMAR_28: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V28 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -4907,6 +5110,7 @@ impl V28 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -4948,7 +5152,9 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4987,6 +5193,8 @@ impl V28 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -5009,6 +5217,7 @@ pub(crate) struct V29 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
@@ -5017,7 +5226,10 @@ static GRAMMAR_29: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V29 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5129,6 +5341,7 @@ impl V29 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -5170,7 +5383,8 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5209,6 +5423,7 @@ impl V29 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -5221,6 +5436,7 @@ pub(crate) struct V30 {
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) boq_body: Option<Box<super::boq_body::V30>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_30: LazyLock<Regex> =
@@ -5228,7 +5444,10 @@ static GRAMMAR_30: LazyLock<Regex> =
 
 impl V30 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5273,6 +5492,7 @@ impl V30 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         for x in self.ctlg_assign {
@@ -5284,7 +5504,7 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5329,6 +5549,7 @@ pub(crate) struct V31 {
     pub(crate) boq_body: Option<Box<super::boq_body::V31>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
@@ -5337,7 +5558,10 @@ static GRAMMAR_31: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V31 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5421,6 +5645,7 @@ impl V31 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -5450,7 +5675,9 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5485,6 +5712,8 @@ impl V31 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -5499,6 +5728,7 @@ pub(crate) struct V32 {
     pub(crate) boq_body: Option<Box<super::boq_body::V32>>,
     pub(crate) bid_up_down_req: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
@@ -5508,7 +5738,10 @@ static GRAMMAR_32: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V32 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5567,6 +5800,7 @@ impl V32 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -5584,7 +5818,9 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.bid_up_down_req.is_some(), "BidUpDownReq");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5615,6 +5851,8 @@ impl V32 {
         v.bid_up_down_req = to.one("BidUpDownReq", c.bid_up_down_req.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.bid_up_down_req.is_some(), "BidUpDownReq");
         v
     }
 }
@@ -5629,6 +5867,7 @@ pub(crate) struct V33 {
     pub(crate) boq_body: Option<Box<super::boq_body::V33>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
@@ -5638,7 +5877,10 @@ static GRAMMAR_33: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V33 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5697,6 +5939,7 @@ impl V33 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -5714,7 +5957,8 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5742,9 +5986,10 @@ impl V33 {
         v.boq_body = to.one("BoQBody", c.boq_body.as_ref(), |x, to| {
             Some(super::boq_body::V33::from_central(x, to)).map(Box::new)
         });
-        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, _| {
-            Some(x.clone())
+        v.bid_up_down_pct = to.one("BidUpDownPct", c.bid_up_down_pct.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -5767,6 +6012,7 @@ pub(crate) struct V34 {
     pub(crate) totals: Option<Box<super::totals::V2>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
@@ -5775,7 +6021,10 @@ static GRAMMAR_34: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V34 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -5887,6 +6136,7 @@ impl V34 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -5928,7 +6178,8 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5967,6 +6218,7 @@ impl V34 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -5979,6 +6231,7 @@ pub(crate) struct V35 {
     pub(crate) boq_body: Option<Box<super::boq_body::V35>>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_35: LazyLock<Regex> =
@@ -5986,7 +6239,10 @@ static GRAMMAR_35: LazyLock<Regex> =
 
 impl V35 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6032,6 +6288,7 @@ impl V35 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_body {
@@ -6043,7 +6300,8 @@ impl V35 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6070,6 +6328,7 @@ impl V35 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V2::from_central(x, to)).map(Box::new)
         });
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }
@@ -6092,6 +6351,7 @@ pub(crate) struct V36 {
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
@@ -6100,7 +6360,10 @@ static GRAMMAR_36: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V36 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6212,6 +6475,7 @@ impl V36 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -6253,7 +6517,8 @@ impl V36 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6292,6 +6557,7 @@ impl V36 {
         v.alter_bid_status = to.one("AlterBidStatus", c.alter_bid_status.as_ref(), |x, _| {
             Some(x.clone())
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
         v
     }
 }
@@ -6310,6 +6576,7 @@ pub(crate) struct V37 {
     pub(crate) boq_body: Option<Box<super::boq_body::V37>>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
@@ -6318,7 +6585,10 @@ static GRAMMAR_37: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V37 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -6402,6 +6672,7 @@ impl V37 {
             id: self.id,
             r_no_part: self.r_no_part,
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.lbl_tx {
@@ -6431,7 +6702,9 @@ impl V37 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQCtgy, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.lbl_tx.is_some(), "LblTx");
+            to.require(c.totals.is_some(), "Totals");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6466,6 +6739,8 @@ impl V37 {
         v.totals = to.one("Totals", c.totals.as_ref(), |x, to| {
             Some(super::totals::V1::from_central(x, to)).map(Box::new)
         });
+        to.require(v.lbl_tx.is_some(), "LblTx");
+        to.require(v.totals.is_some(), "Totals");
         v
     }
 }

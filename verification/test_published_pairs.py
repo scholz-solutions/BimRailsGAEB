@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
 import pytest
+from canonical import canonical
 from lxml import etree as ET
 
 PARSER = ET.XMLParser(no_network=True, resolve_entities=False)
@@ -116,7 +117,10 @@ def same(
     assert not differences, differences[:5]
 
 
-def same_text(derived: dict[OZ, ET._Element], published: dict[OZ, ET._Element]) -> None:
+def same_text(derived: dict[OZ, ET._Element], raw: bytes) -> None:
+    """Units and short texts as in the published file, in Canonical XML 2.0,
+    which trims the whitespace between the spans of a text."""
+    published = items(canonical(raw).encode())
     for oz, item in published.items():
         assert field(derived[oz], "QU") == field(item, "QU"), oz
         assert outline(derived[oz]) == outline(item), oz
@@ -142,7 +146,7 @@ def test_invitation_3_1(muster: Musterdatei) -> None:
     assert not result.open, [(o.code, o.message) for o in result.open]
     derived, published = items(result.document.to_bytes()), items(muster.x83)
     same(derived, published, ("Qty",))
-    same_text(derived, published)
+    same_text(derived, muster.x83)
 
 
 def test_bid_3_1(muster: Musterdatei) -> None:
@@ -195,7 +199,7 @@ def test_award_3_1(muster: Musterdatei) -> None:
     source, published = items(muster.x83), items(muster.x86)
     derived = items(result.document.to_bytes())
     same(derived, published, ("Qty", "UP", "DiscountPcnt"))
-    same_text(derived, published)
+    same_text(derived, muster.x86)
     same(derived, published, ("IT",), lambda oz: not undecided(source[oz]))
 
 
@@ -247,7 +251,7 @@ def test_time_award_3_2(zeitvertrag: Zeitvertrag) -> None:
     result = model.award_time_bid(bid, DAY, PROGRAM)
     derived, published = items(result.document.to_bytes()), items(zeitvertrag.x86zr)
     same(derived, published, ("Qty", "UP", "IT", "BidUpDownPct"))
-    same_text(derived, published)
+    same_text(derived, zeitvertrag.x86zr)
     assert not model.check_time_award(bid, gaeb.Document(zeitvertrag.x86zr))
     assert not model.check_time_award(bid, result.document)
 
@@ -258,10 +262,11 @@ def test_export_3_3(files: Path) -> None:
     model = gaeb.Document(contract).model()
     assert isinstance(model, gaeb.Award)
     invitation, bid = model.export_tender(DAY, PROGRAM)
-    bill, published = items(read(files, "47/*.X81")), items(read(files, "48/*.X84"))
+    published_bill = read(files, "47/*.X81")
+    bill, published = items(published_bill), items(read(files, "48/*.X84"))
     derived = items(invitation.document.to_bytes())
     same(derived, bill, ("Qty",))
-    same_text(derived, bill)
+    same_text(derived, published_bill)
     source = items(contract)
     offered = items(bid.document.to_bytes())
     same(offered, published, ("UP", "DiscountPcnt"))

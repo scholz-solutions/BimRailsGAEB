@@ -250,7 +250,7 @@ pub(crate) enum Scope {
 
 #[derive(Default)]
 struct Group {
-    bases: Vec<usize>,
+    bases: Vec<crate::At>,
     paired: bool,
 }
 
@@ -259,13 +259,13 @@ pub(crate) struct Structure {
     groups: HashMap<(Scope, u16), Group>,
     descriptions: HashSet<u32>,
     provisional_total: Option<bool>,
-    pub observations: Vec<(usize, Observation)>,
+    pub observations: Vec<(crate::At, Observation)>,
 }
 
 impl Structure {
     pub(crate) fn alternative(
         &mut self,
-        offset: usize,
+        offset: crate::At,
         scope: Scope,
         group: Option<u16>,
         series: Option<u8>,
@@ -284,20 +284,20 @@ impl Structure {
         }
     }
 
-    pub(crate) fn provisional(&mut self, offset: usize, total: bool) {
+    pub(crate) fn provisional(&mut self, offset: crate::At, total: bool) {
         if *self.provisional_total.get_or_insert(total) != total {
             self.observations
                 .push((offset, Observation::InconsistentProvisionalTotal));
         }
     }
 
-    pub(crate) fn description(&mut self, offset: usize, number: Option<u32>) {
+    pub(crate) fn description(&mut self, offset: crate::At, number: Option<u32>) {
         let duplicate = number.is_some_and(|n| !self.descriptions.insert(n));
         self.observations
             .push((offset, Observation::Description { duplicate }));
     }
 
-    pub(crate) fn complete(mut self) -> Vec<(usize, Observation)> {
+    pub(crate) fn complete(mut self) -> Vec<(crate::At, Observation)> {
         for group in self.groups.into_values().filter(|g| !g.paired) {
             self.observations.extend(
                 group

@@ -3,7 +3,9 @@
 
 use super::super::central;
 use super::super::schemas::Xsd;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -19,6 +21,7 @@ pub(crate) struct V1 {
     pub(crate) boq_item_r_no: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -27,7 +30,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -73,6 +79,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::ProjectBoQItemRef {
         let mut c = central::ProjectBoQItemRef {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.boq_name {
@@ -87,20 +94,26 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ProjectBoQItemRef, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.boq_name.is_some(), "BoQName");
+            to.require(c.boq_item_r_no.is_some(), "BoQItemRNo");
             return Self {
                 kept: Some(xml),
                 ..Default::default()
             };
         }
         let mut v = Self::default();
-        v.boq_name = to.one("BoQName", c.boq_name.as_ref(), |x, _| Some(x.clone()));
-        v.boq_item_r_no = to.one("BoQItemRNo", c.boq_item_r_no.as_ref(), |x, _| {
-            Some(x.clone())
+        v.boq_name = to.one("BoQName", c.boq_name.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(60)]))
+        });
+        v.boq_item_r_no = to.one("BoQItemRNo", c.boq_item_r_no.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::MaxLength(20)]))
         });
         v.ctlg_assign = to.many("CtlgAssign", &c.ctlg_assign, |x, to| {
             Some(super::ctlg_assign::V1::from_central(x, to))
         });
+        to.require(v.boq_name.is_some(), "BoQName");
+        to.require(v.boq_item_r_no.is_some(), "BoQItemRNo");
         v
     }
 }

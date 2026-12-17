@@ -1,12 +1,11 @@
 [files]
-# Generated code and the generated table contain the GAEB names as the XSDs
+# Generated code contains the GAEB names as the XSDs
 # spell them; passages.tsv holds hexadecimal digests.
 extend-exclude = [
   "*.lock",
   "target/",
   ".venv/",
   "crates/bimrails-gaeb/src/generated/",
-  "crates/bimrails-gaeb/src/translator/shapes.tsv",
   "verification/passages.tsv",
 ]
 
@@ -25,6 +24,9 @@ titels = "titels"
 WeigthPart = "WeigthPart"
 WeigthPartValue = "WeigthPartValue"
 ProvisAccpt = "ProvisAccpt"
+# tgCertification/Certific and ProvisAccpt, as fields of the generated central model
+certific = "certific"
+provis_accpt = "provis_accpt"
 ALNBSerNo = "ALNBSerNo"
 ALNSerNo = "ALNSerNo"
 COfromCO = "COfromCO"

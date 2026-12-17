@@ -188,7 +188,7 @@ fn register<'a>(
     }
 }
 
-fn targets(award: &Award, x84: bool) -> HashMap<Key<'_>, Option<usize>> {
+fn targets<'a>(award: &'a Award<'_>, x84: bool) -> HashMap<Key<'a>, Option<usize>> {
     let mut keys = HashMap::new();
     let empty = HashSet::new();
     for p in &award.positions {

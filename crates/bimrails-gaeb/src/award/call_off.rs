@@ -213,9 +213,9 @@ impl CallOff {
 }
 
 pub(crate) struct Entry {
-    pub original: (usize, String),
-    pub value: Option<(usize, Option<Decimal>)>,
-    pub references: Vec<(usize, String)>,
+    pub original: (crate::At, String),
+    pub value: Option<(crate::At, Option<Decimal>)>,
+    pub references: Vec<(crate::At, String)>,
 }
 
 impl Entry {

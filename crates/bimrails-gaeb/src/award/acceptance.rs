@@ -63,8 +63,10 @@ impl Fields {
         }
     }
 
-    fn location(&self, key: &str) -> usize {
-        self.terms.get(key).map_or(self.offset, |(at, _)| *at)
+    fn location(&self, key: &str) -> crate::At {
+        self.terms
+            .get(key)
+            .map_or(self.offset.into(), |(at, _)| *at)
     }
 
     fn number(&self, key: &str) -> Option<&BigDecimal> {

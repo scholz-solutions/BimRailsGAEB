@@ -1,147 +1,73 @@
 //! Inserts REB takeoff rows into X31 items in address order.
 
 use crate::{
-    Diagnostic, Document, IssueData, SchemaValidator,
-    measurement::address,
-    translator::{
-        Node, error,
-        fields::child,
-        issue::header,
-        items, parse,
-        tree::{Id, Place, Tree},
-        written,
-    },
+    Diagnostic, Document, IssueData, SchemaValidator, generated::central as c,
+    measurement::address, model::Origin, translator::issue::header,
 };
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 // GAEB 3.4 §7.2.2 and REB-VB 23.003 (2009) §2.2.5 count characters, not UTF-8 bytes.
-fn key(node: Node<'_, '_>, row: &str) -> Result<String, Diagnostic> {
+fn key(row: &str) -> Result<String, (&'static str, &'static str)> {
     if row.chars().count() != 80
         || !row.starts_with("           ")
         || row.contains(['\n', '\r', '\t'])
     {
-        return Err(error(
-            node,
+        return Err((
             "measurement.row",
             "expected 80 characters starting with eleven spaces",
         ));
     }
     address(&row.chars().skip(69).take(6).collect::<String>())
-        .ok_or_else(|| error(node, "measurement.address", "invalid REB address"))
+        .ok_or(("measurement.address", "invalid REB address"))
 }
 
-// A detached QDetermItem with one QTakeoff row, named for `scope`.
-fn entry(tree: &mut Tree, scope: Id, ns: &str, row: &str) -> Id {
-    let item = tree.new_in(scope, ns, "QDetermItem");
-    let takeoff = tree.new_in(scope, ns, "QTakeoff");
-    tree.set_attribute(takeoff, "Row", row);
-    tree.attach(takeoff, Place::End(item));
-    item
-}
-
-fn insert(tree: &mut Tree, item: Node<'_, '_>, additions: &[String]) -> Result<(), Diagnostic> {
-    let qty = child(item, "QtyDeterm");
-    let parent = qty.unwrap_or(item);
-    let scope = Tree::node(parent);
+// REB-VB 23.003 §2.2.5 permits additions out of order. Whole entries,
+// including their catalogues, move into address order; a new row follows
+// the entries with the same address.
+fn insert(doc: &Document, item: &mut c::Item, additions: &[String]) -> Result<(), Diagnostic> {
+    let fail = |at: Origin, (code, message): (&'static str, &'static str)| {
+        doc.at(crate::At::of(at), code, message.into())
+    };
     let mut pending = Vec::with_capacity(additions.len());
     for row in additions {
-        pending.push((key(item, row)?, row));
-    }
-    pending.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut pending = pending.into_iter().peekable();
-    let ns = item.tag_name().namespace().unwrap_or_default();
-    let existing: Vec<_> = parent
-        .children()
-        .filter(|n| n.has_tag_name((ns, "QDetermItem")))
-        .collect();
-    let mut ordered = Vec::with_capacity(existing.len());
-    for &node in &existing {
-        let row = child(node, "QTakeoff")
-            .and_then(|n| n.attribute("Row"))
-            .ok_or_else(|| error(node, "measurement.row", "missing QTakeoff/@Row"))?;
-        ordered.push((key(node, row)?, node));
-    }
-    // REB-VB 23.003 §2.2.5 permits additions out of order. Move whole entries,
-    // including their catalogues, into address order.
-    ordered.sort_by(|a, b| a.0.cmp(&b.0));
-    let slots: HashSet<Id> = existing.iter().map(|&n| Tree::node(n)).collect();
-    let mut ordered = ordered.into_iter();
-    let children: Vec<Id> = tree.children(scope).collect();
-    let mut sequence = Vec::with_capacity(children.len().saturating_add(additions.len()));
-    let mut last = None;
-    for child in children {
-        if !slots.contains(&child) {
-            // Without entries, new rows follow the quantity.
-            if existing.is_empty() && tree.is(child, ns, "Qty") {
-                last = Some(sequence.len());
-            }
-            sequence.push(child);
-            continue;
-        }
-        let Some((next, node)) = ordered.next() else {
-            break;
+        let entry = c::QDetermItem {
+            q_takeoff: Some(Box::new(c::QDetermItemQTakeoff {
+                row: Some(row.clone()),
+                ..c::QDetermItemQTakeoff::default()
+            })),
+            ..c::QDetermItem::default()
         };
-        let indent = tree.indent(child);
-        while let Some((_, row)) = pending.next_if(|(key, _)| key < &next) {
-            sequence.push(entry(tree, scope, ns, row));
-            if let Some(space) = &indent {
-                sequence.push(tree.new_text(space));
-            }
-        }
-        last = Some(sequence.len());
-        sequence.push(Tree::node(node));
+        pending.push((key(row).map_err(|e| fail(item.at, e))?, entry));
     }
-    let rest: Vec<&String> = pending.map(|(_, row)| row).collect();
-    if !rest.is_empty() {
-        append(tree, item, qty.is_some(), &mut sequence, last, &rest);
+    let block = item.qty_determ.get_or_insert_default();
+    let mut entries = Vec::with_capacity(block.q_determ_item.len().saturating_add(pending.len()));
+    for entry in std::mem::take(&mut block.q_determ_item) {
+        let row = entry
+            .q_takeoff
+            .as_ref()
+            .and_then(|t| t.row.as_deref())
+            .ok_or(("measurement.row", "missing QTakeoff/@Row"))
+            .map_err(|e| fail(entry.at, e))?;
+        entries.push((key(row).map_err(|e| fail(entry.at, e))?, entry));
     }
-    let current: Vec<Id> = tree.children(scope).collect();
-    for node in current {
-        tree.detach(node);
-    }
-    for node in sequence {
-        tree.attach(node, Place::End(scope));
-    }
+    entries.extend(pending);
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    block.q_determ_item = entries.into_iter().map(|(_, entry)| entry).collect();
     Ok(())
 }
 
-// Rows after every existing entry: after the last one or the quantity, or in
-// a new QtyDeterm before any catalogue assignment.
-fn append(
-    tree: &mut Tree,
-    item: Node<'_, '_>,
-    determined: bool,
-    sequence: &mut Vec<Id>,
-    last: Option<usize>,
-    rows: &[&String],
-) {
-    let ns = item.tag_name().namespace().unwrap_or_default();
-    let scope = Tree::node(child(item, "QtyDeterm").unwrap_or(item));
-    if let Some(at) = last {
-        let indent = sequence.get(at).and_then(|&n| tree.indent(n));
-        let mut tail = Vec::new();
-        for row in rows {
-            if let Some(space) = &indent {
-                tail.push(tree.new_text(space));
-            }
-            tail.push(entry(tree, scope, ns, row));
+// Each position of the bill, in document order.
+fn items(body: &mut c::BoQBody, f: &mut dyn FnMut(&mut c::Item)) {
+    for member in &mut body.items {
+        if let c::BoQBodyMember::BoQCtgy(group) = member
+            && let Some(inner) = group.boq_body.as_deref_mut()
+        {
+            items(inner, f);
         }
-        let at = at.saturating_add(1).min(sequence.len());
-        sequence.splice(at..at, tail);
-    } else if determined {
-        for row in rows {
-            let node = entry(tree, scope, ns, row);
-            sequence.push(node);
-        }
-    } else {
-        let owner = Tree::node(item);
-        let place =
-            child(item, "CtlgAssign").map_or(Place::End(owner), |c| Place::Before(Tree::node(c)));
-        let block = tree.new_in(owner, ns, "QtyDeterm");
-        tree.insert_indented(block, place);
-        for row in rows {
-            let node = entry(tree, block, ns, row);
-            tree.attach(node, Place::End(block));
+    }
+    for row in body.itemlist.iter_mut().flat_map(|l| &mut l.items) {
+        if let c::ItemlistMember::Item(item) = row {
+            f(item);
         }
     }
 }
@@ -154,7 +80,9 @@ fn changed_totals(
     rows: &BTreeMap<String, Vec<String>>,
 ) -> Result<BTreeMap<String, bigdecimal::BigDecimal>, Diagnostic> {
     let mut updates = BTreeMap::new();
-    for item in crate::Translated::<crate::QtyDeterm>::try_from(result)?.measurements()? {
+    for item in
+        crate::Translated::<crate::central::QtyDetermination>::try_from(result)?.measurements()?
+    {
         if let (Some(total), Some(stated)) = (item.total, item.stated)
             && stated.number() != &total
         {
@@ -163,7 +91,9 @@ fn changed_totals(
     }
     let edited = |id: &String| rows.get(id).is_some_and(|v| !v.is_empty());
     if updates.keys().any(|id| !edited(id)) {
-        for item in crate::Translated::<crate::QtyDeterm>::try_from(source)?.measurements()? {
+        for item in crate::Translated::<crate::central::QtyDetermination>::try_from(source)?
+            .measurements()?
+        {
             if !edited(&item.id) && updates.get(&item.id) == item.total.as_ref().map(|n| &n.0) {
                 updates.remove(&item.id);
             }
@@ -172,7 +102,58 @@ fn changed_totals(
     Ok(updates)
 }
 
-impl crate::Translated<'_, crate::QtyDeterm> {
+fn for_items(model: &mut c::Root, f: &mut dyn FnMut(&mut c::Item)) {
+    if let c::Root::GAEB(g) = model
+        && let Some(body) = g
+            .qty_determ
+            .as_deref_mut()
+            .and_then(|q| q.boq.as_deref_mut())
+            .and_then(|b| b.boq_body.as_deref_mut())
+    {
+        items(body, f);
+    }
+}
+
+impl crate::Translated<'_, crate::central::QtyDetermination> {
+    fn rows(
+        source: &Document,
+        mut model: c::Root,
+        rows: &BTreeMap<String, Vec<String>>,
+    ) -> Result<c::Root, Diagnostic> {
+        let root = crate::At::of(model.element().1.at());
+        // The origin of each item ID, and of the second item with an ID in use.
+        let mut targets: BTreeMap<String, Origin> = BTreeMap::new();
+        let mut ambiguous = None;
+        for_items(&mut model, &mut |item| {
+            if let Some(id) = item.id.clone()
+                && targets.insert(id, item.at).is_some()
+            {
+                ambiguous.get_or_insert(item.at);
+            }
+        });
+        if let Some(at) = ambiguous {
+            return Err(source.at(crate::At::of(at), "edit.id", "ambiguous X31 item ID".into()));
+        }
+        for id in rows.keys() {
+            if !targets.contains_key(id) {
+                return Err(source.at(root, "edit.id", "unknown X31 item ID".into()));
+            }
+        }
+        let mut failure = None;
+        for_items(&mut model, &mut |item| {
+            if failure.is_some() {
+                return;
+            }
+            if let Some(additions) = item.id.as_deref().and_then(|id| rows.get(id))
+                && !additions.is_empty()
+                && let Err(e) = insert(source, item, additions)
+            {
+                failure = Some(e);
+            }
+        });
+        failure.map_or(Ok(model), Err)
+    }
+
     /// Insert 80-character REB rows by X31 item ID in address order.
     ///
     /// # Errors
@@ -187,38 +168,26 @@ impl crate::Translated<'_, crate::QtyDeterm> {
         if profile.phase != "31" {
             return Err(Diagnostic::unlocated("measurement.phase", "requires X31").into());
         }
-        let xml = parse(self.source)?;
-        let root = xml.root_element();
-        let mut tree = Tree::read(&xml);
-        header(&mut tree, root, data)?;
-        let mut targets = BTreeMap::new();
-        for item in items(root, profile.namespace) {
-            let Some(id) = item.attribute("ID") else {
-                continue;
-            };
-            if targets.insert(id, item).is_some() {
-                return Err(error(item, "edit.id", "ambiguous X31 item ID").into());
-            }
-        }
-        for (id, additions) in rows {
-            let item = targets
-                .get(id.as_str())
-                .ok_or_else(|| error(root, "edit.id", "unknown X31 item ID"))?;
-            if !additions.is_empty() {
-                insert(&mut tree, *item, additions)?;
-            }
-        }
-        let mut result = written(&tree)?;
+        let mut model = self
+            .source
+            .central()
+            .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?
+            .clone();
+        header(self.source, &mut model, data)?;
+        let edited = Self::rows(self.source, model.clone(), rows)?;
+        let mut result = self.source.rewrite(&edited)?;
         let totals = changed_totals(self.source, &result, rows)?;
         if !totals.is_empty() {
-            for (id, total) in totals {
-                if let Some(&item) = targets.get(id.as_str())
-                    && let Some(qty) = child(item, "QtyDeterm").and_then(|node| child(node, "Qty"))
+            let mut model = edited;
+            for_items(&mut model, &mut |item| {
+                if let Some(total) = item.id.as_deref().and_then(|id| totals.get(id))
+                    && let Some(block) = item.qty_determ.as_deref_mut()
+                    && block.qty.is_some()
                 {
-                    tree.set_text(Tree::node(qty), &total.to_plain_string());
+                    block.qty = crate::Decimal::parse(&total.to_plain_string());
                 }
-            }
-            result = written(&tree)?;
+            });
+            result = self.source.rewrite(&model)?;
         }
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());

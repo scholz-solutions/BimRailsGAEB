@@ -14,20 +14,23 @@ if not doc.diagnostics:
     print(doc.version, doc.phase, schema.validate(doc), doc.check_rules())
 ```
 
-`to_bytes()` returns the input of a document that was only read, even on
-errors. Edited, converted and derived documents keep all content the change
-does not touch, measured as Canonical XML 2.0 without comments, not byte for
-byte. Use trusted local schemas
-with their companion files. Validation ignores schema hints in the input.
-`convert("3.3")` selects the latest release for that phase. Review `losses` and `open`, then validate the target document.
-X83/X84 subtotals exclude category and bill discounts and VAT.
+A file is read into models generated from the official XSDs and carried into
+one central model, the same for every version and phase. Editing, converting
+and deriving the next phase all work on that model. `to_bytes()` writes it as
+Canonical XML 2.0, so a file that already is canonical comes back byte for
+byte; `as_bytes()` returns the input as given. Parts of a file that do not fit
+its XSD are kept unchanged with a warning and cannot be edited. `convert("3.3")`
+selects the latest release for that phase. Review `losses` and `open`, then
+validate the target document. Use trusted local schemas with their companion
+files; validation ignores schema hints in the input. X83/X84 subtotals exclude
+category and bill discounts and VAT.
 
 ```rust
 use bimrails_gaeb::{Document, Model};
 
 let document = Document::read(&std::fs::read("example.X83")?);
 if let Model::Award(bill) = document.model()? {
-    println!("{} positions", bill.model().lines().len());
+    println!("{} positions", bill.lines()?.len());
 }
 ```
 

@@ -4,7 +4,9 @@
 use super::super::central;
 use super::super::schemas::Xsd;
 use crate::Decimal;
+use crate::model::Facet;
 use crate::model::Kept;
+use crate::model::Origin;
 use crate::model::To;
 use crate::xml::Reader;
 use crate::xml::Writer;
@@ -20,6 +22,7 @@ pub(crate) struct V1 {
     pub(crate) cash_disc_date: Option<String>,
     pub(crate) discount_pcnt: Option<Decimal>,
     pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
 }
 
 static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
@@ -28,7 +31,10 @@ static GRAMMAR_1: LazyLock<Regex> = LazyLock::new(|| {
 
 impl V1 {
     pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
-        let mut v = Self::default();
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
         r.open(n);
         for a in n.attributes() {
             match (a.namespace(), a.name()) {
@@ -75,6 +81,7 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CashDiscount {
         let mut c = central::CashDiscount {
             kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
             ..Default::default()
         };
         if let Some(x) = self.cash_disc_days {
@@ -89,7 +96,12 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CashDiscount, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref()) {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.discount_pcnt.is_some(), "DiscountPcnt");
+            to.require(
+                c.cash_disc_days.is_some() || c.cash_disc_date.is_some(),
+                "CashDiscDays or CashDiscDate",
+            );
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -102,9 +114,125 @@ impl V1 {
         v.cash_disc_date = to.one("CashDiscDate", c.cash_disc_date.as_ref(), |x, _| {
             Some(x.clone())
         });
-        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, _| {
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(6), Facet::TotalDigits(9)]))
+        });
+        to.require(v.discount_pcnt.is_some(), "DiscountPcnt");
+        to.require(
+            v.cash_disc_days.is_some() || v.cash_disc_date.is_some(),
+            "CashDiscDays or CashDiscDate",
+        );
+        v
+    }
+}
+
+/// A variant of `CashDiscount`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct V2 {
+    pub(crate) cash_disc_days: Option<Box<super::cash_disc_days::V1>>,
+    pub(crate) cash_disc_date: Option<String>,
+    pub(crate) discount_pcnt: Option<Decimal>,
+    pub(crate) kept: Option<Xml>,
+    pub(crate) at: Origin,
+}
+
+static GRAMMAR_2: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(?:(?:CashDiscDays |CashDiscDate )DiscountPcnt )$").expect("generated grammar")
+});
+
+impl V2 {
+    pub(crate) fn read(r: &mut Reader, n: Node<'_, '_>) -> Self {
+        let mut v = Self {
+            at: Origin::of(n),
+            ..Self::default()
+        };
+        r.open(n);
+        for a in n.attributes() {
+            match (a.namespace(), a.name()) {
+                (ns, name) => r.unexpected_attribute(n, name, ns, a.value()),
+            }
+        }
+        for c in r.children(n) {
+            match &*r.key(c) {
+                "CashDiscDays" => {
+                    let x = Some(Box::new(super::cash_disc_days::V1::read(r, c)));
+                    r.set(&mut v.cash_disc_days, x, "CashDiscDays");
+                }
+                "CashDiscDate" => {
+                    let x = r.text(c);
+                    r.set(&mut v.cash_disc_date, x, "CashDiscDate");
+                }
+                "DiscountPcnt" => {
+                    let x = r.text_decimal(c);
+                    r.set(&mut v.discount_pcnt, x, "DiscountPcnt");
+                }
+                _ => r.unexpected(c),
+            }
+        }
+        v.kept = r.close(n, &GRAMMAR_2);
+        v
+    }
+    pub(crate) fn write(&self, w: &mut Writer, name: &str) {
+        if let Some(x) = &self.kept {
+            w.xml(x);
+            return;
+        }
+        w.start(name);
+        if let Some(x) = &self.cash_disc_days {
+            x.write(w, "CashDiscDays");
+        }
+        if let Some(x) = &self.cash_disc_date {
+            w.text_element("CashDiscDate", x);
+        }
+        if let Some(x) = &self.discount_pcnt {
+            w.decimal_element("DiscountPcnt", x);
+        }
+        w.end(name);
+    }
+    pub(crate) fn into_central(self, s: Xsd) -> central::CashDiscount {
+        let mut c = central::CashDiscount {
+            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            at: self.at,
+            ..Default::default()
+        };
+        if let Some(x) = self.cash_disc_days {
+            c.cash_disc_days = Some(Box::new((*x).into_central(s)));
+        }
+        if let Some(x) = self.cash_disc_date {
+            c.cash_disc_date = Some(x);
+        }
+        if let Some(x) = self.discount_pcnt {
+            c.discount_pcnt = Some(x);
+        }
+        c
+    }
+    pub(crate) fn from_central(c: &central::CashDiscount, to: &mut To) -> Self {
+        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+            to.require(c.discount_pcnt.is_some(), "DiscountPcnt");
+            to.require(
+                c.cash_disc_days.is_some() || c.cash_disc_date.is_some(),
+                "CashDiscDays or CashDiscDate",
+            );
+            return Self {
+                kept: Some(xml),
+                ..Default::default()
+            };
+        }
+        let mut v = Self::default();
+        v.cash_disc_days = to.one("CashDiscDays", c.cash_disc_days.as_ref(), |x, to| {
+            Some(super::cash_disc_days::V1::from_central(x, to)).map(Box::new)
+        });
+        v.cash_disc_date = to.one("CashDiscDate", c.cash_disc_date.as_ref(), |x, _| {
             Some(x.clone())
         });
+        v.discount_pcnt = to.one("DiscountPcnt", c.discount_pcnt.as_ref(), |x, to| {
+            Some(to.fits(x, &[Facet::FractionDigits(2), Facet::TotalDigits(5)]))
+        });
+        to.require(v.discount_pcnt.is_some(), "DiscountPcnt");
+        to.require(
+            v.cash_disc_days.is_some() || v.cash_disc_date.is_some(),
+            "CashDiscDays or CashDiscDate",
+        );
         v
     }
 }
