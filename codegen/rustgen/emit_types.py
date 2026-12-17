@@ -4,7 +4,7 @@ read and write the central type by a shape."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from rustgen.central import LEAF_RUST, Central, CentralField, Variant, open_choice
 from rustgen.emit_central import central_boxed
@@ -133,22 +133,19 @@ class TypeWriter:
             )
         else:
             row = f"Particle::{kind}({head})"
-        if f.many:
-            row += ".many()"
         assert v.node.content is not None
-        if key in sh.flat and not c.fields[key].member and least(v.node.content, key):
-            row += ".required()"
-        if p.namespace:
-            row += f".namespace({rust_str(p.namespace)})"
-        modifier = {
-            "maxLength": "length",
-            "totalDigits": "digits",
-            "fractionDigits": "fraction",
-        }
-        if kind != "xml":
-            for facet, value in f.facets:
-                row += f".{modifier[facet]}({value})"
-        return [row]
+        calls = [
+            (".many()", f.many),
+            (
+                ".required()",
+                key in sh.flat
+                and not c.fields[key].member
+                and least(v.node.content, key) > 0,
+            ),
+            (f".namespace({rust_str(p.namespace or '')})", bool(p.namespace)),
+        ]
+        facets = f.facets if kind != "xml" else ()
+        return [row + modifiers(calls, facets)]
 
     # Reading.
 
@@ -475,3 +472,14 @@ class TypeWriter:
                 o(f"            ({ids[cf.key]}, {has}),")
         o("        ])")
         o("    }")
+
+
+FACETS = {"maxLength": "length", "totalDigits": "digits", "fractionDigits": "fraction"}
+
+
+def modifiers(
+    calls: Iterable[tuple[str, bool]], facets: Iterable[tuple[str, int]]
+) -> str:
+    """The calls that follow a particle of a shape table."""
+    row = "".join(call for call, wanted in calls if wanted)
+    return row + "".join(f".{FACETS[facet]}({value})" for facet, value in facets)

@@ -73,6 +73,16 @@ RECOMMENDED = ("soll", "sollte", "sollen", "sollten", "empfohlen", "empfiehlt")
 STRUCTURAL = ("table", "cited", "rules-section", "zu-infinitive")
 
 
+def signal_words() -> dict[str, set[str]]:
+    """The signal words that state each requirement, by its id."""
+    words: dict[str, set[str]] = {}
+    for row in table("passages.tsv"):
+        if row["trigger"] not in STRUCTURAL:
+            for target in targets(row["reference"]):
+                words.setdefault(target, set()).add(row["trigger"])
+    return words
+
+
 def severities() -> dict[str, str]:
     """The severity of each rule code, from the wording of its passages.
 
@@ -80,11 +90,7 @@ def severities() -> dict[str, str]:
     uses a word of recommendation; a rule from a rule table or stated with a
     mandatory word is an error.
     """
-    words: dict[str, set[str]] = {}
-    for row in table("passages.tsv"):
-        if row["trigger"] not in STRUCTURAL:
-            for target in targets(row["reference"]):
-                words.setdefault(target, set()).add(row["trigger"])
+    words = signal_words()
     result: dict[str, str] = {}
     for row in table("requirements.tsv"):
         if row["disposition"] not in ("rule", "pair"):
