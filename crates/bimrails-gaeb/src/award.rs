@@ -656,7 +656,7 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
 }
 
 /// A price comparison row for a request item or markup.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct BidRow {
     /// Position number in the invitation.
@@ -719,7 +719,7 @@ impl BidRow {
 }
 
 /// A single bid's figures. Missing prices remain distinct from zero.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct Offer {
     /// Explicit non-offer, distinct from an unanswered position.

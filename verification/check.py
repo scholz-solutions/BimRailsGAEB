@@ -1,10 +1,11 @@
 """Integration properties on the installed Python binding and its Rust core."""
 
 import base64
-import fcntl
+import io
 import json
 import queue
 import subprocess
+import sys
 import threading
 from collections import Counter
 from collections.abc import Generator, Iterable, Sequence
@@ -12,7 +13,8 @@ from contextlib import contextmanager
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
-from typing import Protocol
+from typing import IO, Protocol
+from xml.etree import ElementTree as StdET
 
 import bimrails_gaeb as gaeb
 import branches
@@ -156,6 +158,7 @@ REQUIRED = {
     ],
     "comparison": [f"compared {name}" for name in ("statistics", "spread", "rankings")],
     "round trip": ["byte equal"],
+    "decimal limit": ["refused long decimal"],
     "kept": ["written unchanged", "refused edit of kept part", "removed kept part"],
     "differences": [f"{edit} several" for edit in ("changed", "inserted", "removed")],
 }
@@ -175,7 +178,9 @@ def located(errors: Iterable[Located]) -> None:
 def position(e: Located) -> None:
     # A finding names an element by its path from the root. Only a file that
     # is not well-formed XML has a parser position, one-based, instead.
-    assert e.path is None or e.path.startswith("/GAEB"), e
+    # The path starts at the document element: GAEB, or the invented root
+    # of a type probe.
+    assert e.path is None or e.path.startswith(("/GAEB", "/TypeTests")), e
     assert e.line is None or (e.path is None and e.line > 0), e
     assert e.column is None or (e.line is not None and e.column > 0), e
 
@@ -192,11 +197,16 @@ def fuzz(oracle: Reference, path: Path, doc: gaeb.Document, draw: Draw) -> None:
 def check(
     oracle: Reference, path: Path, raw: bytes, expected: Identity | None = None
 ) -> tuple[gaeb.Document, bool]:
-    # The library validates the document it writes: Canonical XML 2.0 with
-    # trimmed text for a GAEB document, else the input. System.Xml judges
-    # the same bytes.
+    # The library validates the document it writes, Canonical XML 2.0 with
+    # trimmed text, and System.Xml judges the same bytes. Input that is not
+    # well-formed XML is never written: both judge the input.
     doc = gaeb.Document(raw)
-    fields = oracle.validate(path, bytes(doc.to_bytes()))
+    try:
+        written = bytes(doc.to_bytes())
+    except gaeb.GaebError as refused:
+        assert refused.code.startswith("xml."), refused
+        written = raw
+    fields = oracle.validate(path, written)
     errors = schema(path).validate(doc)
     assert (not errors) == (fields is not None), (path, errors[:1])
     located(errors)
@@ -351,6 +361,12 @@ def first(options: Options) -> str:
     return str(options[0])
 
 
+def trims(raw: bytes) -> bool:
+    """Whether trimming text nodes changes the document."""
+    kept = StdET.canonicalize(from_file=io.BytesIO(raw), strip_text=False)
+    return kept != canonical(raw)
+
+
 def coverage(
     oracle: Reference,
     row: Entry,
@@ -365,7 +381,12 @@ def coverage(
     for sample in samples:
         raw = ET.tostring(render(row, entry, sample, first))
         expected = (row.version, row.phase, row.family) if root == "GAEB" else None
-        assert check(oracle, row.xsd, raw, expected)[1], row
+        valid = check(oracle, row.xsd, raw, expected)[1]
+        # Canonical XML 2.0 trims text nodes. A type that no GAEB document
+        # reaches is probed under an invented root; where its pattern asks
+        # for surrounding whitespace, the written probe is invalid, and
+        # `check` has compared that verdict with System.Xml.
+        assert valid or (root != "GAEB" and trims(raw)), row
         documents.append(raw)
     seen, used = reach.observe(model, documents)
     elements, attrs = reach.declarations(entry)
@@ -399,6 +420,24 @@ def profile(
     return archive, row.version, row.phase, *counts
 
 
+def exclusive(lock: IO[str]) -> None:
+    """Hold the file until it is closed; other processes wait."""
+    if sys.platform == "win32":
+        import msvcrt  # noqa: PLC0415
+
+        # LK_LOCK retries for ten seconds; a build takes longer.
+        while True:
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            except OSError:
+                continue
+            return
+    else:
+        import fcntl  # noqa: PLC0415
+
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+
 @contextmanager
 def reference(root: Path, timeout: float) -> Generator[Reference]:
     if not __debug__:
@@ -409,7 +448,7 @@ def reference(root: Path, timeout: float) -> Generator[Reference]:
     out.mkdir(parents=True, exist_ok=True)
     src = Path(__file__).with_name("Oracle.cs")
     with (out / "build.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        exclusive(lock)
         subprocess.run(["dotnet", "build", src, "-o", out, "--nologo"], check=True)
     with subprocess.Popen(
         ["dotnet", out / "Oracle.dll"],

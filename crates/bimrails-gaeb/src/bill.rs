@@ -72,7 +72,7 @@ impl<'a> ItemData<'a> {
 
 /// A bill position, distinguished by all category parts and its optional index.
 /// The parts retain their original spelling, including leading zeroes.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub struct PositionNumber {
     /// Category numbers, outermost first.

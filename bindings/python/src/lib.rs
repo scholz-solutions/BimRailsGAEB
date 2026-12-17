@@ -473,6 +473,7 @@ struct Reconciliation {
     left: Option<Amount>,
     right: Option<Amount>,
     difference: Option<Amount>,
+    cache: value::Cache,
 }
 
 #[pymethods]
@@ -495,13 +496,15 @@ impl Reconciliation {
             left: amount(left, "left").transpose()?,
             right: amount(right, "right").transpose()?,
             difference: amount(difference, "difference").transpose()?,
+            cache: value::Cache::default(),
         })
     }
 
-    /// Category numbers of the position, outermost first.
+    /// Category numbers of the position, outermost first, as a tuple.
     #[getter]
-    fn categories(&self) -> Vec<String> {
-        self.categories.clone()
+    fn categories<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.cache
+            .get(py, || PyTuple::new(py, &self.categories).map(Bound::unbind))
     }
     /// Item number within its category.
     #[getter]
@@ -556,6 +559,7 @@ struct Derived {
     model: PyOnceLock<Py<PyAny>>,
     diagnostics: PyOnceLock<Py<PyTuple>>,
     decimals: PyOnceLock<Py<PyTuple>>,
+    warnings: PyOnceLock<Py<PyTuple>>,
 }
 
 impl Default for Derived {
@@ -564,6 +568,7 @@ impl Default for Derived {
             model: PyOnceLock::new(),
             diagnostics: PyOnceLock::new(),
             decimals: PyOnceLock::new(),
+            warnings: PyOnceLock::new(),
         }
     }
 }
@@ -647,9 +652,15 @@ impl Document {
 
     /// Return the document as Canonical XML 2.0, written from its model.
     ///
-    /// A file that is not XML comes back as read.
-    fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
-        PyBytes::new(py, &self.0.to_bytes())
+    /// A well-formed file that is not a GAEB document is written as
+    /// Canonical XML 2.0 as well.
+    ///
+    /// Raises GaebError (``xml.syntax``, ``xml.encoding`` or ``xml.depth``)
+    /// if the input is not well-formed XML: there is no document to write.
+    /// ``as_bytes()`` returns the input.
+    fn to_bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let bytes = self.0.to_bytes().map_err(failure)?;
+        Ok(PyBytes::new(py, &bytes))
     }
 
     /// Return the bytes the document was read from.
@@ -769,13 +780,18 @@ impl Document {
             .map(|tuple| tuple.bind(py).clone())
     }
 
-    /// The parts of the file that do not fit its XSD, as a list.
+    /// The parts of the file that do not fit its XSD, as a tuple.
     ///
     /// Each part is kept as written and comes out unchanged when the document
     /// is written in the same XSD; it cannot be edited.
     #[getter]
-    fn warnings(&self) -> Vec<Diagnostic> {
-        diagnostics(self.0.warnings())
+    fn warnings<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.1
+            .warnings
+            .get_or_try_init(py, || {
+                PyTuple::new(py, diagnostics(self.0.warnings())).map(Bound::unbind)
+            })
+            .map(|tuple| tuple.bind(py).clone())
     }
 
     /// Re-issue the document with a new ``date`` and ``program``, validated
@@ -969,6 +985,7 @@ fn wrap_reconciliation(rows: Vec<gaeb::Reconciliation>) -> Vec<Reconciliation> {
             left: row.left.as_ref().map(Amount::plain),
             right: row.right.as_ref().map(Amount::plain),
             difference: row.difference.as_ref().map(Amount::plain),
+            cache: value::Cache::default(),
         })
         .collect()
 }

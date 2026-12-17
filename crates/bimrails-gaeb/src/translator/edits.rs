@@ -244,7 +244,8 @@ impl Document {
             .xsd
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no XSD for this document"))?;
         let mut to = model::To::new(xsd);
-        let mut w = crate::xml::Writer::new(xsd.namespace(), self.prefix.as_deref());
+        let mut w =
+            crate::xml::Writer::around(xsd.namespace(), self.prefix.as_deref(), &self.outside);
         xsd.write(model, &mut to, &mut w);
         if let Some(invalid) = to.invalid.first() {
             return Err(Diagnostic::unlocated("edit.schema", invalid.reason.clone()));

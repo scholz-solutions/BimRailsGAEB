@@ -112,12 +112,13 @@ fn elemental(root: &central::Root) -> Option<&central::ElementalCosting> {
 
 impl Document {
     pub(super) fn projection(&self) -> Result<&Family, Diagnostic> {
-        self.content
-            .family
-            .as_ref()
-            .ok_or_else(|| Self::family_error("an identified document"))?
-            .as_ref()
-            .map_err(Clone::clone)
+        // Without a profile the reason is the first diagnostic: the file
+        // is not well-formed XML or its identity is contradictory.
+        let Some(family) = self.content.family.as_ref() else {
+            self.identified()?;
+            return Err(Self::family_error("an identified document"));
+        };
+        family.as_ref().map_err(Clone::clone)
     }
 
     /// Borrow the translated family without parsing the original XML again.

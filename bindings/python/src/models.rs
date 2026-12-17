@@ -16,8 +16,6 @@ pub(super) struct Line {
     /// Position ID, if any.
     #[pyo3(get)]
     id: Option<String>,
-    /// Category numbers of the position, outermost first.
-    #[pyo3(get)]
     categories: Vec<String>,
     /// Item number within its category.
     #[pyo3(get)]
@@ -31,6 +29,7 @@ pub(super) struct Line {
     quantity: Option<Amount>,
     unit_price: Option<Amount>,
     total: Option<Amount>,
+    cache: value::Cache,
 }
 
 #[pymethods]
@@ -61,9 +60,16 @@ impl Line {
             quantity: amount(quantity, "quantity").transpose()?,
             unit_price: amount(unit_price, "unit_price").transpose()?,
             total: amount(total, "total").transpose()?,
+            cache: value::Cache::default(),
         })
     }
 
+    /// Category numbers of the position, outermost first, as a tuple.
+    #[getter]
+    fn categories<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.cache
+            .get(py, || PyTuple::new(py, &self.categories).map(Bound::unbind))
+    }
     /// Quantity, as written.
     #[getter]
     fn quantity<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
@@ -164,16 +170,14 @@ pub(super) struct QtyDeterm {
 
 /// The model of an ElementalCosting document.
 ///
-/// ``approaches`` is a tuple built once with the model.
+/// ``cost_approaches()`` resolves the cost approaches and raises the reason
+/// if one cannot be resolved.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
 pub(super) struct ElementalCosting {
     source: gaeb::Document,
     /// Currency code, such as ``'EUR'``.
     #[pyo3(get)]
     currency: Option<String>,
-    /// Cost approaches in document order.
-    #[pyo3(get)]
-    approaches: Py<PyTuple>,
 }
 
 pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> {
@@ -186,6 +190,7 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
         unit_price: v.unit_price.map(Amount::lexical),
         total: v.total.map(Amount::lexical),
         source,
+        cache: value::Cache::default(),
     };
     // One parse of the document locates every line.
     let lines = |all: Vec<gaeb::Line<'_>>| {
@@ -230,20 +235,14 @@ pub(super) fn wrap(py: Python<'_>, doc: &gaeb::Document) -> PyResult<Py<PyAny>> 
             },
         )?
         .into_any(),
-        gaeb::Model::ElementalCosting(v) => {
-            // A document whose approaches cannot all be resolved shows none here;
-            // cost_approaches() raises the reason.
-            let entries = py.detach(|| v.cost_approaches().unwrap_or_default());
-            Py::new(
-                py,
-                ElementalCosting {
-                    source: doc.clone(),
-                    currency: v.model().ec_info.as_ref().and_then(|i| i.cur.clone()),
-                    approaches: PyTuple::new(py, costs(entries))?.unbind(),
-                },
-            )?
-            .into_any()
-        }
+        gaeb::Model::ElementalCosting(v) => Py::new(
+            py,
+            ElementalCosting {
+                source: doc.clone(),
+                currency: v.model().ec_info.as_ref().and_then(|i| i.cur.clone()),
+            },
+        )?
+        .into_any(),
         _ => {
             return Err(failure(
                 gaeb::Diagnostic::unlocated(

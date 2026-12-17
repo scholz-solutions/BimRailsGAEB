@@ -558,6 +558,7 @@ impl<'a> Derive<'a> {
                 Loss { path, oz, reason }
             })
             .collect();
+        losses.extend(source.outside_losses());
         self.unwritten(&mut losses);
         // The writer reports an element's gaps after its children: report
         // them in document order.

@@ -419,6 +419,46 @@ def test_editing(oracle: Reference, source: Source, data: st.DataObject) -> None
     editing(oracle, source.xsd, doc, data.draw)
 
 
+# The core reads decimals of at most this many characters.
+MAX_DECIMAL = 1024
+
+
+@given(st.data())
+def test_decimal_limit(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    """K13: a decimal too long to read is reported with its own code, left
+    out of the decimals and written unchanged."""
+    doc, fields, tree = valid_input(oracle, source, data, "decimal limit")
+    if not fields:
+        return
+    tree = deepcopy(tree)
+    index = data.draw(st.integers(0, len(fields) - 1))
+    name, lexical = fields[index]
+    nodes = [
+        n
+        for n in tree.iter()
+        if isinstance(n.tag, str)
+        and ET.QName(n).localname == name
+        and (n.text or "").strip(XML_SPACE) == lexical
+        and len(n) == 0
+    ]
+    if not nodes:
+        return
+    node = data.draw(st.sampled_from(nodes))
+    node.text = "1" * (MAX_DECIMAL + 1)
+    planted = exact(ET.tostring(tree))
+    if planted is None:
+        return
+    long = gaeb.Document(planted)
+    limits = [d for d in long.diagnostics if d.code == "xml.limit"]
+    assert len(limits) == 1, long.diagnostics
+    assert limits[0].path == paths.path(node)
+    assert limits[0].severity == "error"
+    assert len(long.decimals) == len(doc.decimals) - 1
+    assert all(len(f.lexical) <= MAX_DECIMAL for f in long.decimals)
+    assert bytes(long.to_bytes()) == planted
+    oracle.record("decimal limit", "refused long decimal")
+
+
 FOREIGN = "urn:bimrails-gaeb:verification"
 
 
@@ -551,7 +591,13 @@ def test_model(oracle: Reference, source: Source, data: st.DataObject) -> None:
         return
     oracle.record("model", "compared lines")
     if isinstance(model, gaeb.ElementalCosting):
-        for approach in model.approaches:
+        try:
+            approaches = model.cost_approaches()
+        except gaeb.GaebError as error:
+            # The XSD does not resolve units or references (test_costing does).
+            assert error.code
+            return
+        for approach in approaches:
             for value in (
                 approach.quantity,
                 approach.performance,

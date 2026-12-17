@@ -413,7 +413,45 @@ impl Reader {
 }
 
 /// Writes the generated models as Canonical XML 2.0.
+/// The processing instructions before and after the document element. No
+/// XSD describes them; they are content, so they are kept and written.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Outside {
+    before: Vec<(String, Option<String>)>,
+    after: Vec<(String, Option<String>)>,
+}
+
+impl Outside {
+    pub(crate) fn of(root: Node<'_, '_>) -> Self {
+        let mut outside = Self::default();
+        let mut seen = false;
+        for node in root.document().root().children() {
+            if node == root {
+                seen = true;
+            } else if let Some(pi) = node.pi() {
+                let list = if seen {
+                    &mut outside.after
+                } else {
+                    &mut outside.before
+                };
+                list.push((pi.target.to_owned(), pi.value.map(str::to_owned)));
+            }
+        }
+        outside
+    }
+
+    /// The targets of the instructions, in document order.
+    pub(crate) fn targets(&self) -> impl Iterator<Item = &str> {
+        self.before
+            .iter()
+            .chain(&self.after)
+            .map(|(target, _)| target.as_str())
+    }
+}
+
 pub(crate) struct Writer {
+    // What follows the document element.
+    after: String,
     out: String,
     namespace: String,
     prefix: Option<String>,
@@ -451,6 +489,7 @@ pub(crate) fn escape_attribute(out: &mut String, value: &str) {
 impl Writer {
     pub(crate) fn new(namespace: &str, prefix: Option<&str>) -> Self {
         Self {
+            after: String::new(),
             out: String::new(),
             namespace: namespace.to_owned(),
             prefix: prefix.map(str::to_owned),
@@ -459,7 +498,25 @@ impl Writer {
         }
     }
 
-    pub(crate) fn finish(self) -> String {
+    /// A writer of a document with the instructions around its element.
+    /// Canonical XML puts a line feed between them and the element.
+    pub(crate) fn around(namespace: &str, prefix: Option<&str>, outside: &Outside) -> Self {
+        let mut w = Self::new(namespace, prefix);
+        for (target, data) in &outside.before {
+            w.instruction(target, data.as_deref());
+            w.out.push('\n');
+        }
+        let mut after = Self::new(namespace, prefix);
+        for (target, data) in &outside.after {
+            after.out.push('\n');
+            after.instruction(target, data.as_deref());
+        }
+        w.after = after.out;
+        w
+    }
+
+    pub(crate) fn finish(mut self) -> String {
+        self.out.push_str(&self.after);
         self.out
     }
 

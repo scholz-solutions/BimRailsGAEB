@@ -104,6 +104,7 @@ pub(super) struct Measurement {
     stated: Option<Amount>,
     estimated: bool,
     cache: Cache,
+    numbers: Cache,
 }
 
 #[pymethods]
@@ -138,6 +139,7 @@ impl Measurement {
             stated: stated.map(|v| Amount::extract(v, "stated")).transpose()?,
             estimated,
             cache: Cache::default(),
+            numbers: Cache::default(),
         })
     }
 
@@ -146,10 +148,11 @@ impl Measurement {
     fn id(&self) -> &str {
         &self.id
     }
-    /// Category numbers of the position, outermost first.
+    /// Category numbers of the position, outermost first, as a tuple.
     #[getter]
-    fn categories(&self) -> Vec<String> {
-        self.categories.clone()
+    fn categories<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.numbers
+            .get(py, || PyTuple::new(py, &self.categories).map(Bound::unbind))
     }
     /// Item number within its category.
     #[getter]
@@ -228,6 +231,7 @@ pub(super) fn wrap(values: Vec<gaeb::Measurement>) -> Vec<Measurement> {
             stated: m.stated.as_ref().map(Amount::lexical),
             estimated: m.estimated,
             cache: Cache::default(),
+            numbers: Cache::default(),
         })
         .collect()
 }

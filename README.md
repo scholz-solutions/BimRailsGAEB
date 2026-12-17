@@ -18,8 +18,11 @@ A file is read into models generated from the official XSDs and carried into
 one central model, the same for every version and phase. Editing, converting
 and deriving the next phase all work on that model. `to_bytes()` writes it as
 Canonical XML 2.0, so a file that already is canonical comes back byte for
-byte; `as_bytes()` returns the input as given. Parts of a file that do not fit
-its XSD are kept unchanged with a warning and cannot be edited. `convert("3.3")`
+byte; `as_bytes()` returns the input as given. Well-formed XML that is not a
+GAEB file is written canonically too; input that is not well-formed XML has no
+output and `to_bytes()` raises. Parts of a file that do not fit its XSD are kept
+unchanged with a warning and cannot be edited as a part, only removed or
+replaced as a whole. `convert("3.3")`
 selects the latest release for that phase. Review `losses` and `open`, then
 validate the target document. Use trusted local schemas with their companion
 files; validation ignores schema hints in the input. X83/X84 subtotals exclude

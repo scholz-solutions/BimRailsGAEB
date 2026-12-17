@@ -39,6 +39,7 @@ REQUIRED = {
     ],
     "rejection": ["rejected unprovided route", "derived provided route"],
     "supply": ["answered", "pair confirmed"],
+    "sustainability keys": ["bid carries the key", "valid bid"],
 }
 
 
@@ -67,6 +68,14 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     ]
     if "entry" in metafunc.fixturenames:
         metafunc.parametrize("entry", generated, scope="module")
+    elif "invitation" in metafunc.fixturenames:
+        # Only DA XML 3.4 knows sustainability indicators (§11).
+        invitations = [
+            p
+            for p, r in zip(generated, rows, strict=True)
+            if (r.version, r.phase) == ("3.4", "83")
+        ]
+        metafunc.parametrize("invitation", invitations, scope="module")
     elif "source" in metafunc.fixturenames:
         sources = [
             p for p, r in zip(generated, rows, strict=True) if derivable(r.phase)
@@ -633,3 +642,88 @@ def awarded(oracle: Reference, model: object, raw: bytes, bid: gaeb.Document) ->
     findings = model.check_award(bid, contract.document)
     assert not findings, [(f.code, f.message) for f in findings[:3]]
     oracle.record("supply", "award confirmed")
+
+
+# Characters XML escapes in attribute values, where tgSustainabilityIndicatorKey
+# (a tgNormalizedString50) admits them.
+keys = st.text(st.sampled_from(list("\"<&>'\tKé ")), min_size=1, max_size=50).filter(
+    lambda key: key.strip(" ")
+)
+
+
+def with_indicator(raw: bytes, key: str) -> tuple[bytes, str] | None:
+    """The invitation asking one item for the indicator `key`, and the item's ID."""
+    tree = ET.fromstring(raw, PARSER)
+    for old in tree.xpath(
+        "//*[local-name()='Sustainability' or local-name()='CtlgSustainability']"
+    ):
+        old.getparent().remove(old)
+    info = tree.find(".//{*}BoQInfo")
+    item = next((i for i in tree.iter("{*}Item") if i.get("ID")), None)
+    if info is None or item is None:
+        return None
+    namespace = ET.QName(tree).namespace
+    entry = ET.Element(f"{{{namespace}}}CtlgSustainability", Key=key)
+    ET.SubElement(entry, f"{{{namespace}}}IndicatorInfo")
+    # tgBoQInfo: ..., Ctlg, CtlgSustainability, CostType, QtyDetermInfo.
+    later = [c for c in info if ET.QName(c).localname in {"CostType", "QtyDetermInfo"}]
+    if later:
+        later[0].addprevious(entry)
+    else:
+        info.append(entry)
+    # tgItem ends with Sustainability.
+    wanted = ET.SubElement(item, f"{{{namespace}}}Sustainability")
+    ET.SubElement(wanted, f"{{{namespace}}}Indicator", Key=key)
+    return ET.tostring(tree), item.get("ID", "")
+
+
+@given(st.data())
+def test_sustainability_keys(
+    oracle: Reference, invitation: Source, data: st.DataObject
+) -> None:
+    """A bid answers an indicator whose key needs escaping; the bid is valid XML
+    of its XSD and carries the key unchanged (GAEB 3.4 §11.1.2)."""
+    prop = "sustainability keys"
+    key = data.draw(keys)
+    planted = with_indicator(draw_source(oracle, invitation, data, prop), key)
+    if planted is None:
+        reject()
+    raw, item = planted
+    if oracle.validate(invitation.xsd, raw) is None:
+        reject()
+    tree = Starts(raw)
+    doc = gaeb.Document(raw)
+    value = data.draw(amounts)
+    inputs: Inputs = {"sustainability": {(item, key): gaeb.Indicator(value, unit="kg")}}
+    day, program = data.draw(dates), data.draw(programs)
+    try:
+        model = doc.model()
+        result = supply(model, "84", day, program, inputs)
+        for _ in range(8):
+            fillable = [o for o in result.open if o.code in APIS["84"].codes]
+            if not fillable:
+                break
+            for o in fillable:
+                name = APIS["84"].codes[o.code]
+                at = None if name in SINGLE else entry_key(name, tree.element(o.path))
+                inputs.setdefault(name, {})[at] = data.draw(content("84", name))
+            result = supply(model, "84", day, program, inputs)
+    except gaeb.GaebError as exc:
+        # Drawn bills may be ones no bid can answer (e.g. duplicate OZ).
+        assert not exc.code.startswith(("xml.", "xsd.")), exc.message
+        oracle.record(prop, f"refused {exc.code}")
+        return
+    out = result.document.to_bytes()
+    answered = [
+        i
+        for i in ET.fromstring(out, PARSER).iter("{*}Indicator")
+        if owner_id(i) == item
+    ]
+    # The parser normalizes a literal tab; the written one is a reference.
+    assert [i.get("Key") for i in answered] == [key], (key, out[:200])
+    assert [i.get("Value") for i in answered] == [format(value, "f")]
+    oracle.record(prop, "bid carries the key")
+    row = T.schema_of(invitation.xsd.parent.parent, out, invitation.version, "84")
+    valid = oracle.validate(row.xsd, out) is not None
+    assert valid or result.open, (row.xsd, key)
+    oracle.record(prop, "valid bid" if valid else "left open")

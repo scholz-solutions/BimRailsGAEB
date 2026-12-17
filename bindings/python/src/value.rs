@@ -42,6 +42,11 @@ impl Amount {
         Self(number.lexical().to_owned())
     }
 
+    /// The core decimal with this spelling, or `None` beyond its length limit.
+    pub(crate) fn decimal(&self) -> Option<gaeb::Decimal> {
+        gaeb::Decimal::parse(&self.0)
+    }
+
     pub(crate) fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         decimal(py)?.call1((self.0.as_str(),))
     }

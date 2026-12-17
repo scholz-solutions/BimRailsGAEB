@@ -10,7 +10,7 @@ findings are limited to rules the same change necessarily breaks.
 import csv
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import cache
@@ -150,7 +150,7 @@ def as_entry(files: Path, original: Original) -> Entry:
     )
 
 
-def found(findings: list[gaeb.Diagnostic], code: str, node: ET._Element) -> bool:
+def found(findings: Sequence[gaeb.Diagnostic], code: str, node: ET._Element) -> bool:
     return any(d.code == code and within(d.path, node) for d in findings)
 
 

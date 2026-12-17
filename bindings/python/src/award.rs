@@ -682,10 +682,10 @@ impl models::Award {
     /// Start an independent working copy validated against ``schema``.
     ///
     /// Raises GaebError if the document cannot be edited.
-    fn editor(&self, schema: &Schema) -> PyResult<editor::Editor> {
-        Ok(editor::Editor(
-            self.view().map_err(failure)?.editor(schema.0.clone()),
-        ))
+    fn editor(&self, py: Python<'_>, schema: &Schema) -> PyResult<editor::Editor> {
+        py.detach(|| Ok(self.view()?.editor(schema.0.clone())))
+            .map(editor::Editor)
+            .map_err(failure)
     }
 
     /// Check an X31 against this bill and any embedded takeoffs by position.

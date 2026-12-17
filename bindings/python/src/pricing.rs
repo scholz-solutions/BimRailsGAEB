@@ -1,5 +1,5 @@
 //! Translate Python Decimal objects through fixed-point strings, without f64.
-use crate::value::{self, Amount, Value, element, from_decimal, instance, keyed, per_item};
+use crate::value::{self, Amount, Cache, Value, element, from_decimal, instance, keyed, per_item};
 use bimrails_gaeb as gaeb;
 use pyo3::{
     exceptions::PyTypeError,
@@ -120,7 +120,7 @@ pub(super) fn components(
 /// (decimals by spelling), hashes, and pickles.
 #[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
 #[derive(PartialEq, Eq, Hash)]
-pub(super) struct SubBid(gaeb::SubBid);
+pub(super) struct SubBid(gaeb::SubBid, Cache);
 
 #[pymethods]
 impl SubBid {
@@ -142,7 +142,7 @@ impl SubBid {
             .enumerate()
             .map(|(slot, n)| optional_decimal(n.as_ref(), &format!("components[{slot}]")))
             .collect::<PyResult<_>>()?;
-        Ok(Self(input))
+        Ok(Self(input, Cache::default()))
     }
 
     /// Unit price authorized by the client.
@@ -160,13 +160,15 @@ impl SubBid {
     /// Unit price components, preserving gaps as None.
     #[getter]
     fn components<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
-        let values = self
-            .0
-            .components
-            .iter()
-            .map(|n| value::lexical(py, n.as_ref()))
-            .collect::<PyResult<Vec<_>>>()?;
-        PyTuple::new(py, values)
+        self.1.get(py, || {
+            let values = self
+                .0
+                .components
+                .iter()
+                .map(|n| value::lexical(py, n.as_ref()))
+                .collect::<PyResult<Vec<_>>>()?;
+            PyTuple::new(py, values).map(Bound::unbind)
+        })
     }
 
     fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
@@ -327,7 +329,7 @@ pub(super) fn line_amounts(
 /// compares equal by content (decimals by spelling), hashes, and pickles.
 #[pyclass(eq, hash, frozen, module = "bimrails_gaeb._core")]
 #[derive(PartialEq, Eq, Hash)]
-pub(super) struct CallOffLine(pub(super) gaeb::CallOffLine);
+pub(super) struct CallOffLine(pub(super) gaeb::CallOffLine, Cache);
 
 #[pymethods]
 impl CallOffLine {
@@ -346,7 +348,7 @@ impl CallOffLine {
         input.quantity = optional_decimal(quantity, "quantity")?;
         input.material = optional_decimal(material, "material")?;
         input.references = references.unwrap_or_default();
-        Ok(Self(input))
+        Ok(Self(input, Cache::default()))
     }
 
     /// Framework service ID.
@@ -373,10 +375,12 @@ impl CallOffLine {
         value::lexical(py, self.0.material.as_ref())
     }
 
-    /// X86ZE IDs to which a surcharge applies.
+    /// X86ZE IDs to which a surcharge applies, as a tuple.
     #[getter]
-    fn references(&self) -> Vec<String> {
-        self.0.references.clone()
+    fn references<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        self.1.get(py, || {
+            PyTuple::new(py, &self.0.references).map(Bound::unbind)
+        })
     }
 
     fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
@@ -395,7 +399,7 @@ impl Value for CallOffLine {
         fields.set_item("id", self.id())?;
         fields.set_item("quantity", self.quantity(py)?)?;
         fields.set_item("material", self.material(py)?)?;
-        fields.set_item("references", self.references())?;
+        fields.set_item("references", self.references(py)?)?;
         Ok(fields)
     }
 }

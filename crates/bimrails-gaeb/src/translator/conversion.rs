@@ -32,6 +32,20 @@ pub struct Conversion {
 }
 
 impl Document {
+    // A derived document is a new file: what stands around the source's
+    // document element does not belong to it.
+    pub(super) fn outside_losses(&self) -> impl Iterator<Item = Loss> + '_ {
+        self.outside.targets().map(|target| Loss {
+            path: "/GAEB".to_owned(),
+            oz: None,
+            reason: format!(
+                "processing instruction <?{target}?> outside the document element belongs to the source file"
+            ),
+        })
+    }
+}
+
+impl Document {
     /// Change version, choosing the most recent release of the original phase.
     ///
     /// # Errors
@@ -81,7 +95,8 @@ impl Document {
         let mut model = model.clone();
         identify(&mut model, target);
         let mut to = crate::model::To::new(target);
-        let mut w = crate::xml::Writer::new(target.namespace(), self.prefix.as_deref());
+        let mut w =
+            crate::xml::Writer::around(target.namespace(), self.prefix.as_deref(), &self.outside);
         target.write(&model, &mut to, &mut w);
         let document = Document::read(w.finish().as_bytes());
         document.identified()?;

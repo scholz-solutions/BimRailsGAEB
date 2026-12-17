@@ -55,13 +55,6 @@ impl Projection {
         src: Source<'_>,
         profile: Profile,
     ) -> Self {
-        // A tree that bypassed `parse_bytes` must not reach the projection.
-        if let Some(node) = limits::too_deep(root) {
-            return Self {
-                family: Some(Err(limits::depth_error(node))),
-                ..Self::default()
-            };
-        }
         let family = family::Family::project(model, profile, src);
         let other = if family.as_ref().is_ok_and(|f| f.positions().is_some()) {
             Vec::new()
@@ -117,13 +110,15 @@ pub struct Document {
     source: Arc<[u8]>,
     // The input decoded to UTF-8, which the projections parse again.
     bytes: Arc<[u8]>,
-    // The central model as Canonical XML 2.0, or the input if it is not XML.
+    // The document as Canonical XML 2.0; empty if the input is not XML.
     written: Arc<[u8]>,
     xsd: Option<Xsd>,
     root: Option<Arc<central::Root>>,
     // The prefix the file binds to its GAEB namespace, kept on writing.
     prefix: Option<Arc<str>>,
     profile: Option<Profile>,
+    // The processing instructions around the document element.
+    outside: Arc<crate::xml::Outside>,
     diagnostics: Vec<Diagnostic>,
     warnings: Vec<Diagnostic>,
     decimals: Vec<Field>,
@@ -159,11 +154,12 @@ impl Document {
         let mut doc = Self {
             source: bytes.into(),
             bytes: bytes.into(),
-            written: bytes.into(),
+            written: Arc::default(),
             xsd: None,
             root: None,
             prefix: None,
             profile: None,
+            outside: Arc::default(),
             diagnostics: vec![],
             warnings: vec![],
             decimals: vec![],
@@ -203,16 +199,33 @@ impl Document {
     // Read the central model with the XSD the file follows and write it as
     // Canonical XML 2.0.
     fn write_model(&mut self, root: Node<'_, '_>) {
-        // Without a GAEB model there is nothing to write: the file comes back as read.
+        // Without a GAEB model no XSD describes the file: all of it is kept
+        // as written, and the identity diagnostics say why.
         let Some((xsd, model, unfit)) = self.profile.and_then(|p| central_model(root, p)) else {
+            let outside = crate::xml::Outside::of(root);
+            let mut w = crate::xml::Writer::around("", None, &outside);
+            w.xml(&crate::xml::Xml::of(root));
+            self.written = w.finish().into_bytes().into();
             return;
         };
         let mut to = crate::model::To::new(xsd);
         let namespace = xsd.namespace();
         self.prefix = root.lookup_prefix(namespace).map(Into::into);
-        let mut w = crate::xml::Writer::new(namespace, self.prefix.as_deref());
+        let outside = crate::xml::Outside::of(root);
+        let mut w = crate::xml::Writer::around(namespace, self.prefix.as_deref(), &outside);
         xsd.write(&model, &mut to, &mut w);
         self.written = w.finish().into_bytes().into();
+        // No XSD describes an instruction outside the document element: it
+        // is kept and written, and reported like every part that does not fit.
+        for target in outside.targets() {
+            self.warnings.push(Diagnostic::at(
+                "xsd.unfit",
+                format!("processing instruction <?{target}?> outside the document element"),
+                format!("/{}", root.tag_name().name()),
+                None,
+            ));
+        }
+        self.outside = Arc::new(outside);
         for part in unfit {
             let oz = oz(root.document(), &part.path);
             let diagnostic = Diagnostic::at(
@@ -267,13 +280,25 @@ impl Document {
         Source(&self.bytes)
     }
 
-    /// The document as Canonical XML 2.0, written from its central model, in
-    /// an owned immutable buffer. A file that is not a GAEB document comes back as read.
-    /// Cloning the handle shares the bytes and leaves them valid after the
-    /// document drops.
-    #[must_use]
-    pub fn to_bytes(&self) -> Arc<[u8]> {
-        Arc::clone(&self.written)
+    /// The document as Canonical XML 2.0 with the default settings of the
+    /// specification, written from its central model, in an owned immutable
+    /// buffer. A well-formed file that is not a GAEB document is written as
+    /// Canonical XML 2.0 too, all of it kept as read. Cloning the handle
+    /// shares the bytes and leaves them valid after the document drops.
+    ///
+    /// # Errors
+    /// A file that is not well-formed XML has no document to write: the
+    /// error is its single diagnostic. [`Self::as_bytes`] returns the input.
+    pub fn to_bytes(&self) -> Result<Arc<[u8]>, crate::Error> {
+        if self.well_formed {
+            return Ok(Arc::clone(&self.written));
+        }
+        Err(self
+            .diagnostics
+            .first()
+            .cloned()
+            .unwrap_or_else(|| Diagnostic::unlocated("xml.syntax", "not well-formed XML"))
+            .into())
     }
 
     /// The central model, if the document is a known GAEB document.
@@ -439,7 +464,11 @@ pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
 // A file that is not well-formed XML is not a GAEB problem: one diagnostic,
 // with the parser's message and position, and nothing else runs.
 pub(super) fn parse_text(text: &str) -> Result<Xml<'_>, Diagnostic> {
-    let xml = Xml::parse(text).map_err(|e| {
+    // K13: the nesting limit applies before the parser builds a tree.
+    if let Some(offset) = limits::too_deep(text) {
+        return Err(limits::depth_error(text, offset));
+    }
+    Xml::parse(text).map_err(|e| {
         let pos = e.pos();
         let message = e.to_string().replacen(&format!(" at {pos}"), "", 1);
         Diagnostic::new(
@@ -448,11 +477,7 @@ pub(super) fn parse_text(text: &str) -> Result<Xml<'_>, Diagnostic> {
             pos.row,
             pos.col,
         )
-    })?;
-    if let Some(node) = limits::too_deep(xml.root_element()) {
-        return Err(limits::depth_error(node));
-    }
-    Ok(xml)
+    })
 }
 
 /// The decoded source a central model was read from, to locate findings.

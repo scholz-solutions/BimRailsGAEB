@@ -72,7 +72,7 @@ fn main() -> Result<()> {
     )?;
     report(
         "write",
-        measure(samples, || Ok(fs::write(&output, doc.to_bytes())?))?,
+        measure(samples, || Ok(fs::write(&output, doc.to_bytes()?)?))?,
     )?;
     Ok(())
 }

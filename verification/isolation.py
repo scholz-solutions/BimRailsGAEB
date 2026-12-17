@@ -150,7 +150,8 @@ def attempt(outputs: Outputs, operation: Callable[[], object]) -> object:
 
 def operations(doc: gaeb.Document, schema: gaeb.Schema, draw: Draw) -> Outputs:
     """Read, validate, model, check, convert, derive and edit one document."""
-    outputs: Outputs = [doc.to_bytes(), repr(doc.diagnostics), repr(doc.decimals)]
+    outputs: Outputs = [doc.as_bytes(), repr(doc.diagnostics), repr(doc.decimals)]
+    attempt(outputs, doc.to_bytes)
     outputs.extend(e.message for e in schema.validate(doc))
     for operation in (doc.check_rules, lambda: doc.differences(doc)):
         attempt(outputs, operation)
