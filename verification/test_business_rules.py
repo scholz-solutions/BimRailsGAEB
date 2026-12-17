@@ -28,7 +28,7 @@ from hypothesis.errors import Unsatisfiable
 from lxml import etree as ET
 from paths import within
 from profiles import Entry, entries
-from test_profiles import oracle, published, root  # noqa: F401
+from test_profiles import oracle, published  # noqa: F401
 
 HERE = Path(__file__).parent
 CATALOG = HERE.parent / "crates" / "bimrails-gaeb" / "rules"

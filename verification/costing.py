@@ -147,12 +147,6 @@ performances = st.decimals(Decimal(0), Decimal("999.999"), places=3)
 percents = st.decimals(Decimal(0), Decimal("99.999999"), places=6)
 
 
-def leaf_text(node: Node, text: str) -> None:
-    """Write ``text`` into the first place of an ML text that holds characters."""
-    target = next((n for n in node.iter("{*}span", "{*}p") if not len(n)), None)
-    (target if target is not None else node).text = text
-
-
 def ensure(ctx: Context, parent: Node, name: str, text: str) -> Node:
     node = ctx.ensure(parent, name)
     kind = ctx.decl(node).type

@@ -24,6 +24,7 @@ from generate import Draw, present
 from hypothesis import strategies as st
 from lxml import etree as ET
 from pairs import export, free_quantity, oz, positions, relabel, unused
+from paths import local
 
 NAME = "Hauptangebot vom 2100-01-01"
 LABEL = "Bezugsangebot"
@@ -51,10 +52,6 @@ class Answer(NamedTuple):
     version: str
     difference: bool
     statuses: dict[tuple[str | None, ...], str]
-
-
-def local(node: ET._Element) -> str:
-    return ET.QName(node).localname
 
 
 def insert_before(

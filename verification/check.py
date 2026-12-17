@@ -20,10 +20,11 @@ import bimrails_gaeb as gaeb
 import branches
 import edits
 import paths
+import pytest
 import reach
 import xmlschema
 from canonical import canonical
-from foreign import Original, edition, select
+from foreign import Original
 from generate import Builder, Draw, Options, Pick, Sample, plans
 from hypothesis import find, settings
 from hypothesis import strategies as st
@@ -164,6 +165,37 @@ REQUIRED = {
 }
 
 
+def judged(
+    root: Path,
+    config: pytest.Config,
+    required: dict[str, list[str]],
+    *,
+    seen_only: bool = False,
+) -> Generator[Reference]:
+    """Lend the reference validator to a session and judge the session at its end.
+
+    The session fails if a property never ran on a relevant input or never
+    reached an outcome `required` names for it. With `seen_only`, a property
+    that did not run at all is not judged.
+    """
+    timeout: float = config.getoption("oracle_timeout")
+    with reference(root, timeout) as validator:
+        yield validator
+    terminal = config.pluginmanager.get_plugin("terminalreporter")
+    if terminal is not None:
+        terminal.write_line("\n" + validator.summary())
+    problems = validator.shortfalls()
+    seen = {prop for prop, _ in validator.outcomes}
+    for prop, wanted in required.items():
+        if seen_only and prop not in seen:
+            continue
+        missing = [o for o in wanted if not validator.outcomes[prop, o]]
+        if missing:
+            problems.append(f"{prop}: never {', '.join(missing)}")
+    if problems:
+        pytest.fail("Properties without effect:\n" + "\n".join(problems))
+
+
 @lru_cache(maxsize=8)
 def schema(path: Path) -> gaeb.Schema:
     return gaeb.Schema(path)
@@ -293,45 +325,6 @@ def content(raw: bytes, losses: Sequence[gaeb.Loss] = ()) -> Counter[FieldKey]:
         texts = (node.text, *(child.tail for child in node))
         fields.update((path, text) for text in texts if text and text.strip())
     return fields
-
-
-def round_trip(
-    oracle: Reference,
-    xsd: Path,
-    doc: gaeb.Document,
-    tree: ET._ElementTree,
-    version: str,
-) -> None:
-    original = doc.to_bytes()
-    phase = doc.phase
-    files = xsd.parent.parent
-    target = select(files, version, phase)
-    try:
-        forward = doc.convert(version)
-    except gaeb.GaebError as exc:
-        located([exc])
-        assert target is None, exc
-        assert exc.message, exc
-        return
-    assert target
-    other = translated(
-        oracle, original, forward, target.xsd, (version, phase, target.family)
-    )
-    release = edition(xsd)
-    source = select(files, doc.version, phase, release)
-    assert source
-    back = other.convert_release(doc.version, release)
-    expected = doc.version, phase, doc.family
-    restored = translated(oracle, other.to_bytes(), back, source.xsd, expected)
-    if forward.losses or back.losses:
-        missing = content(original, forward.losses) - content(restored.to_bytes())
-        if missing:
-            # Return losses refer to offsets in the intermediate document.
-            raw = other.to_bytes()
-            reported = content(raw) - content(raw, back.losses)
-            assert missing <= reported, (xsd, version, missing - reported)
-    else:
-        assert canonical(ET.tostring(tree)) == canonical(restored.to_bytes())
 
 
 def render(

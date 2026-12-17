@@ -29,9 +29,9 @@ from check import (
     editing,
     fuzz,
     identity,
+    judged,
     located,
     profile,
-    reference,
     render,
     rules,
     schema,
@@ -93,21 +93,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 @pytest.fixture(scope="session")
-def root(pytestconfig: pytest.Config) -> Path:
-    path: Path = pytestconfig.getoption("gaeb_data")
-    return path.resolve()
-
-
-@pytest.fixture(scope="session")
 def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
-    timeout: float = pytestconfig.getoption("oracle_timeout")
-    with reference(root, timeout) as validator:
-        yield validator
-    terminal = pytestconfig.pluginmanager.get_plugin("terminalreporter")
-    if terminal is not None:
-        terminal.write_line("\n" + validator.summary())
-    if problems := validator.shortfalls():
-        pytest.fail("Properties without effect:\n" + "\n".join(problems))
+    yield from judged(root, pytestconfig, {})
 
 
 @pytest.fixture(scope="module")

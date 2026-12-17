@@ -22,7 +22,7 @@ import pytest
 import transitions as T
 import xmlschema
 from canonical import same
-from check import Reference, Source, located, lost_in, reference, render, schema
+from check import Reference, Source, judged, located, lost_in, render, schema
 from foreign import Original, foreign
 from generate import Options, Sample, collect, plans, values
 from hypothesis import given, reject
@@ -95,29 +95,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 @pytest.fixture(scope="session")
-def root(pytestconfig: pytest.Config) -> Path:
-    path: Path = pytestconfig.getoption("gaeb_data")
-    return path.resolve()
-
-
-@pytest.fixture(scope="session")
 def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
-    timeout: float = pytestconfig.getoption("oracle_timeout")
-    with reference(root, timeout) as validator:
-        yield validator
-    terminal = pytestconfig.pluginmanager.get_plugin("terminalreporter")
-    if terminal is not None:
-        terminal.write_line("\n" + validator.summary())
-    problems = validator.shortfalls()
-    seen = {prop for prop, _ in validator.outcomes}
-    for prop, wanted in REQUIRED.items():
-        missing = [
-            o for o in wanted if prop in seen and not validator.outcomes[prop, o]
-        ]
-        if missing:
-            problems.append(f"{prop}: never {', '.join(missing)}")
-    if problems:
-        pytest.fail("Properties without effect:\n" + "\n".join(problems))
+    yield from judged(root, pytestconfig, REQUIRED, seen_only=True)
 
 
 @lru_cache(maxsize=1)

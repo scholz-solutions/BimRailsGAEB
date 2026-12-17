@@ -26,9 +26,9 @@ from pairs import Pair, by_number, published_pairs, relabel
 
 # The session fixtures of the profile properties.
 from profiles import entries
-from test_profiles import draw_input, oracle, published, root
+from test_profiles import draw_input, oracle, published
 
-__all__ = ["oracle", "root"]
+__all__ = ["oracle"]
 
 
 @cache

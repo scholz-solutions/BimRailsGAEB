@@ -35,6 +35,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+@pytest.fixture(scope="session")
+def root(pytestconfig: pytest.Config) -> Path:
+    """The folder of the pinned XSDs and publisher files."""
+    path: Path = pytestconfig.getoption("gaeb_data")
+    return path.resolve()
+
+
 def pytest_configure(config: pytest.Config) -> None:
     # Without a parent the profile inherits the active one, which Hypothesis
     # switches to its derandomized "ci" profile when CI is set.

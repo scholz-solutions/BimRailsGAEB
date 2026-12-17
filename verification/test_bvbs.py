@@ -23,7 +23,7 @@ from hypothesis import strategies as st
 from lxml import etree as ET
 from paths import within
 from rule_violations import Context
-from test_profiles import oracle, root  # noqa: F401
+from test_profiles import oracle  # noqa: F401
 
 HERE = Path(__file__).parent
 
@@ -99,7 +99,7 @@ def components(item: ET._Element) -> list[Decimal]:
     ]
 
 
-def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
+def test_ava_price_breakdown(root: Path) -> None:
     """AVA 4.7: the unit price breakdown of 1.10.25.10, 20 and 30 adds up to
     the unit price (3.3 §4.6.5), passes the rule check, and a changed
     component is reported at its position."""
@@ -129,7 +129,7 @@ def test_ava_price_breakdown(root: Path) -> None:  # noqa: F811
         assert any(within(where, item) for where in reported), (number, reported)
 
 
-def test_ava_unit_price_decimals(root: Path) -> None:  # noqa: F811
+def test_ava_unit_price_decimals(root: Path) -> None:
     """AVA 4.12: the unit price of 2.1.1.10 keeps the sample's three decimals."""
     stated = item_at(sample_tree(root / "files", 49), "2.1.1.10").findtext("{*}UP")
     assert stated is not None
@@ -140,7 +140,7 @@ def test_ava_unit_price_decimals(root: Path) -> None:  # noqa: F811
     assert unit.as_tuple().exponent == Decimal(stated).as_tuple().exponent == -3
 
 
-def test_ava_currency(root: Path) -> None:  # noqa: F811
+def test_ava_currency(root: Path) -> None:
     """AVA, Bauausführung 2.7: the currency the samples state."""
     for source in (47, 48, 49, 52, 53):
         stated = sample_tree(root / "files", source).findtext(
@@ -151,7 +151,7 @@ def test_ava_currency(root: Path) -> None:  # noqa: F811
 
 
 @pytest.mark.parametrize("source", [47, 48, 49, 52, 53, 57, 58, 62, 63])
-def test_samples_are_version_3_3(root: Path, source: int) -> None:  # noqa: F811
+def test_samples_are_version_3_3(root: Path, source: int) -> None:
     """Each certified sample is GAEB DA XML 3.3 and is read as its version."""
     stated = sample_tree(root / "files", source).findtext("{*}GAEBInfo/{*}Version")
     assert stated == "3.3"
@@ -254,7 +254,7 @@ def planned(draw: st.DrawFn, template: str, page: int) -> Planned:
 @given(st.data())
 def test_takeoff_rows(
     oracle: Reference,  # noqa: F811
-    root: Path,  # noqa: F811
+    root: Path,
     data: st.DataObject,
 ) -> None:
     """Mengenermittlung 2.4 to 2.6 on the BVBS x31: rows added to a position
@@ -336,7 +336,7 @@ def measured_contract(
 @given(st.data())
 def test_takeoff_total_rule(
     oracle: Reference,  # noqa: F811
-    root: Path,  # noqa: F811
+    root: Path,
     data: st.DataObject,
 ) -> None:
     """GAEB 3.3 §7.3 (measurement.total): with drawn takeoff rows in the X86
@@ -373,7 +373,7 @@ def test_takeoff_total_rule(
 
 
 @given(st.data())
-def test_contract_sample(root: Path, data: st.DataObject) -> None:  # noqa: F811
+def test_contract_sample(root: Path, data: st.DataObject) -> None:
     """Mengenermittlung 1.2: the contract sum of the X86 is the sum of its
     stated top-level category totals; the library reads a copy whose results
     are masked."""
@@ -389,7 +389,7 @@ def test_contract_sample(root: Path, data: st.DataObject) -> None:  # noqa: F811
 
 
 @pytest.mark.parametrize("source", [47, 48, 49, 52, 53, 58, 62, 63])
-def test_sample_positions(root: Path, source: int) -> None:  # noqa: F811
+def test_sample_positions(root: Path, source: int) -> None:
     """AVA 1.x, Bauausführung 1.2 to 1.20, Mengenermittlung 1.3 to 1.8,
     Texterstellung 1.4 to 1.11: every position, markup item and title of the
     sample the criteria name is read with its OZ."""

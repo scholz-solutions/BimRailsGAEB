@@ -19,7 +19,6 @@ from violations import plan
 
 # Shared fixtures and parametrization of the profile properties.
 oracle = test_profiles.oracle
-root = test_profiles.root
 pytest_generate_tests = test_profiles.pytest_generate_tests
 
 offered: Counter[str] = Counter()

@@ -24,9 +24,9 @@ from paths import path, within
 from profiles import Entry, entries
 
 # The session fixtures and inputs of the profile properties.
-from test_profiles import oracle, published, root, valid_input
+from test_profiles import oracle, published, valid_input
 
-__all__ = ["oracle", "root"]
+__all__ = ["oracle"]
 
 POSITIONS = ("{*}Item", "{*}MarkupItem", "{*}OrderItem")
 

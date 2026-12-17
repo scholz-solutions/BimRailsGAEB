@@ -10,6 +10,7 @@ import bimrails_gaeb as gaeb
 from generate import Draw
 from hypothesis import strategies as st
 from lxml import etree as ET
+from pairs import award
 from paths import path
 
 Request = tuple[str | None, str | None]
@@ -118,12 +119,6 @@ def lines(tree: ET._ElementTree | ET._Element) -> Iterator[tuple[str, ET._Elemen
         total = item.find("{*}IT")
         if total is not None and item.findtext("{*}Qty") and item.findtext("{*}UP"):
             yield str(item.get("ID")), total
-
-
-def award(doc: gaeb.Document) -> gaeb.Award:
-    model = doc.model()
-    assert isinstance(model, gaeb.Award), doc.family
-    return model
 
 
 def number(node: ET._Element, path: str | None = None) -> Decimal:

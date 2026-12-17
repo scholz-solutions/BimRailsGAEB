@@ -16,7 +16,6 @@ from test_profiles import draw_input
 
 # Shared fixtures and parametrization of the profile properties.
 oracle = test_profiles.oracle
-root = test_profiles.root
 pytest_generate_tests = test_profiles.pytest_generate_tests
 
 MARKER = "local-file-content"

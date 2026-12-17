@@ -81,12 +81,6 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 @pytest.fixture(scope="session")
-def root(pytestconfig: pytest.Config) -> Path:
-    path: Path = pytestconfig.getoption("gaeb_data")
-    return path.resolve()
-
-
-@pytest.fixture(scope="session")
 def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
     timeout: float = pytestconfig.getoption("oracle_timeout")
     with reference(root, timeout) as validator:

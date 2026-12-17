@@ -21,7 +21,7 @@ import invoices
 import pytest
 import rule_violations as violations
 import transitions as T
-from check import Reference, Source, located, reference, render
+from check import Reference, Source, judged, located, render
 from generate import plans, present
 from hypothesis import given
 from hypothesis import strategies as st
@@ -68,26 +68,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 @pytest.fixture(scope="session")
-def root(pytestconfig: pytest.Config) -> Path:
-    path: Path = pytestconfig.getoption("gaeb_data")
-    return path.resolve()
-
-
-@pytest.fixture(scope="session")
 def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
-    timeout: float = pytestconfig.getoption("oracle_timeout")
-    with reference(root, timeout) as validator:
-        yield validator
-    terminal = pytestconfig.pluginmanager.get_plugin("terminalreporter")
-    if terminal is not None:
-        terminal.write_line("\n" + validator.summary())
-    problems = validator.shortfalls()
-    for prop, wanted in REQUIRED.items():
-        missing = [o for o in wanted if not validator.outcomes[prop, o]]
-        if missing:
-            problems.append(f"{prop}: never {', '.join(missing)}")
-    if problems:
-        pytest.fail("Properties without effect:\n" + "\n".join(problems))
+    yield from judged(root, pytestconfig, REQUIRED)
 
 
 @cache

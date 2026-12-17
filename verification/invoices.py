@@ -24,13 +24,10 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from lxml import etree as ET
+from paths import local
 
 Node = ET._Element
 CENT = Decimal("0.01")
-
-
-def local(node: Node) -> str:
-    return ET.QName(node).localname
 
 
 def value(node: Node | None, name: str) -> Decimal | None:
