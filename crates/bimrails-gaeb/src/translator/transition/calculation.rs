@@ -4,10 +4,8 @@ use super::{
     derive::{Derive, Row, rows, rows_mut},
 };
 use crate::{
-    Diagnostic, Document, IssueData,
-    generated::central as c,
-    model,
-    translator::{costs::cost_key, text::label},
+    Diagnostic, Document, IssueData, cost::cost_key, generated::central as c, model,
+    rules::text::label,
 };
 use std::collections::{HashMap, HashSet};
 

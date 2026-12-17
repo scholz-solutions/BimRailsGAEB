@@ -1,6 +1,6 @@
 //! Order exchanges X93 to X94 and X96 to X97, and purchases or deliveries from X94 or X96 to X96.
 use super::Diagnostic;
-use crate::rules::order::{CALL, Observation};
+use crate::rules::generated::ORDER_CALL;
 use crate::{
     OrderReply, Purchase,
     order::{
@@ -233,7 +233,7 @@ impl Document {
         preparation: &Preparation<'_>,
     ) -> Result<super::Derivation, Diagnostic> {
         let rules = crate::rules::RuleContext::new(route.target, self.identified()?.version);
-        let call_rejected = CALL.rejects(rules, &Observation::CallPermitted);
+        let call_rejected = ORDER_CALL.applies(rules);
         derive.transfer();
         let header = preparation.header();
         if let c::Root::GAEB(gaeb) = &mut derive.model

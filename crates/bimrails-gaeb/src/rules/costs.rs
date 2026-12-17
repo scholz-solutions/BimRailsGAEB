@@ -1,45 +1,76 @@
 //! Rules on cost types, cost approaches and X52 calculations compared with their bill.
 //! GAEB 3.2 §10.2, 3.3/3.4 §10.3.2.
-use super::{Rule, generated};
-use crate::PositionNumber;
-use std::{
-    borrow::Cow,
-    collections::{HashMap, HashSet},
+use super::{Findings, Rule, generated};
+use crate::{
+    At, PositionNumber, Profile,
+    bill::{entry::Entry, section::bills},
+    cost::cost_key,
+    generated::central::{self, Element},
+    model::walk,
 };
+use std::collections::{HashMap, HashSet};
 
 pub(crate) use super::generated::COST_PHASES as PHASES;
 
-#[derive(Debug)]
-pub(crate) struct Definition {
-    pub description: bool,
-    pub unit: bool,
-    pub markup: bool,
-}
-
-#[derive(Debug)]
-pub(crate) enum Observation {
-    Type { duplicate: bool, fields: Definition },
-    Reference { known: bool },
-    Currency,
-    Position,
-    Surcharge,
-    Complement,
-}
-
-#[derive(Default)]
-pub(crate) struct Catalog<'a>(HashSet<Cow<'a, str>>);
-
-impl<'a> Catalog<'a> {
-    pub(crate) fn define(&mut self, key: Option<Cow<'a, str>>, fields: Definition) -> Observation {
-        Observation::Type {
-            duplicate: key.is_some_and(|k| !self.0.insert(k)),
-            fields,
+// Whether formatted text holds any character other than whitespace.
+fn has_text(text: &central::PMLText) -> bool {
+    let mut found = false;
+    walk("CostDescription", Element::PMLText(text), &mut |trail| {
+        if let Some(&(_, element)) = trail.last() {
+            element.values(&mut |_, value| found |= !value.trim().is_empty());
         }
+    });
+    found
+}
+
+static TYPE_RULES: &[Rule<central::CostType>] = &[
+    Rule {
+        meta: &generated::COST_DESCRIPTION,
+        violated: |kind| !kind.cost_description.as_deref().is_some_and(has_text),
+    },
+    Rule {
+        meta: &generated::COST_UNIT,
+        violated: |kind| {
+            kind.cost_type_unit
+                .as_deref()
+                .is_none_or(|u| u.trim().is_empty())
+        },
+    },
+    Rule {
+        meta: &generated::COST_MARKUP,
+        violated: |kind| kind.markup.is_none(),
+    },
+];
+
+/// The cost types a bill defines.
+pub(crate) fn definitions(bill: &central::BoQ) -> &[central::CostType] {
+    bill.boq_info.as_deref().map_or(&[], |info| &info.cost_type)
+}
+
+// Keys are local to the bill that defines them.
+pub(crate) fn check(root: &central::Root, profile: Profile, out: &mut Findings) {
+    if !PHASES.contains(&profile.phase) {
+        return;
     }
-    pub(crate) fn reference(&self, key: Option<&str>) -> Observation {
-        Observation::Reference {
-            known: key.is_some_and(|k| self.0.contains(k)),
+    for bill in bills(root, profile.family) {
+        let mut types = HashSet::new();
+        for kind in definitions(bill) {
+            let at = At::of(kind.at);
+            if cost_key(kind.key.as_deref()).is_some_and(|key| !types.insert(key)) {
+                out.report(at, &generated::COST_KEY_DUPLICATE);
+            }
+            out.check(TYPE_RULES, at, kind);
         }
+        walk("BoQ", Element::BoQ(bill), &mut |trail| {
+            let Some(Entry::Item(item)) = Entry::of(trail) else {
+                return;
+            };
+            for approach in &item.cost_approach {
+                if !cost_key(approach.key.as_deref()).is_some_and(|key| types.contains(&key)) {
+                    out.report(At::of(approach.at), &generated::COST_KEY_MISSING);
+                }
+            }
+        });
     }
 }
 
@@ -59,12 +90,12 @@ pub(crate) struct Bill<'a> {
 }
 
 impl Bill<'_> {
-    pub(crate) fn compare(&self, calculation: &Self) -> Vec<(crate::At, Observation)> {
-        let mut findings = Vec::new();
+    /// Report where a calculation departs from the bill it prices.
+    pub(crate) fn compare(&self, calculation: &Self, out: &mut Findings) {
         if let (Some((_, expected)), Some((at, actual))) = (&self.currency, &calculation.currency)
             && expected != actual
         {
-            findings.push((*at, Observation::Currency));
+            out.report(*at, &generated::COST_CURRENCY);
         }
         let mut positions = HashMap::new();
         for line in &self.lines {
@@ -79,15 +110,13 @@ impl Bill<'_> {
                 continue;
             }
             let Some(Some(original)) = positions.remove(&line.number) else {
-                findings.push((line.offset, Observation::Position));
+                out.report(line.offset, &generated::COST_POSITION);
                 continue;
             };
             if original.surcharge || line.surcharge {
-                findings.extend(
-                    line.approaches
-                        .iter()
-                        .map(|&at| (at, Observation::Surcharge)),
-                );
+                for &at in &line.approaches {
+                    out.report(at, &generated::COST_SURCHARGE);
+                }
             }
             let mut labels: HashSet<_> = original
                 .complements
@@ -96,57 +125,9 @@ impl Bill<'_> {
                 .collect();
             for &(at, label) in &line.complements {
                 if !labels.remove(&label) {
-                    findings.push((at, Observation::Complement));
+                    out.report(at, &generated::COST_COMPLEMENT);
                 }
             }
         }
-        findings
     }
 }
-
-pub(crate) static RULES: &[Rule<Observation>] = &[
-    Rule {
-        meta: &generated::COST_CURRENCY,
-        violated: |v| matches!(v, Observation::Currency),
-    },
-    Rule {
-        meta: &generated::COST_POSITION,
-        violated: |v| matches!(v, Observation::Position),
-    },
-    Rule {
-        meta: &generated::COST_SURCHARGE,
-        violated: |v| matches!(v, Observation::Surcharge),
-    },
-    Rule {
-        meta: &generated::COST_COMPLEMENT,
-        violated: |v| matches!(v, Observation::Complement),
-    },
-    Rule {
-        meta: &generated::COST_KEY_DUPLICATE,
-        violated: |v| {
-            matches!(
-                v,
-                Observation::Type {
-                    duplicate: true,
-                    ..
-                }
-            )
-        },
-    },
-    Rule {
-        meta: &generated::COST_DESCRIPTION,
-        violated: |v| matches!(v,Observation::Type{fields,..} if !fields.description),
-    },
-    Rule {
-        meta: &generated::COST_UNIT,
-        violated: |v| matches!(v,Observation::Type{fields,..} if !fields.unit),
-    },
-    Rule {
-        meta: &generated::COST_MARKUP,
-        violated: |v| matches!(v,Observation::Type{fields,..} if !fields.markup),
-    },
-    Rule {
-        meta: &generated::COST_KEY_MISSING,
-        violated: |v| matches!(v, Observation::Reference { known: false }),
-    },
-];

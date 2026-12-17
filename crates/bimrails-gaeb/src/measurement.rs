@@ -5,7 +5,11 @@ mod expression;
 mod formula;
 pub(crate) mod pair;
 mod record;
-use crate::{Decimal, PositionNumber};
+use crate::{
+    Decimal, PositionNumber,
+    generated::central::{self, Element},
+    model::Origin,
+};
 use bigdecimal::{BigDecimal, RoundingMode};
 use record::{Block, Line};
 pub(crate) use record::{FieldIssue, field_issues};
@@ -49,6 +53,63 @@ pub struct Takeoff {
 pub(crate) enum Edition {
     Reb1979,
     Reb2009,
+}
+
+impl Edition {
+    /// The edition a method description names (GAEB 3.2–3.4 §7.1).
+    pub(crate) fn of(method: &str) -> Option<Self> {
+        match method {
+            "REB23003-1979" => Some(Self::Reb1979),
+            "REB23003-2009" => Some(Self::Reb2009),
+            _ => None,
+        }
+    }
+}
+
+/// The bill of a document that can hold takeoffs, with the element of its family.
+pub(crate) fn bill(
+    root: &central::Root,
+    family: crate::Family,
+) -> Option<(Element<'_>, &central::BoQ)> {
+    let gaeb = root.gaeb()?;
+    match family {
+        crate::Family::Award => {
+            let group = gaeb.award.as_deref()?;
+            Some((Element::Award(group), group.boq.as_deref()?))
+        }
+        crate::Family::Invoice => {
+            let group = gaeb.invoice.as_deref()?;
+            Some((Element::Invoice(group), group.boq.as_deref()?))
+        }
+        crate::Family::QtyDeterm => {
+            let group = gaeb.qty_determ.as_deref()?;
+            Some((Element::QtyDetermination(group), group.boq.as_deref()?))
+        }
+        _ => None,
+    }
+}
+
+/// The method description of the takeoffs and the element that states it,
+/// or the element that would.
+pub(crate) fn method<'a>(
+    group: Element<'a>,
+    bill: &'a central::BoQ,
+) -> (Origin, Option<&'a String>) {
+    let info = match group {
+        Element::QtyDetermination(x) => x.qty_determ_info.as_deref(),
+        _ => bill
+            .boq_info
+            .as_ref()
+            .and_then(|i| i.qty_determ_info.as_deref()),
+    };
+    let scope = match group {
+        Element::QtyDetermination(x) => x.at,
+        _ => bill.boq_info.as_ref().map_or(group.at(), |i| i.at),
+    };
+    match info {
+        Some(i) => (i.at, i.method_description.as_ref()),
+        None => (scope, None),
+    }
 }
 
 pub(crate) type Fields = BTreeMap<&'static str, (crate::At, String)>;

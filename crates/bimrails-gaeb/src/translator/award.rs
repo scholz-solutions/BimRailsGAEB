@@ -482,7 +482,7 @@ pub(super) fn project<'a>(
         ),
         None => None,
     };
-    let labels = info.map_or([false; 6], super::structure::component_labels);
+    let labels = info.map_or([false; 6], boq::component_labels);
     let parts = bill.map_or_else(Vec::new, |bill| bill_parts(bill, profile, labels, src));
     let Assembled {
         paths,
@@ -508,7 +508,7 @@ pub(super) fn project<'a>(
             details,
             info,
         },
-        breakdown: info.and_then(|i| super::numbering::breakdown(&i.boq_bkdn, profile)),
+        breakdown: info.and_then(|i| crate::rules::numbering::breakdown(&i.boq_bkdn, profile)),
         categories: paths,
         passages,
         layout: Layout::from_positions(&positions, profile.rules()),

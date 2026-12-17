@@ -1,6 +1,7 @@
 //! Position numbering, breakdown levels and markup references shared by all bill documents.
 
 pub(crate) mod entry;
+pub(crate) mod section;
 
 use crate::Decimal;
 

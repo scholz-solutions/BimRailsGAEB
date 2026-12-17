@@ -1,66 +1,27 @@
-//! XML boundary for cost types, cost approaches and elemental costings in X50, X51, X52 and X80.
-//! It also checks an X52 calculation against the bill it prices.
+//! Reads the cost approaches of X50, X51, X52 and X80 from the central model, and the bill and
+//! the calculation that `check_calculation` compares. The rules are in `crate::rules::costs`.
 
 use super::{
     Source,
-    boq::{self, Entry, position_number},
+    boq::{self, Entry, bills, position_number},
     invoice::family,
 };
 use crate::Phase;
 use crate::{
     At, CostApproach, Decimal, Diagnostic, Document, Profile,
+    cost::cost_key,
     generated::central::{self, Element},
     model::walk,
     rules::{
-        costs::{Bill, Catalog, Definition, Line, Observation, PHASES},
+        self, Findings,
+        costs::{Bill, Line, PHASES, definitions},
         text::label,
     },
 };
 use std::{borrow::Cow, collections::HashMap};
 
-// GAEB Lib tgCostType/@Key and tgCostApproach/@Key use xs:normalizedString.
-pub(super) fn cost_key(key: Option<&str>) -> Option<Cow<'_, str>> {
-    key.map(normalized_key)
-}
-
-// XSD 1.0 §3.3.1 replaces whitespace left by character references without collapsing it.
-pub(super) fn normalized_key(key: &str) -> Cow<'_, str> {
-    let whitespace = ['\t', '\r', '\n'];
-    if key.contains(whitespace) {
-        Cow::Owned(key.replace(whitespace, " "))
-    } else {
-        Cow::Borrowed(key)
-    }
-}
-
 fn blank(value: &str) -> bool {
     value.trim().is_empty()
-}
-
-// Whether formatted text holds any character other than whitespace.
-fn has_text(text: &central::PMLText) -> bool {
-    let mut found = false;
-    walk("CostDescription", Element::PMLText(text), &mut |trail| {
-        if let Some(&(_, element)) = trail.last() {
-            element.values(&mut |_, value| found |= !blank(value));
-        }
-    });
-    found
-}
-
-/// The bills of quantities of a document's family element.
-pub(super) fn bills(root: &central::Root, profile: Profile) -> Vec<&central::BoQ> {
-    match family(root, profile.family.as_str()) {
-        Some(Element::Award(x)) => x.boq.as_deref().into_iter().collect(),
-        Some(Element::Invoice(x)) => x.boq.as_deref().into_iter().collect(),
-        Some(Element::QtyDetermination(x)) => x.boq.as_deref().into_iter().collect(),
-        Some(Element::ElementalCosting(x)) => x.boq.iter().collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn definitions(bill: &central::BoQ) -> &[central::CostType] {
-    bill.boq_info.as_deref().map_or(&[], |info| &info.cost_type)
 }
 
 // The items of a bill, in document order.
@@ -68,36 +29,6 @@ fn items(bill: &central::BoQ) -> impl Iterator<Item = &central::Item> {
     boq::entries("BoQ", Element::BoQ(bill))
         .into_iter()
         .filter_map(|(_, entry)| entry.item())
-}
-
-pub(super) fn observe(root: &central::Root, profile: Profile) -> Vec<(At, Observation)> {
-    let mut observations = Vec::new();
-    if !PHASES.contains(&profile.phase) {
-        return observations;
-    }
-    for bill in bills(root, profile) {
-        let mut types = Catalog::default();
-        for kind in definitions(bill) {
-            let fields = Definition {
-                description: kind.cost_description.as_deref().is_some_and(has_text),
-                unit: kind.cost_type_unit.as_deref().is_some_and(|u| !blank(u)),
-                markup: kind.markup.is_some(),
-            };
-            observations.push((
-                At::of(kind.at),
-                types.define(cost_key(kind.key.as_deref()), fields),
-            ));
-        }
-        for item in items(bill) {
-            for n in &item.cost_approach {
-                observations.push((
-                    At::of(n.at),
-                    types.reference(cost_key(n.key.as_deref()).as_deref()),
-                ));
-            }
-        }
-    }
-    observations
 }
 
 // GAEB 3.2–3.4 tgTextComplement: the bidder additions a position asks for, by label.
@@ -268,14 +199,14 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
         let missing = || Diagnostic::unlocated("gaeb.identity", "no central model");
         let left = self.source.central().ok_or_else(missing)?;
         let right = calculation.central().ok_or_else(missing)?;
-        let findings = calculation_bill(left, source, self.source.source())?
-            .compare(&calculation_bill(right, target, calculation.source())?);
-        let issues = calculation
-            .content
-            .observations
-            .check_costs(target.rules(), &findings);
+        let mut found = Findings::new(target.rules());
+        calculation_bill(left, source, self.source.source())?.compare(
+            &calculation_bill(right, target, calculation.source())?,
+            &mut found,
+        );
+        rules::costs::check(right, target, &mut found);
         Ok(Document::with_header(
-            calculation.report(issues),
+            calculation.report(found.into_issues()),
             calculation,
             &[self.source],
         ))
@@ -297,7 +228,7 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
             .source
             .central()
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
-        bills(root, profile)
+        bills(root, profile.family)
             .into_iter()
             .flat_map(|bill| approaches(bill, self.source.source()))
             .map(|result| result.map_err(Into::into))

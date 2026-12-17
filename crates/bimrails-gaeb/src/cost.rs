@@ -2,6 +2,7 @@
 
 use crate::Decimal;
 use bigdecimal::{BigDecimal, Signed, Zero};
+use std::borrow::Cow;
 
 /// One cost entry in an LV, with its effective unit and value in the LV currency.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -49,4 +50,19 @@ pub(crate) fn unit_cost(
     let cents = (numerator.abs() + &denominator / 2u8) / denominator;
     let negative = numerator.is_negative() != qty.is_negative();
     Some(BigDecimal::new(if negative { -cents } else { cents }, 2))
+}
+
+// GAEB Lib tgCostType/@Key and tgCostApproach/@Key use xs:normalizedString.
+pub(crate) fn cost_key(key: Option<&str>) -> Option<Cow<'_, str>> {
+    key.map(normalized_key)
+}
+
+// XSD 1.0 §3.3.1 replaces whitespace left by character references without collapsing it.
+pub(crate) fn normalized_key(key: &str) -> Cow<'_, str> {
+    let whitespace = ['\t', '\r', '\n'];
+    if key.contains(whitespace) {
+        Cow::Owned(key.replace(whitespace, " "))
+    } else {
+        Cow::Borrowed(key)
+    }
 }

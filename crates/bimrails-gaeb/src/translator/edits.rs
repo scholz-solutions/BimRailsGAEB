@@ -9,7 +9,7 @@ use crate::{
     Diagnostic, SchemaValidator,
     generated::central as c,
     model::{self, Origin},
-    rules::Issue,
+    rules::{Issue, check_edit},
 };
 use std::collections::{HashMap, HashSet};
 
@@ -78,12 +78,16 @@ impl Document {
     // A document may already violate OZ or reference rules. Reject only
     // findings the edit introduces, so single edits can repair such files.
     fn new_finding(&self, result: &Self) -> Result<Option<Issue>, Diagnostic> {
-        let context = result.identified()?.rules();
-        let after = result.content.observations.check_edit(context);
+        let profile = result.identified()?;
+        let check = |doc: &Self| {
+            doc.central()
+                .map_or_else(Vec::new, |root| check_edit(root, profile))
+        };
+        let after = check(result);
         if after.is_empty() {
             return Ok(None);
         }
-        let before = self.content.observations.check_edit(context);
+        let before = check(self);
         if before.is_empty() {
             return Ok(after.into_iter().next());
         }

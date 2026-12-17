@@ -219,7 +219,9 @@ the way out it runs the generated writing and the canonical writer. Only the
 identity of a file and the length limits of its numbers are read from the
 parse tree; every other fact comes from the central model. `written` builds
 the document of a model that was written with an XSD, without parsing the
-text again.
+text again. Next to the central model a document keeps the positions of its
+bill as the family modules and the rules on single positions read them, and
+the digits of its numbers as the file wrote them.
 
 The operations on a document live here too. `edits` changes positions and
 categories in a copy of the central model, `conversion` writes the model with
@@ -246,9 +248,9 @@ Business logic on the central model, one module per document family:
 - `QtyDeterm`: quantity takeoffs (X31).
 - `ElementalCosting`: cost estimates by building element (X50, X51).
 
-`bill` holds what the families share: positions, the categories that group
-them and the ordinal number OZ, which identifies a position by its category
-path and item number. A request that uses an OZ twice is still read, checked and
+`bill` holds what the families share: positions, the sections that group
+them (the bill and its categories, with their totals) and the ordinal number
+OZ, which identifies a position by its category path and item number. A request that uses an OZ twice is still read, checked and
 can be renumbered; only a bid, an alternative or a contract that answers it
 is refused, because these name the positions of the request by OZ.
 
@@ -266,8 +268,37 @@ rounds where the Fachdokumentation prescribes.
 Business checks from the Fachdokumentation. Each rule is one row in
 `rules/rules.tsv`: a code, the versions and phases it applies to, and the
 section of the Fachdokumentation it implements. `build.rs` turns the rows into
-Rust constants at build time. The checks themselves are Rust functions on the
-central model. The checks across two documents (`check_bid`, `check_award`,
+Rust constants at build time.
+
+The rules are grouped by what they judge, one module per group: `numbering`
+the OZ mask and the numbers it governs, `structure` the layout of a bill and
+its references, `text` the additions and styles of descriptions, and `costs`,
+`invoice`, `order`, `takeoff` and `sustainability` their part of a document.
+Each module has a function `check` that walks the central model once when
+`Document::check_rules` runs, and nothing of the walk is kept. A rule has one
+of two forms. Where several rules judge the same subject, each is a row of a
+table: the constant of the rule and a function that says whether the subject
+breaks it. The subject is a type of the central model, such as a cost type,
+or a view that borrows from it, such as an item with the item it refers to.
+Where a finding belongs to one rule and the walk itself knows it, such as a
+key that occurs twice or a sum that differs, the walk reports the constant
+of the rule. Either way a rule that does not cover the version and phase of
+the document is left out, and a new rule is a new row in `rules.tsv` and one
+new row of a table or one new report.
+
+```mermaid
+flowchart LR
+  tsv[rules.tsv] -- build.rs --> constants[rule constants]
+  central[central model] -- one walk per group --> check[check of a group]
+  constants --> check
+  check --> findings[findings]
+```
+
+The rules on single positions (quantity, unit, price, total) and on the
+digits of numbers do not walk the model: they are tables over what the
+translator read from each position and from the file.
+
+The checks across two documents (`check_bid`, `check_award`,
 `check_order` and the others) are rows of the same table; their phases name
 the document a finding is reported on. Phases are values of the type `Phase`,
 never strings: the phase groups of `rules/phases.tsv`, the routes of

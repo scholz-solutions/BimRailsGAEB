@@ -5,12 +5,12 @@ use super::{
     Source,
     award::confirmation::surcharge,
     boq::{self, Entry, Facts, position_number, token},
-    costs::normalized_key,
     invoice::family,
 };
 use crate::Phase;
 use crate::{
     At, Diagnostic, Document, PositionNumber, Profile,
+    cost::normalized_key,
     generated::central::{self, Element as Node, RefGroupMember},
     model::{Trail, walk},
     reconcile::{Bill, Project, accepts_total, element_total, full_number},

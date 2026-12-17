@@ -1,18 +1,14 @@
 //! Reads takeoff entries from X31 or a bill and checks an X31 against its source bill by OZ.
 
-use super::{
-    Diagnostic, Document, Edition, Profile, Sequence, bill, edition, entry, items, method,
-};
+use super::{Diagnostic, Document, Edition, Profile, Sequence, entry, items};
 use crate::Phase;
 use crate::{
     At,
     generated::central::{self, Element},
-    measurement::{QtyDeterm, pair},
+    measurement::{QtyDeterm, bill, method, pair},
+    rules::numbering::{breakdown, level},
     transition,
-    translator::{
-        Source,
-        numbering::{breakdown, level},
-    },
+    translator::Source,
 };
 use std::collections::BTreeMap;
 
@@ -89,7 +85,10 @@ fn unparsed_changes(
     reply: &central::Root,
     reply_profile: Profile,
 ) -> Vec<[bool; 4]> {
-    let (Some((_, a)), Some((_, b))) = (bill(source, profile), bill(reply, reply_profile)) else {
+    let (Some((_, a)), Some((_, b))) = (
+        bill(source, profile.family),
+        bill(reply, reply_profile.family),
+    ) else {
         return vec![];
     };
     declarations(a)
@@ -186,7 +185,7 @@ pub(super) fn read(
     embedded_only: bool,
     src: Source<'_>,
 ) -> Result<QtyDeterm, Diagnostic> {
-    let (group, boq) = bill(root, profile).ok_or_else(|| {
+    let (group, boq) = bill(root, profile.family).ok_or_else(|| {
         let (_, element) = root.element();
         src.error(At::of(element.at()), "gaeb.missing", "missing BoQ")
     })?;
@@ -197,7 +196,7 @@ pub(super) fn read(
     let references = references(root, group, boq, standalone);
     // GAEB 3.2–3.4 §§7.1, 7.2.1, 7.5.2. Embedded methods belong to BoQInfo.
     let (info, method) = method(group, boq);
-    let edition = method.and_then(|m| edition(m));
+    let edition = method.and_then(|m| Edition::of(m));
     let levels = breakdown(declarations(boq), profile);
     let fallback: Vec<_>;
     let sequence = if edition == Some(Edition::Reb1979) {

@@ -129,7 +129,7 @@ impl Parts {
         }
         let locations = record.index.finish();
         let mut content = Projection::read(Some(model), Source(&locations), profile);
-        content.observations.widths = widths;
+        content.widths = widths;
         let warnings = crate::locations::place(
             &locations,
             unfit

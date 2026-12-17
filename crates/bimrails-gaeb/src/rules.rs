@@ -1,9 +1,32 @@
-//! Business checks on values projected by the translator.
+//! Business rules of the Fachdokumentation, checked on the central model.
+//!
+//! Every rule is one row of `rules/rules.tsv`, which `build.rs` turns into a
+//! constant of [`generated`], and it is judged in exactly one place of the
+//! module of its group. A group has a function `check` that walks the
+//! central model once when a document is checked and writes what it finds
+//! into [`Findings`]; nothing of the walk is kept. A rule takes one of two
+//! forms:
+//!
+//! - Where several rules judge the same subject, each is a row of a table
+//!   of [`Rule<T>`], and the walk hands every subject to the table with
+//!   [`Findings::check`]. `T` is a type of the central model or a view that
+//!   borrows from it, such as an item with the item it refers to.
+//! - Where a finding belongs to one rule and the walk itself knows it, such
+//!   as a key that occurs twice or a sum that differs, the walk reports the
+//!   rule with [`Findings::report`].
+//!
+//! Both leave out a rule that does not apply to the version and phase of
+//! the document. A new rule is a new row of `rules.tsv` and a new row of a
+//! table or a new report; no other rule changes.
+//!
+//! The rules on single positions still read `ItemFacts`, which the
+//! translator fills from each position, and the pair checks such as
+//! `Award::check_bid` compare two documents in the modules of their family.
 pub(super) mod contents;
 pub(super) mod costs;
 pub(super) mod digits;
 mod evaluation;
-pub(crate) use evaluation::Observations;
+pub(crate) use evaluation::{Subject, check, check_edit};
 pub(super) mod invoice;
 pub(super) mod numbering;
 pub(super) mod order;
@@ -11,7 +34,7 @@ pub(super) mod structure;
 pub(super) mod sustainability;
 pub(super) mod takeoff;
 pub(super) mod text;
-use crate::{Decimal, Version, pricing::PriceTerms};
+use crate::{At, Decimal, Version, pricing::PriceTerms};
 use bigdecimal::BigDecimal;
 
 #[derive(Clone, Debug)]
@@ -203,6 +226,11 @@ pub struct BusinessRule {
 }
 
 impl BusinessRule {
+    /// Whether the rule covers the version and phase of a document.
+    pub(crate) fn applies(&self, context: RuleContext) -> bool {
+        self.phases.contains(&context.phase) && self.versions.contains(&context.version)
+    }
+
     /// Diagnostic code reported for a violation.
     #[must_use]
     pub const fn code(&self) -> &'static str {
@@ -258,11 +286,70 @@ pub(crate) struct Rule<T> {
 
 impl<T> Rule<T> {
     pub(super) fn applies(&self, profile: RuleContext) -> bool {
-        self.meta.phases.contains(&profile.phase) && self.meta.versions.contains(&profile.version)
+        self.meta.applies(profile)
     }
 
     pub(crate) fn rejects(&self, profile: RuleContext, facts: &T) -> bool {
         self.applies(profile) && (self.violated)(facts)
+    }
+}
+
+/// A violation a comparison of two documents found: where, and of which rule.
+pub(crate) type Finding = (At, &'static BusinessRule);
+
+/// The violations found in one document, in the order they are found.
+pub(crate) struct Findings {
+    context: RuleContext,
+    issues: Vec<Issue>,
+}
+
+impl Findings {
+    pub(crate) const fn new(context: RuleContext) -> Self {
+        Self {
+            context,
+            issues: Vec::new(),
+        }
+    }
+
+    /// Note a violation of `rule`, unless the rule does not apply to the document.
+    pub(crate) fn report(&mut self, at: impl Into<At>, rule: &BusinessRule) {
+        if rule.applies(self.context) {
+            self.issues.push(Issue::of(at, rule));
+        }
+    }
+
+    /// Note every rule of a table that applies to the document and that `subject` violates.
+    pub(crate) fn check<T>(&mut self, rules: &[Rule<T>], at: impl Into<At> + Copy, subject: &T) {
+        for rule in rules.iter().filter(|r| r.rejects(self.context, subject)) {
+            self.issues.push(Issue::of(at, rule.meta));
+        }
+    }
+
+    /// The number of violations so far, to name a range of them later.
+    pub(crate) const fn len(&self) -> usize {
+        self.issues.len()
+    }
+
+    /// Put the violations found since `start` in document order. Those of
+    /// one place keep the order they were found in.
+    pub(crate) fn sort_from(&mut self, start: usize) {
+        if let Some(found) = self.issues.get_mut(start..) {
+            found.sort_by_key(|issue| issue.offset);
+        }
+    }
+
+    /// An empty collection for the same document, to add with [`Self::append`]
+    /// once its place in the order is reached.
+    pub(crate) const fn fresh(&self) -> Self {
+        Self::new(self.context)
+    }
+
+    pub(crate) fn append(&mut self, mut later: Self) {
+        self.issues.append(&mut later.issues);
+    }
+
+    pub(crate) fn into_issues(self) -> Vec<Issue> {
+        self.issues
     }
 }
 

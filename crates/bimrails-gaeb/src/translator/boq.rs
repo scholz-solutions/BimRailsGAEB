@@ -3,68 +3,16 @@
 
 use super::Source;
 pub(crate) use crate::bill::entry::{Entry, Facts, markup, token, whole, yes};
+pub(crate) use crate::bill::section::{
+    adjustment, bills, categories, component_labels, id, totals,
+};
 use crate::{
     At, Decimal, Diagnostic, PositionNumber,
-    generated::central::{self, BoQBodyMember, Element},
+    generated::central::{self, Element},
     model::{Origin, Trail, walk},
-    pricing::Adjustment,
     rules::ObservedItem,
 };
 
-/// Whether the first breakdown level of a bill is the lot.
-pub(super) fn has_lots(bill: &central::BoQ) -> bool {
-    bill.boq_info
-        .as_ref()
-        .and_then(|info| info.boq_bkdn.first())
-        .and_then(|level| level.type_.as_deref())
-        == Some("Lot")
-}
-
-/// The categories of a bill body, in document order.
-pub(super) fn categories(
-    body: &central::BoQBody,
-) -> impl DoubleEndedIterator<Item = &central::BoQCtgy> {
-    body.items.iter().filter_map(|m| match m {
-        BoQBodyMember::BoQCtgy(c) => Some(&**c),
-        _ => None,
-    })
-}
-
-/// The one adjustment of tgTotals, or `Err` if it states several.
-pub(super) fn adjustment(totals: &central::Totals) -> Result<Option<Adjustment>, ()> {
-    match (
-        &totals.discount_pcnt,
-        &totals.discount_amt,
-        &totals.total_lsum,
-    ) {
-        (None, None, None) => Ok(None),
-        (Some(p), None, None) => Ok(Some(Adjustment::Percent(p.clone()))),
-        (None, Some(a), None) => Ok(Some(Adjustment::Amount(a.clone()))),
-        (None, None, Some(lump)) => Ok(Some(Adjustment::Lump(lump.clone()))),
-        _ => Err(()),
-    }
-}
-
-/// The totals of a bill or category: in `BoQInfo` for the bill.
-pub(super) fn totals(section: Element<'_>) -> Option<&central::Totals> {
-    match section {
-        Element::BoQ(bill) => bill.boq_info.as_ref()?.totals.as_deref(),
-        Element::BoQInfo(info) => info.totals.as_deref(),
-        Element::BoQCtgy(category) => category.totals.as_deref(),
-        _ => None,
-    }
-}
-
-/// The ID attribute of an element, if its type has one.
-pub(super) fn id(element: Element<'_>) -> Option<&str> {
-    let mut found = None;
-    element.attributes(&mut |name, value| {
-        if name == "ID" {
-            found = Some(value);
-        }
-    });
-    found
-}
 // GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgAccepted.
 pub(super) fn alternative(accepted: Option<&String>, serial: Option<&Decimal>) -> bool {
     match accepted.map(String::as_str) {

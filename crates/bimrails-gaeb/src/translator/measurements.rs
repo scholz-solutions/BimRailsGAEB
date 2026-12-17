@@ -7,70 +7,14 @@ mod pair;
 use super::{
     Diagnostic, Document, Source,
     boq::{Entry as Position, position_number},
-    invoice::family,
 };
 use crate::{
     At, Measurement, Profile,
     generated::central::{self, Element},
     measurement::{self, Edition, Entry, QtyDeterm},
-    model::{Origin, Trail, walk},
-    rules::{
-        numbering::Sequence,
-        takeoff::{self, Observation},
-    },
-    xml::{Content, Xml},
+    model::{Trail, walk},
+    rules::numbering::Sequence,
 };
-
-pub(super) fn edition(method: &str) -> Option<Edition> {
-    match method {
-        "REB23003-1979" => Some(Edition::Reb1979),
-        "REB23003-2009" => Some(Edition::Reb2009),
-        _ => None,
-    }
-}
-
-// BVBS Muster Lange Erlaeuterung und Kriterien.x31 declares xmlns:BVBS="BVBS".
-// The XSD does not have the element, so the row keeps it as written.
-pub(super) fn explanations(line: &central::QDetermItem) -> Vec<String> {
-    let Some(kept) = &line.kept else {
-        return Vec::new();
-    };
-    kept.xml
-        .content
-        .iter()
-        .filter_map(|c| match c {
-            Content::Element(x)
-                if x.name.namespace.as_deref() == Some("BVBS") && x.name.local == "Explanation" =>
-            {
-                Some(text(x))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-fn text(xml: &Xml) -> String {
-    xml.content
-        .iter()
-        .map(|c| match c {
-            Content::Text(t) => t.clone(),
-            Content::Element(x) => text(x),
-            Content::Instruction(..) => String::new(),
-        })
-        .collect()
-}
-
-// The bill of a document: the BoQ of its family element.
-pub(super) fn bill(root: &central::Root, profile: Profile) -> Option<(Element<'_>, &central::BoQ)> {
-    let group = family(root, profile.family.as_str())?;
-    let bill = match group {
-        Element::Award(x) => x.boq.as_deref(),
-        Element::Invoice(x) => x.boq.as_deref(),
-        Element::QtyDetermination(x) => x.boq.as_deref(),
-        _ => None,
-    }?;
-    Some((group, bill))
-}
 
 // The items of a bill with their trails, in document order.
 pub(super) fn items<'a>(
@@ -85,122 +29,20 @@ pub(super) fn items<'a>(
     out
 }
 
-pub(super) fn method<'a>(
-    group: Element<'a>,
-    bill: &'a central::BoQ,
-) -> (Origin, Option<&'a String>) {
-    let info = match group {
-        Element::QtyDetermination(x) => x.qty_determ_info.as_deref(),
-        _ => bill
-            .boq_info
-            .as_ref()
-            .and_then(|i| i.qty_determ_info.as_deref()),
-    };
-    let scope = match group {
-        Element::QtyDetermination(x) => x.at,
-        _ => bill.boq_info.as_ref().map_or(group.at(), |i| i.at),
-    };
-    match info {
-        Some(i) => (i.at, i.method_description.as_ref()),
-        None => (scope, None),
-    }
-}
-
-pub(super) fn observe(root: &central::Root, profile: Profile) -> Vec<(At, Observation)> {
-    let mut facts = vec![];
-    let Some((group, boq)) = bill(root, profile) else {
-        return facts;
-    };
-    let mut seen = std::collections::HashSet::new();
-    let rows: Vec<_> = items(boq)
-        .into_iter()
-        .filter_map(|(_, item)| item.qty_determ.as_deref())
-        .flat_map(|q| &q.q_determ_item)
-        .collect();
-    let header = boq.boq_info.as_ref().map_or(group.at(), |i| i.at);
-    let (_, method) = method(group, boq);
-    if !rows.is_empty() && method.is_none() {
-        facts.push((At::of(header), Observation::MissingMethod));
-    }
-    let reb_2009 = method.and_then(|m| edition(m)) == Some(Edition::Reb2009);
-    for line in rows {
-        let Some(takeoff) = &line.q_takeoff else {
-            continue;
-        };
-        let Some(row) = &takeoff.row else {
-            continue;
-        };
-        if let Some(issue) = takeoff::address(row, &mut seen) {
-            facts.push((At::of(takeoff.at), issue));
-        }
-        if reb_2009 {
-            let chars: Vec<_> = row.chars().take(81).collect();
-            for issue in measurement::field_issues(&chars) {
-                facts.push((At::of(takeoff.at), Observation::Field(issue)));
-            }
-        }
-        for value in explanations(line) {
-            facts.push((At::of(line.at), takeoff::explanation(row, &value)));
-        }
-    }
-    attachments(boq, &mut facts);
-    facts
-}
-
-// GAEB 3.2–3.4 §7.3: the total of a position (QtyDeterm/Qty) is formed by
-// the sum of its takeoff rows. Rows that REB-VB 23.003 cannot evaluate are
-// reported by Translated::measurements, so no total is compared then.
-pub(super) fn totals(
+// The takeoffs embedded in a bill or an invoice, for the rule on their
+// totals. Rows that REB-VB 23.003 cannot read are reported by
+// Translated::measurements, so there is nothing to check then.
+pub(super) fn embedded(
     root: &central::Root,
     profile: Profile,
     src: Source<'_>,
-) -> Vec<(At, Observation)> {
-    if !matches!(
+) -> Option<QtyDeterm> {
+    matches!(
         profile.family,
         crate::Family::Award | crate::Family::Invoice
-    ) {
-        return vec![];
-    }
-    let Ok(model) = pair::read(root, profile, true, src) else {
-        return vec![];
-    };
-    let Some(edition) = model.edition else {
-        return vec![];
-    };
-    let Ok(results) = measurement::calculate(&model.entries, edition) else {
-        return vec![];
-    };
-    model
-        .entries
-        .iter()
-        .zip(results)
-        .filter(|(entry, _)| !entry.rows.is_empty())
-        .filter_map(|(entry, result)| {
-            let differs = &result.total?.0 != entry.stated.as_ref()?.value();
-            Some((entry.quantity?, Observation::Total { differs }))
-        })
-        .collect()
-}
-
-// GAEB 3.3/2023 and 3.4 §7.5.4: the names of attached files are unique and
-// their data is Base64.
-fn attachments(boq: &central::BoQ, facts: &mut Vec<(At, Observation)>) {
-    let Some(catalog) = &boq.ctlg_attachment else {
-        return;
-    };
-    let mut names = std::collections::HashSet::new();
-    for file in &catalog.attachment {
-        if let Some(name) = &file.name
-            && !names.insert(name.clone())
-        {
-            facts.push((At::child(file.at, "Name"), Observation::AttachmentName));
-        }
-        if let Some(data) = &file.data
-            && !takeoff::base64(data.bytes())
-        {
-            facts.push((At::child(file.at, "Data"), Observation::AttachmentData));
-        }
-    }
+    )
+    .then(|| pair::read(root, profile, true, src).ok())
+    .flatten()
 }
 
 pub(super) fn entry(
@@ -235,7 +77,7 @@ pub(super) fn entry(
             for field in &line.ctlg_assign {
                 assignments.push((field.at.start(), pair::assignment(row, field)));
             }
-            for value in explanations(line) {
+            for value in line.explanations() {
                 assignments.push((line.at.start(), pair::explained(row, &value)));
             }
         }

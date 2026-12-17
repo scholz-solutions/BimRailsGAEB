@@ -1,15 +1,17 @@
 //! Reads GAEB XML into a `Document`: the central model of the XSD the file
-//! follows, the parts that do not fit it, and the facts the business rules
-//! observe in the model. Only the identity and the length limits of numbers
-//! come from the parse tree. Writing goes from the central model through the
-//! target XSD into Canonical XML 2.0.
+//! follows and the parts that do not fit it. Only the identity and the length
+//! limits of numbers come from the parse tree. Writing goes from the central
+//! model through the target XSD into Canonical XML 2.0. The business rules
+//! are in `crate::rules` and read the central model when a document is
+//! checked; of them, the translator keeps what the rules on single positions
+//! read from each position.
 
 use crate::generated::{central, schemas::Xsd};
 pub(crate) use crate::profile::catalog as profiles;
 use crate::{
     Decimal, Diagnostic, Profile,
     rules::{
-        Issue, Observations, ObservedItem,
+        self, Issue, ObservedItem,
         digits::{self, Width},
     },
 };
@@ -42,9 +44,8 @@ struct Projection {
     family: Option<Result<family::Family, Diagnostic>>,
     // An X86 can supply invoice terms even if it has no bill (GAEB §8).
     other: Vec<ObservedItem>,
-    observations: Observations,
-    // Stated takeoff totals checked against their rows (measurement.total).
-    totals: Vec<(crate::At, crate::rules::takeoff::Observation)>,
+    // The digits of the numbers as the file wrote them (GAEB §2.1.2).
+    widths: Vec<(usize, Width)>,
     overlong: Vec<usize>,
 }
 
@@ -62,20 +63,8 @@ impl Projection {
         Self {
             family: Some(family),
             other,
+            widths: Vec::new(),
             overlong: Vec::new(),
-            totals: model.map_or_else(Vec::new, |m| measurements::totals(m, profile, src)),
-            observations: Observations {
-                widths: vec![],
-                costs: model.map_or_else(Vec::new, |m| costs::observe(m, profile)),
-                invoice: model.map_or_else(Vec::new, |m| invoice::observe(m, profile)),
-                order: model.map_or_else(Vec::new, |m| order::observe(m, profile)),
-                structure: model.map_or_else(Vec::new, |m| structure::observe(m, profile)),
-                sustainability: model
-                    .map_or_else(Vec::new, |m| sustainability::observe(m, profile.phase)),
-                takeoffs: model.map_or_else(Vec::new, |m| measurements::observe(m, profile)),
-                texts: model.map_or_else(Vec::new, |m| text::observe(m, profile)),
-                masks: model.map_or_else(Vec::new, |m| numbering::masks(m, profile)),
-            },
         }
     }
 
@@ -805,7 +794,7 @@ fn translate(
     } else {
         parallel::both(decimals, content)
     };
-    model.observations.widths = widths;
+    model.widths = widths;
     model.overlong = overlong;
     (fields, Arc::new(model))
 }
@@ -1002,14 +991,19 @@ impl Document {
     /// # Errors
     /// Invalid or conflicting identities prevent selection of a rule set.
     pub fn check_rules(&self) -> Result<Vec<Diagnostic>, crate::Error> {
-        let identity = self.identified()?;
-        let profile = identity.rules();
-        let mut issues = self
-            .content
-            .observations
-            .check(profile, self.content.positions());
-        issues.extend(Observations::check_totals(profile, &self.content.totals));
-        Ok(self.report(issues))
+        let profile = self.identified()?;
+        let root = self.central();
+        // Reading the takeoffs costs a pass over the bill of its own.
+        let takeoffs = root
+            .filter(|_| rules::generated::MEASUREMENT_TOTAL.applies(profile.rules()))
+            .and_then(|root| measurements::embedded(root, profile, self.source()));
+        let subject = rules::Subject {
+            root,
+            profile,
+            widths: &self.content.widths,
+            takeoffs: takeoffs.as_ref(),
+        };
+        Ok(self.report(rules::check(&subject, self.content.positions())))
     }
 }
 
@@ -1029,17 +1023,13 @@ mod fields;
 mod invoice;
 mod issue;
 mod limits;
-pub(crate) use limits::MAX_DEPTH;
-mod structure;
-mod sustainability;
-mod text;
 pub use edits::{
     BillEdit, BillEntry,
     editor::{Editor, Element},
 };
+pub(crate) use limits::MAX_DEPTH;
 mod lexical;
 mod measurements;
-mod numbering;
 pub(crate) mod order;
 mod parallel;
 mod reconcile;

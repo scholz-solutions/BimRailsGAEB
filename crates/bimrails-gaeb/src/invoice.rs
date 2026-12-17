@@ -11,7 +11,7 @@ use crate::{
     },
     bill::entry::{Entry, whole, yes},
     bill::{MarkupReference, Portion, SupplementNumber},
-    rules::{Issue, LUMP_SUM, exceeds_lump_sum, invoice::Observation},
+    rules::{Finding, Findings, Issue, LUMP_SUM, exceeds_lump_sum, generated},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -61,7 +61,7 @@ impl Line<'_> {
 
     // GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17 and X89/B tgItem. Omitting
     // the price sequence omits its discount too. Use the same contract unit.
-    fn contract_total(&self, original: &Self) -> Option<(crate::At, Observation)> {
+    fn contract_total(&self, original: &Self) -> Option<Finding> {
         let item = self.entry.item()?;
         let quantity = item.bill_qty.as_ref()?;
         if item.up.is_some() {
@@ -72,21 +72,26 @@ impl Line<'_> {
         let ordered = original.entry.item()?;
         let price = ordered.up.as_ref()?;
         if Some(unit) != ordered.qu.as_ref() {
-            return ordered
-                .qu
-                .is_some()
-                .then_some((crate::At::child(item.at, "QU"), Observation::ContractUnit));
+            return ordered.qu.is_some().then_some((
+                crate::At::child(item.at, "QU"),
+                &generated::INVOICE_CONTRACT_UNIT,
+            ));
         }
         let expected =
             crate::pricing::line_amounts(quantity, price, ordered.discount_pcnt.as_ref());
-        (&expected.after_discount != total.number())
-            .then_some((crate::At::child(item.at, "IT"), Observation::ContractAmount))
+        (&expected.after_discount != total.number()).then_some((
+            crate::At::child(item.at, "IT"),
+            &generated::INVOICE_CONTRACT_AMOUNT,
+        ))
     }
 }
 
 impl Statement<'_> {
-    pub(crate) fn compare(&self, invoice: &Self) -> Vec<(crate::At, Observation)> {
-        let mut findings = vec![(invoice.at, Observation::Bill(self.bill, invoice.bill))];
+    /// Report where an invoice departs from the contract it bills.
+    pub(crate) fn compare(&self, invoice: &Self, out: &mut Findings) {
+        if self.bill && !invoice.bill {
+            out.report(invoice.at, &generated::INVOICE_BILL);
+        }
         let mut index = HashMap::new();
         for line in &self.lines {
             index
@@ -99,35 +104,36 @@ impl Statement<'_> {
             let at = line.at();
             let Some(Some(original)) = index.get(&line.number) else {
                 replies.insert(&line.number, None);
-                findings.push((at, Observation::Unknown));
+                out.report(at, &generated::INVOICE_POSITION);
                 continue;
             };
             if replies.insert(&line.number, Some(line.entry)).is_some()
                 || line.entry.is_markup() != original.entry.is_markup()
             {
                 replies.insert(&line.number, None);
-                findings.push((at, Observation::Unknown));
+                out.report(at, &generated::INVOICE_POSITION);
             }
-            findings.extend(line.contract_total(original));
+            if let Some((at, rule)) = line.contract_total(original) {
+                out.report(at, rule);
+            }
             if let (Some(contract), Some(billed)) = (original.entry.item(), line.entry.item())
                 && yes(contract.lump_sum_item.as_ref())
                 && let Some(value) = &billed.bill_qty
                 && exceeds_lump_sum(value)
             {
-                findings.push((
+                out.report(
                     crate::At::child(billed.at, "BillQty"),
-                    Observation::LumpQuantity,
-                ));
+                    &generated::INVOICE_LUMP_QUANTITY,
+                );
             }
             if original.cancelled {
-                findings.push((at, Observation::Cancelled));
+                out.report(at, &generated::INVOICE_CANCELLED);
             }
             if original.supplement() != line.supplement() || original.unapproved() {
-                findings.push((at, Observation::Change));
+                out.report(at, &generated::INVOICE_CHANGE);
             }
         }
-        markup::check(self, invoice, &replies, &mut findings);
-        findings
+        markup::check(self, invoice, &replies, out);
     }
 }
 

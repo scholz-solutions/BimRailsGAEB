@@ -5,37 +5,10 @@ use crate::Phase;
 mod delivery;
 use super::Source;
 use crate::{
-    At, Decimal, Diagnostic, Document, Profile,
+    At, Decimal, Diagnostic, Document,
     generated::central::{self, Element},
     order::delivery::terms,
-    rules::order::Observation,
 };
-
-pub(super) fn observe(root: &central::Root, profile: Profile) -> Vec<(At, Observation)> {
-    if profile.family != crate::Family::Order {
-        return vec![];
-    }
-    let mut out = Vec::new();
-    let Some(order) = root.gaeb().and_then(|g| g.order.as_deref()) else {
-        return out;
-    };
-    let mut part = |at: crate::model::Origin, delivery: bool, call: Option<&String>| {
-        if delivery {
-            out.push((At::child(at, "DeliveryChara"), Observation::Delivery));
-        }
-        if call.map(String::as_str) == Some("V") {
-            out.push((At::child(at, "CallOrder"), Observation::CallPermitted));
-        }
-    };
-    if let Some(info) = &order.order_info {
-        part(info.at, false, info.call_order.as_ref());
-    }
-    for item in &order.order_item {
-        part(item.at, item.delivery_chara.is_some(), None);
-    }
-    out.sort_by_key(|(at, _)| *at);
-    out
-}
 
 /// Rejects an order whose quantities or numeric terms are not numbers.
 pub(super) fn read(root: &central::Root, src: Source<'_>) -> Result<(), Diagnostic> {

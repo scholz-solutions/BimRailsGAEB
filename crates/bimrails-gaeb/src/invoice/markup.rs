@@ -1,7 +1,7 @@
 //! Checks of billed markups against the surcharge base of the billed contract items.
 //! A `SubQty` covers its share of the billed amount (GAEB 3.2 §8.4.10, 3.3/3.4 §§8.1.3.9, 8.2.2.9).
 
-use super::{Line, Observation, PositionNumber, Statement};
+use super::{Finding, Findings, Line, PositionNumber, Statement, generated};
 use crate::{
     Decimal,
     award::totals::share_of,
@@ -55,7 +55,7 @@ fn compare(
     references: &Amounts<'_>,
     replies: &Replies<'_>,
     at: crate::At,
-) -> Option<(crate::At, Observation)> {
+) -> Option<Finding> {
     let Entry::Markup(ordered) = line.entry else {
         return None;
     };
@@ -70,7 +70,7 @@ fn compare(
             let stated = billed.it_markup.as_ref()?;
             (stated.value() != base).then_some((
                 crate::At::child(billed.at, "ITMarkup"),
-                Observation::MarkupBase,
+                &generated::INVOICE_MARKUP_BASE,
             ))
         }
         None if surcharge(
@@ -79,7 +79,7 @@ fn compare(
             ordered.discount_pcnt.as_ref(),
         ) != 0 =>
         {
-            Some((at, Observation::MarkupMissing))
+            Some((at, &generated::INVOICE_MARKUP_MISSING))
         }
         _ => None,
     }
@@ -89,7 +89,7 @@ pub(super) fn check(
     contract: &Statement<'_>,
     invoice: &Statement<'_>,
     replies: &Replies<'_>,
-    issues: &mut Vec<(crate::At, Observation)>,
+    out: &mut Findings,
 ) {
     if !invoice.bill || !contract.lines.iter().any(|line| line.entry.is_markup()) {
         return;
@@ -111,8 +111,8 @@ pub(super) fn check(
         let basis: &mut Basis = groups.entry(&line.number.categories).or_default();
         if let Entry::Item(item) = line.entry {
             basis.include(yes(item.markup_it.as_ref()), billed(line, replies, &zero));
-        } else {
-            issues.extend(compare(line, basis, &amounts, replies, invoice.at));
+        } else if let Some((at, rule)) = compare(line, basis, &amounts, replies, invoice.at) {
+            out.report(at, rule);
         }
     }
 }

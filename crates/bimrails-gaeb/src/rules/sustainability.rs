@@ -1,19 +1,14 @@
 //! Rules on GAEB 3.4 sustainability catalogues, indicators, stages, values and sources.
 //! A source is checked against RFC 3986 syntax without resolving it.
-use super::{Rule, generated};
+use super::{Findings, generated};
+use crate::{
+    At, Profile,
+    generated::central::{self, Element},
+};
 use bigdecimal::{BigDecimal, Zero};
-use std::sync::LazyLock;
+use std::{collections::HashSet, sync::LazyLock};
 
-#[derive(Debug)]
-pub(crate) enum Observation {
-    Catalog,
-    Indicator,
-    Stage,
-    Value(String),
-    Source(String),
-}
-
-pub(crate) use super::generated::SUSTAINABILITY_PHASES as PHASES;
+use super::generated::SUSTAINABILITY_PHASES as PHASES;
 
 // §11.3.1 applies to Indicator/@Value. §11.3.2 types Stage/@Value as tgFloat only.
 fn negative(value: &str) -> bool {
@@ -72,26 +67,54 @@ fn valid_url(url: &str) -> bool {
             || authority.is_empty() && scheme.eq_ignore_ascii_case("file") && path.starts_with('/'))
 }
 
-pub(crate) static RULES: &[Rule<Observation>] = &[
-    Rule {
-        meta: &generated::SUSTAINABILITY_CATALOG,
-        violated: |o| matches!(o, Observation::Catalog),
-    },
-    Rule {
-        meta: &generated::SUSTAINABILITY_INDICATOR,
-        violated: |o| matches!(o, Observation::Indicator),
-    },
-    Rule {
-        meta: &generated::SUSTAINABILITY_STAGE,
-        violated: |o| matches!(o, Observation::Stage),
-    },
-    Rule {
-        meta: &generated::SUSTAINABILITY_VALUE,
-        violated: |o| matches!(o,Observation::Value(v) if negative(v)),
-    },
+// xs:normalizedString replaces whitespace without collapsing it (XSD 1.0 §3.3.1).
+fn repeated(key: Option<&str>, keys: &mut HashSet<String>) -> bool {
+    key.is_some_and(|key| !keys.insert(key.replace(['\n', '\r', '\t'], " ")))
+}
+
+fn indicator(indicator: &central::SustainabilityIndicator, out: &mut Findings) {
+    if indicator.value_attr.as_deref().is_some_and(negative) {
+        out.report(At::of(indicator.at), &generated::SUSTAINABILITY_VALUE);
+    }
     // The general Lib annotation expressly permits program names and local paths.
-    Rule {
-        meta: &generated::SUSTAINABILITY_SOURCE,
-        violated: |o| matches!(o,Observation::Source(s) if !valid_url(s)),
-    },
-];
+    if indicator.source.as_deref().is_some_and(|s| !valid_url(s)) {
+        out.report(
+            At::child(indicator.at, "Source"),
+            &generated::SUSTAINABILITY_SOURCE,
+        );
+    }
+    let mut stages = HashSet::new();
+    for stage in &indicator.stage {
+        if repeated(stage.key.as_deref(), &mut stages) {
+            out.report(At::of(stage.at), &generated::SUSTAINABILITY_STAGE);
+        }
+    }
+}
+
+// GAEB 3.4 §4.3: the catalog in BoQInfo and the indicators of each item.
+pub(super) fn check(root: &central::Root, profile: Profile, out: &mut Findings) {
+    if !PHASES.contains(&profile.phase) {
+        return;
+    }
+    let (name, element) = root.element();
+    crate::model::walk(name, element, &mut |trail| match trail.last() {
+        Some((_, Element::BoQInfo(info))) => {
+            let mut catalog = HashSet::new();
+            for entry in &info.ctlg_sustainability {
+                if repeated(entry.key.as_deref(), &mut catalog) {
+                    out.report(At::of(entry.at), &generated::SUSTAINABILITY_CATALOG);
+                }
+            }
+        }
+        Some((_, Element::Item(item))) => {
+            let mut keys = HashSet::new();
+            for entry in item.sustainability.iter().flat_map(|s| &s.indicator) {
+                if repeated(entry.key.as_deref(), &mut keys) {
+                    out.report(At::of(entry.at), &generated::SUSTAINABILITY_INDICATOR);
+                }
+                indicator(entry, out);
+            }
+        }
+        _ => {}
+    });
+}

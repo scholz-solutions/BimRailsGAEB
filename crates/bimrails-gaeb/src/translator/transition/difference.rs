@@ -1,6 +1,9 @@
 //! Award of a GAEB 3.1/3.2 difference X85 together with its named main X84 into X86.
 use super::{Derivation, Document, IssueData, time::award_of};
-use crate::{At, AwardData, Diagnostic, rules::numbering::Sequence};
+use crate::{
+    At, AwardData, Diagnostic,
+    rules::numbering::{Sequence, levels},
+};
 use std::collections::{BTreeMap, HashMap};
 
 impl crate::Translated<'_, crate::central::Award> {
@@ -122,19 +125,17 @@ impl Document {
         if quoted_info.totals.is_some() {
             info.totals.clone_from(&quoted_info.totals);
         }
-        let mask = self
-            .content
-            .observations
-            .masks
-            .first()
-            .and_then(|m| Sequence::new(&m.levels))
-            .ok_or_else(|| {
-                self.at(
-                    crate::At::of(source.at),
-                    "phase.reference",
-                    "missing numbering layout".into(),
-                )
-            })?;
+        let levels = self
+            .central()
+            .zip(self.profile)
+            .and_then(|(root, profile)| levels(root, profile));
+        let mask = levels.as_deref().and_then(Sequence::new).ok_or_else(|| {
+            self.at(
+                crate::At::of(source.at),
+                "phase.reference",
+                "missing numbering layout".into(),
+            )
+        })?;
         let mut edits = changes(bid, &mask, bill)?;
         let mut body = source.boq_body.clone();
         let mut groups = categories_of(quoted.boq_body.as_deref()).into_iter();

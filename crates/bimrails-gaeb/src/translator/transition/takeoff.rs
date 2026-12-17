@@ -82,7 +82,7 @@ fn unmeasured(doc: &Document, bill: &c::BoQ, open: &mut Vec<Diagnostic>) -> Hash
             // element of tgQDetermItem in the official standalone XSD.
             (_, _) => {
                 if let c::Element::QDetermItem(line) = element
-                    && !super::super::measurements::explanations(line).is_empty()
+                    && !line.explanations().is_empty()
                 {
                     explanations.push(line.at);
                 }
@@ -239,7 +239,7 @@ impl Document {
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
         let group = super::super::invoice::family(source, family)
             .ok_or_else(|| missing(Origin::default(), family))?;
-        let (_, bill) = super::super::measurements::bill(source, profile)
+        let (_, bill) = crate::measurement::bill(source, profile.family)
             .ok_or_else(|| missing(group.at(), "BoQ"))?;
         let header = bill
             .boq_info

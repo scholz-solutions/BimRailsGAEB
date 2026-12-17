@@ -3,7 +3,7 @@ use super::{Derivation, Strategy};
 use crate::Phase;
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
-    rules::invoice::{BILL, IMAGE, Observation},
+    rules::generated::{INVOICE_BILL, INVOICE_IMAGE},
 };
 use bigdecimal::BigDecimal;
 use std::collections::{BTreeMap, HashMap};
@@ -132,11 +132,11 @@ impl Document {
             Scope::Items(values) => values,
             Scope::WithoutItems => {
                 if let Some(bill) = &award.boq {
-                    if BILL.rejects(rules, &Observation::Bill(true, false)) {
+                    if INVOICE_BILL.applies(rules) {
                         return Err(self.at(
                             crate::At::of(bill.at),
                             "phase.input",
-                            format!("{} ({})", BILL.meta.message(), BILL.meta.source()),
+                            format!("{} ({})", INVOICE_BILL.message(), INVOICE_BILL.source()),
                         ));
                     }
                     drop_bill = true;
@@ -163,7 +163,7 @@ impl Document {
         // exchange rule omits them, so they are no loss.
         let images = !drop_bill
             && !matches!(input.scope, Scope::WithoutItems)
-            && IMAGE.rejects(rules, &Observation::Image);
+            && INVOICE_IMAGE.applies(rules);
         derive.transfer();
         derive.edit(edits);
         prune(&mut derive.model, images, &skipped);

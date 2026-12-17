@@ -843,6 +843,40 @@ pub(crate) fn has(element: central::Element<'_>, name: &str) -> bool {
     found
 }
 
+impl central::QDetermItem {
+    /// The texts of the `BVBS:Explanation` elements of a takeoff row. BVBS
+    /// Muster Lange Erlaeuterung und Kriterien.x31 declares xmlns:BVBS="BVBS".
+    /// The XSD does not have the element, so the row keeps it as written.
+    pub(crate) fn explanations(&self) -> Vec<String> {
+        fn text(xml: &Xml) -> String {
+            xml.content
+                .iter()
+                .map(|c| match c {
+                    Content::Text(t) => t.clone(),
+                    Content::Element(x) => text(x),
+                    Content::Instruction(..) => String::new(),
+                })
+                .collect()
+        }
+        let Some(kept) = &self.kept else {
+            return Vec::new();
+        };
+        kept.xml
+            .content
+            .iter()
+            .filter_map(|c| match c {
+                Content::Element(x)
+                    if x.name.namespace.as_deref() == Some("BVBS")
+                        && x.name.local == "Explanation" =>
+                {
+                    Some(text(x))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+}
+
 impl central::Root {
     /// The entry element, to change.
     pub(crate) fn element_mut(&mut self) -> (&'static str, central::ElementMut<'_>) {
