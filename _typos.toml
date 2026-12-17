@@ -13,6 +13,8 @@ extend-exclude = [
 
 [default.extend-words]
 gaeb = "gaeb"
+# The tool that bundles shared libraries into macOS wheels (.github/workflows/wheels.yml).
+delocate = "delocate"
 # German words quoted from the BVBS Prüfkriterien (verification/test_bvbs.py, bvbs.tsv).
 als = "als"
 ende = "ende"

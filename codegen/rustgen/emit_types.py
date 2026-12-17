@@ -228,7 +228,7 @@ class TypeWriter:
             if cf.open:
                 value += f".map(Hand::{c.module}_{snake(cf.name)}_{snake(t)}_in)"
             elif cf.promoted:
-                value += f".map(|v| central::{camel(cf.target)} {{ value: Some(v), ..Default::default() }})"
+                value += f".map(|v| central::{camel(cf.target)} {{ at: Origin::of(e), value: Some(v), ..Default::default() }})"
             return f"{value}.map(Box::new)" if dst_box else value
 
         return self.by_kind(cf, one)
@@ -369,7 +369,7 @@ class TypeWriter:
                 )
             if cf.promoted and t in LEAF_RUST:
                 written = self.write_leaf(t, "&y", checked=False)
-                kept = f"{{ {written}; if to.settles() {{ x.keep_only(y); }} }}"
+                kept = f"{{ let at = {written}; if to.settles() {{ x.keep_only(y, at); }} }}"
                 return f"match x.value_only(slot.name, to) {{ Some(y) => {kept}, None => {lost} }}"
             if t in LEAF_RUST:
                 return self.write_leaf(t, "x", checked=True)

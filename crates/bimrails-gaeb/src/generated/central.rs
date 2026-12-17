@@ -21354,9 +21354,11 @@ impl LblUpComp {
         self.value.clone()
     }
 
-    /// Leave the text alone, as such an XSD holds the element.
-    pub(crate) fn keep_only(&mut self, value: String) {
+    /// Leave the text alone, as such an XSD holds the element that
+    /// starts at `at` in the written text.
+    pub(crate) fn keep_only(&mut self, value: String, at: usize) {
         *self = Self {
+            at: crate::model::Origin(Some(at)),
             value: Some(value),
             ..Self::default()
         };
@@ -21376,9 +21378,11 @@ impl OrderItemQU {
         self.value.clone()
     }
 
-    /// Leave the text alone, as such an XSD holds the element.
-    pub(crate) fn keep_only(&mut self, value: String) {
+    /// Leave the text alone, as such an XSD holds the element that
+    /// starts at `at` in the written text.
+    pub(crate) fn keep_only(&mut self, value: String, at: usize) {
         *self = Self {
+            at: crate::model::Origin(Some(at)),
             value: Some(value),
             ..Self::default()
         };
@@ -21397,9 +21401,11 @@ impl OrderItemQty {
         self.value.clone()
     }
 
-    /// Leave the text alone, as such an XSD holds the element.
-    pub(crate) fn keep_only(&mut self, value: Decimal) {
+    /// Leave the text alone, as such an XSD holds the element that
+    /// starts at `at` in the written text.
+    pub(crate) fn keep_only(&mut self, value: Decimal, at: usize) {
         *self = Self {
+            at: crate::model::Origin(Some(at)),
             value: Some(value),
             ..Self::default()
         };
@@ -21418,9 +21424,11 @@ impl RefItemsCustomer {
         self.value.clone()
     }
 
-    /// Leave the text alone, as such an XSD holds the element.
-    pub(crate) fn keep_only(&mut self, value: String) {
+    /// Leave the text alone, as such an XSD holds the element that
+    /// starts at `at` in the written text.
+    pub(crate) fn keep_only(&mut self, value: String, at: usize) {
         *self = Self {
+            at: crate::model::Origin(Some(at)),
             value: Some(value),
             ..Self::default()
         };
@@ -21439,9 +21447,11 @@ impl RefItemsSupplier {
         self.value.clone()
     }
 
-    /// Leave the text alone, as such an XSD holds the element.
-    pub(crate) fn keep_only(&mut self, value: String) {
+    /// Leave the text alone, as such an XSD holds the element that
+    /// starts at `at` in the written text.
+    pub(crate) fn keep_only(&mut self, value: String, at: usize) {
         *self = Self {
+            at: crate::model::Origin(Some(at)),
             value: Some(value),
             ..Self::default()
         };

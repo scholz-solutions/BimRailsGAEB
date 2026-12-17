@@ -348,6 +348,7 @@ impl central::OrderItem {
                         Kind::Number => r
                             .text_decimal(e)
                             .map(|v| central::OrderItemQty {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -361,6 +362,7 @@ impl central::OrderItem {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::OrderItemQU {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -521,9 +523,9 @@ impl central::OrderItem {
                 15 => to.one(slot, self.qty.as_deref_mut(), |x, to| match slot.kind {
                     Kind::Number => match x.value_only(slot.name, to) {
                         Some(y) => {
-                            w.decimal_element(slot.name, &y);
+                            let at = w.decimal_element(slot.name, &y);
                             if to.settles() {
-                                x.keep_only(y);
+                                x.keep_only(y, at);
                             }
                         }
                         None => {
@@ -536,9 +538,9 @@ impl central::OrderItem {
                 16 => to.one(slot, self.qu.as_deref_mut(), |x, to| match slot.kind {
                     Kind::Text => match x.value_only(slot.name, to) {
                         Some(y) => {
-                            w.text_element(slot.name, &y);
+                            let at = w.text_element(slot.name, &y);
                             if to.settles() {
-                                x.keep_only(y);
+                                x.keep_only(y, at);
                             }
                         }
                         None => {

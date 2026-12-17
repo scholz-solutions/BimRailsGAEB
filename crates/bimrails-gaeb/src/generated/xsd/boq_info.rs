@@ -848,6 +848,7 @@ impl central::BoQInfo {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::LblUpComp {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -861,6 +862,7 @@ impl central::BoQInfo {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::LblUpComp {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -874,6 +876,7 @@ impl central::BoQInfo {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::LblUpComp {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -887,6 +890,7 @@ impl central::BoQInfo {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::LblUpComp {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -900,6 +904,7 @@ impl central::BoQInfo {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::LblUpComp {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -913,6 +918,7 @@ impl central::BoQInfo {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::LblUpComp {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -1012,9 +1018,9 @@ impl central::BoQInfo {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
                             Some(y) => {
-                                w.text_element(slot.name, &y);
+                                let at = w.text_element(slot.name, &y);
                                 if to.settles() {
-                                    x.keep_only(y);
+                                    x.keep_only(y, at);
                                 }
                             }
                             None => {
@@ -1029,9 +1035,9 @@ impl central::BoQInfo {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
                             Some(y) => {
-                                w.text_element(slot.name, &y);
+                                let at = w.text_element(slot.name, &y);
                                 if to.settles() {
-                                    x.keep_only(y);
+                                    x.keep_only(y, at);
                                 }
                             }
                             None => {
@@ -1046,9 +1052,9 @@ impl central::BoQInfo {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
                             Some(y) => {
-                                w.text_element(slot.name, &y);
+                                let at = w.text_element(slot.name, &y);
                                 if to.settles() {
-                                    x.keep_only(y);
+                                    x.keep_only(y, at);
                                 }
                             }
                             None => {
@@ -1063,9 +1069,9 @@ impl central::BoQInfo {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
                             Some(y) => {
-                                w.text_element(slot.name, &y);
+                                let at = w.text_element(slot.name, &y);
                                 if to.settles() {
-                                    x.keep_only(y);
+                                    x.keep_only(y, at);
                                 }
                             }
                             None => {
@@ -1080,9 +1086,9 @@ impl central::BoQInfo {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
                             Some(y) => {
-                                w.text_element(slot.name, &y);
+                                let at = w.text_element(slot.name, &y);
                                 if to.settles() {
-                                    x.keep_only(y);
+                                    x.keep_only(y, at);
                                 }
                             }
                             None => {
@@ -1097,9 +1103,9 @@ impl central::BoQInfo {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
                             Some(y) => {
-                                w.text_element(slot.name, &y);
+                                let at = w.text_element(slot.name, &y);
                                 if to.settles() {
-                                    x.keep_only(y);
+                                    x.keep_only(y, at);
                                 }
                             }
                             None => {

@@ -1022,14 +1022,17 @@ impl Writer {
     }
 
     /// A child element with text only.
-    pub(crate) fn text_element(&mut self, local: &'static str, value: &str) {
-        self.start(local);
+    /// Returns where the element starts in the document.
+    pub(crate) fn text_element(&mut self, local: &'static str, value: &str) -> usize {
+        let start = self.start(local);
         self.text(value);
         self.end(local);
+        start
     }
 
-    pub(crate) fn decimal_element(&mut self, local: &'static str, value: &Decimal) {
-        self.text_element(local, value.lexical());
+    /// A child element with a decimal only. Returns where it starts.
+    pub(crate) fn decimal_element(&mut self, local: &'static str, value: &Decimal) -> usize {
+        self.text_element(local, value.lexical())
     }
 
     /// A processing instruction outside the root element: C14N 2.0 puts a

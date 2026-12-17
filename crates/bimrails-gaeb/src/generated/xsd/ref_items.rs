@@ -99,6 +99,7 @@ impl central::RefItems {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::RefItemsCustomer {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -126,6 +127,7 @@ impl central::RefItems {
                         Kind::Text => r
                             .text(e)
                             .map(|v| central::RefItemsSupplier {
+                                at: Origin::of(e),
                                 value: Some(v),
                                 ..Default::default()
                             })
@@ -207,9 +209,9 @@ impl central::RefItems {
             central::RefItemsMember::Customer(x) => match slot.kind {
                 Kind::Text => match x.value_only(slot.name, to) {
                     Some(y) => {
-                        w.text_element(slot.name, &y);
+                        let at = w.text_element(slot.name, &y);
                         if to.settles() {
-                            x.keep_only(y);
+                            x.keep_only(y, at);
                         }
                     }
                     None => to.read_instead(),
@@ -223,9 +225,9 @@ impl central::RefItems {
             central::RefItemsMember::Supplier(x) => match slot.kind {
                 Kind::Text => match x.value_only(slot.name, to) {
                     Some(y) => {
-                        w.text_element(slot.name, &y);
+                        let at = w.text_element(slot.name, &y);
                         if to.settles() {
-                            x.keep_only(y);
+                            x.keep_only(y, at);
                         }
                     }
                     None => to.read_instead(),
