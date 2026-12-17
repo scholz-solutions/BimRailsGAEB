@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) ctlg_type: Option<String>,
     pub(crate) ctlg_name: Option<String>,
     pub(crate) ctlg_assign_type: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -87,7 +87,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Ctlg {
         let mut c = central::Ctlg {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -106,7 +111,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Ctlg, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ctlg_id.is_some(), "CtlgID");
             to.require(c.ctlg_type.is_some(), "CtlgType");
             to.require(c.ctlg_name.is_some(), "CtlgName");
@@ -139,7 +144,7 @@ pub(crate) struct V2 {
     pub(crate) ctlg_id: Option<String>,
     pub(crate) ctlg_type: Option<String>,
     pub(crate) ctlg_name: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -197,7 +202,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Ctlg {
         let mut c = central::Ctlg {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -213,7 +223,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Ctlg, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ctlg_id.is_some(), "CtlgID");
             to.require(c.ctlg_type.is_some(), "CtlgType");
             to.require(c.ctlg_name.is_some(), "CtlgName");
@@ -244,7 +254,7 @@ pub(crate) struct V3 {
     pub(crate) ctlg_id: Option<String>,
     pub(crate) ctlg_type: Option<String>,
     pub(crate) ctlg_name: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -302,7 +312,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Ctlg {
         let mut c = central::Ctlg {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -318,7 +333,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Ctlg, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ctlg_id.is_some(), "CtlgID");
             to.require(c.ctlg_type.is_some(), "CtlgType");
             to.require(c.ctlg_name.is_some(), "CtlgName");

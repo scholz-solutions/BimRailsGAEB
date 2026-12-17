@@ -29,10 +29,24 @@ impl std::fmt::Display for Number {
 /// (W3C XML Schema Part 2 §§3.2.3, 4.3.6), so surrounding whitespace is not
 /// part of the value. Equal numerical values are ordered by that spelling as a
 /// tie-breaker. [`Self::lexical`] still returns the untouched character data.
-#[derive(Clone, Debug)]
-pub struct Decimal {
+#[derive(Clone)]
+pub struct Decimal(Box<Parts>);
+
+// Behind one pointer: a model holds many optional decimals, most of them
+// absent, and an absent one then takes a single word.
+#[derive(Clone)]
+struct Parts {
     value: Number,
     lexical: String,
+}
+
+impl std::fmt::Debug for Decimal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Decimal")
+            .field("value", &self.0.value)
+            .field("lexical", &self.0.lexical)
+            .finish()
+    }
 }
 
 // XML 1.0 §2.3 S; the only characters removed by whiteSpace collapse at the edges.
@@ -49,13 +63,13 @@ pub(crate) const MAX_LEXICAL_LENGTH: usize = 1024;
 
 impl Decimal {
     fn token(&self) -> &str {
-        self.lexical.trim_matches(XML_SPACE)
+        self.0.lexical.trim_matches(XML_SPACE)
     }
 }
 
 impl PartialEq for Decimal {
     fn eq(&self, other: &Self) -> bool {
-        self.value == other.value && self.token() == other.token()
+        self.0.value == other.0.value && self.token() == other.token()
     }
 }
 
@@ -63,7 +77,7 @@ impl Eq for Decimal {}
 
 impl std::hash::Hash for Decimal {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.value.hash(state);
+        self.0.value.hash(state);
         self.token().hash(state);
     }
 }
@@ -76,8 +90,9 @@ impl PartialOrd for Decimal {
 
 impl Ord for Decimal {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.value
-            .cmp(&other.value)
+        self.0
+            .value
+            .cmp(&other.0.value)
             .then_with(|| self.token().cmp(other.token()))
     }
 }
@@ -155,10 +170,10 @@ impl Decimal {
     }
 
     pub(crate) fn calculated(value: BigDecimal) -> Self {
-        Self {
+        Self(Box::new(Parts {
             lexical: value.to_plain_string(),
             value: Number(value),
-        }
+        }))
     }
 
     /// Parse the lexical space of W3C XML Schema Part 2 §3.2.3.
@@ -186,10 +201,10 @@ impl Decimal {
         if !has_digit {
             return None;
         }
-        Some(Self {
+        Some(Self(Box::new(Parts {
             lexical: text.into(),
             value: Number(token.parse().ok()?),
-        })
+        })))
     }
 
     // XSD 1.0 §4.3.11–12. Insignificant zeroes are outside the digit budget.
@@ -203,17 +218,17 @@ impl Decimal {
     /// The original XML character data.
     #[must_use]
     pub fn lexical(&self) -> &str {
-        &self.lexical
+        &self.0.lexical
     }
 
     /// Compare values independently of their XML spelling.
     #[must_use]
     pub fn number(&self) -> &Number {
-        &self.value
+        &self.0.value
     }
 
     pub(crate) fn value(&self) -> &BigDecimal {
-        &self.value.0
+        &self.0.value.0
     }
 }
 

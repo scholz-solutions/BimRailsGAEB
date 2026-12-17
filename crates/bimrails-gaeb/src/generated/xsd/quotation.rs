@@ -27,7 +27,7 @@ pub(crate) struct V1 {
     pub(crate) weight: Option<Decimal>,
     pub(crate) uw: Option<String>,
     pub(crate) weight_part: Vec<super::weight_part::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -127,7 +127,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Quotation {
         let mut c = central::Quotation {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -161,7 +166,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Quotation, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.kind.is_some(), "Kind");
             to.require(c.price_from.is_some(), "PriceFrom");
             to.require(c.weight.is_some(), "Weight");
@@ -217,7 +222,7 @@ pub(crate) struct V2 {
     pub(crate) weight: Option<Decimal>,
     pub(crate) uw: Option<String>,
     pub(crate) weight_part: Vec<super::weight_part::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -317,7 +322,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Quotation {
         let mut c = central::Quotation {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -351,7 +361,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Quotation, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.kind.is_some(), "Kind");
             to.require(c.price_from.is_some(), "PriceFrom");
             to.require(c.weight.is_some(), "Weight");
@@ -406,7 +416,7 @@ pub(crate) struct V3 {
     pub(crate) conversion_rate: Option<Decimal>,
     pub(crate) weight: Option<Decimal>,
     pub(crate) uw: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -500,7 +510,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Quotation {
         let mut c = central::Quotation {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -531,7 +546,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Quotation, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.kind.is_some(), "Kind");
             to.require(c.price_from.is_some(), "PriceFrom");
             return Self {

@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) ref_invoice_no: Option<String>,
     pub(crate) service_provision_start_date: Option<String>,
     pub(crate) service_provision_end_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -89,7 +89,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceHeader {
         let mut c = central::InvoiceHeader {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -105,7 +110,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceHeader, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(
                 c.service_provision_start_date.is_some(),
                 "ServiceProvisionStartDate",
@@ -162,7 +167,7 @@ pub(crate) struct V2 {
     pub(crate) sequential_no: Option<Decimal>,
     pub(crate) service_provision_start_date: Option<String>,
     pub(crate) service_provision_end_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -264,7 +269,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceHeader {
         let mut c = central::InvoiceHeader {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -295,7 +305,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceHeader, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.invoice_no.is_some(), "InvoiceNo");
             to.require(c.invoice_date.is_some(), "InvoiceDate");
             to.require(c.invoice_type.is_some(), "InvoiceType");

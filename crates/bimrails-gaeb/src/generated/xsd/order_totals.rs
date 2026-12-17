@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) vat_rate: Option<Decimal>,
     pub(crate) item_total: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -71,7 +71,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderTotals {
         let mut c = central::OrderTotals {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -84,7 +89,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderTotals, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.vat_rate.is_some(), "VATRate");
             to.require(c.item_total.is_some(), "ItemTotal");
             return Self {

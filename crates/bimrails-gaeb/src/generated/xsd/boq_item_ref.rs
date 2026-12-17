@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) type_: Option<String>,
     pub(crate) portion: Option<Decimal>,
     pub(crate) add_item: Option<Box<super::item::V7>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -80,7 +80,12 @@ impl V1 {
         let mut c = central::BoQItemRef {
             id_ref: self.id_ref,
             type_: self.type_,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -93,7 +98,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQItemRef, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -119,7 +124,7 @@ pub(crate) struct V2 {
     pub(crate) type_: Option<String>,
     pub(crate) portion: Option<Decimal>,
     pub(crate) add_item: Option<Box<super::item::V33>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -177,7 +182,12 @@ impl V2 {
         let mut c = central::BoQItemRef {
             id_ref: self.id_ref,
             type_: self.type_,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -190,7 +200,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQItemRef, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

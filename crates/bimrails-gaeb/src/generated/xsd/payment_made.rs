@@ -27,7 +27,7 @@ pub(crate) struct V1 {
     pub(crate) invoice_no: Option<String>,
     pub(crate) payment_no: Option<String>,
     pub(crate) payment_note: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -128,7 +128,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::PaymentMade {
         let mut c = central::PaymentMade {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -162,7 +167,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::PaymentMade, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.total_vat.is_some(), "TotalVAT");
             to.require(c.total.is_some(), "Total");
             to.require(c.payment_date.is_some(), "PaymentDate");

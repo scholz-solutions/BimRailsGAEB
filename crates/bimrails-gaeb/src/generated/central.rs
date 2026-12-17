@@ -22,7 +22,7 @@ pub struct AddText {
     /// The element `DetailAddText`.
     pub detail_add_text: Option<Box<FText>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -63,7 +63,7 @@ pub struct Address {
     /// The element `Bank`.
     pub bank: Vec<Bank>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -84,7 +84,7 @@ pub struct Article {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -113,7 +113,7 @@ pub struct Award {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<AwardMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -194,7 +194,7 @@ pub struct AwardInfo {
     /// The element `MastAgrInfo`.
     pub mast_agr_info: Option<Box<MastAgrInfo>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -213,7 +213,7 @@ pub struct Bank {
     /// The element `IBAN`.
     pub iban: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -242,7 +242,7 @@ pub struct BoQ {
     /// The element `CtlgAttachment`.
     pub ctlg_attachment: Option<Box<BoQCtlgAttachment>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -261,7 +261,7 @@ pub struct BoQBkdn {
     /// The element `Alignment`.
     pub alignment: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -274,7 +274,7 @@ pub struct BoQBody {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<BoQBodyMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -338,7 +338,7 @@ pub struct BoQCtgy {
     /// The element `BidUpDownPct`.
     pub bid_up_down_pct: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -353,7 +353,7 @@ pub struct BoQCtgyRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -364,7 +364,7 @@ pub struct BoQCtlgAttachment {
     /// The element `Attachment`.
     pub attachment: Vec<BoQCtlgAttachmentAttachment>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -383,7 +383,7 @@ pub struct BoQCtlgAttachmentAttachment {
     /// The element `Data`.
     pub data: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -436,7 +436,7 @@ pub struct BoQInfo {
     /// The element `CtlgSustainability`.
     pub ctlg_sustainability: Vec<CtlgSustainability>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -453,7 +453,7 @@ pub struct BoQItemRef {
     /// The element `AddItem`.
     pub add_item: Option<Box<Item>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -468,7 +468,7 @@ pub struct BoQText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<BoQTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -514,7 +514,7 @@ pub struct COInfo {
     /// The element `CODate`.
     pub co_date: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -527,7 +527,7 @@ pub struct CPVCode {
     /// The element `CPVText`.
     pub cpv_text: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -560,7 +560,7 @@ pub struct CTR {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -573,7 +573,7 @@ pub struct CashDiscDays {
     /// The attribute `TypeOfDays`.
     pub type_of_days: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -588,7 +588,7 @@ pub struct CashDiscount {
     /// The element `DiscountPcnt`.
     pub discount_pcnt: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -615,7 +615,7 @@ pub struct CategoryElement {
     /// The element `EleNo`.
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -630,7 +630,7 @@ pub struct CategoryElementRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -645,7 +645,7 @@ pub struct CheckNote {
     /// The element `Annotation`.
     pub annotation: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -662,7 +662,7 @@ pub struct CnstSite {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -675,7 +675,7 @@ pub struct Communication {
     /// The element `Response`.
     pub response: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -686,7 +686,7 @@ pub struct ComplBodyDec {
     /// The attribute `Value`.
     pub value_attr: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -697,7 +697,7 @@ pub struct ComplBodyInt {
     /// The attribute `Value`.
     pub value_attr: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -714,7 +714,7 @@ pub struct CompleteText {
     /// The element `OutlineText`.
     pub outline_text: Option<Box<OutlineText>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -729,7 +729,7 @@ pub struct ConsortiumMember {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -740,7 +740,7 @@ pub struct ConsortiumMemberRef {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -753,7 +753,7 @@ pub struct ContrValCode {
     /// The element `Number`.
     pub number: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -772,7 +772,7 @@ pub struct CostApproach {
     /// The element `Value`.
     pub value_: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -821,7 +821,7 @@ pub struct CostElement {
     /// The element `CostElement`.
     pub cost_element: Vec<CostElement>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -836,7 +836,7 @@ pub struct CostElementRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -853,7 +853,7 @@ pub struct CostType {
     /// The element `Markup`.
     pub markup: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -870,7 +870,7 @@ pub struct Ctlg {
     /// The element `CtlgAssignType`.
     pub ctlg_assign_type: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -885,7 +885,7 @@ pub struct CtlgAssign {
     /// The element `Quantity`.
     pub quantity: Option<Box<CtlgAssignQuantity>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -898,7 +898,7 @@ pub struct CtlgAssignQuantity {
     /// The text content.
     pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -911,7 +911,7 @@ pub struct CtlgSustainability {
     /// The element `IndicatorInfo`.
     pub indicator_info: Option<Box<SustainabilityIndicatorInfo>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -924,7 +924,7 @@ pub struct CustomerInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -937,7 +937,7 @@ pub struct DateOfInformation {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -950,7 +950,7 @@ pub struct DeliveryPlaceInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -975,7 +975,7 @@ pub struct Description {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -992,7 +992,7 @@ pub struct Dimension {
     /// The element `Length`.
     pub length: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1023,7 +1023,7 @@ pub struct DimensionElement {
     /// The element `EleNo`.
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1038,7 +1038,7 @@ pub struct DimensionElementRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1053,7 +1053,7 @@ pub struct Div {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<DivMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1095,7 +1095,7 @@ pub struct ECBkdn {
     /// The element `Alignment`.
     pub alignment: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1106,7 +1106,7 @@ pub struct ECBody {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<ECBodyMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1159,7 +1159,7 @@ pub struct ECCtgy {
     /// The element `EleNo`.
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1198,7 +1198,7 @@ pub struct ECInfo {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1217,7 +1217,7 @@ pub struct ElementalCosting {
     /// The element `ECBody`.
     pub ec_body: Option<Box<ECBody>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1232,7 +1232,7 @@ pub struct FText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<FTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1303,7 +1303,7 @@ pub struct GAEB {
     /// The element `Signature`.
     pub signature: Vec<Xml>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1320,7 +1320,7 @@ pub struct GAEBCost {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1343,7 +1343,7 @@ pub struct GAEBInfo {
     /// The element `Certific`.
     pub certific: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1374,7 +1374,7 @@ pub struct HourItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1387,7 +1387,7 @@ pub struct ISOCur {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1414,7 +1414,7 @@ pub struct Image {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1429,7 +1429,7 @@ pub struct IndivAgrInfo {
     /// The element `CnstSiteLoc`.
     pub cnst_site_loc: Option<Box<MLText>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1444,7 +1444,7 @@ pub struct InsAs {
     /// The element `InsAsNo`.
     pub ins_as_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1491,7 +1491,7 @@ pub struct Invoice {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<InvoiceMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1524,7 +1524,7 @@ pub struct InvoiceCreator {
     /// The element `TaxNo`.
     pub tax_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1551,7 +1551,7 @@ pub struct InvoiceHeader {
     /// The element `SequentialNo`.
     pub sequential_no: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1584,7 +1584,7 @@ pub struct InvoiceInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1603,7 +1603,7 @@ pub struct InvoiceMadeOut {
     /// The element `InvoiceNo`.
     pub invoice_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1616,7 +1616,7 @@ pub struct InvoiceRecipient {
     /// The element `TaxNo`.
     pub tax_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1635,7 +1635,7 @@ pub struct InvoiceShare {
     /// The element `CounterClaim`.
     pub counter_claim: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1768,7 +1768,7 @@ pub struct Item {
     /// The element `Sustainability`.
     pub sustainability: Option<Box<Sustainability>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1779,7 +1779,7 @@ pub struct Itemlist {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<ItemlistMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1821,7 +1821,7 @@ pub struct LblUpComp {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1836,7 +1836,7 @@ pub struct Li {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<LiMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1884,7 +1884,7 @@ pub struct LifeCycleStage {
     /// The attribute `Value`.
     pub value_attr: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1903,7 +1903,7 @@ pub struct LotGrp {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1918,7 +1918,7 @@ pub struct MLText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<MLTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -1965,7 +1965,7 @@ pub struct MaintInfo {
     /// The element `Deadline`.
     pub deadline: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2026,7 +2026,7 @@ pub struct MarkupItem {
     /// The element `CheckNote`.
     pub check_note: Vec<CheckNote>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2049,7 +2049,7 @@ pub struct MarkupItemCTR {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2072,7 +2072,7 @@ pub struct MarkupItemOWN {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2085,7 +2085,7 @@ pub struct MarkupSubQty {
     /// The element `SubQty`.
     pub sub_qty: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2126,7 +2126,7 @@ pub struct MastAgrInfo {
     /// The element `CostResponsible`.
     pub cost_responsible: Option<Box<MLText>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2137,7 +2137,7 @@ pub struct MastAgrItems {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<MastAgrItemsMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2186,7 +2186,7 @@ pub struct MaterialItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2209,7 +2209,7 @@ pub struct MetalResources {
     /// The element `CurDELQuotation`.
     pub cur_del_quotation: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2226,7 +2226,7 @@ pub struct NotifSite {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2249,7 +2249,7 @@ pub struct OWN {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2266,7 +2266,7 @@ pub struct Ol {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<OlMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2314,7 +2314,7 @@ pub struct Order {
     /// The element `OrderItem`.
     pub order_item: Vec<OrderItem>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2393,7 +2393,7 @@ pub struct OrderInfo {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2490,7 +2490,7 @@ pub struct OrderItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2503,7 +2503,7 @@ pub struct OrderItemQU {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2514,7 +2514,7 @@ pub struct OrderItemQty {
     /// The text content.
     pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2527,7 +2527,7 @@ pub struct OrderTotals {
     /// The element `ItemTotal`.
     pub item_total: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2542,7 +2542,7 @@ pub struct OutlTxt {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<OutlTxtMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2575,7 +2575,7 @@ pub struct OutlineText {
     /// The element `OutlTxt`.
     pub outl_txt: Option<Box<OutlTxt>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2590,7 +2590,7 @@ pub struct P {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<PMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2631,7 +2631,7 @@ pub struct PMLText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<PMLTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2678,7 +2678,7 @@ pub struct PaymentMade {
     /// The element `PaymentNote`.
     pub payment_note: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2701,7 +2701,7 @@ pub struct PerfDescr {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2714,7 +2714,7 @@ pub struct PlannerInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2743,7 +2743,7 @@ pub struct PriceModification {
     /// The element `Multiplicator`.
     pub multiplicator: Option<Box<crate::model::PriceModificationMultiplicator>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2754,7 +2754,7 @@ pub struct PriceModificationQuotation {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2791,7 +2791,7 @@ pub struct PrjInfo {
     /// The element `Communication`.
     pub communication: Vec<Communication>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2806,7 +2806,7 @@ pub struct Product {
     /// The element `Article`.
     pub article: Vec<Article>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2821,7 +2821,7 @@ pub struct ProjectBoQItemRef {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2846,7 +2846,7 @@ pub struct Property {
     /// The element `CAD_ID`.
     pub cad_id: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2859,7 +2859,7 @@ pub struct QDetermItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2870,7 +2870,7 @@ pub struct QDetermItemQTakeoff {
     /// The attribute `Row`.
     pub row: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2883,7 +2883,7 @@ pub struct QtyDeterm {
     /// The element `QDetermItem`.
     pub q_determ_item: Vec<QDetermItem>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2910,7 +2910,7 @@ pub struct QtyDetermInfo {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2931,7 +2931,7 @@ pub struct QtyDetermination {
     /// The element `BoQ`.
     pub boq: Option<Box<BoQ>>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2946,7 +2946,7 @@ pub struct QtySplit {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2973,7 +2973,7 @@ pub struct Quotation {
     /// The element `WeightPart`.
     pub weight_part: Vec<WeightPart>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2984,7 +2984,7 @@ pub struct QuotationKind {
     /// The attribute `ID`.
     pub id: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -2995,7 +2995,7 @@ pub struct RefBoQ {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3006,7 +3006,7 @@ pub struct RefBoQCtgy {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3019,7 +3019,7 @@ pub struct RefGroup {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<RefGroupMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3065,7 +3065,7 @@ pub struct RefItem {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3076,7 +3076,7 @@ pub struct RefItems {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<RefItemsMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3119,7 +3119,7 @@ pub struct RefItemsCustomer {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3130,7 +3130,7 @@ pub struct RefItemsSupplier {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3141,7 +3141,7 @@ pub struct RefLotGrp {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3160,7 +3160,7 @@ pub struct Remark {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3177,7 +3177,7 @@ pub struct Requester {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3190,7 +3190,7 @@ pub struct STLBBau {
     /// The element `STLBBauID`.
     pub stlb_bau_id: Vec<STLBBauID>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3209,7 +3209,7 @@ pub struct STLBBauCtlg {
     /// The element `CostGrp`.
     pub cost_grp: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3226,7 +3226,7 @@ pub struct STLBBauID {
     /// The element `OutlTextPart`.
     pub outl_text_part: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3241,7 +3241,7 @@ pub struct Span {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3254,7 +3254,7 @@ pub struct StLNo {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3267,7 +3267,7 @@ pub struct Style {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3308,7 +3308,7 @@ pub struct SubDescr {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3325,7 +3325,7 @@ pub struct SupplierInfo {
     /// The element `RegNo`.
     pub reg_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3336,7 +3336,7 @@ pub struct Sustainability {
     /// The element `Indicator`.
     pub indicator: Vec<SustainabilityIndicator>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3359,7 +3359,7 @@ pub struct SustainabilityIndicator {
     /// The element `Stage`.
     pub stage: Vec<LifeCycleStage>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3370,7 +3370,7 @@ pub struct SustainabilityIndicatorInfo {
     /// The element `Desc`.
     pub desc: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3399,7 +3399,7 @@ pub struct Table {
     /// The element `tr`.
     pub tr: Vec<Tr>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3422,7 +3422,7 @@ pub struct Td {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<TdMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3491,7 +3491,7 @@ pub struct TextComplement {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3510,7 +3510,7 @@ pub struct Th {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<ThMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3566,7 +3566,7 @@ pub struct TotalNetUpComp {
     /// The element `UpComp6`.
     pub up_comp6: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3597,7 +3597,7 @@ pub struct Totals {
     /// The element `TotalGross`.
     pub total_gross: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3616,7 +3616,7 @@ pub struct Tr {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<TrMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3651,7 +3651,7 @@ pub struct Ul {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<UlMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3687,7 +3687,7 @@ pub struct UserValue {
     /// The element `Value`.
     pub value_: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3702,7 +3702,7 @@ pub struct VATPart {
     /// The element `VATAmount`.
     pub vat_amount: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3719,7 +3719,7 @@ pub struct WeightPart {
     /// The element `UnitBase`.
     pub unit_base: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -3734,7 +3734,7 @@ pub struct WgChange {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<WgChangeMember>,
     /// The element as written, when it does not fit its XSD.
-    pub(crate) kept: Option<Kept>,
+    pub(crate) kept: Option<Box<Kept>>,
     /// Where the element was read from.
     pub(crate) at: Origin,
 }
@@ -4227,156 +4227,156 @@ impl<'a> Element<'a> {
 
     /// The element as written, if it did not fit its XSD.
     #[must_use]
-    pub const fn kept(self) -> Option<&'a Kept> {
+    pub fn kept(self) -> Option<&'a Kept> {
         match self {
-            Self::AddText(x) => x.kept.as_ref(),
-            Self::Address(x) => x.kept.as_ref(),
-            Self::Article(x) => x.kept.as_ref(),
-            Self::Award(x) => x.kept.as_ref(),
-            Self::AwardInfo(x) => x.kept.as_ref(),
-            Self::Bank(x) => x.kept.as_ref(),
-            Self::BoQ(x) => x.kept.as_ref(),
-            Self::BoQBkdn(x) => x.kept.as_ref(),
-            Self::BoQBody(x) => x.kept.as_ref(),
-            Self::BoQCtgy(x) => x.kept.as_ref(),
-            Self::BoQCtgyRef(x) => x.kept.as_ref(),
-            Self::BoQCtlgAttachment(x) => x.kept.as_ref(),
-            Self::BoQCtlgAttachmentAttachment(x) => x.kept.as_ref(),
-            Self::BoQInfo(x) => x.kept.as_ref(),
-            Self::BoQItemRef(x) => x.kept.as_ref(),
-            Self::BoQText(x) => x.kept.as_ref(),
-            Self::COInfo(x) => x.kept.as_ref(),
-            Self::CPVCode(x) => x.kept.as_ref(),
-            Self::CTR(x) => x.kept.as_ref(),
-            Self::CashDiscDays(x) => x.kept.as_ref(),
-            Self::CashDiscount(x) => x.kept.as_ref(),
-            Self::CategoryElement(x) => x.kept.as_ref(),
-            Self::CategoryElementRef(x) => x.kept.as_ref(),
-            Self::CheckNote(x) => x.kept.as_ref(),
-            Self::CnstSite(x) => x.kept.as_ref(),
-            Self::Communication(x) => x.kept.as_ref(),
-            Self::ComplBodyDec(x) => x.kept.as_ref(),
-            Self::ComplBodyInt(x) => x.kept.as_ref(),
-            Self::CompleteText(x) => x.kept.as_ref(),
-            Self::ConsortiumMember(x) => x.kept.as_ref(),
-            Self::ConsortiumMemberRef(x) => x.kept.as_ref(),
-            Self::ContrValCode(x) => x.kept.as_ref(),
-            Self::CostApproach(x) => x.kept.as_ref(),
-            Self::CostElement(x) => x.kept.as_ref(),
-            Self::CostElementRef(x) => x.kept.as_ref(),
-            Self::CostType(x) => x.kept.as_ref(),
-            Self::Ctlg(x) => x.kept.as_ref(),
-            Self::CtlgAssign(x) => x.kept.as_ref(),
-            Self::CtlgAssignQuantity(x) => x.kept.as_ref(),
-            Self::CtlgSustainability(x) => x.kept.as_ref(),
-            Self::CustomerInfo(x) => x.kept.as_ref(),
-            Self::DateOfInformation(x) => x.kept.as_ref(),
-            Self::DeliveryPlaceInfo(x) => x.kept.as_ref(),
-            Self::Description(x) => x.kept.as_ref(),
-            Self::Dimension(x) => x.kept.as_ref(),
-            Self::DimensionElement(x) => x.kept.as_ref(),
-            Self::DimensionElementRef(x) => x.kept.as_ref(),
-            Self::Div(x) => x.kept.as_ref(),
-            Self::ECBkdn(x) => x.kept.as_ref(),
-            Self::ECBody(x) => x.kept.as_ref(),
-            Self::ECCtgy(x) => x.kept.as_ref(),
-            Self::ECInfo(x) => x.kept.as_ref(),
-            Self::ElementalCosting(x) => x.kept.as_ref(),
-            Self::FText(x) => x.kept.as_ref(),
-            Self::GAEB(x) => x.kept.as_ref(),
-            Self::GAEBCost(x) => x.kept.as_ref(),
-            Self::GAEBInfo(x) => x.kept.as_ref(),
-            Self::HourItem(x) => x.kept.as_ref(),
-            Self::ISOCur(x) => x.kept.as_ref(),
-            Self::Image(x) => x.kept.as_ref(),
-            Self::IndivAgrInfo(x) => x.kept.as_ref(),
-            Self::InsAs(x) => x.kept.as_ref(),
-            Self::Invoice(x) => x.kept.as_ref(),
-            Self::InvoiceCreator(x) => x.kept.as_ref(),
-            Self::InvoiceHeader(x) => x.kept.as_ref(),
-            Self::InvoiceInfo(x) => x.kept.as_ref(),
-            Self::InvoiceMadeOut(x) => x.kept.as_ref(),
-            Self::InvoiceRecipient(x) => x.kept.as_ref(),
-            Self::InvoiceShare(x) => x.kept.as_ref(),
-            Self::Item(x) => x.kept.as_ref(),
-            Self::Itemlist(x) => x.kept.as_ref(),
-            Self::LblUpComp(x) => x.kept.as_ref(),
-            Self::Li(x) => x.kept.as_ref(),
-            Self::LifeCycleStage(x) => x.kept.as_ref(),
-            Self::LotGrp(x) => x.kept.as_ref(),
-            Self::MLText(x) => x.kept.as_ref(),
-            Self::MaintInfo(x) => x.kept.as_ref(),
-            Self::MarkupItem(x) => x.kept.as_ref(),
-            Self::MarkupItemCTR(x) => x.kept.as_ref(),
-            Self::MarkupItemOWN(x) => x.kept.as_ref(),
-            Self::MarkupSubQty(x) => x.kept.as_ref(),
-            Self::MastAgrInfo(x) => x.kept.as_ref(),
-            Self::MastAgrItems(x) => x.kept.as_ref(),
-            Self::MaterialItem(x) => x.kept.as_ref(),
-            Self::MetalResources(x) => x.kept.as_ref(),
-            Self::NotifSite(x) => x.kept.as_ref(),
-            Self::OWN(x) => x.kept.as_ref(),
-            Self::Ol(x) => x.kept.as_ref(),
-            Self::Order(x) => x.kept.as_ref(),
-            Self::OrderInfo(x) => x.kept.as_ref(),
-            Self::OrderItem(x) => x.kept.as_ref(),
-            Self::OrderItemQU(x) => x.kept.as_ref(),
-            Self::OrderItemQty(x) => x.kept.as_ref(),
-            Self::OrderTotals(x) => x.kept.as_ref(),
-            Self::OutlTxt(x) => x.kept.as_ref(),
-            Self::OutlineText(x) => x.kept.as_ref(),
-            Self::P(x) => x.kept.as_ref(),
-            Self::PMLText(x) => x.kept.as_ref(),
-            Self::PaymentMade(x) => x.kept.as_ref(),
-            Self::PerfDescr(x) => x.kept.as_ref(),
-            Self::PlannerInfo(x) => x.kept.as_ref(),
-            Self::PriceModification(x) => x.kept.as_ref(),
-            Self::PriceModificationQuotation(x) => x.kept.as_ref(),
-            Self::PrjInfo(x) => x.kept.as_ref(),
-            Self::Product(x) => x.kept.as_ref(),
-            Self::ProjectBoQItemRef(x) => x.kept.as_ref(),
-            Self::Property(x) => x.kept.as_ref(),
-            Self::QDetermItem(x) => x.kept.as_ref(),
-            Self::QDetermItemQTakeoff(x) => x.kept.as_ref(),
-            Self::QtyDeterm(x) => x.kept.as_ref(),
-            Self::QtyDetermInfo(x) => x.kept.as_ref(),
-            Self::QtyDetermination(x) => x.kept.as_ref(),
-            Self::QtySplit(x) => x.kept.as_ref(),
-            Self::Quotation(x) => x.kept.as_ref(),
-            Self::QuotationKind(x) => x.kept.as_ref(),
-            Self::RefBoQ(x) => x.kept.as_ref(),
-            Self::RefBoQCtgy(x) => x.kept.as_ref(),
-            Self::RefGroup(x) => x.kept.as_ref(),
-            Self::RefItem(x) => x.kept.as_ref(),
-            Self::RefItems(x) => x.kept.as_ref(),
-            Self::RefItemsCustomer(x) => x.kept.as_ref(),
-            Self::RefItemsSupplier(x) => x.kept.as_ref(),
-            Self::RefLotGrp(x) => x.kept.as_ref(),
-            Self::Remark(x) => x.kept.as_ref(),
-            Self::Requester(x) => x.kept.as_ref(),
-            Self::STLBBau(x) => x.kept.as_ref(),
-            Self::STLBBauCtlg(x) => x.kept.as_ref(),
-            Self::STLBBauID(x) => x.kept.as_ref(),
-            Self::Span(x) => x.kept.as_ref(),
-            Self::StLNo(x) => x.kept.as_ref(),
-            Self::Style(x) => x.kept.as_ref(),
-            Self::SubDescr(x) => x.kept.as_ref(),
-            Self::SupplierInfo(x) => x.kept.as_ref(),
-            Self::Sustainability(x) => x.kept.as_ref(),
-            Self::SustainabilityIndicator(x) => x.kept.as_ref(),
-            Self::SustainabilityIndicatorInfo(x) => x.kept.as_ref(),
-            Self::Table(x) => x.kept.as_ref(),
-            Self::Td(x) => x.kept.as_ref(),
-            Self::TextComplement(x) => x.kept.as_ref(),
-            Self::Th(x) => x.kept.as_ref(),
-            Self::TotalNetUpComp(x) => x.kept.as_ref(),
-            Self::Totals(x) => x.kept.as_ref(),
-            Self::Tr(x) => x.kept.as_ref(),
-            Self::Ul(x) => x.kept.as_ref(),
-            Self::UserValue(x) => x.kept.as_ref(),
-            Self::VATPart(x) => x.kept.as_ref(),
-            Self::WeightPart(x) => x.kept.as_ref(),
-            Self::WgChange(x) => x.kept.as_ref(),
+            Self::AddText(x) => x.kept.as_deref(),
+            Self::Address(x) => x.kept.as_deref(),
+            Self::Article(x) => x.kept.as_deref(),
+            Self::Award(x) => x.kept.as_deref(),
+            Self::AwardInfo(x) => x.kept.as_deref(),
+            Self::Bank(x) => x.kept.as_deref(),
+            Self::BoQ(x) => x.kept.as_deref(),
+            Self::BoQBkdn(x) => x.kept.as_deref(),
+            Self::BoQBody(x) => x.kept.as_deref(),
+            Self::BoQCtgy(x) => x.kept.as_deref(),
+            Self::BoQCtgyRef(x) => x.kept.as_deref(),
+            Self::BoQCtlgAttachment(x) => x.kept.as_deref(),
+            Self::BoQCtlgAttachmentAttachment(x) => x.kept.as_deref(),
+            Self::BoQInfo(x) => x.kept.as_deref(),
+            Self::BoQItemRef(x) => x.kept.as_deref(),
+            Self::BoQText(x) => x.kept.as_deref(),
+            Self::COInfo(x) => x.kept.as_deref(),
+            Self::CPVCode(x) => x.kept.as_deref(),
+            Self::CTR(x) => x.kept.as_deref(),
+            Self::CashDiscDays(x) => x.kept.as_deref(),
+            Self::CashDiscount(x) => x.kept.as_deref(),
+            Self::CategoryElement(x) => x.kept.as_deref(),
+            Self::CategoryElementRef(x) => x.kept.as_deref(),
+            Self::CheckNote(x) => x.kept.as_deref(),
+            Self::CnstSite(x) => x.kept.as_deref(),
+            Self::Communication(x) => x.kept.as_deref(),
+            Self::ComplBodyDec(x) => x.kept.as_deref(),
+            Self::ComplBodyInt(x) => x.kept.as_deref(),
+            Self::CompleteText(x) => x.kept.as_deref(),
+            Self::ConsortiumMember(x) => x.kept.as_deref(),
+            Self::ConsortiumMemberRef(x) => x.kept.as_deref(),
+            Self::ContrValCode(x) => x.kept.as_deref(),
+            Self::CostApproach(x) => x.kept.as_deref(),
+            Self::CostElement(x) => x.kept.as_deref(),
+            Self::CostElementRef(x) => x.kept.as_deref(),
+            Self::CostType(x) => x.kept.as_deref(),
+            Self::Ctlg(x) => x.kept.as_deref(),
+            Self::CtlgAssign(x) => x.kept.as_deref(),
+            Self::CtlgAssignQuantity(x) => x.kept.as_deref(),
+            Self::CtlgSustainability(x) => x.kept.as_deref(),
+            Self::CustomerInfo(x) => x.kept.as_deref(),
+            Self::DateOfInformation(x) => x.kept.as_deref(),
+            Self::DeliveryPlaceInfo(x) => x.kept.as_deref(),
+            Self::Description(x) => x.kept.as_deref(),
+            Self::Dimension(x) => x.kept.as_deref(),
+            Self::DimensionElement(x) => x.kept.as_deref(),
+            Self::DimensionElementRef(x) => x.kept.as_deref(),
+            Self::Div(x) => x.kept.as_deref(),
+            Self::ECBkdn(x) => x.kept.as_deref(),
+            Self::ECBody(x) => x.kept.as_deref(),
+            Self::ECCtgy(x) => x.kept.as_deref(),
+            Self::ECInfo(x) => x.kept.as_deref(),
+            Self::ElementalCosting(x) => x.kept.as_deref(),
+            Self::FText(x) => x.kept.as_deref(),
+            Self::GAEB(x) => x.kept.as_deref(),
+            Self::GAEBCost(x) => x.kept.as_deref(),
+            Self::GAEBInfo(x) => x.kept.as_deref(),
+            Self::HourItem(x) => x.kept.as_deref(),
+            Self::ISOCur(x) => x.kept.as_deref(),
+            Self::Image(x) => x.kept.as_deref(),
+            Self::IndivAgrInfo(x) => x.kept.as_deref(),
+            Self::InsAs(x) => x.kept.as_deref(),
+            Self::Invoice(x) => x.kept.as_deref(),
+            Self::InvoiceCreator(x) => x.kept.as_deref(),
+            Self::InvoiceHeader(x) => x.kept.as_deref(),
+            Self::InvoiceInfo(x) => x.kept.as_deref(),
+            Self::InvoiceMadeOut(x) => x.kept.as_deref(),
+            Self::InvoiceRecipient(x) => x.kept.as_deref(),
+            Self::InvoiceShare(x) => x.kept.as_deref(),
+            Self::Item(x) => x.kept.as_deref(),
+            Self::Itemlist(x) => x.kept.as_deref(),
+            Self::LblUpComp(x) => x.kept.as_deref(),
+            Self::Li(x) => x.kept.as_deref(),
+            Self::LifeCycleStage(x) => x.kept.as_deref(),
+            Self::LotGrp(x) => x.kept.as_deref(),
+            Self::MLText(x) => x.kept.as_deref(),
+            Self::MaintInfo(x) => x.kept.as_deref(),
+            Self::MarkupItem(x) => x.kept.as_deref(),
+            Self::MarkupItemCTR(x) => x.kept.as_deref(),
+            Self::MarkupItemOWN(x) => x.kept.as_deref(),
+            Self::MarkupSubQty(x) => x.kept.as_deref(),
+            Self::MastAgrInfo(x) => x.kept.as_deref(),
+            Self::MastAgrItems(x) => x.kept.as_deref(),
+            Self::MaterialItem(x) => x.kept.as_deref(),
+            Self::MetalResources(x) => x.kept.as_deref(),
+            Self::NotifSite(x) => x.kept.as_deref(),
+            Self::OWN(x) => x.kept.as_deref(),
+            Self::Ol(x) => x.kept.as_deref(),
+            Self::Order(x) => x.kept.as_deref(),
+            Self::OrderInfo(x) => x.kept.as_deref(),
+            Self::OrderItem(x) => x.kept.as_deref(),
+            Self::OrderItemQU(x) => x.kept.as_deref(),
+            Self::OrderItemQty(x) => x.kept.as_deref(),
+            Self::OrderTotals(x) => x.kept.as_deref(),
+            Self::OutlTxt(x) => x.kept.as_deref(),
+            Self::OutlineText(x) => x.kept.as_deref(),
+            Self::P(x) => x.kept.as_deref(),
+            Self::PMLText(x) => x.kept.as_deref(),
+            Self::PaymentMade(x) => x.kept.as_deref(),
+            Self::PerfDescr(x) => x.kept.as_deref(),
+            Self::PlannerInfo(x) => x.kept.as_deref(),
+            Self::PriceModification(x) => x.kept.as_deref(),
+            Self::PriceModificationQuotation(x) => x.kept.as_deref(),
+            Self::PrjInfo(x) => x.kept.as_deref(),
+            Self::Product(x) => x.kept.as_deref(),
+            Self::ProjectBoQItemRef(x) => x.kept.as_deref(),
+            Self::Property(x) => x.kept.as_deref(),
+            Self::QDetermItem(x) => x.kept.as_deref(),
+            Self::QDetermItemQTakeoff(x) => x.kept.as_deref(),
+            Self::QtyDeterm(x) => x.kept.as_deref(),
+            Self::QtyDetermInfo(x) => x.kept.as_deref(),
+            Self::QtyDetermination(x) => x.kept.as_deref(),
+            Self::QtySplit(x) => x.kept.as_deref(),
+            Self::Quotation(x) => x.kept.as_deref(),
+            Self::QuotationKind(x) => x.kept.as_deref(),
+            Self::RefBoQ(x) => x.kept.as_deref(),
+            Self::RefBoQCtgy(x) => x.kept.as_deref(),
+            Self::RefGroup(x) => x.kept.as_deref(),
+            Self::RefItem(x) => x.kept.as_deref(),
+            Self::RefItems(x) => x.kept.as_deref(),
+            Self::RefItemsCustomer(x) => x.kept.as_deref(),
+            Self::RefItemsSupplier(x) => x.kept.as_deref(),
+            Self::RefLotGrp(x) => x.kept.as_deref(),
+            Self::Remark(x) => x.kept.as_deref(),
+            Self::Requester(x) => x.kept.as_deref(),
+            Self::STLBBau(x) => x.kept.as_deref(),
+            Self::STLBBauCtlg(x) => x.kept.as_deref(),
+            Self::STLBBauID(x) => x.kept.as_deref(),
+            Self::Span(x) => x.kept.as_deref(),
+            Self::StLNo(x) => x.kept.as_deref(),
+            Self::Style(x) => x.kept.as_deref(),
+            Self::SubDescr(x) => x.kept.as_deref(),
+            Self::SupplierInfo(x) => x.kept.as_deref(),
+            Self::Sustainability(x) => x.kept.as_deref(),
+            Self::SustainabilityIndicator(x) => x.kept.as_deref(),
+            Self::SustainabilityIndicatorInfo(x) => x.kept.as_deref(),
+            Self::Table(x) => x.kept.as_deref(),
+            Self::Td(x) => x.kept.as_deref(),
+            Self::TextComplement(x) => x.kept.as_deref(),
+            Self::Th(x) => x.kept.as_deref(),
+            Self::TotalNetUpComp(x) => x.kept.as_deref(),
+            Self::Totals(x) => x.kept.as_deref(),
+            Self::Tr(x) => x.kept.as_deref(),
+            Self::Ul(x) => x.kept.as_deref(),
+            Self::UserValue(x) => x.kept.as_deref(),
+            Self::VATPart(x) => x.kept.as_deref(),
+            Self::WeightPart(x) => x.kept.as_deref(),
+            Self::WgChange(x) => x.kept.as_deref(),
         }
     }
 

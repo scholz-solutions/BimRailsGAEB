@@ -43,7 +43,7 @@ pub(crate) struct V1 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -251,7 +251,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -333,7 +338,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -423,7 +428,7 @@ pub(crate) struct V2 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -638,7 +643,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -723,7 +733,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -814,7 +824,7 @@ pub(crate) struct V3 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1023,7 +1033,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1105,7 +1120,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1174,7 +1189,7 @@ pub(crate) struct V4 {
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1247,7 +1262,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1269,7 +1289,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1320,7 +1340,7 @@ pub(crate) struct V5 {
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1392,7 +1412,12 @@ impl V5 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1414,7 +1439,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1480,7 +1505,7 @@ pub(crate) struct V6 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1639,7 +1664,12 @@ impl V6 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1700,7 +1730,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1779,7 +1809,7 @@ pub(crate) struct V7 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1932,7 +1962,12 @@ impl V7 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1990,7 +2025,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2058,7 +2093,7 @@ pub(crate) struct V8 {
     pub(crate) subm_loc: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V2>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2151,7 +2186,12 @@ impl V8 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2182,7 +2222,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.cat.is_some(), "Cat");
             to.require(c.cur.is_some(), "Cur");
             to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
@@ -2237,7 +2277,7 @@ impl V8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V9 {
     pub(crate) bid_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2281,7 +2321,12 @@ impl V9 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2291,7 +2336,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_date.is_some(), "BidDate");
             return Self {
                 kept: Some(xml),
@@ -2337,7 +2382,7 @@ pub(crate) struct V10 {
     pub(crate) cnst_end: Option<String>,
     pub(crate) contr_no: Option<String>,
     pub(crate) contr_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2403,7 +2448,12 @@ impl V10 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2422,7 +2472,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.contr_no.is_some(), "ContrNo");
             to.require(c.contr_date.is_some(), "ContrDate");
             return Self {
@@ -2472,7 +2522,7 @@ pub(crate) struct V11 {
     pub(crate) cur: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V3>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2538,7 +2588,12 @@ impl V11 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2557,7 +2612,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.cat.is_some(), "Cat");
             to.require(c.cur.is_some(), "Cur");
             to.require(c.bid_date.is_some(), "BidDate");
@@ -2635,7 +2690,7 @@ pub(crate) struct V12 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V4>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2850,7 +2905,12 @@ impl V12 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2935,7 +2995,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3026,7 +3086,7 @@ pub(crate) struct V13 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V4>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3235,7 +3295,12 @@ impl V13 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3317,7 +3382,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3399,7 +3464,7 @@ pub(crate) struct V14 {
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V4>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3558,7 +3623,12 @@ impl V14 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3619,7 +3689,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3698,7 +3768,7 @@ pub(crate) struct V15 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V4>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3851,7 +3921,12 @@ impl V15 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3909,7 +3984,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3993,7 +4068,7 @@ pub(crate) struct V16 {
     pub(crate) co_info: Vec<super::co_info::V1>,
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4195,7 +4270,12 @@ impl V16 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4274,7 +4354,7 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4363,7 +4443,7 @@ pub(crate) struct V17 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V5>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4572,7 +4652,12 @@ impl V17 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4654,7 +4739,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4744,7 +4829,7 @@ pub(crate) struct V18 {
     pub(crate) co_info: Vec<super::co_info::V1>,
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V5>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4947,7 +5032,12 @@ impl V18 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5026,7 +5116,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5095,7 +5185,7 @@ pub(crate) struct V19 {
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5168,7 +5258,12 @@ impl V19 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5190,7 +5285,7 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5242,7 +5337,7 @@ pub(crate) struct V20 {
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5308,7 +5403,12 @@ impl V20 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5327,7 +5427,7 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5390,7 +5490,7 @@ pub(crate) struct V21 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V5>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5543,7 +5643,12 @@ impl V21 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5601,7 +5706,7 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -5668,7 +5773,7 @@ pub(crate) struct V22 {
     pub(crate) eval_end: Option<String>,
     pub(crate) subm_loc: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V6>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5758,7 +5863,12 @@ impl V22 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5786,7 +5896,7 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.cat.is_some(), "Cat");
             to.require(c.cur.is_some(), "Cur");
             to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
@@ -5842,7 +5952,7 @@ pub(crate) struct V23 {
     pub(crate) cur: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V7>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5908,7 +6018,12 @@ impl V23 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5927,7 +6042,7 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.cat.is_some(), "Cat");
             to.require(c.cur.is_some(), "Cur");
             to.require(c.bid_date.is_some(), "BidDate");
@@ -6003,7 +6118,7 @@ pub(crate) struct V24 {
     pub(crate) maint_info: Option<Box<super::maint_info::V1>>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V8>>,
     pub(crate) cash_discount: Vec<super::cash_discount::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -6205,7 +6320,12 @@ impl V24 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -6284,7 +6404,7 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6352,7 +6472,7 @@ pub(crate) struct V25 {
     pub(crate) cur_lbl: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) cash_discount: Vec<super::cash_discount::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -6418,7 +6538,12 @@ impl V25 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -6437,7 +6562,7 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6491,7 +6616,7 @@ pub(crate) struct V26 {
     pub(crate) subm_loc: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V9>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -6584,7 +6709,12 @@ impl V26 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -6615,7 +6745,7 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.cat.is_some(), "Cat");
             to.require(c.cur.is_some(), "Cur");
             to.require(c.mast_agr_info.is_some(), "MastAgrInfo");
@@ -6673,7 +6803,7 @@ pub(crate) struct V27 {
     pub(crate) cur: Option<String>,
     pub(crate) bid_date: Option<String>,
     pub(crate) mast_agr_info: Option<Box<super::mast_agr_info::V10>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -6739,7 +6869,12 @@ impl V27 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AwardInfo {
         let mut c = central::AwardInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -6758,7 +6893,7 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::AwardInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.cat.is_some(), "Cat");
             to.require(c.cur.is_some(), "Cur");
             to.require(c.bid_date.is_some(), "BidDate");

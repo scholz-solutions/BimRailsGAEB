@@ -53,7 +53,7 @@ pub(crate) struct V1 {
     pub(crate) uw: Option<String>,
     pub(crate) provision_date: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -329,7 +329,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderInfo {
         let mut c = central::OrderInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -441,7 +446,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -594,7 +599,7 @@ pub(crate) struct V2 {
     pub(crate) total_weight: Option<Decimal>,
     pub(crate) uw: Option<String>,
     pub(crate) provision_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -864,7 +869,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderInfo {
         let mut c = central::OrderInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -973,7 +983,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1117,7 +1127,7 @@ pub(crate) struct V3 {
     pub(crate) quotation: Vec<super::quotation::V3>,
     pub(crate) special_pay_time: Option<String>,
     pub(crate) ctlg: Vec<super::ctlg::V3>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1334,7 +1344,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OrderInfo {
         let mut c = central::OrderInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1422,7 +1437,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::OrderInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.inquiry.is_some(), "Inquiry");
             return Self {
                 kept: Some(xml),

@@ -24,7 +24,7 @@ pub(crate) struct V1 {
     pub(crate) vspace: Option<String>,
     pub(crate) width: Option<String>,
     pub(crate) value: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -82,14 +82,19 @@ impl V1 {
             vspace: self.vspace,
             width: self.width,
             value: self.value,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
         c
     }
     pub(crate) fn from_central(c: &central::Image, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

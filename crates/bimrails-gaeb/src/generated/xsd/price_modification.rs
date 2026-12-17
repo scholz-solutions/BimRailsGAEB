@@ -30,7 +30,7 @@ pub(crate) struct V1 {
     pub(crate) markup_pcnt: Option<Decimal>,
     pub(crate) markup_abs: Option<Decimal>,
     pub(crate) multiplicator: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -140,7 +140,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::PriceModification {
         let mut c = central::PriceModification {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -179,7 +184,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::PriceModification, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(
                 c.discount_pcnt.is_some()
                     || c.discount_abs.is_some()
@@ -245,7 +250,7 @@ pub(crate) struct V2 {
     pub(crate) markup_pcnt: Option<Decimal>,
     pub(crate) markup_abs: Option<Decimal>,
     pub(crate) multiplicator: Option<Xml>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -355,7 +360,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::PriceModification {
         let mut c = central::PriceModification {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -392,7 +402,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::PriceModification, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(
                 c.discount_pcnt.is_some()
                     || c.discount_abs.is_some()

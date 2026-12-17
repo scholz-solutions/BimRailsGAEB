@@ -26,7 +26,7 @@ pub(crate) struct V1 {
     pub(crate) qu: Option<String>,
     pub(crate) type_: Option<String>,
     pub(crate) cad_id: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -120,7 +120,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Property {
         let mut c = central::Property {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -148,7 +153,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Property, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.name.is_some(), "Name");
             to.require(c.qu.is_some(), "QU");
             return Self {

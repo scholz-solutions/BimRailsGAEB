@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) outl_tsa: Option<String>,
     pub(crate) outl_txt: Option<Box<super::outl_txt::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -69,7 +69,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OutlineText {
         let mut c = central::OutlineText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -82,7 +87,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::OutlineText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.outl_txt.is_some(), "OutlTxt");
             return Self {
                 kept: Some(xml),
@@ -104,7 +109,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) outl_tsa: Option<String>,
     pub(crate) outl_txt: Option<Box<super::outl_txt::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -155,7 +160,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OutlineText {
         let mut c = central::OutlineText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -168,7 +178,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::OutlineText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.outl_txt.is_some(), "OutlTxt");
             return Self {
                 kept: Some(xml),
@@ -190,7 +200,7 @@ impl V2 {
 pub(crate) struct V3 {
     pub(crate) outl_tsa: Option<String>,
     pub(crate) outl_txt: Option<Box<super::outl_txt::V3>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -241,7 +251,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OutlineText {
         let mut c = central::OutlineText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -254,7 +269,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::OutlineText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.outl_txt.is_some(), "OutlTxt");
             return Self {
                 kept: Some(xml),
@@ -276,7 +291,7 @@ impl V3 {
 pub(crate) struct V4 {
     pub(crate) outl_tsa: Option<String>,
     pub(crate) outl_txt: Option<Box<super::outl_txt::V4>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -327,7 +342,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::OutlineText {
         let mut c = central::OutlineText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -340,7 +360,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::OutlineText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.outl_txt.is_some(), "OutlTxt");
             return Self {
                 kept: Some(xml),

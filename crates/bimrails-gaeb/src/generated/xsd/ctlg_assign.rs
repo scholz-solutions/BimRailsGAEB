@@ -20,7 +20,7 @@ pub(crate) struct V1 {
     pub(crate) ctlg_id: Option<String>,
     pub(crate) ctlg_code: Option<String>,
     pub(crate) quantity: Option<Box<super::ctlg_assign_quantity::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -79,7 +79,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CtlgAssign {
         let mut c = central::CtlgAssign {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -95,7 +100,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CtlgAssign, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ctlg_id.is_some(), "CtlgID");
             to.require(c.ctlg_code.is_some(), "CtlgCode");
             return Self {
@@ -124,7 +129,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) ctlg_id: Option<String>,
     pub(crate) ctlg_code: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -175,7 +180,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CtlgAssign {
         let mut c = central::CtlgAssign {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -188,7 +198,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::CtlgAssign, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ctlg_id.is_some(), "CtlgID");
             to.require(c.ctlg_code.is_some(), "CtlgCode");
             return Self {

@@ -20,7 +20,7 @@ pub(crate) struct V1 {
     pub(crate) compl_tsb: Option<String>,
     pub(crate) detail_txt: Option<Box<super::boq_text::V1>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -87,7 +87,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -106,7 +111,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
@@ -131,7 +136,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -175,7 +180,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -185,7 +195,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
@@ -210,7 +220,7 @@ pub(crate) struct V3 {
     pub(crate) compl_tsa: Option<String>,
     pub(crate) detail_txt: Option<Box<super::boq_text::V3>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -269,7 +279,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -285,7 +300,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             to.require(c.outline_text.is_some(), "OutlineText");
             return Self {
@@ -315,7 +330,7 @@ pub(crate) struct V4 {
     pub(crate) compl_tsb: Option<String>,
     pub(crate) detail_txt: Option<Box<super::boq_text::V4>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V3>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -382,7 +397,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -401,7 +421,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
@@ -426,7 +446,7 @@ impl V4 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V5 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V5>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -470,7 +490,12 @@ impl V5 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -480,7 +505,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
@@ -505,7 +530,7 @@ pub(crate) struct V6 {
     pub(crate) compl_tsa: Option<String>,
     pub(crate) detail_txt: Option<Box<super::boq_text::V6>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -564,7 +589,12 @@ impl V6 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -580,7 +610,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             to.require(c.outline_text.is_some(), "OutlineText");
             return Self {
@@ -610,7 +640,7 @@ pub(crate) struct V7 {
     pub(crate) compl_tsb: Option<String>,
     pub(crate) detail_txt: Option<Box<super::boq_text::V7>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V4>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -677,7 +707,12 @@ impl V7 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -696,7 +731,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
@@ -721,7 +756,7 @@ impl V7 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V8 {
     pub(crate) detail_txt: Option<Box<super::boq_text::V8>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -765,7 +800,12 @@ impl V8 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -775,7 +815,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),
@@ -801,7 +841,7 @@ pub(crate) struct V9 {
     pub(crate) compl_tsb: Option<String>,
     pub(crate) detail_txt: Option<Box<super::boq_text::V9>>,
     pub(crate) outline_text: Option<Box<super::outline_text::V4>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -868,7 +908,12 @@ impl V9 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CompleteText {
         let mut c = central::CompleteText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -887,7 +932,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::CompleteText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_txt.is_some(), "DetailTxt");
             return Self {
                 kept: Some(xml),

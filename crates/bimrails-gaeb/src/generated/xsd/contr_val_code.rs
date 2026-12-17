@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) percent: Option<Decimal>,
     pub(crate) number: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -71,7 +71,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ContrValCode {
         let mut c = central::ContrValCode {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -84,7 +89,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ContrValCode, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.percent.is_some(), "Percent");
             to.require(c.number.is_some(), "Number");
             return Self {
@@ -108,7 +113,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) percent: Option<Decimal>,
     pub(crate) number: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -159,7 +164,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ContrValCode {
         let mut c = central::ContrValCode {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -172,7 +182,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::ContrValCode, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.percent.is_some(), "Percent");
             to.require(c.number.is_some(), "Number");
             return Self {

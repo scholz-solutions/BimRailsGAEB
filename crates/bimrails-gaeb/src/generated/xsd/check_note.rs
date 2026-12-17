@@ -20,7 +20,7 @@ pub(crate) struct V1 {
     pub(crate) state: Option<String>,
     pub(crate) check_date: Option<String>,
     pub(crate) annotation: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -78,7 +78,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::CheckNote {
         let mut c = central::CheckNote {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -94,7 +99,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CheckNote, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.state.is_some(), "State");
             to.require(c.check_date.is_some(), "CheckDate");
             to.require(c.annotation.is_some(), "Annotation");

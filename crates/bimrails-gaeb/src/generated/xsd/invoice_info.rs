@@ -28,7 +28,7 @@ pub(crate) struct V1 {
     pub(crate) totals: Vec<super::order_totals::V1>,
     pub(crate) invoice_totals_gross: Option<Decimal>,
     pub(crate) cash_discount: Vec<super::cash_discount::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -129,7 +129,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceInfo {
         let mut c = central::InvoiceInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -166,7 +171,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.invoice_no.is_some(), "InvoiceNo");
             to.require(c.invoice_date.is_some(), "InvoiceDate");
             to.require(c.cur.is_some(), "Cur");
@@ -220,7 +225,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) id_no: Option<String>,
     pub(crate) address: Option<Box<super::address::V4>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -271,7 +276,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceInfo {
         let mut c = central::InvoiceInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -284,7 +294,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),

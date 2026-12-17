@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) vat_pcnt: Option<Decimal>,
     pub(crate) total_net_part: Option<Decimal>,
     pub(crate) vat_amount: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -75,7 +75,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::VATPart {
         let mut c = central::VATPart {
             vat_pcnt: self.vat_pcnt,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -88,7 +93,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::VATPart, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.total_net_part.is_some(), "TotalNetPart");
             to.require(c.vat_amount.is_some(), "VATAmount");
             return Self {

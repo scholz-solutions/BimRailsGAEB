@@ -28,7 +28,7 @@ pub(crate) struct V1 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) qu: Option<String>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -127,7 +127,12 @@ impl V1 {
         let mut c = central::DimensionElement {
             ele_part: self.ele_part,
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -158,7 +163,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::DimensionElement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.descr.is_some(), "Descr");
             to.require(c.qu.is_some(), "QU");
             return Self {
@@ -212,7 +217,7 @@ pub(crate) struct V2 {
     pub(crate) qty: Option<Decimal>,
     pub(crate) qu: Option<String>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -315,7 +320,12 @@ impl V2 {
         let mut c = central::DimensionElement {
             ele_part: self.ele_part,
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -349,7 +359,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::DimensionElement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ele_no.is_some(), "EleNo");
             to.require(c.descr.is_some(), "Descr");
             to.require(c.qu.is_some(), "QU");

@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) qty_pcnt: Option<Decimal>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -79,7 +79,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtySplit {
         let mut c = central::QtySplit {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -95,7 +100,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::QtySplit, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qty_pcnt.is_some() || c.qty.is_some(), "QtyPcnt or Qty");
             return Self {
                 kept: Some(xml),
@@ -123,7 +128,7 @@ pub(crate) struct V2 {
     pub(crate) qty_pcnt: Option<Decimal>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -181,7 +186,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtySplit {
         let mut c = central::QtySplit {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -197,7 +207,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::QtySplit, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(!c.ctlg_assign.is_empty(), "CtlgAssign");
             to.require(c.qty_pcnt.is_some() || c.qty.is_some(), "QtyPcnt or Qty");
             return Self {
@@ -227,7 +237,7 @@ pub(crate) struct V3 {
     pub(crate) qty_pcnt: Option<Decimal>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -285,7 +295,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtySplit {
         let mut c = central::QtySplit {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -301,7 +316,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::QtySplit, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(!c.ctlg_assign.is_empty(), "CtlgAssign");
             to.require(c.qty_pcnt.is_some() || c.qty.is_some(), "QtyPcnt or Qty");
             return Self {

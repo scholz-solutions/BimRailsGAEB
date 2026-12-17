@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) request_id_no: Option<String>,
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -85,7 +85,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -104,7 +109,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -134,7 +139,7 @@ pub(crate) struct V2 {
     pub(crate) request_id_no: Option<String>,
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -198,7 +203,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -217,7 +227,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -247,7 +257,7 @@ pub(crate) struct V3 {
     pub(crate) request_id_no: Option<String>,
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -311,7 +321,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -330,7 +345,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -360,7 +375,7 @@ pub(crate) struct V4 {
     pub(crate) request_id_no: Option<String>,
     pub(crate) request_name: Option<String>,
     pub(crate) add_text: Vec<super::add_text::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -424,7 +439,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Requester {
         let mut c = central::Requester {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -443,7 +463,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Requester, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.address.is_some(), "Address");
             return Self {
                 kept: Some(xml),

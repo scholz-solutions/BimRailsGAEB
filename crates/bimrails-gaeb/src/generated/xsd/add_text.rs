@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) outline_add_text: Option<Box<super::ml_text::V1>>,
     pub(crate) detail_add_text: Option<Box<super::f_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -70,7 +70,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AddText {
         let mut c = central::AddText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -83,7 +88,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::AddText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_add_text.is_some(), "DetailAddText");
             return Self {
                 kept: Some(xml),
@@ -107,7 +112,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) outline_add_text: Option<Box<super::ml_text::V2>>,
     pub(crate) detail_add_text: Option<Box<super::f_text::V7>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -159,7 +164,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::AddText {
         let mut c = central::AddText {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -172,7 +182,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::AddText, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.detail_add_text.is_some(), "DetailAddText");
             return Self {
                 kept: Some(xml),

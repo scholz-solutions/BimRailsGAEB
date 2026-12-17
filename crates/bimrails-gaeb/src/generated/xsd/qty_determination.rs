@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) own: Option<Box<super::own::V1>>,
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
     pub(crate) boq: Option<Box<super::boq::V9>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -103,7 +103,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -128,7 +133,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
             to.require(c.dp.is_some(), "DP");
             to.require(c.boq.is_some(), "BoQ");
@@ -170,7 +175,7 @@ pub(crate) struct V2 {
     pub(crate) own: Option<Box<super::own::V1>>,
     pub(crate) ctr: Option<Box<super::ctr::V1>>,
     pub(crate) boq: Option<Box<super::boq::V22>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -251,7 +256,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -276,7 +286,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
             to.require(c.dp.is_some(), "DP");
             to.require(c.boq.is_some(), "BoQ");
@@ -317,7 +327,7 @@ pub(crate) struct V3 {
     pub(crate) own: Option<Box<super::own::V9>>,
     pub(crate) ctr: Option<Box<super::ctr::V8>>,
     pub(crate) boq: Option<Box<super::boq::V31>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -390,7 +400,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -412,7 +427,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
             to.require(c.dp.is_some(), "DP");
             to.require(c.boq.is_some(), "BoQ");
@@ -452,7 +467,7 @@ pub(crate) struct V4 {
     pub(crate) own: Option<Box<super::own::V7>>,
     pub(crate) ctr: Option<Box<super::ctr::V5>>,
     pub(crate) boq: Option<Box<super::boq::V9>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -533,7 +548,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::QtyDetermination {
         let mut c = central::QtyDetermination {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -558,7 +578,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::QtyDetermination, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qty_determ_info.is_some(), "QtyDetermInfo");
             to.require(c.dp.is_some(), "DP");
             to.require(c.boq.is_some(), "BoQ");

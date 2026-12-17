@@ -184,44 +184,40 @@ impl Document {
             Ok(profile) => doc.profile = Some(profile),
             Err(errors) => doc.diagnostics = errors,
         }
-        doc.write_model(root);
+        let name = root.tag_name().name().to_owned();
+        let outside = doc.read_model(root);
         if let Some(profile) = doc.profile {
             (doc.decimals, doc.content) =
                 translate(root, doc.root.as_deref(), Source(&doc.locations), profile);
         }
+        doc.decimals.shrink_to_fit();
+        // The parse tree is as large as everything a document keeps. Writing
+        // needs a second model of the document, so the tree goes first.
+        drop(xml);
+        if let Some(outside) = outside {
+            doc.write_model(&name, outside);
+        }
+        // A canonical input is kept once.
+        if doc.written[..] == doc.source[..] {
+            doc.written = Arc::clone(&doc.source);
+        }
         doc.with_limits()
     }
 
-    // Read the central model with the XSD the file follows and write it as
-    // Canonical XML 2.0.
-    fn write_model(&mut self, root: Node<'_, '_>) {
+    // Read the central model with the XSD the file follows. Returns the
+    // instructions around the document element, unless the document is
+    // already written here because no XSD describes it.
+    fn read_model(&mut self, root: Node<'_, '_>) -> Option<crate::xml::Outside> {
+        let outside = crate::xml::Outside::of(root);
         // Without a GAEB model no XSD describes the file: all of it is kept
         // as written, and the identity diagnostics say why.
         let Some((xsd, model, unfit)) = self.profile.and_then(|p| central_model(root, p)) else {
-            let outside = crate::xml::Outside::of(root);
             let mut w = crate::xml::Writer::around("", None, &outside);
             w.xml(&crate::xml::Xml::of(root));
             self.written = w.finish().into_bytes().into();
-            return;
+            return None;
         };
-        let mut to = crate::model::To::new(xsd);
-        let namespace = xsd.namespace();
-        self.prefix = root.lookup_prefix(namespace).map(Into::into);
-        let outside = crate::xml::Outside::of(root);
-        let mut w = crate::xml::Writer::around(namespace, self.prefix.as_deref(), &outside);
-        xsd.write(&model, &mut to, &mut w);
-        self.written = w.finish().into_bytes().into();
-        // No XSD describes an instruction outside the document element: it
-        // is kept and written, and reported like every part that does not fit.
-        for target in outside.targets() {
-            self.warnings.push(Diagnostic::at(
-                "xsd.unfit",
-                format!("processing instruction <?{target}?> outside the document element"),
-                format!("/{}", root.tag_name().name()),
-                None,
-            ));
-        }
-        self.outside = Arc::new(outside);
+        self.prefix = root.lookup_prefix(xsd.namespace()).map(Into::into);
         for part in unfit {
             let oz = oz(root.document(), &part.path);
             let diagnostic = Diagnostic::at(
@@ -238,6 +234,33 @@ impl Document {
         }
         self.xsd = Some(xsd);
         self.root = Some(Arc::new(model));
+        Some(outside)
+    }
+
+    // Write the central model as Canonical XML 2.0 with the XSD it was read
+    // with. `name` is the name of the document element.
+    fn write_model(&mut self, name: &str, outside: crate::xml::Outside) {
+        let (Some(xsd), Some(model)) = (self.xsd, self.root.as_deref()) else {
+            return;
+        };
+        let mut to = crate::model::To::new(xsd);
+        let mut w = crate::xml::Writer::around(xsd.namespace(), self.prefix.as_deref(), &outside);
+        w.reserve(self.source.len());
+        xsd.write(model, &mut to, &mut w);
+        self.written = w.finish().into_bytes().into();
+        // No XSD describes an instruction outside the document element: it
+        // is kept and written, and reported like every part that does not fit.
+        let instructions = outside.targets().map(|target| {
+            Diagnostic::at(
+                "xsd.unfit",
+                format!("processing instruction <?{target}?> outside the document element"),
+                format!("/{name}"),
+                None,
+            )
+        });
+        // They come before the parts inside the document element.
+        self.warnings.splice(0..0, instructions.collect::<Vec<_>>());
+        self.outside = Arc::new(outside);
     }
 
     // Report decimals that `Decimal::parse` refuses for their length. They are

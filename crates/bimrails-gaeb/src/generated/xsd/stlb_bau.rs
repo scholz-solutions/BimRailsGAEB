@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) stlb_bau_ctlg: Option<Box<super::stlb_bau_ctlg::V1>>,
     pub(crate) stlb_bau_id: Vec<super::stlb_bau_id::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -68,7 +68,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::STLBBau {
         let mut c = central::STLBBau {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -81,7 +86,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::STLBBau, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.stlb_bau_ctlg.is_some(), "STLBBauCtlg");
             return Self {
                 kept: Some(xml),
@@ -105,7 +110,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) stlb_bau_ctlg: Option<Box<super::stlb_bau_ctlg::V1>>,
     pub(crate) stlb_bau_id: Vec<super::stlb_bau_id::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -155,7 +160,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::STLBBau {
         let mut c = central::STLBBau {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -168,7 +178,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::STLBBau, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.stlb_bau_ctlg.is_some(), "STLBBauCtlg");
             return Self {
                 kept: Some(xml),

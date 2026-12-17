@@ -17,7 +17,7 @@ use roxmltree::Node;
 pub(crate) struct V1 {
     pub(crate) type_: Option<String>,
     pub(crate) value: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -54,14 +54,19 @@ impl V1 {
         let c = central::CtlgAssignQuantity {
             type_: self.type_,
             value: self.value,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
         c
     }
     pub(crate) fn from_central(c: &central::CtlgAssignQuantity, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

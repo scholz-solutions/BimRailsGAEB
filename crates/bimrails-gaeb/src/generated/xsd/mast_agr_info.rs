@@ -36,7 +36,7 @@ pub(crate) struct V1 {
     pub(crate) contr_val_code: Option<Box<super::contr_val_code::V1>>,
     pub(crate) award_agency_adr: Option<Box<super::address::V1>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -186,7 +186,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -243,7 +248,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -315,7 +320,7 @@ pub(crate) struct V2 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) award_agency_adr: Option<Box<super::address::V1>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -423,7 +428,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -462,7 +472,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down.is_some(), "BidUpDown");
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.descrip.is_some(), "Descrip");
@@ -533,7 +543,7 @@ pub(crate) struct V3 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) award_agency_adr: Option<Box<super::address::V1>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -648,7 +658,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -690,7 +705,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down.is_some(), "BidUpDown");
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.descrip.is_some(), "Descrip");
@@ -770,7 +785,7 @@ pub(crate) struct V4 {
     pub(crate) contr_val_code: Option<Box<super::contr_val_code::V1>>,
     pub(crate) award_agency_adr: Option<Box<super::address::V2>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -920,7 +935,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -977,7 +997,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1055,7 +1075,7 @@ pub(crate) struct V5 {
     pub(crate) contr_val_code: Option<Box<super::contr_val_code::V1>>,
     pub(crate) award_agency_adr: Option<Box<super::address::V3>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1205,7 +1225,12 @@ impl V5 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1262,7 +1287,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1334,7 +1359,7 @@ pub(crate) struct V6 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) award_agency_adr: Option<Box<super::address::V3>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1442,7 +1467,12 @@ impl V6 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1481,7 +1511,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down.is_some(), "BidUpDown");
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.descrip.is_some(), "Descrip");
@@ -1552,7 +1582,7 @@ pub(crate) struct V7 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) award_agency_adr: Option<Box<super::address::V3>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1667,7 +1697,12 @@ impl V7 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1709,7 +1744,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down.is_some(), "BidUpDown");
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.descrip.is_some(), "Descrip");
@@ -1785,7 +1820,7 @@ pub(crate) struct V8 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) max_contr_val: Option<Decimal>,
     pub(crate) contr_val_code: Option<Box<super::contr_val_code::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1907,7 +1942,12 @@ impl V8 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1950,7 +1990,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.mast_agr_beg.is_some(), "MastAgrBeg");
             to.require(
@@ -2024,7 +2064,7 @@ pub(crate) struct V9 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) award_agency_adr: Option<Box<super::address::V2>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2132,7 +2172,12 @@ impl V9 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2171,7 +2216,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down.is_some(), "BidUpDown");
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.descrip.is_some(), "Descrip");
@@ -2242,7 +2287,7 @@ pub(crate) struct V10 {
     pub(crate) min_contr_awd: Option<Decimal>,
     pub(crate) award_agency_adr: Option<Box<super::address::V2>>,
     pub(crate) cost_responsible: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2357,7 +2402,12 @@ impl V10 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::MastAgrInfo {
         let mut c = central::MastAgrInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2399,7 +2449,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::MastAgrInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down.is_some(), "BidUpDown");
             to.require(c.mast_agr_lbl.is_some(), "MastAgrLbl");
             to.require(c.descrip.is_some(), "Descrip");

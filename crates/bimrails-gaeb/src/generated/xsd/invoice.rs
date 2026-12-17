@@ -27,7 +27,7 @@ pub(crate) struct V1 {
     pub(crate) invoice_header: Option<Box<super::invoice_header::V1>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V1>>,
     pub(crate) items: Vec<V1Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -133,7 +133,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -174,7 +179,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             to.require(c.invoice_creator.is_some(), "InvoiceCreator");
             return Self {
@@ -270,7 +275,7 @@ pub(crate) struct V2 {
     pub(crate) invoice_made_out: Vec<super::invoice_made_out::V1>,
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) items: Vec<V2Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -441,7 +446,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -512,7 +522,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             to.require(c.invoice_header.is_some(), "InvoiceHeader");
             to.require(c.invoice_creator.is_some(), "InvoiceCreator");
@@ -628,7 +638,7 @@ pub(crate) struct V3 {
     pub(crate) invoice_made_out: Vec<super::invoice_made_out::V1>,
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) items: Vec<V3Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -799,7 +809,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -870,7 +885,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             to.require(c.invoice_header.is_some(), "InvoiceHeader");
             to.require(c.invoice_creator.is_some(), "InvoiceCreator");
@@ -976,7 +991,7 @@ pub(crate) struct V4 {
     pub(crate) invoice_header: Option<Box<super::invoice_header::V1>>,
     pub(crate) invoice_creator: Option<Box<super::invoice_creator::V3>>,
     pub(crate) items: Vec<V4Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1082,7 +1097,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1123,7 +1143,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             to.require(c.invoice_creator.is_some(), "InvoiceCreator");
             return Self {
@@ -1219,7 +1239,7 @@ pub(crate) struct V5 {
     pub(crate) invoice_made_out: Vec<super::invoice_made_out::V1>,
     pub(crate) total_gross: Option<Decimal>,
     pub(crate) items: Vec<V5Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1390,7 +1410,12 @@ impl V5 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Invoice {
         let mut c = central::Invoice {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1461,7 +1486,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Invoice, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             to.require(c.invoice_header.is_some(), "InvoiceHeader");
             to.require(c.invoice_creator.is_some(), "InvoiceCreator");

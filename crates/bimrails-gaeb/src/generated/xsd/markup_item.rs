@@ -43,7 +43,7 @@ pub(crate) struct V1 {
     pub(crate) description: Option<Box<super::description::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -242,7 +242,12 @@ impl V1 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -315,7 +320,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -402,7 +407,7 @@ pub(crate) struct V2 {
     pub(crate) markup_sub_qty: Vec<super::markup_sub_qty::V1>,
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -545,7 +550,12 @@ impl V2 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -594,7 +604,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -660,7 +670,7 @@ pub(crate) struct V3 {
     pub(crate) discount_pcnt: Option<Decimal>,
     pub(crate) it: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V5>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -743,7 +753,12 @@ impl V3 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -765,7 +780,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -835,7 +850,7 @@ pub(crate) struct V4 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -999,7 +1014,12 @@ impl V4 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1057,7 +1077,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -1150,7 +1170,7 @@ pub(crate) struct V5 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1349,7 +1369,12 @@ impl V5 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1422,7 +1447,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.it_markup.is_some(), "ITMarkup");
             to.require(c.markup.is_some(), "Markup");
@@ -1521,7 +1546,7 @@ pub(crate) struct V6 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1720,7 +1745,12 @@ impl V6 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1793,7 +1823,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.it.is_some(), "IT");
             to.require(c.description.is_some(), "Description");
@@ -1890,7 +1920,7 @@ pub(crate) struct V7 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2089,7 +2119,12 @@ impl V7 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2162,7 +2197,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -2254,7 +2289,7 @@ pub(crate) struct V8 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) check_note: Vec<super::check_note::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2443,7 +2478,12 @@ impl V8 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2513,7 +2553,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.it_markup.is_some(), "ITMarkup");
             to.require(c.markup.is_some(), "Markup");
@@ -2614,7 +2654,7 @@ pub(crate) struct V9 {
     pub(crate) description: Option<Box<super::description::V9>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2813,7 +2853,12 @@ impl V9 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2886,7 +2931,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -2973,7 +3018,7 @@ pub(crate) struct V10 {
     pub(crate) markup_sub_qty: Vec<super::markup_sub_qty::V1>,
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3116,7 +3161,12 @@ impl V10 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3165,7 +3215,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -3231,7 +3281,7 @@ pub(crate) struct V11 {
     pub(crate) discount_pcnt: Option<Decimal>,
     pub(crate) it: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V11>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3314,7 +3364,12 @@ impl V11 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3336,7 +3391,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3406,7 +3461,7 @@ pub(crate) struct V12 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3570,7 +3625,12 @@ impl V12 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3628,7 +3688,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -3721,7 +3781,7 @@ pub(crate) struct V13 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3920,7 +3980,12 @@ impl V13 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3993,7 +4058,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.it_markup.is_some(), "ITMarkup");
             to.require(c.markup.is_some(), "Markup");
@@ -4092,7 +4157,7 @@ pub(crate) struct V14 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4291,7 +4356,12 @@ impl V14 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4364,7 +4434,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.it.is_some(), "IT");
             to.require(c.description.is_some(), "Description");
@@ -4461,7 +4531,7 @@ pub(crate) struct V15 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4660,7 +4730,12 @@ impl V15 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4733,7 +4808,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -4825,7 +4900,7 @@ pub(crate) struct V16 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) check_note: Vec<super::check_note::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5014,7 +5089,12 @@ impl V16 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5084,7 +5164,7 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.it_markup.is_some(), "ITMarkup");
             to.require(c.markup.is_some(), "Markup");
@@ -5185,7 +5265,7 @@ pub(crate) struct V17 {
     pub(crate) description: Option<Box<super::description::V13>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V2>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5384,7 +5464,12 @@ impl V17 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5457,7 +5542,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.markup_type.is_some(), "MarkupType");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -5535,7 +5620,7 @@ pub(crate) struct V18 {
     pub(crate) discount_pcnt: Option<Decimal>,
     pub(crate) it: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V14>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5618,7 +5703,12 @@ impl V18 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5640,7 +5730,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::MarkupItem, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

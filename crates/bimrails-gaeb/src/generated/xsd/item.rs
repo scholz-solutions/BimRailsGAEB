@@ -75,7 +75,7 @@ pub(crate) struct V1 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -488,7 +488,12 @@ impl V1 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -657,7 +662,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -871,7 +876,7 @@ pub(crate) struct V2 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1278,7 +1283,12 @@ impl V2 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1444,7 +1454,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1631,7 +1641,7 @@ pub(crate) struct V3 {
     pub(crate) sub_descr: Vec<super::sub_descr::V2>,
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1866,7 +1876,12 @@ impl V3 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1957,7 +1972,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
@@ -2092,7 +2107,7 @@ pub(crate) struct V4 {
     pub(crate) sub_descr: Vec<super::sub_descr::V3>,
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2259,7 +2274,12 @@ impl V4 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2320,7 +2340,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -2472,7 +2492,7 @@ pub(crate) struct V5 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2781,7 +2801,12 @@ impl V5 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2905,7 +2930,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
@@ -3093,7 +3118,7 @@ pub(crate) struct V6 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3444,7 +3469,12 @@ impl V6 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3586,7 +3616,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -3784,7 +3814,7 @@ pub(crate) struct V7 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4190,7 +4220,12 @@ impl V7 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4356,7 +4391,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4517,7 +4552,7 @@ pub(crate) struct V8 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4577,7 +4612,12 @@ impl V8 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4590,7 +4630,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -4713,7 +4753,7 @@ pub(crate) struct V9 {
     pub(crate) product: Option<Box<super::product::V1>>,
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5032,7 +5072,12 @@ impl V9 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5159,7 +5204,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bill_qty.is_some(), "BillQty");
             to.require(c.qu.is_some(), "QU");
             to.require(c.it.is_some(), "IT");
@@ -5309,7 +5354,7 @@ pub(crate) struct V10 {
     pub(crate) up: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_req: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5391,7 +5436,12 @@ impl V10 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5413,7 +5463,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             to.require(c.up.is_some(), "UP");
             to.require(c.description.is_some(), "Description");
@@ -5511,7 +5561,7 @@ pub(crate) struct V11 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5564,7 +5614,12 @@ impl V11 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5574,7 +5629,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bid_up_down_pct.is_some(), "BidUpDownPct");
             return Self {
                 kept: Some(xml),
@@ -5659,7 +5714,7 @@ pub(crate) struct V12 {
     pub(crate) r_no_part: Option<String>,
     pub(crate) qty: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V8>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5719,7 +5774,12 @@ impl V12 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5732,7 +5792,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qty.is_some(), "Qty");
             to.require(c.description.is_some(), "Description");
             return Self {
@@ -5824,7 +5884,7 @@ pub(crate) struct V13 {
     pub(crate) up: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -5906,7 +5966,12 @@ impl V13 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -5928,7 +5993,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             to.require(c.up.is_some(), "UP");
             to.require(c.description.is_some(), "Description");
@@ -6078,7 +6143,7 @@ pub(crate) struct V14 {
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -6498,7 +6563,12 @@ impl V14 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -6670,7 +6740,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -6887,7 +6957,7 @@ pub(crate) struct V15 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -7301,7 +7371,12 @@ impl V15 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -7470,7 +7545,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -7660,7 +7735,7 @@ pub(crate) struct V16 {
     pub(crate) product: Option<Box<super::product::V2>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -7902,7 +7977,12 @@ impl V16 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -7996,7 +8076,7 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
@@ -8134,7 +8214,7 @@ pub(crate) struct V17 {
     pub(crate) product: Option<Box<super::product::V2>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -8308,7 +8388,12 @@ impl V17 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -8372,7 +8457,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -8527,7 +8612,7 @@ pub(crate) struct V18 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -8843,7 +8928,12 @@ impl V18 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -8970,7 +9060,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
@@ -9161,7 +9251,7 @@ pub(crate) struct V19 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -9519,7 +9609,12 @@ impl V19 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -9664,7 +9759,7 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -9865,7 +9960,7 @@ pub(crate) struct V20 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -10278,7 +10373,12 @@ impl V20 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -10447,7 +10547,7 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -10661,7 +10761,7 @@ pub(crate) struct V21 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -11068,7 +11168,12 @@ impl V21 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -11234,7 +11339,7 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -11421,7 +11526,7 @@ pub(crate) struct V22 {
     pub(crate) sub_descr: Vec<super::sub_descr::V7>,
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -11656,7 +11761,12 @@ impl V22 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -11747,7 +11857,7 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
@@ -11882,7 +11992,7 @@ pub(crate) struct V23 {
     pub(crate) sub_descr: Vec<super::sub_descr::V8>,
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -12049,7 +12159,12 @@ impl V23 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -12110,7 +12225,7 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -12262,7 +12377,7 @@ pub(crate) struct V24 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -12571,7 +12686,12 @@ impl V24 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -12695,7 +12815,7 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             return Self {
                 kept: Some(xml),
@@ -12883,7 +13003,7 @@ pub(crate) struct V25 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -13234,7 +13354,12 @@ impl V25 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -13376,7 +13501,7 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -13574,7 +13699,7 @@ pub(crate) struct V26 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -13980,7 +14105,12 @@ impl V26 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -14146,7 +14276,7 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -14306,7 +14436,7 @@ pub(crate) struct V27 {
     pub(crate) r_no_index: Option<String>,
     pub(crate) r_no_part: Option<String>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -14359,7 +14489,12 @@ impl V27 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -14369,7 +14504,7 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -14490,7 +14625,7 @@ pub(crate) struct V28 {
     pub(crate) product: Option<Box<super::product::V3>>,
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -14809,7 +14944,12 @@ impl V28 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -14936,7 +15076,7 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bill_qty.is_some(), "BillQty");
             to.require(c.qu.is_some(), "QU");
             to.require(c.it.is_some(), "IT");
@@ -15086,7 +15226,7 @@ pub(crate) struct V29 {
     pub(crate) up: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_req: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -15168,7 +15308,12 @@ impl V29 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -15190,7 +15335,7 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             to.require(c.up.is_some(), "UP");
             to.require(c.description.is_some(), "Description");
@@ -15292,7 +15437,7 @@ pub(crate) struct V30 {
     pub(crate) up: Option<Decimal>,
     pub(crate) description: Option<Box<super::description::V12>>,
     pub(crate) bid_up_down_pct: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -15374,7 +15519,12 @@ impl V30 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -15396,7 +15546,7 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.qu.is_some(), "QU");
             to.require(c.up.is_some(), "UP");
             to.require(c.description.is_some(), "Description");
@@ -15539,7 +15689,7 @@ pub(crate) struct V31 {
     pub(crate) sub_descr: Vec<super::sub_descr::V11>,
     pub(crate) product: Option<Box<super::product::V4>>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -15912,7 +16062,12 @@ impl V31 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -16063,7 +16218,7 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -16227,7 +16382,7 @@ pub(crate) struct V32 {
     pub(crate) bid_comm: Vec<super::ml_text::V2>,
     pub(crate) sub_descr: Vec<super::sub_descr::V12>,
     pub(crate) product: Option<Box<super::product::V4>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -16387,7 +16542,12 @@ impl V32 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -16445,7 +16605,7 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -16612,7 +16772,7 @@ pub(crate) struct V33 {
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) cost_approach: Vec<super::cost_approach::V1>,
     pub(crate) sustainability: Option<Box<super::sustainability::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -17025,7 +17185,12 @@ impl V33 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -17194,7 +17359,7 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -17395,7 +17560,7 @@ pub(crate) struct V34 {
     pub(crate) product: Option<Box<super::product::V2>>,
     pub(crate) check_note: Vec<super::check_note::V1>,
     pub(crate) qty_determ: Option<Box<super::qty_determ::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -17714,7 +17879,12 @@ impl V34 {
             id: self.id,
             r_no_index: self.r_no_index,
             r_no_part: self.r_no_part,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -17841,7 +18011,7 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::Item, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.bill_qty.is_some(), "BillQty");
             to.require(c.qu.is_some(), "QU");
             to.require(c.it.is_some(), "IT");

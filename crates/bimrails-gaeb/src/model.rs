@@ -186,7 +186,7 @@ impl To {
 
     /// The element as written, if the target XSD is the one it was read with.
     /// Every element passes here first, with where it was read from.
-    pub(crate) fn kept(&mut self, kept: Option<&Kept>, at: Origin) -> Option<Xml> {
+    pub(crate) fn kept(&mut self, kept: Option<&Kept>, at: Origin) -> Option<Box<Xml>> {
         if at.0.is_some() {
             let depth = self.path.len();
             while self.read.last().is_some_and(|&(d, _)| d >= depth) {
@@ -196,7 +196,7 @@ impl To {
         }
         let kept = kept?;
         if kept.schema == self.schema {
-            return Some(kept.xml.clone());
+            return Some(Box::new(kept.xml.clone()));
         }
         let here = self.here();
         self.lose(

@@ -24,7 +24,7 @@ pub(crate) struct V1 {
     pub(crate) qu: Option<String>,
     pub(crate) art_outline: Option<Box<super::ml_text::V1>>,
     pub(crate) add_text: Vec<super::add_text::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -102,7 +102,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Article {
         let mut c = central::Article {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -127,7 +132,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Article, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -165,7 +170,7 @@ pub(crate) struct V2 {
     pub(crate) qu: Option<String>,
     pub(crate) art_outline: Option<Box<super::ml_text::V2>>,
     pub(crate) add_text: Vec<super::add_text::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -243,7 +248,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Article {
         let mut c = central::Article {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -268,7 +278,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Article, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.art_outline.is_some(), "ArtOutline");
             return Self {
                 kept: Some(xml),

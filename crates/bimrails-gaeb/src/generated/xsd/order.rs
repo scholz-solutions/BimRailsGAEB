@@ -24,7 +24,7 @@ pub(crate) struct V1 {
     pub(crate) planner_info: Option<Box<super::planner_info::V1>>,
     pub(crate) invoice_info: Option<Box<super::invoice_info::V1>>,
     pub(crate) order_item: Vec<super::order_item::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -115,7 +115,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Order {
         let mut c = central::Order {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -146,7 +151,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Order, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
@@ -194,7 +199,7 @@ pub(crate) struct V2 {
     pub(crate) planner_info: Option<Box<super::planner_info::V2>>,
     pub(crate) invoice_info: Option<Box<super::invoice_info::V1>>,
     pub(crate) order_item: Vec<super::order_item::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -285,7 +290,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Order {
         let mut c = central::Order {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -316,7 +326,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Order, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
@@ -364,7 +374,7 @@ pub(crate) struct V3 {
     pub(crate) planner_info: Option<Box<super::planner_info::V3>>,
     pub(crate) invoice_info: Option<Box<super::invoice_info::V1>>,
     pub(crate) order_item: Vec<super::order_item::V3>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -455,7 +465,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Order {
         let mut c = central::Order {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -486,7 +501,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Order, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),
@@ -534,7 +549,7 @@ pub(crate) struct V4 {
     pub(crate) planner_info: Option<Box<super::planner_info::V4>>,
     pub(crate) invoice_info: Option<Box<super::invoice_info::V2>>,
     pub(crate) order_item: Vec<super::order_item::V4>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -625,7 +640,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Order {
         let mut c = central::Order {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -656,7 +676,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Order, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.dp.is_some(), "DP");
             return Self {
                 kept: Some(xml),

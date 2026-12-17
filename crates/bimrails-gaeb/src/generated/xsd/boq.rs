@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) boq_info: Option<Box<super::boq_info::V1>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V1>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -79,7 +79,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -95,7 +100,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -133,7 +138,7 @@ pub(crate) struct V2 {
     pub(crate) boq_info: Option<Box<super::boq_info::V2>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V2>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -191,7 +196,12 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -207,7 +217,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -245,7 +255,7 @@ pub(crate) struct V3 {
     pub(crate) boq_info: Option<Box<super::boq_info::V3>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V3>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -303,7 +313,12 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -319,7 +334,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -357,7 +372,7 @@ pub(crate) struct V4 {
     pub(crate) boq_info: Option<Box<super::boq_info::V4>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V4>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V3>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -415,7 +430,12 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -431,7 +451,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -469,7 +489,7 @@ pub(crate) struct V5 {
     pub(crate) boq_info: Option<Box<super::boq_info::V5>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V5>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -527,7 +547,12 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -543,7 +568,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -581,7 +606,7 @@ pub(crate) struct V6 {
     pub(crate) boq_info: Option<Box<super::boq_info::V2>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V6>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -639,7 +664,12 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -655,7 +685,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -693,7 +723,7 @@ pub(crate) struct V7 {
     pub(crate) boq_info: Option<Box<super::boq_info::V2>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V7>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -751,7 +781,12 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -767,7 +802,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -805,7 +840,7 @@ pub(crate) struct V8 {
     pub(crate) boq_info: Option<Box<super::boq_info::V6>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V8>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -863,7 +898,12 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -879,7 +919,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -921,7 +961,7 @@ pub(crate) struct V9 {
     pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
     pub(crate) ctlg_attachment: Option<Box<super::boq_ctlg_attachment::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1004,7 +1044,12 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1032,7 +1077,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1076,7 +1121,7 @@ pub(crate) struct V10 {
     pub(crate) boq_info: Option<Box<super::boq_info::V7>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V10>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V4>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1134,7 +1179,12 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1150,7 +1200,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1187,7 +1237,7 @@ pub(crate) struct V11 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V8>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V11>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1241,7 +1291,12 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1254,7 +1309,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1289,7 +1344,7 @@ pub(crate) struct V12 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V9>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V12>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1343,7 +1398,12 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1356,7 +1416,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1391,7 +1451,7 @@ pub(crate) struct V13 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V10>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V13>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1445,7 +1505,12 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1458,7 +1523,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1493,7 +1558,7 @@ pub(crate) struct V14 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V8>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V14>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1547,7 +1612,12 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1560,7 +1630,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1596,7 +1666,7 @@ pub(crate) struct V15 {
     pub(crate) boq_info: Option<Box<super::boq_info::V11>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V15>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1654,7 +1724,12 @@ impl V15 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1670,7 +1745,7 @@ impl V15 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1708,7 +1783,7 @@ pub(crate) struct V16 {
     pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V16>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1766,7 +1841,12 @@ impl V16 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1782,7 +1862,7 @@ impl V16 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1820,7 +1900,7 @@ pub(crate) struct V17 {
     pub(crate) boq_info: Option<Box<super::boq_info::V13>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V17>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V2>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1878,7 +1958,12 @@ impl V17 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1894,7 +1979,7 @@ impl V17 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -1932,7 +2017,7 @@ pub(crate) struct V18 {
     pub(crate) boq_info: Option<Box<super::boq_info::V14>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V18>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V3>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1990,7 +2075,12 @@ impl V18 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2006,7 +2096,7 @@ impl V18 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2044,7 +2134,7 @@ pub(crate) struct V19 {
     pub(crate) boq_info: Option<Box<super::boq_info::V15>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V19>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2102,7 +2192,12 @@ impl V19 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2118,7 +2213,7 @@ impl V19 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2156,7 +2251,7 @@ pub(crate) struct V20 {
     pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V20>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2214,7 +2309,12 @@ impl V20 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2230,7 +2330,7 @@ impl V20 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2268,7 +2368,7 @@ pub(crate) struct V21 {
     pub(crate) boq_info: Option<Box<super::boq_info::V12>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V21>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2326,7 +2426,12 @@ impl V21 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2342,7 +2447,7 @@ impl V21 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2383,7 +2488,7 @@ pub(crate) struct V22 {
     pub(crate) ctlg: Vec<super::ctlg::V1>,
     pub(crate) boq_body: Option<Box<super::boq_body::V9>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2462,7 +2567,12 @@ impl V22 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2487,7 +2597,7 @@ impl V22 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2529,7 +2639,7 @@ pub(crate) struct V23 {
     pub(crate) boq_info: Option<Box<super::boq_info::V16>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V22>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2587,7 +2697,12 @@ impl V23 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2603,7 +2718,7 @@ impl V23 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2641,7 +2756,7 @@ pub(crate) struct V24 {
     pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V23>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2699,7 +2814,12 @@ impl V24 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2715,7 +2835,7 @@ impl V24 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2753,7 +2873,7 @@ pub(crate) struct V25 {
     pub(crate) boq_info: Option<Box<super::boq_info::V18>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V24>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V6>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2811,7 +2931,12 @@ impl V25 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2827,7 +2952,7 @@ impl V25 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2865,7 +2990,7 @@ pub(crate) struct V26 {
     pub(crate) boq_info: Option<Box<super::boq_info::V19>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V25>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V3>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -2923,7 +3048,12 @@ impl V26 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -2939,7 +3069,7 @@ impl V26 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -2977,7 +3107,7 @@ pub(crate) struct V27 {
     pub(crate) boq_info: Option<Box<super::boq_info::V20>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V26>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3035,7 +3165,12 @@ impl V27 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3051,7 +3186,7 @@ impl V27 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3089,7 +3224,7 @@ pub(crate) struct V28 {
     pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V27>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3147,7 +3282,12 @@ impl V28 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3163,7 +3303,7 @@ impl V28 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3201,7 +3341,7 @@ pub(crate) struct V29 {
     pub(crate) boq_info: Option<Box<super::boq_info::V17>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V28>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3259,7 +3399,12 @@ impl V29 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3275,7 +3420,7 @@ impl V29 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3313,7 +3458,7 @@ pub(crate) struct V30 {
     pub(crate) boq_info: Option<Box<super::boq_info::V21>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V29>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V5>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3371,7 +3516,12 @@ impl V30 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3387,7 +3537,7 @@ impl V30 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3425,7 +3575,7 @@ pub(crate) struct V31 {
     pub(crate) boq_bkdn: Vec<super::boq_bkdn::V1>,
     pub(crate) ctlg: Vec<super::ctlg::V2>,
     pub(crate) boq_body: Option<Box<super::boq_body::V30>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3481,7 +3631,12 @@ impl V31 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3497,7 +3652,7 @@ impl V31 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(!c.boq_bkdn.is_empty(), "BoQBkdn");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3535,7 +3690,7 @@ pub(crate) struct V32 {
     pub(crate) boq_info: Option<Box<super::boq_info::V22>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V31>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V7>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3593,7 +3748,12 @@ impl V32 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3609,7 +3769,7 @@ impl V32 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3646,7 +3806,7 @@ pub(crate) struct V33 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V23>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V32>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3700,7 +3860,12 @@ impl V33 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3713,7 +3878,7 @@ impl V33 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3748,7 +3913,7 @@ pub(crate) struct V34 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V23>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V33>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3802,7 +3967,12 @@ impl V34 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3815,7 +3985,7 @@ impl V34 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3851,7 +4021,7 @@ pub(crate) struct V35 {
     pub(crate) boq_info: Option<Box<super::boq_info::V24>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V34>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V8>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -3909,7 +4079,12 @@ impl V35 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -3925,7 +4100,7 @@ impl V35 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -3963,7 +4138,7 @@ pub(crate) struct V36 {
     pub(crate) boq_info: Option<Box<super::boq_info::V25>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V35>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V8>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4021,7 +4196,12 @@ impl V36 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4037,7 +4217,7 @@ impl V36 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -4075,7 +4255,7 @@ pub(crate) struct V37 {
     pub(crate) boq_info: Option<Box<super::boq_info::V26>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V36>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4133,7 +4313,12 @@ impl V37 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4149,7 +4334,7 @@ impl V37 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -4187,7 +4372,7 @@ pub(crate) struct V38 {
     pub(crate) boq_info: Option<Box<super::boq_info::V27>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V37>>,
     pub(crate) lot_grp: Vec<super::lot_grp::V4>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4245,7 +4430,12 @@ impl V38 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4261,7 +4451,7 @@ impl V38 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {
@@ -4298,7 +4488,7 @@ pub(crate) struct V39 {
     pub(crate) id: Option<String>,
     pub(crate) boq_info: Option<Box<super::boq_info::V28>>,
     pub(crate) boq_body: Option<Box<super::boq_body::V14>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -4352,7 +4542,12 @@ impl V39 {
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQ {
         let mut c = central::BoQ {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -4365,7 +4560,7 @@ impl V39 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQ, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_info.is_some(), "BoQInfo");
             to.require(c.boq_body.is_some(), "BoQBody");
             return Self {

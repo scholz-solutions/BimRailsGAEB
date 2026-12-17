@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -91,7 +91,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -110,7 +115,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -141,7 +146,7 @@ pub(crate) struct V2 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -202,7 +207,12 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -218,7 +228,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -245,7 +255,7 @@ impl V2 {
 pub(crate) struct V3 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V5>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -292,7 +302,12 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -302,7 +317,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -327,7 +342,7 @@ pub(crate) struct V4 {
     pub(crate) description: Option<Box<super::description::V3>>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -388,7 +403,12 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -404,7 +424,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -436,7 +456,7 @@ pub(crate) struct V5 {
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -505,7 +525,12 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -524,7 +549,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -554,7 +579,7 @@ pub(crate) struct V6 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V7>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -607,7 +632,12 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -620,7 +650,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -649,7 +679,7 @@ pub(crate) struct V7 {
     pub(crate) description: Option<Box<super::description::V9>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -711,7 +741,12 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -727,7 +762,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -755,7 +790,7 @@ pub(crate) struct V8 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) co_no: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -809,7 +844,12 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -822,7 +862,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -847,7 +887,7 @@ impl V8 {
 pub(crate) struct V9 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V11>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -894,7 +934,12 @@ impl V9 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -904,7 +949,7 @@ impl V9 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -928,7 +973,7 @@ pub(crate) struct V10 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -983,7 +1028,12 @@ impl V10 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -996,7 +1046,7 @@ impl V10 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -1025,7 +1075,7 @@ pub(crate) struct V11 {
     pub(crate) description: Option<Box<super::description::V10>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1087,7 +1137,12 @@ impl V11 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1103,7 +1158,7 @@ impl V11 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -1130,7 +1185,7 @@ impl V11 {
 pub(crate) struct V12 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V12>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1177,7 +1232,12 @@ impl V12 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1187,7 +1247,7 @@ impl V12 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -1214,7 +1274,7 @@ pub(crate) struct V13 {
     pub(crate) description: Option<Box<super::description::V13>>,
     pub(crate) co_no: Option<Decimal>,
     pub(crate) alter_bid_status: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1276,7 +1336,12 @@ impl V13 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1292,7 +1357,7 @@ impl V13 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.description.is_some(), "Description");
             return Self {
                 kept: Some(xml),
@@ -1319,7 +1384,7 @@ impl V13 {
 pub(crate) struct V14 {
     pub(crate) id: Option<String>,
     pub(crate) description: Option<Box<super::description::V14>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1366,7 +1431,12 @@ impl V14 {
     pub(crate) fn into_central(self, s: Xsd) -> central::Remark {
         let mut c = central::Remark {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1376,7 +1446,7 @@ impl V14 {
         c
     }
     pub(crate) fn from_central(c: &central::Remark, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

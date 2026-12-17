@@ -29,7 +29,7 @@ pub(crate) struct V1 {
     pub(crate) vat_part: Vec<super::vat_part::V1>,
     pub(crate) vat_amount: Option<Decimal>,
     pub(crate) total_gross: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -141,7 +141,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Totals {
         let mut c = central::Totals {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -181,7 +186,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Totals, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.total.is_some(), "Total");
             return Self {
                 kept: Some(xml),
@@ -237,7 +242,7 @@ pub(crate) struct V2 {
     pub(crate) total_lsum: Option<Decimal>,
     pub(crate) vat: Option<Decimal>,
     pub(crate) total_gross: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -324,7 +329,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Totals {
         let mut c = central::Totals {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -352,7 +362,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Totals, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.total.is_some(), "Total");
             return Self {
                 kept: Some(xml),

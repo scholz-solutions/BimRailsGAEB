@@ -776,7 +776,7 @@ def emit_struct(o: Out, c: Central) -> None:
         o("    /// The child elements of the repeated group, in document order.")
         o(f"    pub items: Vec<{c.rust}Member>,")
     o("    /// The element as written, when it does not fit its XSD.")
-    o("    pub(crate) kept: Option<Kept>,")
+    o("    pub(crate) kept: Option<Box<Kept>>,")
     o("    /// Where the element was read from.")
     o("    pub(crate) at: Origin,")
     o("}")
@@ -904,8 +904,8 @@ def emit_elements(o: Out, centrals: dict[str, Central]) -> None:
     emit_method(
         o,
         ["The element as written, if it did not fit its XSD."],
-        "#[must_use]\n    pub const fn kept(self) -> Option<&'a Kept>",
-        [f"            Self::{c.rust}(x) => x.kept.as_ref()," for c in ordered],
+        "#[must_use]\n    pub fn kept(self) -> Option<&'a Kept>",
+        [f"            Self::{c.rust}(x) => x.kept.as_deref()," for c in ordered],
     )
     o()
     emit_method(
@@ -1380,7 +1380,7 @@ class ModuleWriter:
             o(f"    pub(crate) value: Option<{LEAF_RUST[sh.value.target]}>,")
         if sh.items is not None:
             o(f"    pub(crate) items: Vec<{v.rust}Member>,")
-        o("    pub(crate) kept: Option<Xml>,")
+        o("    pub(crate) kept: Option<Box<Xml>>,")
         o("    pub(crate) at: Origin,")
         o("}")
         if sh.items is not None:
@@ -1565,7 +1565,7 @@ class ModuleWriter:
             o(f"            {c.fields[f.key].rust}: self.{c.fields[f.key].rust},")
         if sh.value:
             o("            value: self.value,")
-        o("            kept: self.kept.map(|xml| Kept { schema: s, xml }),")
+        o("            kept: self.kept.map(|xml| Box::new(Kept { schema: s, xml: *xml })),")
         o("            at: self.at,")
         o("            ..Default::default()")
         o("        };")
@@ -1646,7 +1646,7 @@ class ModuleWriter:
         o(
             f"    pub(crate) fn from_central(c: &central::{c.rust}, to: &mut To) -> Self {{"
         )
-        o("        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {")
+        o("        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {")
         # Kept XML fits its XSD as far as it was read: what it lacks is
         # still missing.
         self.require(o, c, v, "c")

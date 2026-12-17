@@ -19,7 +19,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) address: Option<Box<super::address::V1>>,
     pub(crate) tax_no: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -70,7 +70,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceCreator {
         let mut c = central::InvoiceCreator {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -83,7 +88,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceCreator, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.address.is_some(), "Address");
             to.require(c.tax_no.is_some(), "TaxNo");
             return Self {
@@ -109,7 +114,7 @@ impl V1 {
 pub(crate) struct V2 {
     pub(crate) address: Option<Box<super::address::V3>>,
     pub(crate) tax_no: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -160,7 +165,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceCreator {
         let mut c = central::InvoiceCreator {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -173,7 +183,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceCreator, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.address.is_some(), "Address");
             to.require(c.tax_no.is_some(), "TaxNo");
             return Self {
@@ -199,7 +209,7 @@ impl V2 {
 pub(crate) struct V3 {
     pub(crate) address: Option<Box<super::address::V2>>,
     pub(crate) tax_no: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -250,7 +260,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceCreator {
         let mut c = central::InvoiceCreator {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -263,7 +278,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceCreator, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.address.is_some(), "Address");
             to.require(c.tax_no.is_some(), "TaxNo");
             return Self {

@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) cost_description: Option<Box<super::p_ml_text::V1>>,
     pub(crate) cost_type_unit: Option<String>,
     pub(crate) markup: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -85,7 +85,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CostType {
         let mut c = central::CostType {
             key: self.key,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -101,7 +106,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CostType, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

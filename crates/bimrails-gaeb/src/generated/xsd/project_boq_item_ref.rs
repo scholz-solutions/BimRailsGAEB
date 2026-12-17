@@ -20,7 +20,7 @@ pub(crate) struct V1 {
     pub(crate) boq_name: Option<String>,
     pub(crate) boq_item_r_no: Option<String>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -78,7 +78,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ProjectBoQItemRef {
         let mut c = central::ProjectBoQItemRef {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -94,7 +99,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ProjectBoQItemRef, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.boq_name.is_some(), "BoQName");
             to.require(c.boq_item_r_no.is_some(), "BoQItemRNo");
             return Self {

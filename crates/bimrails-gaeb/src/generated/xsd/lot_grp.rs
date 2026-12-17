@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -89,7 +89,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -108,7 +113,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             return Self {
                 kept: Some(xml),
@@ -139,7 +144,7 @@ pub(crate) struct V2 {
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -199,7 +204,12 @@ impl V2 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -215,7 +225,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             return Self {
@@ -245,7 +255,7 @@ pub(crate) struct V3 {
     pub(crate) id: Option<String>,
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -299,7 +309,12 @@ impl V3 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -312,7 +327,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             to.require(c.totals.is_some(), "Totals");
             return Self {
@@ -342,7 +357,7 @@ pub(crate) struct V4 {
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -409,7 +424,12 @@ impl V4 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -428,7 +448,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             to.require(c.totals.is_some(), "Totals");
@@ -463,7 +483,7 @@ pub(crate) struct V5 {
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -524,7 +544,12 @@ impl V5 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -540,7 +565,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             return Self {
                 kept: Some(xml),
@@ -568,7 +593,7 @@ pub(crate) struct V6 {
     pub(crate) id: Option<String>,
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -621,7 +646,12 @@ impl V6 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -634,7 +664,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             return Self {
@@ -663,7 +693,7 @@ pub(crate) struct V7 {
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -723,7 +753,12 @@ impl V7 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -739,7 +774,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             to.require(c.totals.is_some(), "Totals");
@@ -772,7 +807,7 @@ pub(crate) struct V8 {
     pub(crate) lot_gr_no: Option<String>,
     pub(crate) ref_lot_no: Vec<super::ref_boq_ctgy::V1>,
     pub(crate) totals: Option<Box<super::totals::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -833,7 +868,12 @@ impl V8 {
     pub(crate) fn into_central(self, s: Xsd) -> central::LotGrp {
         let mut c = central::LotGrp {
             id: self.id,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -849,7 +889,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::LotGrp, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lot_gr_no.is_some(), "LotGrNo");
             to.require(!c.ref_lot_no.is_empty(), "RefLotNo");
             return Self {

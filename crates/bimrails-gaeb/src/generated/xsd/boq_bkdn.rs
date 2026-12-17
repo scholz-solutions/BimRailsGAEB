@@ -23,7 +23,7 @@ pub(crate) struct V1 {
     pub(crate) length: Option<Decimal>,
     pub(crate) num: Option<String>,
     pub(crate) alignment: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -96,7 +96,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBkdn {
         let mut c = central::BoQBkdn {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -118,7 +123,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBkdn, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.type_.is_some(), "Type");
             to.require(c.length.is_some(), "Length");
             to.require(c.num.is_some(), "Num");
@@ -149,7 +154,7 @@ pub(crate) struct V2 {
     pub(crate) lbl_boq_bkdn: Option<String>,
     pub(crate) length: Option<Decimal>,
     pub(crate) num: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -215,7 +220,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::BoQBkdn {
         let mut c = central::BoQBkdn {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -234,7 +244,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::BoQBkdn, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.type_.is_some(), "Type");
             to.require(c.length.is_some(), "Length");
             to.require(c.num.is_some(), "Num");

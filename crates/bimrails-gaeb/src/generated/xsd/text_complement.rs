@@ -28,7 +28,7 @@ pub(crate) struct V1 {
     pub(crate) compl_body: Option<Box<super::ml_text::V1>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V1>>,
     pub(crate) ctlg_assign: Vec<super::ctlg_assign::V1>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -125,7 +125,12 @@ impl V1 {
             id: self.id,
             kind: self.kind,
             mark_lbl: self.mark_lbl,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -150,7 +155,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
@@ -197,7 +202,7 @@ pub(crate) struct V2 {
     pub(crate) compl_body_dec: Option<Box<super::compl_body_dec::V1>>,
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -274,7 +279,12 @@ impl V2 {
             id: self.id,
             kind: self.kind,
             mark_lbl: self.mark_lbl,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -290,7 +300,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
@@ -333,7 +343,7 @@ pub(crate) struct V3 {
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V1>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -427,7 +437,12 @@ impl V3 {
             id: self.id,
             kind: self.kind,
             mark_lbl: self.mark_lbl,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -449,7 +464,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
@@ -495,7 +510,7 @@ pub(crate) struct V4 {
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V2>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -584,7 +599,12 @@ impl V4 {
             empty: self.empty,
             kind: self.kind,
             mark_lbl: self.mark_lbl,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -606,7 +626,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.compl_caption.is_some(), "ComplCaption");
             to.require(c.compl_body.is_some(), "ComplBody");
             to.require(c.compl_tail.is_some(), "ComplTail");
@@ -654,7 +674,7 @@ pub(crate) struct V5 {
     pub(crate) compl_body_dec: Option<Box<super::compl_body_dec::V1>>,
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -728,7 +748,12 @@ impl V5 {
             empty: self.empty,
             kind: self.kind,
             mark_lbl: self.mark_lbl,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -744,7 +769,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.compl_body.is_some(), "ComplBody");
             return Self {
                 kept: Some(xml),
@@ -786,7 +811,7 @@ pub(crate) struct V6 {
     pub(crate) compl_body_int: Option<Box<super::compl_body_int::V1>>,
     pub(crate) compl_body: Option<Box<super::ml_text::V2>>,
     pub(crate) compl_tail: Option<Box<super::ml_text::V2>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -875,7 +900,12 @@ impl V6 {
             empty: self.empty,
             kind: self.kind,
             mark_lbl: self.mark_lbl,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -897,7 +927,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::TextComplement, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.compl_caption.is_some(), "ComplCaption");
             to.require(c.compl_body.is_some(), "ComplBody");
             to.require(c.compl_tail.is_some(), "ComplTail");

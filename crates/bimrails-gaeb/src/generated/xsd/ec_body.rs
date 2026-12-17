@@ -17,7 +17,7 @@ use std::sync::LazyLock;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V1 {
     pub(crate) items: Vec<V1Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -88,7 +88,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -117,7 +122,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -168,7 +173,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) items: Vec<V2Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -239,7 +244,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -268,7 +278,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -319,7 +329,7 @@ impl V2 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V3 {
     pub(crate) items: Vec<V3Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -390,7 +400,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -419,7 +434,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -470,7 +485,7 @@ impl V3 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V4 {
     pub(crate) items: Vec<V4Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -541,7 +556,12 @@ impl V4 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -570,7 +590,7 @@ impl V4 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -621,7 +641,7 @@ impl V4 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V5 {
     pub(crate) items: Vec<V5Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -692,7 +712,12 @@ impl V5 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -721,7 +746,7 @@ impl V5 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -772,7 +797,7 @@ impl V5 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V6 {
     pub(crate) items: Vec<V6Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -843,7 +868,12 @@ impl V6 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -872,7 +902,7 @@ impl V6 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -923,7 +953,7 @@ impl V6 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V7 {
     pub(crate) items: Vec<V7Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -994,7 +1024,12 @@ impl V7 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1023,7 +1058,7 @@ impl V7 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -1074,7 +1109,7 @@ impl V7 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V8 {
     pub(crate) items: Vec<V8Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -1145,7 +1180,12 @@ impl V8 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::ECBody {
         let mut c = central::ECBody {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -1174,7 +1214,7 @@ impl V8 {
         c
     }
     pub(crate) fn from_central(c: &central::ECBody, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

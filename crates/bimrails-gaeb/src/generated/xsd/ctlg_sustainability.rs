@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 pub(crate) struct V1 {
     pub(crate) key: Option<String>,
     pub(crate) indicator_info: Option<Box<super::sustainability_indicator_info::V1>>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -67,7 +67,12 @@ impl V1 {
     pub(crate) fn into_central(self, s: Xsd) -> central::CtlgSustainability {
         let mut c = central::CtlgSustainability {
             key: self.key,
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -77,7 +82,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::CtlgSustainability, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.indicator_info.is_some(), "IndicatorInfo");
             return Self {
                 kept: Some(xml),

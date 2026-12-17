@@ -21,7 +21,7 @@ pub(crate) struct V1 {
     pub(crate) art_ch_idx: Option<Decimal>,
     pub(crate) ch_v_ident: Option<Decimal>,
     pub(crate) outl_text_part: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -88,7 +88,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::STLBBauID {
         let mut c = central::STLBBauID {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -107,7 +112,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::STLBBauID, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.art_chr_ident.is_some(), "ArtChrIdent");
             return Self {
                 kept: Some(xml),
@@ -134,7 +139,7 @@ pub(crate) struct V2 {
     pub(crate) art_chr_ident: Option<Decimal>,
     pub(crate) art_ch_idx: Option<Decimal>,
     pub(crate) ch_v_ident: Option<Decimal>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -193,7 +198,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::STLBBauID {
         let mut c = central::STLBBauID {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -209,7 +219,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::STLBBauID, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.art_chr_ident.is_some(), "ArtChrIdent");
             return Self {
                 kept: Some(xml),

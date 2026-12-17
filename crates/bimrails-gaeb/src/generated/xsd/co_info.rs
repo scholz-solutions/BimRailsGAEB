@@ -25,7 +25,7 @@ pub(crate) struct V1 {
     pub(crate) co_reas: Option<Box<super::f_text::V1>>,
     pub(crate) ref_boq_co_info: Option<String>,
     pub(crate) co_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -112,7 +112,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::COInfo {
         let mut c = central::COInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -140,7 +145,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::COInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.co_no.is_some(), "CONo");
             return Self {
                 kept: Some(xml),
@@ -174,7 +179,7 @@ pub(crate) struct V2 {
     pub(crate) co_reas: Option<Box<super::f_text::V7>>,
     pub(crate) ref_boq_co_info: Option<String>,
     pub(crate) co_date: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -261,7 +266,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::COInfo {
         let mut c = central::COInfo {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -289,7 +299,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::COInfo, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.co_no.is_some(), "CONo");
             return Self {
                 kept: Some(xml),

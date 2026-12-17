@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) uw: Option<String>,
     pub(crate) base: Option<Decimal>,
     pub(crate) unit_base: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -88,7 +88,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::WeightPart {
         let mut c = central::WeightPart {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -107,7 +112,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::WeightPart, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.weight.is_some(), "Weight");
             to.require(c.uw.is_some(), "UW");
             return Self {

@@ -333,7 +333,7 @@ impl Reader {
 
     /// Finish an element: check the order and number of its children against
     /// the XSD and keep it as written if anything did not fit.
-    pub(crate) fn close(&mut self, node: Node<'_, '_>, grammar: &Regex) -> Option<Xml> {
+    pub(crate) fn close(&mut self, node: Node<'_, '_>, grammar: &Regex) -> Option<Box<Xml>> {
         let mut tokens = String::new();
         for child in node.children().filter(Node::is_element) {
             tokens.push_str(&self.key(child));
@@ -346,14 +346,14 @@ impl Reader {
     }
 
     /// Finish an element without child elements.
-    pub(crate) fn close_simple(&mut self, node: Node<'_, '_>) -> Option<Xml> {
+    pub(crate) fn close_simple(&mut self, node: Node<'_, '_>) -> Option<Box<Xml>> {
         let (message, error) = self.open.pop().flatten()?;
         self.unfit.push(Unfit {
             path: path(node),
             message,
             error,
         });
-        Some(Xml::of(node))
+        Some(Box::new(Xml::of(node)))
     }
 
     /// The text of an element with simple content.
@@ -513,6 +513,11 @@ impl Writer {
         }
         w.after = after.out;
         w
+    }
+
+    /// Make room for a document of about this size.
+    pub(crate) fn reserve(&mut self, bytes: usize) {
+        self.out.reserve(bytes);
     }
 
     pub(crate) fn finish(mut self) -> String {

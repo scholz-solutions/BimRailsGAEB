@@ -17,7 +17,7 @@ use std::sync::LazyLock;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V1 {
     pub(crate) items: Vec<V1Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -93,7 +93,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::RefItems {
         let mut c = central::RefItems {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -128,7 +133,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::RefItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -189,7 +194,7 @@ impl V1 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V2 {
     pub(crate) items: Vec<V2Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -250,7 +255,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::RefItems {
         let mut c = central::RefItems {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -279,7 +289,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::RefItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()
@@ -326,7 +336,7 @@ impl V2 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct V3 {
     pub(crate) items: Vec<V3Member>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -387,7 +397,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::RefItems {
         let mut c = central::RefItems {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -416,7 +431,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::RefItems, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             return Self {
                 kept: Some(xml),
                 ..Default::default()

@@ -23,7 +23,7 @@ pub(crate) struct V1 {
     pub(crate) total: Option<Decimal>,
     pub(crate) percent: Option<Decimal>,
     pub(crate) counter_claim: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -97,7 +97,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::InvoiceShare {
         let mut c = central::InvoiceShare {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -119,7 +124,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::InvoiceShare, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.invoice_share_type.is_some(), "InvoiceShareType");
             to.require(c.description.is_some(), "Description");
             to.require(c.total.is_some() || c.percent.is_some(), "Total or Percent");

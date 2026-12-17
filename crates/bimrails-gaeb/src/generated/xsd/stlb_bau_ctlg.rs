@@ -23,7 +23,7 @@ pub(crate) struct V1 {
     pub(crate) w_ctg: Option<String>,
     pub(crate) group: Option<Decimal>,
     pub(crate) cost_grp: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -97,7 +97,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::STLBBauCtlg {
         let mut c = central::STLBBauCtlg {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -119,7 +124,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::STLBBauCtlg, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.ctlg_name.is_some(), "CtlgName");
             to.require(c.group.is_some(), "Group");
             return Self {

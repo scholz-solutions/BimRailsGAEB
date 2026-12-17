@@ -22,7 +22,7 @@ pub(crate) struct V1 {
     pub(crate) acct_no: Option<String>,
     pub(crate) bic: Option<String>,
     pub(crate) iban: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -95,7 +95,12 @@ impl V1 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Bank {
         let mut c = central::Bank {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -117,7 +122,7 @@ impl V1 {
         c
     }
     pub(crate) fn from_central(c: &central::Bank, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lbl_bank.is_some(), "LblBank");
             to.require(c.br_no.is_some(), "BRNo");
             to.require(c.acct_no.is_some(), "AcctNo");
@@ -157,7 +162,7 @@ pub(crate) struct V2 {
     pub(crate) acct_no: Option<String>,
     pub(crate) bic: Option<String>,
     pub(crate) iban: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -231,7 +236,12 @@ impl V2 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Bank {
         let mut c = central::Bank {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -253,7 +263,7 @@ impl V2 {
         c
     }
     pub(crate) fn from_central(c: &central::Bank, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lbl_bank.is_some(), "LblBank");
             return Self {
                 kept: Some(xml),
@@ -287,7 +297,7 @@ pub(crate) struct V3 {
     pub(crate) lbl_bank: Option<String>,
     pub(crate) br_no: Option<String>,
     pub(crate) acct_no: Option<String>,
-    pub(crate) kept: Option<Xml>,
+    pub(crate) kept: Option<Box<Xml>>,
     pub(crate) at: Origin,
 }
 
@@ -345,7 +355,12 @@ impl V3 {
     }
     pub(crate) fn into_central(self, s: Xsd) -> central::Bank {
         let mut c = central::Bank {
-            kept: self.kept.map(|xml| Kept { schema: s, xml }),
+            kept: self.kept.map(|xml| {
+                Box::new(Kept {
+                    schema: s,
+                    xml: *xml,
+                })
+            }),
             at: self.at,
             ..Default::default()
         };
@@ -361,7 +376,7 @@ impl V3 {
         c
     }
     pub(crate) fn from_central(c: &central::Bank, to: &mut To) -> Self {
-        if let Some(xml) = to.kept(c.kept.as_ref(), c.at) {
+        if let Some(xml) = to.kept(c.kept.as_deref(), c.at) {
             to.require(c.lbl_bank.is_some(), "LblBank");
             to.require(c.br_no.is_some(), "BRNo");
             to.require(c.acct_no.is_some(), "AcctNo");
