@@ -565,7 +565,7 @@ impl Document {
         }
         let text = w.finish();
         let parsed = super::parse_text(&text)?;
-        let mut reader = crate::xml::Reader::new(xsd.namespace());
+        let mut reader = crate::xml::Reader::new(xsd);
         let mut root = xsd.read(&mut reader, parsed.root_element());
         let (name, element) = root.element_mut();
         model::walk_mut(name, element, &mut |_, part| {

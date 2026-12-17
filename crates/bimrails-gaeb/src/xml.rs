@@ -8,10 +8,13 @@
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
+use std::ops::Range;
 
-use regex::Regex;
 use roxmltree::Node;
 
+use crate::generated::schemas::Xsd;
+use crate::model::Kept;
+use crate::shape::{self, Attribute, Shape, Slot};
 use crate::{Decimal, Diagnostic};
 
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
@@ -224,34 +227,36 @@ pub(crate) fn path(node: Node<'_, '_>) -> String {
     out
 }
 
-/// Reads elements into the generated types of one XSD.
+/// Reads elements into the central model as one XSD shapes them.
 pub(crate) struct Reader {
-    namespace: String,
+    schema: Xsd,
     open: Vec<Option<(String, bool)>>,
+    // The fields of the child elements read so far, of every open element.
+    fields: Vec<u32>,
     /// The parts that do not fit, in document order.
     pub(crate) unfit: Vec<Unfit>,
     /// `xsi` attributes of the root element.
     pub(crate) root_xsi: Vec<(String, String)>,
 }
 
+/// The child elements of a type that holds elements.
+pub(crate) fn elements<'a, 'input>(
+    node: Node<'a, 'input>,
+    shape: &Shape,
+) -> impl Iterator<Item = Node<'a, 'input>> {
+    let holds = matches!(shape.content, shape::Content::Elements(_));
+    node.children()
+        .filter(move |child| holds && child.is_element())
+}
+
 impl Reader {
-    pub(crate) fn new(namespace: &str) -> Self {
+    pub(crate) fn new(schema: Xsd) -> Self {
         Self {
-            namespace: namespace.to_owned(),
+            schema,
             open: Vec::new(),
+            fields: Vec::new(),
             unfit: Vec::new(),
             root_xsi: Vec::new(),
-        }
-    }
-
-    /// The name a generated `match` compares: the local name in the XSD's own
-    /// namespace and `{namespace}local` otherwise.
-    pub(crate) fn key<'a>(&self, node: Node<'a, '_>) -> Cow<'a, str> {
-        let tag = node.tag_name();
-        match tag.namespace() {
-            Some(ns) if ns == self.namespace => Cow::Borrowed(tag.name()),
-            Some(ns) => Cow::Owned(format!("{{{ns}}}{}", tag.name())),
-            None => Cow::Owned(format!("{{}}{}", tag.name())),
         }
     }
 
@@ -283,15 +288,57 @@ impl Reader {
         }
     }
 
-    /// The element children of a complex type without text content.
-    pub(crate) fn children<'a, 'input>(&mut self, node: Node<'a, 'input>) -> Vec<Node<'a, 'input>> {
-        if node
-            .children()
-            .any(|c| c.is_text() && !trimmed(c.text().unwrap_or_default(), false).is_empty())
-        {
-            self.fail("text where the XSD allows only elements".to_owned());
+    /// Start reading the content: note content the type does not hold. The
+    /// result marks where the fields of the child elements begin.
+    pub(crate) fn begin(&mut self, node: Node<'_, '_>, shape: &Shape) -> usize {
+        match shape.content {
+            shape::Content::Empty => {
+                let _ = self.content(node);
+            }
+            shape::Content::Text => {}
+            shape::Content::Elements(_) => {
+                let text = |c: Node<'_, '_>| {
+                    c.is_text() && !trimmed(c.text().unwrap_or_default(), false).is_empty()
+                };
+                if node.children().any(text) {
+                    self.fail("text where the XSD allows only elements".to_owned());
+                }
+            }
         }
-        node.children().filter(Node::is_element).collect()
+        self.fields.len()
+    }
+
+    /// The place the type has for a child element; an element it has no
+    /// place for is noted.
+    pub(crate) fn slot(&mut self, child: Node<'_, '_>, shape: &Shape) -> Option<&'static Slot> {
+        let tag = child.tag_name();
+        let found = tag.namespace().and_then(|namespace| {
+            let foreign = Some(namespace).filter(|ns| *ns != self.schema.namespace());
+            shape.element(foreign, tag.name())
+        });
+        match found {
+            Some(slot) => self.fields.push(slot.field),
+            None => self.unexpected(child),
+        }
+        found
+    }
+
+    /// Add a value to a field that the central model holds several times;
+    /// this XSD may allow it once.
+    pub(crate) fn put<T>(&mut self, field: &mut Vec<T>, value: Option<T>, slot: &Slot) {
+        if !slot.many && !field.is_empty() {
+            self.repeated(slot.name);
+            if value.is_some() {
+                field.clear();
+            }
+        }
+        field.extend(value);
+    }
+
+    fn repeated(&mut self, name: &str) {
+        self.fail(format!(
+            "element {name} occurs more often than the XSD allows"
+        ));
     }
 
     /// An attribute or child element that the XSD type does not have.
@@ -322,9 +369,7 @@ impl Reader {
     /// Set a field that occurs at most once.
     pub(crate) fn set<T>(&mut self, field: &mut Option<T>, value: Option<T>, name: &str) {
         if field.is_some() {
-            self.fail(format!(
-                "element {name} occurs more often than the XSD allows"
-            ));
+            self.repeated(name);
         }
         if value.is_some() {
             *field = value;
@@ -332,28 +377,30 @@ impl Reader {
     }
 
     /// Finish an element: check the order and number of its children against
-    /// the XSD and keep it as written if anything did not fit.
-    pub(crate) fn close(&mut self, node: Node<'_, '_>, grammar: &Regex) -> Option<Box<Xml>> {
-        let mut tokens = String::new();
-        for child in node.children().filter(Node::is_element) {
-            tokens.push_str(&self.key(child));
-            tokens.push(' ');
-        }
-        if !grammar.is_match(&tokens) {
+    /// the XSD and keep it as written if anything did not fit. `mark` is
+    /// what [`Self::begin`] returned.
+    pub(crate) fn close(
+        &mut self,
+        node: Node<'_, '_>,
+        shape: &Shape,
+        mark: usize,
+    ) -> Option<Box<Kept>> {
+        let fields = self.fields.get(mark..).unwrap_or_default();
+        let fits = !matches!(shape.content, shape::Content::Elements(_)) || shape.admits(fields);
+        self.fields.truncate(mark);
+        if !fits {
             self.fail("child elements are missing, too many or in the wrong order".to_owned());
         }
-        self.close_simple(node)
-    }
-
-    /// Finish an element without child elements.
-    pub(crate) fn close_simple(&mut self, node: Node<'_, '_>) -> Option<Box<Xml>> {
         let (message, error) = self.open.pop().flatten()?;
         self.unfit.push(Unfit {
             path: path(node),
             message,
             error,
         });
-        Some(Box::new(Xml::of(node)))
+        Some(Box::new(Kept {
+            schema: self.schema,
+            xml: Xml::of(node),
+        }))
     }
 
     /// The text of an element with simple content.
@@ -403,6 +450,28 @@ impl Reader {
             return None;
         }
         Some(text)
+    }
+
+    /// Read a child element of text into a field that occurs at most once.
+    pub(crate) fn text_into(
+        &mut self,
+        node: Node<'_, '_>,
+        field: &mut Option<String>,
+        slot: &Slot,
+    ) {
+        let value = self.text(node);
+        self.set(field, value, slot.name);
+    }
+
+    /// Read a child element of a decimal into a field that occurs at most once.
+    pub(crate) fn decimal_into(
+        &mut self,
+        node: Node<'_, '_>,
+        field: &mut Option<Decimal>,
+        slot: &Slot,
+    ) {
+        let value = self.text_decimal(node);
+        self.set(field, value, slot.name);
     }
 
     /// A child element whose XSD type is a simple decimal.
@@ -457,7 +526,21 @@ pub(crate) struct Writer {
     prefix: Option<String>,
     // Namespace bindings in scope on output, one frame per open element.
     scopes: Vec<Vec<(String, String)>>,
-    pending: Option<Vec<(Name, String)>>,
+    // The start tag that is still open: its attributes follow it.
+    open: bool,
+    // The name of the open element, unless it is of the XSD's namespace.
+    foreign: Option<Name>,
+    // The attributes of the open element; their text is in `scratch`.
+    attributes: Vec<Pending>,
+    scratch: String,
+}
+
+// An attribute of the open start tag, as ranges of `Writer::scratch`.
+struct Pending {
+    namespace: Option<Range<usize>>,
+    prefix: Option<Range<usize>>,
+    local: Range<usize>,
+    value: Range<usize>,
 }
 
 fn escape_text(out: &mut String, value: &str) {
@@ -494,7 +577,10 @@ impl Writer {
             namespace: namespace.to_owned(),
             prefix: prefix.map(str::to_owned),
             scopes: Vec::new(),
-            pending: None,
+            open: false,
+            foreign: None,
+            attributes: Vec::new(),
+            scratch: String::new(),
         }
     }
 
@@ -534,45 +620,68 @@ impl Writer {
             .map(|(_, uri)| uri.as_str())
     }
 
-    fn own(&self, local: &str) -> Name {
-        Name {
-            namespace: Some(self.namespace.clone()),
-            prefix: self.prefix.clone(),
-            local: local.to_owned(),
+    // `prefix:local` of an element of the XSD's namespace.
+    fn own(&mut self, local: &str) {
+        if let Some(prefix) = &self.prefix {
+            self.out.push_str(prefix);
+            self.out.push(':');
         }
+        self.out.push_str(local);
     }
 
-    fn qualified(name: &Name) -> Cow<'_, str> {
-        match &name.prefix {
-            Some(p) => Cow::Owned(format!("{p}:{}", name.local)),
-            None => Cow::Borrowed(&name.local),
+    fn qualified(out: &mut String, name: &Name) {
+        if let Some(prefix) = &name.prefix {
+            out.push_str(prefix);
+            out.push(':');
         }
+        out.push_str(&name.local);
+    }
+
+    fn begin(&mut self) {
+        self.scopes.push(Vec::new());
+        self.open = true;
+        self.attributes.clear();
+        self.scratch.clear();
     }
 
     fn start_name(&mut self, name: &Name) {
         self.flush();
         self.out.push('<');
-        self.out.push_str(&Self::qualified(name));
-        self.scopes.push(Vec::new());
-        self.pending = Some(vec![(name.clone(), String::new())]);
+        Self::qualified(&mut self.out, name);
+        self.begin();
+        self.foreign = Some(name.clone());
     }
 
     /// Open an element of the XSD's namespace. Attributes follow, sorted.
     pub(crate) fn start(&mut self, local: &str) {
-        let name = self.own(local);
-        self.start_name(&name);
+        self.flush();
+        self.out.push('<');
+        self.own(local);
+        self.begin();
+    }
+
+    fn keep(&mut self, text: &str) -> Range<usize> {
+        let start = self.scratch.len();
+        self.scratch.push_str(text);
+        start..self.scratch.len()
+    }
+
+    fn push(&mut self, namespace: Option<&str>, prefix: Option<&str>, local: &str, value: &str) {
+        if !self.open {
+            return;
+        }
+        let attribute = Pending {
+            namespace: namespace.map(|n| self.keep(n)),
+            prefix: prefix.map(|p| self.keep(p)),
+            local: self.keep(local),
+            value: self.keep(value),
+        };
+        self.attributes.push(attribute);
     }
 
     pub(crate) fn attribute(&mut self, local: &str, value: Option<&str>) {
-        if let (Some(value), Some(pending)) = (value, self.pending.as_mut()) {
-            pending.push((
-                Name {
-                    namespace: None,
-                    prefix: None,
-                    local: local.to_owned(),
-                },
-                value.to_owned(),
-            ));
+        if let Some(value) = value {
+            self.push(None, None, local, value);
         }
     }
 
@@ -583,36 +692,55 @@ impl Writer {
         local: &str,
         value: Option<&str>,
     ) {
-        if let (Some(value), Some(pending)) = (value, self.pending.as_mut()) {
-            pending.push((
-                Name {
-                    namespace: Some(namespace.to_owned()),
-                    prefix: Some(prefix.to_owned()),
-                    local: local.to_owned(),
-                },
-                value.to_owned(),
-            ));
+        if let Some(value) = value {
+            self.push(Some(namespace), Some(prefix), local, value);
         }
+    }
+
+    // The declaration a name needs: its prefix is not bound to its namespace.
+    fn undeclared(&self, prefix: &str, uri: &str, declared: &[(String, String)]) -> bool {
+        prefix != "xml"
+            && self.bound(prefix).unwrap_or_default() != uri
+            && !declared.iter().any(|(p, _)| p == prefix)
     }
 
     // C14N 2.0 §2.3: namespace declarations that the element and its
     // attributes use and that are not already in scope, sorted by prefix,
     // then the attributes sorted by namespace URI and local name.
     fn flush(&mut self) {
-        let Some(pending) = self.pending.take() else {
+        if !self.open {
             return;
+        }
+        self.open = false;
+        let foreign = self.foreign.take();
+        let text = |range: &Option<Range<usize>>| {
+            range
+                .as_ref()
+                .and_then(|r| self.scratch.get(r.clone()))
+                .unwrap_or_default()
         };
+        let (prefix, uri) = foreign.as_ref().map_or_else(
+            || {
+                (
+                    self.prefix.as_deref().unwrap_or_default(),
+                    self.namespace.as_str(),
+                )
+            },
+            |name| {
+                (
+                    name.prefix.as_deref().unwrap_or_default(),
+                    name.namespace.as_deref().unwrap_or_default(),
+                )
+            },
+        );
         let mut declarations: Vec<(String, String)> = Vec::new();
-        for (i, (name, _)) in pending.iter().enumerate() {
-            let element = i == 0;
-            let prefix = name.prefix.clone().unwrap_or_default();
-            if prefix == "xml" || (!element && name.namespace.is_none()) {
-                continue;
-            }
-            let uri = name.namespace.clone().unwrap_or_default();
-            let current = self.bound(&prefix).unwrap_or_default();
-            if current != uri && !declarations.iter().any(|(p, _)| *p == prefix) {
-                declarations.push((prefix, uri));
+        if self.undeclared(prefix, uri, &declarations) {
+            declarations.push((prefix.to_owned(), uri.to_owned()));
+        }
+        for attribute in self.attributes.iter().filter(|a| a.namespace.is_some()) {
+            let (prefix, uri) = (text(&attribute.prefix), text(&attribute.namespace));
+            if self.undeclared(prefix, uri, &declarations) {
+                declarations.push((prefix.to_owned(), uri.to_owned()));
             }
         }
         declarations.sort();
@@ -628,31 +756,37 @@ impl Writer {
         if let Some(frame) = self.scopes.last_mut() {
             frame.extend(declarations);
         }
-        let mut attributes: Vec<&(Name, String)> = pending.iter().skip(1).collect();
-        attributes.sort_by(|(a, _), (b, _)| {
-            (a.namespace.as_deref().unwrap_or_default(), &a.local)
-                .cmp(&(b.namespace.as_deref().unwrap_or_default(), &b.local))
-        });
-        for (name, value) in attributes {
+        let scratch = &self.scratch;
+        let part = |range: &Range<usize>| scratch.get(range.clone()).unwrap_or_default();
+        let key = |a: &Pending| (a.namespace.as_ref().map_or_default(part), part(&a.local));
+        self.attributes.sort_by(|a, b| key(a).cmp(&key(b)));
+        for attribute in &self.attributes {
             self.out.push(' ');
-            self.out.push_str(&Self::qualified(name));
+            if let Some(prefix) = &attribute.prefix {
+                self.out.push_str(part(prefix));
+                self.out.push(':');
+            }
+            self.out.push_str(part(&attribute.local));
             self.out.push_str("=\"");
-            escape_attribute(&mut self.out, value);
+            escape_attribute(&mut self.out, part(&attribute.value));
             self.out.push('"');
         }
         self.out.push('>');
     }
 
     pub(crate) fn end(&mut self, local: &str) {
-        let name = self.own(local);
-        self.end_name(&name);
+        self.flush();
+        self.scopes.pop();
+        self.out.push_str("</");
+        self.own(local);
+        self.out.push('>');
     }
 
     fn end_name(&mut self, name: &Name) {
         self.flush();
         self.scopes.pop();
         self.out.push_str("</");
-        self.out.push_str(&Self::qualified(name));
+        Self::qualified(&mut self.out, name);
         self.out.push('>');
     }
 
@@ -660,6 +794,29 @@ impl Writer {
     pub(crate) fn text(&mut self, value: &str) {
         self.flush();
         escape_text(&mut self.out, value);
+    }
+
+    /// The attribute that holds a field, if the XSD has one for it.
+    pub(crate) fn field(&mut self, shape: &Shape, field: u32, value: Option<&str>) {
+        match shape.attribute_of(field) {
+            Some(Attribute {
+                name,
+                namespace: Some(namespace),
+                ..
+            }) => self.attribute_in(namespace, "xml", name, value),
+            Some(attribute) => self.attribute(attribute.name, value),
+            None => {}
+        }
+    }
+
+    /// A child element of any content: of its own name where the XSD names
+    /// another namespace, under the XSD's name otherwise.
+    pub(crate) fn any(&mut self, slot: &Slot, xml: &Xml) {
+        if slot.namespace.is_some() {
+            self.xml(xml);
+        } else {
+            self.xml_as(slot.name, xml);
+        }
     }
 
     /// A child element with text only.
@@ -701,8 +858,13 @@ impl Writer {
     }
 
     fn xml_rest(&mut self, xml: &Xml) {
-        if let Some(pending) = self.pending.as_mut() {
-            pending.extend(xml.attributes.iter().cloned());
+        for (name, value) in &xml.attributes {
+            self.push(
+                name.namespace.as_deref(),
+                name.prefix.as_deref(),
+                &name.local,
+                value,
+            );
         }
         for content in &xml.content {
             match content {

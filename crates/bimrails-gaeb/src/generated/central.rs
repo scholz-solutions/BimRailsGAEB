@@ -136,6 +136,14 @@ impl AwardMember {
             Self::NotifSite(_) => "NotifSite",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::CnstSite(_) => 8,
+            Self::NotifSite(_) => 9,
+        }
+    }
 }
 
 /// The GAEB type `AwardInfo`.
@@ -298,6 +306,15 @@ impl BoQBodyMember {
             Self::Remark(_) => "Remark",
             Self::PerfDescr(_) => "PerfDescr",
             Self::BoQCtgy(_) => "BoQCtgy",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Remark(_) => 1,
+            Self::PerfDescr(_) => 2,
+            Self::BoQCtgy(_) => 3,
         }
     }
 }
@@ -492,6 +509,15 @@ impl BoQTextMember {
             Self::Text(_) => "Text",
             Self::TextComplement(_) => "TextComplement",
             Self::Attachment(_) => "attachment",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Text(_) => 2,
+            Self::TextComplement(_) => 3,
+            Self::Attachment(_) => 4,
         }
     }
 }
@@ -1079,6 +1105,15 @@ impl DivMember {
             Self::TextComplement(_) => "TextComplement",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Span(_) => 2,
+            Self::Br(_) => 3,
+            Self::TextComplement(_) => 4,
+        }
+    }
 }
 
 /// The GAEB type `ECBkdn`.
@@ -1133,6 +1168,16 @@ impl ECBodyMember {
             Self::CostElement(_) => "CostElement",
             Self::DimensionElement(_) => "DimensionElement",
             Self::CategoryElement(_) => "CategoryElement",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::ECCtgy(_) => 0,
+            Self::CostElement(_) => 1,
+            Self::DimensionElement(_) => 2,
+            Self::CategoryElement(_) => 3,
         }
     }
 }
@@ -1277,6 +1322,22 @@ impl FTextMember {
             Self::Page(_) => "page",
             Self::Image(_) => "Image",
             Self::TextComplement(_) => "TextComplement",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::P(_) => 2,
+            Self::Div(_) => 3,
+            Self::Span(_) => 4,
+            Self::Ul(_) => 5,
+            Self::Ol(_) => 6,
+            Self::Table(_) => 7,
+            Self::Br(_) => 8,
+            Self::Page(_) => 9,
+            Self::Image(_) => 10,
+            Self::TextComplement(_) => 11,
         }
     }
 }
@@ -1512,6 +1573,14 @@ impl InvoiceMember {
         match self {
             Self::CnstSite(_) => "CnstSite",
             Self::NotifSite(_) => "NotifSite",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::CnstSite(_) => 8,
+            Self::NotifSite(_) => 9,
         }
     }
 }
@@ -1811,6 +1880,17 @@ impl ItemlistMember {
             Self::MastAgrItems(_) => "MastAgrItems",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Remark(_) => 0,
+            Self::PerfDescr(_) => 1,
+            Self::Item(_) => 2,
+            Self::MarkupItem(_) => 3,
+            Self::MastAgrItems(_) => 4,
+        }
+    }
 }
 
 /// The GAEB type `LblUpComp`.
@@ -1872,6 +1952,19 @@ impl LiMember {
             Self::Ul(_) => "ul",
             Self::Ol(_) => "ol",
             Self::TextComplement(_) => "TextComplement",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::P(_) => 2,
+            Self::Div(_) => 3,
+            Self::Span(_) => 4,
+            Self::Br(_) => 5,
+            Self::Ul(_) => 6,
+            Self::Ol(_) => 7,
+            Self::TextComplement(_) => 8,
         }
     }
 }
@@ -1945,6 +2038,16 @@ impl MLTextMember {
             Self::Div(_) => "div",
             Self::Span(_) => "span",
             Self::Br(_) => "br",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::P(_) => 2,
+            Self::Div(_) => 3,
+            Self::Span(_) => 4,
+            Self::Br(_) => 5,
         }
     }
 }
@@ -2166,6 +2269,16 @@ impl MastAgrItemsMember {
             Self::MarkupItemCTR(_) => "MarkupItemCTR",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::HourItem(_) => 0,
+            Self::MaterialItem(_) => 1,
+            Self::MarkupItemOWN(_) => 2,
+            Self::MarkupItemCTR(_) => 3,
+        }
+    }
 }
 
 /// The GAEB type `MaterialItem`.
@@ -2290,6 +2403,15 @@ impl OlMember {
             Self::Li(_) => "li",
             Self::Ul(_) => "ul",
             Self::Ol(_) => "ol",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Li(_) => 3,
+            Self::Ul(_) => 4,
+            Self::Ol(_) => 5,
         }
     }
 }
@@ -2565,6 +2687,14 @@ impl OutlTxtMember {
             Self::TextComplement(_) => "TextComplement",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::TextOutlTxt(_) => 2,
+            Self::TextComplement(_) => 3,
+        }
+    }
 }
 
 /// The GAEB type `OutlineText`.
@@ -2619,6 +2749,16 @@ impl PMember {
             Self::TextComplement(_) => "TextComplement",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Span(_) => 2,
+            Self::Br(_) => 3,
+            Self::Image(_) => 4,
+            Self::TextComplement(_) => 5,
+        }
+    }
 }
 
 /// The GAEB type `pMLText`.
@@ -2652,6 +2792,14 @@ impl PMLTextMember {
         match self {
             Self::Span(_) => "span",
             Self::Br(_) => "br",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Span(_) => 2,
+            Self::Br(_) => 3,
         }
     }
 }
@@ -3057,6 +3205,19 @@ impl RefGroupMember {
             Self::ProjectBoQItemRef(_) => "ProjectBoQItemRef",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::BoQItemRef(_) => 1,
+            Self::BoQCtgyRef(_) => 2,
+            Self::CostElementRef(_) => 3,
+            Self::CategoryElementRef(_) => 4,
+            Self::DimensionElementRef(_) => 5,
+            Self::ConsortiumMemberRef(_) => 6,
+            Self::ProjectBoQItemRef(_) => 7,
+        }
+    }
 }
 
 /// The GAEB type `RefItem`.
@@ -3109,6 +3270,18 @@ impl RefItemsMember {
             Self::Supplier(_) => "Supplier",
             Self::SupplierSubNo(_) => "SupplierSubNo",
             Self::SupplierCtlgAssign(_) => "SupplierCtlgAssign",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Customer(_) => 0,
+            Self::CustomerSubNo(_) => 1,
+            Self::CustomerCtlgAssign(_) => 2,
+            Self::Supplier(_) => 3,
+            Self::SupplierSubNo(_) => 4,
+            Self::SupplierCtlgAssign(_) => 5,
         }
     }
 }
@@ -3463,6 +3636,20 @@ impl TdMember {
             Self::TextComplement(_) => "TextComplement",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::P(_) => 6,
+            Self::Div(_) => 7,
+            Self::Span(_) => 8,
+            Self::Br(_) => 9,
+            Self::Table(_) => 10,
+            Self::Ol(_) => 11,
+            Self::Ul(_) => 12,
+            Self::TextComplement(_) => 13,
+        }
+    }
 }
 
 /// The GAEB type `TextComplement`.
@@ -3546,6 +3733,19 @@ impl ThMember {
             Self::Table(_) => "table",
             Self::Ul(_) => "ul",
             Self::Ol(_) => "ol",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::P(_) => 4,
+            Self::Div(_) => 5,
+            Self::Span(_) => 6,
+            Self::Br(_) => 7,
+            Self::Table(_) => 8,
+            Self::Ul(_) => 9,
+            Self::Ol(_) => 10,
         }
     }
 }
@@ -3639,6 +3839,14 @@ impl TrMember {
             Self::Td(_) => "td",
         }
     }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Th(_) => 4,
+            Self::Td(_) => 5,
+        }
+    }
 }
 
 /// The GAEB type `ul`.
@@ -3675,6 +3883,15 @@ impl UlMember {
             Self::Li(_) => "li",
             Self::Ul(_) => "ul",
             Self::Ol(_) => "ol",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::Li(_) => 2,
+            Self::Ul(_) => 3,
+            Self::Ol(_) => 4,
         }
     }
 }
@@ -3764,6 +3981,17 @@ impl WgChangeMember {
             Self::RefLotGrNo(_) => "RefLotGrNo",
             Self::RefItem(_) => "RefItem",
             Self::WgChangeRate(_) => "WgChangeRate",
+        }
+    }
+
+    // The field of the central type that holds the element.
+    pub(crate) fn field(&self) -> u32 {
+        match self {
+            Self::RefBoQ(_) => 2,
+            Self::RefLotNo(_) => 3,
+            Self::RefLotGrNo(_) => 4,
+            Self::RefItem(_) => 5,
+            Self::WgChangeRate(_) => 6,
         }
     }
 }
@@ -21115,7 +21343,11 @@ pub(crate) const DECIMALS: &[(&str, &str)] = &[
 
 impl LblUpComp {
     /// The text alone, for an XSD where the element has no attributes.
-    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
+    pub(crate) fn value_only(
+        &self,
+        name: &'static str,
+        to: &mut crate::model::To,
+    ) -> Option<String> {
         to.enter(name, 0);
         to.lose_attribute(self.type_.is_some(), "Type");
         to.leave();
@@ -21125,7 +21357,11 @@ impl LblUpComp {
 
 impl OrderItemQU {
     /// The text alone, for an XSD where the element has no attributes.
-    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
+    pub(crate) fn value_only(
+        &self,
+        name: &'static str,
+        to: &mut crate::model::To,
+    ) -> Option<String> {
         to.enter(name, 0);
         to.lose_attribute(self.iso.is_some(), "ISO");
         to.leave();
@@ -21135,7 +21371,11 @@ impl OrderItemQU {
 
 impl OrderItemQty {
     /// The text alone, for an XSD where the element has no attributes.
-    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<Decimal> {
+    pub(crate) fn value_only(
+        &self,
+        name: &'static str,
+        to: &mut crate::model::To,
+    ) -> Option<Decimal> {
         to.enter(name, 0);
         to.leave();
         self.value.clone()
@@ -21144,7 +21384,11 @@ impl OrderItemQty {
 
 impl RefItemsCustomer {
     /// The text alone, for an XSD where the element has no attributes.
-    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
+    pub(crate) fn value_only(
+        &self,
+        name: &'static str,
+        to: &mut crate::model::To,
+    ) -> Option<String> {
         to.enter(name, 0);
         to.leave();
         self.value.clone()
@@ -21153,7 +21397,11 @@ impl RefItemsCustomer {
 
 impl RefItemsSupplier {
     /// The text alone, for an XSD where the element has no attributes.
-    pub(crate) fn value_only(&self, name: &str, to: &mut crate::model::To) -> Option<String> {
+    pub(crate) fn value_only(
+        &self,
+        name: &'static str,
+        to: &mut crate::model::To,
+    ) -> Option<String> {
         to.enter(name, 0);
         to.leave();
         self.value.clone()

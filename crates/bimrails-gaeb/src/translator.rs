@@ -642,7 +642,7 @@ fn central_model(
     // GAEB 3.1 §5.1 permits two XSDs for X84: read with the one that fits.
     pool.into_iter()
         .map(|xsd| {
-            let mut r = crate::xml::Reader::new(xsd.namespace());
+            let mut r = crate::xml::Reader::new(xsd);
             let model = xsd.read(&mut r, root);
             (xsd, model, r.unfit)
         })

@@ -14,8 +14,8 @@ if not doc.diagnostics:
     print(doc.version, doc.phase, schema.validate(doc), doc.check_rules())
 ```
 
-A file is read into models generated from the official XSDs and carried into
-one central model, the same for every version and phase. Editing, converting
+A file is read into one central model, the same for every version and phase,
+by code generated from the official XSDs. Editing, converting
 and deriving the next phase all work on that model. `to_bytes()` writes it as
 Canonical XML 2.0, so a file that already is canonical comes back byte for
 byte; `as_bytes()` returns the input as given. Well-formed XML that is not a

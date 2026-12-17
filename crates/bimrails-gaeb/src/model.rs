@@ -2,11 +2,14 @@
 //! the losses of writing into an XSD, and the fields whose XSD types differ
 //! so that the generator cannot convert them.
 
+use std::fmt::Write as _;
+
 use crate::Decimal;
 use crate::generated::central;
 use crate::generated::open::Open;
 use crate::generated::schemas::Xsd;
-use crate::xml::{Content, Xml};
+use crate::shape::{Shape, Slot, Step, bit};
+use crate::xml::{Content, Writer, Xml};
 
 /// Where an element was read from: the start of its tag in the decoded
 /// source, which [`crate::Document`] turns into a path and an OZ. Elements
@@ -66,10 +69,12 @@ pub(crate) struct Lost {
 /// Writing the central model into one XSD.
 pub(crate) struct To {
     schema: Xsd,
-    path: Vec<String>,
+    // The elements entered, each with its position among equally named
+    // siblings from 1; 0 leaves the position out.
+    path: Vec<(&'static str, usize)>,
     // The elements read from a document on the path: depth and origin.
     read: Vec<(usize, Origin)>,
-    /// What the XSD cannot hold, in document order.
+    /// What the XSD cannot hold, in the order it is found while writing.
     pub(crate) lost: Vec<Lost>,
     /// The elements the XSD requires and the model lacks.
     pub(crate) missing: Vec<Lost>,
@@ -86,12 +91,12 @@ pub(crate) enum Facet {
 }
 
 /// A simple value an XSD facet can restrict.
-pub(crate) trait Restricted: Clone {
+pub(crate) trait Restricted {
     /// Why the value does not meet the facet, if it does not.
     fn violates(&self, facet: Facet) -> Option<String>;
 }
 
-impl Restricted for String {
+impl Restricted for str {
     fn violates(&self, facet: Facet) -> Option<String> {
         match facet {
             Facet::MaxLength(max) if self.chars().count() > max => Some(format!(
@@ -121,11 +126,44 @@ impl Restricted for crate::Decimal {
     }
 }
 
+/// Counts the members of a repeated group by the field that holds them.
+pub(crate) struct Seen([usize; 64]);
+
+impl Default for Seen {
+    fn default() -> Self {
+        Self([0; 64])
+    }
+}
+
+impl Seen {
+    /// The position of the next member of this field among its kind, from 1.
+    pub(crate) fn next(&mut self, field: u32) -> usize {
+        let Some(count) = usize::try_from(field)
+            .ok()
+            .and_then(|field| self.0.get_mut(field))
+        else {
+            return 0;
+        };
+        *count = count.saturating_add(1);
+        *count
+    }
+}
+
+fn steps(out: &mut String, path: &[(&'static str, usize)]) {
+    for &(name, index) in path {
+        out.push('/');
+        out.push_str(name);
+        if index > 0 {
+            let _ = write!(out, "[{index}]");
+        }
+    }
+}
+
 impl To {
     pub(crate) fn new(schema: Xsd) -> Self {
         Self {
             schema,
-            path: vec!["GAEB".to_owned()],
+            path: vec![("GAEB", 0)],
             read: Vec::new(),
             lost: Vec::new(),
             missing: Vec::new(),
@@ -135,10 +173,7 @@ impl To {
 
     fn here(&self) -> String {
         let mut out = String::new();
-        for step in &self.path {
-            out.push('/');
-            out.push_str(step);
-        }
+        steps(&mut out, &self.path);
         out
     }
 
@@ -149,12 +184,8 @@ impl To {
 
     fn place(&self, path: String, reason: &str) -> Lost {
         let within = self.read.last().map(|&(depth, at)| {
-            let rest = self.path.get(depth..).unwrap_or_default();
             let mut below = String::new();
-            for step in rest {
-                below.push('/');
-                below.push_str(step);
-            }
+            steps(&mut below, self.path.get(depth..).unwrap_or_default());
             let here = self.here();
             below.push_str(path.get(here.len()..).unwrap_or_default());
             (at, below)
@@ -168,12 +199,8 @@ impl To {
 
     /// Enter a child element; `index` counts equally named siblings from 1,
     /// and 0 leaves the position out.
-    pub(crate) fn enter(&mut self, name: &str, index: usize) {
-        if index == 0 {
-            self.path.push(name.to_owned());
-        } else {
-            self.path.push(format!("{name}[{index}]"));
-        }
+    pub(crate) fn enter(&mut self, name: &'static str, index: usize) {
+        self.path.push((name, index));
     }
 
     pub(crate) fn leave(&mut self) {
@@ -186,7 +213,7 @@ impl To {
 
     /// The element as written, if the target XSD is the one it was read with.
     /// Every element passes here first, with where it was read from.
-    pub(crate) fn kept(&mut self, kept: Option<&Kept>, at: Origin) -> Option<Box<Xml>> {
+    pub(crate) fn kept<'a>(&mut self, kept: Option<&'a Kept>, at: Origin) -> Option<&'a Xml> {
         if at.0.is_some() {
             let depth = self.path.len();
             while self.read.last().is_some_and(|&(d, _)| d >= depth) {
@@ -196,7 +223,7 @@ impl To {
         }
         let kept = kept?;
         if kept.schema == self.schema {
-            return Some(Box::new(kept.xml.clone()));
+            return Some(&kept.xml);
         }
         let here = self.here();
         self.lose(
@@ -206,32 +233,63 @@ impl To {
         None
     }
 
-    /// The value, noting each facet of the target XSD it does not meet.
-    pub(crate) fn fits<T: Restricted>(&mut self, value: &T, facets: &[Facet]) -> T {
-        for &facet in facets {
+    // Note each facet of the target XSD that the value does not meet.
+    fn check<T: Restricted + ?Sized>(&mut self, value: &T, slot: &Slot) {
+        for facet in slot.facets() {
             if let Some(reason) = value.violates(facet) {
                 let here = self.here();
                 let invalid = self.place(here, &reason);
                 self.invalid.push(invalid);
             }
         }
-        value.clone()
     }
 
-    /// Note a required element of the target XSD that has no value.
-    pub(crate) fn require(&mut self, present: bool, name: &str) {
-        if !present {
-            let path = format!("{}/{name}", self.here());
-            let missing = self.place(path, "required by the target XSD");
-            self.missing.push(missing);
+    /// Write a child element that holds text.
+    pub(crate) fn text(&mut self, w: &mut Writer, slot: &Slot, value: &str) {
+        self.check(value, slot);
+        w.text_element(slot.name, value);
+    }
+
+    /// Write a child element that holds a decimal.
+    pub(crate) fn number(&mut self, w: &mut Writer, slot: &Slot, value: &Decimal) {
+        self.check(value, slot);
+        w.decimal_element(slot.name, value);
+    }
+
+    /// Write the text of an element, or note that the target XSD has none.
+    pub(crate) fn value(&mut self, w: &mut Writer, shape: &Shape, value: Option<&str>) {
+        match value {
+            Some(text) if shape.text() => w.text(text),
+            Some(_) => {
+                let here = self.here();
+                self.lose(here, "the target XSD has no text here");
+            }
+            None => {}
         }
     }
 
-    pub(crate) fn lose_text(&mut self, present: bool, _name: &str) {
-        if present {
-            let here = self.here();
-            self.lose(here, "the target XSD has no text here");
+    /// Note the required elements of the target XSD that have no value.
+    /// `have` holds the fields that have one.
+    pub(crate) fn require(&mut self, shape: &Shape, have: u64) {
+        for step in shape.steps() {
+            if let Step::Element(slot) = step
+                && slot.required
+                && have & bit(slot.field) == 0
+            {
+                self.miss(slot.name);
+            }
         }
+        for choice in shape.choices {
+            if choice.open(have) {
+                self.miss(choice.name);
+            }
+        }
+    }
+
+    fn miss(&mut self, name: &str) {
+        let path = format!("{}/{name}", self.here());
+        let missing = self.place(path, "required by the target XSD");
+        self.missing.push(missing);
     }
 
     pub(crate) fn lose_attribute(&mut self, present: bool, name: &str) {
@@ -249,6 +307,26 @@ impl To {
                 format!("{}/{name}[{i}]", self.here())
             };
             self.lose(path, "the target XSD has no such element here");
+        }
+    }
+
+    /// Note an attribute that the target XSD has no place for.
+    pub(crate) fn absent_attribute(
+        &mut self,
+        shape: &Shape,
+        field: u32,
+        present: bool,
+        name: &str,
+    ) {
+        if !shape.has(field) {
+            self.lose_attribute(present, name);
+        }
+    }
+
+    /// Note the child elements that the target XSD has no place for.
+    pub(crate) fn absent(&mut self, shape: &Shape, field: u32, count: usize, name: &str) {
+        if !shape.has(field) {
+            self.lose_all(count, name);
         }
     }
 
@@ -273,52 +351,48 @@ impl To {
         );
     }
 
-    pub(crate) fn one<T, U>(
+    /// Write a child element that the central model holds at most once.
+    pub(crate) fn one<T: ?Sized>(
         &mut self,
-        name: &str,
+        slot: &'static Slot,
         value: Option<&T>,
-        f: impl FnOnce(&T, &mut Self) -> Option<U>,
-    ) -> Option<U> {
-        let value = value?;
-        self.enter(name, 0);
-        let out = f(value, self);
-        self.leave();
-        out
-    }
-
-    pub(crate) fn many<T, U>(
-        &mut self,
-        name: &str,
-        values: &[T],
-        mut f: impl FnMut(&T, &mut Self) -> Option<U>,
-    ) -> Vec<U> {
-        let numbered = values.len() > 1;
-        let mut out = Vec::with_capacity(values.len());
-        for (i, value) in values.iter().enumerate() {
-            self.enter(name, if numbered { i.saturating_add(1) } else { 0 });
-            out.extend(f(value, self));
+        f: impl FnOnce(&T, &mut Self),
+    ) {
+        if let Some(value) = value {
+            self.enter(slot.name, 0);
+            f(value, self);
             self.leave();
         }
-        out
     }
 
-    /// The first value; the target XSD allows only one.
-    pub(crate) fn first<T, U>(
+    /// Write the child elements of one name: all of them, or the first one
+    /// where the target XSD allows only one.
+    pub(crate) fn all<T>(
         &mut self,
-        name: &str,
+        slot: &'static Slot,
         values: &[T],
-        f: impl FnOnce(&T, &mut Self) -> Option<U>,
-    ) -> Option<U> {
-        let (first, rest) = values.split_first()?;
+        mut f: impl FnMut(&T, &mut Self),
+    ) {
+        let numbered = values.len() > 1;
+        if slot.many {
+            for (i, value) in values.iter().enumerate() {
+                self.enter(slot.name, if numbered { i.saturating_add(1) } else { 0 });
+                f(value, self);
+                self.leave();
+            }
+            return;
+        }
+        let Some((first, rest)) = values.split_first() else {
+            return;
+        };
         for i in 0..rest.len() {
-            self.enter(name, i.saturating_add(2));
+            self.enter(slot.name, i.saturating_add(2));
             self.lose_here();
             self.leave();
         }
-        self.enter(name, usize::from(!rest.is_empty()));
-        let out = f(first, self);
+        self.enter(slot.name, usize::from(numbered));
+        f(first, self);
         self.leave();
-        out
     }
 }
 
@@ -502,13 +576,11 @@ pub(crate) fn walk<'a>(
         let Some(&(_, element)) = trail.last() else {
             return;
         };
-        let mut children = Vec::new();
-        element.children(&mut |name, child| children.push((name, child)));
-        for child in children {
-            trail.push(child);
+        element.children(&mut |name, child| {
+            trail.push((name, child));
             visit(trail, f);
             trail.pop();
-        }
+        });
     }
     visit(&mut vec![(name, root)], f);
 }

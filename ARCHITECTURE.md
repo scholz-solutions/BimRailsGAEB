@@ -23,22 +23,22 @@ generator; neither is shipped.
 
 ```mermaid
 flowchart LR
-  bytes[XML bytes] -- decode, parse --> xsdin[generated model<br/>of the source XSD]
-  xsdin --> central[central model]
+  bytes[XML bytes] -- decode, parse --> read[read by the shape<br/>of the source XSD]
+  read --> central[central model]
   central -- edit, derive, evaluate, check rules --> central
-  central --> xsdout[generated model<br/>of the target XSD]
-  xsdout -- write --> c14n[Canonical XML 2.0]
+  central --> write[write by the shape<br/>of the target XSD]
+  write --> c14n[Canonical XML 2.0]
 ```
 
-A file is parsed and read into the model generated for its XSD, the one
-version and phase it declares. That model is then carried over into the
-central model, which looks the same for every version and phase. Everything
+A file is parsed and read into the central model, which looks the same for
+every version and phase. What the file may hold is decided by its XSD, the one
+version and phase it declares: the generated code has a shape of every type
+for every XSD, and reading follows the shape of the source XSD. Everything
 the library does with a document works on the central model: editing,
 deriving the next phase, computing amounts and checking business rules.
-Writing goes the other way: the central model is carried over into the model
-generated for the target XSD, and that model writes Canonical XML 2.0. Saving
-in the same XSD and converting to another version are the same step with a
-different target.
+Writing goes the other way: it follows the shape of the target XSD and writes
+Canonical XML 2.0. Saving in the same XSD and converting to another version
+are the same step with a different target.
 
 ### Why Canonical XML 2.0
 
@@ -66,13 +66,17 @@ flowchart LR
 ```
 
 The structure of GAEB is not written by hand. `codegen/rust.py` reads
-the official XSDs with the Python library xmlschema and generates a Rust type
-for every XSD type, with the code that reads and writes it. A type that is the
-same in several XSDs becomes one Rust type. A type that differs between XSDs
-becomes one Rust type per variant, and the central model holds the union of
-their fields. Most variants differ only because a phase leaves out child
-elements, so the conversions to and from the central model only copy fields
-and are generated too. Some GAEB types carry another name in some XSDs, such as
+the official XSDs with the Python library xmlschema. For every GAEB type it
+generates one Rust type of the central model, which holds the union of the
+type's fields over all XSDs, one function that reads it and one that writes
+it. What differs between XSDs is data: per XSD in which the type looks
+different, the generator writes a shape, a table of the attributes and child
+elements the type has there, in the order of the XSD, with how often each may
+occur, its length and digit limits and the shape of each child. The two
+functions follow the shape they are given, so a type that 34 XSDs spell in 34
+ways is still read and written by one function each. Reading checks the order
+and number of the child elements against the same table. Some GAEB types carry
+another name in some XSDs, such as
 the quantity determination types with the suffix QD or a misspelled element
 in 3.1. The XSDs cannot say that two names mean the same thing, so
 `codegen/hints.toml` lists these names, as data and nothing else, and the
@@ -163,10 +167,11 @@ purpose; breaking it breaks the design, even if the tests still pass.
 
 ### `crates/bimrails-gaeb/src/generated`
 
-Code written by `codegen/rust.py`, never by hand. For every XSD it holds
-the types, the reading and the writing, and for the central model the parts
-that are the same in every XSD, with the conversions in both directions. The
-functions it cannot generate are declared here without a body.
+Code written by `codegen/rust.py`, never by hand. `central.rs` holds the
+types of the central model, `xsd/` one module per GAEB type with its shape in
+every XSD and the functions that read and write it, and `schemas.rs` the list
+of the XSDs. The functions the generator cannot write are declared in
+`open.rs` without a body.
 
 **Architecture Invariant:** files in `generated/` are only changed by running
 the generator. The order and occurrence of GAEB elements appear only here.
@@ -180,11 +185,18 @@ as written and the record of what a target XSD cannot hold. It also holds the
 walk over the central model that the rest of the crate uses to visit
 elements, read their text and find where each was read from.
 
+### `crates/bimrails-gaeb/src/shape.rs`
+
+What a shape is: the attributes and the content model of a type in one XSD,
+and the check whether a sequence of child elements is what the content model
+allows. XSD content models are deterministic, so the check needs neither
+backtracking nor a compiled automaton. It knows no GAEB names.
+
 ### `crates/bimrails-gaeb/src/xml.rs`
 
 What the generated code needs from XML: it reads roxmltree nodes into the
-generated types, notes the parts that do not fit, and writes Canonical XML
-2.0. It knows no GAEB names.
+central model by a shape, notes the parts that do not fit, and writes
+Canonical XML 2.0. It knows no GAEB names.
 
 ### `crates/bimrails-gaeb/src/translator`
 
@@ -304,7 +316,10 @@ Development only, not shipped. `fetch.py` downloads the official XSDs listed
 with their checksums in `schemas.tsv`, `profiles.py` assigns each XSD its
 version and phase, and `rust.py` generates `crates/bimrails-gaeb/src/generated`
 from the XSDs and the names in `hints.toml`. With `--check` it fails when the
-committed code differs from what it would generate.
+committed code differs from what it would generate. Its parts are in
+`rustgen`: `xsd.py` reads the XSDs and finds the types that are equal,
+`shape.py` and `central.py` build the fields of each type and their union,
+and the `emit_*.py` modules write the Rust code.
 `licenses.py` writes the license texts of the Rust crates that are compiled
 into the wheel to `bindings/python/LICENSES-rust.txt`, and `dlls.py` lists
 the libraries a Windows extension module loads, so the wheel build can check

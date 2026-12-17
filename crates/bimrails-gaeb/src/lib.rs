@@ -47,6 +47,7 @@ mod cost;
 mod generated;
 pub use generated::central;
 mod model;
+mod shape;
 mod xml;
 pub use cost::CostApproach;
 pub use model::{MastAgrInfoMastAgrLbl, PriceModificationMultiplicator};
