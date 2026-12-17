@@ -253,9 +253,15 @@ them (the bill and its categories, with their totals) and the ordinal number
 OZ, which identifies a position by its category path and item number. A
 position is a view that borrows an item or a markup item from the central
 model; what it states to be priced, such as quantity, unit price and
-discount, is borrowed from it in turn when a rule or a calculation asks. A request that uses an OZ twice is still read, checked and
-can be renumbered; only a bid, an alternative or a contract that answers it
-is refused, because these name the positions of the request by OZ.
+discount, is borrowed from it in turn when a rule or a calculation asks. A
+request that uses an OZ twice is still read, checked and can be renumbered;
+only a bid, an alternative or a contract that answers it is refused, because
+these name the positions of the request by OZ.
+
+`award::read` builds the bill a check or calculation of an award document
+works on: the numbered positions, the passages a bidder completes and the
+sections with their totals. It borrows from the central model and lives for
+one operation.
 
 **Architecture Invariant:** business logic works on the central model only
 and contains no XML types and no element names.

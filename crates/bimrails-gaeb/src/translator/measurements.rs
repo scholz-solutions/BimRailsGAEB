@@ -2,12 +2,10 @@
 //! the central model. The row arithmetic lives in `crate::measurement`.
 
 use crate::Phase;
+use crate::bill::entry::{Entry as Position, position_number};
 mod edits;
 mod pair;
-use super::{
-    Diagnostic, Document, Source,
-    boq::{Entry as Position, position_number},
-};
+use super::{Diagnostic, Document, Source};
 use crate::{
     At, Measurement, Profile,
     generated::central::{self, Element},

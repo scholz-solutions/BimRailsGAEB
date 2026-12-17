@@ -10,6 +10,7 @@ pub(crate) mod contract;
 pub(crate) mod estimate;
 pub(crate) mod framework;
 pub(crate) mod preparation;
+pub(crate) mod read;
 mod subitems;
 pub(crate) mod supplement;
 pub(crate) mod sustainability;
@@ -232,7 +233,7 @@ impl Layout {
                 .push(if p.markup.is_some() { 0xfd } else { 0xfc });
             if !p.description.labels.is_empty()
                 || p.description.id.is_some()
-                || !p.indicators.is_empty()
+                || sustainability::indicators(p.entry).next().is_some()
                 || !p.subitems.is_empty()
                 || (request && (p.terms.free_quantity() || p.required_components.contains(&true)))
                 || (!request && p.terms.quantity.is_some())
@@ -269,7 +270,6 @@ pub(crate) struct Position<'a> {
     pub percentage: Option<Decimal>,
     pub unit_only: bool,
     pub comments: Vec<usize>,
-    pub indicators: Vec<sustainability::Entry>,
     pub description: complements::Description,
     pub subitems: Vec<SubItem<'a>>,
 }
@@ -355,14 +355,30 @@ fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Ve
         .check(&bid.description, bid.offset(), x84, errors);
 }
 
+// Whether the OZ mask differs. Even two masks that cannot be read can
+// differ in what they state.
+fn mask_changed(request: &Award, bid: &Award) -> bool {
+    fn stated<'a>(bill: &Award<'a>) -> Option<Vec<[Option<&'a str>; 5]>> {
+        let levels = bill.header.info?.boq_bkdn.iter().map(|level| {
+            [
+                level.type_.as_deref(),
+                level.lbl_boq_bkdn.as_deref(),
+                level.length.as_ref().map(Decimal::lexical),
+                level.num.as_deref(),
+                level.alignment.as_deref(),
+            ]
+        });
+        Some(levels.collect())
+    }
+    if request.breakdown.is_some() && bid.breakdown.is_some() {
+        request.breakdown != bid.breakdown
+    } else {
+        stated(request) != stated(bid)
+    }
+}
+
 // GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19: names and structure stay.
-fn check_structure(
-    request: &Award,
-    bid: &Award,
-    alternative: bool,
-    unparsed_change: Option<bool>,
-    errors: &mut Vec<Issue>,
-) {
+fn check_structure(request: &Award, bid: &Award, alternative: bool, errors: &mut Vec<Issue>) {
     let [name_at, label_at, bill_at] = bid.names_offset();
     for (changed, at, code, detail) in [
         (
@@ -384,7 +400,7 @@ fn check_structure(
             "bill name changed",
         ),
         (
-            unparsed_change.unwrap_or_else(|| request.breakdown != bid.breakdown),
+            mask_changed(request, bid),
             bid.offset.into(),
             &r::BID_BREAKDOWN,
             "bill breakdown changed",
@@ -402,12 +418,7 @@ fn check_structure(
     }
 }
 
-fn check_header(
-    request: &Award,
-    bid: &Award,
-    alternative: bool,
-    unparsed_change: Option<bool>,
-) -> Vec<Issue> {
+fn check_header(request: &Award, bid: &Award, alternative: bool) -> Vec<Issue> {
     let mut errors = Vec::new();
     if !alternative && request.key() != bid.key() {
         errors.push(Issue::found(
@@ -433,7 +444,7 @@ fn check_header(
             "bill currency missing or changed",
         ));
     }
-    check_structure(request, bid, alternative, unparsed_change, &mut errors);
+    check_structure(request, bid, alternative, &mut errors);
     if request.comment_permission().is_none() {
         if let Some(at) = bid.comment_permission() {
             errors.push(Issue::found(
@@ -542,10 +553,9 @@ impl IndependentPrices<'_> {
 pub(crate) fn check_bid(
     request: &Award,
     bid: &Award,
-    unparsed_change: Option<bool>,
     ordinary: impl FnOnce(&IndependentPrices<'_>) -> bid_amounts::Check,
 ) -> Vec<Issue> {
-    let mut errors = check_terms(request, bid, unparsed_change);
+    let mut errors = check_terms(request, bid);
     errors.extend_from_slice(&bid.layout.offer_issues);
     if request.layout.keys != bid.layout.keys || bid.amounts.is_empty() {
         return errors;
@@ -574,12 +584,8 @@ pub(crate) fn check_bid(
     clippy::indexing_slicing,
     reason = "Detail indices refer to the same sequence of position keys on both sides"
 )]
-pub(crate) fn check_terms(
-    request: &Award,
-    bid: &Award,
-    unparsed_change: Option<bool>,
-) -> Vec<Issue> {
-    let mut errors = check_header(request, bid, false, unparsed_change);
+pub(crate) fn check_terms(request: &Award, bid: &Award) -> Vec<Issue> {
+    let mut errors = check_header(request, bid, false);
     complements::check(request, bid, &mut errors);
     if request.layout.keys == bid.layout.keys {
         for &i in request.layout.details.union(&bid.layout.details) {

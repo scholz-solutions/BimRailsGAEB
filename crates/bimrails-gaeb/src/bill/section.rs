@@ -1,9 +1,12 @@
 //! The sections of a bill of quantities: the bill itself and its categories,
 //! with what several rules and operations read from them.
 
-use super::entry::{Entry, alternative};
+use super::entry::{Entry, alternative, token, yes};
 use crate::{
+    At, Diagnostic,
     generated::central::{self, BoQBodyMember, Element, ItemlistMember},
+    locations::Source,
+    model::{Origin, Trail},
     pricing::Adjustment,
 };
 
@@ -144,4 +147,62 @@ pub(crate) fn component_labels(info: &central::BoQInfo) -> [bool; 6] {
         info.lbl_up_comp5.is_some(),
         info.lbl_up_comp6.is_some(),
     ]
+}
+
+/// Whether a category is an unselected alternative or not applicable.
+pub(crate) fn dropped(category: &central::BoQCtgy) -> bool {
+    alternative(category.accepted.as_ref(), category.alnb_ser_no.as_ref())
+        || yes(category.not_appl_boq.as_ref())
+}
+
+// GAEB 3.1 §2.7.5.2, 3.2–3.4 §4.5.2 and tgBoQCtgy/NotApplBoQ.
+pub(crate) fn unselected(trail: &Trail<'_>) -> bool {
+    trail.iter().any(|(_, e)| match e {
+        Element::BoQCtgy(c) => dropped(c),
+        _ => false,
+    })
+}
+
+// GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1: an OZ has at most five levels including
+// the lot and at most 14 characters, so no numbered position lies below more
+// than 13 categories. Every position copies its ancestors' parts, so deeper
+// nesting would cost memory quadratic in the depth. The bound leaves room for
+// the `oz.depth` rule to report moderately over-nested bills.
+const MAX_CATEGORY_DEPTH: usize = 16;
+
+/// The `RNoPart` of the categories above the last element of a trail, outermost first.
+pub(crate) fn category_parts(
+    trail: &Trail<'_>,
+    src: Source<'_>,
+) -> Result<Vec<String>, Diagnostic> {
+    let mut parts = Vec::new();
+    for (_, element) in trail {
+        if let Element::BoQCtgy(category) = element {
+            if parts.len() == MAX_CATEGORY_DEPTH {
+                let at = trail.last().map_or(category.at, |(_, e)| e.at());
+                return Err(src.error(
+                    At::of(at),
+                    "gaeb.depth",
+                    &format!("more than {MAX_CATEGORY_DEPTH} nested categories"),
+                ));
+            }
+            parts.push(required_part(
+                category.r_no_part.as_deref(),
+                category.at,
+                src,
+            )?);
+        }
+    }
+    Ok(parts)
+}
+
+pub(crate) fn required_part(
+    part: Option<&str>,
+    at: Origin,
+    src: Source<'_>,
+) -> Result<String, Diagnostic> {
+    part.map(token)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| src.error(At::of(at), "gaeb.missing", "missing RNoPart"))
 }

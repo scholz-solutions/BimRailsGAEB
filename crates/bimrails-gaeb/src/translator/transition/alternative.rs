@@ -102,7 +102,6 @@ impl Document {
             &entries,
             &reference(award, target.version),
             expected,
-            self.unparsed_change(source, bid, reply)?,
         ));
         Ok(Self::with_header(issues, bid, &[self]))
     }

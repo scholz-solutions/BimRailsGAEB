@@ -6,14 +6,13 @@ use crate::{
         Issue,
         time::{self, Bill, Kind, Row},
     },
-    translator::award::framework_item,
 };
 
 fn kind(name: &str) -> Option<Kind> {
     match name {
         "BoQCtgy" => Some(Kind::Category),
         "Item" => Some(Kind::Item),
-        name => framework_item(name),
+        name => time::framework_item(name),
     }
 }
 
@@ -202,7 +201,7 @@ fn omitted(element: c::Element<'_>) -> bool {
                 let kind = if name == "Item" {
                     Some(Kind::Item)
                 } else {
-                    framework_item(name)
+                    time::framework_item(name)
                 };
                 answered |= kind.is_some_and(|k| k != Kind::OwnerMarkup);
             });

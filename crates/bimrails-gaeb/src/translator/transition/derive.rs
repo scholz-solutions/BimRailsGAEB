@@ -827,7 +827,7 @@ pub(super) fn adjustment(
     let Some(totals) = totals else {
         return Ok(None);
     };
-    crate::translator::boq::adjustment(totals).map_err(|()| {
+    crate::bill::section::adjustment(totals).map_err(|()| {
         source.at(
             crate::At::of(totals.at),
             "gaeb.adjustment",

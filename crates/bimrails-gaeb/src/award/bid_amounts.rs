@@ -1,9 +1,14 @@
 //! Checks the declared totals, VAT amounts and gross sums of each section of a bid.
-//! Sums come from rounded item contributions in `totals::Amounts`, and the translator supplies
-//! the `Section`s (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17, `tgTotals`).
+//! Sums come from rounded item contributions in `totals::Amounts`; a `Section` is what a bill
+//! or a category states in its `tgTotals` (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17).
 use super::{Award, Issue, Offer, totals::Amounts};
 use crate::rules::generated as r;
-use crate::{Decimal, pricing::Adjustment};
+use crate::{
+    At, Decimal,
+    bill::section,
+    generated::central::{self, Element},
+    pricing::Adjustment,
+};
 use bigdecimal::BigDecimal;
 
 #[derive(Clone, Debug)]
@@ -234,5 +239,51 @@ impl Check {
             }
         }
         self.issues
+    }
+}
+
+fn vat_part(part: &central::VATPart) -> Option<Part> {
+    Some(Part {
+        rate: part.vat_pcnt.clone()?,
+        net: part.total_net_part.clone()?,
+        net_at: At::child(part.at, "TotalNetPart"),
+        amount: part.vat_amount.clone()?,
+        at: At::child(part.at, "VATAmount"),
+    })
+}
+
+/// What a bill or a category of a bid states on its totals.
+pub(super) fn section(
+    element: Element<'_>,
+    first: usize,
+    parent: Option<usize>,
+    inherited: Option<&Decimal>,
+    dropped: bool,
+) -> Section {
+    let header = section::totals(element);
+    let value = |name: &'static str, field: fn(&central::Totals) -> Option<&Decimal>| {
+        let totals = header?;
+        Some((At::child(totals.at, name), field(totals)?.clone()))
+    };
+    Section {
+        id: section::id(element).map(str::to_owned),
+        offset: element.at().start(),
+        first,
+        parent,
+        active: !dropped,
+        total: value("Total", |t| t.total.as_ref()),
+        after: value("TotAfterDisc", |t| t.tot_after_disc.as_ref()),
+        net: value("TotalNet", |t| t.total_net.as_ref()),
+        vat: header
+            .and_then(|t| t.vat.clone())
+            .or_else(|| inherited.cloned()),
+        tax: value("VATAmount", |t| t.vat_amount.as_ref()),
+        gross: value("TotalGross", |t| t.total_gross.as_ref()),
+        parts: header
+            .into_iter()
+            .flat_map(|t| &t.vat_part)
+            .map(vat_part)
+            .collect(),
+        adjustment: header.and_then(|t| section::adjustment(t).ok().flatten()),
     }
 }

@@ -1,7 +1,7 @@
 //! Gives typed access to the family of a document as `Model` and `Translated`,
 //! borrowed from its central model.
 
-use super::{Document, award, invoice, measurements, order};
+use super::{Document, invoice, measurements, order};
 use crate::{Diagnostic, Model, Profile, award::Award, generated::central, invoice::Statement};
 
 // What the family of a document needs to be read: its bill with numbered
@@ -17,7 +17,7 @@ fn readable(
             let gaeb = root
                 .gaeb()
                 .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
-            award::project(gaeb, profile, src).map(drop)
+            crate::award::read::bill(gaeb, profile, src).map(drop)
         }
         crate::Family::Invoice => invoice::project(root, profile, src).map(drop),
         crate::Family::Order => order::read(root, src),
@@ -124,7 +124,7 @@ impl Document {
             .root()?
             .gaeb()
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
-        award::project(gaeb, profile, self.source())
+        crate::award::read::bill(gaeb, profile, self.source())
     }
 
     // The lines of an X86 contract or an X89/X89B invoice.

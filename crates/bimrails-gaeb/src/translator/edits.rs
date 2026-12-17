@@ -2,8 +2,9 @@
 //! An edit fails if it breaks the schema or introduces an OZ, element reference
 //! or category tax finding the document did not have before.
 
-use super::{Document, Node, award::framework_item, error, fields::token};
+use super::{Document, Node, error, fields::token};
 use crate::Phase;
+use crate::award::time::framework_item;
 use crate::xml::{Content, Writer, Xml};
 use crate::{
     Diagnostic, SchemaValidator,

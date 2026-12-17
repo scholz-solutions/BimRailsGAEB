@@ -170,7 +170,9 @@ fn check_entry(
         }
         ("N/A", Some(_)) => {
             if entry.priced
-                || !reply.indicators.is_empty()
+                || super::sustainability::indicators(reply.entry)
+                    .next()
+                    .is_some()
                 || reply
                     .subitems
                     .iter()
@@ -235,9 +237,8 @@ pub(crate) fn check(
     entries: &[Entry],
     reference: &Reference,
     expected: Option<&str>,
-    unparsed_change: Option<bool>,
 ) -> Vec<Issue> {
-    let mut issues = check_header(source, bid, true, unparsed_change);
+    let mut issues = check_header(source, bid, true);
     let mut pending: HashMap<_, _> = source.positions.iter().map(|p| (&p.number, p)).collect();
     let mut seen = HashSet::new();
     for (reply, entry) in bid.positions.iter().zip(entries) {

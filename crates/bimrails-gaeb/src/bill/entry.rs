@@ -2,11 +2,13 @@
 //! borrows from the central model: what the rules, the price calculation
 //! and the operations on a document read from it.
 
+use super::section::{category_parts, required_part};
 use crate::{
-    Decimal,
+    Decimal, Diagnostic, PositionNumber,
     bill::{Markup, SupplementNumber},
     generated::central::{self, Element},
-    model::{Origin, Trail},
+    locations::Source,
+    model::{Origin, Trail, walk},
     pricing::{Measure, PriceTerms},
 };
 
@@ -235,4 +237,31 @@ impl<'a> Entry<'a> {
             Self::Markup(x) => Some(x),
         }
     }
+}
+
+/// The OZ of a position whose trail ends at it.
+pub(crate) fn position_number(
+    trail: &Trail<'_>,
+    entry: Entry<'_>,
+    src: Source<'_>,
+) -> Result<PositionNumber, Diagnostic> {
+    Ok(PositionNumber {
+        categories: category_parts(trail, src)?,
+        item: required_part(entry.part(), entry.at(), src)?,
+        index: entry.index().map(token).map(str::to_owned),
+    })
+}
+
+/// Every position in item lists below an element, with its trail, in document order.
+pub(crate) fn entries<'a>(
+    name: &'static str,
+    element: Element<'a>,
+) -> Vec<(Vec<(&'static str, Element<'a>)>, Entry<'a>)> {
+    let mut out = Vec::new();
+    walk(name, element, &mut |trail: &Trail<'a>| {
+        if let Some(entry) = Entry::of(trail) {
+            out.push((trail.to_vec(), entry));
+        }
+    });
+    out
 }

@@ -1,12 +1,10 @@
 //! Reads X89 and X89B invoices and the X86 contract they bill against from
 //! the central model, and checks an invoice against its contract.
 
-use super::{
-    Source,
-    award::references,
-    boq::{self, Entry, position_number, yes},
-};
+use super::Source;
 use crate::Phase;
+use crate::award::read::references;
+use crate::bill::entry::{self, Entry, position_number, yes};
 use crate::{
     At, Diagnostic, Document, Profile,
     generated::central::{self, Element},
@@ -47,7 +45,7 @@ pub(super) fn project<'a>(
     })?;
     let contract = profile.phase == Phase::X86;
     let mut lines = vec![];
-    for (trail, entry) in boq::entries("family", family) {
+    for (trail, entry) in entry::entries("family", family) {
         let cancelled = match entry {
             Entry::Item(x) => yes(x.not_appl.as_ref()),
             Entry::Markup(x) => yes(x.not_appl.as_ref()),
@@ -108,7 +106,7 @@ impl<'a> crate::Translated<'a, central::Invoice> {
     #[must_use]
     pub fn lines(&self) -> Vec<crate::Line<'a>> {
         let src = self.source.source();
-        boq::entries("Invoice", Element::Invoice(self.data))
+        entry::entries("Invoice", Element::Invoice(self.data))
             .into_iter()
             .map(|(trail, entry)| crate::Line {
                 id: entry.id(),

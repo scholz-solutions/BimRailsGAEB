@@ -1,18 +1,23 @@
-//! Reads totals, adjustments and VAT rates of bill sections for net and gross recalculation.
-//! The arithmetic lives in `crate::award::totals` and `crate::pricing`.
+//! The totals `Translated<Award>` recalculates: the sections of a bid and
+//! the bills of a contract, read with their adjustments and VAT rates. The
+//! arithmetic is in `crate::award::totals` and `crate::pricing`.
 
-use super::{Document, position};
+use super::Document;
 use crate::Phase;
+use crate::bill::{
+    entry,
+    section::{self, category_parts},
+};
 use crate::{
-    At, BillTotal, Decimal, Diagnostic, ItemAmount,
-    award::totals::{Contract, Line, Section},
+    At, BillTotal, Diagnostic, ItemAmount,
+    award::{
+        read::position,
+        totals::{Contract, Line, Section},
+    },
     generated::central::{self, Element},
+    locations::Source,
     model::walk,
     pricing::Adjustment,
-    translator::{
-        Source,
-        boq::{self, category_parts},
-    },
 };
 use std::collections::HashSet;
 
@@ -21,7 +26,7 @@ fn identify<'a>(
     ids: &mut HashSet<&'a str>,
     src: Source<'_>,
 ) -> Result<&'a str, Diagnostic> {
-    let id = boq::id(element)
+    let id = section::id(element)
         .ok_or_else(|| src.error(At::of(element.at()), "gaeb.missing", "missing ID"))?;
     if !ids.insert(id) {
         return Err(src.error(At::of(element.at()), "gaeb.duplicate", "duplicate ID"));
@@ -35,7 +40,7 @@ fn one_adjustment(
 ) -> Result<Option<Adjustment>, Diagnostic> {
     totals
         .map(|t| {
-            boq::adjustment(t).map_err(|()| {
+            section::adjustment(t).map_err(|()| {
                 src.error(
                     At::of(t.at),
                     "gaeb.adjustment",
@@ -45,51 +50,6 @@ fn one_adjustment(
         })
         .transpose()
         .map(Option::flatten)
-}
-
-fn vat_part(part: &central::VATPart) -> Option<crate::award::bid_amounts::Part> {
-    Some(crate::award::bid_amounts::Part {
-        rate: part.vat_pcnt.clone()?,
-        net: part.total_net_part.clone()?,
-        net_at: At::child(part.at, "TotalNetPart"),
-        amount: part.vat_amount.clone()?,
-        at: At::child(part.at, "VATAmount"),
-    })
-}
-
-pub(super) fn bid_section(
-    section: Element<'_>,
-    first: usize,
-    parent: Option<usize>,
-    inherited: Option<&Decimal>,
-    dropped: bool,
-) -> crate::award::bid_amounts::Section {
-    let header = crate::translator::boq::totals(section);
-    let value = |name: &'static str, field: fn(&central::Totals) -> Option<&Decimal>| {
-        let totals = header?;
-        Some((At::child(totals.at, name), field(totals)?.clone()))
-    };
-    crate::award::bid_amounts::Section {
-        id: crate::translator::boq::id(section).map(str::to_owned),
-        offset: section.at().start(),
-        first,
-        parent,
-        active: !dropped,
-        total: value("Total", |t| t.total.as_ref()),
-        after: value("TotAfterDisc", |t| t.tot_after_disc.as_ref()),
-        net: value("TotalNet", |t| t.total_net.as_ref()),
-        vat: header
-            .and_then(|t| t.vat.clone())
-            .or_else(|| inherited.cloned()),
-        tax: value("VATAmount", |t| t.vat_amount.as_ref()),
-        gross: value("TotalGross", |t| t.total_gross.as_ref()),
-        parts: header
-            .into_iter()
-            .flat_map(|t| &t.vat_part)
-            .map(vat_part)
-            .collect(),
-        adjustment: header.and_then(|t| crate::translator::boq::adjustment(t).ok().flatten()),
-    }
 }
 
 fn item_ids(category: &central::BoQCtgy) -> Vec<String> {
@@ -114,7 +74,7 @@ fn contract<'a>(
     let mut failure = None;
     walk("BoQ", Element::BoQ(bill), &mut |trail| {
         if failure.is_none()
-            && let Some(entry) = boq::Entry::of(trail)
+            && let Some(entry) = entry::Entry::of(trail)
         {
             match position(trail, entry, src) {
                 Ok(p) => {
@@ -132,7 +92,7 @@ fn contract<'a>(
     let mut sections = Vec::new();
     let mut omitted = HashSet::new();
     while let Some((node, section_id, parent, inherited)) = pending.pop() {
-        let totals = boq::totals(node);
+        let totals = section::totals(node);
         let vat = totals.and_then(|t| t.vat.clone()).or(inherited);
         let mut lines = vec![];
         let body = match node {
@@ -141,8 +101,8 @@ fn contract<'a>(
             _ => None,
         };
         if let Some(body) = body {
-            for group in boq::categories(body) {
-                if boq::dropped(group) {
+            for group in section::categories(body) {
+                if section::dropped(group) {
                     omitted.extend(item_ids(group));
                 } else {
                     pending.push((
@@ -199,7 +159,7 @@ fn sections<'a>(
     walk("BoQ", Element::BoQ(bill), &mut |trail| {
         if let Some(&(_, element @ Element::BoQCtgy(_))) = trail.last() {
             match category_parts(trail, src) {
-                Ok(parts) => out.push((element, parts, boq::unselected(trail))),
+                Ok(parts) => out.push((element, parts, section::unselected(trail))),
                 Err(e) => failure = failure.take().or(Some(e)),
             }
         }
@@ -226,8 +186,7 @@ impl crate::Translated<'_, crate::central::Award> {
     /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
     pub fn bid_totals(&self, bid: &Document) -> Result<Vec<ItemAmount>, crate::Error> {
         let request = &self.source.bid_model(Phase::X83)?;
-        let mut prices =
-            crate::award::contract::price(request, &super::matching(self.source, request, bid)?);
+        let mut prices = crate::award::contract::price(request, &super::matching(request, bid)?);
         let (src, reply_src) = (self.source.source(), bid.source());
         let groups = sections(gaeb(self.source)?, src)?
             .into_iter()
@@ -240,7 +199,7 @@ impl crate::Translated<'_, crate::central::Award> {
             if dropped {
                 continue;
             }
-            let change = one_adjustment(boq::totals(offer), reply_src)?;
+            let change = one_adjustment(section::totals(offer), reply_src)?;
             let net = prices
                 .close(parts, true, change.as_ref())
                 .map(|(_, net)| net);

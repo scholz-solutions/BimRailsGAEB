@@ -7,6 +7,7 @@
 //! numbers as the file wrote them.
 
 use crate::generated::{central, schemas::Xsd};
+use crate::locations::Source;
 pub(crate) use crate::profile::catalog as profiles;
 use crate::{
     Decimal, Diagnostic, Profile,
@@ -229,7 +230,7 @@ impl Document {
 
     /// The index of the source, to locate findings of the central model.
     pub(super) fn source(&self) -> Source<'_> {
-        Source(&self.locations)
+        Source::of(&self.locations)
     }
 
     /// The document as it is written, to compare two documents cheaply.
@@ -493,27 +494,6 @@ pub(super) fn parse_text(text: &str) -> Result<Xml<'_>, Diagnostic> {
 pub(super) struct Anchor {
     id: Option<String>,
     below: Vec<(String, u32)>,
-}
-
-/// The index of the source a central model was read from, to locate findings.
-#[derive(Clone, Copy)]
-pub(super) struct Source<'a>(&'a crate::locations::Locations);
-
-impl Source<'_> {
-    /// A finding at an element of the source, by its path and OZ.
-    pub(super) fn error(
-        self,
-        at: impl Into<crate::At>,
-        code: &'static str,
-        message: &str,
-    ) -> Diagnostic {
-        crate::locations::place(
-            self.0,
-            std::iter::once((at.into(), code, message.to_owned())),
-        )
-        .pop()
-        .unwrap_or_else(|| Diagnostic::unlocated(code, message))
-    }
 }
 
 // GAEB tgItem and tgBoQCtgy: the OZ joins the RNoPart of the categories and
@@ -966,7 +946,6 @@ const COMPONENTS: [&str; 6] = [
 
 mod answer;
 mod award;
-pub(crate) mod boq;
 pub(crate) mod conversion;
 mod costs;
 mod difference;

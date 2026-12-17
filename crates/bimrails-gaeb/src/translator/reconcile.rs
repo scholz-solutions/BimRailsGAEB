@@ -1,13 +1,9 @@
 //! Reads priced bills and cost elements to match items across bills and cost documents.
 //! Embedded X50 and X51 bills apply `AddItem` overrides from GAEB 3.3/3.4 Lib5x.
 
-use super::{
-    Source,
-    award::confirmation::surcharge,
-    boq::{self, Entry, position_number, token},
-    invoice::family,
-};
+use super::{Source, award::confirmation::surcharge, invoice::family};
 use crate::Phase;
+use crate::bill::entry::{self, Entry, position_number, token};
 use crate::{
     At, Diagnostic, Document, PositionNumber, Profile,
     cost::normalized_key,
@@ -65,7 +61,7 @@ pub(super) fn additions<'a>(
         return Ok(resolved);
     }
     for bill in &family.boq {
-        for (_, entry) in boq::entries("BoQ", Node::BoQ(bill)) {
+        for (_, entry) in entry::entries("BoQ", Node::BoQ(bill)) {
             if let Some(item) = entry.item()
                 && let Some(extra) = item
                     .id
@@ -98,7 +94,7 @@ pub(super) fn priced(
         .and_then(|info| info.name.as_deref())
         .map(|s| normalized_key(s).into_owned());
     let mut items = Vec::new();
-    for (trail, entry) in boq::entries("BoQ", Node::BoQ(bill)) {
+    for (trail, entry) in entry::entries("BoQ", Node::BoQ(bill)) {
         let number = position_number(&trail, entry, src)?;
         let extra = entry
             .item()

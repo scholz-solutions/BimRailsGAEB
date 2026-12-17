@@ -38,6 +38,18 @@ pub(crate) enum Kind {
     OwnerMarkup,
 }
 
+// X83Z–X86ZE tgMastAgrItems, GAEB 3.2–3.4 §§4.2.1, 5.2–5.3.
+// The wrapper does not add a hierarchy level or start a new OZ sequence.
+pub(crate) fn framework_item(name: &str) -> Option<Kind> {
+    match name {
+        "MaterialItem" => Some(Kind::Material),
+        "HourItem" => Some(Kind::Hour),
+        "MarkupItemCTR" => Some(Kind::Markup),
+        "MarkupItemOWN" => Some(Kind::OwnerMarkup),
+        _ => None,
+    }
+}
+
 impl Kind {
     pub(crate) fn field(self) -> &'static str {
         match self {

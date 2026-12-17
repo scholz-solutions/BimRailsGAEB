@@ -374,3 +374,29 @@ pub(crate) fn located<A: Into<crate::At>>(
 ) -> Vec<Diagnostic> {
     place(&Locations::new(bytes), findings)
 }
+
+/// The index of the source a central model was read from, to say where in
+/// the document a reader of the model could not go on.
+#[derive(Clone, Copy)]
+pub(crate) struct Source<'a>(&'a Locations);
+
+impl<'a> Source<'a> {
+    pub(crate) const fn of(index: &'a Locations) -> Self {
+        Self(index)
+    }
+
+    /// A finding at an element of the source, by its path and OZ.
+    pub(crate) fn error(
+        self,
+        at: impl Into<crate::At>,
+        code: &'static str,
+        message: &str,
+    ) -> Diagnostic {
+        place(
+            self.0,
+            std::iter::once((at.into(), code, message.to_owned())),
+        )
+        .pop()
+        .unwrap_or_else(|| Diagnostic::unlocated(code, message))
+    }
+}

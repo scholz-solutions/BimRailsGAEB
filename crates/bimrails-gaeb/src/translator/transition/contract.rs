@@ -633,7 +633,7 @@ impl Document {
                 .offset()
                 .and_then(|at| paths.get(&at).cloned())
                 .unwrap_or_default();
-            let stated = crate::translator::boq::totals(response.element);
+            let stated = crate::bill::section::totals(response.element);
             let change = derive::adjustment(bid, stated)?;
             let sums = prices.close(path, include, change.as_ref());
             if sums.is_some() && stated.is_some() {
@@ -643,7 +643,7 @@ impl Document {
                     Edit::Copy(response.element, "Totals"),
                 );
             }
-            let own = crate::translator::boq::totals(category.element);
+            let own = crate::bill::section::totals(category.element);
             let basis = if sums.is_some() { stated } else { own };
             if let Some(edit) = derive::totals(self, category.at, basis, sums.as_ref())? {
                 plan(&mut work.edits, category.at, edit);

@@ -1,18 +1,19 @@
 //! Reads invitation, bid and contract bills into records for the X86 award check.
 //! The comparison itself lives in `crate::award::acceptance`.
 
-use super::{passage, sub_number};
 use crate::Phase;
+use crate::award::read::{passage, sub_number};
+use crate::bill::{
+    entry::{self, position_number},
+    section::{self, adjustment, category_parts},
+};
 use crate::{
     At, Diagnostic, Document,
     award::Term,
     award::acceptance::{self, Addition, Entry, Fields, Record},
     generated::central::{self, Element},
+    locations::Source,
     model::walk,
-    translator::{
-        Source,
-        boq::{self, adjustment, category_parts, position_number},
-    },
 };
 
 fn bidder(element: Element<'_>) -> bool {
@@ -176,10 +177,10 @@ fn detail(element: Element<'_>, description: Option<&central::Description>) -> F
     result
 }
 
-fn item(entry: boq::Entry<'_>, omitted: bool, src: Source<'_>) -> Result<Fields, Diagnostic> {
+fn item(entry: entry::Entry<'_>, omitted: bool, src: Source<'_>) -> Result<Fields, Diagnostic> {
     let (element, name) = match entry {
-        boq::Entry::Item(x) => (Element::Item(x), "Item"),
-        boq::Entry::Markup(x) => (Element::MarkupItem(x), "MarkupItem"),
+        entry::Entry::Item(x) => (Element::Item(x), "Item"),
+        entry::Entry::Markup(x) => (Element::MarkupItem(x), "MarkupItem"),
     };
     let mut result = detail(element, entry.description());
     result.omitted = omitted;
@@ -279,10 +280,10 @@ fn visit(
         }
         Element::BoQInfo(_) | Element::BoQCtgy(_) => group(record, trail, element, src)?,
         _ => {
-            if let Some(entry) = boq::Entry::of(trail) {
+            if let Some(entry) = entry::Entry::of(trail) {
                 record.items.push(Entry {
                     key: position_number(trail, entry, src)?,
-                    fields: item(entry, boq::unselected(trail), src)?,
+                    fields: item(entry, section::unselected(trail), src)?,
                 });
             }
         }

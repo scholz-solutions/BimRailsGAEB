@@ -262,9 +262,9 @@ impl crate::Translated<'_, crate::central::Award> {
 
 use super::derive::{Derive, Edit, Edits, plan};
 use crate::award::time::Kind;
+use crate::award::time::framework_item;
 use crate::generated::central as c;
 use crate::model::{self as cm, Origin};
-use crate::translator::award::framework_item;
 
 // The priced lines of a bill by their ID.
 fn priced_lines(root: &c::Root) -> Vec<(Option<&str>, Kind, c::Element<'_>)> {

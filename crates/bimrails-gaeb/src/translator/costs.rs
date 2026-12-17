@@ -1,12 +1,12 @@
 //! Reads the cost approaches of X50, X51, X52 and X80 from the central model, and the bill and
 //! the calculation that `check_calculation` compares. The rules are in `crate::rules::costs`.
 
-use super::{
-    Source,
-    boq::{self, Entry, bills, position_number},
-    invoice::family,
-};
+use super::{Source, invoice::family};
 use crate::Phase;
+use crate::bill::{
+    entry::{self, Entry, position_number},
+    section::bills,
+};
 use crate::{
     At, CostApproach, Decimal, Diagnostic, Document, Profile,
     cost::cost_key,
@@ -26,7 +26,7 @@ fn blank(value: &str) -> bool {
 
 // The items of a bill, in document order.
 fn items(bill: &central::BoQ) -> impl Iterator<Item = &central::Item> {
-    boq::entries("BoQ", Element::BoQ(bill))
+    entry::entries("BoQ", Element::BoQ(bill))
         .into_iter()
         .filter_map(|(_, entry)| entry.item())
 }
@@ -95,7 +95,7 @@ fn calculation_bill<'a>(
         }
     };
     let mut lines = vec![];
-    for (trail, entry) in boq::entries("BoQ", Element::BoQ(bill)) {
+    for (trail, entry) in entry::entries("BoQ", Element::BoQ(bill)) {
         lines.push(Line {
             number: position_number(&trail, entry, src)?,
             offset: At::of(entry.at()),

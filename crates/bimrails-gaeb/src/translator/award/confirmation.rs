@@ -2,6 +2,7 @@
 //! It also derives the total of a `MarkupItem` from its surcharge operands.
 
 use crate::Phase;
+use crate::bill::entry::{self};
 use crate::{
     At, Decimal, Diagnostic, Document,
     award::{
@@ -9,8 +10,8 @@ use crate::{
         confirmation::{self, Contract, Line},
     },
     generated::central::{self, Element},
+    locations::Source,
     model::{Trail, walk},
-    translator::{Source, boq},
 };
 use bigdecimal::BigDecimal;
 
@@ -38,15 +39,15 @@ fn add(terms: &mut Terms, element: Element<'_>, keys: Option<&str>) {
 
 fn line(
     trail: &Trail<'_>,
-    entry: boq::Entry<'_>,
+    entry: entry::Entry<'_>,
     amended: bool,
     src: Source<'_>,
 ) -> Result<Line, Diagnostic> {
-    let number = boq::position_number(trail, entry, src)?;
+    let number = entry::position_number(trail, entry, src)?;
     let at = entry.at();
     let (element, name) = match entry {
-        boq::Entry::Item(x) => (Element::Item(x), "Item"),
-        boq::Entry::Markup(x) => (Element::MarkupItem(x), "MarkupItem"),
+        entry::Entry::Item(x) => (Element::Item(x), "Item"),
+        entry::Entry::Markup(x) => (Element::MarkupItem(x), "MarkupItem"),
     };
     let mut terms = Terms::new();
     terms.insert("kind".into(), (At::of(at), Term::Text(name.to_owned())));
@@ -70,7 +71,7 @@ fn line(
                 Element::BoQCtgy(x) => x.co_no.as_ref(),
                 _ => None,
             })
-            .and_then(|n| boq::whole::<u16>(Some(n)))
+            .and_then(|n| entry::whole::<u16>(Some(n)))
             .and_then(crate::bill::SupplementNumber::new)
             .is_some();
     Ok(Line {
@@ -107,7 +108,7 @@ fn terms(doc: &Document) -> Result<Contract, Diagnostic> {
     let mut failure = None;
     walk("Award", Element::Award(award), &mut |trail| {
         if failure.is_none()
-            && let Some(entry) = boq::Entry::of(trail)
+            && let Some(entry) = entry::Entry::of(trail)
         {
             match line(trail, entry, amended, src) {
                 Ok(l) => lines.push(l),

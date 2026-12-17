@@ -5,10 +5,10 @@ use crate::Phase;
 use crate::{
     At,
     generated::central::{self, Element},
+    locations::Source,
     measurement::{QtyDeterm, bill, method, pair},
     rules::numbering::{breakdown, level},
     transition,
-    translator::Source,
 };
 use std::collections::BTreeMap;
 
