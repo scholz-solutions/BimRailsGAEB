@@ -153,41 +153,42 @@ impl central::CompleteText {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.compl_tsa.is_some()), "ComplTSA");
-        to.absent(s, 1, usize::from(self.compl_tsb.is_some()), "ComplTSB");
-        to.absent(s, 2, usize::from(self.detail_txt.is_some()), "DetailTxt");
-        to.absent(
-            s,
-            3,
-            usize::from(self.outline_text.is_some()),
-            "OutlineText",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.compl_tsa, "ComplTSA");
+        to.absent(s, 1, &mut self.compl_tsb, "ComplTSB");
+        to.absent(s, 2, &mut self.detail_txt, "DetailTxt");
+        to.absent(s, 3, &mut self.outline_text, "OutlineText");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.compl_tsa.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.compl_tsb.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.detail_txt.as_deref(), |x, to| {
+                0 => to.one(slot, self.compl_tsa.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.compl_tsb.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.detail_txt.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.outline_text.as_deref(), |x, to| {
+                3 => to.one(slot, self.outline_text.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

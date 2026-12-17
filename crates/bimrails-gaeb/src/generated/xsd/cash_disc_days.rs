@@ -39,20 +39,26 @@ impl central::CashDiscDays {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.days.as_ref().map(Decimal::lexical));
         w.field(s, 1, self.type_of_days.as_deref());
-        to.absent_attribute(s, 0, self.days.is_some(), "Days");
-        to.absent_attribute(s, 1, self.type_of_days.is_some(), "TypeOfDays");
+        to.absent_attribute(s, 0, &mut self.days, "Days");
+        to.absent_attribute(s, 1, &mut self.type_of_days, "TypeOfDays");
         let have = self.present();
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

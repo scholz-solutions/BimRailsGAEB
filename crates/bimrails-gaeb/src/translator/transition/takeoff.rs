@@ -162,7 +162,7 @@ fn takeoff_bill(
 
 // The parts of BoQInfo that the target's tgBoQQD holds itself.
 fn held(target: Xsd) -> Vec<&'static str> {
-    let probe = c::Root::GAEB(c::GAEB {
+    let mut probe = c::Root::GAEB(c::GAEB {
         qty_determ: Some(Box::new(c::QtyDetermination {
             boq: Some(Box::new(c::BoQ {
                 boq_bkdn: vec![c::BoQBkdn::default()],
@@ -176,7 +176,7 @@ fn held(target: Xsd) -> Vec<&'static str> {
     });
     let mut to = crate::model::To::new(target);
     let mut w = crate::xml::Writer::new(target.namespace(), None);
-    target.write(&probe, &mut to, &mut w);
+    target.write(&mut probe, &mut to, &mut w);
     ["BoQBkdn", "Ctlg", "CtlgAssign"]
         .into_iter()
         .filter(|name| {

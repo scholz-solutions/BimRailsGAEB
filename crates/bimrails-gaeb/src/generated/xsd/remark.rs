@@ -211,45 +211,46 @@ impl central::Remark {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.description.is_some()), "Description");
-        to.absent(s, 2, usize::from(self.co_no.is_some()), "CONo");
-        to.absent(
-            s,
-            3,
-            usize::from(self.alter_bid_status.is_some()),
-            "AlterBidStatus",
-        );
-        to.absent(s, 4, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.description, "Description");
+        to.absent(s, 2, &mut self.co_no, "CONo");
+        to.absent(s, 3, &mut self.alter_bid_status, "AlterBidStatus");
+        to.absent(s, 4, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.description.as_deref(), |x, to| {
+                1 => to.one(slot, self.description.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.co_no.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.alter_bid_status.as_ref(), |x, to| {
+                2 => to.one(slot, self.co_no.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.alter_bid_status.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                4 => to.all(slot, &self.ctlg_assign, |x, to| {
+                4 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

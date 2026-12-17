@@ -68,40 +68,46 @@ impl central::SustainabilityIndicator {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.conversion_factor.as_deref());
         w.field(s, 1, self.key.as_deref());
         w.field(s, 2, self.uo_m.as_deref());
         w.field(s, 3, self.value_attr.as_deref());
-        to.absent_attribute(s, 0, self.conversion_factor.is_some(), "ConversionFactor");
-        to.absent_attribute(s, 1, self.key.is_some(), "Key");
-        to.absent_attribute(s, 2, self.uo_m.is_some(), "UoM");
-        to.absent_attribute(s, 3, self.value_attr.is_some(), "Value");
-        to.absent(s, 4, usize::from(self.source.is_some()), "Source");
-        to.absent(s, 5, usize::from(self.comment.is_some()), "Comment");
-        to.absent(s, 6, self.stage.len(), "Stage");
+        to.absent_attribute(s, 0, &mut self.conversion_factor, "ConversionFactor");
+        to.absent_attribute(s, 1, &mut self.key, "Key");
+        to.absent_attribute(s, 2, &mut self.uo_m, "UoM");
+        to.absent_attribute(s, 3, &mut self.value_attr, "Value");
+        to.absent(s, 4, &mut self.source, "Source");
+        to.absent(s, 5, &mut self.comment, "Comment");
+        to.absent(s, 6, &mut self.stage, "Stage");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                4 => to.one(slot, self.source.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.comment.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.all(slot, &self.stage, |x, to| {
+                4 => to.one(slot, self.source.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.comment.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.all(slot, &mut self.stage, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

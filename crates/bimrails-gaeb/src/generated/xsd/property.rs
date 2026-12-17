@@ -69,56 +69,62 @@ impl central::Property {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.name.is_some()), "Name");
-        to.absent(s, 2, usize::from(self.lbl_prop.is_some()), "LblProp");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.name, "Name");
+        to.absent(s, 2, &mut self.lbl_prop, "LblProp");
         to.absent(
             s,
             3,
-            usize::from(self.arithmetic_quantity_approach.is_some()),
+            &mut self.arithmetic_quantity_approach,
             "ArithmeticQuantityApproach",
         );
         to.absent(
             s,
             4,
-            usize::from(self.value_quantity_approach.is_some()),
+            &mut self.value_quantity_approach,
             "ValueQuantityApproach",
         );
-        to.absent(s, 5, usize::from(self.qu.is_some()), "QU");
-        to.absent(s, 6, usize::from(self.type_.is_some()), "Type");
-        to.absent(s, 7, usize::from(self.cad_id.is_some()), "CAD_ID");
+        to.absent(s, 5, &mut self.qu, "QU");
+        to.absent(s, 6, &mut self.type_, "Type");
+        to.absent(s, 7, &mut self.cad_id, "CAD_ID");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.name.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.lbl_prop.as_deref(), |x, to| {
+                1 => to.one(slot, self.name.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.lbl_prop.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.arithmetic_quantity_approach.as_ref(), |x, to| {
+                3 => to.one(slot, self.arithmetic_quantity_approach.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                4 => to.one(slot, self.value_quantity_approach.as_ref(), |x, to| {
+                4 => to.one(slot, self.value_quantity_approach.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                5 => to.one(slot, self.qu.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.type_.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.cad_id.as_ref(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.qu.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.type_.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.cad_id.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -80,6 +80,19 @@ pub(crate) struct To {
     pub(crate) missing: Vec<Lost>,
     /// The values the XSD's length and digit facets do not admit.
     pub(crate) invalid: Vec<Lost>,
+    // Whether writing leaves the model as the XSD holds it.
+    settling: bool,
+    // The fields of the child elements written so far, of every open element.
+    fields: Vec<u32>,
+    // The open elements: where the fields of their child elements begin,
+    // and where they start in the text.
+    open: Vec<(usize, usize)>,
+    /// Where the elements start whose child elements the XSD does not
+    /// allow, in the order they end. A reader keeps them as written.
+    pub(crate) unfit: Vec<usize>,
+    /// Whether the model is not what a reader of the written text finds:
+    /// an element was written as it was kept, or does not fit the XSD.
+    pub(crate) must_read: bool,
 }
 
 /// A length or digit facet of an XSD simple type.
@@ -126,6 +139,34 @@ impl Restricted for crate::Decimal {
     }
 }
 
+/// A field of the central model that holds child elements.
+pub(crate) trait Held {
+    /// How many it holds.
+    fn count(&self) -> usize;
+    /// Leave none.
+    fn clear(&mut self);
+}
+
+impl<T> Held for Option<T> {
+    fn count(&self) -> usize {
+        usize::from(self.is_some())
+    }
+
+    fn clear(&mut self) {
+        *self = None;
+    }
+}
+
+impl<T> Held for Vec<T> {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn clear(&mut self) {
+        self.clear();
+    }
+}
+
 /// Counts the members of a repeated group by the field that holds them.
 pub(crate) struct Seen([usize; 64]);
 
@@ -168,6 +209,97 @@ impl To {
             lost: Vec::new(),
             missing: Vec::new(),
             invalid: Vec::new(),
+            settling: false,
+            fields: Vec::new(),
+            open: Vec::new(),
+            unfit: Vec::new(),
+            must_read: false,
+        }
+    }
+
+    /// Writing that leaves the model as the XSD holds it: without what the
+    /// XSD has no place for, each element where it is in the written text.
+    /// [`Self::must_read`] says if the model is not what a reader finds there.
+    pub(crate) fn settling(schema: Xsd) -> Self {
+        Self {
+            settling: true,
+            ..Self::new(schema)
+        }
+    }
+
+    /// The model does not show what was written.
+    pub(crate) fn read_instead(&mut self) {
+        self.must_read = true;
+    }
+
+    /// Whether writing leaves the model as the XSD holds it.
+    pub(crate) const fn settles(&self) -> bool {
+        self.settling
+    }
+
+    /// Start an element; it takes its place in the written text.
+    pub(crate) fn start(&mut self, w: &mut Writer, name: &'static str, at: &mut Origin) {
+        let start = w.start(name);
+        if self.settling {
+            *at = Origin(Some(start));
+            self.open.push((self.fields.len(), start));
+        }
+    }
+
+    /// A child element of this field is written.
+    pub(crate) fn wrote(&mut self, field: u32) {
+        if self.settling {
+            self.fields.push(field);
+        }
+    }
+
+    /// End an element: note the required elements that have no value. An
+    /// element whose child elements the XSD does not allow is kept as it
+    /// was written, as a reader of the text keeps it.
+    pub(crate) fn end(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        shape: &Shape,
+        have: u64,
+        kept: &mut Option<Box<Kept>>,
+    ) {
+        self.require(shape, have);
+        w.end(name);
+        let Some((mark, start)) = self.open.pop().filter(|_| self.settling) else {
+            return;
+        };
+        let fits = shape.fits(self.fields.get(mark..).unwrap_or_default());
+        self.fields.truncate(mark);
+        if fits {
+            return;
+        }
+        match w.kept(start) {
+            Some(xml) => {
+                *kept = Some(Box::new(Kept {
+                    schema: self.schema,
+                    xml,
+                }));
+                self.unfit.push(start);
+            }
+            None => self.must_read = true,
+        }
+    }
+
+    /// Leave the members of a repeated group as the XSD holds them: without
+    /// those it has no place for, and in the places it has for them.
+    pub(crate) fn settle<M>(&self, items: &mut Vec<M>, shape: &Shape, field: fn(&M) -> u32) {
+        if !self.settling {
+            return;
+        }
+        let mut seen = Seen::default();
+        items.retain(|m| match shape.slot(field(m)) {
+            Some((_, true)) => true,
+            Some((slot, false)) => seen.next(field(m)) == 1 || slot.many,
+            None => false,
+        });
+        if !items.is_sorted_by_key(|m| shape.place(field(m))) {
+            items.sort_by_key(|m| shape.place(field(m)));
         }
     }
 
@@ -211,6 +343,14 @@ impl To {
         }
     }
 
+    /// The element is written from its fields: what was kept of it as it was
+    /// written elsewhere leaves the model.
+    pub(crate) fn unkeep(&self, kept: &mut Option<Box<Kept>>) {
+        if self.settling {
+            *kept = None;
+        }
+    }
+
     /// The element as written, if the target XSD is the one it was read with.
     /// Every element passes here first, with where it was read from.
     pub(crate) fn kept<'a>(&mut self, kept: Option<&'a Kept>, at: Origin) -> Option<&'a Xml> {
@@ -223,6 +363,7 @@ impl To {
         }
         let kept = kept?;
         if kept.schema == self.schema {
+            self.must_read = true;
             return Some(&kept.xml);
         }
         let here = self.here();
@@ -257,15 +398,41 @@ impl To {
     }
 
     /// Write the text of an element, or note that the target XSD has none.
-    pub(crate) fn value(&mut self, w: &mut Writer, shape: &Shape, value: Option<&str>) {
-        match value {
-            Some(text) if shape.text() => w.text(text),
-            Some(_) => {
-                let here = self.here();
-                self.lose(here, "the target XSD has no text here");
+    /// A reader finds text in every element of a type with text, if only
+    /// an empty one.
+    pub(crate) fn value(&mut self, w: &mut Writer, shape: &Shape, value: &mut Option<String>) {
+        if !shape.text() {
+            if value.is_some() {
+                self.lose_text();
             }
-            None => {}
+            if self.settling {
+                *value = None;
+            }
+        } else if self.settling {
+            w.text(value.get_or_insert_default());
+        } else if let Some(text) = value {
+            w.text(text);
         }
+    }
+
+    /// Write the decimal of an element, or note that the target XSD has none.
+    pub(crate) fn decimal(&mut self, w: &mut Writer, shape: &Shape, value: &mut Option<Decimal>) {
+        match value {
+            Some(number) if shape.text() => w.text(number.lexical()),
+            Some(_) => {
+                self.lose_text();
+                if self.settling {
+                    *value = None;
+                }
+            }
+            // A reader does not take no text for a decimal.
+            None => self.must_read |= shape.text(),
+        }
+    }
+
+    fn lose_text(&mut self) {
+        let here = self.here();
+        self.lose(here, "the target XSD has no text here");
     }
 
     /// Note the required elements of the target XSD that have no value.
@@ -310,23 +477,31 @@ impl To {
         }
     }
 
-    /// Note an attribute that the target XSD has no place for.
-    pub(crate) fn absent_attribute(
+    /// Note an attribute that the target XSD has no place for; it leaves
+    /// the model.
+    pub(crate) fn absent_attribute<T>(
         &mut self,
         shape: &Shape,
         field: u32,
-        present: bool,
+        value: &mut Option<T>,
         name: &str,
     ) {
         if !shape.has(field) {
-            self.lose_attribute(present, name);
+            self.lose_attribute(value.is_some(), name);
+            if self.settling {
+                *value = None;
+            }
         }
     }
 
-    /// Note the child elements that the target XSD has no place for.
-    pub(crate) fn absent(&mut self, shape: &Shape, field: u32, count: usize, name: &str) {
+    /// Note the child elements that the target XSD has no place for; they
+    /// leave the model.
+    pub(crate) fn absent(&mut self, shape: &Shape, field: u32, held: &mut impl Held, name: &str) {
         if !shape.has(field) {
-            self.lose_all(count, name);
+            self.lose_all(held.count(), name);
+            if self.settling {
+                held.clear();
+            }
         }
     }
 
@@ -345,6 +520,7 @@ impl To {
     }
 
     pub(crate) fn lose_root(&mut self) {
+        self.must_read = true;
         self.lose(
             "/GAEB".to_owned(),
             "the target XSD is for another kind of document",
@@ -355,10 +531,11 @@ impl To {
     pub(crate) fn one<T: ?Sized>(
         &mut self,
         slot: &'static Slot,
-        value: Option<&T>,
-        f: impl FnOnce(&T, &mut Self),
+        value: Option<&mut T>,
+        f: impl FnOnce(&mut T, &mut Self),
     ) {
         if let Some(value) = value {
+            self.wrote(slot.field);
             self.enter(slot.name, 0);
             f(value, self);
             self.leave();
@@ -366,33 +543,37 @@ impl To {
     }
 
     /// Write the child elements of one name: all of them, or the first one
-    /// where the target XSD allows only one.
+    /// where the target XSD allows only one. The others leave the model.
     pub(crate) fn all<T>(
         &mut self,
         slot: &'static Slot,
-        values: &[T],
-        mut f: impl FnMut(&T, &mut Self),
+        values: &mut Vec<T>,
+        mut f: impl FnMut(&mut T, &mut Self),
     ) {
         let numbered = values.len() > 1;
         if slot.many {
-            for (i, value) in values.iter().enumerate() {
+            for (i, value) in values.iter_mut().enumerate() {
+                self.wrote(slot.field);
                 self.enter(slot.name, if numbered { i.saturating_add(1) } else { 0 });
                 f(value, self);
                 self.leave();
             }
             return;
         }
-        let Some((first, rest)) = values.split_first() else {
-            return;
-        };
-        for i in 0..rest.len() {
-            self.enter(slot.name, i.saturating_add(2));
+        for i in 1..values.len() {
+            self.enter(slot.name, i.saturating_add(1));
             self.lose_here();
             self.leave();
         }
-        self.enter(slot.name, usize::from(numbered));
-        f(first, self);
-        self.leave();
+        if self.settling {
+            values.truncate(1);
+        }
+        if let Some(first) = values.first_mut() {
+            self.wrote(slot.field);
+            self.enter(slot.name, usize::from(numbered));
+            f(first, self);
+            self.leave();
+        }
     }
 }
 
@@ -642,6 +823,17 @@ pub(crate) fn characters(name: &'static str, element: central::Element<'_>) -> S
         }
     });
     out
+}
+
+/// The first child element of this name.
+pub(crate) fn child<'a>(element: central::Element<'a>, name: &str) -> Option<central::Element<'a>> {
+    let mut found = None;
+    element.children(&mut |child, inner| {
+        if found.is_none() && child == name {
+            found = Some(inner);
+        }
+    });
+    found
 }
 
 /// Whether the element has a child element of this name.

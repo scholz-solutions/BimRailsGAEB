@@ -61,39 +61,40 @@ impl central::VATPart {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.vat_pcnt.as_ref().map(Decimal::lexical));
-        to.absent_attribute(s, 0, self.vat_pcnt.is_some(), "VATPcnt");
-        to.absent(
-            s,
-            1,
-            usize::from(self.total_net_part.is_some()),
-            "TotalNetPart",
-        );
-        to.absent(s, 2, usize::from(self.vat_amount.is_some()), "VATAmount");
+        to.absent_attribute(s, 0, &mut self.vat_pcnt, "VATPcnt");
+        to.absent(s, 1, &mut self.total_net_part, "TotalNetPart");
+        to.absent(s, 2, &mut self.vat_amount, "VATAmount");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.total_net_part.as_ref(), |x, to| {
+                1 => to.one(slot, self.total_net_part.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                2 => to.one(slot, self.vat_amount.as_ref(), |x, to| {
+                2 => to.one(slot, self.vat_amount.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

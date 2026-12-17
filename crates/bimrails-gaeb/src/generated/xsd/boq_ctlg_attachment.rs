@@ -63,28 +63,34 @@ impl central::BoQCtlgAttachment {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, self.attachment.len(), "Attachment");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.attachment, "Attachment");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.all(slot, &self.attachment, |x, to| {
+                0 => to.all(slot, &mut self.attachment, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

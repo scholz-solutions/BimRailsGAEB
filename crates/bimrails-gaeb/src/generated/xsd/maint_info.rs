@@ -59,57 +59,48 @@ impl central::MaintInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.maint_type.is_some()), "MaintType");
-        to.absent(
-            s,
-            1,
-            usize::from(self.process_type.is_some()),
-            "ProcessType",
-        );
-        to.absent(
-            s,
-            2,
-            usize::from(self.contr_trans_date.is_some()),
-            "ContrTransDate",
-        );
-        to.absent(
-            s,
-            3,
-            usize::from(self.contr_trans_time.is_some()),
-            "ContrTransTime",
-        );
-        to.absent(s, 4, usize::from(self.contr_law.is_some()), "ContrLaw");
-        to.absent(s, 5, usize::from(self.deadline.is_some()), "Deadline");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.maint_type, "MaintType");
+        to.absent(s, 1, &mut self.process_type, "ProcessType");
+        to.absent(s, 2, &mut self.contr_trans_date, "ContrTransDate");
+        to.absent(s, 3, &mut self.contr_trans_time, "ContrTransTime");
+        to.absent(s, 4, &mut self.contr_law, "ContrLaw");
+        to.absent(s, 5, &mut self.deadline, "Deadline");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.maint_type.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.process_type.as_ref(), |x, to| {
+                0 => to.one(slot, self.maint_type.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.process_type.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                2 => to.one(slot, self.contr_trans_date.as_ref(), |x, to| {
+                2 => to.one(slot, self.contr_trans_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                3 => to.one(slot, self.contr_trans_time.as_ref(), |x, to| {
+                3 => to.one(slot, self.contr_trans_time.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                4 => to.one(slot, self.contr_law.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.deadline.as_ref(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.contr_law.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.deadline.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

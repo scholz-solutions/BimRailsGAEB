@@ -49,12 +49,7 @@ struct Projection {
 }
 
 impl Projection {
-    fn read(
-        root: Node<'_, '_>,
-        model: Option<&central::Root>,
-        src: Source<'_>,
-        profile: Profile,
-    ) -> Self {
+    fn read(model: Option<&central::Root>, src: Source<'_>, profile: Profile) -> Self {
         let family = family::Family::project(model, profile, src);
         let other = if family.as_ref().is_ok_and(|f| f.positions().is_some()) {
             Vec::new()
@@ -67,7 +62,7 @@ impl Projection {
         Self {
             family: Some(family),
             other,
-            overlong: overlong_decimals(root, profile),
+            overlong: Vec::new(),
             totals: model.map_or_else(Vec::new, |m| measurements::totals(m, profile, src)),
             observations: Observations {
                 widths: vec![],
@@ -240,7 +235,8 @@ impl Document {
     // Write the central model as Canonical XML 2.0 with the XSD it was read
     // with. `name` is the name of the document element.
     fn write_model(&mut self, name: &str, outside: crate::xml::Outside) {
-        let (Some(xsd), Some(model)) = (self.xsd, self.root.as_deref()) else {
+        // Nothing else holds the model yet.
+        let (Some(xsd), Some(model)) = (self.xsd, self.root.as_mut().and_then(Arc::get_mut)) else {
             return;
         };
         let mut to = crate::model::To::new(xsd);
@@ -248,18 +244,8 @@ impl Document {
         w.reserve(self.source.len());
         xsd.write(model, &mut to, &mut w);
         self.written = w.finish().into_bytes().into();
-        // No XSD describes an instruction outside the document element: it
-        // is kept and written, and reported like every part that does not fit.
-        let instructions = outside.targets().map(|target| {
-            Diagnostic::at(
-                "xsd.unfit",
-                format!("processing instruction <?{target}?> outside the document element"),
-                format!("/{name}"),
-                None,
-            )
-        });
         // They come before the parts inside the document element.
-        self.warnings.splice(0..0, instructions.collect::<Vec<_>>());
+        self.warnings.splice(0..0, outside_warnings(&outside, name));
         self.outside = Arc::new(outside);
     }
 
@@ -506,6 +492,23 @@ impl Document {
     }
 }
 
+// No XSD describes an instruction outside the document element: it is kept
+// and written, and reported like every part that does not fit. `name` is
+// the name of the document element.
+fn outside_warnings(outside: &crate::xml::Outside, name: &str) -> Vec<Diagnostic> {
+    outside
+        .targets()
+        .map(|target| {
+            Diagnostic::at(
+                "xsd.unfit",
+                format!("processing instruction <?{target}?> outside the document element"),
+                format!("/{name}"),
+                None,
+            )
+        })
+        .collect()
+}
+
 /// Parse the document as written from its central model.
 pub(super) fn parse_written(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
     let text = std::str::from_utf8(&doc.written)
@@ -601,15 +604,10 @@ pub(super) fn oz(xml: &Xml<'_>, path: &str) -> Option<String> {
     oz_of(node)
 }
 
-// The XSD among those of a profile that the file fits best: the one its
-// GAEBInfo/VersDate names, else one without a date, else the latest.
-fn central_model(
-    root: Node<'_, '_>,
-    profile: Profile,
-) -> Option<(Xsd, central::Root, Vec<crate::xml::Unfit>)> {
-    let date = fields::child(root, "GAEBInfo")
-        .and_then(|n| fields::text(n, "VersDate"))
-        .and_then(|d| lexical::year_month(&d).map(str::to_owned));
+// The XSDs of a profile to read a file with: the one its GAEBInfo/VersDate
+// names, else those without a date, else the latest.
+fn pool(profile: Profile, vers_date: Option<&str>) -> Vec<Xsd> {
+    let date = vers_date.and_then(lexical::year_month);
     let candidates: Vec<Xsd> = Xsd::ALL
         .into_iter()
         .filter(|x| {
@@ -620,7 +618,7 @@ fn central_model(
         .collect();
     let dated = candidates
         .iter()
-        .filter(|x| x.date().is_some() && x.date() == date.as_deref())
+        .filter(|x| x.date().is_some() && x.date() == date)
         .copied()
         .collect::<Vec<_>>();
     let open = candidates
@@ -629,7 +627,7 @@ fn central_model(
         .copied()
         .collect::<Vec<_>>();
     let latest = candidates.iter().map(|x| x.date()).max().flatten();
-    let pool = if !dated.is_empty() {
+    if !dated.is_empty() {
         dated
     } else if !open.is_empty() {
         open
@@ -638,9 +636,18 @@ fn central_model(
             .into_iter()
             .filter(|x| x.date() == latest)
             .collect()
-    };
+    }
+}
+
+// The XSD among those of a profile that the file fits best.
+fn central_model(
+    root: Node<'_, '_>,
+    profile: Profile,
+) -> Option<(Xsd, central::Root, Vec<crate::xml::Unfit>)> {
+    let date = fields::child(root, "GAEBInfo").and_then(|n| fields::text(n, "VersDate"));
     // GAEB 3.1 §5.1 permits two XSDs for X84: read with the one that fits.
-    pool.into_iter()
+    pool(profile, date.as_deref())
+        .into_iter()
         .map(|xsd| {
             let mut r = crate::xml::Reader::new(xsd);
             let model = xsd.read(&mut r, root);
@@ -790,15 +797,16 @@ fn translate(
     let decimals = || {
         let mut widths = Vec::new();
         let fields = fields(root, profile, &mut widths);
-        (fields, widths)
+        (fields, widths, overlong_decimals(root, profile))
     };
-    let content = || Projection::read(root, model, src, profile);
-    let ((fields, widths), mut model) = if root.range().len() < 256 * 1024 {
+    let content = || Projection::read(model, src, profile);
+    let ((fields, widths, overlong), mut model) = if root.range().len() < 256 * 1024 {
         (decimals(), content())
     } else {
         parallel::both(decimals, content)
     };
     model.observations.widths = widths;
+    model.overlong = overlong;
     (fields, Arc::new(model))
 }
 
@@ -889,30 +897,46 @@ fn overlong_decimals(root: Node<'_, '_>, profile: Profile) -> Vec<usize> {
         .collect()
 }
 
+// The widths of a decimal that GAEB limits. `requested` is
+// tgPrjInfo/UPFracDig (GAEB §2.1.2): a requested number of price decimals.
+// Without the request the XSD admits three decimals, as in the BVBS files.
+fn note_widths(
+    parent: &str,
+    field: &Field,
+    requested: Option<usize>,
+    widths: &mut Vec<(usize, Width)>,
+) {
+    let Some(width) = width(parent, field.name, &field.number) else {
+        return;
+    };
+    if let (Width::UnitPrice(_), Some(allowed)) = (&width, requested) {
+        let digits = digits::fraction_digits(&field.number);
+        widths.push((field.offset, Width::PriceFraction { digits, allowed }));
+    }
+    widths.push((field.offset, width));
+}
+
+fn requested_fraction(digits: Option<&str>) -> Option<usize> {
+    digits?.trim().parse().ok()
+}
+
 fn fields(root: Node<'_, '_>, profile: Profile, widths: &mut Vec<(usize, Width)>) -> Vec<Field> {
-    // GAEB §2.1.2, tgPrjInfo/UPFracDig: a requested number of price decimals.
-    // Without the request the XSD admits three decimals, as in the BVBS files.
-    let requested = fields::child(root, "PrjInfo")
-        .and_then(|info| fields::text(info, "UPFracDig"))
-        .and_then(|digits| digits.trim().parse::<usize>().ok());
+    let requested = requested_fraction(
+        fields::child(root, "PrjInfo")
+            .and_then(|info| fields::text(info, "UPFracDig"))
+            .as_deref(),
+    );
     decimal_elements(root, profile)
         .filter_map(|(name, node, parent)| {
-            let number = Decimal::parse(&scalar(node)?)?;
-            let offset = node.range().start;
-            if parent.tag_name().namespace() == Some(profile.namespace)
-                && let Some(width) = width(parent.tag_name().name(), name, &number)
-            {
-                if let (Width::UnitPrice(_), Some(allowed)) = (&width, requested) {
-                    let digits = digits::fraction_digits(&number);
-                    widths.push((offset, Width::PriceFraction { digits, allowed }));
-                }
-                widths.push((offset, width));
-            }
-            Some(Field {
+            let field = Field {
                 name,
-                offset,
-                number,
-            })
+                offset: node.range().start,
+                number: Decimal::parse(&scalar(node)?)?,
+            };
+            if parent.tag_name().namespace() == Some(profile.namespace) {
+                note_widths(parent.tag_name().name(), &field, requested, widths);
+            }
+            Some(field)
         })
         .collect()
 }
@@ -1005,6 +1029,7 @@ mod fields;
 mod invoice;
 mod issue;
 mod limits;
+pub(crate) use limits::MAX_DEPTH;
 mod structure;
 mod sustainability;
 mod text;
@@ -1019,6 +1044,8 @@ pub(crate) mod order;
 mod parallel;
 mod reconcile;
 pub(crate) mod transition;
+mod written;
+pub(crate) use written::Written;
 
 #[cfg(test)]
 mod tests {

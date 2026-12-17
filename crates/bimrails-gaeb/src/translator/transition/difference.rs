@@ -73,14 +73,12 @@ impl Document {
         let xsd = bid
             .xsd
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no XSD for the offer"))?;
-        let mut to = crate::model::To::new(xsd);
-        let mut w =
-            crate::xml::Writer::around(xsd.namespace(), bid.prefix.as_deref(), &bid.outside);
-        xsd.write(&combined, &mut to, &mut w);
-        if let Some(invalid) = to.invalid.first() {
+        let written =
+            crate::translator::Written::new(xsd, combined, bid.prefix.as_ref(), &bid.outside);
+        if let Some(invalid) = written.to.invalid.first() {
             return Err(Diagnostic::unlocated("phase.input", invalid.reason.clone()));
         }
-        let document = Self::read(w.finish().as_bytes());
+        let (document, _) = written.document();
         document.identified()?;
         Ok(document)
     }

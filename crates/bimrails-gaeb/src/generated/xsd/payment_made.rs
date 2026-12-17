@@ -74,77 +74,58 @@ impl central::PaymentMade {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.total_vat.is_some()), "TotalVAT");
-        to.absent(
-            s,
-            1,
-            usize::from(self.discount_amt.is_some()),
-            "DiscountAmt",
-        );
-        to.absent(
-            s,
-            2,
-            usize::from(self.discount_vat_amt.is_some()),
-            "DiscountVATAmt",
-        );
-        to.absent(s, 3, usize::from(self.total.is_some()), "Total");
-        to.absent(
-            s,
-            4,
-            usize::from(self.payment_date.is_some()),
-            "PaymentDate",
-        );
-        to.absent(
-            s,
-            5,
-            usize::from(self.invoice_type.is_some()),
-            "InvoiceType",
-        );
-        to.absent(s, 6, usize::from(self.invoice_no.is_some()), "InvoiceNo");
-        to.absent(s, 7, usize::from(self.payment_no.is_some()), "PaymentNo");
-        to.absent(
-            s,
-            8,
-            usize::from(self.payment_note.is_some()),
-            "PaymentNote",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.total_vat, "TotalVAT");
+        to.absent(s, 1, &mut self.discount_amt, "DiscountAmt");
+        to.absent(s, 2, &mut self.discount_vat_amt, "DiscountVATAmt");
+        to.absent(s, 3, &mut self.total, "Total");
+        to.absent(s, 4, &mut self.payment_date, "PaymentDate");
+        to.absent(s, 5, &mut self.invoice_type, "InvoiceType");
+        to.absent(s, 6, &mut self.invoice_no, "InvoiceNo");
+        to.absent(s, 7, &mut self.payment_no, "PaymentNo");
+        to.absent(s, 8, &mut self.payment_note, "PaymentNote");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.total_vat.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.discount_amt.as_ref(), |x, to| {
+                0 => to.one(slot, self.total_vat.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.discount_amt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                2 => to.one(slot, self.discount_vat_amt.as_ref(), |x, to| {
+                2 => to.one(slot, self.discount_vat_amt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                3 => to.one(slot, self.total.as_ref(), |x, to| to.number(w, slot, x)),
-                4 => to.one(slot, self.payment_date.as_ref(), |x, to| {
+                3 => to.one(slot, self.total.as_mut(), |x, to| to.number(w, slot, x)),
+                4 => to.one(slot, self.payment_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                5 => to.one(slot, self.invoice_type.as_ref(), |x, to| {
+                5 => to.one(slot, self.invoice_type.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                6 => to.one(slot, self.invoice_no.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.payment_no.as_ref(), |x, to| to.text(w, slot, x)),
-                8 => to.one(slot, self.payment_note.as_ref(), |x, to| {
+                6 => to.one(slot, self.invoice_no.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.payment_no.as_mut(), |x, to| to.text(w, slot, x)),
+                8 => to.one(slot, self.payment_note.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -113,31 +113,38 @@ impl central::Th {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.align.as_deref());
         w.field(s, 1, self.class.as_deref());
         w.field(s, 2, self.style.as_deref());
         w.field(s, 3, self.valign.as_deref());
-        to.absent_attribute(s, 0, self.align.is_some(), "align");
-        to.absent_attribute(s, 1, self.class.is_some(), "class");
-        to.absent_attribute(s, 2, self.style.is_some(), "style");
-        to.absent_attribute(s, 3, self.valign.is_some(), "valign");
+        to.absent_attribute(s, 0, &mut self.align, "align");
+        to.absent_attribute(s, 1, &mut self.class, "class");
+        to.absent_attribute(s, 2, &mut self.style, "style");
+        to.absent_attribute(s, 3, &mut self.valign, "valign");
         let have = self.present();
         self.write_items(w, s, to);
-        to.require(s, have);
-        w.end(name);
+        to.settle(&mut self.items, s, central::ThMember::field);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The repeated group, and what the XSD has no place for.
-    fn write_items(&self, w: &mut Writer, s: &'static Shape, to: &mut To) {
+    fn write_items(&mut self, w: &mut Writer, s: &'static Shape, to: &mut To) {
         let mut seen = Seen::default();
-        for m in &self.items {
+        for m in &mut self.items {
             let index = seen.next(m.field());
             match s.slot(m.field()) {
                 Some((slot, true)) => {
@@ -155,7 +162,8 @@ impl central::Th {
         }
     }
 
-    fn write_member(m: &central::ThMember, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+    fn write_member(m: &mut central::ThMember, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+        to.wrote(slot.field);
         match m {
             central::ThMember::P(x) => x.write(w, slot.name, slot.shape(), to),
             central::ThMember::Div(x) => x.write(w, slot.name, slot.shape(), to),

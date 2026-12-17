@@ -550,65 +550,66 @@ impl central::BoQ {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.boq_info.is_some()), "BoQInfo");
-        to.absent(s, 2, usize::from(self.boq_body.is_some()), "BoQBody");
-        to.absent(s, 3, self.lot_grp.len(), "LotGrp");
-        to.absent(s, 4, usize::from(self.ref_boq_name.is_some()), "RefBoQName");
-        to.absent(s, 5, usize::from(self.ref_boq_id.is_some()), "RefBoQID");
-        to.absent(s, 6, self.boq_bkdn.len(), "BoQBkdn");
-        to.absent(s, 7, self.ctlg.len(), "Ctlg");
-        to.absent(s, 8, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(
-            s,
-            9,
-            usize::from(self.ctlg_attachment.is_some()),
-            "CtlgAttachment",
-        );
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.boq_info, "BoQInfo");
+        to.absent(s, 2, &mut self.boq_body, "BoQBody");
+        to.absent(s, 3, &mut self.lot_grp, "LotGrp");
+        to.absent(s, 4, &mut self.ref_boq_name, "RefBoQName");
+        to.absent(s, 5, &mut self.ref_boq_id, "RefBoQID");
+        to.absent(s, 6, &mut self.boq_bkdn, "BoQBkdn");
+        to.absent(s, 7, &mut self.ctlg, "Ctlg");
+        to.absent(s, 8, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 9, &mut self.ctlg_attachment, "CtlgAttachment");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.boq_info.as_deref(), |x, to| {
+                1 => to.one(slot, self.boq_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.boq_body.as_deref(), |x, to| {
+                2 => to.one(slot, self.boq_body.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.all(slot, &self.lot_grp, |x, to| {
+                3 => to.all(slot, &mut self.lot_grp, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.ref_boq_name.as_ref(), |x, to| {
+                4 => to.one(slot, self.ref_boq_name.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                5 => to.one(slot, self.ref_boq_id.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.all(slot, &self.boq_bkdn, |x, to| {
+                5 => to.one(slot, self.ref_boq_id.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.all(slot, &mut self.boq_bkdn, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.all(slot, &self.ctlg, |x, to| {
+                7 => to.all(slot, &mut self.ctlg, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.all(slot, &self.ctlg_assign, |x, to| {
+                8 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                9 => to.one(slot, self.ctlg_attachment.as_deref(), |x, to| {
+                9 => to.one(slot, self.ctlg_attachment.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

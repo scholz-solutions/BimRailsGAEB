@@ -88,32 +88,38 @@ impl central::QtySplit {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.qty_pcnt.is_some()), "QtyPcnt");
-        to.absent(s, 1, usize::from(self.qty.is_some()), "Qty");
-        to.absent(s, 2, self.ctlg_assign.len(), "CtlgAssign");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.qty_pcnt, "QtyPcnt");
+        to.absent(s, 1, &mut self.qty, "Qty");
+        to.absent(s, 2, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.qty_pcnt.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.qty.as_ref(), |x, to| to.number(w, slot, x)),
-                2 => to.all(slot, &self.ctlg_assign, |x, to| {
+                0 => to.one(slot, self.qty_pcnt.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.qty.as_mut(), |x, to| to.number(w, slot, x)),
+                2 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

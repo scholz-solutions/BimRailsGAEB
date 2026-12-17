@@ -391,6 +391,17 @@ impl Shape {
             .map(|(index, slot)| (slot, self.repeats(index)))
     }
 
+    /// Where the XSD holds the elements of a field among its child
+    /// elements: one place for all members of the repeated group.
+    pub(crate) fn place(&self, field: u32) -> Option<usize> {
+        let (index, _) = self.slots().find(|(_, slot)| slot.field == field)?;
+        Some(if self.repeats(index) {
+            self.repeated.0
+        } else {
+            index
+        })
+    }
+
     fn slots(&self) -> impl Iterator<Item = (usize, &'static Slot)> {
         self.particles()
             .iter()
@@ -429,6 +440,12 @@ impl Shape {
     /// allows, in number and order.
     pub(crate) fn admits(&self, fields: &[u32]) -> bool {
         occurrences(self.particles(), fields, 0) == Some(fields.len())
+    }
+
+    /// Whether the type holds these child elements: a type without child
+    /// elements is not asked.
+    pub(crate) fn fits(&self, fields: &[u32]) -> bool {
+        !matches!(self.content, Content::Elements(_)) || self.admits(fields)
     }
 }
 

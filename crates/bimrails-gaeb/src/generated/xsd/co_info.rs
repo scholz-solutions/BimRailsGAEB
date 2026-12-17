@@ -79,47 +79,48 @@ impl central::COInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.co_no.is_some()), "CONo");
-        to.absent(s, 1, usize::from(self.co_phase.is_some()), "COPhase");
-        to.absent(s, 2, usize::from(self.co_status.is_some()), "COStatus");
-        to.absent(s, 3, usize::from(self.co_init.is_some()), "COInit");
-        to.absent(s, 4, usize::from(self.co_reas.is_some()), "COReas");
-        to.absent(
-            s,
-            5,
-            usize::from(self.ref_boq_co_info.is_some()),
-            "RefBoQCOInfo",
-        );
-        to.absent(s, 6, usize::from(self.co_date.is_some()), "CODate");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.co_no, "CONo");
+        to.absent(s, 1, &mut self.co_phase, "COPhase");
+        to.absent(s, 2, &mut self.co_status, "COStatus");
+        to.absent(s, 3, &mut self.co_init, "COInit");
+        to.absent(s, 4, &mut self.co_reas, "COReas");
+        to.absent(s, 5, &mut self.ref_boq_co_info, "RefBoQCOInfo");
+        to.absent(s, 6, &mut self.co_date, "CODate");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.co_no.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.co_phase.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.co_status.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.co_init.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.co_reas.as_deref(), |x, to| {
+                0 => to.one(slot, self.co_no.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.co_phase.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.co_status.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.co_init.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.co_reas.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.ref_boq_co_info.as_ref(), |x, to| {
+                5 => to.one(slot, self.ref_boq_co_info.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                6 => to.one(slot, self.co_date.as_ref(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.co_date.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

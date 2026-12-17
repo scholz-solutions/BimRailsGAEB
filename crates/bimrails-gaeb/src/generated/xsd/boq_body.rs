@@ -560,14 +560,21 @@ impl central::BoQBody {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.itemlist.is_some()), "Itemlist");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.itemlist, "Itemlist");
         let have = self.present();
         if !s.has_group() {
             self.write_items(w, s, to);
@@ -578,21 +585,21 @@ impl central::BoQBody {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.itemlist.as_deref(), |x, to| {
+                0 => to.one(slot, self.itemlist.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 3 => self.write_placed(w, slot, to),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.settle(&mut self.items, s, central::BoQBodyMember::field);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // Members of the repeated group that this XSD holds outside a group:
     // the first one, or all of them where the XSD allows several.
-    fn write_placed(&self, w: &mut Writer, slot: &'static Slot, to: &mut To) {
-        let members = self.items.iter().filter(|m| m.field() == slot.field);
+    fn write_placed(&mut self, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+        let members = self.items.iter_mut().filter(|m| m.field() == slot.field);
         for (i, m) in members.enumerate() {
             to.enter(m.name(), i + 1);
             if i == 0 || slot.many {
@@ -605,9 +612,9 @@ impl central::BoQBody {
     }
 
     // The repeated group, and what the XSD has no place for.
-    fn write_items(&self, w: &mut Writer, s: &'static Shape, to: &mut To) {
+    fn write_items(&mut self, w: &mut Writer, s: &'static Shape, to: &mut To) {
         let mut seen = Seen::default();
-        for m in &self.items {
+        for m in &mut self.items {
             let index = seen.next(m.field());
             match s.slot(m.field()) {
                 Some((slot, true)) => {
@@ -625,7 +632,13 @@ impl central::BoQBody {
         }
     }
 
-    fn write_member(m: &central::BoQBodyMember, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+    fn write_member(
+        m: &mut central::BoQBodyMember,
+        w: &mut Writer,
+        slot: &'static Slot,
+        to: &mut To,
+    ) {
+        to.wrote(slot.field);
         match m {
             central::BoQBodyMember::Remark(x) => x.write(w, slot.name, slot.shape(), to),
             central::BoQBodyMember::PerfDescr(x) => x.write(w, slot.name, slot.shape(), to),

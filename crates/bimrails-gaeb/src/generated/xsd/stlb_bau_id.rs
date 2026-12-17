@@ -66,50 +66,46 @@ impl central::STLBBauID {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(
-            s,
-            0,
-            usize::from(self.art_chr_ident.is_some()),
-            "ArtChrIdent",
-        );
-        to.absent(s, 1, usize::from(self.art_ch_idx.is_some()), "ArtChIdx");
-        to.absent(s, 2, usize::from(self.ch_v_ident.is_some()), "ChVIdent");
-        to.absent(
-            s,
-            3,
-            usize::from(self.outl_text_part.is_some()),
-            "OutlTextPart",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.art_chr_ident, "ArtChrIdent");
+        to.absent(s, 1, &mut self.art_ch_idx, "ArtChIdx");
+        to.absent(s, 2, &mut self.ch_v_ident, "ChVIdent");
+        to.absent(s, 3, &mut self.outl_text_part, "OutlTextPart");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.art_chr_ident.as_ref(), |x, to| {
+                0 => to.one(slot, self.art_chr_ident.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                1 => to.one(slot, self.art_ch_idx.as_ref(), |x, to| {
+                1 => to.one(slot, self.art_ch_idx.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                2 => to.one(slot, self.ch_v_ident.as_ref(), |x, to| {
+                2 => to.one(slot, self.ch_v_ident.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                3 => to.one(slot, self.outl_text_part.as_ref(), |x, to| {
+                3 => to.one(slot, self.outl_text_part.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

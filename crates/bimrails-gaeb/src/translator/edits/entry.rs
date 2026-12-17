@@ -186,7 +186,7 @@ impl Translated<'_, Award> {
                 return Err(self.entry_error("entry unavailable in this profile"));
             }
         };
-        let root = c::Root::GAEB(c::GAEB {
+        let mut root = c::Root::GAEB(c::GAEB {
             award: Some(Box::new(c::Award {
                 boq: Some(Box::new(c::BoQ {
                     boq_body: Some(Box::new(body)),
@@ -198,7 +198,7 @@ impl Translated<'_, Award> {
         });
         let mut to = To::new(xsd);
         let mut w = crate::xml::Writer::new(xsd.namespace(), None);
-        xsd.write(&root, &mut to, &mut w);
+        xsd.write(&mut root, &mut to, &mut w);
         let text = w.finish();
         let xml = crate::translator::parse_text(&text)?;
         let node = xml

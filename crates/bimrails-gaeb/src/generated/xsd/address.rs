@@ -164,60 +164,66 @@ impl central::Address {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.name1.is_some()), "Name1");
-        to.absent(s, 1, usize::from(self.name2.is_some()), "Name2");
-        to.absent(s, 2, usize::from(self.name3.is_some()), "Name3");
-        to.absent(s, 3, usize::from(self.name4.is_some()), "Name4");
-        to.absent(s, 4, usize::from(self.street.is_some()), "Street");
-        to.absent(s, 5, usize::from(self.p_code.is_some()), "PCode");
-        to.absent(s, 6, usize::from(self.city.is_some()), "City");
-        to.absent(s, 7, usize::from(self.country.is_some()), "Country");
-        to.absent(s, 8, usize::from(self.iln.is_some()), "ILN");
-        to.absent(s, 9, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(s, 10, usize::from(self.contact.is_some()), "Contact");
-        to.absent(s, 11, usize::from(self.phone.is_some()), "Phone");
-        to.absent(s, 12, usize::from(self.fax.is_some()), "Fax");
-        to.absent(s, 13, usize::from(self.email.is_some()), "Email");
-        to.absent(s, 14, usize::from(self.vatid.is_some()), "VATID");
-        to.absent(s, 15, self.bank.len(), "Bank");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.name1, "Name1");
+        to.absent(s, 1, &mut self.name2, "Name2");
+        to.absent(s, 2, &mut self.name3, "Name3");
+        to.absent(s, 3, &mut self.name4, "Name4");
+        to.absent(s, 4, &mut self.street, "Street");
+        to.absent(s, 5, &mut self.p_code, "PCode");
+        to.absent(s, 6, &mut self.city, "City");
+        to.absent(s, 7, &mut self.country, "Country");
+        to.absent(s, 8, &mut self.iln, "ILN");
+        to.absent(s, 9, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 10, &mut self.contact, "Contact");
+        to.absent(s, 11, &mut self.phone, "Phone");
+        to.absent(s, 12, &mut self.fax, "Fax");
+        to.absent(s, 13, &mut self.email, "Email");
+        to.absent(s, 14, &mut self.vatid, "VATID");
+        to.absent(s, 15, &mut self.bank, "Bank");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.name1.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.name2.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.name3.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.name4.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.street.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.p_code.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.city.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.country.as_ref(), |x, to| to.text(w, slot, x)),
-                8 => to.one(slot, self.iln.as_ref(), |x, to| to.text(w, slot, x)),
-                9 => to.all(slot, &self.ctlg_assign, |x, to| {
+                0 => to.one(slot, self.name1.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.name2.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.name3.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.name4.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.street.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.p_code.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.city.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.country.as_mut(), |x, to| to.text(w, slot, x)),
+                8 => to.one(slot, self.iln.as_mut(), |x, to| to.text(w, slot, x)),
+                9 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                10 => to.one(slot, self.contact.as_ref(), |x, to| to.text(w, slot, x)),
-                11 => to.one(slot, self.phone.as_ref(), |x, to| to.text(w, slot, x)),
-                12 => to.one(slot, self.fax.as_ref(), |x, to| to.text(w, slot, x)),
-                13 => to.one(slot, self.email.as_ref(), |x, to| to.text(w, slot, x)),
-                14 => to.one(slot, self.vatid.as_ref(), |x, to| to.text(w, slot, x)),
-                15 => to.all(slot, &self.bank, |x, to| {
+                10 => to.one(slot, self.contact.as_mut(), |x, to| to.text(w, slot, x)),
+                11 => to.one(slot, self.phone.as_mut(), |x, to| to.text(w, slot, x)),
+                12 => to.one(slot, self.fax.as_mut(), |x, to| to.text(w, slot, x)),
+                13 => to.one(slot, self.email.as_mut(), |x, to| to.text(w, slot, x)),
+                14 => to.one(slot, self.vatid.as_mut(), |x, to| to.text(w, slot, x)),
+                15 => to.all(slot, &mut self.bank, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

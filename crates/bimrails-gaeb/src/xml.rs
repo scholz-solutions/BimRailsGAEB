@@ -227,6 +227,10 @@ pub(crate) fn path(node: Node<'_, '_>) -> String {
     out
 }
 
+/// What is said of an element whose child elements its XSD does not allow.
+pub(crate) const UNFIT_CHILDREN: &str =
+    "child elements are missing, too many or in the wrong order";
+
 /// Reads elements into the central model as one XSD shapes them.
 pub(crate) struct Reader {
     schema: Xsd,
@@ -386,10 +390,10 @@ impl Reader {
         mark: usize,
     ) -> Option<Box<Kept>> {
         let fields = self.fields.get(mark..).unwrap_or_default();
-        let fits = !matches!(shape.content, shape::Content::Elements(_)) || shape.admits(fields);
+        let fits = shape.fits(fields);
         self.fields.truncate(mark);
         if !fits {
-            self.fail("child elements are missing, too many or in the wrong order".to_owned());
+            self.fail(UNFIT_CHILDREN.to_owned());
         }
         let (message, error) = self.open.pop().flatten()?;
         self.unfit.push(Unfit {
@@ -518,6 +522,75 @@ impl Outside {
     }
 }
 
+/// What a writer notes of the document it writes, so that the document
+/// need not be read to know where its elements are.
+pub(crate) struct Record {
+    /// The elements written, each with where it starts and ends.
+    pub(crate) index: crate::locations::Builder<'static>,
+    /// The elements with nothing but text that were asked for.
+    pub(crate) leaves: Vec<Leaf>,
+    // Which elements with nothing but text to note, by the names of the
+    // element around them and their own.
+    wanted: fn(&str, &str) -> bool,
+    open: Vec<Frame>,
+    /// Whether the notes do not say what a reader of the text finds: it
+    /// holds content that no XSD type wrote, text that a reader trims or
+    /// refuses, or elements nested deeper than a reader follows.
+    pub(crate) must_read: bool,
+}
+
+/// An element with nothing but text, as it was written.
+pub(crate) struct Leaf {
+    /// Where its start tag begins.
+    pub(crate) start: usize,
+    /// The name of the element around it.
+    pub(crate) parent: &'static str,
+    pub(crate) name: &'static str,
+    /// Where its text is in the document.
+    pub(crate) text: Range<usize>,
+}
+
+// An element whose end tag is not written yet.
+struct Frame {
+    name: &'static str,
+    start: usize,
+    // Where its content starts.
+    content: usize,
+    leaf: bool,
+}
+
+impl Record {
+    /// A record that notes the elements with nothing but text that `wanted`
+    /// names by the element around them and their own name.
+    pub(crate) fn new(wanted: fn(&str, &str) -> bool) -> Box<Self> {
+        Box::new(Self {
+            index: crate::locations::Builder::default(),
+            leaves: Vec::new(),
+            wanted,
+            open: Vec::new(),
+            must_read: false,
+        })
+    }
+
+    fn close(&mut self, text_end: usize, end: usize) {
+        self.index.close(end);
+        let Some(closed) = self.open.pop() else {
+            return;
+        };
+        let Some(parent) = self.open.last() else {
+            return;
+        };
+        if closed.leaf && (self.wanted)(parent.name, closed.name) {
+            self.leaves.push(Leaf {
+                start: closed.start,
+                parent: parent.name,
+                name: closed.name,
+                text: closed.content..text_end,
+            });
+        }
+    }
+}
+
 pub(crate) struct Writer {
     // What follows the document element.
     after: String,
@@ -533,6 +606,9 @@ pub(crate) struct Writer {
     // The attributes of the open element; their text is in `scratch`.
     attributes: Vec<Pending>,
     scratch: String,
+    // Where the open start tag begins, and its name.
+    opened: (usize, &'static str),
+    record: Option<Box<Record>>,
 }
 
 // An attribute of the open start tag, as ranges of `Writer::scratch`.
@@ -543,19 +619,36 @@ struct Pending {
     value: Range<usize>,
 }
 
-fn escape_text(out: &mut String, value: &str) {
+// A character that XML 1.0 §2.2 does not allow in a document.
+const fn forbidden(c: char) -> bool {
+    matches!(
+        c,
+        '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}'
+    )
+}
+
+// Returns whether a reader takes the text as it is given here: XML allows
+// every character of it.
+fn escape_text(out: &mut String, value: &str) -> bool {
+    let mut allowed = true;
     for c in value.chars() {
         match c {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
             '\r' => out.push_str("&#xD;"),
-            c => out.push(c),
+            c => {
+                allowed &= !forbidden(c);
+                out.push(c);
+            }
         }
     }
+    allowed
 }
 
-pub(crate) fn escape_attribute(out: &mut String, value: &str) {
+// Returns whether XML allows every character of the value.
+pub(crate) fn escape_attribute(out: &mut String, value: &str) -> bool {
+    let mut allowed = true;
     for c in value.chars() {
         match c {
             '&' => out.push_str("&amp;"),
@@ -564,9 +657,19 @@ pub(crate) fn escape_attribute(out: &mut String, value: &str) {
             '\t' => out.push_str("&#x9;"),
             '\n' => out.push_str("&#xA;"),
             '\r' => out.push_str("&#xD;"),
-            c => out.push(c),
+            c => {
+                allowed &= !forbidden(c);
+                out.push(c);
+            }
         }
     }
+    allowed
+}
+
+// Whether a reader trims the text: it begins or ends with white space.
+fn trimmable(value: &str) -> bool {
+    let space = |c: Option<&u8>| c.is_some_and(|c| matches!(c, b' ' | b'\t' | b'\r' | b'\n'));
+    space(value.as_bytes().first()) || space(value.as_bytes().last())
 }
 
 impl Writer {
@@ -581,6 +684,55 @@ impl Writer {
             foreign: None,
             attributes: Vec::new(),
             scratch: String::new(),
+            opened: (0, ""),
+            record: None,
+        }
+    }
+
+    /// Note the document while it is written.
+    pub(crate) fn recording(mut self, record: Box<Record>) -> Self {
+        self.record = Some(record);
+        self
+    }
+
+    /// The document and what was noted of it.
+    pub(crate) fn finish_recorded(mut self) -> (String, Option<Box<Record>>) {
+        let record = self.record.take();
+        (self.finish(), record)
+    }
+
+    /// The element that starts at `start` and has just ended, as a reader
+    /// of the document keeps an element that does not fit its XSD.
+    pub(crate) fn kept(&self, start: usize) -> Option<Xml> {
+        let element = self.out.get(start..)?;
+        // The element alone lacks the namespaces declared around it.
+        let mut text = String::with_capacity(element.len().saturating_add(64));
+        text.push_str("<x");
+        let mut bound: Vec<&str> = Vec::new();
+        for (prefix, uri) in self.scopes.iter().rev().flatten() {
+            if bound.contains(&prefix.as_str()) {
+                continue;
+            }
+            bound.push(prefix);
+            if prefix.is_empty() {
+                text.push_str(" xmlns=\"");
+            } else {
+                let _ = write!(text, " xmlns:{prefix}=\"");
+            }
+            escape_attribute(&mut text, uri);
+            text.push('"');
+        }
+        text.push('>');
+        text.push_str(element);
+        text.push_str("</x>");
+        let xml = roxmltree::Document::parse(&text).ok()?;
+        xml.root_element().first_element_child().map(Xml::of)
+    }
+
+    // The document holds what the record cannot describe.
+    fn read_instead(&mut self) {
+        if let Some(record) = &mut self.record {
+            record.must_read = true;
         }
     }
 
@@ -646,6 +798,7 @@ impl Writer {
 
     fn start_name(&mut self, name: &Name) {
         self.flush();
+        self.read_instead();
         self.out.push('<');
         Self::qualified(&mut self.out, name);
         self.begin();
@@ -653,11 +806,49 @@ impl Writer {
     }
 
     /// Open an element of the XSD's namespace. Attributes follow, sorted.
-    pub(crate) fn start(&mut self, local: &str) {
+    /// Returns where the element starts in the document.
+    pub(crate) fn start(&mut self, local: &'static str) -> usize {
         self.flush();
+        let start = self.out.len();
+        self.opened = (start, local);
         self.out.push('<');
         self.own(local);
         self.begin();
+        start
+    }
+
+    // The value of an attribute without a namespace of the open start tag.
+    fn pending(&self, local: &str) -> Option<&str> {
+        let part = |range: &Range<usize>| self.scratch.get(range.clone());
+        self.attributes
+            .iter()
+            .find(|a| a.namespace.is_none() && part(&a.local) == Some(local))
+            .and_then(|a| part(&a.value))
+    }
+
+    // Note the element whose start tag is complete.
+    fn note(&mut self, foreign: bool) {
+        let Some(mut record) = self.record.take() else {
+            return;
+        };
+        if !foreign {
+            let (start, name) = self.opened;
+            // K13: a reader follows no more than this many levels.
+            record.must_read |= record.open.len() >= crate::translator::MAX_DEPTH;
+            if let Some(parent) = record.open.last_mut() {
+                parent.leaf = false;
+            }
+            record
+                .index
+                .open(start, None, name, |local| self.pending(local));
+            record.open.push(Frame {
+                name,
+                start,
+                content: self.out.len(),
+                leaf: true,
+            });
+        }
+        self.record = Some(record);
     }
 
     fn keep(&mut self, text: &str) -> Range<usize> {
@@ -756,6 +947,7 @@ impl Writer {
         if let Some(frame) = self.scopes.last_mut() {
             frame.extend(declarations);
         }
+        let mut allowed = true;
         let scratch = &self.scratch;
         let part = |range: &Range<usize>| scratch.get(range.clone()).unwrap_or_default();
         let key = |a: &Pending| (a.namespace.as_ref().map_or_default(part), part(&a.local));
@@ -768,18 +960,26 @@ impl Writer {
             }
             self.out.push_str(part(&attribute.local));
             self.out.push_str("=\"");
-            escape_attribute(&mut self.out, part(&attribute.value));
+            allowed &= escape_attribute(&mut self.out, part(&attribute.value));
             self.out.push('"');
         }
         self.out.push('>');
+        if !allowed {
+            self.read_instead();
+        }
+        self.note(foreign.is_some());
     }
 
     pub(crate) fn end(&mut self, local: &str) {
         self.flush();
         self.scopes.pop();
+        let text_end = self.out.len();
         self.out.push_str("</");
         self.own(local);
         self.out.push('>');
+        if let Some(record) = &mut self.record {
+            record.close(text_end, self.out.len());
+        }
     }
 
     fn end_name(&mut self, name: &Name) {
@@ -793,7 +993,9 @@ impl Writer {
     /// Character data of the open element.
     pub(crate) fn text(&mut self, value: &str) {
         self.flush();
-        escape_text(&mut self.out, value);
+        if !escape_text(&mut self.out, value) || trimmable(value) {
+            self.read_instead();
+        }
     }
 
     /// The attribute that holds a field, if the XSD has one for it.
@@ -820,13 +1022,13 @@ impl Writer {
     }
 
     /// A child element with text only.
-    pub(crate) fn text_element(&mut self, local: &str, value: &str) {
+    pub(crate) fn text_element(&mut self, local: &'static str, value: &str) {
         self.start(local);
         self.text(value);
         self.end(local);
     }
 
-    pub(crate) fn decimal_element(&mut self, local: &str, value: &Decimal) {
+    pub(crate) fn decimal_element(&mut self, local: &'static str, value: &Decimal) {
         self.text_element(local, value.lexical());
     }
 
@@ -851,7 +1053,8 @@ impl Writer {
     }
 
     /// An element of the XSD's namespace whose content is kept as written.
-    pub(crate) fn xml_as(&mut self, local: &str, xml: &Xml) {
+    pub(crate) fn xml_as(&mut self, local: &'static str, xml: &Xml) {
+        self.read_instead();
         self.start(local);
         self.xml_rest(xml);
         self.end(local);

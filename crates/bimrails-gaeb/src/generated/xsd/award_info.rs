@@ -789,112 +789,98 @@ impl central::AwardInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.boq_id.is_some()), "BoQID");
-        to.absent(s, 1, usize::from(self.cat.is_some()), "Cat");
-        to.absent(
-            s,
-            2,
-            usize::from(self.special_type.is_some()),
-            "SpecialType",
-        );
-        to.absent(s, 3, usize::from(self.cur.is_some()), "Cur");
-        to.absent(s, 4, usize::from(self.cur_lbl.is_some()), "CurLbl");
-        to.absent(s, 5, usize::from(self.bid_date.is_some()), "BidDate");
-        to.absent(s, 6, usize::from(self.open_date.is_some()), "OpenDate");
-        to.absent(s, 7, usize::from(self.open_time.is_some()), "OpenTime");
-        to.absent(s, 8, usize::from(self.eval_end.is_some()), "EvalEnd");
-        to.absent(s, 9, usize::from(self.subm_loc.is_some()), "SubmLoc");
-        to.absent(s, 10, usize::from(self.cnst_start.is_some()), "CnstStart");
-        to.absent(s, 11, usize::from(self.cnst_end.is_some()), "CnstEnd");
-        to.absent(s, 12, usize::from(self.contr_no.is_some()), "ContrNo");
-        to.absent(s, 13, usize::from(self.contr_date.is_some()), "ContrDate");
-        to.absent(s, 14, usize::from(self.accept_type.is_some()), "AcceptType");
-        to.absent(s, 15, usize::from(self.accept_date.is_some()), "AcceptDate");
-        to.absent(s, 16, usize::from(self.warr_dur.is_some()), "WarrDur");
-        to.absent(s, 17, usize::from(self.warr_unit.is_some()), "WarrUnit");
-        to.absent(s, 18, usize::from(self.warr_end.is_some()), "WarrEnd");
-        to.absent(
-            s,
-            19,
-            usize::from(self.perform_pcnt.is_some()),
-            "PerformPcnt",
-        );
-        to.absent(
-            s,
-            20,
-            usize::from(self.warrant_pcnt.is_some()),
-            "WarrantPcnt",
-        );
-        to.absent(s, 21, self.co_info.len(), "COInfo");
-        to.absent(s, 22, usize::from(self.maint_info.is_some()), "MaintInfo");
-        to.absent(s, 23, self.cash_discount.len(), "CashDiscount");
-        to.absent(s, 24, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(
-            s,
-            25,
-            usize::from(self.mast_agr_info.is_some()),
-            "MastAgrInfo",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.boq_id, "BoQID");
+        to.absent(s, 1, &mut self.cat, "Cat");
+        to.absent(s, 2, &mut self.special_type, "SpecialType");
+        to.absent(s, 3, &mut self.cur, "Cur");
+        to.absent(s, 4, &mut self.cur_lbl, "CurLbl");
+        to.absent(s, 5, &mut self.bid_date, "BidDate");
+        to.absent(s, 6, &mut self.open_date, "OpenDate");
+        to.absent(s, 7, &mut self.open_time, "OpenTime");
+        to.absent(s, 8, &mut self.eval_end, "EvalEnd");
+        to.absent(s, 9, &mut self.subm_loc, "SubmLoc");
+        to.absent(s, 10, &mut self.cnst_start, "CnstStart");
+        to.absent(s, 11, &mut self.cnst_end, "CnstEnd");
+        to.absent(s, 12, &mut self.contr_no, "ContrNo");
+        to.absent(s, 13, &mut self.contr_date, "ContrDate");
+        to.absent(s, 14, &mut self.accept_type, "AcceptType");
+        to.absent(s, 15, &mut self.accept_date, "AcceptDate");
+        to.absent(s, 16, &mut self.warr_dur, "WarrDur");
+        to.absent(s, 17, &mut self.warr_unit, "WarrUnit");
+        to.absent(s, 18, &mut self.warr_end, "WarrEnd");
+        to.absent(s, 19, &mut self.perform_pcnt, "PerformPcnt");
+        to.absent(s, 20, &mut self.warrant_pcnt, "WarrantPcnt");
+        to.absent(s, 21, &mut self.co_info, "COInfo");
+        to.absent(s, 22, &mut self.maint_info, "MaintInfo");
+        to.absent(s, 23, &mut self.cash_discount, "CashDiscount");
+        to.absent(s, 24, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 25, &mut self.mast_agr_info, "MastAgrInfo");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.boq_id.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.cat.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.special_type.as_ref(), |x, to| {
+                0 => to.one(slot, self.boq_id.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.cat.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.special_type.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                3 => to.one(slot, self.cur.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.cur_lbl.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.bid_date.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.open_date.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.open_time.as_ref(), |x, to| to.text(w, slot, x)),
-                8 => to.one(slot, self.eval_end.as_ref(), |x, to| to.text(w, slot, x)),
-                9 => to.one(slot, self.subm_loc.as_ref(), |x, to| to.text(w, slot, x)),
-                10 => to.one(slot, self.cnst_start.as_ref(), |x, to| to.text(w, slot, x)),
-                11 => to.one(slot, self.cnst_end.as_ref(), |x, to| to.text(w, slot, x)),
-                12 => to.one(slot, self.contr_no.as_ref(), |x, to| to.text(w, slot, x)),
-                13 => to.one(slot, self.contr_date.as_ref(), |x, to| to.text(w, slot, x)),
-                14 => to.one(slot, self.accept_type.as_ref(), |x, to| to.text(w, slot, x)),
-                15 => to.one(slot, self.accept_date.as_ref(), |x, to| to.text(w, slot, x)),
-                16 => to.one(slot, self.warr_dur.as_ref(), |x, to| to.number(w, slot, x)),
-                17 => to.one(slot, self.warr_unit.as_ref(), |x, to| to.text(w, slot, x)),
-                18 => to.one(slot, self.warr_end.as_ref(), |x, to| to.text(w, slot, x)),
-                19 => to.one(slot, self.perform_pcnt.as_ref(), |x, to| {
+                3 => to.one(slot, self.cur.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.cur_lbl.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.bid_date.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.open_date.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.open_time.as_mut(), |x, to| to.text(w, slot, x)),
+                8 => to.one(slot, self.eval_end.as_mut(), |x, to| to.text(w, slot, x)),
+                9 => to.one(slot, self.subm_loc.as_mut(), |x, to| to.text(w, slot, x)),
+                10 => to.one(slot, self.cnst_start.as_mut(), |x, to| to.text(w, slot, x)),
+                11 => to.one(slot, self.cnst_end.as_mut(), |x, to| to.text(w, slot, x)),
+                12 => to.one(slot, self.contr_no.as_mut(), |x, to| to.text(w, slot, x)),
+                13 => to.one(slot, self.contr_date.as_mut(), |x, to| to.text(w, slot, x)),
+                14 => to.one(slot, self.accept_type.as_mut(), |x, to| to.text(w, slot, x)),
+                15 => to.one(slot, self.accept_date.as_mut(), |x, to| to.text(w, slot, x)),
+                16 => to.one(slot, self.warr_dur.as_mut(), |x, to| to.number(w, slot, x)),
+                17 => to.one(slot, self.warr_unit.as_mut(), |x, to| to.text(w, slot, x)),
+                18 => to.one(slot, self.warr_end.as_mut(), |x, to| to.text(w, slot, x)),
+                19 => to.one(slot, self.perform_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                20 => to.one(slot, self.warrant_pcnt.as_ref(), |x, to| {
+                20 => to.one(slot, self.warrant_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                21 => to.all(slot, &self.co_info, |x, to| {
+                21 => to.all(slot, &mut self.co_info, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                22 => to.one(slot, self.maint_info.as_deref(), |x, to| {
+                22 => to.one(slot, self.maint_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                23 => to.all(slot, &self.cash_discount, |x, to| {
+                23 => to.all(slot, &mut self.cash_discount, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                24 => to.all(slot, &self.ctlg_assign, |x, to| {
+                24 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                25 => to.one(slot, self.mast_agr_info.as_deref(), |x, to| {
+                25 => to.one(slot, self.mast_agr_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -40,7 +40,7 @@ def emit_roots(o: Out, schemas: list[Schema], variant_of: dict[int, Variant]) ->
     o("    }")
     o()
     o(
-        "    pub(crate) fn write(self, root: &central::Root, to: &mut To, w: &mut Writer) {"
+        "    pub(crate) fn write(self, root: &mut central::Root, to: &mut To, w: &mut Writer) {"
     )
     o("        match (self, root) {")
     for root, group in by_root.items():

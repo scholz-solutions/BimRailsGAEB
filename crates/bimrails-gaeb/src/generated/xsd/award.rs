@@ -782,27 +782,29 @@ impl central::Award {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.dp.is_some()), "DP");
-        to.absent(s, 1, usize::from(self.award_info.is_some()), "AwardInfo");
-        to.absent(s, 2, usize::from(self.own.is_some()), "OWN");
-        to.absent(s, 3, self.requester.len(), "Requester");
-        to.absent(s, 4, usize::from(self.ctr.is_some()), "CTR");
-        to.absent(s, 5, self.add_text.len(), "AddText");
-        to.absent(s, 6, usize::from(self.boq.is_some()), "BoQ");
-        to.absent(s, 7, usize::from(self.wg_change.is_some()), "WgChange");
-        to.absent(
-            s,
-            10,
-            usize::from(self.indiv_agr_info.is_some()),
-            "IndivAgrInfo",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.dp, "DP");
+        to.absent(s, 1, &mut self.award_info, "AwardInfo");
+        to.absent(s, 2, &mut self.own, "OWN");
+        to.absent(s, 3, &mut self.requester, "Requester");
+        to.absent(s, 4, &mut self.ctr, "CTR");
+        to.absent(s, 5, &mut self.add_text, "AddText");
+        to.absent(s, 6, &mut self.boq, "BoQ");
+        to.absent(s, 7, &mut self.wg_change, "WgChange");
+        to.absent(s, 10, &mut self.indiv_agr_info, "IndivAgrInfo");
         let have = self.present();
         if !s.has_group() {
             self.write_items(w, s, to);
@@ -813,42 +815,42 @@ impl central::Award {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.dp.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.award_info.as_deref(), |x, to| {
+                0 => to.one(slot, self.dp.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.award_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.own.as_deref(), |x, to| {
+                2 => to.one(slot, self.own.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.all(slot, &self.requester, |x, to| {
+                3 => to.all(slot, &mut self.requester, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.ctr.as_deref(), |x, to| {
+                4 => to.one(slot, self.ctr.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.all(slot, &self.add_text, |x, to| {
+                5 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                6 => to.one(slot, self.boq.as_deref(), |x, to| {
+                6 => to.one(slot, self.boq.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.one(slot, self.wg_change.as_deref(), |x, to| {
+                7 => to.one(slot, self.wg_change.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                10 => to.one(slot, self.indiv_agr_info.as_deref(), |x, to| {
+                10 => to.one(slot, self.indiv_agr_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.settle(&mut self.items, s, central::AwardMember::field);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The repeated group, and what the XSD has no place for.
-    fn write_items(&self, w: &mut Writer, s: &'static Shape, to: &mut To) {
+    fn write_items(&mut self, w: &mut Writer, s: &'static Shape, to: &mut To) {
         let mut seen = Seen::default();
-        for m in &self.items {
+        for m in &mut self.items {
             let index = seen.next(m.field());
             match s.slot(m.field()) {
                 Some((slot, true)) => {
@@ -866,7 +868,13 @@ impl central::Award {
         }
     }
 
-    fn write_member(m: &central::AwardMember, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+    fn write_member(
+        m: &mut central::AwardMember,
+        w: &mut Writer,
+        slot: &'static Slot,
+        to: &mut To,
+    ) {
+        to.wrote(slot.field);
         match m {
             central::AwardMember::CnstSite(x) => x.write(w, slot.name, slot.shape(), to),
             central::AwardMember::NotifSite(x) => x.write(w, slot.name, slot.shape(), to),

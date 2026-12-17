@@ -76,38 +76,44 @@ impl central::GAEBInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.version.is_some()), "Version");
-        to.absent(s, 1, usize::from(self.vers_date.is_some()), "VersDate");
-        to.absent(s, 2, usize::from(self.date.is_some()), "Date");
-        to.absent(s, 3, usize::from(self.time.is_some()), "Time");
-        to.absent(s, 4, usize::from(self.prog_system.is_some()), "ProgSystem");
-        to.absent(s, 5, usize::from(self.prog_name.is_some()), "ProgName");
-        to.absent(s, 6, usize::from(self.certific.is_some()), "Certific");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.version, "Version");
+        to.absent(s, 1, &mut self.vers_date, "VersDate");
+        to.absent(s, 2, &mut self.date, "Date");
+        to.absent(s, 3, &mut self.time, "Time");
+        to.absent(s, 4, &mut self.prog_system, "ProgSystem");
+        to.absent(s, 5, &mut self.prog_name, "ProgName");
+        to.absent(s, 6, &mut self.certific, "Certific");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.version.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.vers_date.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.date.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.time.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.prog_system.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.prog_name.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.certific.as_ref(), |x, to| to.text(w, slot, x)),
+                0 => to.one(slot, self.version.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.vers_date.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.date.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.time.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.prog_system.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.prog_name.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.certific.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

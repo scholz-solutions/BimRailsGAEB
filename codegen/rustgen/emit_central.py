@@ -570,5 +570,18 @@ def value_only(c: Central) -> list[str]:
             lines.append(
                 f"        to.lose_all(usize::from(self.{f.rust}.is_some()), {rust_str(f.name)});"
             )
-    lines += ["        to.leave();", "        self.value.clone()", "    }", "}"]
+    lines += [
+        "        to.leave();",
+        "        self.value.clone()",
+        "    }",
+        "",
+        "    /// Leave the text alone, as such an XSD holds the element.",
+        f"    pub(crate) fn keep_only(&mut self, value: {t}) {{",
+        "        *self = Self {",
+        "            value: Some(value),",
+        "            ..Self::default()",
+        "        };",
+        "    }",
+        "}",
+    ]
     return lines

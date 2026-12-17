@@ -99,79 +99,70 @@ impl central::InvoiceInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.invoice_no.is_some()), "InvoiceNo");
-        to.absent(
-            s,
-            1,
-            usize::from(self.invoice_date.is_some()),
-            "InvoiceDate",
-        );
-        to.absent(s, 2, usize::from(self.cur.is_some()), "Cur");
-        to.absent(s, 3, usize::from(self.cur_lbl.is_some()), "CurLbl");
-        to.absent(
-            s,
-            4,
-            usize::from(self.standard_text.is_some()),
-            "StandardText",
-        );
-        to.absent(s, 5, usize::from(self.valuta_date.is_some()), "ValutaDate");
-        to.absent(s, 6, self.add_text.len(), "AddText");
-        to.absent(s, 7, self.totals.len(), "Totals");
-        to.absent(
-            s,
-            8,
-            usize::from(self.invoice_totals_gross.is_some()),
-            "InvoiceTotalsGross",
-        );
-        to.absent(s, 9, self.cash_discount.len(), "CashDiscount");
-        to.absent(s, 10, usize::from(self.id_no.is_some()), "IDNo");
-        to.absent(s, 11, usize::from(self.address.is_some()), "Address");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.invoice_no, "InvoiceNo");
+        to.absent(s, 1, &mut self.invoice_date, "InvoiceDate");
+        to.absent(s, 2, &mut self.cur, "Cur");
+        to.absent(s, 3, &mut self.cur_lbl, "CurLbl");
+        to.absent(s, 4, &mut self.standard_text, "StandardText");
+        to.absent(s, 5, &mut self.valuta_date, "ValutaDate");
+        to.absent(s, 6, &mut self.add_text, "AddText");
+        to.absent(s, 7, &mut self.totals, "Totals");
+        to.absent(s, 8, &mut self.invoice_totals_gross, "InvoiceTotalsGross");
+        to.absent(s, 9, &mut self.cash_discount, "CashDiscount");
+        to.absent(s, 10, &mut self.id_no, "IDNo");
+        to.absent(s, 11, &mut self.address, "Address");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.invoice_no.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.invoice_date.as_ref(), |x, to| {
+                0 => to.one(slot, self.invoice_no.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.invoice_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                2 => to.one(slot, self.cur.as_deref(), |x, to| {
+                2 => to.one(slot, self.cur.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.cur_lbl.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.standard_text.as_ref(), |x, to| {
+                3 => to.one(slot, self.cur_lbl.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.standard_text.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                5 => to.one(slot, self.valuta_date.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.all(slot, &self.add_text, |x, to| {
+                5 => to.one(slot, self.valuta_date.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.all(slot, &self.totals, |x, to| {
+                7 => to.all(slot, &mut self.totals, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.one(slot, self.invoice_totals_gross.as_ref(), |x, to| {
+                8 => to.one(slot, self.invoice_totals_gross.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                9 => to.all(slot, &self.cash_discount, |x, to| {
+                9 => to.all(slot, &mut self.cash_discount, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                10 => to.one(slot, self.id_no.as_ref(), |x, to| to.text(w, slot, x)),
-                11 => to.one(slot, self.address.as_deref(), |x, to| {
+                10 => to.one(slot, self.id_no.as_mut(), |x, to| to.text(w, slot, x)),
+                11 => to.one(slot, self.address.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

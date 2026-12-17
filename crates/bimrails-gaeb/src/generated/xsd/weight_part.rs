@@ -57,32 +57,38 @@ impl central::WeightPart {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.weight.is_some()), "Weight");
-        to.absent(s, 1, usize::from(self.uw.is_some()), "UW");
-        to.absent(s, 2, usize::from(self.base.is_some()), "Base");
-        to.absent(s, 3, usize::from(self.unit_base.is_some()), "UnitBase");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.weight, "Weight");
+        to.absent(s, 1, &mut self.uw, "UW");
+        to.absent(s, 2, &mut self.base, "Base");
+        to.absent(s, 3, &mut self.unit_base, "UnitBase");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.weight.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.uw.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.base.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.unit_base.as_ref(), |x, to| to.text(w, slot, x)),
+                0 => to.one(slot, self.weight.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.uw.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.base.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.unit_base.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

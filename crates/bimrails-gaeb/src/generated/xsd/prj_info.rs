@@ -294,83 +294,74 @@ impl central::PrjInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.name_prj.is_some()), "NamePrj");
-        to.absent(s, 1, usize::from(self.prj_id.is_some()), "PrjID");
-        to.absent(s, 2, usize::from(self.lbl_prj.is_some()), "LblPrj");
-        to.absent(s, 3, usize::from(self.descrip.is_some()), "Descrip");
-        to.absent(s, 4, usize::from(self.cur.is_some()), "Cur");
-        to.absent(s, 5, usize::from(self.cur_lbl.is_some()), "CurLbl");
-        to.absent(
-            s,
-            6,
-            usize::from(self.bid_comm_perm.is_some()),
-            "BidCommPerm",
-        );
-        to.absent(
-            s,
-            7,
-            usize::from(self.alter_bid_perm.is_some()),
-            "AlterBidPerm",
-        );
-        to.absent(s, 8, self.add_text.len(), "AddText");
-        to.absent(s, 9, usize::from(self.up_frac_dig.is_some()), "UPFracDig");
-        to.absent(s, 10, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(
-            s,
-            11,
-            usize::from(self.ref_prj_name.is_some()),
-            "RefPrjName",
-        );
-        to.absent(s, 12, usize::from(self.ref_prj_id.is_some()), "RefPrjID");
-        to.absent(s, 13, self.communication.len(), "Communication");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.name_prj, "NamePrj");
+        to.absent(s, 1, &mut self.prj_id, "PrjID");
+        to.absent(s, 2, &mut self.lbl_prj, "LblPrj");
+        to.absent(s, 3, &mut self.descrip, "Descrip");
+        to.absent(s, 4, &mut self.cur, "Cur");
+        to.absent(s, 5, &mut self.cur_lbl, "CurLbl");
+        to.absent(s, 6, &mut self.bid_comm_perm, "BidCommPerm");
+        to.absent(s, 7, &mut self.alter_bid_perm, "AlterBidPerm");
+        to.absent(s, 8, &mut self.add_text, "AddText");
+        to.absent(s, 9, &mut self.up_frac_dig, "UPFracDig");
+        to.absent(s, 10, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 11, &mut self.ref_prj_name, "RefPrjName");
+        to.absent(s, 12, &mut self.ref_prj_id, "RefPrjID");
+        to.absent(s, 13, &mut self.communication, "Communication");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.name_prj.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.prj_id.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.lbl_prj.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.descrip.as_deref(), |x, to| {
+                0 => to.one(slot, self.name_prj.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.prj_id.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.lbl_prj.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.descrip.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.cur.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.cur_lbl.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.bid_comm_perm.as_ref(), |x, to| {
+                4 => to.one(slot, self.cur.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.cur_lbl.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.bid_comm_perm.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                7 => to.one(slot, self.alter_bid_perm.as_ref(), |x, to| {
+                7 => to.one(slot, self.alter_bid_perm.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                8 => to.all(slot, &self.add_text, |x, to| {
+                8 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                9 => to.one(slot, self.up_frac_dig.as_ref(), |x, to| {
+                9 => to.one(slot, self.up_frac_dig.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                10 => to.all(slot, &self.ctlg_assign, |x, to| {
+                10 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                11 => to.one(slot, self.ref_prj_name.as_ref(), |x, to| {
+                11 => to.one(slot, self.ref_prj_name.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                12 => to.one(slot, self.ref_prj_id.as_ref(), |x, to| to.text(w, slot, x)),
-                13 => to.all(slot, &self.communication, |x, to| {
+                12 => to.one(slot, self.ref_prj_id.as_mut(), |x, to| to.text(w, slot, x)),
+                13 => to.all(slot, &mut self.communication, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

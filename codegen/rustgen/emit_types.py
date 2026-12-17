@@ -272,7 +272,7 @@ class TypeWriter:
         self, o: Out, c: Central, ids: dict[str, int], variants: list[Variant]
     ) -> None:
         o("    pub(crate) fn write(")
-        o("        &self,")
+        o("        &mut self,")
         o("        w: &mut Writer,")
         o("        name: &'static str,")
         o("        s: &'static Shape,")
@@ -283,7 +283,8 @@ class TypeWriter:
         o("            w.xml(xml);")
         o("            return;")
         o("        }")
-        o("        w.start(name);")
+        o("        to.unkeep(&mut self.kept);")
+        o("        to.start(w, name, &mut self.at);")
         self.write_head(o, c, ids)
         arms = Out()
         for cf in c.flat():
@@ -315,8 +316,9 @@ class TypeWriter:
             o("        }")
         elif c.has_items:
             o("        self.write_items(w, s, to);")
-        o("        to.require(s, have);")
-        o("        w.end(name);")
+        if c.has_items:
+            o(f"        to.settle(&mut self.items, s, central::{c.rust}Member::field);")
+        o("        to.end(w, name, s, have, &mut self.kept);")
         o("    }")
         if placed:
             self.write_placed(o)
@@ -333,24 +335,12 @@ class TypeWriter:
                 )
                 o(f"        w.field(s, {ids[cf.key]}, {value});")
         if c.value:
-            value = (
-                "self.value.as_deref()"
-                if c.value == "text"
-                else "self.value.as_ref().map(Decimal::lexical)"
-            )
-            o(f"        to.value(w, s, {value});")
+            write = "value" if c.value == "text" else "decimal"
+            o(f"        to.{write}(w, s, &mut self.value);")
         for cf in c.flat():
             name = rust_str(cf.name)
-            if cf.attr:
-                o(
-                    f"        to.absent_attribute(s, {ids[cf.key]}, self.{cf.rust}.is_some(), {name});"
-                )
-            elif cf.many:
-                o(f"        to.absent(s, {ids[cf.key]}, self.{cf.rust}.len(), {name});")
-            else:
-                o(
-                    f"        to.absent(s, {ids[cf.key]}, usize::from(self.{cf.rust}.is_some()), {name});"
-                )
+            absent = "absent_attribute" if cf.attr else "absent"
+            o(f"        to.{absent}(s, {ids[cf.key]}, &mut self.{cf.rust}, {name});")
 
     def write_leaf(self, kind: str, x: str, *, checked: bool) -> str:
         """Write the simple value `x` as the element of `slot`."""
@@ -361,22 +351,26 @@ class TypeWriter:
         element = {"text": "text_element", "number": "decimal_element"}[kind]
         return f"w.{element}(slot.name, {x})"
 
-    def write_value(self, c: Central, cf: CentralField, lost: str) -> str:
-        """Write the central value `x` in the place of `slot`; `lost` is what
-        to do when the value has no form in this XSD."""
+    def write_value(self, c: Central, cf: CentralField, lost: str, place: str) -> str:
+        """Write the central value `x` in the place of `slot` and leave it as
+        this XSD holds it; `lost` is what to do when the value has no form in
+        this XSD, and `place` is the value to assign to."""
 
         def one(t: str) -> str:
             if cf.open:
-                out = f"Hand::{c.module}_{snake(cf.name)}_{snake(t)}_out(x, to)"
-                written = (
-                    self.write_leaf(t, "&y", checked=False)
-                    if t in LEAF_RUST
-                    else "y.write(w, slot.name, slot.shape(), to)"
+                hand = f"Hand::{c.module}_{snake(cf.name)}_{snake(t)}"
+                if t in LEAF_RUST:
+                    y, written = "y", self.write_leaf(t, "&y", checked=False)
+                else:
+                    y, written = "mut y", "y.write(w, slot.name, slot.shape(), to)"
+                kept = f"{{ {written}; if to.settles() {{ {place} = {hand}_in(y); }} }}"
+                return (
+                    f"match {hand}_out(x, to) {{ Some({y}) => {kept}, None => {lost} }}"
                 )
-                return f"match {out} {{ Some(y) => {written}, None => {lost} }}"
             if cf.promoted and t in LEAF_RUST:
                 written = self.write_leaf(t, "&y", checked=False)
-                return f"match x.value_only(slot.name, to) {{ Some(y) => {written}, None => {lost} }}"
+                kept = f"{{ {written}; if to.settles() {{ x.keep_only(y); }} }}"
+                return f"match x.value_only(slot.name, to) {{ Some(y) => {kept}, None => {lost} }}"
             if t in LEAF_RUST:
                 return self.write_leaf(t, "x", checked=True)
             return "x.write(w, slot.name, slot.shape(), to)"
@@ -385,20 +379,23 @@ class TypeWriter:
 
     def write_field(self, c: Central, cf: CentralField, ids: dict[str, int]) -> str:
         """Write a field outside the repeated group, in the place of `slot`."""
-        body = self.write_value(c, cf, f"have &= !bit({ids[cf.key]})")
+        lost = f"{{ have &= !bit({ids[cf.key]}); to.read_instead(); }}"
+        body = self.write_value(c, cf, lost, "*x")
         to = "to" if re.search(r"\bto\b", body) else "_"
         if cf.many:
-            return f"to.all(slot, &self.{cf.rust}, |x, {to}| {body})"
-        ref = "as_deref" if central_boxed(cf, as_member=False) else "as_ref"
+            return f"to.all(slot, &mut self.{cf.rust}, |x, {to}| {body})"
+        ref = "as_deref_mut" if central_boxed(cf, as_member=False) else "as_mut"
         return f"to.one(slot, self.{cf.rust}.{ref}(), |x, {to}| {body})"
 
     def write_items(self, o: Out, c: Central) -> None:
         member = f"central::{c.rust}Member"
         o()
         o("    // The repeated group, and what the XSD has no place for.")
-        o("    fn write_items(&self, w: &mut Writer, s: &'static Shape, to: &mut To) {")
+        o(
+            "    fn write_items(&mut self, w: &mut Writer, s: &'static Shape, to: &mut To) {"
+        )
         o("        let mut seen = Seen::default();")
-        o("        for m in &self.items {")
+        o("        for m in &mut self.items {")
         o("            let index = seen.next(m.field());")
         o("            match s.slot(m.field()) {")
         o("                Some((slot, true)) => {")
@@ -417,11 +414,13 @@ class TypeWriter:
         o("    }")
         o()
         o(
-            f"    fn write_member(m: &{member}, w: &mut Writer, slot: &'static Slot, to: &mut To) {{"
+            f"    fn write_member(m: &mut {member}, w: &mut Writer, slot: &'static Slot, to: &mut To) {{"
         )
+        o("        to.wrote(slot.field);")
         o("        match m {")
         for cf in c.members():
-            written = self.write_value(c, cf, "{}")
+            place = "**x" if central_boxed(cf, as_member=True) else "*x"
+            written = self.write_value(c, cf, "to.read_instead()", place)
             o(f"            {member}::{camel(cf.name)}(x) => {written},")
         o("        }")
         o("    }")
@@ -431,10 +430,10 @@ class TypeWriter:
         o("    // Members of the repeated group that this XSD holds outside a group:")
         o("    // the first one, or all of them where the XSD allows several.")
         o(
-            "    fn write_placed(&self, w: &mut Writer, slot: &'static Slot, to: &mut To) {"
+            "    fn write_placed(&mut self, w: &mut Writer, slot: &'static Slot, to: &mut To) {"
         )
         o(
-            "        let members = self.items.iter().filter(|m| m.field() == slot.field);"
+            "        let members = self.items.iter_mut().filter(|m| m.field() == slot.field);"
         )
         o("        for (i, m) in members.enumerate() {")
         o("            to.enter(m.name(), i + 1);")

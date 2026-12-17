@@ -260,217 +260,173 @@ impl central::OrderInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.inquiry.is_some()), "Inquiry");
-        to.absent(s, 1, usize::from(self.call_order.is_some()), "CallOrder");
-        to.absent(s, 2, usize::from(self.rep_order.is_some()), "RepOrder");
-        to.absent(s, 3, usize::from(self.inquiry_no.is_some()), "InquiryNo");
-        to.absent(s, 4, usize::from(self.offer_no.is_some()), "OfferNo");
-        to.absent(s, 5, usize::from(self.part_no.is_some()), "PartNo");
-        to.absent(
-            s,
-            6,
-            usize::from(self.order_conf_no.is_some()),
-            "OrderConfNo",
-        );
-        to.absent(s, 7, usize::from(self.tender_date.is_some()), "TenderDate");
-        to.absent(
-            s,
-            8,
-            usize::from(self.delivery_type.is_some()),
-            "DeliveryType",
-        );
-        to.absent(
-            s,
-            9,
-            usize::from(self.delivery_week.is_some()),
-            "DeliveryWeek",
-        );
-        to.absent(
-            s,
-            10,
-            usize::from(self.delivery_date.is_some()),
-            "DeliveryDate",
-        );
-        to.absent(
-            s,
-            11,
-            usize::from(self.delivery_time.is_some()),
-            "DeliveryTime",
-        );
-        to.absent(
-            s,
-            12,
-            usize::from(self.fixed_price_date.is_some()),
-            "FixedPriceDate",
-        );
-        to.absent(
-            s,
-            13,
-            usize::from(self.mode_of_shipment.is_some()),
-            "ModeOfShipment",
-        );
-        to.absent(s, 14, usize::from(self.cur.is_some()), "Cur");
-        to.absent(s, 15, usize::from(self.cur_lbl.is_some()), "CurLbl");
-        to.absent(s, 16, usize::from(self.add_text.is_some()), "AddText");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.inquiry, "Inquiry");
+        to.absent(s, 1, &mut self.call_order, "CallOrder");
+        to.absent(s, 2, &mut self.rep_order, "RepOrder");
+        to.absent(s, 3, &mut self.inquiry_no, "InquiryNo");
+        to.absent(s, 4, &mut self.offer_no, "OfferNo");
+        to.absent(s, 5, &mut self.part_no, "PartNo");
+        to.absent(s, 6, &mut self.order_conf_no, "OrderConfNo");
+        to.absent(s, 7, &mut self.tender_date, "TenderDate");
+        to.absent(s, 8, &mut self.delivery_type, "DeliveryType");
+        to.absent(s, 9, &mut self.delivery_week, "DeliveryWeek");
+        to.absent(s, 10, &mut self.delivery_date, "DeliveryDate");
+        to.absent(s, 11, &mut self.delivery_time, "DeliveryTime");
+        to.absent(s, 12, &mut self.fixed_price_date, "FixedPriceDate");
+        to.absent(s, 13, &mut self.mode_of_shipment, "ModeOfShipment");
+        to.absent(s, 14, &mut self.cur, "Cur");
+        to.absent(s, 15, &mut self.cur_lbl, "CurLbl");
+        to.absent(s, 16, &mut self.add_text, "AddText");
         to.absent(
             s,
             17,
-            usize::from(self.offer_fixed_price_date.is_some()),
+            &mut self.offer_fixed_price_date,
             "OfferFixedPriceDate",
         );
         to.absent(
             s,
             18,
-            usize::from(self.offer_fixed_price_week.is_some()),
+            &mut self.offer_fixed_price_week,
             "OfferFixedPriceWeek",
         );
-        to.absent(s, 19, self.customer_boq_bkdn.len(), "CustomerBoQBkdn");
-        to.absent(s, 20, self.supplier_boq_bkdn.len(), "SupplierBoQBkdn");
-        to.absent(s, 21, self.price_modification.len(), "PriceModification");
-        to.absent(s, 22, usize::from(self.vat.is_some()), "VAT");
-        to.absent(s, 23, self.cash_discount.len(), "CashDiscount");
-        to.absent(s, 24, self.quotation.len(), "Quotation");
-        to.absent(
-            s,
-            25,
-            usize::from(self.special_pay_time.is_some()),
-            "SpecialPayTime",
-        );
-        to.absent(s, 26, self.ctlg.len(), "Ctlg");
+        to.absent(s, 19, &mut self.customer_boq_bkdn, "CustomerBoQBkdn");
+        to.absent(s, 20, &mut self.supplier_boq_bkdn, "SupplierBoQBkdn");
+        to.absent(s, 21, &mut self.price_modification, "PriceModification");
+        to.absent(s, 22, &mut self.vat, "VAT");
+        to.absent(s, 23, &mut self.cash_discount, "CashDiscount");
+        to.absent(s, 24, &mut self.quotation, "Quotation");
+        to.absent(s, 25, &mut self.special_pay_time, "SpecialPayTime");
+        to.absent(s, 26, &mut self.ctlg, "Ctlg");
         to.absent(
             s,
             27,
-            usize::from(self.customer_reference_no.is_some()),
+            &mut self.customer_reference_no,
             "CustomerReferenceNo",
         );
         to.absent(
             s,
             28,
-            usize::from(self.supplier_reference_no.is_some()),
+            &mut self.supplier_reference_no,
             "SupplierReferenceNo",
         );
-        to.absent(s, 29, usize::from(self.delivery_no.is_some()), "DeliveryNo");
+        to.absent(s, 29, &mut self.delivery_no, "DeliveryNo");
         to.absent(
             s,
             30,
-            usize::from(self.delivery_note_voucher_date.is_some()),
+            &mut self.delivery_note_voucher_date,
             "DeliveryNoteVoucherDate",
         );
-        to.absent(
-            s,
-            31,
-            usize::from(self.total_weight.is_some()),
-            "TotalWeight",
-        );
-        to.absent(s, 32, usize::from(self.uw.is_some()), "UW");
-        to.absent(
-            s,
-            33,
-            usize::from(self.provision_date.is_some()),
-            "ProvisionDate",
-        );
-        to.absent(s, 34, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent(s, 31, &mut self.total_weight, "TotalWeight");
+        to.absent(s, 32, &mut self.uw, "UW");
+        to.absent(s, 33, &mut self.provision_date, "ProvisionDate");
+        to.absent(s, 34, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.inquiry.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.call_order.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.rep_order.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.inquiry_no.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.offer_no.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.part_no.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.order_conf_no.as_ref(), |x, to| {
+                0 => to.one(slot, self.inquiry.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.call_order.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.rep_order.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.inquiry_no.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.offer_no.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.part_no.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.order_conf_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                7 => to.one(slot, self.tender_date.as_ref(), |x, to| to.text(w, slot, x)),
-                8 => to.one(slot, self.delivery_type.as_ref(), |x, to| {
+                7 => to.one(slot, self.tender_date.as_mut(), |x, to| to.text(w, slot, x)),
+                8 => to.one(slot, self.delivery_type.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                9 => to.one(slot, self.delivery_week.as_ref(), |x, to| {
+                9 => to.one(slot, self.delivery_week.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                10 => to.one(slot, self.delivery_date.as_ref(), |x, to| {
+                10 => to.one(slot, self.delivery_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                11 => to.one(slot, self.delivery_time.as_ref(), |x, to| {
+                11 => to.one(slot, self.delivery_time.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                12 => to.one(slot, self.fixed_price_date.as_ref(), |x, to| {
+                12 => to.one(slot, self.fixed_price_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                13 => to.one(slot, self.mode_of_shipment.as_ref(), |x, to| {
+                13 => to.one(slot, self.mode_of_shipment.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                14 => to.one(slot, self.cur.as_deref(), |x, to| {
+                14 => to.one(slot, self.cur.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                15 => to.one(slot, self.cur_lbl.as_ref(), |x, to| to.text(w, slot, x)),
-                16 => to.one(slot, self.add_text.as_deref(), |x, to| {
+                15 => to.one(slot, self.cur_lbl.as_mut(), |x, to| to.text(w, slot, x)),
+                16 => to.one(slot, self.add_text.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                17 => to.one(slot, self.offer_fixed_price_date.as_ref(), |x, to| {
+                17 => to.one(slot, self.offer_fixed_price_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                18 => to.one(slot, self.offer_fixed_price_week.as_ref(), |x, to| {
+                18 => to.one(slot, self.offer_fixed_price_week.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                19 => to.all(slot, &self.customer_boq_bkdn, |x, to| {
+                19 => to.all(slot, &mut self.customer_boq_bkdn, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                20 => to.all(slot, &self.supplier_boq_bkdn, |x, to| {
+                20 => to.all(slot, &mut self.supplier_boq_bkdn, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                21 => to.all(slot, &self.price_modification, |x, to| {
+                21 => to.all(slot, &mut self.price_modification, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                22 => to.one(slot, self.vat.as_ref(), |x, to| to.number(w, slot, x)),
-                23 => to.all(slot, &self.cash_discount, |x, to| {
+                22 => to.one(slot, self.vat.as_mut(), |x, to| to.number(w, slot, x)),
+                23 => to.all(slot, &mut self.cash_discount, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                24 => to.all(slot, &self.quotation, |x, to| {
+                24 => to.all(slot, &mut self.quotation, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                25 => to.one(slot, self.special_pay_time.as_ref(), |x, to| {
+                25 => to.one(slot, self.special_pay_time.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                26 => to.all(slot, &self.ctlg, |x, to| {
+                26 => to.all(slot, &mut self.ctlg, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                27 => to.one(slot, self.customer_reference_no.as_ref(), |x, to| {
+                27 => to.one(slot, self.customer_reference_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                28 => to.one(slot, self.supplier_reference_no.as_ref(), |x, to| {
+                28 => to.one(slot, self.supplier_reference_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                29 => to.one(slot, self.delivery_no.as_ref(), |x, to| to.text(w, slot, x)),
-                30 => to.one(slot, self.delivery_note_voucher_date.as_ref(), |x, to| {
+                29 => to.one(slot, self.delivery_no.as_mut(), |x, to| to.text(w, slot, x)),
+                30 => to.one(slot, self.delivery_note_voucher_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                31 => to.one(slot, self.total_weight.as_ref(), |x, to| {
+                31 => to.one(slot, self.total_weight.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                32 => to.one(slot, self.uw.as_ref(), |x, to| to.text(w, slot, x)),
-                33 => to.one(slot, self.provision_date.as_ref(), |x, to| {
+                32 => to.one(slot, self.uw.as_mut(), |x, to| to.text(w, slot, x)),
+                33 => to.one(slot, self.provision_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                34 => to.all(slot, &self.ctlg_assign, |x, to| {
+                34 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -192,73 +192,64 @@ impl central::TextComplement {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.art_chr_ident.as_ref().map(Decimal::lexical));
         w.field(s, 1, self.empty.as_deref());
         w.field(s, 2, self.id.as_deref());
         w.field(s, 3, self.kind.as_deref());
         w.field(s, 4, self.mark_lbl.as_ref().map(Decimal::lexical));
-        to.absent_attribute(s, 0, self.art_chr_ident.is_some(), "ArtChrIdent");
-        to.absent_attribute(s, 1, self.empty.is_some(), "Empty");
-        to.absent_attribute(s, 2, self.id.is_some(), "ID");
-        to.absent_attribute(s, 3, self.kind.is_some(), "Kind");
-        to.absent_attribute(s, 4, self.mark_lbl.is_some(), "MarkLbl");
-        to.absent(
-            s,
-            5,
-            usize::from(self.compl_caption.is_some()),
-            "ComplCaption",
-        );
-        to.absent(
-            s,
-            6,
-            usize::from(self.compl_body_dec.is_some()),
-            "ComplBodyDec",
-        );
-        to.absent(
-            s,
-            7,
-            usize::from(self.compl_body_int.is_some()),
-            "ComplBodyInt",
-        );
-        to.absent(s, 8, usize::from(self.compl_body.is_some()), "ComplBody");
-        to.absent(s, 9, usize::from(self.compl_tail.is_some()), "ComplTail");
-        to.absent(s, 10, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent_attribute(s, 0, &mut self.art_chr_ident, "ArtChrIdent");
+        to.absent_attribute(s, 1, &mut self.empty, "Empty");
+        to.absent_attribute(s, 2, &mut self.id, "ID");
+        to.absent_attribute(s, 3, &mut self.kind, "Kind");
+        to.absent_attribute(s, 4, &mut self.mark_lbl, "MarkLbl");
+        to.absent(s, 5, &mut self.compl_caption, "ComplCaption");
+        to.absent(s, 6, &mut self.compl_body_dec, "ComplBodyDec");
+        to.absent(s, 7, &mut self.compl_body_int, "ComplBodyInt");
+        to.absent(s, 8, &mut self.compl_body, "ComplBody");
+        to.absent(s, 9, &mut self.compl_tail, "ComplTail");
+        to.absent(s, 10, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                5 => to.one(slot, self.compl_caption.as_deref(), |x, to| {
+                5 => to.one(slot, self.compl_caption.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                6 => to.one(slot, self.compl_body_dec.as_deref(), |x, to| {
+                6 => to.one(slot, self.compl_body_dec.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.one(slot, self.compl_body_int.as_deref(), |x, to| {
+                7 => to.one(slot, self.compl_body_int.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.one(slot, self.compl_body.as_deref(), |x, to| {
+                8 => to.one(slot, self.compl_body.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                9 => to.one(slot, self.compl_tail.as_deref(), |x, to| {
+                9 => to.one(slot, self.compl_tail.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                10 => to.all(slot, &self.ctlg_assign, |x, to| {
+                10 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

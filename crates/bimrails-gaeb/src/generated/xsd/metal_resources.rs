@@ -72,61 +72,52 @@ impl central::MetalResources {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.resource.is_some()), "Resource");
-        to.absent(
-            s,
-            1,
-            usize::from(self.weigth_part_value.is_some()),
-            "WeigthPartValue",
-        );
-        to.absent(s, 2, usize::from(self.wpu.is_some()), "WPU");
-        to.absent(s, 3, usize::from(self.base_value.is_some()), "BaseValue");
-        to.absent(s, 4, usize::from(self.bu.is_some()), "BU");
-        to.absent(
-            s,
-            5,
-            usize::from(self.base_del_quotation.is_some()),
-            "BaseDELQuotation",
-        );
-        to.absent(
-            s,
-            6,
-            usize::from(self.cur_del_quotation.is_some()),
-            "CurDELQuotation",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.resource, "Resource");
+        to.absent(s, 1, &mut self.weigth_part_value, "WeigthPartValue");
+        to.absent(s, 2, &mut self.wpu, "WPU");
+        to.absent(s, 3, &mut self.base_value, "BaseValue");
+        to.absent(s, 4, &mut self.bu, "BU");
+        to.absent(s, 5, &mut self.base_del_quotation, "BaseDELQuotation");
+        to.absent(s, 6, &mut self.cur_del_quotation, "CurDELQuotation");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.resource.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.weigth_part_value.as_ref(), |x, to| {
+                0 => to.one(slot, self.resource.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.weigth_part_value.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                2 => to.one(slot, self.wpu.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.base_value.as_ref(), |x, to| {
+                2 => to.one(slot, self.wpu.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.base_value.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                4 => to.one(slot, self.bu.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.base_del_quotation.as_ref(), |x, to| {
+                4 => to.one(slot, self.bu.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.base_del_quotation.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                6 => to.one(slot, self.cur_del_quotation.as_ref(), |x, to| {
+                6 => to.one(slot, self.cur_del_quotation.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

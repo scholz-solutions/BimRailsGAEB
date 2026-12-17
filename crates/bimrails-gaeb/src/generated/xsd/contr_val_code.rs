@@ -67,28 +67,34 @@ impl central::ContrValCode {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.percent.is_some()), "Percent");
-        to.absent(s, 1, usize::from(self.number.is_some()), "Number");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.percent, "Percent");
+        to.absent(s, 1, &mut self.number, "Number");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.percent.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.number.as_ref(), |x, to| to.number(w, slot, x)),
+                0 => to.one(slot, self.percent.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.number.as_mut(), |x, to| to.number(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

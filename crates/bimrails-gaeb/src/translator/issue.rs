@@ -72,7 +72,7 @@ impl Document {
         info.time = None;
         info.prog_name = None;
         info.certific = None;
-        let result = self.rewrite(&model)?;
+        let result = self.rewrite(model)?;
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());
         }

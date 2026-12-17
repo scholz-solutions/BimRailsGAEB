@@ -56,34 +56,40 @@ impl central::STLBBauCtlg {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.ctlg_name.is_some()), "CtlgName");
-        to.absent(s, 1, usize::from(self.vers_date.is_some()), "VersDate");
-        to.absent(s, 2, usize::from(self.w_ctg.is_some()), "WCtg");
-        to.absent(s, 3, usize::from(self.group.is_some()), "Group");
-        to.absent(s, 4, usize::from(self.cost_grp.is_some()), "CostGrp");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.ctlg_name, "CtlgName");
+        to.absent(s, 1, &mut self.vers_date, "VersDate");
+        to.absent(s, 2, &mut self.w_ctg, "WCtg");
+        to.absent(s, 3, &mut self.group, "Group");
+        to.absent(s, 4, &mut self.cost_grp, "CostGrp");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.ctlg_name.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.vers_date.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.w_ctg.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.group.as_ref(), |x, to| to.number(w, slot, x)),
-                4 => to.one(slot, self.cost_grp.as_ref(), |x, to| to.text(w, slot, x)),
+                0 => to.one(slot, self.ctlg_name.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.vers_date.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.w_ctg.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.group.as_mut(), |x, to| to.number(w, slot, x)),
+                4 => to.one(slot, self.cost_grp.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

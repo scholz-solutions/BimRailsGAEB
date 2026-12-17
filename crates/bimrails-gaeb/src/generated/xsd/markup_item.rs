@@ -771,118 +771,104 @@ impl central::MarkupItem {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
         w.field(s, 1, self.r_no_index.as_deref());
         w.field(s, 2, self.r_no_part.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent_attribute(s, 1, self.r_no_index.is_some(), "RNoIndex");
-        to.absent_attribute(s, 2, self.r_no_part.is_some(), "RNoPart");
-        to.absent(s, 3, usize::from(self.aln_group_no.is_some()), "ALNGroupNo");
-        to.absent(s, 4, usize::from(self.aln_ser_no.is_some()), "ALNSerNo");
-        to.absent(s, 5, usize::from(self.accepted.is_some()), "Accepted");
-        to.absent(s, 6, usize::from(self.provis.is_some()), "Provis");
-        to.absent(
-            s,
-            7,
-            usize::from(self.provis_accpt.is_some()),
-            "ProvisAccpt",
-        );
-        to.absent(s, 8, usize::from(self.not_appl.is_some()), "NotAppl");
-        to.absent(s, 9, usize::from(self.hour_it.is_some()), "HourIt");
-        to.absent(s, 10, usize::from(self.key_it.is_some()), "KeyIt");
-        to.absent(s, 11, usize::from(self.co_no.is_some()), "CONo");
-        to.absent(s, 12, usize::from(self.co_status.is_some()), "COStatus");
-        to.absent(s, 13, usize::from(self.ref_descr.is_some()), "RefDescr");
-        to.absent(s, 14, usize::from(self.ref_r_no.is_some()), "RefRNo");
-        to.absent(s, 15, usize::from(self.ref_perf_no.is_some()), "RefPerfNo");
-        to.absent(s, 16, usize::from(self.markup_type.is_some()), "MarkupType");
-        to.absent(s, 17, self.markup_sub_qty.len(), "MarkupSubQty");
-        to.absent(s, 18, usize::from(self.it_markup.is_some()), "ITMarkup");
-        to.absent(s, 19, usize::from(self.markup.is_some()), "Markup");
-        to.absent(
-            s,
-            20,
-            usize::from(self.discount_pcnt.is_some()),
-            "DiscountPcnt",
-        );
-        to.absent(s, 21, usize::from(self.it.is_some()), "IT");
-        to.absent(
-            s,
-            22,
-            usize::from(self.description.is_some()),
-            "Description",
-        );
-        to.absent(s, 23, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(
-            s,
-            24,
-            usize::from(self.alter_bid_status.is_some()),
-            "AlterBidStatus",
-        );
-        to.absent(s, 25, self.check_note.len(), "CheckNote");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent_attribute(s, 1, &mut self.r_no_index, "RNoIndex");
+        to.absent_attribute(s, 2, &mut self.r_no_part, "RNoPart");
+        to.absent(s, 3, &mut self.aln_group_no, "ALNGroupNo");
+        to.absent(s, 4, &mut self.aln_ser_no, "ALNSerNo");
+        to.absent(s, 5, &mut self.accepted, "Accepted");
+        to.absent(s, 6, &mut self.provis, "Provis");
+        to.absent(s, 7, &mut self.provis_accpt, "ProvisAccpt");
+        to.absent(s, 8, &mut self.not_appl, "NotAppl");
+        to.absent(s, 9, &mut self.hour_it, "HourIt");
+        to.absent(s, 10, &mut self.key_it, "KeyIt");
+        to.absent(s, 11, &mut self.co_no, "CONo");
+        to.absent(s, 12, &mut self.co_status, "COStatus");
+        to.absent(s, 13, &mut self.ref_descr, "RefDescr");
+        to.absent(s, 14, &mut self.ref_r_no, "RefRNo");
+        to.absent(s, 15, &mut self.ref_perf_no, "RefPerfNo");
+        to.absent(s, 16, &mut self.markup_type, "MarkupType");
+        to.absent(s, 17, &mut self.markup_sub_qty, "MarkupSubQty");
+        to.absent(s, 18, &mut self.it_markup, "ITMarkup");
+        to.absent(s, 19, &mut self.markup, "Markup");
+        to.absent(s, 20, &mut self.discount_pcnt, "DiscountPcnt");
+        to.absent(s, 21, &mut self.it, "IT");
+        to.absent(s, 22, &mut self.description, "Description");
+        to.absent(s, 23, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 24, &mut self.alter_bid_status, "AlterBidStatus");
+        to.absent(s, 25, &mut self.check_note, "CheckNote");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                3 => to.one(slot, self.aln_group_no.as_ref(), |x, to| {
+                3 => to.one(slot, self.aln_group_no.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                4 => to.one(slot, self.aln_ser_no.as_ref(), |x, to| {
+                4 => to.one(slot, self.aln_ser_no.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                5 => to.one(slot, self.accepted.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.provis.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.provis_accpt.as_ref(), |x, to| {
+                5 => to.one(slot, self.accepted.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.provis.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.provis_accpt.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                8 => to.one(slot, self.not_appl.as_ref(), |x, to| to.text(w, slot, x)),
-                9 => to.one(slot, self.hour_it.as_ref(), |x, to| to.text(w, slot, x)),
-                10 => to.one(slot, self.key_it.as_ref(), |x, to| to.text(w, slot, x)),
-                11 => to.one(slot, self.co_no.as_ref(), |x, to| to.number(w, slot, x)),
-                12 => to.one(slot, self.co_status.as_ref(), |x, to| to.text(w, slot, x)),
-                13 => to.one(slot, self.ref_descr.as_ref(), |x, to| to.text(w, slot, x)),
-                14 => to.one(slot, self.ref_r_no.as_deref(), |x, to| {
+                8 => to.one(slot, self.not_appl.as_mut(), |x, to| to.text(w, slot, x)),
+                9 => to.one(slot, self.hour_it.as_mut(), |x, to| to.text(w, slot, x)),
+                10 => to.one(slot, self.key_it.as_mut(), |x, to| to.text(w, slot, x)),
+                11 => to.one(slot, self.co_no.as_mut(), |x, to| to.number(w, slot, x)),
+                12 => to.one(slot, self.co_status.as_mut(), |x, to| to.text(w, slot, x)),
+                13 => to.one(slot, self.ref_descr.as_mut(), |x, to| to.text(w, slot, x)),
+                14 => to.one(slot, self.ref_r_no.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                15 => to.one(slot, self.ref_perf_no.as_deref(), |x, to| {
+                15 => to.one(slot, self.ref_perf_no.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                16 => to.one(slot, self.markup_type.as_ref(), |x, to| to.text(w, slot, x)),
-                17 => to.all(slot, &self.markup_sub_qty, |x, to| {
+                16 => to.one(slot, self.markup_type.as_mut(), |x, to| to.text(w, slot, x)),
+                17 => to.all(slot, &mut self.markup_sub_qty, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                18 => to.one(slot, self.it_markup.as_ref(), |x, to| to.number(w, slot, x)),
-                19 => to.one(slot, self.markup.as_ref(), |x, to| to.number(w, slot, x)),
-                20 => to.one(slot, self.discount_pcnt.as_ref(), |x, to| {
+                18 => to.one(slot, self.it_markup.as_mut(), |x, to| to.number(w, slot, x)),
+                19 => to.one(slot, self.markup.as_mut(), |x, to| to.number(w, slot, x)),
+                20 => to.one(slot, self.discount_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                21 => to.one(slot, self.it.as_ref(), |x, to| to.number(w, slot, x)),
-                22 => to.one(slot, self.description.as_deref(), |x, to| {
+                21 => to.one(slot, self.it.as_mut(), |x, to| to.number(w, slot, x)),
+                22 => to.one(slot, self.description.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                23 => to.all(slot, &self.ctlg_assign, |x, to| {
+                23 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                24 => to.one(slot, self.alter_bid_status.as_ref(), |x, to| {
+                24 => to.one(slot, self.alter_bid_status.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                25 => to.all(slot, &self.check_note, |x, to| {
+                25 => to.all(slot, &mut self.check_note, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

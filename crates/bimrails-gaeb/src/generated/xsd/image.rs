@@ -57,13 +57,20 @@ impl central::Image {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.encoding.as_deref());
         w.field(s, 1, self.name.as_deref());
         w.field(s, 2, self.type_.as_deref());
@@ -72,18 +79,17 @@ impl central::Image {
         w.field(s, 5, self.hspace.as_deref());
         w.field(s, 6, self.vspace.as_deref());
         w.field(s, 7, self.width.as_deref());
-        to.value(w, s, self.value.as_deref());
-        to.absent_attribute(s, 0, self.encoding.is_some(), "Encoding");
-        to.absent_attribute(s, 1, self.name.is_some(), "Name");
-        to.absent_attribute(s, 2, self.type_.is_some(), "Type");
-        to.absent_attribute(s, 3, self.align.is_some(), "align");
-        to.absent_attribute(s, 4, self.border.is_some(), "border");
-        to.absent_attribute(s, 5, self.hspace.is_some(), "hspace");
-        to.absent_attribute(s, 6, self.vspace.is_some(), "vspace");
-        to.absent_attribute(s, 7, self.width.is_some(), "width");
+        to.value(w, s, &mut self.value);
+        to.absent_attribute(s, 0, &mut self.encoding, "Encoding");
+        to.absent_attribute(s, 1, &mut self.name, "Name");
+        to.absent_attribute(s, 2, &mut self.type_, "Type");
+        to.absent_attribute(s, 3, &mut self.align, "align");
+        to.absent_attribute(s, 4, &mut self.border, "border");
+        to.absent_attribute(s, 5, &mut self.hspace, "hspace");
+        to.absent_attribute(s, 6, &mut self.vspace, "vspace");
+        to.absent_attribute(s, 7, &mut self.width, "width");
         let have = self.present();
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -360,138 +360,115 @@ impl central::MastAgrInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.bid_up_down.is_some()), "BidUpDown");
-        to.absent(s, 1, usize::from(self.mast_agr_lbl.is_some()), "MastAgrLbl");
-        to.absent(s, 2, usize::from(self.mast_agr_no.is_some()), "MastAgrNo");
-        to.absent(s, 3, usize::from(self.descrip.is_some()), "Descrip");
-        to.absent(s, 4, usize::from(self.mast_agr_beg.is_some()), "MastAgrBeg");
-        to.absent(s, 5, usize::from(self.mast_agr_dur.is_some()), "MastAgrDur");
-        to.absent(s, 6, usize::from(self.mast_agr_end.is_some()), "MastAgrEnd");
-        to.absent(
-            s,
-            7,
-            usize::from(self.mast_agr_date.is_some()),
-            "MastAgrDate",
-        );
-        to.absent(
-            s,
-            8,
-            usize::from(self.mast_agr_vers.is_some()),
-            "MastAgrVers",
-        );
-        to.absent(
-            s,
-            9,
-            usize::from(self.tot_contr_val.is_some()),
-            "TotContrVal",
-        );
-        to.absent(
-            s,
-            10,
-            usize::from(self.min_contr_val.is_some()),
-            "MinContrVal",
-        );
-        to.absent(
-            s,
-            11,
-            usize::from(self.min_contr_awd.is_some()),
-            "MinContrAwd",
-        );
-        to.absent(
-            s,
-            12,
-            usize::from(self.max_contr_val.is_some()),
-            "MaxContrVal",
-        );
-        to.absent(
-            s,
-            13,
-            usize::from(self.contr_val_code.is_some()),
-            "ContrValCode",
-        );
-        to.absent(
-            s,
-            14,
-            usize::from(self.award_agency_adr.is_some()),
-            "AwardAgencyAdr",
-        );
-        to.absent(
-            s,
-            15,
-            usize::from(self.cost_responsible.is_some()),
-            "CostResponsible",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.bid_up_down, "BidUpDown");
+        to.absent(s, 1, &mut self.mast_agr_lbl, "MastAgrLbl");
+        to.absent(s, 2, &mut self.mast_agr_no, "MastAgrNo");
+        to.absent(s, 3, &mut self.descrip, "Descrip");
+        to.absent(s, 4, &mut self.mast_agr_beg, "MastAgrBeg");
+        to.absent(s, 5, &mut self.mast_agr_dur, "MastAgrDur");
+        to.absent(s, 6, &mut self.mast_agr_end, "MastAgrEnd");
+        to.absent(s, 7, &mut self.mast_agr_date, "MastAgrDate");
+        to.absent(s, 8, &mut self.mast_agr_vers, "MastAgrVers");
+        to.absent(s, 9, &mut self.tot_contr_val, "TotContrVal");
+        to.absent(s, 10, &mut self.min_contr_val, "MinContrVal");
+        to.absent(s, 11, &mut self.min_contr_awd, "MinContrAwd");
+        to.absent(s, 12, &mut self.max_contr_val, "MaxContrVal");
+        to.absent(s, 13, &mut self.contr_val_code, "ContrValCode");
+        to.absent(s, 14, &mut self.award_agency_adr, "AwardAgencyAdr");
+        to.absent(s, 15, &mut self.cost_responsible, "CostResponsible");
         let mut have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.bid_up_down.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.mast_agr_lbl.as_deref(), |x, to| {
+                0 => to.one(slot, self.bid_up_down.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.mast_agr_lbl.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match Hand::mast_agr_info_mast_agr_lbl_text_out(x, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(1),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    *x = Hand::mast_agr_info_mast_agr_lbl_text_in(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(1);
+                                to.read_instead();
+                            }
                         },
                         _ => match Hand::mast_agr_info_mast_agr_lbl_ml_text_out(x, to) {
-                            Some(y) => y.write(w, slot.name, slot.shape(), to),
-                            None => have &= !bit(1),
+                            Some(mut y) => {
+                                y.write(w, slot.name, slot.shape(), to);
+                                if to.settles() {
+                                    *x = Hand::mast_agr_info_mast_agr_lbl_ml_text_in(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(1);
+                                to.read_instead();
+                            }
                         },
                     }
                 }),
-                2 => to.one(slot, self.mast_agr_no.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.descrip.as_deref(), |x, to| {
+                2 => to.one(slot, self.mast_agr_no.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.descrip.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.mast_agr_beg.as_ref(), |x, to| {
+                4 => to.one(slot, self.mast_agr_beg.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                5 => to.one(slot, self.mast_agr_dur.as_ref(), |x, to| {
+                5 => to.one(slot, self.mast_agr_dur.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                6 => to.one(slot, self.mast_agr_end.as_ref(), |x, to| {
+                6 => to.one(slot, self.mast_agr_end.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                7 => to.one(slot, self.mast_agr_date.as_ref(), |x, to| {
+                7 => to.one(slot, self.mast_agr_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                8 => to.one(slot, self.mast_agr_vers.as_ref(), |x, to| {
+                8 => to.one(slot, self.mast_agr_vers.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                9 => to.one(slot, self.tot_contr_val.as_ref(), |x, to| {
+                9 => to.one(slot, self.tot_contr_val.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                10 => to.one(slot, self.min_contr_val.as_ref(), |x, to| {
+                10 => to.one(slot, self.min_contr_val.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                11 => to.one(slot, self.min_contr_awd.as_ref(), |x, to| {
+                11 => to.one(slot, self.min_contr_awd.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                12 => to.one(slot, self.max_contr_val.as_ref(), |x, to| {
+                12 => to.one(slot, self.max_contr_val.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                13 => to.one(slot, self.contr_val_code.as_deref(), |x, to| {
+                13 => to.one(slot, self.contr_val_code.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                14 => to.one(slot, self.award_agency_adr.as_deref(), |x, to| {
+                14 => to.one(slot, self.award_agency_adr.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                15 => to.one(slot, self.cost_responsible.as_deref(), |x, to| {
+                15 => to.one(slot, self.cost_responsible.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

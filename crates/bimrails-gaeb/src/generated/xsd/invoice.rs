@@ -275,51 +275,43 @@ impl central::Invoice {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.dp.is_some()), "DP");
-        to.absent(s, 1, usize::from(self.own.is_some()), "OWN");
-        to.absent(s, 2, self.requester.len(), "Requester");
-        to.absent(s, 3, usize::from(self.ctr.is_some()), "CTR");
-        to.absent(s, 4, self.add_text.len(), "AddText");
-        to.absent(s, 5, usize::from(self.boq.is_some()), "BoQ");
-        to.absent(
-            s,
-            6,
-            usize::from(self.invoice_header.is_some()),
-            "InvoiceHeader",
-        );
-        to.absent(
-            s,
-            7,
-            usize::from(self.invoice_creator.is_some()),
-            "InvoiceCreator",
-        );
-        to.absent(
-            s,
-            10,
-            usize::from(self.invoice_recipient.is_some()),
-            "InvoiceRecipient",
-        );
-        to.absent(s, 11, self.check_note.len(), "CheckNote");
-        to.absent(s, 12, usize::from(self.budget_dept.is_some()), "BudgetDept");
-        to.absent(s, 13, usize::from(self.booking_no.is_some()), "BookingNo");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.dp, "DP");
+        to.absent(s, 1, &mut self.own, "OWN");
+        to.absent(s, 2, &mut self.requester, "Requester");
+        to.absent(s, 3, &mut self.ctr, "CTR");
+        to.absent(s, 4, &mut self.add_text, "AddText");
+        to.absent(s, 5, &mut self.boq, "BoQ");
+        to.absent(s, 6, &mut self.invoice_header, "InvoiceHeader");
+        to.absent(s, 7, &mut self.invoice_creator, "InvoiceCreator");
+        to.absent(s, 10, &mut self.invoice_recipient, "InvoiceRecipient");
+        to.absent(s, 11, &mut self.check_note, "CheckNote");
+        to.absent(s, 12, &mut self.budget_dept, "BudgetDept");
+        to.absent(s, 13, &mut self.booking_no, "BookingNo");
         to.absent(
             s,
             14,
-            usize::from(self.quantity_determination_remark.is_some()),
+            &mut self.quantity_determination_remark,
             "QuantityDeterminationRemark",
         );
-        to.absent(s, 15, self.invoice_share.len(), "InvoiceShare");
-        to.absent(s, 16, self.terms.len(), "Terms");
-        to.absent(s, 17, self.payment_made.len(), "PaymentMade");
-        to.absent(s, 18, self.invoice_made_out.len(), "InvoiceMadeOut");
-        to.absent(s, 19, usize::from(self.total_gross.is_some()), "TotalGross");
+        to.absent(s, 15, &mut self.invoice_share, "InvoiceShare");
+        to.absent(s, 16, &mut self.terms, "Terms");
+        to.absent(s, 17, &mut self.payment_made, "PaymentMade");
+        to.absent(s, 18, &mut self.invoice_made_out, "InvoiceMadeOut");
+        to.absent(s, 19, &mut self.total_gross, "TotalGross");
         let have = self.present();
         if !s.has_group() {
             self.write_items(w, s, to);
@@ -330,67 +322,67 @@ impl central::Invoice {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.dp.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.own.as_deref(), |x, to| {
+                0 => to.one(slot, self.dp.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.own.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.all(slot, &self.requester, |x, to| {
+                2 => to.all(slot, &mut self.requester, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.ctr.as_deref(), |x, to| {
+                3 => to.one(slot, self.ctr.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.all(slot, &self.add_text, |x, to| {
+                4 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.boq.as_deref(), |x, to| {
+                5 => to.one(slot, self.boq.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                6 => to.one(slot, self.invoice_header.as_deref(), |x, to| {
+                6 => to.one(slot, self.invoice_header.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.one(slot, self.invoice_creator.as_deref(), |x, to| {
+                7 => to.one(slot, self.invoice_creator.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                10 => to.one(slot, self.invoice_recipient.as_deref(), |x, to| {
+                10 => to.one(slot, self.invoice_recipient.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                11 => to.all(slot, &self.check_note, |x, to| {
+                11 => to.all(slot, &mut self.check_note, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                12 => to.one(slot, self.budget_dept.as_ref(), |x, to| to.text(w, slot, x)),
-                13 => to.one(slot, self.booking_no.as_ref(), |x, to| to.text(w, slot, x)),
+                12 => to.one(slot, self.budget_dept.as_mut(), |x, to| to.text(w, slot, x)),
+                13 => to.one(slot, self.booking_no.as_mut(), |x, to| to.text(w, slot, x)),
                 14 => to.one(
                     slot,
-                    self.quantity_determination_remark.as_ref(),
+                    self.quantity_determination_remark.as_mut(),
                     |x, to| to.text(w, slot, x),
                 ),
-                15 => to.all(slot, &self.invoice_share, |x, to| {
+                15 => to.all(slot, &mut self.invoice_share, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                16 => to.all(slot, &self.terms, |x, to| {
+                16 => to.all(slot, &mut self.terms, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                17 => to.all(slot, &self.payment_made, |x, to| {
+                17 => to.all(slot, &mut self.payment_made, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                18 => to.all(slot, &self.invoice_made_out, |x, to| {
+                18 => to.all(slot, &mut self.invoice_made_out, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                19 => to.one(slot, self.total_gross.as_ref(), |x, to| {
+                19 => to.one(slot, self.total_gross.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.settle(&mut self.items, s, central::InvoiceMember::field);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The repeated group, and what the XSD has no place for.
-    fn write_items(&self, w: &mut Writer, s: &'static Shape, to: &mut To) {
+    fn write_items(&mut self, w: &mut Writer, s: &'static Shape, to: &mut To) {
         let mut seen = Seen::default();
-        for m in &self.items {
+        for m in &mut self.items {
             let index = seen.next(m.field());
             match s.slot(m.field()) {
                 Some((slot, true)) => {
@@ -408,7 +400,13 @@ impl central::Invoice {
         }
     }
 
-    fn write_member(m: &central::InvoiceMember, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+    fn write_member(
+        m: &mut central::InvoiceMember,
+        w: &mut Writer,
+        slot: &'static Slot,
+        to: &mut To,
+    ) {
+        to.wrote(slot.field);
         match m {
             central::InvoiceMember::CnstSite(x) => x.write(w, slot.name, slot.shape(), to),
             central::InvoiceMember::NotifSite(x) => x.write(w, slot.name, slot.shape(), to),

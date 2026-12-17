@@ -125,82 +125,68 @@ impl central::Totals {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.total.is_some()), "Total");
-        to.absent(
-            s,
-            1,
-            usize::from(self.discount_pcnt.is_some()),
-            "DiscountPcnt",
-        );
-        to.absent(
-            s,
-            2,
-            usize::from(self.discount_amt.is_some()),
-            "DiscountAmt",
-        );
-        to.absent(
-            s,
-            3,
-            usize::from(self.tot_after_disc.is_some()),
-            "TotAfterDisc",
-        );
-        to.absent(s, 4, usize::from(self.total_lsum.is_some()), "TotalLSUM");
-        to.absent(s, 5, usize::from(self.vat.is_some()), "VAT");
-        to.absent(s, 6, usize::from(self.total_net.is_some()), "TotalNet");
-        to.absent(
-            s,
-            7,
-            usize::from(self.total_net_up_comp.is_some()),
-            "TotalNetUpComp",
-        );
-        to.absent(s, 8, self.vat_part.len(), "VATPart");
-        to.absent(s, 9, usize::from(self.vat_amount.is_some()), "VATAmount");
-        to.absent(s, 10, usize::from(self.total_gross.is_some()), "TotalGross");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.total, "Total");
+        to.absent(s, 1, &mut self.discount_pcnt, "DiscountPcnt");
+        to.absent(s, 2, &mut self.discount_amt, "DiscountAmt");
+        to.absent(s, 3, &mut self.tot_after_disc, "TotAfterDisc");
+        to.absent(s, 4, &mut self.total_lsum, "TotalLSUM");
+        to.absent(s, 5, &mut self.vat, "VAT");
+        to.absent(s, 6, &mut self.total_net, "TotalNet");
+        to.absent(s, 7, &mut self.total_net_up_comp, "TotalNetUpComp");
+        to.absent(s, 8, &mut self.vat_part, "VATPart");
+        to.absent(s, 9, &mut self.vat_amount, "VATAmount");
+        to.absent(s, 10, &mut self.total_gross, "TotalGross");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.total.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.discount_pcnt.as_ref(), |x, to| {
+                0 => to.one(slot, self.total.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.discount_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                2 => to.one(slot, self.discount_amt.as_ref(), |x, to| {
+                2 => to.one(slot, self.discount_amt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                3 => to.one(slot, self.tot_after_disc.as_ref(), |x, to| {
+                3 => to.one(slot, self.tot_after_disc.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                4 => to.one(slot, self.total_lsum.as_ref(), |x, to| {
+                4 => to.one(slot, self.total_lsum.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                5 => to.one(slot, self.vat.as_ref(), |x, to| to.number(w, slot, x)),
-                6 => to.one(slot, self.total_net.as_ref(), |x, to| to.number(w, slot, x)),
-                7 => to.one(slot, self.total_net_up_comp.as_deref(), |x, to| {
+                5 => to.one(slot, self.vat.as_mut(), |x, to| to.number(w, slot, x)),
+                6 => to.one(slot, self.total_net.as_mut(), |x, to| to.number(w, slot, x)),
+                7 => to.one(slot, self.total_net_up_comp.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.all(slot, &self.vat_part, |x, to| {
+                8 => to.all(slot, &mut self.vat_part, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                9 => to.one(slot, self.vat_amount.as_ref(), |x, to| {
+                9 => to.one(slot, self.vat_amount.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                10 => to.one(slot, self.total_gross.as_ref(), |x, to| {
+                10 => to.one(slot, self.total_gross.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

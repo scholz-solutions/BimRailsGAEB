@@ -288,67 +288,58 @@ impl central::Description {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.stlb_bau.is_some()), "STLBBau");
-        to.absent(s, 2, usize::from(self.st_l_no.is_some()), "StLNo");
-        to.absent(s, 3, usize::from(self.wic_no.is_some()), "WICNo");
-        to.absent(
-            s,
-            4,
-            usize::from(self.complete_text.is_some()),
-            "CompleteText",
-        );
-        to.absent(
-            s,
-            5,
-            usize::from(self.outline_text.is_some()),
-            "OutlineText",
-        );
-        to.absent(
-            s,
-            6,
-            usize::from(self.submission_comment.is_some()),
-            "SubmissionComment",
-        );
-        to.absent(s, 7, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.stlb_bau, "STLBBau");
+        to.absent(s, 2, &mut self.st_l_no, "StLNo");
+        to.absent(s, 3, &mut self.wic_no, "WICNo");
+        to.absent(s, 4, &mut self.complete_text, "CompleteText");
+        to.absent(s, 5, &mut self.outline_text, "OutlineText");
+        to.absent(s, 6, &mut self.submission_comment, "SubmissionComment");
+        to.absent(s, 7, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.stlb_bau.as_deref(), |x, to| {
+                1 => to.one(slot, self.stlb_bau.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.st_l_no.as_deref(), |x, to| {
+                2 => to.one(slot, self.st_l_no.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.wic_no.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.complete_text.as_deref(), |x, to| {
+                3 => to.one(slot, self.wic_no.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.complete_text.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.outline_text.as_deref(), |x, to| {
+                5 => to.one(slot, self.outline_text.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                6 => to.one(slot, self.submission_comment.as_deref(), |x, to| {
+                6 => to.one(slot, self.submission_comment.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.all(slot, &self.ctlg_assign, |x, to| {
+                7 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

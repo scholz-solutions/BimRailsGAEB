@@ -159,40 +159,46 @@ impl central::ElementalCosting {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.dp.is_some()), "DP");
-        to.absent(s, 2, self.boq.len(), "BoQ");
-        to.absent(s, 3, usize::from(self.ec_info.is_some()), "ECInfo");
-        to.absent(s, 4, usize::from(self.ec_body.is_some()), "ECBody");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.dp, "DP");
+        to.absent(s, 2, &mut self.boq, "BoQ");
+        to.absent(s, 3, &mut self.ec_info, "ECInfo");
+        to.absent(s, 4, &mut self.ec_body, "ECBody");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.dp.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.all(slot, &self.boq, |x, to| {
+                1 => to.one(slot, self.dp.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.all(slot, &mut self.boq, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.ec_info.as_deref(), |x, to| {
+                3 => to.one(slot, self.ec_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.ec_body.as_deref(), |x, to| {
+                4 => to.one(slot, self.ec_body.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

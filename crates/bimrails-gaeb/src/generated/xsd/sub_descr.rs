@@ -355,60 +355,66 @@ impl central::SubDescr {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.sub_d_no.is_some()), "SubDNo");
-        to.absent(s, 1, usize::from(self.description.is_some()), "Description");
-        to.absent(s, 2, usize::from(self.qty_spec.is_some()), "QtySpec");
-        to.absent(s, 3, usize::from(self.qty_tbd.is_some()), "QtyTBD");
-        to.absent(s, 4, usize::from(self.qty.is_some()), "Qty");
-        to.absent(s, 5, usize::from(self.qu.is_some()), "QU");
-        to.absent(s, 6, usize::from(self.up_spec.is_some()), "UPSpec");
-        to.absent(s, 7, usize::from(self.up_bkdn.is_some()), "UPBkdn");
-        to.absent(s, 8, usize::from(self.up.is_some()), "UP");
-        to.absent(s, 9, usize::from(self.up_comp1.is_some()), "UPComp1");
-        to.absent(s, 10, usize::from(self.up_comp2.is_some()), "UPComp2");
-        to.absent(s, 11, usize::from(self.up_comp3.is_some()), "UPComp3");
-        to.absent(s, 12, usize::from(self.up_comp4.is_some()), "UPComp4");
-        to.absent(s, 13, usize::from(self.up_comp5.is_some()), "UPComp5");
-        to.absent(s, 14, usize::from(self.up_comp6.is_some()), "UPComp6");
-        to.absent(s, 15, self.ctlg_assign.len(), "CtlgAssign");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.sub_d_no, "SubDNo");
+        to.absent(s, 1, &mut self.description, "Description");
+        to.absent(s, 2, &mut self.qty_spec, "QtySpec");
+        to.absent(s, 3, &mut self.qty_tbd, "QtyTBD");
+        to.absent(s, 4, &mut self.qty, "Qty");
+        to.absent(s, 5, &mut self.qu, "QU");
+        to.absent(s, 6, &mut self.up_spec, "UPSpec");
+        to.absent(s, 7, &mut self.up_bkdn, "UPBkdn");
+        to.absent(s, 8, &mut self.up, "UP");
+        to.absent(s, 9, &mut self.up_comp1, "UPComp1");
+        to.absent(s, 10, &mut self.up_comp2, "UPComp2");
+        to.absent(s, 11, &mut self.up_comp3, "UPComp3");
+        to.absent(s, 12, &mut self.up_comp4, "UPComp4");
+        to.absent(s, 13, &mut self.up_comp5, "UPComp5");
+        to.absent(s, 14, &mut self.up_comp6, "UPComp6");
+        to.absent(s, 15, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.sub_d_no.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.description.as_deref(), |x, to| {
+                0 => to.one(slot, self.sub_d_no.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.description.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.qty_spec.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.qty_tbd.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.qty.as_ref(), |x, to| to.number(w, slot, x)),
-                5 => to.one(slot, self.qu.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.up_spec.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.up_bkdn.as_ref(), |x, to| to.text(w, slot, x)),
-                8 => to.one(slot, self.up.as_ref(), |x, to| to.number(w, slot, x)),
-                9 => to.one(slot, self.up_comp1.as_ref(), |x, to| to.number(w, slot, x)),
-                10 => to.one(slot, self.up_comp2.as_ref(), |x, to| to.number(w, slot, x)),
-                11 => to.one(slot, self.up_comp3.as_ref(), |x, to| to.number(w, slot, x)),
-                12 => to.one(slot, self.up_comp4.as_ref(), |x, to| to.number(w, slot, x)),
-                13 => to.one(slot, self.up_comp5.as_ref(), |x, to| to.number(w, slot, x)),
-                14 => to.one(slot, self.up_comp6.as_ref(), |x, to| to.number(w, slot, x)),
-                15 => to.all(slot, &self.ctlg_assign, |x, to| {
+                2 => to.one(slot, self.qty_spec.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.qty_tbd.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.qty.as_mut(), |x, to| to.number(w, slot, x)),
+                5 => to.one(slot, self.qu.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.up_spec.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.up_bkdn.as_mut(), |x, to| to.text(w, slot, x)),
+                8 => to.one(slot, self.up.as_mut(), |x, to| to.number(w, slot, x)),
+                9 => to.one(slot, self.up_comp1.as_mut(), |x, to| to.number(w, slot, x)),
+                10 => to.one(slot, self.up_comp2.as_mut(), |x, to| to.number(w, slot, x)),
+                11 => to.one(slot, self.up_comp3.as_mut(), |x, to| to.number(w, slot, x)),
+                12 => to.one(slot, self.up_comp4.as_mut(), |x, to| to.number(w, slot, x)),
+                13 => to.one(slot, self.up_comp5.as_mut(), |x, to| to.number(w, slot, x)),
+                14 => to.one(slot, self.up_comp6.as_mut(), |x, to| to.number(w, slot, x)),
+                15 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

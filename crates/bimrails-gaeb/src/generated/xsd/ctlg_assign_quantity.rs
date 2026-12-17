@@ -2,7 +2,6 @@
 //! The GAEB type `CtlgAssignQuantity`: its shape in the XSDs, reading and writing.
 
 use super::super::central;
-use crate::Decimal;
 use crate::model::Origin;
 use crate::model::To;
 use crate::shape::Attribute;
@@ -37,19 +36,25 @@ impl central::CtlgAssignQuantity {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.type_.as_deref());
-        to.value(w, s, self.value.as_ref().map(Decimal::lexical));
-        to.absent_attribute(s, 0, self.type_.is_some(), "Type");
+        to.decimal(w, s, &mut self.value);
+        to.absent_attribute(s, 0, &mut self.type_, "Type");
         let have = self.present();
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

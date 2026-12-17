@@ -58,36 +58,42 @@ impl central::TotalNetUpComp {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.up_comp1.is_some()), "UpComp1");
-        to.absent(s, 1, usize::from(self.up_comp2.is_some()), "UpComp2");
-        to.absent(s, 2, usize::from(self.up_comp3.is_some()), "UpComp3");
-        to.absent(s, 3, usize::from(self.up_comp4.is_some()), "UpComp4");
-        to.absent(s, 4, usize::from(self.up_comp5.is_some()), "UpComp5");
-        to.absent(s, 5, usize::from(self.up_comp6.is_some()), "UpComp6");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.up_comp1, "UpComp1");
+        to.absent(s, 1, &mut self.up_comp2, "UpComp2");
+        to.absent(s, 2, &mut self.up_comp3, "UpComp3");
+        to.absent(s, 3, &mut self.up_comp4, "UpComp4");
+        to.absent(s, 4, &mut self.up_comp5, "UpComp5");
+        to.absent(s, 5, &mut self.up_comp6, "UpComp6");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.up_comp1.as_ref(), |x, to| to.number(w, slot, x)),
-                1 => to.one(slot, self.up_comp2.as_ref(), |x, to| to.number(w, slot, x)),
-                2 => to.one(slot, self.up_comp3.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.up_comp4.as_ref(), |x, to| to.number(w, slot, x)),
-                4 => to.one(slot, self.up_comp5.as_ref(), |x, to| to.number(w, slot, x)),
-                5 => to.one(slot, self.up_comp6.as_ref(), |x, to| to.number(w, slot, x)),
+                0 => to.one(slot, self.up_comp1.as_mut(), |x, to| to.number(w, slot, x)),
+                1 => to.one(slot, self.up_comp2.as_mut(), |x, to| to.number(w, slot, x)),
+                2 => to.one(slot, self.up_comp3.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.up_comp4.as_mut(), |x, to| to.number(w, slot, x)),
+                4 => to.one(slot, self.up_comp5.as_mut(), |x, to| to.number(w, slot, x)),
+                5 => to.one(slot, self.up_comp6.as_mut(), |x, to| to.number(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

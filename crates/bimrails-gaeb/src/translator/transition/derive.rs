@@ -460,22 +460,10 @@ impl<'a> Derive<'a> {
     // The writer reports it where the model still has it. Where the route
     // left it out of the model, it is lost here, unless a loss around it
     // already says so.
-    fn unwritten(&self, losses: &mut Vec<Loss>) {
+    fn unwritten(&self, present: &std::collections::HashSet<usize>, losses: &mut Vec<Loss>) {
         let Some(root) = self.source.central().map(|r| r.element().1.at()) else {
             return;
         };
-        let mut present = std::collections::HashSet::new();
-        let (name, element) = self.model.element();
-        // Only an element that still holds what it kept writes it.
-        model::walk(name, element, &mut |trail| {
-            if let Some(offset) = trail
-                .last()
-                .filter(|(_, e)| e.kept().is_some())
-                .and_then(|(_, e)| e.at().offset())
-            {
-                present.insert(offset);
-            }
-        });
         for warning in self.source.warnings() {
             let Some(path) = warning
                 .path
@@ -507,12 +495,37 @@ impl<'a> Derive<'a> {
         }
     }
 
-    /// Write the model with the target XSD.
-    pub(super) fn finish(mut self) -> Result<Derivation, Diagnostic> {
-        let mut to = model::To::new(self.target);
-        let mut w = crate::xml::Writer::new(self.target.namespace(), self.source.prefix.as_deref());
-        self.target.write(&self.model, &mut to, &mut w);
-        if let Some(invalid) = to.invalid.first() {
+    // Where the elements of the model that hold what the source kept as
+    // written were read: only such an element writes it.
+    fn kept(&self) -> std::collections::HashSet<usize> {
+        let mut present = std::collections::HashSet::new();
+        let (name, element) = self.model.element();
+        model::walk(name, element, &mut |trail| {
+            if let Some(offset) = trail
+                .last()
+                .filter(|(_, e)| e.kept().is_some())
+                .and_then(|(_, e)| e.at().offset())
+            {
+                present.insert(offset);
+            }
+        });
+        present
+    }
+
+    // Write the model with the target XSD: the document, and what writing
+    // reported.
+    fn write(&mut self) -> Result<(Document, model::To), Diagnostic> {
+        let model = std::mem::replace(
+            &mut self.model,
+            central::Root::GAEB(central::GAEB::default()),
+        );
+        let written = crate::translator::Written::new(
+            self.target,
+            model,
+            self.source.prefix.as_ref(),
+            &std::sync::Arc::default(),
+        );
+        if let Some(invalid) = written.to.invalid.first() {
             let (path, oz) = self.place(invalid);
             return Err(Diagnostic::at(
                 "phase.input",
@@ -521,8 +534,15 @@ impl<'a> Derive<'a> {
                 oz,
             ));
         }
-        let document = Document::read(w.finish().as_bytes());
+        let (document, to) = written.document();
         document.identified()?;
+        Ok((document, to))
+    }
+
+    /// Write the model with the target XSD.
+    pub(super) fn finish(mut self) -> Result<Derivation, Diagnostic> {
+        let present = self.kept();
+        let (document, mut to) = self.write()?;
         // An element that did not fit its XSD loses what did not fit, as the
         // source's warning names it.
         let unfit: std::collections::HashMap<&str, &str> = self
@@ -558,7 +578,7 @@ impl<'a> Derive<'a> {
             })
             .collect();
         losses.extend(source.outside_losses());
-        self.unwritten(&mut losses);
+        self.unwritten(&present, &mut losses);
         // The writer reports an element's gaps after its children: report
         // them in document order.
         to.missing
@@ -601,13 +621,13 @@ impl<'a> Derive<'a> {
 
 /// Write an award to the target XSD and report what did not fit or was missing.
 pub(super) fn probe(target: Xsd, award: central::Award) -> model::To {
-    let probe = central::Root::GAEB(central::GAEB {
+    let mut probe = central::Root::GAEB(central::GAEB {
         award: Some(Box::new(award)),
         ..Default::default()
     });
     let mut to = model::To::new(target);
     let mut w = crate::xml::Writer::new(target.namespace(), None);
-    target.write(&probe, &mut to, &mut w);
+    target.write(&mut probe, &mut to, &mut w);
     to
 }
 

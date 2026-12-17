@@ -161,40 +161,46 @@ impl central::LotGrp {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.lot_gr_no.is_some()), "LotGrNo");
-        to.absent(s, 2, self.ref_lot_no.len(), "RefLotNo");
-        to.absent(s, 3, usize::from(self.totals.is_some()), "Totals");
-        to.absent(s, 4, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.lot_gr_no, "LotGrNo");
+        to.absent(s, 2, &mut self.ref_lot_no, "RefLotNo");
+        to.absent(s, 3, &mut self.totals, "Totals");
+        to.absent(s, 4, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.lot_gr_no.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.all(slot, &self.ref_lot_no, |x, to| {
+                1 => to.one(slot, self.lot_gr_no.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.all(slot, &mut self.ref_lot_no, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.totals.as_deref(), |x, to| {
+                3 => to.one(slot, self.totals.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.all(slot, &self.ctlg_assign, |x, to| {
+                4 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -755,98 +755,84 @@ impl central::BoQCtgy {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
         w.field(s, 1, self.r_no_part.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent_attribute(s, 1, self.r_no_part.is_some(), "RNoPart");
-        to.absent(s, 2, usize::from(self.lbl_tx.is_some()), "LblTx");
-        to.absent(s, 3, self.cpv_code.len(), "CPVCode");
-        to.absent(s, 4, usize::from(self.co_no.is_some()), "CONo");
-        to.absent(s, 5, usize::from(self.co_status.is_some()), "COStatus");
-        to.absent(
-            s,
-            6,
-            usize::from(self.alnb_group_no.is_some()),
-            "ALNBGroupNo",
-        );
-        to.absent(s, 7, usize::from(self.alnb_ser_no.is_some()), "ALNBSerNo");
-        to.absent(s, 8, usize::from(self.accepted.is_some()), "Accepted");
-        to.absent(s, 9, usize::from(self.not_appl_boq.is_some()), "NotApplBoQ");
-        to.absent(s, 10, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(s, 11, usize::from(self.boq_body.is_some()), "BoQBody");
-        to.absent(s, 12, usize::from(self.totals.is_some()), "Totals");
-        to.absent(
-            s,
-            13,
-            usize::from(self.alter_bid_status.is_some()),
-            "AlterBidStatus",
-        );
-        to.absent(
-            s,
-            14,
-            usize::from(self.bid_up_down_req.is_some()),
-            "BidUpDownReq",
-        );
-        to.absent(
-            s,
-            15,
-            usize::from(self.bid_up_down_pct.is_some()),
-            "BidUpDownPct",
-        );
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent_attribute(s, 1, &mut self.r_no_part, "RNoPart");
+        to.absent(s, 2, &mut self.lbl_tx, "LblTx");
+        to.absent(s, 3, &mut self.cpv_code, "CPVCode");
+        to.absent(s, 4, &mut self.co_no, "CONo");
+        to.absent(s, 5, &mut self.co_status, "COStatus");
+        to.absent(s, 6, &mut self.alnb_group_no, "ALNBGroupNo");
+        to.absent(s, 7, &mut self.alnb_ser_no, "ALNBSerNo");
+        to.absent(s, 8, &mut self.accepted, "Accepted");
+        to.absent(s, 9, &mut self.not_appl_boq, "NotApplBoQ");
+        to.absent(s, 10, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 11, &mut self.boq_body, "BoQBody");
+        to.absent(s, 12, &mut self.totals, "Totals");
+        to.absent(s, 13, &mut self.alter_bid_status, "AlterBidStatus");
+        to.absent(s, 14, &mut self.bid_up_down_req, "BidUpDownReq");
+        to.absent(s, 15, &mut self.bid_up_down_pct, "BidUpDownPct");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                2 => to.one(slot, self.lbl_tx.as_deref(), |x, to| {
+                2 => to.one(slot, self.lbl_tx.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.all(slot, &self.cpv_code, |x, to| {
+                3 => to.all(slot, &mut self.cpv_code, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.co_no.as_ref(), |x, to| to.number(w, slot, x)),
-                5 => to.one(slot, self.co_status.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.alnb_group_no.as_ref(), |x, to| {
+                4 => to.one(slot, self.co_no.as_mut(), |x, to| to.number(w, slot, x)),
+                5 => to.one(slot, self.co_status.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.alnb_group_no.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                7 => to.one(slot, self.alnb_ser_no.as_ref(), |x, to| {
+                7 => to.one(slot, self.alnb_ser_no.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                8 => to.one(slot, self.accepted.as_ref(), |x, to| to.text(w, slot, x)),
-                9 => to.one(slot, self.not_appl_boq.as_ref(), |x, to| {
+                8 => to.one(slot, self.accepted.as_mut(), |x, to| to.text(w, slot, x)),
+                9 => to.one(slot, self.not_appl_boq.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                10 => to.all(slot, &self.ctlg_assign, |x, to| {
+                10 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                11 => to.one(slot, self.boq_body.as_deref(), |x, to| {
+                11 => to.one(slot, self.boq_body.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                12 => to.one(slot, self.totals.as_deref(), |x, to| {
+                12 => to.one(slot, self.totals.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                13 => to.one(slot, self.alter_bid_status.as_ref(), |x, to| {
+                13 => to.one(slot, self.alter_bid_status.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                14 => to.one(slot, self.bid_up_down_req.as_ref(), |x, to| {
+                14 => to.one(slot, self.bid_up_down_req.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                15 => to.one(slot, self.bid_up_down_pct.as_ref(), |x, to| {
+                15 => to.one(slot, self.bid_up_down_pct.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -56,34 +56,40 @@ impl central::BoQCtlgAttachmentAttachment {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.name.is_some()), "Name");
-        to.absent(s, 1, usize::from(self.text.is_some()), "Text");
-        to.absent(s, 2, usize::from(self.descrip.is_some()), "Descrip");
-        to.absent(s, 3, usize::from(self.type_.is_some()), "Type");
-        to.absent(s, 4, usize::from(self.data.is_some()), "Data");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.name, "Name");
+        to.absent(s, 1, &mut self.text, "Text");
+        to.absent(s, 2, &mut self.descrip, "Descrip");
+        to.absent(s, 3, &mut self.type_, "Type");
+        to.absent(s, 4, &mut self.data, "Data");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.name.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.text.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.descrip.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.type_.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.data.as_ref(), |x, to| to.text(w, slot, x)),
+                0 => to.one(slot, self.name.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.text.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.descrip.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.type_.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.data.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

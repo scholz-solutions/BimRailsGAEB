@@ -59,46 +59,42 @@ impl central::CostType {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.key.as_deref());
-        to.absent_attribute(s, 0, self.key.is_some(), "Key");
-        to.absent(
-            s,
-            1,
-            usize::from(self.cost_description.is_some()),
-            "CostDescription",
-        );
-        to.absent(
-            s,
-            2,
-            usize::from(self.cost_type_unit.is_some()),
-            "CostTypeUnit",
-        );
-        to.absent(s, 3, usize::from(self.markup.is_some()), "Markup");
+        to.absent_attribute(s, 0, &mut self.key, "Key");
+        to.absent(s, 1, &mut self.cost_description, "CostDescription");
+        to.absent(s, 2, &mut self.cost_type_unit, "CostTypeUnit");
+        to.absent(s, 3, &mut self.markup, "Markup");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.cost_description.as_deref(), |x, to| {
+                1 => to.one(slot, self.cost_description.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.cost_type_unit.as_ref(), |x, to| {
+                2 => to.one(slot, self.cost_type_unit.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                3 => to.one(slot, self.markup.as_ref(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.markup.as_mut(), |x, to| to.number(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

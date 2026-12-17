@@ -60,48 +60,44 @@ impl central::InvoiceShare {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(
-            s,
-            0,
-            usize::from(self.invoice_share_type.is_some()),
-            "InvoiceShareType",
-        );
-        to.absent(s, 1, usize::from(self.description.is_some()), "Description");
-        to.absent(s, 2, usize::from(self.total.is_some()), "Total");
-        to.absent(s, 3, usize::from(self.percent.is_some()), "Percent");
-        to.absent(
-            s,
-            4,
-            usize::from(self.counter_claim.is_some()),
-            "CounterClaim",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.invoice_share_type, "InvoiceShareType");
+        to.absent(s, 1, &mut self.description, "Description");
+        to.absent(s, 2, &mut self.total, "Total");
+        to.absent(s, 3, &mut self.percent, "Percent");
+        to.absent(s, 4, &mut self.counter_claim, "CounterClaim");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.invoice_share_type.as_ref(), |x, to| {
+                0 => to.one(slot, self.invoice_share_type.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                1 => to.one(slot, self.description.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.total.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.percent.as_ref(), |x, to| to.number(w, slot, x)),
-                4 => to.one(slot, self.counter_claim.as_ref(), |x, to| {
+                1 => to.one(slot, self.description.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.total.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.percent.as_mut(), |x, to| to.number(w, slot, x)),
+                4 => to.one(slot, self.counter_claim.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

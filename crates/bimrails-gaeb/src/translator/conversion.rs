@@ -90,13 +90,11 @@ impl Document {
             })?;
         let mut model = model.clone();
         identify(&mut model, target);
-        let mut to = crate::model::To::new(target);
-        let mut w =
-            crate::xml::Writer::around(target.namespace(), self.prefix.as_deref(), &self.outside);
-        target.write(&model, &mut to, &mut w);
-        let document = Document::read(w.finish().as_bytes());
-        document.identified()?;
         let root = model.element().1.at();
+        let written =
+            crate::translator::Written::new(target, model, self.prefix.as_ref(), &self.outside);
+        let (document, to) = written.document();
+        document.identified()?;
         // The OZ of the position at or around a path of the source.
         let at = |path: &str| {
             let below = path

@@ -134,57 +134,58 @@ impl central::Quotation {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.kind.is_some()), "Kind");
-        to.absent(s, 1, usize::from(self.price_from.is_some()), "PriceFrom");
-        to.absent(s, 2, usize::from(self.price_to.is_some()), "PriceTo");
-        to.absent(s, 3, usize::from(self.cur.is_some()), "Cur");
-        to.absent(s, 4, usize::from(self.cur_lbl.is_some()), "CurLbl");
-        to.absent(
-            s,
-            5,
-            usize::from(self.conversion_rate.is_some()),
-            "ConversionRate",
-        );
-        to.absent(s, 6, usize::from(self.weight.is_some()), "Weight");
-        to.absent(s, 7, usize::from(self.uw.is_some()), "UW");
-        to.absent(s, 8, self.weight_part.len(), "WeightPart");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.kind, "Kind");
+        to.absent(s, 1, &mut self.price_from, "PriceFrom");
+        to.absent(s, 2, &mut self.price_to, "PriceTo");
+        to.absent(s, 3, &mut self.cur, "Cur");
+        to.absent(s, 4, &mut self.cur_lbl, "CurLbl");
+        to.absent(s, 5, &mut self.conversion_rate, "ConversionRate");
+        to.absent(s, 6, &mut self.weight, "Weight");
+        to.absent(s, 7, &mut self.uw, "UW");
+        to.absent(s, 8, &mut self.weight_part, "WeightPart");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.kind.as_deref(), |x, to| {
+                0 => to.one(slot, self.kind.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                1 => to.one(slot, self.price_from.as_ref(), |x, to| {
+                1 => to.one(slot, self.price_from.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                2 => to.one(slot, self.price_to.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.cur.as_deref(), |x, to| {
+                2 => to.one(slot, self.price_to.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.cur.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.cur_lbl.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.conversion_rate.as_ref(), |x, to| {
+                4 => to.one(slot, self.cur_lbl.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.conversion_rate.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                6 => to.one(slot, self.weight.as_ref(), |x, to| to.number(w, slot, x)),
-                7 => to.one(slot, self.uw.as_ref(), |x, to| to.text(w, slot, x)),
-                8 => to.all(slot, &self.weight_part, |x, to| {
+                6 => to.one(slot, self.weight.as_mut(), |x, to| to.number(w, slot, x)),
+                7 => to.one(slot, self.uw.as_mut(), |x, to| to.text(w, slot, x)),
+                8 => to.all(slot, &mut self.weight_part, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

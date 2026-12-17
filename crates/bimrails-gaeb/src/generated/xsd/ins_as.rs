@@ -52,30 +52,36 @@ impl central::InsAs {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.ins_as_name.is_some()), "InsAsName");
-        to.absent(s, 1, usize::from(self.ins_as_date.is_some()), "InsAsDate");
-        to.absent(s, 2, usize::from(self.ins_as_no.is_some()), "InsAsNo");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.ins_as_name, "InsAsName");
+        to.absent(s, 1, &mut self.ins_as_date, "InsAsDate");
+        to.absent(s, 2, &mut self.ins_as_no, "InsAsNo");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.ins_as_name.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.ins_as_date.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.ins_as_no.as_ref(), |x, to| to.text(w, slot, x)),
+                0 => to.one(slot, self.ins_as_name.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.ins_as_date.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.ins_as_no.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

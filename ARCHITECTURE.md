@@ -40,6 +40,15 @@ Writing goes the other way: it follows the shape of the target XSD and writes
 Canonical XML 2.0. Saving in the same XSD and converting to another version
 are the same step with a different target.
 
+An edited, converted or derived document is not read from its own text.
+Writing leaves the model as the target XSD holds it: what the XSD has no
+place for leaves the model, and each element takes its place in the written
+text. The document is built from that model and from what the writer noted
+on the way. Only where the model cannot say what a reader of the text would
+find is the text read: where an element is written as it was kept, where
+text begins or ends with white space, or where two XSDs of one profile could
+read it.
+
 ### Why Canonical XML 2.0
 
 Canonical XML 2.0 gives every XML content exactly one spelling: attribute
@@ -116,9 +125,10 @@ exists for edited and derived documents, which have no input bytes. Only the
 single diagnostic for XML that is not well-formed has a line and column,
 because there is no document yet.
 
-`locations` builds one index of all elements from the parse tree when a
-document is read: parent, name, position among its siblings, and the number
-parts and IDs that make up the OZ. Rules, losses, edits and the schema
+`locations` builds one index of all elements: parent, name, position among
+its siblings, and the number parts and IDs that make up the OZ. The index is
+filled from the parse tree when a document is read, and by the writer when a
+document is written from its model. Rules, losses, edits and the schema
 validator resolve their places through this index.
 
 ### Library and development
@@ -181,8 +191,9 @@ Other code names an element only to reach a field of the central model.
 
 The hand-written part of the central model: the fields whose XSD types
 differ, the bodies of the open functions from `generated/`, the parts kept
-as written and the record of what a target XSD cannot hold. It also holds the
-walk over the central model that the rest of the crate uses to visit
+as written and the record of what a target XSD cannot hold. Writing can
+settle the model, so that it holds what was written and nothing else. It also
+holds the walk over the central model that the rest of the crate uses to visit
 elements, read their text and find where each was read from.
 
 ### `crates/bimrails-gaeb/src/shape.rs`
@@ -196,7 +207,8 @@ backtracking nor a compiled automaton. It knows no GAEB names.
 
 What the generated code needs from XML: it reads roxmltree nodes into the
 central model by a shape, notes the parts that do not fit, and writes
-Canonical XML 2.0. It knows no GAEB names.
+Canonical XML 2.0. The writer can note where each element is in the text it
+writes. It knows no GAEB names.
 
 ### `crates/bimrails-gaeb/src/translator`
 
@@ -205,7 +217,9 @@ decodes the bytes, lets roxmltree parse them, picks the XSD from the
 namespace, `GAEBInfo/Version` and `DP`, and runs the generated reading. On
 the way out it runs the generated writing and the canonical writer. Only the
 identity of a file and the length limits of its numbers are read from the
-parse tree; every other fact comes from the central model.
+parse tree; every other fact comes from the central model. `written` builds
+the document of a model that was written with an XSD, without parsing the
+text again.
 
 The operations on a document live here too. `edits` changes positions and
 categories in a copy of the central model, `conversion` writes the model with

@@ -118,7 +118,7 @@ impl Document {
     fn accept_edit(
         &self,
         schema: Option<&dyn SchemaValidator>,
-        model: &c::Root,
+        model: c::Root,
     ) -> Result<Self, Diagnostic> {
         let result = self.rewrite(model)?;
         if let Some(schema) = schema
@@ -133,18 +133,16 @@ impl Document {
     }
 
     /// The model written with this document's XSD.
-    pub(super) fn rewrite(&self, model: &c::Root) -> Result<Self, Diagnostic> {
+    pub(super) fn rewrite(&self, model: c::Root) -> Result<Self, Diagnostic> {
         let xsd = self
             .xsd
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no XSD for this document"))?;
-        let mut to = model::To::new(xsd);
-        let mut w =
-            crate::xml::Writer::around(xsd.namespace(), self.prefix.as_deref(), &self.outside);
-        xsd.write(model, &mut to, &mut w);
-        if let Some(invalid) = to.invalid.first() {
+        let written =
+            crate::translator::Written::new(xsd, model, self.prefix.as_ref(), &self.outside);
+        if let Some(invalid) = written.to.invalid.first() {
             return Err(Diagnostic::unlocated("edit.schema", invalid.reason.clone()));
         }
-        let result = Self::read(w.finish().as_bytes());
+        let (result, _) = written.document();
         result.identified()?;
         Ok(result)
     }
@@ -629,7 +627,7 @@ impl Document {
             }
             validated &= batch.apply(boq, edit)?;
         }
-        self.accept_edit((!validated).then_some(schema), &model)
+        self.accept_edit((!validated).then_some(schema), model)
             .map_err(Into::into)
     }
 }

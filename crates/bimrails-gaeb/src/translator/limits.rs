@@ -13,7 +13,7 @@ use crate::Diagnostic;
 /// (`xmlParserMaxDepth`), so every document read here can also be validated.
 /// GAEB nests at most a few bill levels; the bound leaves ample room for
 /// headers, descriptions and formatted text.
-pub(super) const MAX_DEPTH: usize = 256;
+pub(crate) const MAX_DEPTH: usize = 256;
 
 /// The byte offset of the first start tag nested deeper than [`MAX_DEPTH`].
 ///

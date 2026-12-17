@@ -232,80 +232,76 @@ impl central::ECInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.name.is_some()), "Name");
-        to.absent(s, 1, usize::from(self.lbl_ec.is_some()), "LblEC");
-        to.absent(s, 2, usize::from(self.ec_type.is_some()), "ECType");
-        to.absent(s, 3, usize::from(self.ec_method.is_some()), "ECMethod");
-        to.absent(s, 4, usize::from(self.date.is_some()), "Date");
-        to.absent(s, 5, usize::from(self.cur.is_some()), "Cur");
-        to.absent(s, 6, usize::from(self.cur_lbl.is_some()), "CurLbl");
-        to.absent(
-            s,
-            7,
-            usize::from(self.date_of_information.is_some()),
-            "DateOfInformation",
-        );
-        to.absent(
-            s,
-            8,
-            usize::from(self.date_of_price.is_some()),
-            "DateOfPrice",
-        );
-        to.absent(s, 9, self.ec_bkdn.len(), "ECBkdn");
-        to.absent(s, 10, self.ctlg.len(), "Ctlg");
-        to.absent(s, 11, self.consortium_member.len(), "ConsortiumMember");
-        to.absent(s, 12, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(s, 13, usize::from(self.totals.is_some()), "Totals");
-        to.absent(s, 14, self.add_text.len(), "AddText");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.name, "Name");
+        to.absent(s, 1, &mut self.lbl_ec, "LblEC");
+        to.absent(s, 2, &mut self.ec_type, "ECType");
+        to.absent(s, 3, &mut self.ec_method, "ECMethod");
+        to.absent(s, 4, &mut self.date, "Date");
+        to.absent(s, 5, &mut self.cur, "Cur");
+        to.absent(s, 6, &mut self.cur_lbl, "CurLbl");
+        to.absent(s, 7, &mut self.date_of_information, "DateOfInformation");
+        to.absent(s, 8, &mut self.date_of_price, "DateOfPrice");
+        to.absent(s, 9, &mut self.ec_bkdn, "ECBkdn");
+        to.absent(s, 10, &mut self.ctlg, "Ctlg");
+        to.absent(s, 11, &mut self.consortium_member, "ConsortiumMember");
+        to.absent(s, 12, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 13, &mut self.totals, "Totals");
+        to.absent(s, 14, &mut self.add_text, "AddText");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.name.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.lbl_ec.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.ec_type.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.ec_method.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.date.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.cur.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.cur_lbl.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.date_of_information.as_deref(), |x, to| {
+                0 => to.one(slot, self.name.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.lbl_ec.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.ec_type.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.ec_method.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.date.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.cur.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.cur_lbl.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.date_of_information.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.one(slot, self.date_of_price.as_ref(), |x, to| {
+                8 => to.one(slot, self.date_of_price.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                9 => to.all(slot, &self.ec_bkdn, |x, to| {
+                9 => to.all(slot, &mut self.ec_bkdn, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                10 => to.all(slot, &self.ctlg, |x, to| {
+                10 => to.all(slot, &mut self.ctlg, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                11 => to.all(slot, &self.consortium_member, |x, to| {
+                11 => to.all(slot, &mut self.consortium_member, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                12 => to.all(slot, &self.ctlg_assign, |x, to| {
+                12 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                13 => to.one(slot, self.totals.as_deref(), |x, to| {
+                13 => to.one(slot, self.totals.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                14 => to.all(slot, &self.add_text, |x, to| {
+                14 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

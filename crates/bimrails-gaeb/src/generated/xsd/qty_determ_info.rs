@@ -145,69 +145,70 @@ impl central::QtyDetermInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(
-            s,
-            1,
-            usize::from(self.method_description.is_some()),
-            "MethodDescription",
-        );
-        to.absent(s, 2, usize::from(self.ord_descr.is_some()), "OrdDescr");
-        to.absent(s, 3, usize::from(self.proj_descr.is_some()), "ProjDescr");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.method_description, "MethodDescription");
+        to.absent(s, 2, &mut self.ord_descr, "OrdDescr");
+        to.absent(s, 3, &mut self.proj_descr, "ProjDescr");
         to.absent(
             s,
             4,
-            usize::from(self.service_provision_start_date.is_some()),
+            &mut self.service_provision_start_date,
             "ServiceProvisionStartDate",
         );
         to.absent(
             s,
             5,
-            usize::from(self.service_provision_end_date.is_some()),
+            &mut self.service_provision_end_date,
             "ServiceProvisionEndDate",
         );
-        to.absent(s, 6, usize::from(self.creator.is_some()), "Creator");
-        to.absent(s, 7, usize::from(self.profiler.is_some()), "Profiler");
-        to.absent(s, 8, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent(s, 6, &mut self.creator, "Creator");
+        to.absent(s, 7, &mut self.profiler, "Profiler");
+        to.absent(s, 8, &mut self.ctlg_assign, "CtlgAssign");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.method_description.as_ref(), |x, to| {
+                1 => to.one(slot, self.method_description.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                2 => to.one(slot, self.ord_descr.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.proj_descr.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.service_provision_start_date.as_ref(), |x, to| {
+                2 => to.one(slot, self.ord_descr.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.proj_descr.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.service_provision_start_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                5 => to.one(slot, self.service_provision_end_date.as_ref(), |x, to| {
+                5 => to.one(slot, self.service_provision_end_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                6 => to.one(slot, self.creator.as_deref(), |x, to| {
+                6 => to.one(slot, self.creator.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                7 => to.one(slot, self.profiler.as_deref(), |x, to| {
+                7 => to.one(slot, self.profiler.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.all(slot, &self.ctlg_assign, |x, to| {
+                8 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -877,7 +877,7 @@ impl Xsd {
         }
     }
 
-    pub(crate) fn write(self, root: &central::Root, to: &mut To, w: &mut Writer) {
+    pub(crate) fn write(self, root: &mut central::Root, to: &mut To, w: &mut Writer) {
         match (self, root) {
             (
                 Self::V33X80

@@ -21353,6 +21353,14 @@ impl LblUpComp {
         to.leave();
         self.value.clone()
     }
+
+    /// Leave the text alone, as such an XSD holds the element.
+    pub(crate) fn keep_only(&mut self, value: String) {
+        *self = Self {
+            value: Some(value),
+            ..Self::default()
+        };
+    }
 }
 
 impl OrderItemQU {
@@ -21367,6 +21375,14 @@ impl OrderItemQU {
         to.leave();
         self.value.clone()
     }
+
+    /// Leave the text alone, as such an XSD holds the element.
+    pub(crate) fn keep_only(&mut self, value: String) {
+        *self = Self {
+            value: Some(value),
+            ..Self::default()
+        };
+    }
 }
 
 impl OrderItemQty {
@@ -21379,6 +21395,14 @@ impl OrderItemQty {
         to.enter(name, 0);
         to.leave();
         self.value.clone()
+    }
+
+    /// Leave the text alone, as such an XSD holds the element.
+    pub(crate) fn keep_only(&mut self, value: Decimal) {
+        *self = Self {
+            value: Some(value),
+            ..Self::default()
+        };
     }
 }
 
@@ -21393,6 +21417,14 @@ impl RefItemsCustomer {
         to.leave();
         self.value.clone()
     }
+
+    /// Leave the text alone, as such an XSD holds the element.
+    pub(crate) fn keep_only(&mut self, value: String) {
+        *self = Self {
+            value: Some(value),
+            ..Self::default()
+        };
+    }
 }
 
 impl RefItemsSupplier {
@@ -21405,5 +21437,13 @@ impl RefItemsSupplier {
         to.enter(name, 0);
         to.leave();
         self.value.clone()
+    }
+
+    /// Leave the text alone, as such an XSD holds the element.
+    pub(crate) fn keep_only(&mut self, value: String) {
+        *self = Self {
+            value: Some(value),
+            ..Self::default()
+        };
     }
 }

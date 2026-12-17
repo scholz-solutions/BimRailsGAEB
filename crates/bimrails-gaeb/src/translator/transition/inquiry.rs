@@ -127,7 +127,7 @@ impl Document {
         // GAEB 3.1 Order tgPrjInfo uses shorter identifiers than Award.
         let mut to = cm::To::new(derive.target);
         let mut w = crate::xml::Writer::new(derive.target.namespace(), None);
-        derive.target.write(&derive.model, &mut to, &mut w);
+        derive.target.write(&mut derive.model, &mut to, &mut w);
         let long: Vec<String> = to
             .invalid
             .iter()

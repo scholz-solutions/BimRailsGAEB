@@ -953,162 +953,186 @@ impl central::BoQInfo {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.name.is_some()), "Name");
-        to.absent(s, 1, usize::from(self.lbl_boq.is_some()), "LblBoQ");
-        to.absent(s, 2, self.cpv_code.len(), "CPVCode");
-        to.absent(s, 3, usize::from(self.co_no.is_some()), "CONo");
-        to.absent(s, 4, usize::from(self.co_status.is_some()), "COStatus");
-        to.absent(s, 5, usize::from(self.date.is_some()), "Date");
-        to.absent(s, 6, usize::from(self.outl_compl.is_some()), "OutlCompl");
-        to.absent(s, 7, self.boq_bkdn.len(), "BoQBkdn");
-        to.absent(s, 8, usize::from(self.no_up_comps.is_some()), "NoUPComps");
-        to.absent(s, 9, usize::from(self.lbl_up_comp1.is_some()), "LblUPComp1");
-        to.absent(
-            s,
-            10,
-            usize::from(self.lbl_up_comp2.is_some()),
-            "LblUPComp2",
-        );
-        to.absent(
-            s,
-            11,
-            usize::from(self.lbl_up_comp3.is_some()),
-            "LblUPComp3",
-        );
-        to.absent(
-            s,
-            12,
-            usize::from(self.lbl_up_comp4.is_some()),
-            "LblUPComp4",
-        );
-        to.absent(
-            s,
-            13,
-            usize::from(self.lbl_up_comp5.is_some()),
-            "LblUPComp5",
-        );
-        to.absent(
-            s,
-            14,
-            usize::from(self.lbl_up_comp6.is_some()),
-            "LblUPComp6",
-        );
-        to.absent(s, 15, usize::from(self.lbl_time.is_some()), "LblTime");
-        to.absent(s, 16, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(s, 17, usize::from(self.totals.is_some()), "Totals");
-        to.absent(s, 18, self.ctlg.len(), "Ctlg");
-        to.absent(s, 19, self.cost_type.len(), "CostType");
-        to.absent(
-            s,
-            20,
-            usize::from(self.qty_determ_info.is_some()),
-            "QtyDetermInfo",
-        );
-        to.absent(s, 21, self.ctlg_sustainability.len(), "CtlgSustainability");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.name, "Name");
+        to.absent(s, 1, &mut self.lbl_boq, "LblBoQ");
+        to.absent(s, 2, &mut self.cpv_code, "CPVCode");
+        to.absent(s, 3, &mut self.co_no, "CONo");
+        to.absent(s, 4, &mut self.co_status, "COStatus");
+        to.absent(s, 5, &mut self.date, "Date");
+        to.absent(s, 6, &mut self.outl_compl, "OutlCompl");
+        to.absent(s, 7, &mut self.boq_bkdn, "BoQBkdn");
+        to.absent(s, 8, &mut self.no_up_comps, "NoUPComps");
+        to.absent(s, 9, &mut self.lbl_up_comp1, "LblUPComp1");
+        to.absent(s, 10, &mut self.lbl_up_comp2, "LblUPComp2");
+        to.absent(s, 11, &mut self.lbl_up_comp3, "LblUPComp3");
+        to.absent(s, 12, &mut self.lbl_up_comp4, "LblUPComp4");
+        to.absent(s, 13, &mut self.lbl_up_comp5, "LblUPComp5");
+        to.absent(s, 14, &mut self.lbl_up_comp6, "LblUPComp6");
+        to.absent(s, 15, &mut self.lbl_time, "LblTime");
+        to.absent(s, 16, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 17, &mut self.totals, "Totals");
+        to.absent(s, 18, &mut self.ctlg, "Ctlg");
+        to.absent(s, 19, &mut self.cost_type, "CostType");
+        to.absent(s, 20, &mut self.qty_determ_info, "QtyDetermInfo");
+        to.absent(s, 21, &mut self.ctlg_sustainability, "CtlgSustainability");
         let mut have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.name.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.lbl_boq.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.all(slot, &self.cpv_code, |x, to| {
+                0 => to.one(slot, self.name.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.lbl_boq.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.all(slot, &mut self.cpv_code, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.one(slot, self.co_no.as_ref(), |x, to| to.number(w, slot, x)),
-                4 => to.one(slot, self.co_status.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.date.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.outl_compl.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.all(slot, &self.boq_bkdn, |x, to| {
+                3 => to.one(slot, self.co_no.as_mut(), |x, to| to.number(w, slot, x)),
+                4 => to.one(slot, self.co_status.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.date.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.outl_compl.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.all(slot, &mut self.boq_bkdn, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.one(slot, self.no_up_comps.as_ref(), |x, to| to.text(w, slot, x)),
-                9 => to.one(slot, self.lbl_up_comp1.as_deref(), |x, to| {
+                8 => to.one(slot, self.no_up_comps.as_mut(), |x, to| to.text(w, slot, x)),
+                9 => to.one(slot, self.lbl_up_comp1.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(9),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    x.keep_only(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(9);
+                                to.read_instead();
+                            }
                         },
                         _ => x.write(w, slot.name, slot.shape(), to),
                     }
                 }),
-                10 => to.one(slot, self.lbl_up_comp2.as_deref(), |x, to| {
+                10 => to.one(slot, self.lbl_up_comp2.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(10),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    x.keep_only(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(10);
+                                to.read_instead();
+                            }
                         },
                         _ => x.write(w, slot.name, slot.shape(), to),
                     }
                 }),
-                11 => to.one(slot, self.lbl_up_comp3.as_deref(), |x, to| {
+                11 => to.one(slot, self.lbl_up_comp3.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(11),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    x.keep_only(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(11);
+                                to.read_instead();
+                            }
                         },
                         _ => x.write(w, slot.name, slot.shape(), to),
                     }
                 }),
-                12 => to.one(slot, self.lbl_up_comp4.as_deref(), |x, to| {
+                12 => to.one(slot, self.lbl_up_comp4.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(12),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    x.keep_only(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(12);
+                                to.read_instead();
+                            }
                         },
                         _ => x.write(w, slot.name, slot.shape(), to),
                     }
                 }),
-                13 => to.one(slot, self.lbl_up_comp5.as_deref(), |x, to| {
+                13 => to.one(slot, self.lbl_up_comp5.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(13),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    x.keep_only(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(13);
+                                to.read_instead();
+                            }
                         },
                         _ => x.write(w, slot.name, slot.shape(), to),
                     }
                 }),
-                14 => to.one(slot, self.lbl_up_comp6.as_deref(), |x, to| {
+                14 => to.one(slot, self.lbl_up_comp6.as_deref_mut(), |x, to| {
                     match slot.kind {
                         Kind::Text => match x.value_only(slot.name, to) {
-                            Some(y) => w.text_element(slot.name, &y),
-                            None => have &= !bit(14),
+                            Some(y) => {
+                                w.text_element(slot.name, &y);
+                                if to.settles() {
+                                    x.keep_only(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(14);
+                                to.read_instead();
+                            }
                         },
                         _ => x.write(w, slot.name, slot.shape(), to),
                     }
                 }),
-                15 => to.one(slot, self.lbl_time.as_ref(), |x, to| to.text(w, slot, x)),
-                16 => to.all(slot, &self.ctlg_assign, |x, to| {
+                15 => to.one(slot, self.lbl_time.as_mut(), |x, to| to.text(w, slot, x)),
+                16 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                17 => to.one(slot, self.totals.as_deref(), |x, to| {
+                17 => to.one(slot, self.totals.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                18 => to.all(slot, &self.ctlg, |x, to| {
+                18 => to.all(slot, &mut self.ctlg, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                19 => to.all(slot, &self.cost_type, |x, to| {
+                19 => to.all(slot, &mut self.cost_type, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                20 => to.one(slot, self.qty_determ_info.as_deref(), |x, to| {
+                20 => to.one(slot, self.qty_determ_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                21 => to.all(slot, &self.ctlg_sustainability, |x, to| {
+                21 => to.all(slot, &mut self.ctlg_sustainability, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

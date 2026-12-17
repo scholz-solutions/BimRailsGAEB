@@ -164,13 +164,20 @@ impl central::Table {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.align.as_deref());
         w.field(s, 1, self.border.as_ref().map(Decimal::lexical));
         w.field(s, 2, self.cellpadding.as_deref());
@@ -180,30 +187,29 @@ impl central::Table {
         w.field(s, 6, self.org.as_deref());
         w.field(s, 7, self.style.as_deref());
         w.field(s, 8, self.width.as_deref());
-        to.absent_attribute(s, 0, self.align.is_some(), "align");
-        to.absent_attribute(s, 1, self.border.is_some(), "border");
-        to.absent_attribute(s, 2, self.cellpadding.is_some(), "cellpadding");
-        to.absent_attribute(s, 3, self.class.is_some(), "class");
-        to.absent_attribute(s, 4, self.frame.is_some(), "frame");
-        to.absent_attribute(s, 5, self.height.is_some(), "height");
-        to.absent_attribute(s, 6, self.org.is_some(), "org");
-        to.absent_attribute(s, 7, self.style.is_some(), "style");
-        to.absent_attribute(s, 8, self.width.is_some(), "width");
-        to.absent(s, 9, self.tr.len(), "tr");
+        to.absent_attribute(s, 0, &mut self.align, "align");
+        to.absent_attribute(s, 1, &mut self.border, "border");
+        to.absent_attribute(s, 2, &mut self.cellpadding, "cellpadding");
+        to.absent_attribute(s, 3, &mut self.class, "class");
+        to.absent_attribute(s, 4, &mut self.frame, "frame");
+        to.absent_attribute(s, 5, &mut self.height, "height");
+        to.absent_attribute(s, 6, &mut self.org, "org");
+        to.absent_attribute(s, 7, &mut self.style, "style");
+        to.absent_attribute(s, 8, &mut self.width, "width");
+        to.absent(s, 9, &mut self.tr, "tr");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                9 => to.all(slot, &self.tr, |x, to| {
+                9 => to.all(slot, &mut self.tr, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

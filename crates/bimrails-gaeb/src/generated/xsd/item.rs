@@ -2013,246 +2013,202 @@ impl central::Item {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
         w.field(s, 1, self.r_no_index.as_deref());
         w.field(s, 2, self.r_no_part.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent_attribute(s, 1, self.r_no_index.is_some(), "RNoIndex");
-        to.absent_attribute(s, 2, self.r_no_part.is_some(), "RNoPart");
-        to.absent(s, 3, usize::from(self.aln_group_no.is_some()), "ALNGroupNo");
-        to.absent(s, 4, usize::from(self.aln_ser_no.is_some()), "ALNSerNo");
-        to.absent(s, 5, usize::from(self.accepted.is_some()), "Accepted");
-        to.absent(s, 6, usize::from(self.provis.is_some()), "Provis");
-        to.absent(
-            s,
-            7,
-            usize::from(self.provis_accpt.is_some()),
-            "ProvisAccpt",
-        );
-        to.absent(
-            s,
-            8,
-            usize::from(self.lump_sum_item.is_some()),
-            "LumpSumItem",
-        );
-        to.absent(s, 9, usize::from(self.not_appl.is_some()), "NotAppl");
-        to.absent(s, 10, usize::from(self.hour_it.is_some()), "HourIt");
-        to.absent(s, 11, usize::from(self.key_it.is_some()), "KeyIt");
-        to.absent(s, 12, usize::from(self.up_bkdn.is_some()), "UPBkdn");
-        to.absent(s, 13, usize::from(self.markup_it.is_some()), "MarkupIt");
-        to.absent(s, 14, usize::from(self.co_no.is_some()), "CONo");
-        to.absent(s, 15, usize::from(self.co_status.is_some()), "COStatus");
-        to.absent(s, 16, usize::from(self.ref_descr.is_some()), "RefDescr");
-        to.absent(s, 17, usize::from(self.ref_r_no.is_some()), "RefRNo");
-        to.absent(s, 18, usize::from(self.ref_perf_no.is_some()), "RefPerfNo");
-        to.absent(
-            s,
-            19,
-            usize::from(self.hold_out_type.is_some()),
-            "HoldOutType",
-        );
-        to.absent(s, 20, usize::from(self.use_dur.is_some()), "UseDur");
-        to.absent(
-            s,
-            21,
-            usize::from(self.use_dur_lbl_time.is_some()),
-            "UseDurLblTime",
-        );
-        to.absent(s, 22, self.ref_base_item.len(), "RefBaseItem");
-        to.absent(s, 23, usize::from(self.qty_tbd.is_some()), "QtyTBD");
-        to.absent(s, 24, usize::from(self.qty.is_some()), "Qty");
-        to.absent(s, 25, self.qty_split.len(), "QtySplit");
-        to.absent(s, 26, usize::from(self.pred_qty.is_some()), "PredQty");
-        to.absent(s, 27, usize::from(self.bill_qty.is_some()), "BillQty");
-        to.absent(s, 28, usize::from(self.qu.is_some()), "QU");
-        to.absent(s, 29, self.ctlg_assign.len(), "CtlgAssign");
-        to.absent(s, 30, usize::from(self.up.is_some()), "UP");
-        to.absent(s, 31, usize::from(self.up110.is_some()), "UP110");
-        to.absent(s, 32, usize::from(self.up_comp1.is_some()), "UPComp1");
-        to.absent(s, 33, usize::from(self.up_comp2.is_some()), "UPComp2");
-        to.absent(s, 34, usize::from(self.up_comp3.is_some()), "UPComp3");
-        to.absent(s, 35, usize::from(self.up_comp4.is_some()), "UPComp4");
-        to.absent(s, 36, usize::from(self.up_comp5.is_some()), "UPComp5");
-        to.absent(s, 37, usize::from(self.up_comp6.is_some()), "UPComp6");
-        to.absent(
-            s,
-            38,
-            usize::from(self.discount_pcnt.is_some()),
-            "DiscountPcnt",
-        );
-        to.absent(s, 39, usize::from(self.up_from.is_some()), "UPFrom");
-        to.absent(s, 40, usize::from(self.up_avg.is_some()), "UPAvg");
-        to.absent(s, 41, usize::from(self.up_to.is_some()), "UPTo");
-        to.absent(s, 42, usize::from(self.up_wg_from.is_some()), "UPWgFrom");
-        to.absent(s, 43, usize::from(self.up_wg_avg.is_some()), "UPWgAvg");
-        to.absent(s, 44, usize::from(self.up_wg_to.is_some()), "UPWgTo");
-        to.absent(s, 45, usize::from(self.it.is_some()), "IT");
-        to.absent(s, 46, usize::from(self.vat.is_some()), "VAT");
-        to.absent(s, 47, usize::from(self.price_info.is_some()), "PriceInfo");
-        to.absent(s, 48, usize::from(self.time_qu.is_some()), "TimeQu");
-        to.absent(
-            s,
-            49,
-            usize::from(self.description.is_some()),
-            "Description",
-        );
-        to.absent(s, 50, self.bid_comm.len(), "BidComm");
-        to.absent(s, 51, usize::from(self.sum_descr.is_some()), "SumDescr");
-        to.absent(s, 52, self.sub_descr.len(), "SubDescr");
-        to.absent(s, 53, usize::from(self.product.is_some()), "Product");
-        to.absent(
-            s,
-            54,
-            usize::from(self.alter_bid_status.is_some()),
-            "AlterBidStatus",
-        );
-        to.absent(s, 55, self.cost_approach.len(), "CostApproach");
-        to.absent(s, 56, usize::from(self.qty_determ.is_some()), "QtyDeterm");
-        to.absent(s, 57, usize::from(self.not_offered.is_some()), "NotOffered");
-        to.absent(s, 58, self.check_note.len(), "CheckNote");
-        to.absent(
-            s,
-            59,
-            usize::from(self.bid_up_down_req.is_some()),
-            "BidUpDownReq",
-        );
-        to.absent(
-            s,
-            60,
-            usize::from(self.bid_up_down_pct.is_some()),
-            "BidUpDownPct",
-        );
-        to.absent(
-            s,
-            61,
-            usize::from(self.sustainability.is_some()),
-            "Sustainability",
-        );
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent_attribute(s, 1, &mut self.r_no_index, "RNoIndex");
+        to.absent_attribute(s, 2, &mut self.r_no_part, "RNoPart");
+        to.absent(s, 3, &mut self.aln_group_no, "ALNGroupNo");
+        to.absent(s, 4, &mut self.aln_ser_no, "ALNSerNo");
+        to.absent(s, 5, &mut self.accepted, "Accepted");
+        to.absent(s, 6, &mut self.provis, "Provis");
+        to.absent(s, 7, &mut self.provis_accpt, "ProvisAccpt");
+        to.absent(s, 8, &mut self.lump_sum_item, "LumpSumItem");
+        to.absent(s, 9, &mut self.not_appl, "NotAppl");
+        to.absent(s, 10, &mut self.hour_it, "HourIt");
+        to.absent(s, 11, &mut self.key_it, "KeyIt");
+        to.absent(s, 12, &mut self.up_bkdn, "UPBkdn");
+        to.absent(s, 13, &mut self.markup_it, "MarkupIt");
+        to.absent(s, 14, &mut self.co_no, "CONo");
+        to.absent(s, 15, &mut self.co_status, "COStatus");
+        to.absent(s, 16, &mut self.ref_descr, "RefDescr");
+        to.absent(s, 17, &mut self.ref_r_no, "RefRNo");
+        to.absent(s, 18, &mut self.ref_perf_no, "RefPerfNo");
+        to.absent(s, 19, &mut self.hold_out_type, "HoldOutType");
+        to.absent(s, 20, &mut self.use_dur, "UseDur");
+        to.absent(s, 21, &mut self.use_dur_lbl_time, "UseDurLblTime");
+        to.absent(s, 22, &mut self.ref_base_item, "RefBaseItem");
+        to.absent(s, 23, &mut self.qty_tbd, "QtyTBD");
+        to.absent(s, 24, &mut self.qty, "Qty");
+        to.absent(s, 25, &mut self.qty_split, "QtySplit");
+        to.absent(s, 26, &mut self.pred_qty, "PredQty");
+        to.absent(s, 27, &mut self.bill_qty, "BillQty");
+        to.absent(s, 28, &mut self.qu, "QU");
+        to.absent(s, 29, &mut self.ctlg_assign, "CtlgAssign");
+        to.absent(s, 30, &mut self.up, "UP");
+        to.absent(s, 31, &mut self.up110, "UP110");
+        to.absent(s, 32, &mut self.up_comp1, "UPComp1");
+        to.absent(s, 33, &mut self.up_comp2, "UPComp2");
+        to.absent(s, 34, &mut self.up_comp3, "UPComp3");
+        to.absent(s, 35, &mut self.up_comp4, "UPComp4");
+        to.absent(s, 36, &mut self.up_comp5, "UPComp5");
+        to.absent(s, 37, &mut self.up_comp6, "UPComp6");
+        to.absent(s, 38, &mut self.discount_pcnt, "DiscountPcnt");
+        to.absent(s, 39, &mut self.up_from, "UPFrom");
+        to.absent(s, 40, &mut self.up_avg, "UPAvg");
+        to.absent(s, 41, &mut self.up_to, "UPTo");
+        to.absent(s, 42, &mut self.up_wg_from, "UPWgFrom");
+        to.absent(s, 43, &mut self.up_wg_avg, "UPWgAvg");
+        to.absent(s, 44, &mut self.up_wg_to, "UPWgTo");
+        to.absent(s, 45, &mut self.it, "IT");
+        to.absent(s, 46, &mut self.vat, "VAT");
+        to.absent(s, 47, &mut self.price_info, "PriceInfo");
+        to.absent(s, 48, &mut self.time_qu, "TimeQu");
+        to.absent(s, 49, &mut self.description, "Description");
+        to.absent(s, 50, &mut self.bid_comm, "BidComm");
+        to.absent(s, 51, &mut self.sum_descr, "SumDescr");
+        to.absent(s, 52, &mut self.sub_descr, "SubDescr");
+        to.absent(s, 53, &mut self.product, "Product");
+        to.absent(s, 54, &mut self.alter_bid_status, "AlterBidStatus");
+        to.absent(s, 55, &mut self.cost_approach, "CostApproach");
+        to.absent(s, 56, &mut self.qty_determ, "QtyDeterm");
+        to.absent(s, 57, &mut self.not_offered, "NotOffered");
+        to.absent(s, 58, &mut self.check_note, "CheckNote");
+        to.absent(s, 59, &mut self.bid_up_down_req, "BidUpDownReq");
+        to.absent(s, 60, &mut self.bid_up_down_pct, "BidUpDownPct");
+        to.absent(s, 61, &mut self.sustainability, "Sustainability");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                3 => to.one(slot, self.aln_group_no.as_ref(), |x, to| {
+                3 => to.one(slot, self.aln_group_no.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                4 => to.one(slot, self.aln_ser_no.as_ref(), |x, to| {
+                4 => to.one(slot, self.aln_ser_no.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                5 => to.one(slot, self.accepted.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.one(slot, self.provis.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.provis_accpt.as_ref(), |x, to| {
+                5 => to.one(slot, self.accepted.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.one(slot, self.provis.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.provis_accpt.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                8 => to.one(slot, self.lump_sum_item.as_ref(), |x, to| {
+                8 => to.one(slot, self.lump_sum_item.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                9 => to.one(slot, self.not_appl.as_ref(), |x, to| to.text(w, slot, x)),
-                10 => to.one(slot, self.hour_it.as_ref(), |x, to| to.text(w, slot, x)),
-                11 => to.one(slot, self.key_it.as_ref(), |x, to| to.text(w, slot, x)),
-                12 => to.one(slot, self.up_bkdn.as_ref(), |x, to| to.text(w, slot, x)),
-                13 => to.one(slot, self.markup_it.as_ref(), |x, to| to.text(w, slot, x)),
-                14 => to.one(slot, self.co_no.as_ref(), |x, to| to.number(w, slot, x)),
-                15 => to.one(slot, self.co_status.as_ref(), |x, to| to.text(w, slot, x)),
-                16 => to.one(slot, self.ref_descr.as_ref(), |x, to| to.text(w, slot, x)),
-                17 => to.one(slot, self.ref_r_no.as_deref(), |x, to| {
+                9 => to.one(slot, self.not_appl.as_mut(), |x, to| to.text(w, slot, x)),
+                10 => to.one(slot, self.hour_it.as_mut(), |x, to| to.text(w, slot, x)),
+                11 => to.one(slot, self.key_it.as_mut(), |x, to| to.text(w, slot, x)),
+                12 => to.one(slot, self.up_bkdn.as_mut(), |x, to| to.text(w, slot, x)),
+                13 => to.one(slot, self.markup_it.as_mut(), |x, to| to.text(w, slot, x)),
+                14 => to.one(slot, self.co_no.as_mut(), |x, to| to.number(w, slot, x)),
+                15 => to.one(slot, self.co_status.as_mut(), |x, to| to.text(w, slot, x)),
+                16 => to.one(slot, self.ref_descr.as_mut(), |x, to| to.text(w, slot, x)),
+                17 => to.one(slot, self.ref_r_no.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                18 => to.one(slot, self.ref_perf_no.as_deref(), |x, to| {
+                18 => to.one(slot, self.ref_perf_no.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                19 => to.one(slot, self.hold_out_type.as_ref(), |x, to| {
+                19 => to.one(slot, self.hold_out_type.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                20 => to.one(slot, self.use_dur.as_ref(), |x, to| to.number(w, slot, x)),
-                21 => to.one(slot, self.use_dur_lbl_time.as_ref(), |x, to| {
+                20 => to.one(slot, self.use_dur.as_mut(), |x, to| to.number(w, slot, x)),
+                21 => to.one(slot, self.use_dur_lbl_time.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                22 => to.all(slot, &self.ref_base_item, |x, to| {
+                22 => to.all(slot, &mut self.ref_base_item, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                23 => to.one(slot, self.qty_tbd.as_ref(), |x, to| to.text(w, slot, x)),
-                24 => to.one(slot, self.qty.as_ref(), |x, to| to.number(w, slot, x)),
-                25 => to.all(slot, &self.qty_split, |x, to| {
+                23 => to.one(slot, self.qty_tbd.as_mut(), |x, to| to.text(w, slot, x)),
+                24 => to.one(slot, self.qty.as_mut(), |x, to| to.number(w, slot, x)),
+                25 => to.all(slot, &mut self.qty_split, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                26 => to.one(slot, self.pred_qty.as_ref(), |x, to| to.number(w, slot, x)),
-                27 => to.one(slot, self.bill_qty.as_ref(), |x, to| to.number(w, slot, x)),
-                28 => to.one(slot, self.qu.as_ref(), |x, to| to.text(w, slot, x)),
-                29 => to.all(slot, &self.ctlg_assign, |x, to| {
+                26 => to.one(slot, self.pred_qty.as_mut(), |x, to| to.number(w, slot, x)),
+                27 => to.one(slot, self.bill_qty.as_mut(), |x, to| to.number(w, slot, x)),
+                28 => to.one(slot, self.qu.as_mut(), |x, to| to.text(w, slot, x)),
+                29 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                30 => to.one(slot, self.up.as_ref(), |x, to| to.number(w, slot, x)),
-                31 => to.one(slot, self.up110.as_ref(), |x, to| to.number(w, slot, x)),
-                32 => to.one(slot, self.up_comp1.as_ref(), |x, to| to.number(w, slot, x)),
-                33 => to.one(slot, self.up_comp2.as_ref(), |x, to| to.number(w, slot, x)),
-                34 => to.one(slot, self.up_comp3.as_ref(), |x, to| to.number(w, slot, x)),
-                35 => to.one(slot, self.up_comp4.as_ref(), |x, to| to.number(w, slot, x)),
-                36 => to.one(slot, self.up_comp5.as_ref(), |x, to| to.number(w, slot, x)),
-                37 => to.one(slot, self.up_comp6.as_ref(), |x, to| to.number(w, slot, x)),
-                38 => to.one(slot, self.discount_pcnt.as_ref(), |x, to| {
+                30 => to.one(slot, self.up.as_mut(), |x, to| to.number(w, slot, x)),
+                31 => to.one(slot, self.up110.as_mut(), |x, to| to.number(w, slot, x)),
+                32 => to.one(slot, self.up_comp1.as_mut(), |x, to| to.number(w, slot, x)),
+                33 => to.one(slot, self.up_comp2.as_mut(), |x, to| to.number(w, slot, x)),
+                34 => to.one(slot, self.up_comp3.as_mut(), |x, to| to.number(w, slot, x)),
+                35 => to.one(slot, self.up_comp4.as_mut(), |x, to| to.number(w, slot, x)),
+                36 => to.one(slot, self.up_comp5.as_mut(), |x, to| to.number(w, slot, x)),
+                37 => to.one(slot, self.up_comp6.as_mut(), |x, to| to.number(w, slot, x)),
+                38 => to.one(slot, self.discount_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                39 => to.one(slot, self.up_from.as_ref(), |x, to| to.number(w, slot, x)),
-                40 => to.one(slot, self.up_avg.as_ref(), |x, to| to.number(w, slot, x)),
-                41 => to.one(slot, self.up_to.as_ref(), |x, to| to.number(w, slot, x)),
-                42 => to.one(slot, self.up_wg_from.as_ref(), |x, to| {
+                39 => to.one(slot, self.up_from.as_mut(), |x, to| to.number(w, slot, x)),
+                40 => to.one(slot, self.up_avg.as_mut(), |x, to| to.number(w, slot, x)),
+                41 => to.one(slot, self.up_to.as_mut(), |x, to| to.number(w, slot, x)),
+                42 => to.one(slot, self.up_wg_from.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                43 => to.one(slot, self.up_wg_avg.as_ref(), |x, to| to.number(w, slot, x)),
-                44 => to.one(slot, self.up_wg_to.as_ref(), |x, to| to.number(w, slot, x)),
-                45 => to.one(slot, self.it.as_ref(), |x, to| to.number(w, slot, x)),
-                46 => to.one(slot, self.vat.as_ref(), |x, to| to.number(w, slot, x)),
-                47 => to.one(slot, self.price_info.as_ref(), |x, to| to.text(w, slot, x)),
-                48 => to.one(slot, self.time_qu.as_ref(), |x, to| to.number(w, slot, x)),
-                49 => to.one(slot, self.description.as_deref(), |x, to| {
+                43 => to.one(slot, self.up_wg_avg.as_mut(), |x, to| to.number(w, slot, x)),
+                44 => to.one(slot, self.up_wg_to.as_mut(), |x, to| to.number(w, slot, x)),
+                45 => to.one(slot, self.it.as_mut(), |x, to| to.number(w, slot, x)),
+                46 => to.one(slot, self.vat.as_mut(), |x, to| to.number(w, slot, x)),
+                47 => to.one(slot, self.price_info.as_mut(), |x, to| to.text(w, slot, x)),
+                48 => to.one(slot, self.time_qu.as_mut(), |x, to| to.number(w, slot, x)),
+                49 => to.one(slot, self.description.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                50 => to.all(slot, &self.bid_comm, |x, to| {
+                50 => to.all(slot, &mut self.bid_comm, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                51 => to.one(slot, self.sum_descr.as_ref(), |x, to| to.text(w, slot, x)),
-                52 => to.all(slot, &self.sub_descr, |x, to| {
+                51 => to.one(slot, self.sum_descr.as_mut(), |x, to| to.text(w, slot, x)),
+                52 => to.all(slot, &mut self.sub_descr, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                53 => to.one(slot, self.product.as_deref(), |x, to| {
+                53 => to.one(slot, self.product.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                54 => to.one(slot, self.alter_bid_status.as_ref(), |x, to| {
+                54 => to.one(slot, self.alter_bid_status.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                55 => to.all(slot, &self.cost_approach, |x, to| {
+                55 => to.all(slot, &mut self.cost_approach, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                56 => to.one(slot, self.qty_determ.as_deref(), |x, to| {
+                56 => to.one(slot, self.qty_determ.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                57 => to.one(slot, self.not_offered.as_ref(), |x, to| to.text(w, slot, x)),
-                58 => to.all(slot, &self.check_note, |x, to| {
+                57 => to.one(slot, self.not_offered.as_mut(), |x, to| to.text(w, slot, x)),
+                58 => to.all(slot, &mut self.check_note, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                59 => to.one(slot, self.bid_up_down_req.as_ref(), |x, to| {
+                59 => to.one(slot, self.bid_up_down_req.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                60 => to.one(slot, self.bid_up_down_pct.as_ref(), |x, to| {
+                60 => to.one(slot, self.bid_up_down_pct.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                61 => to.one(slot, self.sustainability.as_deref(), |x, to| {
+                61 => to.one(slot, self.sustainability.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

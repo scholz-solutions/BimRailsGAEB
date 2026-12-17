@@ -66,35 +66,36 @@ impl central::CtlgSustainability {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.key.as_deref());
-        to.absent_attribute(s, 0, self.key.is_some(), "Key");
-        to.absent(
-            s,
-            1,
-            usize::from(self.indicator_info.is_some()),
-            "IndicatorInfo",
-        );
+        to.absent_attribute(s, 0, &mut self.key, "Key");
+        to.absent(s, 1, &mut self.indicator_info, "IndicatorInfo");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.indicator_info.as_deref(), |x, to| {
+                1 => to.one(slot, self.indicator_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

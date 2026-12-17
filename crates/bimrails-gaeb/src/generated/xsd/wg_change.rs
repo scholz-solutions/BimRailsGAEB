@@ -131,20 +131,22 @@ impl central::WgChange {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.lbl_ref_wage.is_some()), "LblRefWage");
-        to.absent(
-            s,
-            1,
-            usize::from(self.red_price_comp.is_some()),
-            "RedPriceComp",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.lbl_ref_wage, "LblRefWage");
+        to.absent(s, 1, &mut self.red_price_comp, "RedPriceComp");
         let have = self.present();
         if !s.has_group() {
             self.write_items(w, s, to);
@@ -155,23 +157,23 @@ impl central::WgChange {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.lbl_ref_wage.as_ref(), |x, to| {
+                0 => to.one(slot, self.lbl_ref_wage.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                1 => to.one(slot, self.red_price_comp.as_ref(), |x, to| {
+                1 => to.one(slot, self.red_price_comp.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.settle(&mut self.items, s, central::WgChangeMember::field);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The repeated group, and what the XSD has no place for.
-    fn write_items(&self, w: &mut Writer, s: &'static Shape, to: &mut To) {
+    fn write_items(&mut self, w: &mut Writer, s: &'static Shape, to: &mut To) {
         let mut seen = Seen::default();
-        for m in &self.items {
+        for m in &mut self.items {
             let index = seen.next(m.field());
             match s.slot(m.field()) {
                 Some((slot, true)) => {
@@ -189,7 +191,13 @@ impl central::WgChange {
         }
     }
 
-    fn write_member(m: &central::WgChangeMember, w: &mut Writer, slot: &'static Slot, to: &mut To) {
+    fn write_member(
+        m: &mut central::WgChangeMember,
+        w: &mut Writer,
+        slot: &'static Slot,
+        to: &mut To,
+    ) {
+        to.wrote(slot.field);
         match m {
             central::WgChangeMember::RefBoQ(x) => x.write(w, slot.name, slot.shape(), to),
             central::WgChangeMember::RefLotNo(x) => x.write(w, slot.name, slot.shape(), to),

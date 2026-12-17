@@ -50,28 +50,34 @@ impl central::CPVCode {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.cpv_no.is_some()), "CPVNo");
-        to.absent(s, 1, usize::from(self.cpv_text.is_some()), "CPVText");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.cpv_no, "CPVNo");
+        to.absent(s, 1, &mut self.cpv_text, "CPVText");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.cpv_no.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.cpv_text.as_ref(), |x, to| to.text(w, slot, x)),
+                0 => to.one(slot, self.cpv_no.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.cpv_text.as_mut(), |x, to| to.text(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

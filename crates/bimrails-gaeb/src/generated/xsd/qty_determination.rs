@@ -117,51 +117,52 @@ impl central::QtyDetermination {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.prj_info.is_some()), "PrjInfo");
-        to.absent(
-            s,
-            1,
-            usize::from(self.qty_determ_info.is_some()),
-            "QtyDetermInfo",
-        );
-        to.absent(s, 2, usize::from(self.dp.is_some()), "DP");
-        to.absent(s, 3, usize::from(self.own.is_some()), "OWN");
-        to.absent(s, 4, usize::from(self.ctr.is_some()), "CTR");
-        to.absent(s, 5, usize::from(self.boq.is_some()), "BoQ");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.prj_info, "PrjInfo");
+        to.absent(s, 1, &mut self.qty_determ_info, "QtyDetermInfo");
+        to.absent(s, 2, &mut self.dp, "DP");
+        to.absent(s, 3, &mut self.own, "OWN");
+        to.absent(s, 4, &mut self.ctr, "CTR");
+        to.absent(s, 5, &mut self.boq, "BoQ");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.prj_info.as_deref(), |x, to| {
+                0 => to.one(slot, self.prj_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                1 => to.one(slot, self.qty_determ_info.as_deref(), |x, to| {
+                1 => to.one(slot, self.qty_determ_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.dp.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.own.as_deref(), |x, to| {
+                2 => to.one(slot, self.dp.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.own.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.ctr.as_deref(), |x, to| {
+                4 => to.one(slot, self.ctr.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.boq.as_deref(), |x, to| {
+                5 => to.one(slot, self.boq.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

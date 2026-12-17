@@ -766,56 +766,62 @@ impl central::GAEB {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 7, self.xml_space.as_deref());
-        to.absent(s, 0, usize::from(self.gaeb_info.is_some()), "GAEBInfo");
-        to.absent(s, 1, usize::from(self.prj_info.is_some()), "PrjInfo");
-        to.absent(s, 2, usize::from(self.award.is_some()), "Award");
-        to.absent(s, 3, self.add_text.len(), "AddText");
-        to.absent(s, 4, usize::from(self.order.is_some()), "Order");
-        to.absent(s, 5, usize::from(self.qty_determ.is_some()), "QtyDeterm");
-        to.absent(s, 6, usize::from(self.invoice.is_some()), "Invoice");
-        to.absent_attribute(s, 7, self.xml_space.is_some(), "space");
-        to.absent(s, 8, self.signature.len(), "Signature");
+        to.absent(s, 0, &mut self.gaeb_info, "GAEBInfo");
+        to.absent(s, 1, &mut self.prj_info, "PrjInfo");
+        to.absent(s, 2, &mut self.award, "Award");
+        to.absent(s, 3, &mut self.add_text, "AddText");
+        to.absent(s, 4, &mut self.order, "Order");
+        to.absent(s, 5, &mut self.qty_determ, "QtyDeterm");
+        to.absent(s, 6, &mut self.invoice, "Invoice");
+        to.absent_attribute(s, 7, &mut self.xml_space, "space");
+        to.absent(s, 8, &mut self.signature, "Signature");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.gaeb_info.as_deref(), |x, to| {
+                0 => to.one(slot, self.gaeb_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                1 => to.one(slot, self.prj_info.as_deref(), |x, to| {
+                1 => to.one(slot, self.prj_info.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                2 => to.one(slot, self.award.as_deref(), |x, to| {
+                2 => to.one(slot, self.award.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                3 => to.all(slot, &self.add_text, |x, to| {
+                3 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                4 => to.one(slot, self.order.as_deref(), |x, to| {
+                4 => to.one(slot, self.order.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.qty_determ.as_deref(), |x, to| {
+                5 => to.one(slot, self.qty_determ.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                6 => to.one(slot, self.invoice.as_deref(), |x, to| {
+                6 => to.one(slot, self.invoice.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                8 => to.all(slot, &self.signature, |x, _| w.any(slot, x)),
+                8 => to.all(slot, &mut self.signature, |x, _| w.any(slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

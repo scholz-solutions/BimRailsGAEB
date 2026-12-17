@@ -176,7 +176,7 @@ impl crate::Translated<'_, crate::central::QtyDetermination> {
             .clone();
         header(self.source, &mut model, data)?;
         let edited = Self::rows(self.source, model.clone(), rows)?;
-        let mut result = self.source.rewrite(&edited)?;
+        let mut result = self.source.rewrite(edited.clone())?;
         let totals = changed_totals(self.source, &result, rows)?;
         if !totals.is_empty() {
             let mut model = edited;
@@ -188,7 +188,7 @@ impl crate::Translated<'_, crate::central::QtyDetermination> {
                     block.qty = crate::Decimal::parse(&total.to_plain_string());
                 }
             });
-            result = self.source.rewrite(&model)?;
+            result = self.source.rewrite(model)?;
         }
         if let Some(error) = schema.validate(&result).into_iter().next() {
             return Err(error.into());

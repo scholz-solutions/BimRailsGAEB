@@ -151,82 +151,91 @@ impl central::PriceModification {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.type_.is_some()), "Type");
-        to.absent(s, 1, usize::from(self.sub_qty.is_some()), "SubQty");
-        to.absent(s, 2, usize::from(self.threshold.is_some()), "Threshold");
-        to.absent(s, 3, usize::from(self.name.is_some()), "Name");
-        to.absent(s, 4, usize::from(self.quotation.is_some()), "Quotation");
-        to.absent(
-            s,
-            5,
-            usize::from(self.discount_pcnt.is_some()),
-            "DiscountPcnt",
-        );
-        to.absent(
-            s,
-            6,
-            usize::from(self.discount_abs.is_some()),
-            "DiscountAbs",
-        );
-        to.absent(s, 7, usize::from(self.markup_pcnt.is_some()), "MarkupPcnt");
-        to.absent(s, 8, usize::from(self.markup_abs.is_some()), "MarkupAbs");
-        to.absent(
-            s,
-            9,
-            usize::from(self.multiplicator.is_some()),
-            "Multiplicator",
-        );
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.type_, "Type");
+        to.absent(s, 1, &mut self.sub_qty, "SubQty");
+        to.absent(s, 2, &mut self.threshold, "Threshold");
+        to.absent(s, 3, &mut self.name, "Name");
+        to.absent(s, 4, &mut self.quotation, "Quotation");
+        to.absent(s, 5, &mut self.discount_pcnt, "DiscountPcnt");
+        to.absent(s, 6, &mut self.discount_abs, "DiscountAbs");
+        to.absent(s, 7, &mut self.markup_pcnt, "MarkupPcnt");
+        to.absent(s, 8, &mut self.markup_abs, "MarkupAbs");
+        to.absent(s, 9, &mut self.multiplicator, "Multiplicator");
         let mut have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.type_.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.sub_qty.as_ref(), |x, to| to.number(w, slot, x)),
-                2 => to.one(slot, self.threshold.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.name.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.quotation.as_deref(), |x, to| {
+                0 => to.one(slot, self.type_.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.sub_qty.as_mut(), |x, to| to.number(w, slot, x)),
+                2 => to.one(slot, self.threshold.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.name.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.quotation.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.discount_pcnt.as_ref(), |x, to| {
+                5 => to.one(slot, self.discount_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                6 => to.one(slot, self.discount_abs.as_ref(), |x, to| {
+                6 => to.one(slot, self.discount_abs.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                7 => to.one(slot, self.markup_pcnt.as_ref(), |x, to| {
+                7 => to.one(slot, self.markup_pcnt.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                8 => to.one(slot, self.markup_abs.as_ref(), |x, to| {
+                8 => to.one(slot, self.markup_abs.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                9 => to.one(slot, self.multiplicator.as_deref(), |x, to| {
-                    match slot.kind {
+                9 => to.one(
+                    slot,
+                    self.multiplicator.as_deref_mut(),
+                    |x, to| match slot.kind {
                         Kind::Number => {
                             match Hand::price_modification_multiplicator_number_out(x, to) {
-                                Some(y) => w.decimal_element(slot.name, &y),
-                                None => have &= !bit(9),
+                                Some(y) => {
+                                    w.decimal_element(slot.name, &y);
+                                    if to.settles() {
+                                        *x = Hand::price_modification_multiplicator_number_in(y);
+                                    }
+                                }
+                                None => {
+                                    have &= !bit(9);
+                                    to.read_instead();
+                                }
                             }
                         }
                         _ => match Hand::price_modification_multiplicator_xml_out(x, to) {
-                            Some(y) => w.any(slot, &y),
-                            None => have &= !bit(9),
+                            Some(y) => {
+                                w.any(slot, &y);
+                                if to.settles() {
+                                    *x = Hand::price_modification_multiplicator_xml_in(y);
+                                }
+                            }
+                            None => {
+                                have &= !bit(9);
+                                to.read_instead();
+                            }
                         },
-                    }
-                }),
+                    },
+                ),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

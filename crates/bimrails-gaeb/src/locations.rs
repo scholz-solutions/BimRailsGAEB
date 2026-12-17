@@ -37,7 +37,6 @@ struct Numbering {
 // An element whose end tag has not been passed yet.
 struct Open {
     me: u32,
-    end: usize,
     children: Vec<Children>,
 }
 
@@ -70,6 +69,105 @@ fn index(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(NONE)
 }
 
+/// Indexes the elements of a document as they pass in document order: while
+/// a parsed document is walked, or while a document is written.
+pub(crate) struct Builder<'a> {
+    out: Locations,
+    interned: HashMap<(Option<&'a str>, &'a str), u32>,
+    // The open elements, outermost first, below a frame for the document.
+    open: Vec<Open>,
+    spare: Vec<Vec<Children>>,
+}
+
+impl Default for Builder<'_> {
+    fn default() -> Self {
+        Self {
+            out: Locations::default(),
+            interned: HashMap::new(),
+            open: vec![Open {
+                me: NONE,
+                children: Vec::new(),
+            }],
+            spare: Vec::new(),
+        }
+    }
+}
+
+impl<'a> Builder<'a> {
+    /// An element begins at `start`; `attribute` gives its attributes
+    /// without a namespace by name.
+    pub(crate) fn open<'v>(
+        &mut self,
+        start: usize,
+        namespace: Option<&'a str>,
+        local: &'a str,
+        attribute: impl Fn(&str) -> Option<&'v str>,
+    ) {
+        let out = &mut self.out;
+        let me = index(out.start.len());
+        let name = *self.interned.entry((namespace, local)).or_insert_with(|| {
+            out.names.push(local.into());
+            index(out.names.len().saturating_sub(1))
+        });
+        let (mut position, mut parent) = (0, NONE);
+        if let Some(above) = self.open.last_mut() {
+            parent = above.me;
+            let (count, first) = above.count(name, me);
+            position = count;
+            // The first of several gets its number with the second.
+            if let Some(first) = first.and_then(|f| out.position.get_mut(f as usize)) {
+                *first = 1;
+            }
+        }
+        out.start.push(start);
+        out.end.push(start);
+        out.parent.push(parent);
+        out.name.push(name);
+        out.position.push(position);
+        self.open.push(Open {
+            me,
+            children: self.spare.pop().unwrap_or_default(),
+        });
+        let numbering = match local {
+            "Item" | "MarkupItem" => Some(Numbering {
+                position: true,
+                part: attribute("RNoPart").map(Into::into),
+                index: attribute("RNoIndex").map(Into::into),
+            }),
+            "BoQCtgy" => Some(Numbering {
+                position: false,
+                part: attribute("RNoPart").map(Into::into),
+                index: None,
+            }),
+            _ => None,
+        };
+        if let Some(numbering) = numbering {
+            out.numbering.insert(me, numbering);
+        }
+        if let Some(id) = attribute("ID") {
+            out.ids.insert(me, id.trim().into());
+        }
+    }
+
+    /// The element opened last and not yet closed ends at `end`.
+    pub(crate) fn close(&mut self, end: usize) {
+        if self.open.len() < 2 {
+            return;
+        }
+        if let Some(mut closed) = self.open.pop() {
+            if let Some(slot) = self.out.end.get_mut(closed.me as usize) {
+                *slot = end;
+            }
+            closed.children.clear();
+            self.spare.push(closed.children);
+        }
+    }
+
+    pub(crate) fn finish(self) -> Locations {
+        self.out
+    }
+}
+
 impl Locations {
     /// Index the elements of a text. An unreadable text has none.
     #[cfg(feature = "libxml")]
@@ -82,71 +180,24 @@ impl Locations {
 
     /// Index the elements of a parsed document.
     pub(crate) fn of(xml: &Xml<'_>) -> Self {
-        let mut out = Self::default();
-        let mut interned: HashMap<(Option<&str>, &str), u32> = HashMap::new();
-        // The open elements, outermost first, below a frame for the document.
-        let mut open = vec![Open {
-            me: NONE,
-            end: usize::MAX,
-            children: Vec::new(),
-        }];
-        let mut spare: Vec<Vec<Children>> = Vec::new();
+        let mut builder = Builder::default();
+        // Where the open elements end, outermost first.
+        let mut ends: Vec<usize> = Vec::new();
         for node in xml.descendants().filter(roxmltree::Node::is_element) {
-            let me = index(out.start.len());
             let range = node.range();
-            while open.len() > 1 && open.last().is_some_and(|o| o.end <= range.start) {
-                if let Some(mut closed) = open.pop() {
-                    closed.children.clear();
-                    spare.push(closed.children);
-                }
+            while let Some(end) = ends.pop_if(|end| *end <= range.start) {
+                builder.close(end);
             }
             let tag = node.tag_name();
-            let local = tag.name();
-            let name = *interned.entry((tag.namespace(), local)).or_insert_with(|| {
-                out.names.push(local.into());
-                index(out.names.len().saturating_sub(1))
+            builder.open(range.start, tag.namespace(), tag.name(), |name| {
+                node.attribute(name)
             });
-            let (mut position, mut parent) = (0, NONE);
-            if let Some(above) = open.last_mut() {
-                parent = above.me;
-                let (count, first) = above.count(name, me);
-                position = count;
-                // The first of several gets its number with the second.
-                if let Some(first) = first.and_then(|f| out.position.get_mut(f as usize)) {
-                    *first = 1;
-                }
-            }
-            out.start.push(range.start);
-            out.end.push(range.end);
-            out.parent.push(parent);
-            out.name.push(name);
-            out.position.push(position);
-            open.push(Open {
-                me,
-                end: range.end,
-                children: spare.pop().unwrap_or_default(),
-            });
-            let numbering = match local {
-                "Item" | "MarkupItem" => Some(Numbering {
-                    position: true,
-                    part: node.attribute("RNoPart").map(Into::into),
-                    index: node.attribute("RNoIndex").map(Into::into),
-                }),
-                "BoQCtgy" => Some(Numbering {
-                    position: false,
-                    part: node.attribute("RNoPart").map(Into::into),
-                    index: None,
-                }),
-                _ => None,
-            };
-            if let Some(numbering) = numbering {
-                out.numbering.insert(me, numbering);
-            }
-            if let Some(id) = node.attribute("ID") {
-                out.ids.insert(me, id.trim().into());
-            }
+            ends.push(range.end);
         }
-        out
+        while let Some(end) = ends.pop() {
+            builder.close(end);
+        }
+        builder.finish()
     }
 
     fn name(&self, me: u32) -> &str {

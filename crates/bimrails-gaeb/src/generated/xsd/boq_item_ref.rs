@@ -69,34 +69,40 @@ impl central::BoQItemRef {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id_ref.as_deref());
         w.field(s, 1, self.type_.as_deref());
-        to.absent_attribute(s, 0, self.id_ref.is_some(), "IDRef");
-        to.absent_attribute(s, 1, self.type_.is_some(), "Type");
-        to.absent(s, 2, usize::from(self.portion.is_some()), "Portion");
-        to.absent(s, 3, usize::from(self.add_item.is_some()), "AddItem");
+        to.absent_attribute(s, 0, &mut self.id_ref, "IDRef");
+        to.absent_attribute(s, 1, &mut self.type_, "Type");
+        to.absent(s, 2, &mut self.portion, "Portion");
+        to.absent(s, 3, &mut self.add_item, "AddItem");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                2 => to.one(slot, self.portion.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.add_item.as_deref(), |x, to| {
+                2 => to.one(slot, self.portion.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.add_item.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -427,263 +427,200 @@ impl central::OrderItem {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
         w.field(s, 0, self.id.as_deref());
-        to.absent_attribute(s, 0, self.id.is_some(), "ID");
-        to.absent(s, 1, usize::from(self.item_chara.is_some()), "ItemChara");
-        to.absent(s, 2, usize::from(self.item_type.is_some()), "ItemType");
-        to.absent(s, 3, usize::from(self.rep_order.is_some()), "RepOrder");
-        to.absent(s, 4, usize::from(self.ref_items.is_some()), "RefItems");
-        to.absent(
-            s,
-            5,
-            usize::from(self.delivery_chara.is_some()),
-            "DeliveryChara",
-        );
-        to.absent(s, 6, usize::from(self.service.is_some()), "Service");
-        to.absent(s, 7, usize::from(self.ean.is_some()), "EAN");
-        to.absent(s, 8, usize::from(self.art_no_id.is_some()), "ArtNoID");
-        to.absent(s, 9, usize::from(self.art_no.is_some()), "ArtNo");
-        to.absent(
-            s,
-            10,
-            usize::from(self.supplier_art_no_id.is_some()),
-            "SupplierArtNoID",
-        );
-        to.absent(
-            s,
-            11,
-            usize::from(self.supplier_art_no.is_some()),
-            "SupplierArtNo",
-        );
-        to.absent(
-            s,
-            12,
-            usize::from(self.customer_art_no.is_some()),
-            "CustomerArtNo",
-        );
-        to.absent(
-            s,
-            13,
-            usize::from(self.catalog_art_no.is_some()),
-            "CatalogArtNo",
-        );
-        to.absent(s, 14, usize::from(self.catalog_no.is_some()), "CatalogNo");
-        to.absent(s, 15, usize::from(self.qty.is_some()), "Qty");
-        to.absent(s, 16, usize::from(self.qu.is_some()), "QU");
-        to.absent(
-            s,
-            17,
-            usize::from(self.storage_goods.is_some()),
-            "StorageGoods",
-        );
-        to.absent(
-            s,
-            18,
-            usize::from(self.description.is_some()),
-            "Description",
-        );
-        to.absent(s, 19, self.bid_comm.len(), "BidComm");
-        to.absent(s, 20, usize::from(self.offer_price.is_some()), "OfferPrice");
-        to.absent(s, 21, usize::from(self.net_price.is_some()), "NetPrice");
-        to.absent(s, 22, usize::from(self.price_basis.is_some()), "PriceBasis");
-        to.absent(s, 23, usize::from(self.aqu.is_some()), "AQU");
-        to.absent(s, 24, self.address.len(), "Address");
-        to.absent(
-            s,
-            25,
-            usize::from(self.mode_of_shipment.is_some()),
-            "ModeOfShipment",
-        );
-        to.absent(
-            s,
-            26,
-            usize::from(self.kind_of_date.is_some()),
-            "KindOfDate",
-        );
-        to.absent(
-            s,
-            27,
-            usize::from(self.delivery_date.is_some()),
-            "DeliveryDate",
-        );
-        to.absent(
-            s,
-            28,
-            usize::from(self.delivery_time.is_some()),
-            "DeliveryTime",
-        );
-        to.absent(
-            s,
-            29,
-            usize::from(self.delivery_week.is_some()),
-            "DeliveryWeek",
-        );
-        to.absent(s, 30, self.price_modification.len(), "PriceModification");
-        to.absent(s, 31, usize::from(self.price_chara.is_some()), "PriceChara");
-        to.absent(s, 32, usize::from(self.vat.is_some()), "VAT");
-        to.absent(
-            s,
-            33,
-            usize::from(self.provision_date.is_some()),
-            "ProvisionDate",
-        );
-        to.absent(s, 34, self.user_value.len(), "UserValue");
-        to.absent(s, 35, usize::from(self.dimension.is_some()), "Dimension");
-        to.absent(s, 36, usize::from(self.weight.is_some()), "Weight");
-        to.absent(s, 37, usize::from(self.uw.is_some()), "UW");
-        to.absent(
-            s,
-            38,
-            usize::from(self.techn_clarification.is_some()),
-            "TechnClarification",
-        );
-        to.absent(
-            s,
-            39,
-            usize::from(self.order_pos_no.is_some()),
-            "OrderPosNo",
-        );
-        to.absent(
-            s,
-            40,
-            usize::from(self.country_of_origin.is_some()),
-            "CountryOfOrigin",
-        );
-        to.absent(
-            s,
-            41,
-            usize::from(self.discountable.is_some()),
-            "Discountable",
-        );
-        to.absent(s, 42, self.metal_resources.len(), "MetalResources");
-        to.absent(s, 43, self.ctlg_assign.len(), "CtlgAssign");
+        to.absent_attribute(s, 0, &mut self.id, "ID");
+        to.absent(s, 1, &mut self.item_chara, "ItemChara");
+        to.absent(s, 2, &mut self.item_type, "ItemType");
+        to.absent(s, 3, &mut self.rep_order, "RepOrder");
+        to.absent(s, 4, &mut self.ref_items, "RefItems");
+        to.absent(s, 5, &mut self.delivery_chara, "DeliveryChara");
+        to.absent(s, 6, &mut self.service, "Service");
+        to.absent(s, 7, &mut self.ean, "EAN");
+        to.absent(s, 8, &mut self.art_no_id, "ArtNoID");
+        to.absent(s, 9, &mut self.art_no, "ArtNo");
+        to.absent(s, 10, &mut self.supplier_art_no_id, "SupplierArtNoID");
+        to.absent(s, 11, &mut self.supplier_art_no, "SupplierArtNo");
+        to.absent(s, 12, &mut self.customer_art_no, "CustomerArtNo");
+        to.absent(s, 13, &mut self.catalog_art_no, "CatalogArtNo");
+        to.absent(s, 14, &mut self.catalog_no, "CatalogNo");
+        to.absent(s, 15, &mut self.qty, "Qty");
+        to.absent(s, 16, &mut self.qu, "QU");
+        to.absent(s, 17, &mut self.storage_goods, "StorageGoods");
+        to.absent(s, 18, &mut self.description, "Description");
+        to.absent(s, 19, &mut self.bid_comm, "BidComm");
+        to.absent(s, 20, &mut self.offer_price, "OfferPrice");
+        to.absent(s, 21, &mut self.net_price, "NetPrice");
+        to.absent(s, 22, &mut self.price_basis, "PriceBasis");
+        to.absent(s, 23, &mut self.aqu, "AQU");
+        to.absent(s, 24, &mut self.address, "Address");
+        to.absent(s, 25, &mut self.mode_of_shipment, "ModeOfShipment");
+        to.absent(s, 26, &mut self.kind_of_date, "KindOfDate");
+        to.absent(s, 27, &mut self.delivery_date, "DeliveryDate");
+        to.absent(s, 28, &mut self.delivery_time, "DeliveryTime");
+        to.absent(s, 29, &mut self.delivery_week, "DeliveryWeek");
+        to.absent(s, 30, &mut self.price_modification, "PriceModification");
+        to.absent(s, 31, &mut self.price_chara, "PriceChara");
+        to.absent(s, 32, &mut self.vat, "VAT");
+        to.absent(s, 33, &mut self.provision_date, "ProvisionDate");
+        to.absent(s, 34, &mut self.user_value, "UserValue");
+        to.absent(s, 35, &mut self.dimension, "Dimension");
+        to.absent(s, 36, &mut self.weight, "Weight");
+        to.absent(s, 37, &mut self.uw, "UW");
+        to.absent(s, 38, &mut self.techn_clarification, "TechnClarification");
+        to.absent(s, 39, &mut self.order_pos_no, "OrderPosNo");
+        to.absent(s, 40, &mut self.country_of_origin, "CountryOfOrigin");
+        to.absent(s, 41, &mut self.discountable, "Discountable");
+        to.absent(s, 42, &mut self.metal_resources, "MetalResources");
+        to.absent(s, 43, &mut self.ctlg_assign, "CtlgAssign");
         let mut have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                1 => to.one(slot, self.item_chara.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.item_type.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.rep_order.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.ref_items.as_deref(), |x, to| {
+                1 => to.one(slot, self.item_chara.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.item_type.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.rep_order.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.ref_items.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                5 => to.one(slot, self.delivery_chara.as_ref(), |x, to| {
+                5 => to.one(slot, self.delivery_chara.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                6 => to.one(slot, self.service.as_ref(), |x, to| to.text(w, slot, x)),
-                7 => to.one(slot, self.ean.as_ref(), |x, to| to.number(w, slot, x)),
-                8 => to.one(slot, self.art_no_id.as_ref(), |x, to| to.text(w, slot, x)),
-                9 => to.one(slot, self.art_no.as_ref(), |x, to| to.text(w, slot, x)),
-                10 => to.one(slot, self.supplier_art_no_id.as_ref(), |x, to| {
+                6 => to.one(slot, self.service.as_mut(), |x, to| to.text(w, slot, x)),
+                7 => to.one(slot, self.ean.as_mut(), |x, to| to.number(w, slot, x)),
+                8 => to.one(slot, self.art_no_id.as_mut(), |x, to| to.text(w, slot, x)),
+                9 => to.one(slot, self.art_no.as_mut(), |x, to| to.text(w, slot, x)),
+                10 => to.one(slot, self.supplier_art_no_id.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                11 => to.one(slot, self.supplier_art_no.as_ref(), |x, to| {
+                11 => to.one(slot, self.supplier_art_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                12 => to.one(slot, self.customer_art_no.as_ref(), |x, to| {
+                12 => to.one(slot, self.customer_art_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                13 => to.one(slot, self.catalog_art_no.as_ref(), |x, to| {
+                13 => to.one(slot, self.catalog_art_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                14 => to.one(slot, self.catalog_no.as_ref(), |x, to| to.text(w, slot, x)),
-                15 => to.one(slot, self.qty.as_deref(), |x, to| match slot.kind {
+                14 => to.one(slot, self.catalog_no.as_mut(), |x, to| to.text(w, slot, x)),
+                15 => to.one(slot, self.qty.as_deref_mut(), |x, to| match slot.kind {
                     Kind::Number => match x.value_only(slot.name, to) {
-                        Some(y) => w.decimal_element(slot.name, &y),
-                        None => have &= !bit(15),
+                        Some(y) => {
+                            w.decimal_element(slot.name, &y);
+                            if to.settles() {
+                                x.keep_only(y);
+                            }
+                        }
+                        None => {
+                            have &= !bit(15);
+                            to.read_instead();
+                        }
                     },
                     _ => x.write(w, slot.name, slot.shape(), to),
                 }),
-                16 => to.one(slot, self.qu.as_deref(), |x, to| match slot.kind {
+                16 => to.one(slot, self.qu.as_deref_mut(), |x, to| match slot.kind {
                     Kind::Text => match x.value_only(slot.name, to) {
-                        Some(y) => w.text_element(slot.name, &y),
-                        None => have &= !bit(16),
+                        Some(y) => {
+                            w.text_element(slot.name, &y);
+                            if to.settles() {
+                                x.keep_only(y);
+                            }
+                        }
+                        None => {
+                            have &= !bit(16);
+                            to.read_instead();
+                        }
                     },
                     _ => x.write(w, slot.name, slot.shape(), to),
                 }),
-                17 => to.one(slot, self.storage_goods.as_ref(), |x, to| {
+                17 => to.one(slot, self.storage_goods.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                18 => to.one(slot, self.description.as_deref(), |x, to| {
+                18 => to.one(slot, self.description.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                19 => to.all(slot, &self.bid_comm, |x, to| {
+                19 => to.all(slot, &mut self.bid_comm, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                20 => to.one(slot, self.offer_price.as_ref(), |x, to| {
+                20 => to.one(slot, self.offer_price.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                21 => to.one(slot, self.net_price.as_ref(), |x, to| to.number(w, slot, x)),
-                22 => to.one(slot, self.price_basis.as_ref(), |x, to| {
+                21 => to.one(slot, self.net_price.as_mut(), |x, to| to.number(w, slot, x)),
+                22 => to.one(slot, self.price_basis.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                23 => to.one(slot, self.aqu.as_ref(), |x, to| to.text(w, slot, x)),
-                24 => to.all(slot, &self.address, |x, to| {
+                23 => to.one(slot, self.aqu.as_mut(), |x, to| to.text(w, slot, x)),
+                24 => to.all(slot, &mut self.address, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                25 => to.one(slot, self.mode_of_shipment.as_ref(), |x, to| {
+                25 => to.one(slot, self.mode_of_shipment.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                26 => to.one(slot, self.kind_of_date.as_ref(), |x, to| {
+                26 => to.one(slot, self.kind_of_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                27 => to.one(slot, self.delivery_date.as_ref(), |x, to| {
+                27 => to.one(slot, self.delivery_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                28 => to.one(slot, self.delivery_time.as_ref(), |x, to| {
+                28 => to.one(slot, self.delivery_time.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                29 => to.one(slot, self.delivery_week.as_ref(), |x, to| {
+                29 => to.one(slot, self.delivery_week.as_mut(), |x, to| {
                     to.number(w, slot, x)
                 }),
-                30 => to.all(slot, &self.price_modification, |x, to| {
+                30 => to.all(slot, &mut self.price_modification, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                31 => to.one(slot, self.price_chara.as_ref(), |x, to| to.text(w, slot, x)),
-                32 => to.one(slot, self.vat.as_ref(), |x, to| to.number(w, slot, x)),
-                33 => to.one(slot, self.provision_date.as_ref(), |x, to| {
+                31 => to.one(slot, self.price_chara.as_mut(), |x, to| to.text(w, slot, x)),
+                32 => to.one(slot, self.vat.as_mut(), |x, to| to.number(w, slot, x)),
+                33 => to.one(slot, self.provision_date.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                34 => to.all(slot, &self.user_value, |x, to| {
+                34 => to.all(slot, &mut self.user_value, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                35 => to.one(slot, self.dimension.as_deref(), |x, to| {
+                35 => to.one(slot, self.dimension.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                36 => to.one(slot, self.weight.as_ref(), |x, to| to.number(w, slot, x)),
-                37 => to.one(slot, self.uw.as_ref(), |x, to| to.text(w, slot, x)),
-                38 => to.one(slot, self.techn_clarification.as_ref(), |x, to| {
+                36 => to.one(slot, self.weight.as_mut(), |x, to| to.number(w, slot, x)),
+                37 => to.one(slot, self.uw.as_mut(), |x, to| to.text(w, slot, x)),
+                38 => to.one(slot, self.techn_clarification.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                39 => to.one(slot, self.order_pos_no.as_ref(), |x, to| {
+                39 => to.one(slot, self.order_pos_no.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                40 => to.one(slot, self.country_of_origin.as_ref(), |x, to| {
+                40 => to.one(slot, self.country_of_origin.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                41 => to.one(slot, self.discountable.as_ref(), |x, to| {
+                41 => to.one(slot, self.discountable.as_mut(), |x, to| {
                     to.text(w, slot, x)
                 }),
-                42 => to.all(slot, &self.metal_resources, |x, to| {
+                42 => to.all(slot, &mut self.metal_resources, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                43 => to.all(slot, &self.ctlg_assign, |x, to| {
+                43 => to.all(slot, &mut self.ctlg_assign, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

@@ -54,32 +54,38 @@ impl central::Dimension {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.um.is_some()), "UM");
-        to.absent(s, 1, usize::from(self.height.is_some()), "Height");
-        to.absent(s, 2, usize::from(self.width.is_some()), "Width");
-        to.absent(s, 3, usize::from(self.length.is_some()), "Length");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.um, "UM");
+        to.absent(s, 1, &mut self.height, "Height");
+        to.absent(s, 2, &mut self.width, "Width");
+        to.absent(s, 3, &mut self.length, "Length");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.um.as_ref(), |x, to| to.text(w, slot, x)),
-                1 => to.one(slot, self.height.as_ref(), |x, to| to.number(w, slot, x)),
-                2 => to.one(slot, self.width.as_ref(), |x, to| to.number(w, slot, x)),
-                3 => to.one(slot, self.length.as_ref(), |x, to| to.number(w, slot, x)),
+                0 => to.one(slot, self.um.as_mut(), |x, to| to.text(w, slot, x)),
+                1 => to.one(slot, self.height.as_mut(), |x, to| to.number(w, slot, x)),
+                2 => to.one(slot, self.width.as_mut(), |x, to| to.number(w, slot, x)),
+                3 => to.one(slot, self.length.as_mut(), |x, to| to.number(w, slot, x)),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

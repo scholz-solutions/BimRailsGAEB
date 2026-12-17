@@ -277,42 +277,48 @@ impl central::OWN {
         c
     }
 
-    pub(crate) fn write(&self, w: &mut Writer, name: &'static str, s: &'static Shape, to: &mut To) {
+    pub(crate) fn write(
+        &mut self,
+        w: &mut Writer,
+        name: &'static str,
+        s: &'static Shape,
+        to: &mut To,
+    ) {
         if let Some(xml) = to.kept(self.kept.as_deref(), self.at) {
             to.require(s, self.present());
             w.xml(xml);
             return;
         }
-        w.start(name);
-        to.absent(s, 0, usize::from(self.address.is_some()), "Address");
-        to.absent(s, 1, usize::from(self.dp_no.is_some()), "DPNo");
-        to.absent(s, 2, usize::from(self.award_no.is_some()), "AwardNo");
-        to.absent(s, 3, usize::from(self.acct_rec_no.is_some()), "AcctRecNo");
-        to.absent(s, 4, usize::from(self.cntry_type.is_some()), "CntryType");
-        to.absent(s, 5, usize::from(self.cntry_name.is_some()), "CntryName");
-        to.absent(s, 6, self.add_text.len(), "AddText");
+        to.unkeep(&mut self.kept);
+        to.start(w, name, &mut self.at);
+        to.absent(s, 0, &mut self.address, "Address");
+        to.absent(s, 1, &mut self.dp_no, "DPNo");
+        to.absent(s, 2, &mut self.award_no, "AwardNo");
+        to.absent(s, 3, &mut self.acct_rec_no, "AcctRecNo");
+        to.absent(s, 4, &mut self.cntry_type, "CntryType");
+        to.absent(s, 5, &mut self.cntry_name, "CntryName");
+        to.absent(s, 6, &mut self.add_text, "AddText");
         let have = self.present();
         for step in s.steps() {
             let Step::Element(slot) = step else {
                 continue;
             };
             match slot.field {
-                0 => to.one(slot, self.address.as_deref(), |x, to| {
+                0 => to.one(slot, self.address.as_deref_mut(), |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
-                1 => to.one(slot, self.dp_no.as_ref(), |x, to| to.text(w, slot, x)),
-                2 => to.one(slot, self.award_no.as_ref(), |x, to| to.text(w, slot, x)),
-                3 => to.one(slot, self.acct_rec_no.as_ref(), |x, to| to.text(w, slot, x)),
-                4 => to.one(slot, self.cntry_type.as_ref(), |x, to| to.text(w, slot, x)),
-                5 => to.one(slot, self.cntry_name.as_ref(), |x, to| to.text(w, slot, x)),
-                6 => to.all(slot, &self.add_text, |x, to| {
+                1 => to.one(slot, self.dp_no.as_mut(), |x, to| to.text(w, slot, x)),
+                2 => to.one(slot, self.award_no.as_mut(), |x, to| to.text(w, slot, x)),
+                3 => to.one(slot, self.acct_rec_no.as_mut(), |x, to| to.text(w, slot, x)),
+                4 => to.one(slot, self.cntry_type.as_mut(), |x, to| to.text(w, slot, x)),
+                5 => to.one(slot, self.cntry_name.as_mut(), |x, to| to.text(w, slot, x)),
+                6 => to.all(slot, &mut self.add_text, |x, to| {
                     x.write(w, slot.name, slot.shape(), to)
                 }),
                 _ => {}
             }
         }
-        to.require(s, have);
-        w.end(name);
+        to.end(w, name, s, have, &mut self.kept);
     }
 
     // The fields that an XSD requires and that this value has.

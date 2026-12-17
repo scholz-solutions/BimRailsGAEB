@@ -416,13 +416,13 @@ fn declares_type(profile: Profile) -> bool {
         })),
         ..central::Award::default()
     };
-    let root = central::Root::GAEB(central::GAEB {
+    let mut root = central::Root::GAEB(central::GAEB {
         award: Some(Box::new(award)),
         ..central::GAEB::default()
     });
     let mut to = crate::model::To::new(xsd);
     let mut w = crate::xml::Writer::new(xsd.namespace(), None);
-    xsd.write(&root, &mut to, &mut w);
+    xsd.write(&mut root, &mut to, &mut w);
     !to.lost.iter().any(|l| l.path.ends_with("/SpecialType"))
 }
 
