@@ -19,7 +19,7 @@ import paths
 import prices
 import pytest
 import xmlschema
-from canonical import XML_SPACE, canonical, same
+from canonical import XML_SPACE, canonical, exact, same
 from check import (
     Fields,
     Reference,
@@ -197,8 +197,17 @@ def test_coverage(oracle: Reference, root: Path, entry: Entry, report: IO[str]) 
 @given(st.data())
 def test_round_trip(oracle: Reference, source: Source, data: st.DataObject) -> None:
     doc, _, tree = draw_input(oracle, source, data, "round trip")
-    raw = doc.to_bytes()
-    assert canonical(ET.tostring(tree.getroottree())) == canonical(raw)
+    raw = bytes(doc.to_bytes())
+    # K1: the output is Canonical XML 2.0 with the specification's defaults,
+    # computed here by the Python standard library, and a canonical input
+    # comes back byte for byte.
+    source_xml = ET.tostring(tree.getroottree())
+    assert canonical(source_xml) == canonical(raw)
+    expected = exact(source_xml)
+    if expected is not None:
+        assert raw == expected
+        assert bytes(gaeb.Document(expected).to_bytes()) == expected
+        oracle.record("round trip", "byte equal")
     # Converting to its own edition writes the document through the XML tree.
     try:
         written = doc.convert_release(doc.version, edition(source.xsd))
@@ -408,6 +417,68 @@ def test_fuzz(oracle: Reference, source: Source, data: st.DataObject) -> None:
 def test_editing(oracle: Reference, source: Source, data: st.DataObject) -> None:
     doc, _, _ = valid_input(oracle, source, data, "editing")
     editing(oracle, source.xsd, doc, data.draw)
+
+
+FOREIGN = "urn:bimrails-gaeb:verification"
+
+
+@given(st.data())
+def test_kept(oracle: Reference, source: Source, data: st.DataObject) -> None:
+    """A part that breaks the XSD is warned, written unchanged and not editable.
+
+    K9: it blocks no other edit and can be removed on its own.
+    """
+    _, _, tree = valid_input(oracle, source, data, "kept")
+    tree = deepcopy(tree)
+    entries_ = [n for n in edits.numbered(tree) if n.get("ID")] if bill(source) else []
+    nodes = entries_ or [n for n in tree.iter() if isinstance(n.tag, str)]
+    node = data.draw(st.sampled_from(nodes))
+    node.insert(0, ET.Element(ET.QName(FOREIGN, "Foreign")))
+    planted = exact(ET.tostring(tree))
+    if planted is None:
+        return
+    if gaeb.Document(planted).diagnostics:
+        # The part hides the version or phase: the file is reported as
+        # unidentified, so nothing is silent, and nothing else is read.
+        oracle.record("kept", "unidentified")
+        return
+    doc, valid = check(oracle, source.xsd, planted)
+    assert not valid
+    assert bytes(doc.to_bytes()) == planted
+    assert [w.code for w in doc.warnings] == ["xsd.unfit"]
+    oracle.record("kept", "written unchanged")
+    if not entries_ or edits.ambiguous_request(doc, tree):
+        return
+    model = doc.model()
+    assert isinstance(model, gaeb.Award)
+    id = node.get("ID")
+    assert id is not None
+    part = node.get("RNoPart")
+    assert part is not None
+
+    editor = model.editor(schema(source.xsd))
+    with pytest.raises(gaeb.GaebError) as refused:
+        editor.renumber(id, part, node.get("RNoIndex"))
+    assert refused.value.code == "edit.kept"
+    assert bytes(editor.document().to_bytes()) == planted
+    oracle.record("kept", "refused edit of kept part")
+
+    parent = node.getparent()
+    assert parent is not None
+    parent.remove(node)
+    repaired = oracle.validate(source.xsd, ET.tostring(tree)) is not None
+    try:
+        editor.remove(id)
+    except gaeb.GaebError as exc:
+        # Only a violation the removal itself introduces may refuse it.
+        assert exc.code != "edit.kept", exc
+        assert FOREIGN not in exc.message, exc
+        oracle.record("kept", "removal refused " + exc.code.split(".")[0])
+    else:
+        result = bytes(editor.document().to_bytes())
+        assert FOREIGN.encode() not in result
+        assert check(oracle, source.xsd, result)[1] == repaired
+        oracle.record("kept", "removed kept part")
 
 
 @given(st.data())

@@ -155,6 +155,8 @@ REQUIRED = {
         f"added {kind}" for kind in ("comment", "free", "auxiliary", "call")
     ],
     "comparison": [f"compared {name}" for name in ("statistics", "spread", "rankings")],
+    "round trip": ["byte equal"],
+    "kept": ["written unchanged", "refused edit of kept part", "removed kept part"],
     "differences": [f"{edit} several" for edit in ("changed", "inserted", "removed")],
 }
 

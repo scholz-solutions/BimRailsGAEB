@@ -126,6 +126,51 @@ fn introduced<'a>(
         })
 }
 
+// A schema violation independently of the indexes in its path, which shift
+// with every insertion and removal: by code and message, the nearest element
+// carrying an ID and the path below it.
+#[derive(Debug, Eq, Hash, PartialEq)]
+struct Violation {
+    code: &'static str,
+    message: String,
+    anchor: Option<String>,
+    below: Vec<String>,
+}
+
+fn violation(xml: &roxmltree::Document<'_>, issue: &Diagnostic) -> Violation {
+    let mut anchor = None;
+    let mut below = Vec::new();
+    let mut node = Some(xml.root());
+    for step in issue.path.as_deref().unwrap_or_default().split('/').skip(1) {
+        let (name, position) = match step.split_once('[') {
+            Some((name, rest)) => (
+                name,
+                rest.trim_end_matches(']').parse::<usize>().unwrap_or(1),
+            ),
+            None => (step, 1),
+        };
+        node = node.and_then(|parent| {
+            parent
+                .children()
+                .filter(|n| n.is_element() && n.tag_name().name() == name)
+                .nth(position.saturating_sub(1))
+        });
+        match node.and_then(|n| n.attribute("ID")) {
+            Some(id) => {
+                anchor = Some(token(id).to_owned());
+                below.clear();
+            }
+            None => below.push(step.to_owned()),
+        }
+    }
+    Violation {
+        code: issue.code,
+        message: issue.message.clone(),
+        anchor,
+        below,
+    }
+}
+
 impl Document {
     // A document may already violate OZ or reference rules. Reject only
     // findings the edit introduces, so single edits can repair such files.
@@ -143,6 +188,39 @@ impl Document {
         Ok(introduced(&prior, &before, &current, after))
     }
 
+    // K9: a document may already break its XSD. Reject only the violations
+    // the edit introduces. The document is validated only when the result
+    // has violations, so an edit of a valid document costs one validation.
+    fn new_violation(
+        &self,
+        schema: &dyn SchemaValidator,
+        result: &Self,
+    ) -> Result<Option<Diagnostic>, Diagnostic> {
+        let after = schema.validate(result);
+        if after.is_empty() {
+            return Ok(None);
+        }
+        let before = schema.validate(self);
+        if before.is_empty() {
+            return Ok(after.into_iter().next());
+        }
+        let (prior, current) = (parse(self)?, parse(result)?);
+        let mut known: HashMap<Violation, usize> = HashMap::new();
+        for issue in &before {
+            let count = known.entry(violation(&prior, issue)).or_default();
+            *count = count.saturating_add(1);
+        }
+        Ok(after
+            .into_iter()
+            .find(|issue| match known.get_mut(&violation(&current, issue)) {
+                Some(count) if *count > 0 => {
+                    *count = count.saturating_sub(1);
+                    false
+                }
+                _ => true,
+            }))
+    }
+
     fn accept_edit(
         &self,
         schema: Option<&dyn SchemaValidator>,
@@ -150,7 +228,7 @@ impl Document {
     ) -> Result<Self, Diagnostic> {
         let result = self.rewrite(model)?;
         if let Some(schema) = schema
-            && let Some(issue) = schema.validate(&result).into_iter().next()
+            && let Some(issue) = self.new_violation(schema, &result)?
         {
             return Err(issue);
         }
@@ -494,25 +572,52 @@ fn element_mut<'m>(boq: &'m mut c::BoQ, at: &Loc) -> Option<c::ElementMut<'m>> {
 struct Known {
     name: &'static str,
     at: Origin,
+    // The element does not fit its XSD and is written as it was read, so
+    // a change inside it would be lost. It can be removed or replaced.
+    kept: bool,
+    // An element above it is written as it was read.
+    under_kept: bool,
+    // The list that holds its entries is written as it was read.
+    list_kept: bool,
 }
 
 // Elements by ID; `None` marks an ID that occurs more than once.
 fn identifiers(model: &c::Root) -> HashMap<String, Option<Known>> {
     let mut ids = HashMap::new();
+    let mut lists = Vec::new();
     let (name, root) = model.element();
     model::walk(name, root, &mut |trail| {
-        if let Some(&(name, element)) = trail.last()
-            && let Some(id) = model::attribute(element, "ID")
-        {
+        let Some((&(name, element), above)) = trail.split_last() else {
+            return;
+        };
+        let own = element.kept().is_some();
+        if own && matches!(name, "BoQBody" | "Itemlist" | "MastAgrItems") {
+            lists.extend(
+                above
+                    .iter()
+                    .rev()
+                    .find_map(|(_, e)| model::attribute(*e, "ID"))
+                    .map(|id| token(id).to_owned()),
+            );
+        }
+        if let Some(id) = model::attribute(element, "ID") {
             let known = Known {
                 name,
                 at: element.at(),
+                kept: own,
+                under_kept: above.iter().any(|(_, e)| e.kept().is_some()),
+                list_kept: false,
             };
             ids.entry(token(id).to_owned())
                 .and_modify(|v| *v = None)
                 .or_insert(Some(known));
         }
     });
+    for id in lists {
+        if let Some(Some(known)) = ids.get_mut(&id) {
+            known.list_kept = true;
+        }
+    }
     ids
 }
 
@@ -647,9 +752,21 @@ impl Batch<'_> {
             .ok_or_else(|| self.fail(self.root, "edit.id", "ambiguous ID"))
     }
 
+    // Plan: a part that does not fit its XSD is written unchanged and
+    // cannot be edited.
+    fn kept(&self, at: Origin) -> Diagnostic {
+        self.fail(
+            at,
+            "edit.kept",
+            "the element does not fit its XSD, is kept as written and cannot be edited",
+        )
+    }
+
     // A position or category, as an edit addresses it.
     fn numbered(&self, known: Known) -> Result<Known, Diagnostic> {
-        if container(known.name).is_some() {
+        if known.under_kept {
+            Err(self.kept(known.at))
+        } else if container(known.name).is_some() {
             Ok(known)
         } else {
             Err(self.fail(known.at, "edit.kind", "expected a category or position"))
@@ -657,7 +774,9 @@ impl Batch<'_> {
     }
 
     fn destination(&self, known: Known) -> Result<Known, Diagnostic> {
-        if matches!(known.name, "BoQ" | "BoQCtgy") {
+        if known.kept || known.under_kept || known.list_kept {
+            Err(self.kept(known.at))
+        } else if matches!(known.name, "BoQ" | "BoQCtgy") {
             Ok(known)
         } else {
             Err(self.fail(known.at, "edit.kind", "expected a bill or category"))
@@ -783,6 +902,9 @@ impl Batch<'_> {
         index: Option<&str>,
     ) -> Result<bool, Diagnostic> {
         let known = self.change(id)?;
+        if known.kept {
+            return Err(self.kept(known.at));
+        }
         let Some(at) = find(boq, id) else {
             return Ok(true);
         };

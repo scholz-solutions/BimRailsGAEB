@@ -27,6 +27,20 @@ def canonical(xml: bytes) -> str:
     )
 
 
+def exact(xml: bytes) -> bytes | None:
+    """Canonical XML 2.0 as bytes, where the standard library computes it.
+
+    Its trimming uses `str.strip`, which also removes Unicode whitespace such
+    as a no-break space. Canonical XML 2.0 trims only XML whitespace, so for
+    a document with such text there is no independent byte expectation.
+    """
+    for _, node in StdET.iterparse(io.BytesIO(xml)):
+        for text in (node.text, node.tail):
+            if text and text.strip() != text.strip(XML_SPACE):
+                return None
+    return canonical(xml).encode()
+
+
 def canonical_file(source: Path, target: Path) -> None:
     """Write Canonical XML 2.0 of the file `source` to `target`, streaming."""
     with target.open("w", encoding="utf-8") as out:
