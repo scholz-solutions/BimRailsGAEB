@@ -34,6 +34,38 @@ struct Numbering {
     index: Option<Box<str>>,
 }
 
+// An element whose end tag has not been passed yet.
+struct Open {
+    me: u32,
+    end: usize,
+    children: Vec<Children>,
+}
+
+impl Open {
+    // Count a child: its position, 0 for the first of its name, and with the
+    // second the first one. An element has children of few names, so a list
+    // is searched faster than a table.
+    fn count(&mut self, name: u32, me: u32) -> (u32, Option<u32>) {
+        if let Some(same) = self.children.iter_mut().find(|c| c.name == name) {
+            same.count = same.count.saturating_add(1);
+            return (same.count, (same.count == 2).then_some(same.first));
+        }
+        self.children.push(Children {
+            name,
+            count: 1,
+            first: me,
+        });
+        (0, None)
+    }
+}
+
+// The children of one name that an open element has so far.
+struct Children {
+    name: u32,
+    count: u32,
+    first: u32,
+}
+
 fn index(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(NONE)
 }
@@ -51,32 +83,49 @@ impl Locations {
     /// Index the elements of a parsed document.
     pub(crate) fn of(xml: &Xml<'_>) -> Self {
         let mut out = Self::default();
-        let mut ids = HashMap::new();
-        let mut interned: HashMap<&str, u32> = HashMap::new();
-        // The elements of each parent with each name, in order.
-        let mut named: HashMap<(u32, Option<&str>, &str), Vec<u32>> = HashMap::new();
+        let mut interned: HashMap<(Option<&str>, &str), u32> = HashMap::new();
+        // The open elements, outermost first, below a frame for the document.
+        let mut open = vec![Open {
+            me: NONE,
+            end: usize::MAX,
+            children: Vec::new(),
+        }];
+        let mut spare: Vec<Vec<Children>> = Vec::new();
         for node in xml.descendants().filter(roxmltree::Node::is_element) {
             let me = index(out.start.len());
-            ids.insert(node.id(), me);
-            let parent = node
-                .parent_element()
-                .and_then(|p| ids.get(&p.id()).copied())
-                .unwrap_or(NONE);
-            let local = node.tag_name().name();
             let range = node.range();
-            let name = *interned.entry(local).or_insert_with(|| {
+            while open.len() > 1 && open.last().is_some_and(|o| o.end <= range.start) {
+                if let Some(mut closed) = open.pop() {
+                    closed.children.clear();
+                    spare.push(closed.children);
+                }
+            }
+            let tag = node.tag_name();
+            let local = tag.name();
+            let name = *interned.entry((tag.namespace(), local)).or_insert_with(|| {
                 out.names.push(local.into());
                 index(out.names.len().saturating_sub(1))
             });
+            let (mut position, mut parent) = (0, NONE);
+            if let Some(above) = open.last_mut() {
+                parent = above.me;
+                let (count, first) = above.count(name, me);
+                position = count;
+                // The first of several gets its number with the second.
+                if let Some(first) = first.and_then(|f| out.position.get_mut(f as usize)) {
+                    *first = 1;
+                }
+            }
             out.start.push(range.start);
             out.end.push(range.end);
             out.parent.push(parent);
             out.name.push(name);
-            out.position.push(0);
-            named
-                .entry((parent, node.tag_name().namespace(), local))
-                .or_default()
-                .push(me);
+            out.position.push(position);
+            open.push(Open {
+                me,
+                end: range.end,
+                children: spare.pop().unwrap_or_default(),
+            });
             let numbering = match local {
                 "Item" | "MarkupItem" => Some(Numbering {
                     position: true,
@@ -95,13 +144,6 @@ impl Locations {
             }
             if let Some(id) = node.attribute("ID") {
                 out.ids.insert(me, id.trim().into());
-            }
-        }
-        for siblings in named.into_values().filter(|s| s.len() > 1) {
-            for (n, &me) in siblings.iter().enumerate() {
-                if let Some(slot) = out.position.get_mut(me as usize) {
-                    *slot = index(n.saturating_add(1));
-                }
             }
         }
         out

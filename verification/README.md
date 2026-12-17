@@ -17,9 +17,12 @@ outcomes: schema-valid inputs, every editor operation accepted at least once,
 a detected duplicate OZ and a localized difference. The reference validator
 must answer each request within `--oracle-timeout` seconds.
 
-`uv run pytest verification/test_scaling.py --scaling` times reading, checking,
-comparing and writing official bills and their 100-fold copies in Rust and
-Python and writes `target/gaeb-data/scaling.tsv`.
+`uv run pytest verification/test_scaling.py --scaling -n 0` times reading,
+checking, comparing, writing, converting, deriving and editing official bills
+and their 100-fold copies in Rust and Python and writes
+`target/gaeb-data/scaling.tsv`. It also reads the peak memory of one pass
+over these operations and writes `target/gaeb-data/memory.tsv`. The largest
+copy has 256,000 positions in 246 MB; a pass over it needs more than 8 GB.
 `uv run pytest verification/test_practice.py --practice DIR` runs level 3
 on files from practice in `DIR`, which stay outside the repository: reading
 without loss, the round trip and the findings per file. It writes
