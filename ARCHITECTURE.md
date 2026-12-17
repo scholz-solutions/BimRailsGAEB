@@ -112,6 +112,11 @@ exists for edited and derived documents, which have no input bytes. Only the
 single diagnostic for XML that is not well-formed has a line and column,
 because there is no document yet.
 
+`locations` builds one index of all elements from the parse tree when a
+document is read: parent, name, position among its siblings, and the number
+parts and IDs that make up the OZ. Rules, losses, edits and the schema
+validator resolve their places through this index.
+
 ### Library and development
 
 ```mermaid
@@ -217,7 +222,9 @@ Business logic on the central model, one module per document family:
 
 `bill` holds what the families share: positions, the categories that group
 them and the ordinal number OZ, which identifies a position by its category
-path and item number.
+path and item number. A request that uses an OZ twice is still read, checked and
+can be renumbered; only a bid, an alternative or a contract that answers it
+is refused, because these name the positions of the request by OZ.
 
 **Architecture Invariant:** business logic works on the central model only
 and contains no XML types and no element names.
@@ -272,6 +279,12 @@ and one module corrects each of them:
 - `identity`: detects duplicate `xs:ID` values when libxml2 validates as a
   stream, without a libxml2 tree.
 
+libxml2 reports a violation only with a line number, and no line above
+65535. To name the element, `locate` validates copies of the document in
+which a window of elements each starts on a line of its own, and looks the
+reported line up in the index of `locations`. A document of any size is
+located this way.
+
 **Architecture Invariant:** the core depends only on the trait
 `SchemaValidator`, never on libxml2. Any other validator can take its place.
 
@@ -292,6 +305,10 @@ with their checksums in `schemas.tsv`, `profiles.py` assigns each XSD its
 version and phase, and `rust.py` generates `crates/bimrails-gaeb/src/generated`
 from the XSDs and the names in `hints.toml`. With `--check` it fails when the
 committed code differs from what it would generate.
+`licenses.py` writes the license texts of the Rust crates that are compiled
+into the wheel to `bindings/python/LICENSES-rust.txt`, and `dlls.py` lists
+the libraries a Windows extension module loads, so the wheel build can check
+that libxml2 is linked statically.
 
 ### `verification`
 

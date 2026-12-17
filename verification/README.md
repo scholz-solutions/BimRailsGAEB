@@ -20,6 +20,12 @@ must answer each request within `--oracle-timeout` seconds.
 `uv run pytest verification/test_scaling.py --scaling` times reading, checking,
 comparing and writing official bills and their 100-fold copies in Rust and
 Python and writes `target/gaeb-data/scaling.tsv`.
+`uv run pytest verification/test_practice.py --practice DIR` runs level 3
+on files from practice in `DIR`, which stay outside the repository: reading
+without loss, the round trip and the findings per file. It writes
+`target/gaeb-data/practice.tsv`, the catalog of deviations with code,
+severity, version, phase, handling and frequency; it contains no file names
+and no file contents.
 `verification/mutants.py` judges cargo-mutants mutants of the Rust core with
 this suite; see its docstring.
 
