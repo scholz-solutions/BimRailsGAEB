@@ -110,9 +110,11 @@ fn main() {
         let _ = writeln!(out, "pub(crate) const {name}: &[&str] = {list};");
     }
     let mut names = BTreeSet::new();
-    let columns = ["name", "code", "versions", "phases", "source", "message"];
+    let columns = [
+        "name", "code", "severity", "versions", "phases", "source", "message",
+    ];
     for (line, cells) in rows(RULES, &columns) {
-        let [name, code, version, phases, source, message] = cells.as_slice() else {
+        let [name, code, severity, version, phases, source, message] = cells.as_slice() else {
             unreachable!("rows checks the column count")
         };
         identifier(name, RULES, line);
@@ -137,10 +139,17 @@ fn main() {
             phase_list(phases, &known, RULES, line)
         };
         let versions = versions(version, RULES, line);
+        // The severity follows from the wording of the source: a mandatory
+        // rule is an error, a recommendation a hint.
+        let severity = match severity.as_str() {
+            "error" => "crate::Severity::Error",
+            "hint" => "crate::Severity::Hint",
+            other => panic!("{RULES}:{line}: severity `{other}` is not error or hint"),
+        };
         let _ = writeln!(
             out,
             "pub(crate) const {name}: BusinessRule = BusinessRule {{ code: {code:?}, \
-             source: {source:?}, message: {message:?}, versions: {versions}, phases: {phases} }};",
+             source: {source:?}, message: {message:?}, severity: {severity}, versions: {versions}, phases: {phases} }};",
         );
     }
     let dir = env::var("OUT_DIR").unwrap_or_else(|e| panic!("OUT_DIR: {e}"));

@@ -305,6 +305,11 @@ These topics affect every component:
   quantity. An `Error` is an operation that cannot complete, such as a
   conversion to a version that lacks the phase. Python raises an `Error` as
   `GaebError`.
+- **Severity:** every `Diagnostic` is an error or a hint. An error breaks the
+  XSD or a rule the Fachdokumentation states as mandatory; a hint departs from
+  a recommendation or is a tolerated case. The severity is a column of
+  `rules/rules.tsv`, set from the wording of the rule's source, and never
+  decided for a single finding.
 - **Untrusted input:** the library loads no DTDs, resolves no URIs and never
   accesses the network. `translator/limits.rs` rejects nesting deeper than 256
   levels and numbers longer than 1024 characters before they cost memory.

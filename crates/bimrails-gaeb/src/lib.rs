@@ -246,6 +246,36 @@ pub fn profiles() -> &'static [Profile] {
     translator::profiles()
 }
 
+/// How grave a finding is. It follows from the source of the rule, never
+/// from a decision about the single case.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum Severity {
+    /// The finding breaks the XSD or a rule the Fachdokumentation states as
+    /// mandatory.
+    #[default]
+    Error,
+    /// The finding departs from a recommendation, or is a tolerated case.
+    Hint,
+}
+
+impl Severity {
+    /// `error` or `hint`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Hint => "hint",
+        }
+    }
+}
+
+impl std::fmt::Display for Severity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// A finding or failure, located in the document where a location exists.
 ///
 /// A finding in a GAEB document names the element by its [`path`](Self::path)
@@ -261,6 +291,8 @@ pub struct Diagnostic {
     pub code: &'static str,
     /// Human-readable description.
     pub message: String,
+    /// Error or hint, as the source of the rule determines.
+    pub severity: Severity,
     /// GAEB or BVBS reference for a registered business rule.
     pub rule_source: Option<&'static str>,
     /// The element, such as `/GAEB/Award/BoQ/BoQBody/Itemlist/Item[3]/Qty`.
@@ -268,9 +300,9 @@ pub struct Diagnostic {
     /// The position number of the enclosing bill position, such as `01.02.0010`.
     pub oz: Option<String>,
     /// One-based line of a syntax error in a file that is not well-formed XML.
-    pub line: Option<u32>,
+    pub line: Option<std::num::NonZeroU32>,
     /// One-based column of that syntax error, if the parser names one.
-    pub column: Option<u32>,
+    pub column: Option<std::num::NonZeroU32>,
 }
 
 impl Diagnostic {
@@ -279,8 +311,8 @@ impl Diagnostic {
     #[must_use]
     pub fn new(code: &'static str, message: impl Into<String>, line: u32, column: u32) -> Self {
         Self {
-            line: Some(line),
-            column: Some(column),
+            line: std::num::NonZeroU32::new(line),
+            column: std::num::NonZeroU32::new(column),
             ..Self::unlocated(code, message)
         }
     }
@@ -306,6 +338,7 @@ impl Diagnostic {
         Self {
             code,
             message: message.into(),
+            severity: Severity::Error,
             rule_source: None,
             path: None,
             oz: None,

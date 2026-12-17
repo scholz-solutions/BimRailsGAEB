@@ -49,6 +49,33 @@ def test_values(value: gaeb.Bidder | gaeb.SubBid) -> None:
     assert eval(repr(value), namespace) == value
 
 
+def test_rule_values() -> None:
+    rules = gaeb.business_rules()
+    assert rules
+    namespace = {"BusinessRule": gaeb.BusinessRule}
+    for rule in rules:
+        assert pickle.loads(pickle.dumps(rule)) == rule
+        assert eval(repr(rule), namespace) == rule
+        assert hash(rule) == hash(eval(repr(rule), namespace))
+        assert rule.versions is rule.versions
+        assert rule.severity in ("error", "hint")
+
+
+@given(texts, texts, st.sampled_from(["error", "hint"]), st.none() | texts)
+def test_diagnostic_values(
+    code: str, message: str, severity: str, path: str | None
+) -> None:
+    value = gaeb.Diagnostic(code=code, message=message, severity=severity, path=path)
+    assert pickle.loads(pickle.dumps(value)) == value
+    assert eval(repr(value), {"Diagnostic": gaeb.Diagnostic}) == value
+    assert value.severity == severity
+
+
+def test_severity_argument() -> None:
+    with pytest.raises(ValueError, match="severity"):
+        gaeb.Diagnostic(code="x", message="y", severity="fatal")
+
+
 @given(bounded)
 def test_decimal_input(value: Decimal) -> None:
     price = gaeb.SubBid(value).price

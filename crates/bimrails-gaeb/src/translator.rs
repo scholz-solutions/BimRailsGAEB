@@ -913,13 +913,17 @@ impl Document {
     fn diagnostic(&self, issue: Issue) -> Diagnostic {
         Diagnostic {
             rule_source: Some(issue.source),
+            severity: issue.severity,
             ..self.at(issue.offset, issue.code, issue.message)
         }
     }
 
     // Locate many issues with one parse of the document.
     fn report(&self, issues: Vec<Issue>) -> Vec<Diagnostic> {
-        let sources: Vec<_> = issues.iter().map(|issue| issue.source).collect();
+        let sources: Vec<_> = issues
+            .iter()
+            .map(|issue| (issue.source, issue.severity))
+            .collect();
         let located = self.at_all(
             issues
                 .into_iter()
@@ -928,8 +932,9 @@ impl Document {
         located
             .into_iter()
             .zip(sources)
-            .map(|(diagnostic, source)| Diagnostic {
+            .map(|(diagnostic, (source, severity))| Diagnostic {
                 rule_source: Some(source),
+                severity,
                 ..diagnostic
             })
             .collect()
@@ -999,6 +1004,9 @@ mod tests {
         );
         assert!(!error.message.contains(" at "), "{}", error.message);
         // The mismatched end tag `</a>` starts in line 2, column 4.
-        assert_eq!((error.line, error.column), (Some(2), Some(4)));
+        assert_eq!(
+            (error.line.map(u32::from), error.column.map(u32::from)),
+            (Some(2), Some(4))
+        );
     }
 }

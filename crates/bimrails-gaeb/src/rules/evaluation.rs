@@ -119,12 +119,7 @@ fn violations<T>(
     issues: &mut Vec<Issue>,
 ) {
     for rule in rules.iter().filter(|r| (r.violated)(facts)) {
-        issues.push(Issue::new(
-            offset,
-            rule.meta.code,
-            rule.meta.message,
-            rule.meta.source,
-        ));
+        issues.push(Issue::of(offset, rule.meta));
     }
 }
 

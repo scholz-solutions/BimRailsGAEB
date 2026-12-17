@@ -366,8 +366,13 @@ fn validate(
 fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<u32>) -> Diagnostic {
     let line = error.line.and_then(line);
     Diagnostic {
-        line,
-        column: line.and(error.col.and_then(|n| n.try_into().ok()).filter(|&n| n > 0)),
+        line: line.and_then(std::num::NonZeroU32::new),
+        column: line.and(
+            error
+                .col
+                .and_then(|n| u32::try_from(n).ok())
+                .and_then(std::num::NonZeroU32::new),
+        ),
         ..Diagnostic::unlocated(
             "xsd.validation",
             error
@@ -456,7 +461,7 @@ fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Dia
     for (index, (issue, detail)) in issues.iter_mut().zip(details).enumerate() {
         (issue.line, issue.column) = (None, None);
         if issue.message == detail.message
-            && let Some(&offset) = detail.line.and_then(|line| elements.get(&line))
+            && let Some(&offset) = detail.line.and_then(|line| elements.get(&line.get()))
         {
             found.push((index, offset));
         }

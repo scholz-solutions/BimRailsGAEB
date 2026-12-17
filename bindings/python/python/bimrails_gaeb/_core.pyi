@@ -28,7 +28,7 @@ Decimal``. Decimals inside them compare by spelling: ``Decimal('1.0')`` and
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from os import PathLike
-from typing import Any, TypeAlias, final
+from typing import Any, Literal, TypeAlias, final
 
 # collections.abc.Buffer needs Python 3.12; the floor is 3.11.
 _Bytes: TypeAlias = bytes | bytearray | memoryview
@@ -103,10 +103,24 @@ def profiles() -> list[Profile]: ...
 
 @final
 class BusinessRule:
-    """A registered business rule with its reference and scope."""
+    """A registered business rule with its reference, severity and scope.
 
+    Raises ValueError if ``severity`` is neither ``"error"`` nor ``"hint"``.
+    """
+
+    def __new__(
+        cls,
+        *,
+        code: str,
+        source: str,
+        message: str,
+        severity: Literal["error", "hint"],
+        versions: Sequence[str],
+        phases: Sequence[str],
+    ) -> BusinessRule: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __hash__(self) -> int: ...
+    def __reduce__(self) -> tuple[Any, ...]: ...
     @property
     def code(self) -> str: ...
     @property
@@ -114,9 +128,11 @@ class BusinessRule:
     @property
     def message(self) -> str: ...
     @property
-    def versions(self) -> list[str]: ...
+    def severity(self) -> Literal["error", "hint"]: ...
     @property
-    def phases(self) -> list[str]: ...
+    def versions(self) -> tuple[str, ...]: ...
+    @property
+    def phases(self) -> tuple[str, ...]: ...
 
 def business_rules() -> list[BusinessRule]: ...
 
@@ -132,6 +148,7 @@ class Diagnostic:
         *,
         code: str,
         message: str,
+        severity: Literal["error", "hint"] = "error",
         rule_source: str | None = None,
         path: str | None = None,
         oz: str | None = None,
@@ -145,6 +162,8 @@ class Diagnostic:
     def code(self) -> str: ...
     @property
     def message(self) -> str: ...
+    @property
+    def severity(self) -> Literal["error", "hint"]: ...
     @property
     def rule_source(self) -> str | None: ...
     @property
@@ -161,6 +180,7 @@ class GaebError(ValueError):
 
     code: str
     message: str
+    severity: Literal["error", "hint"]
     rule_source: str | None
     path: str | None
     oz: str | None

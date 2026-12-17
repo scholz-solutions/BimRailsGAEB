@@ -6,7 +6,8 @@
   pages.
 """
 
-from catalog import Status, outside, passage_problems, status, table
+import bimrails_gaeb as gaeb
+from catalog import Status, outside, passage_problems, severities, status, table
 
 REVIEW = {"yes", "no"}
 
@@ -33,3 +34,14 @@ def test_status() -> None:
     """No passage is unmapped."""
     current: Status = status()
     assert current.passages_unmapped == 0
+
+
+def test_severity() -> None:
+    """The severity of a rule follows from the wording of its source."""
+    expected = severities()
+    wrong = [
+        (rule.code, rule.severity)
+        for rule in gaeb.business_rules()
+        if rule.severity != expected.get(rule.code, "error")
+    ]
+    assert not wrong, wrong

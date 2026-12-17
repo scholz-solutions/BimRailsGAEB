@@ -20,6 +20,7 @@ pub(crate) struct Issue {
     pub offset: crate::At,
     pub message: String,
     pub source: &'static str,
+    pub severity: crate::Severity,
 }
 
 impl Issue {
@@ -34,6 +35,15 @@ impl Issue {
             code,
             message: detail.into(),
             source,
+            severity: crate::Severity::Error,
+        }
+    }
+
+    // A violation of a registered rule, with the severity of its source.
+    pub(crate) fn of(offset: impl Into<crate::At>, rule: &BusinessRule) -> Self {
+        Self {
+            severity: rule.severity,
+            ..Self::new(offset, rule.code, rule.message, rule.source)
         }
     }
 }
@@ -178,6 +188,7 @@ pub struct BusinessRule {
     code: &'static str,
     source: &'static str,
     message: &'static str,
+    severity: crate::Severity,
     versions: &'static [Version],
     phases: &'static [&'static str],
 }
@@ -199,6 +210,13 @@ impl BusinessRule {
     #[must_use]
     pub const fn message(&self) -> &'static str {
         self.message
+    }
+
+    /// Error for a mandatory rule, hint for a recommendation, as the
+    /// reference states it.
+    #[must_use]
+    pub const fn severity(&self) -> crate::Severity {
+        self.severity
     }
 
     /// DA XML versions the rule applies to.

@@ -31,7 +31,8 @@ pyo3::create_exception!(
     GaebError,
     PyValueError,
     "A GAEB diagnostic that stopped an operation.\n\n\
-     Attributes mirror Diagnostic: code, message, rule_source, path, oz, line\n\
+     Attributes mirror Diagnostic: code, message, severity, rule_source, path,\n\
+     oz, line\n\
      and column. GaebError subclasses ValueError, so `except ValueError` also\n\
      catches it."
 );
@@ -43,11 +44,12 @@ fn failure(error: gaeb::Error) -> PyErr {
         let value = error.value(py);
         value.setattr("code", issue.code)?;
         value.setattr("message", issue.message)?;
+        value.setattr("severity", issue.severity.as_str())?;
         value.setattr("rule_source", issue.rule_source)?;
         value.setattr("path", issue.path)?;
         value.setattr("oz", issue.oz)?;
-        value.setattr("line", issue.line)?;
-        value.setattr("column", issue.column)
+        value.setattr("line", issue.line.map(u32::from))?;
+        value.setattr("column", issue.column.map(u32::from))
     });
     result.err().unwrap_or(error)
 }
@@ -137,6 +139,9 @@ struct Diagnostic {
     code: String,
     /// Human-readable description.
     message: String,
+    /// ``"error"`` for a violation of the XSD or of a mandatory rule,
+    /// ``"hint"`` for a departure from a recommendation or a tolerated case.
+    severity: &'static str,
     /// GAEB or BVBS reference for a registered business rule.
     rule_source: Option<String>,
     /// The element the finding is about.
@@ -154,11 +159,12 @@ impl From<&gaeb::Diagnostic> for Diagnostic {
         Self {
             code: d.code.to_owned(),
             message: d.message.clone(),
+            severity: d.severity.as_str(),
             rule_source: d.rule_source.map(str::to_owned),
             path: d.path.clone(),
             oz: d.oz.clone(),
-            line: d.line,
-            column: d.column,
+            line: d.line.map(u32::from),
+            column: d.column.map(u32::from),
         }
     }
 }
@@ -167,25 +173,34 @@ impl From<&gaeb::Diagnostic> for Diagnostic {
 impl Diagnostic {
     #[new]
     #[expect(clippy::too_many_arguments, reason = "one keyword per field")]
-    #[pyo3(signature = (*, code, message, rule_source=None, path=None, oz=None, line=None, column=None))]
+    #[pyo3(signature = (*, code, message, severity="error", rule_source=None, path=None, oz=None, line=None, column=None))]
     fn new(
         code: String,
         message: String,
+        severity: &str,
         rule_source: Option<String>,
         path: Option<String>,
         oz: Option<String>,
         line: Option<u32>,
         column: Option<u32>,
-    ) -> Self {
-        Self {
+    ) -> PyResult<Self> {
+        let severity = match severity {
+            "error" => "error",
+            "hint" => "hint",
+            _ => {
+                return Err(PyValueError::new_err("severity must be 'error' or 'hint'"));
+            }
+        };
+        Ok(Self {
             code,
             message,
+            severity,
             rule_source,
             path,
             oz,
             line,
             column,
-        }
+        })
     }
 
     fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
@@ -202,6 +217,7 @@ impl Value for Diagnostic {
         let fields = PyDict::new(py);
         fields.set_item("code", &self.code)?;
         fields.set_item("message", &self.message)?;
+        fields.set_item("severity", self.severity)?;
         fields.set_item("rule_source", &self.rule_source)?;
         fields.set_item("path", &self.path)?;
         fields.set_item("oz", &self.oz)?;

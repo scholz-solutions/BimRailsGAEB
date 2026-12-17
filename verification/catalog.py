@@ -65,6 +65,38 @@ def passage_problems(
     return problems
 
 
+# Signal words of a recommendation. Every other trigger of passages.tsv
+# (muss, darf, zulässig, a rule table row, ...) states a mandatory rule.
+RECOMMENDED = ("soll", "sollte", "sollen", "sollten", "empfohlen", "empfiehlt")
+STRUCTURAL = ("table", "cited", "rules-section", "zu-infinitive")
+
+
+def severities() -> dict[str, str]:
+    """The severity of each rule code, from the wording of its passages.
+
+    A rule is a hint only if every passage that states it by a signal word
+    uses a word of recommendation; a rule from a rule table or stated with a
+    mandatory word is an error.
+    """
+    words: dict[str, set[str]] = {}
+    for row in table("passages.tsv"):
+        if row["trigger"] not in STRUCTURAL:
+            for target in targets(row["reference"]):
+                words.setdefault(target, set()).add(row["trigger"])
+    result: dict[str, str] = {}
+    for row in table("requirements.tsv"):
+        if row["disposition"] not in ("rule", "pair"):
+            continue
+        stated = words.get(row["id"], set())
+        hint = bool(stated) and stated <= set(RECOMMENDED)
+        for code in re.findall(r"[a-z]+\.[a-z0-9.-]+", row["detail"]):
+            if not hint:
+                result[code] = "error"
+            else:
+                result.setdefault(code, "hint")
+    return result
+
+
 @dataclass(frozen=True)
 class Status:
     passages_unmapped: int
