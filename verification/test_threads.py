@@ -23,6 +23,9 @@ from lxml import etree as ET
 SHORTEST = 0.001
 
 TARGET = 4_000_000
+# How much larger the document for the quickest operation is.
+LARGER = 8
+REPEATS = 20
 
 progressed: Counter[str] = Counter()
 
@@ -122,7 +125,9 @@ def progress(operation: Callable[[], object]) -> tuple[float, bool]:
     return end - start, inside
 
 
-def operations(raw: bytes, xsd: Path) -> Iterator[tuple[str, Callable[[], object]]]:
+def operations(
+    raw: bytes, larger: bytes, xsd: Path
+) -> Iterator[tuple[str, Callable[[], object]]]:
     doc = gaeb.Document(raw)
     validator = schema(xsd)
     model = doc.model()
@@ -132,8 +137,12 @@ def operations(raw: bytes, xsd: Path) -> Iterator[tuple[str, Callable[[], object
     yield "read", lambda: gaeb.Document(raw)
     yield "validate", lambda: validator.validate(doc)
     yield "convert", lambda: doc.convert("3.4" if doc.version != "3.4" else "3.3")
-    fresh = gaeb.Document(raw)
-    yield "check rules", fresh.check_rules
+    # Reading collects what the rules look at, so checking them is quick:
+    # only repeated on a larger document it lasts long enough to observe.
+    # Between the calls this thread keeps the GIL, so the counter still runs
+    # only while a call has released it.
+    fresh = gaeb.Document(larger)
+    yield "check rules", lambda: [fresh.check_rules() for _ in range(REPEATS)]
     yield "differences", lambda: doc.differences(gaeb.Document(raw))
     yield "derive", lambda: doc.derive("84", "2026-01-01", "verification")
     yield "edit", lambda: editor.remove(ids[-1])
@@ -154,7 +163,8 @@ def test_threads(large: Original, data: st.DataObject) -> None:
     base = max(2, TARGET // large.path.stat().st_size)
     factor = data.draw(st.integers(base, base + 1))
     raw = scaled(large, factor)
-    for name, operation in operations(raw, large.xsd):
+    larger = scaled(large, LARGER * factor)
+    for name, operation in operations(raw, larger, large.xsd):
         duration, inside = progress(operation)
         if duration >= SHORTEST:
             assert inside, (name, duration)

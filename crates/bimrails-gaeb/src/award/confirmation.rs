@@ -1,9 +1,8 @@
 //! Checks that an X87 order confirmation repeats the terms of the X86 award.
 //! The contractor may change supplement positions (GAEB 3.2 §4.6.2, 3.3/3.4 §4.6.3).
 use super::{Issue, PositionNumber, Terms};
+use crate::rules::generated as r;
 use std::collections::{HashMap, VecDeque};
-
-const SOURCE: &str = "GAEB 3.1 §4.3, 3.2–3.4 §3.3 X86/X87";
 
 pub(crate) struct Line {
     pub number: PositionNumber,
@@ -22,27 +21,24 @@ fn compare(request: &Terms, reply: &Terms, offset: usize, issues: &mut Vec<Issue
     for (key, (_, value)) in request {
         match reply.get(key) {
             Some((_, v)) if value == v => {}
-            Some((at, _)) => issues.push(Issue::new(
+            Some((at, _)) => issues.push(Issue::found(
                 *at,
-                "confirmation.terms",
+                &r::CONFIRMATION_TERMS,
                 &format!("changed {key}"),
-                SOURCE,
             )),
-            None => issues.push(Issue::new(
+            None => issues.push(Issue::found(
                 offset,
-                "confirmation.terms",
+                &r::CONFIRMATION_TERMS,
                 &format!("missing {key}"),
-                SOURCE,
             )),
         }
     }
     for (key, (at, _)) in reply {
         if !request.contains_key(key) {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 *at,
-                "confirmation.terms",
+                &r::CONFIRMATION_TERMS,
                 &format!("unexpected {key}"),
-                SOURCE,
             ));
         }
     }
@@ -64,11 +60,10 @@ pub(crate) fn check(request: &Contract, reply: &Contract) -> Vec<Issue> {
             Some(old) if old.supplement && line.supplement => {}
             Some(old) => compare(&old.terms, &line.terms, line.offset, &mut issues),
             None if line.supplement => {}
-            None => issues.push(Issue::new(
+            None => issues.push(Issue::found(
                 line.offset,
-                "confirmation.position",
+                &r::CONFIRMATION_POSITION,
                 "unknown OZ",
-                SOURCE,
             )),
         }
     }
@@ -79,11 +74,10 @@ pub(crate) fn check(request: &Contract, reply: &Contract) -> Vec<Issue> {
                 .and_then(VecDeque::front)
                 .is_some_and(|entry| entry.offset == line.offset)
         {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 reply.offset,
-                "confirmation.position",
+                &r::CONFIRMATION_POSITION,
                 &format!("missing OZ {:?}", line.number),
-                SOURCE,
             ));
             remaining
                 .get_mut(&line.number)

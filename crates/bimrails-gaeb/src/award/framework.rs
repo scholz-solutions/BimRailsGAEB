@@ -4,6 +4,7 @@ use super::{
     Issue,
     time::{self, Bill},
 };
+use crate::rules::generated as r;
 use std::collections::{BTreeMap, HashMap};
 
 /// Award of an X83Z invitation to one X84Z bidder (GAEB 3.2–3.4 §5.2).
@@ -18,7 +19,6 @@ pub struct TimeAward {
     pub agreement_date: Option<String>,
 }
 
-const SOURCE: &str = "GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody";
 pub(crate) type Terms = BTreeMap<(&'static str, usize), (crate::At, String)>;
 
 pub(crate) struct Record {
@@ -28,18 +28,20 @@ pub(crate) struct Record {
     pub entries: HashMap<String, Terms>,
 }
 
-fn code(key: &str) -> &'static str {
+fn rule(key: &str) -> &'static crate::BusinessRule {
     match key {
-        "UP" => "time.price",
-        "Markup" => "time.markup",
-        "BidUpDownPct" => "time.percent",
-        "PredQty" | "PredIT" | "QU" => "time.quantity",
-        "BidDate" | "MastAgrBeg" | "MastAgrEnd" => "time.date",
-        "Remark" | "Description" | "LblTx" | "Descrip" | "MastAgrLbl" => "time.description",
+        "UP" => &r::TIME_PRICE_FRAMEWORK,
+        "Markup" => &r::TIME_MARKUP_FRAMEWORK,
+        "BidUpDownPct" => &r::TIME_PERCENT_FRAMEWORK,
+        "PredQty" | "PredIT" | "QU" => &r::TIME_QUANTITY_FRAMEWORK,
+        "BidDate" | "MastAgrBeg" | "MastAgrEnd" => &r::TIME_DATE_FRAMEWORK,
+        "Remark" | "Description" | "LblTx" | "Descrip" | "MastAgrLbl" => {
+            &r::TIME_DESCRIPTION_FRAMEWORK
+        }
         "OWN" | "CnstSite" | "AwardAgencyAdr" | "CostResponsible" | "MinContrAwd"
-        | "MinContrVal" | "MastAgrNo" | "BidUpDown" => "time.award",
-        "Name" | "LblBoQ" | "Cur" | "Cat" | "Ctlg" | "CtlgAssign" => "time.bill",
-        _ => "time.contractor",
+        | "MinContrVal" | "MastAgrNo" | "BidUpDown" => &r::TIME_AWARD_FRAMEWORK,
+        "Name" | "LblBoQ" | "Cur" | "Cat" | "Ctlg" | "CtlgAssign" => &r::TIME_BILL_FRAMEWORK,
+        _ => &r::TIME_CONTRACTOR_FRAMEWORK,
     }
 }
 
@@ -50,11 +52,10 @@ fn compare(expected: &Terms, actual: &Terms, at: crate::At, issues: &mut Vec<Iss
     {
         let value = actual.get(key);
         if expected.get(key).map(|p| &p.1) != value.map(|p| &p.1) {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 value.map_or(at, |p| p.0),
-                code(key.0),
+                rule(key.0),
                 &format!("mismatched {}", key.0),
-                SOURCE,
             ));
         }
     }
@@ -86,20 +87,18 @@ pub(crate) fn check(mut source: Record, mut bid: Record, contract: &Record) -> V
     let mut last = None;
     for row in &contract.bill.rows {
         let Some((index, original)) = pending.remove(&row.id) else {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 row.at,
-                "time.position",
+                &r::TIME_POSITION_FRAMEWORK,
                 "unexpected or duplicate ID",
-                SOURCE,
             ));
             continue;
         };
         if row.key() != original.key() || last.is_some_and(|prev| prev > index) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 row.at,
-                "time.position",
+                &r::TIME_POSITION_FRAMEWORK,
                 "changed kind, OZ or order",
-                SOURCE,
             ));
         }
         last = Some(index);
@@ -113,11 +112,10 @@ pub(crate) fn check(mut source: Record, mut bid: Record, contract: &Record) -> V
     }
     for line in &source.bill.rows {
         if pending.contains_key(&line.id) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 contract.bill.at,
-                "time.position",
+                &r::TIME_POSITION_FRAMEWORK,
                 &format!("missing X83Z ID {}", line.id),
-                SOURCE,
             ));
         }
     }

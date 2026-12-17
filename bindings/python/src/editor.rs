@@ -1,6 +1,7 @@
 use super::{Document, gaeb};
 use crate::value;
 use pyo3::{exceptions::PyReferenceError, prelude::*, types::PyBytes};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// A working copy of an Award document's bill of quantities.
 ///
@@ -11,7 +12,23 @@ use pyo3::{exceptions::PyReferenceError, prelude::*, types::PyBytes};
 /// accepts intermediate states that would be invalid on their own.
 /// ``document()`` returns a snapshot. The editor is mutable and not a value.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-pub(crate) struct Editor(pub gaeb::Editor<gaeb::Schema>);
+pub(crate) struct Editor(Copy);
+
+// The working copy, shared with the handles of its elements. Python objects
+// are shared between threads, so the edits of one working copy take turns.
+type Copy = Arc<Mutex<gaeb::Editor<gaeb::Schema>>>;
+
+fn locked(copy: &Copy) -> Result<MutexGuard<'_, gaeb::Editor<gaeb::Schema>>, gaeb::Error> {
+    copy.lock().map_err(|_| {
+        gaeb::Diagnostic::unlocated("edit.lock", "an edit of this working copy panicked").into()
+    })
+}
+
+impl Editor {
+    pub(crate) fn new(editor: gaeb::Editor<gaeb::Schema>) -> Self {
+        Self(Arc::new(Mutex::new(editor)))
+    }
+}
 
 /// A handle to one element of an Editor's document.
 ///
@@ -19,7 +36,10 @@ pub(crate) struct Editor(pub gaeb::Editor<gaeb::Schema>);
 /// deleted, its methods raise ReferenceError, as a weak reference proxy does
 /// for a collected object.
 #[pyclass(frozen, module = "bimrails_gaeb._core")]
-pub(crate) struct Element(gaeb::Element);
+pub(crate) struct Element {
+    owner: Copy,
+    key: gaeb::Element,
+}
 
 /// A category or item to insert with an Editor or BillEdit.
 ///
@@ -50,7 +70,7 @@ pub(super) struct BillEdit(pub(super) gaeb::BillEdit);
 impl BillEdit {
     /// Give the position or category ``id`` a new local OZ part and index.
     #[staticmethod]
-    #[pyo3(signature=(id,number,index=None))]
+    #[pyo3(signature = (id, *, number, index=None))]
     fn renumber(id: String, number: String, index: Option<String>) -> Self {
         Self(gaeb::BillEdit::Renumber { id, number, index })
     }
@@ -76,11 +96,13 @@ impl BillEdit {
     }
     /// Move the entry ``id`` before the entry ``anchor_id``.
     #[staticmethod]
+    #[pyo3(signature = (id, *, anchor_id))]
     fn move_before(id: String, anchor_id: String) -> Self {
         Self(gaeb::BillEdit::MoveBefore { id, anchor_id })
     }
     /// Move the subtree ``id`` to the end of the bill or category ``parent_id``.
     #[staticmethod]
+    #[pyo3(signature = (id, *, parent_id))]
     fn move_to(id: String, parent_id: String) -> Self {
         Self(gaeb::BillEdit::MoveTo { id, parent_id })
     }
@@ -93,13 +115,13 @@ impl Editor {
     /// All IDs address the document before the batch. Raises GaebError and
     /// leaves the working copy unchanged if the result is invalid.
     fn apply_edits(&self, py: Python<'_>, edits: Vec<Py<BillEdit>>) -> PyResult<()> {
-        py.detach(move || self.0.apply_edits(edits.iter().map(|edit| &edit.get().0)))
+        py.detach(move || locked(&self.0)?.apply_edits(edits.iter().map(|edit| &edit.get().0)))
             .map_err(crate::failure)
     }
 
     /// Return a snapshot of the edited document.
     fn document(&self, py: Python<'_>) -> PyResult<Document> {
-        py.detach(|| self.0.document())
+        py.detach(|| Ok(locked(&self.0)?.document().clone()))
             .map(Document::from_core)
             .map_err(crate::failure)
     }
@@ -107,12 +129,15 @@ impl Editor {
     ///
     /// Raises GaebError unless the ID resolves uniquely.
     fn element(&self, py: Python<'_>, id: &str) -> PyResult<Element> {
-        py.detach(|| self.0.element(id))
-            .map(Element)
+        py.detach(|| locked(&self.0)?.element(id))
+            .map(|key| Element {
+                owner: Arc::clone(&self.0),
+                key,
+            })
             .map_err(crate::failure)
     }
     /// Give the position or category ``id`` a new local OZ part and index.
-    #[pyo3(signature=(id,number,index=None))]
+    #[pyo3(signature = (id, *, number, index=None))]
     fn renumber(
         &self,
         py: Python<'_>,
@@ -120,38 +145,41 @@ impl Editor {
         number: &str,
         index: Option<&str>,
     ) -> PyResult<()> {
-        py.detach(|| self.0.renumber(id, number, index))
+        py.detach(|| locked(&self.0)?.renumber(id, number, index))
             .map_err(crate::failure)
     }
     /// Delete the subtree ``id`` and invalidate its Element handles.
     fn remove(&self, py: Python<'_>, id: &str) -> PyResult<()> {
-        py.detach(|| self.0.remove(id)).map_err(crate::failure)
+        py.detach(|| locked(&self.0)?.remove(id))
+            .map_err(crate::failure)
     }
     /// Insert ``entry`` before the entry ``id``.
     fn insert_before(&self, py: Python<'_>, id: &str, entry: &BillEntry) -> PyResult<()> {
-        py.detach(|| self.0.insert_before(id, entry.0.clone()))
+        py.detach(|| locked(&self.0)?.insert_before(id, entry.0.clone()))
             .map_err(crate::failure)
     }
     /// Replace the subtree ``id`` with ``entry``, keeping its ID and kind.
     fn replace(&self, py: Python<'_>, id: &str, entry: &BillEntry) -> PyResult<()> {
-        py.detach(|| self.0.replace(id, entry.0.clone()))
+        py.detach(|| locked(&self.0)?.replace(id, entry.0.clone()))
             .map_err(crate::failure)
     }
     /// Add ``entry`` to the end of the bill or category ``parent_id``.
     fn append(&self, py: Python<'_>, parent_id: &str, entry: &BillEntry) -> PyResult<()> {
-        py.detach(|| self.0.append(parent_id, entry.0.clone()))
+        py.detach(|| locked(&self.0)?.append(parent_id, entry.0.clone()))
             .map_err(crate::failure)
     }
 
     /// Move the subtree ``id`` to the end of the bill or category ``parent_id``.
+    #[pyo3(signature = (id, *, parent_id))]
     fn move_to(&self, py: Python<'_>, id: &str, parent_id: &str) -> PyResult<()> {
-        py.detach(|| self.0.move_to(id, parent_id))
+        py.detach(|| locked(&self.0)?.move_to(id, parent_id))
             .map_err(crate::failure)
     }
 
     /// Move the entry ``id`` before the entry ``anchor_id``.
+    #[pyo3(signature = (id, *, anchor_id))]
     fn move_before(&self, py: Python<'_>, id: &str, anchor_id: &str) -> PyResult<()> {
-        py.detach(|| self.0.move_before(id, anchor_id))
+        py.detach(|| locked(&self.0)?.move_before(id, anchor_id))
             .map_err(crate::failure)
     }
 }
@@ -170,7 +198,7 @@ impl Element {
     /// Copy the element as a new entry with another ID, number and index.
     ///
     /// Raises ReferenceError if the element was deleted.
-    #[pyo3(signature=(id,number,index=None))]
+    #[pyo3(signature = (id, *, number, index=None))]
     fn entry(
         &self,
         py: Python<'_>,
@@ -178,7 +206,7 @@ impl Element {
         number: &str,
         index: Option<&str>,
     ) -> PyResult<BillEntry> {
-        py.detach(|| self.0.entry(id, number, index))
+        py.detach(|| locked(&self.owner)?.entry(&self.key, id, number, index))
             .map(BillEntry)
             .map_err(element_failure)
     }
@@ -186,7 +214,7 @@ impl Element {
     ///
     /// Raises ReferenceError if the element was deleted.
     fn to_bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        py.detach(|| self.0.to_bytes())
+        py.detach(|| locked(&self.owner)?.to_bytes(&self.key))
             .map(|bytes| PyBytes::new(py, &bytes))
             .map_err(element_failure)
     }

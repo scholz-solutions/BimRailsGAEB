@@ -1,6 +1,7 @@
 //! Derivation of a follow-up phase document from its source, with open inputs and losses.
 //!
 //! `crate::transition` decides which phase may follow which, and the submodules write each route's content.
+use crate::Phase;
 mod alternative;
 mod bid;
 mod billing;
@@ -74,8 +75,8 @@ impl crate::Translated<'_, crate::central::Order> {
         data: &IssueData<'_>,
         reply: &OrderReply,
     ) -> Result<Derivation, crate::Error> {
-        let (target, _) = transition::supplier(self.source.identified()?.phase.as_str())
-            .ok_or_else(|| {
+        let (target, _) =
+            transition::supplier(self.source.identified()?.phase).ok_or_else(|| {
                 Diagnostic::unlocated(
                     "phase.transition",
                     "expected an inquiry or order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)",
@@ -145,7 +146,7 @@ impl Document {
         phase: crate::Phase,
         data: &IssueData<'_>,
     ) -> Result<Derivation, crate::Error> {
-        let route = self.route(phase.as_str())?;
+        let route = self.route(phase)?;
         let input = match route.strategy {
             Strategy::Bid => Input::Bid(&BidData::default()),
             Strategy::Alternative => Input::Alternative(&crate::AlternativeData::default()),
@@ -170,18 +171,18 @@ impl Document {
         self.project(route, data, input).map_err(Into::into)
     }
 
-    fn route(&self, phase: &str) -> Result<&'static Transition, Diagnostic> {
+    fn route(&self, phase: Phase) -> Result<&'static Transition, Diagnostic> {
         let profile = self.identified()?;
-        transition::find(profile.phase.as_str(), phase).ok_or_else(|| {
+        transition::find(profile.phase, phase).ok_or_else(|| {
             Diagnostic::unlocated(
                 "phase.transition",
-                transition::rejection(profile.phase.as_str(), phase),
+                transition::rejection(profile.phase, phase),
             )
         })
     }
 
     fn authorize(&self, route: &'static Transition) -> Result<&'static Transition, Diagnostic> {
-        let source = self.identified()?.phase.as_str();
+        let source = self.identified()?.phase;
         if !route.accepts(source) {
             return Err(Diagnostic::unlocated(
                 "phase.transition",

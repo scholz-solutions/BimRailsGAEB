@@ -498,7 +498,7 @@ def test_kept(oracle: Reference, source: Source, data: st.DataObject) -> None:
 
     editor = model.editor(schema(source.xsd))
     with pytest.raises(gaeb.GaebError) as refused:
-        editor.renumber(id, part, node.get("RNoIndex"))
+        editor.renumber(id, number=part, index=node.get("RNoIndex"))
     assert refused.value.code == "edit.kept"
     assert bytes(editor.document().to_bytes()) == planted
     oracle.record("kept", "refused edit of kept part")

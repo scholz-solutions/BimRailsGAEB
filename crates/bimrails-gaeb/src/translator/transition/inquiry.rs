@@ -109,8 +109,7 @@ impl Document {
                 "an inquiry has no BoQID".into(),
             ));
         }
-        let diagnostic =
-            |d: crate::order::Mismatch| self.located(d.offset, d.code, d.message.into());
+        let diagnostic = |d: crate::order::Mismatch| self.mismatch(d);
         let selection = inquiry
             .select(model_articles(source).into_iter())
             .map_err(diagnostic)?;

@@ -19,7 +19,7 @@ pub(super) fn check_purchase(
     const ONE: &str = "expected one X94 quotation and one X96 order (GAEB 3.1 §7.1, 3.2–3.4 §9.1)";
     Ok(purchase::compare(single(doc, ONE)?, single(reply, ONE)?)
         .into_iter()
-        .map(|m| reply.located(m.offset, m.code, m.message.into()))
+        .map(|m| reply.mismatch(m))
         .collect())
 }
 
@@ -31,6 +31,6 @@ pub(super) fn check(doc: &Document, reply: &Document) -> Result<Vec<Diagnostic>,
     }
     Ok(delivery::compare(source, single(reply, ONE)?)
         .into_iter()
-        .map(|m| reply.located(m.offset, m.code, m.message.into()))
+        .map(|m| reply.mismatch(m))
         .collect())
 }

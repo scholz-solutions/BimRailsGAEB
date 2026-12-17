@@ -3,6 +3,7 @@
 //! model lacks is left open for the caller.
 
 use super::Document;
+use crate::Phase;
 use crate::generated::{central, schemas::Xsd};
 use crate::{Diagnostic, Version};
 
@@ -76,22 +77,17 @@ impl Document {
         let model = self
             .central()
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no central model"))?;
-        let target = target(
-            profile.family.as_str(),
-            profile.phase.as_str(),
-            version,
-            release,
-        )
-        .ok_or_else(|| {
-            Diagnostic::unlocated(
-                "gaeb.unsupported",
-                format!(
-                    "X{} is unavailable in GAEB {version} ({})",
-                    profile.phase.as_str(),
-                    release.unwrap_or("latest")
-                ),
-            )
-        })?;
+        let target =
+            target(profile.family.as_str(), profile.phase, version, release).ok_or_else(|| {
+                Diagnostic::unlocated(
+                    "gaeb.unsupported",
+                    format!(
+                        "X{} is unavailable in GAEB {version} ({})",
+                        profile.phase,
+                        release.unwrap_or("latest")
+                    ),
+                )
+            })?;
         let mut model = model.clone();
         identify(&mut model, target);
         let mut to = crate::model::To::new(target);
@@ -142,10 +138,10 @@ impl Document {
 
 // The XSD of the phase in the target version: the named release, or else the
 // latest one.
-fn target(family: &str, phase: &str, version: Version, release: Option<&str>) -> Option<Xsd> {
-    let candidates = Xsd::ALL.into_iter().filter(|x| {
-        x.version() == version.as_str() && x.phases().contains(&phase) && x.family() == family
-    });
+fn target(family: &str, phase: Phase, version: Version, release: Option<&str>) -> Option<Xsd> {
+    let candidates = Xsd::ALL
+        .into_iter()
+        .filter(|x| x.version() == version.as_str() && phase.of(*x) && x.family() == family);
     match release {
         Some(date) => candidates
             .filter(|x| x.date().is_none_or(|d| d == date))

@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Iterator
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 import test_profiles
@@ -10,9 +11,10 @@ from check import Reference, check, schema
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
-from paths import path
+from paths import local, path
 from profiles import Entry
 from test_profiles import schema_inputs, valid_input
+from test_scaling import FACTOR, bills, scaled
 from violations import plan
 
 # Shared fixtures and parametrization of the profile properties.
@@ -56,3 +58,21 @@ def test_violations(oracle: Reference, entry: Entry, data: st.DataObject) -> Non
     expected = {path(elements[i]) for i in places}
     found = {e.path for e in schema(entry.xsd).validate(bad)}
     assert expected & found, (kind, expected, sorted(found, key=str)[:5], raw)
+
+
+def test_location_in_a_large_document(oracle: Reference, root: Path) -> None:
+    """A schema finding names its element in a document of any size.
+
+    libxml2 names the element of a finding by the line of its node and keeps
+    that line in 16 bits, so the lines end at 65535.
+    """
+    bill = bills(root / "files")[0]
+    tree = ET.fromstring(scaled(bill.path, FACTOR))
+    elements = list(tree.iter("*"))
+    target = [e for e in elements if local(e) == "Qty"][-1]
+    assert elements.index(target) > 2 * 65535
+    # tgQty is a decimal in every XSD.
+    target.text = "x"
+    bad, valid = check(oracle, bill.xsd, ET.tostring(tree))
+    assert not valid
+    assert path(target) in {e.path for e in schema(bill.xsd).validate(bad)}

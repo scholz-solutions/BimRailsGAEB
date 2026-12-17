@@ -2,6 +2,7 @@
 //! The arithmetic lives in `crate::award::totals` and `crate::pricing`.
 
 use super::{Document, position};
+use crate::Phase;
 use crate::{
     At, BillTotal, Decimal, Diagnostic, ItemAmount,
     award::totals::{Contract, Line, Section},
@@ -224,7 +225,7 @@ impl crate::Translated<'_, crate::central::Award> {
     /// # Errors
     /// Requires a matching X83/X84 pair, unique IDs and unambiguous adjustments.
     pub fn bid_totals(&self, bid: &Document) -> Result<Vec<ItemAmount>, crate::Error> {
-        let request = &self.source.bid_model("83")?;
+        let request = &self.source.bid_model(Phase::X83)?;
         let mut prices =
             crate::award::contract::price(request, &super::matching(self.source, request, bid)?);
         let (src, reply_src) = (self.source.source(), bid.source());
@@ -282,7 +283,7 @@ impl Document {
         evaluate: impl Fn(Contract<'a>) -> T,
     ) -> Result<Vec<T>, Diagnostic> {
         let profile = self.identified()?;
-        if profile.phase != "86" {
+        if profile.phase != Phase::X86 {
             return Err(Diagnostic::unlocated(
                 "gaeb.phase",
                 "contract totals require X86",

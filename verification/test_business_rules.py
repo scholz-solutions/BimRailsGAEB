@@ -65,7 +65,17 @@ def inventory() -> list[Inventory]:
 
 
 # Rules the library can only observe in a pair of documents.
-PAIRED = {row.detail.split(":")[0] for row in inventory() if row.disposition == "pair"}
+def codes_of(disposition: str) -> set[str]:
+    """The codes that the rows of one disposition name before the colon."""
+    return {
+        code.strip()
+        for row in inventory()
+        if row.disposition == disposition
+        for code in row.detail.split(":")[0].split(",")
+    }
+
+
+PAIRED = codes_of("pair") - codes_of("rule")
 # Rules no schema-valid document of their scope can violate.
 UNREACHABLE = {
     "item.free-split": "every XSD of the scope puts QtyTBD and Qty/QtySplit in alternative branches of one choice (3.1 X84: QtyTBD maxOccurs 0)",
@@ -94,8 +104,11 @@ ELSEWHERE = {
 # Rules on the BVBS:Explanation extension (3.4 §7.6), which the official XSD
 # does not admit: their documents are never schema-valid.
 EXTENSION = {"measurement.explanation", "measurement.length", "measurement.comment"}
-# Diagnostics carry 16-bit line numbers; later lines have no exact location.
-LINES = 65534
+
+
+# Elements of the largest publisher file a rule is violated in. A site is
+# drawn among those of all files, so a larger file would be nearly every draw.
+LARGEST = 65534
 
 
 def scope(code: str) -> set[tuple[str, str]]:
@@ -136,8 +149,9 @@ def pool(files: Path, code: str, case: violations.Case) -> Iterator[Base]:
     for original in published(files):
         if (original.version, original.phase) in wanted:
             raw = normalized(original.path.read_bytes())
-            if raw.count(b"\n") < LINES:
-                yield Base(as_entry(files, original), raw, str(original.path.name))
+            if raw.count(b"\n") >= LARGEST:
+                continue
+            yield Base(as_entry(files, original), raw, str(original.path.name))
     for row in entries(files):
         if (row.version, row.phase) in wanted:
             for n, raw in enumerate(generated(row)):
@@ -329,18 +343,10 @@ def row_problems(
     return problems
 
 
-@cache
-def emitted() -> frozenset[str]:
-    """Codes written as string literals in the crate: pair checks report codes
-    that are not registered rules."""
-    source = HERE.parent / "crates" / "bimrails-gaeb" / "src"
-    text = "\n".join(path.read_text(encoding="utf-8") for path in source.rglob("*.rs"))
-    return frozenset(re.findall(r'"([a-z]+\.[a-z0-9-]+)"', text))
-
-
 def test_inventory_matches_registered_rules() -> None:
-    """requirements.tsv names every registered rule; every rule row is registered,
-    within the row's versions and citing one of the row's sections."""
+    """requirements.tsv names every registered rule, pair checks included; every
+    named code is registered; a rule row lies within the row's versions and
+    cites one of the row's sections."""
     rules = registered()
     named: set[str] = set()
     problems = []
@@ -353,13 +359,9 @@ def test_inventory_matches_registered_rules() -> None:
         if row.disposition in {"rule", "pair"}:
             codes = {c.strip() for c in row.detail.split(":")[0].split(",")}
             named.update(codes)
-            if unknown := sorted(
-                c for c in codes if c not in rules and c not in emitted()
-            ):
-                problems.append(
-                    f"{row.id} names codes the library never reports {unknown}"
-                )
-        # Pair checks carry their own codes; only registered ones count here.
+            if unknown := sorted(c for c in codes if c not in rules):
+                problems.append(f"{row.id} names unregistered codes {unknown}")
+        # A pair row cites the passage of the exchange, a rule row the rule's own.
         if row.disposition == "rule":
             problems += row_problems(row, rules)
     if missing := set(rules) - named:

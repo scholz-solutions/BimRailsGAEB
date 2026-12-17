@@ -8,6 +8,7 @@ target XSD and the reference validator, never from the library's output.
 
 from collections import Counter
 from collections.abc import Iterator, Sequence
+from copy import deepcopy
 from datetime import date
 from decimal import Decimal
 from functools import cache, lru_cache
@@ -15,12 +16,13 @@ from pathlib import Path
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
+import edits
 import paths
 import pytest
 import transitions as T
 import xmlschema
 from canonical import same
-from check import Reference, Source, located, lost_in, reference, render
+from check import Reference, Source, located, lost_in, reference, render, schema
 from foreign import Original, foreign
 from generate import Options, Sample, collect, plans, values
 from hypothesis import given, reject
@@ -40,6 +42,7 @@ REQUIRED = {
     "rejection": ["rejected unprovided route", "derived provided route"],
     "supply": ["answered", "pair confirmed"],
     "sustainability keys": ["bid carries the key", "valid bid"],
+    "repeated OZ": ["bid refused", "repaired"],
 }
 
 
@@ -76,6 +79,14 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             if (r.version, r.phase) == ("3.4", "83")
         ]
         metafunc.parametrize("invitation", invitations, scope="module")
+    elif "request_file" in metafunc.fixturenames:
+        # Publisher files state a breakdown that defines the OZ of their positions.
+        requests = [
+            pytest.param(r, id=f"{r.path.parent.name}-{r.phase}-{r.path.name}")
+            for r in inputs
+            if r.phase == "83"
+        ]
+        metafunc.parametrize("request_file", requests, scope="module")
     elif "source" in metafunc.fixturenames:
         sources = [
             p for p, r in zip(generated, rows, strict=True) if derivable(r.phase)
@@ -727,3 +738,66 @@ def test_sustainability_keys(
     valid = oracle.validate(row.xsd, out) is not None
     assert valid or result.open, (row.xsd, key)
     oracle.record(prop, "valid bid" if valid else "left open")
+
+
+@given(st.data())
+def test_repeated_oz(
+    oracle: Reference, request_file: Original, data: st.DataObject
+) -> None:
+    """A request that uses an OZ twice is read and reported, takes no bid, and
+    is repaired by renumbering (GAEB 3.1 §2.7.2.1, 3.2 to 3.4 §4.2.1; K9)."""
+    prop = "repeated OZ"
+    raw = draw_source(oracle, request_file, data, prop)
+    tree = ET.fromstring(raw, PARSER)
+    if edits.repeated(tree):
+        reject()
+    # Only where the breakdown of the bill defines the OZ of the position.
+    found = [
+        p
+        for p in edits.positions(tree)
+        if p.get("RNoPart") and p.get("ID") and edits.oz(p) is not None
+    ]
+    if not found:
+        reject()
+    first = data.draw(st.sampled_from(found))
+    # A copy with IDs of its own is a second position with the same OZ.
+    second = deepcopy(first)
+    for node in second.iter("*"):
+        if node.get("ID"):
+            node.set("ID", f"{node.get('ID')}-copy")
+    # At the end of its list, a number above all others keeps the ascending
+    # order that the same sections demand.
+    siblings = first.getparent()
+    assert siblings is not None
+    siblings.append(second)
+    taken = sorted(str(n.get("RNoPart")) for n in siblings if n.get("RNoPart"))
+    width = len(str(first.get("RNoPart")))
+    free = (str(i).zfill(width) for i in range(1, 10**width))
+    number = next((n for n in free if n > taken[-1]), None)
+    if number is None:
+        reject()
+    ident = str(second.get("ID"))
+    doc = gaeb.Document(ET.tostring(tree))
+    if "oz.duplicate" in {d.code for d in gaeb.Document(raw).check_rules()}:
+        reject()
+    assert "oz.duplicate" in {d.code for d in doc.check_rules()}
+    model = doc.model()
+    assert isinstance(model, gaeb.Award)
+    with pytest.raises(gaeb.GaebError) as refused:
+        doc.derive("84", "2026-01-01", "verification")
+    assert refused.value.code == "gaeb.duplicate", refused.value
+    oracle.record(prop, "bid refused")
+    editor = model.editor(schema(request_file.xsd))
+    try:
+        editor.renumber(ident, number=number, index=second.get("RNoIndex"))
+    except gaeb.GaebError as exc:
+        # The drawn bill breaks another rule that renumbering one position
+        # cannot repair.
+        assert exc.code != "gaeb.duplicate", exc
+        oracle.record(prop, f"edit refused {exc.code}")
+        return
+    repaired = editor.document()
+    assert "oz.duplicate" not in {d.code for d in repaired.check_rules()}
+    second.set("RNoPart", number)
+    assert same(bytes(repaired.to_bytes()), ET.tostring(tree))
+    oracle.record(prop, "repaired")

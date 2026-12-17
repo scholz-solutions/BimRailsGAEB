@@ -1,6 +1,7 @@
 //! Reads X86 and X87 contract terms for the order confirmation check.
 //! It also derives the total of a `MarkupItem` from its surcharge operands.
 
+use crate::Phase;
 use crate::{
     At, Decimal, Diagnostic, Document,
     award::{
@@ -132,7 +133,7 @@ impl crate::Translated<'_, crate::central::Award> {
     pub fn check_confirmation(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.source.identified()?;
         let target = reply.identified()?;
-        if source.phase != "86" || target.phase != "87" {
+        if source.phase != Phase::X86 || target.phase != Phase::X87 {
             return Err(Diagnostic::unlocated("gaeb.phase", "expected X86 and X87").into());
         }
         let issues = reply.report(confirmation::check(&terms(self.source)?, &terms(reply)?));

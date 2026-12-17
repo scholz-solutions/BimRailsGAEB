@@ -1,10 +1,12 @@
 //! Where findings are: the path and OZ of the element at a source offset.
 //!
-//! One parse of the document indexes every element, so locating many findings
-//! costs one parse and a binary search each, and a path needs no count of
-//! siblings.
+//! The parse that reads a document indexes every element once, so locating
+//! a finding costs a binary search, a path needs no count of siblings, and
+//! neither needs the text of the document again.
 
-use super::Xml;
+use crate::Diagnostic;
+use roxmltree::Document as Xml;
+use std::collections::HashMap;
 
 const NONE: u32 = u32::MAX;
 
@@ -14,13 +16,15 @@ pub(crate) struct Locations {
     start: Vec<usize>,
     end: Vec<usize>,
     parent: Vec<u32>,
-    // The local name, as a range of the text.
-    name: Vec<(u32, u32)>,
+    // The local name, as an index into `names`.
+    name: Vec<u32>,
     // The position among equally named siblings, 0 if it is the only one.
     position: Vec<u32>,
+    names: Vec<Box<str>>,
     // The OZ parts of items, markup items and categories.
-    numbering: Vec<Option<Numbering>>,
-    text: Box<str>,
+    numbering: HashMap<u32, Numbering>,
+    // The ID attributes, without surrounding white space.
+    ids: HashMap<u32, Box<str>>,
 }
 
 #[derive(Debug)]
@@ -35,21 +39,22 @@ fn index(value: usize) -> u32 {
 }
 
 impl Locations {
+    /// Index the elements of a text. An unreadable text has none.
+    #[cfg(feature = "libxml")]
     pub(crate) fn new(bytes: &[u8]) -> Self {
-        let Some(text) = std::str::from_utf8(bytes).ok() else {
-            return Self::default();
-        };
-        let Ok(xml) = Xml::parse(text) else {
-            return Self::default();
-        };
-        let mut out = Self {
-            text: text.into(),
-            ..Self::default()
-        };
-        let mut ids = std::collections::HashMap::new();
+        std::str::from_utf8(bytes)
+            .ok()
+            .and_then(|text| Xml::parse(text).ok())
+            .map_or_else(Self::default, |xml| Self::of(&xml))
+    }
+
+    /// Index the elements of a parsed document.
+    pub(crate) fn of(xml: &Xml<'_>) -> Self {
+        let mut out = Self::default();
+        let mut ids = HashMap::new();
+        let mut interned: HashMap<&str, u32> = HashMap::new();
         // The elements of each parent with each name, in order.
-        let mut named: std::collections::HashMap<(u32, Option<&str>, &str), Vec<u32>> =
-            std::collections::HashMap::new();
+        let mut named: HashMap<(u32, Option<&str>, &str), Vec<u32>> = HashMap::new();
         for node in xml.descendants().filter(roxmltree::Node::is_element) {
             let me = index(out.start.len());
             ids.insert(node.id(), me);
@@ -59,21 +64,14 @@ impl Locations {
                 .unwrap_or(NONE);
             let local = node.tag_name().name();
             let range = node.range();
-            // The local name follows `<` and an optional prefix.
-            let tag = text
-                .get(range.start.saturating_add(1)..)
-                .unwrap_or_default();
-            let qualified = tag
-                .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
-                .unwrap_or(tag.len());
-            let name_start = range
-                .start
-                .saturating_add(1)
-                .saturating_add(qualified.saturating_sub(local.len()));
+            let name = *interned.entry(local).or_insert_with(|| {
+                out.names.push(local.into());
+                index(out.names.len().saturating_sub(1))
+            });
             out.start.push(range.start);
             out.end.push(range.end);
             out.parent.push(parent);
-            out.name.push((index(name_start), index(local.len())));
+            out.name.push(name);
             out.position.push(0);
             named
                 .entry((parent, node.tag_name().namespace(), local))
@@ -92,7 +90,12 @@ impl Locations {
                 }),
                 _ => None,
             };
-            out.numbering.push(numbering);
+            if let Some(numbering) = numbering {
+                out.numbering.insert(me, numbering);
+            }
+            if let Some(id) = node.attribute("ID") {
+                out.ids.insert(me, id.trim().into());
+            }
         }
         for siblings in named.into_values().filter(|s| s.len() > 1) {
             for (n, &me) in siblings.iter().enumerate() {
@@ -107,11 +110,27 @@ impl Locations {
     fn name(&self, me: u32) -> &str {
         self.name
             .get(me as usize)
-            .and_then(|&(start, len)| {
-                self.text
-                    .get(start as usize..(start as usize).saturating_add(len as usize))
-            })
-            .unwrap_or_default()
+            .and_then(|&name| self.names.get(name as usize))
+            .map_or("", |name| name)
+    }
+
+    /// The nearest element with an ID at or above an element, and the steps
+    /// from it down to the element by name and position among equally named
+    /// siblings, from 0. Insertions elsewhere leave both as they are.
+    pub(crate) fn anchor(&self, me: u32) -> (Option<&str>, Vec<(&str, u32)>) {
+        let mut steps = Vec::new();
+        let mut node = me;
+        loop {
+            if let Some(id) = self.ids.get(&node) {
+                return (Some(id), steps);
+            }
+            let Some(parent) = self.parent(node) else {
+                return (None, steps);
+            };
+            let position = self.position.get(node as usize).copied().unwrap_or(0);
+            steps.push((self.name(node), position.saturating_sub(1)));
+            node = parent;
+        }
     }
 
     fn parent(&self, me: u32) -> Option<u32> {
@@ -227,7 +246,7 @@ impl Locations {
         let mut position = false;
         let mut node = Some(me);
         while let Some(n) = node {
-            if let Some(Some(numbering)) = self.numbering.get(n as usize) {
+            if let Some(numbering) = self.numbering.get(&n) {
                 position |= numbering.position;
                 parts.extend(numbering.index.as_deref());
                 parts.extend(numbering.part.as_deref());
@@ -238,4 +257,27 @@ impl Locations {
         parts.reverse();
         Some(parts.join("."))
     }
+}
+
+/// Findings at offsets of an indexed text, with the path and OZ of their
+/// elements.
+pub(crate) fn place<A: Into<crate::At>>(
+    index: &Locations,
+    findings: impl Iterator<Item = (A, &'static str, String)>,
+) -> Vec<Diagnostic> {
+    findings
+        .map(|(at, code, message)| match index.element(at.into()) {
+            Some(node) => Diagnostic::at(code, message, index.path(node), index.oz(node)),
+            None => Diagnostic::unlocated(code, message),
+        })
+        .collect()
+}
+
+/// Findings at byte offsets of an XML text, with one parse of the text.
+#[cfg(feature = "libxml")]
+pub(crate) fn located<A: Into<crate::At>>(
+    bytes: &[u8],
+    findings: impl Iterator<Item = (A, &'static str, String)>,
+) -> Vec<Diagnostic> {
+    place(&Locations::new(bytes), findings)
 }

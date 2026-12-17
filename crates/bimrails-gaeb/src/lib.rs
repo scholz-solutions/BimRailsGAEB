@@ -46,22 +46,15 @@ mod cost;
 )]
 mod generated;
 pub use generated::central;
-#[allow(
-    dead_code,
-    unreachable_pub,
-    reason = "the document reads and writes through it from the next step on"
-)]
 mod model;
-#[allow(
-    dead_code,
-    unreachable_pub,
-    reason = "the document reads and writes through it from the next step on"
-)]
 mod xml;
 pub use cost::CostApproach;
+pub use model::{MastAgrInfoMastAgrLbl, PriceModificationMultiplicator};
+pub use xml::Xml;
 mod decimal;
 mod difference;
 mod invoice;
+mod locations;
 
 /// Opaque location in one translated document.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

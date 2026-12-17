@@ -1,5 +1,6 @@
 //! Validates `BidData` against an invitation and computes the `Plan` for an X84 or X85 bid.
 //! The plan holds prices, texts, totals and VAT by source offset, and the inputs still missing.
+use crate::Phase;
 mod sections;
 mod subitems;
 use super::{Award, Issue, ItemFacts, Offer, Position, contract::Prices, priced_offer};
@@ -327,7 +328,8 @@ impl Plan {
         profile: RuleContext,
     ) -> Result<Self, Issue> {
         let mut plan = Self::default();
-        let answers = super::complements::answers(award, data, profile.phase == "84")?;
+        let bid = profile.phase == Phase::X84;
+        let answers = super::complements::answers(award, data, bid)?;
         let mut groups = HashMap::new();
         let mut ids = HashMap::new();
         let mut quotes = Vec::with_capacity(award.positions.len());
@@ -389,7 +391,7 @@ impl Plan {
                 ));
             }
         }
-        if profile.phase == "84" {
+        if bid {
             for part in &award.passages {
                 for description in &part.descriptions {
                     let texts = plan.complements(description, &answers);
@@ -399,8 +401,7 @@ impl Plan {
         }
         plan.subitems(award, data, profile, &answers)?;
         plan.comments(award, data, &ids)?;
-        plan.indicators =
-            super::sustainability::prepare(award, data, profile.phase == "84", &mut plan.open)?;
+        plan.indicators = super::sustainability::prepare(award, data, bid, &mut plan.open)?;
         plan.totals = sections::totals(award, data, &mut prices)?;
         plan.vat = plan.bill_vat(data.vat.as_ref(), award.offset)?;
         Ok(plan)

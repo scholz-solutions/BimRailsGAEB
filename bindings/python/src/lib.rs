@@ -798,6 +798,7 @@ impl Document {
     /// against ``schema``.
     ///
     /// Raises GaebError if the date is invalid or the result fails validation.
+    #[pyo3(signature = (schema, *, date, program))]
     fn reissue(
         &self,
         py: Python<'_>,

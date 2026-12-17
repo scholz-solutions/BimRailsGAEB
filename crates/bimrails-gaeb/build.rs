@@ -66,7 +66,7 @@ fn phase_list(phases: &str, known: &BTreeSet<String>, path: &str, line: usize) -
                 known.contains(phase),
                 "{path}:{line}: unknown phase `{phase}`"
             );
-            format!("{phase:?}")
+            format!("crate::Phase({phase:?})")
         })
         .collect();
     format!("&[{}]", list.join(", "))
@@ -107,7 +107,7 @@ fn main() {
             "{PHASES}:{line}: duplicate group {name}"
         );
         let list = phase_list(phases, &known, PHASES, line);
-        let _ = writeln!(out, "pub(crate) const {name}: &[&str] = {list};");
+        let _ = writeln!(out, "pub(crate) const {name}: &[crate::Phase] = {list};");
     }
     let mut names = BTreeSet::new();
     let columns = [
@@ -152,6 +152,16 @@ fn main() {
              source: {source:?}, message: {message:?}, severity: {severity}, versions: {versions}, phases: {phases} }};",
         );
     }
+    // The registry is the table: every row, in its order.
+    let all: Vec<&str> = names.iter().map(String::as_str).collect();
+    let _ = writeln!(
+        out,
+        "pub(crate) const ALL: &[&BusinessRule] = &[{}];",
+        all.iter()
+            .map(|name| format!("&{name}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     let dir = env::var("OUT_DIR").unwrap_or_else(|e| panic!("OUT_DIR: {e}"));
     let target = Path::new(&dir).join("rules.rs");
     fs::write(&target, out).unwrap_or_else(|e| panic!("{}: {e}", target.display()));

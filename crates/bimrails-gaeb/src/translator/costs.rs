@@ -6,6 +6,7 @@ use super::{
     boq::{self, Entry, position_number},
     invoice::family,
 };
+use crate::Phase;
 use crate::{
     At, CostApproach, Decimal, Diagnostic, Document, Profile,
     generated::central::{self, Element},
@@ -71,7 +72,7 @@ fn items(bill: &central::BoQ) -> impl Iterator<Item = &central::Item> {
 
 pub(super) fn observe(root: &central::Root, profile: Profile) -> Vec<(At, Observation)> {
     let mut observations = Vec::new();
-    if !PHASES.contains(&profile.phase.as_str()) {
+    if !PHASES.contains(&profile.phase) {
         return observations;
     }
     for bill in bills(root, profile) {
@@ -261,7 +262,7 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
     ) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.source.identified()?;
         let target = calculation.identified()?;
-        if target.phase != "52" {
+        if target.phase != Phase::X52 {
             return Err(Diagnostic::unlocated("gaeb.phase", "expected X52").into());
         }
         let missing = || Diagnostic::unlocated("gaeb.identity", "no central model");
@@ -287,7 +288,7 @@ impl<T: crate::CostSource> crate::Translated<'_, T> {
     /// unresolved units or malformed numeric operands.
     pub fn cost_approaches(&self) -> Result<Vec<CostApproach>, crate::Error> {
         let profile = self.source.identified()?;
-        if !PHASES.contains(&profile.phase.as_str()) {
+        if !PHASES.contains(&profile.phase) {
             return Err(
                 Diagnostic::unlocated("gaeb.phase", "expected X50, X51, X52 or X80").into(),
             );

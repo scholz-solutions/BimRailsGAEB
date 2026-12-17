@@ -179,7 +179,7 @@ impl Xml {
 
 /// A part of a file that does not fit its XSD.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unfit {
+pub(crate) struct Unfit {
     /// Where it is, such as `/GAEB/Award/BoQ/BoQBody/Itemlist/Item[3]`.
     pub path: String,
     /// What does not fit.
@@ -590,10 +590,6 @@ impl Writer {
         }
     }
 
-    pub(crate) fn decimal_attribute(&mut self, local: &str, value: Option<&Decimal>) {
-        self.attribute(local, value.map(Decimal::lexical));
-    }
-
     // C14N 2.0 §2.3: namespace declarations that the element and its
     // attributes use and that are not already in scope, sorted by prefix,
     // then the attributes sorted by namespace URI and local name.
@@ -683,10 +679,6 @@ impl Writer {
             self.out.push_str(data);
         }
         self.out.push_str("?>");
-    }
-
-    pub(crate) fn line_break(&mut self) {
-        self.out.push('\n');
     }
 
     /// An element kept as written.

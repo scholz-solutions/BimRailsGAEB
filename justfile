@@ -43,6 +43,10 @@ verify *args:
 deny:
     cargo deny check
 
+# K14: the license texts of the Rust crates the wheel links, shipped with it.
+licenses *args:
+    python3 codegen/licenses.py {{ args }}
+
 shear:
     cargo shear
 

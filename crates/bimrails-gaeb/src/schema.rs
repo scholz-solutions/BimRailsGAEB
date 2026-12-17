@@ -358,11 +358,14 @@ fn validate(
     if errors.is_empty() {
         return Err(vec![failure("XSD validation failed")]);
     }
-    Err(errors.into_iter().map(|e| reported(e, node_line)).collect())
+    Err(errors
+        .into_iter()
+        .map(|e| reported(e, parser_line))
+        .collect())
 }
 
-// Parser errors carry the parser's own `int` line counter; validation errors
-// carry the line stored in the offending node (see `node_line`).
+// The line libxml2 reports: the parser's own counter for a parse error, the
+// line stored in the offending node for a validation error (see `locate`).
 fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<u32>) -> Diagnostic {
     let line = error.line.and_then(line);
     Diagnostic {
@@ -380,17 +383,6 @@ fn reported(error: StructuredError, line: fn(std::ffi::c_int) -> Option<u32>) ->
                 .unwrap_or_else(|| format!("libxml2 error {}", error.code)),
         )
     }
-}
-
-// libxml2 stores a node's line as `unsigned short` and, without
-// XML_PARSE_BIG_LINES, saturates it at 65535 (include/libxml/tree.h,
-// `xmlNode.line`). The `libxml` crate 0.3 cannot set that option, so a
-// reported line of 65535 or more may name any later line. Treat it as unknown
-// rather than report a wrong location. Zero and negative lines are unknown too.
-const LINE_LIMIT: u32 = 65_535;
-
-fn node_line(line: std::ffi::c_int) -> Option<u32> {
-    parser_line(line).filter(|&line| line < LINE_LIMIT)
 }
 
 fn parser_line(line: std::ffi::c_int) -> Option<u32> {
@@ -415,71 +407,135 @@ fn tag_end(bytes: &[u8], node: roxmltree::Node<'_, '_>) -> Option<usize> {
     })
 }
 
-// libxml2 usually reports only the line, even for an entire LV on one line.
-// XML 1.0 §3.1 permits whitespace after the element name. On error, map
-// distinct start-tag lines in a second parse back to the original offsets.
-// The marked copy has one line per start tag, so in documents with 65535 or
-// more start tags later lines are unreliable (see `node_line`); those
-// issues keep the line from the first parse, or no location at all.
-// libxml2 reports the line of the element; the document is Canonical XML
-// 2.0, which has few lines. Validating a copy with a line break in each start
-// tag gives every element a line of its own, and its path names it.
+// libxml2 names the element of a validation error only by the line stored in
+// its node, and the document is Canonical XML 2.0, which has few lines.
+// Validating a copy with a line break in a start tag gives that element a
+// line of its own. A node stores its line in 16 bits (include/libxml/tree.h,
+// `xmlNode.line`), so a copy marks at most `WINDOW` elements; the copies
+// together cover every element, however large the document is. Only an
+// invalid document is validated again, once per window until every error has
+// its element.
+const WINDOW: usize = 60_000;
+
+// One past the highest line a node can store.
+const LINES: u32 = 65_535;
+
 fn locate(context: &mut SchemaValidationContext, bytes: &[u8], issues: &mut [Diagnostic]) {
+    // A line of the canonical text names no element.
+    for issue in issues.iter_mut() {
+        (issue.line, issue.column) = (None, None);
+    }
     let Some(xml) = std::str::from_utf8(bytes)
         .ok()
         .and_then(|text| roxmltree::Document::parse(text).ok())
     else {
         return;
     };
-    let mut elements = std::collections::HashMap::new();
-    let mut marked = Vec::with_capacity(bytes.len());
-    let mut start = 0;
-    let mut line = 1_u32;
-    for node in xml.descendants().filter(roxmltree::Node::is_element) {
-        let Some(at) = tag_end(bytes, node) else {
-            return;
-        };
-        let Some(part) = bytes.get(start..at) else {
-            return;
-        };
-        line = line.saturating_add(
-            u32::try_from(memchr::memchr_iter(b'\n', part).count()).unwrap_or(u32::MAX),
-        );
-        marked.extend_from_slice(part);
-        marked.extend_from_slice(b" \n");
-        start = at;
-        // libxml2 stores the line at the end of the start tag, after the break.
-        line = line.saturating_add(1);
-        elements.insert(line, node.range().start);
-    }
-    let Some(rest) = bytes.get(start..) else {
+    let Some(marks) = Marks::of(bytes, &xml) else {
         return;
     };
-    marked.extend_from_slice(rest);
-    let details = validate(context, &marked).err().unwrap_or_default();
-    let mut found = Vec::new();
-    for (index, (issue, detail)) in issues.iter_mut().zip(details).enumerate() {
-        (issue.line, issue.column) = (None, None);
-        if issue.message == detail.message
-            && let Some(&offset) = detail.line.and_then(|line| elements.get(&line.get()))
-        {
-            found.push((index, offset));
+    let index = crate::locations::Locations::of(&xml);
+    let mut open: Vec<usize> = (0..issues.len()).collect();
+    for first in (0..marks.tags.len()).step_by(WINDOW) {
+        if open.is_empty() {
+            break;
         }
+        let (marked, elements) = marks.window(bytes, first);
+        let details = validate(context, &marked).err().unwrap_or_default();
+        open.retain(|&n| {
+            let (Some(issue), Some(detail)) = (issues.get_mut(n), details.get(n)) else {
+                return true;
+            };
+            let Some(&offset) = detail
+                .line
+                .filter(|_| issue.message == detail.message)
+                .and_then(|line| elements.get(&line.get()))
+            else {
+                return true;
+            };
+            if let Some(node) = index.element(offset.into()) {
+                (issue.path, issue.oz) = (Some(index.path(node)), index.oz(node));
+            }
+            false
+        });
     }
-    let places = crate::translator::located(
-        bytes,
-        found.iter().map(|&(_, offset)| (offset, "", String::new())),
-    );
-    for ((index, _), place) in found.into_iter().zip(places) {
-        if let Some(issue) = issues.get_mut(index) {
-            (issue.path, issue.oz) = (place.path, place.oz);
+}
+
+// Where the copies of a document differ from it.
+struct Marks {
+    // The end and the start of each start tag, in document order.
+    tags: Vec<(usize, usize)>,
+    // The line breaks in text. A copy writes them as character references,
+    // so that they count no line.
+    breaks: Vec<usize>,
+    // The line breaks elsewhere, which stay and count.
+    kept: Vec<usize>,
+}
+
+impl Marks {
+    fn of(bytes: &[u8], xml: &roxmltree::Document<'_>) -> Option<Self> {
+        let mut tags = Vec::new();
+        let mut breaks = Vec::new();
+        for node in xml.descendants() {
+            if node.is_element() {
+                tags.push((tag_end(bytes, node)?, node.range().start));
+            } else if node.is_text() {
+                let range = node.range();
+                let text = bytes.get(range.clone())?;
+                breaks.extend(
+                    memchr::memchr_iter(b'\n', text).map(|at| range.start.saturating_add(at)),
+                );
+            }
         }
+        let kept = memchr::memchr_iter(b'\n', bytes)
+            .filter(|at| breaks.binary_search(at).is_err())
+            .collect();
+        Some(Self { tags, breaks, kept })
+    }
+
+    // The copy that marks the elements from `first` on, and the element
+    // starts by the lines their nodes store.
+    fn window(
+        &self,
+        bytes: &[u8],
+        first: usize,
+    ) -> (Vec<u8>, std::collections::HashMap<u32, usize>) {
+        // One element more is marked, so that the elements after the window
+        // do not share the line of its last element.
+        let marked = self.tags.iter().skip(first).take(WINDOW.saturating_add(1));
+        let mut elements = std::collections::HashMap::new();
+        let mut edits: Vec<(usize, Option<usize>)> =
+            self.breaks.iter().map(|&at| (at, None)).collect();
+        for (n, &(end, start)) in marked.enumerate() {
+            edits.push((end, Some(start)));
+            // libxml2 stores the line at the end of the start tag, after the break.
+            let before = self.kept.partition_point(|&at| at < end);
+            let line = u32::try_from(n.saturating_add(before).saturating_add(2)).unwrap_or(LINES);
+            if n < WINDOW && line < LINES {
+                elements.insert(line, start);
+            }
+        }
+        edits.sort_unstable();
+        let mut out = Vec::with_capacity(bytes.len().saturating_add(edits.len().saturating_mul(4)));
+        let mut from = 0;
+        for (at, tag) in edits {
+            out.extend_from_slice(bytes.get(from..at).unwrap_or_default());
+            if tag.is_some() {
+                out.extend_from_slice(b" \n");
+                from = at;
+            } else {
+                out.extend_from_slice(b"&#10;");
+                from = at.saturating_add(1);
+            }
+        }
+        out.extend_from_slice(bytes.get(from..).unwrap_or_default());
+        (out, elements)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{linked, node_line};
+    use super::linked;
     use std::path::Path;
 
     #[test]
@@ -495,15 +551,5 @@ mod tests {
         assert_eq!(named("bad%zz%2"), Path::new("/schemas/types/bad%zz%2"));
         assert_eq!(named("%C3%A4.xsd"), Path::new("/schemas/types/\u{e4}.xsd"));
         assert_eq!(named("%FF.xsd"), Path::new("/schemas/types/%FF.xsd"));
-    }
-
-    #[test]
-    fn saturated_libxml2_lines_are_unknown() {
-        assert_eq!(node_line(0), None);
-        assert_eq!(node_line(-1), None);
-        assert_eq!(node_line(1), Some(1));
-        assert_eq!(node_line(65_534), Some(65_534));
-        assert_eq!(node_line(65_535), None);
-        assert_eq!(node_line(70_001), None);
     }
 }

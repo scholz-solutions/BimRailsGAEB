@@ -1,4 +1,5 @@
 //! XML boundary for the X83 and X84 projections.
+use crate::Phase;
 mod acceptance;
 pub(in crate::translator) mod confirmation;
 use super::{
@@ -77,21 +78,12 @@ fn sub_number(part: &central::SubDescr, src: Source<'_>) -> Result<u8, Diagnosti
 
 fn subitems(
     item: &central::Item,
-    profile: crate::Profile,
     labels: [bool; 6],
     src: Source<'_>,
 ) -> Result<Vec<SubItem>, Diagnostic> {
     let mut parts = Vec::new();
-    let mut seen = HashSet::new();
     for part in &item.sub_descr {
         let number = sub_number(part, src)?;
-        if profile.phase == "83" && !seen.insert(number) {
-            return Err(src.error(
-                At::of(part.at),
-                "gaeb.duplicate",
-                "ambiguous SubDNo within one item (GAEB 3.1 §2.7.4.2, 3.2–3.4 §4.4.2)",
-            ));
-        }
         let mut facts = part.facts();
         let breakdown = yes(part.up_bkdn.as_ref());
         // X84 tgSubDescr: UPComp fields are only possible with UP.
@@ -156,9 +148,9 @@ fn passage(
     let descriptions: Vec<_> = found
         .into_iter()
         .map(description)
-        .filter(|d| profile.phase == "84" || d.id.is_some() || !d.labels.is_empty())
+        .filter(|d| profile.phase == Phase::X84 || d.id.is_some() || !d.labels.is_empty())
         .collect();
-    if profile.phase == "83" && descriptions.is_empty() {
+    if profile.phase == Phase::X83 && descriptions.is_empty() {
         return Ok(None);
     }
     let anchor = if let Element::PerfDescr(p) = element {
@@ -264,7 +256,7 @@ fn projected_position<'a>(
 ) -> Result<Position<'a>, Diagnostic> {
     let mut item = position(trail, entry, src)?;
     // X84 can omit quantities. Its amounts are checked against X83 by check_bid.
-    if profile.phase != "84"
+    if profile.phase != Phase::X84
         && let Some(amount) = entry.total()
     {
         item.item.total = Some(Box::new(crate::rules::ReportedTotal {
@@ -275,9 +267,9 @@ fn projected_position<'a>(
     }
     if let Some(source) = entry.item() {
         if item.item.facts.content.lead.parts
-            && matches!(profile.phase.as_str(), "83" | "84" | "85")
+            && matches!(profile.phase, Phase::X83 | Phase::X84 | Phase::X85)
         {
-            item.subitems = subitems(source, profile, labels, src)?;
+            item.subitems = subitems(source, labels, src)?;
         }
         item.indicators = indicators(source);
     }
@@ -327,26 +319,35 @@ fn original_breakdown(doc: &Document) -> Result<OriginalLevels, Diagnostic> {
         .collect())
 }
 
-fn request_positions(
-    labels: [bool; 6],
-    entries: &[Entry<'_>],
-    positions: &mut [Position],
-    src: Source<'_>,
-) -> Result<(), Diagnostic> {
-    let mut seen = HashSet::with_capacity(positions.len());
+fn request_positions(labels: [bool; 6], entries: &[Entry<'_>], positions: &mut [Position]) {
     for (entry, item) in entries.iter().zip(positions) {
         if entry.item().is_some_and(|i| yes(i.up_bkdn.as_ref())) {
             item.required_components = labels;
         }
-        if !seen.insert(&item.number) {
-            return Err(src.error(
-                At::of(entry.at()),
-                "gaeb.duplicate",
+    }
+}
+
+// A bid names the positions of its request by OZ and their sub-descriptions
+// by SubDNo, so a request has to use each once. A request that does not can
+// still be read, checked and renumbered; only an answer to it is refused.
+fn ambiguous(request: &Award<'_>) -> Option<(usize, &'static str)> {
+    let mut seen = HashSet::with_capacity(request.positions.len());
+    for position in &request.positions {
+        if !seen.insert(&position.number) {
+            return Some((
+                position.item.offset,
                 "ambiguous OZ in request (GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1)",
             ));
         }
+        let mut parts = HashSet::new();
+        if let Some(part) = position.subitems.iter().find(|p| !parts.insert(p.number)) {
+            return Some((
+                part.offset,
+                "ambiguous SubDNo within one item (GAEB 3.1 §2.7.4.2, 3.2–3.4 §4.4.2)",
+            ));
+        }
     }
-    Ok(())
+    None
 }
 
 // PrjInfo/NamePrj, PrjInfo/LblPrj and BoQInfo/Name, or their nearest parent.
@@ -364,7 +365,7 @@ fn bill_parts<'a>(
     labels: [bool; 6],
     src: Source<'_>,
 ) -> Vec<Part<'a>> {
-    let phase = profile.phase.as_str();
+    let phase = profile.phase;
     let mut parts = Vec::new();
     let (mut items, mut groups) = (0usize, 0usize);
     walk("BoQ", Element::BoQ(bill), &mut |trail| match trail.last() {
@@ -376,7 +377,7 @@ fn bill_parts<'a>(
             });
         }
         Some((name, Element::Remark(_) | Element::PerfDescr(_)))
-            if matches!(phase, "83" | "84")
+            if matches!(phase, Phase::X83 | Phase::X84)
                 && trail
                     .len()
                     .checked_sub(2)
@@ -460,7 +461,7 @@ pub(super) fn project<'a>(
     profile: crate::Profile,
     src: Source<'_>,
 ) -> Result<Award<'a>, Diagnostic> {
-    let phase = profile.phase.as_str();
+    let phase = profile.phase;
     let project = root.prj_info.as_deref();
     let award = root
         .award
@@ -470,7 +471,7 @@ pub(super) fn project<'a>(
     // GAEB 3.2 §8.4.3, 3.3/3.4 §8.1.3.2 permit invoices without a bill.
     let bill = match &award.boq {
         Some(bill) => Some(&**bill),
-        None if phase == "86" => None,
+        None if phase == Phase::X86 => None,
         None => return Err(src.error(At::of(award.at), "gaeb.missing", "missing BoQ")),
     };
     let info = match bill {
@@ -491,9 +492,9 @@ pub(super) fn project<'a>(
         sections,
     } = assemble(bill, parts)?;
     let mut amounts = Vec::new();
-    if phase == "83" {
-        request_positions(labels, &entries, &mut positions, src)?;
-    } else if phase == "84" {
+    if phase == Phase::X83 {
+        request_positions(labels, &entries, &mut positions);
+    } else if phase == Phase::X84 {
         amounts = entries.iter().copied().map(declared).collect();
     }
     let info_at = info.map_or(award.at, |i| i.at);
@@ -535,7 +536,7 @@ fn matching<'a>(
     request: &Award<'_>,
     bid: &'a Document,
 ) -> Result<Award<'a>, Diagnostic> {
-    let response = bid.bid_model("84")?;
+    let response = bid.bid_model(Phase::X84)?;
     if let Some(issue) = award::check_terms(
         request,
         &response,
@@ -556,8 +557,8 @@ impl crate::Translated<'_, crate::central::Award> {
     /// # Errors
     /// Returns an error for an incompatible profile or an ambiguous source bill.
     pub fn check_bid(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
-        let request = &self.source.bid_model("83")?;
-        let response = &bid.bid_model("84")?;
+        let request = &self.source.bid_model(Phase::X83)?;
+        let response = &bid.bid_model(Phase::X84)?;
         let issues = bid.report(award::check_bid(
             request,
             response,
@@ -574,7 +575,7 @@ impl crate::Translated<'_, crate::central::Award> {
     /// Returns the first mismatch in the bid terms or a projection error.
     /// Prices are recalculated. Use [`Self::check_bid`] to check declared amounts.
     pub fn compare_bids(&self, bids: &[&Document]) -> Result<Vec<BidRow>, crate::Error> {
-        let request = &self.source.bid_model("83")?;
+        let request = &self.source.bid_model(Phase::X83)?;
         let responses = bids
             .iter()
             .map(|bid| matching(self.source, request, bid))
@@ -597,9 +598,17 @@ impl Document {
         Ok(Some(original_breakdown(self)? != original_breakdown(bid)?))
     }
 
-    pub(super) fn bid_model(&self, phase: &str) -> Result<Award<'_>, Diagnostic> {
-        if matches!(phase, "83" | "84" | "85") && self.profile().is_some_and(|p| p.phase == phase) {
-            return self.award_model();
+    pub(super) fn bid_model(&self, phase: Phase) -> Result<Award<'_>, Diagnostic> {
+        if matches!(phase, Phase::X83 | Phase::X84 | Phase::X85)
+            && self.profile().is_some_and(|p| p.phase == phase)
+        {
+            let model = self.award_model()?;
+            if phase == Phase::X83
+                && let Some((at, message)) = ambiguous(&model)
+            {
+                return Err(self.at(at, "gaeb.duplicate", message.into()));
+            }
+            return Ok(model);
         }
         Err(Diagnostic::unlocated(
             "gaeb.phase",

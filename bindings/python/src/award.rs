@@ -667,6 +667,7 @@ impl models::Award {
     /// Create an empty category with its local OZ part and label.
     ///
     /// Raises GaebError for invalid IDs or OZ parts.
+    #[pyo3(signature = (id, *, number, label))]
     fn category(
         &self,
         py: Python<'_>,
@@ -684,7 +685,7 @@ impl models::Award {
     /// Raises GaebError if the document cannot be edited.
     fn editor(&self, py: Python<'_>, schema: &Schema) -> PyResult<editor::Editor> {
         py.detach(|| Ok(self.view()?.editor(schema.0.clone())))
-            .map(editor::Editor)
+            .map(editor::Editor::new)
             .map_err(failure)
     }
 

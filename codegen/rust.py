@@ -776,9 +776,9 @@ def emit_struct(o: Out, c: Central) -> None:
         o("    /// The child elements of the repeated group, in document order.")
         o(f"    pub items: Vec<{c.rust}Member>,")
     o("    /// The element as written, when it does not fit its XSD.")
-    o("    pub kept: Option<Kept>,")
+    o("    pub(crate) kept: Option<Kept>,")
     o("    /// Where the element was read from.")
-    o("    pub at: Origin,")
+    o("    pub(crate) at: Origin,")
     o("}")
 
 

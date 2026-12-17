@@ -1,4 +1,5 @@
 //! Bidder prices, texts and totals for X83 to X84, shared with the X85 route.
+use crate::Phase;
 use crate::{
     BidData, Bidder, Diagnostic,
     award::{
@@ -524,7 +525,7 @@ impl Document {
     ) -> Result<super::Derivation, Diagnostic> {
         let mut derive = Derive::new(self, route, data)?;
         derive.cover(&["CTR", "Totals"]);
-        let request = &self.bid_model("83")?;
+        let request = &self.bid_model(Phase::X83)?;
         if data.boq_id.is_some_and(|key| request.key() != Some(key)) {
             return Err(self.at(
                 request.key_offset(),

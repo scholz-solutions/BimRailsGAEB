@@ -81,10 +81,10 @@ impl Document {
     pub fn differences(&self, other: &Self) -> Result<Vec<Difference>, crate::Error> {
         let a = self.identified()?;
         let b = other.identified()?;
-        if self.xml_bytes() == other.xml_bytes() {
+        if self.written() == other.written() {
             return Ok(vec![]);
         }
-        let (left, right) = if self.xml_bytes().len().min(other.xml_bytes().len()) < 256 * 1024 {
+        let (left, right) = if self.written().len().min(other.written().len()) < 256 * 1024 {
             (parse_written(self)?, parse_written(other)?)
         } else {
             let (left, right) =

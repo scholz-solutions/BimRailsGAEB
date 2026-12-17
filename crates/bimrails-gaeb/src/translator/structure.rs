@@ -2,6 +2,7 @@
 //! The rules that judge them live in `crate::rules::structure`.
 
 use super::boq::{self, adjustment, has_lots, markup, token, whole, yes};
+use crate::Phase;
 use crate::{
     At, Profile,
     generated::central::{self, Element, ItemlistMember, WgChangeMember},
@@ -401,7 +402,7 @@ fn declares_type(profile: Profile) -> bool {
         .filter(|x| {
             x.version() == profile.version.as_str()
                 && x.namespace() == profile.namespace
-                && x.phases().contains(&profile.phase.as_str())
+                && profile.phase.of(*x)
         })
         .max_by_key(|x| x.date())
     else {
@@ -574,7 +575,7 @@ pub(super) fn observe(root: &central::Root, profile: Profile) -> Observations {
             labels(info, &mut out);
         }
         let start = out.len();
-        if profile.phase == "84" {
+        if profile.phase == Phase::X84 {
             // An X84 carries lot groups, and in 3.1 the price components too.
             out.extend(bill_observations(bill, award).into_iter().filter(|(_, v)| {
                 matches!(
@@ -584,16 +585,16 @@ pub(super) fn observe(root: &central::Root, profile: Profile) -> Observations {
             }));
         }
         // The general 3.1 Award schema permits markup types even in X84.
-        if profile.phase == "84" && profile.version.translator().bill.bid.general_markup {
+        if profile.phase == Phase::X84 && profile.version.translator().bill.bid.general_markup {
             walk("BoQ", Element::BoQ(bill), &mut |trail| {
                 if let Some((_, Element::Itemlist(list))) = trail.last() {
                     out.extend(surcharges(list));
                 }
             });
-        } else if PHASES.contains(&profile.phase.as_str()) {
+        } else if PHASES.contains(&profile.phase) {
             out.extend(bill_observations(bill, award));
         }
-        if crate::rules::ORDINARY_BILLS.contains(&profile.phase.as_str()) {
+        if crate::rules::ORDINARY_BILLS.contains(&profile.phase) {
             totals_observations(bill, &mut out);
             if out
                 .iter()

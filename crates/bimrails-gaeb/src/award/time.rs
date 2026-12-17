@@ -2,6 +2,7 @@
 //! `Bill` and `Row` also describe the bills that `framework` and `call_off` compare.
 use super::Issue;
 use crate::At;
+use crate::rules::generated as r;
 use crate::{Bidder, Decimal};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -26,7 +27,6 @@ pub struct TimeBid {
 }
 
 const SOURCE: &str = "GAEB 3.2–3.4 §5.2, X83Z/X84Z tgBoQCtgy, tgItem, tgMastAgrItems";
-const IDENTITY: &str = "GAEB 3.2–3.4 §5.2, X83Z/X84Z tgOWN, tgBoQ, GAEB Beispiel 01 2014-03";
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Kind {
@@ -47,14 +47,21 @@ impl Kind {
         }
     }
 
-    fn code(self, phase: bool) -> &'static str {
-        match (self, phase) {
-            (Self::Hour, true) => "phase.price",
-            (Self::Markup, true) => "phase.markup",
-            (_, true) => "phase.percent",
-            (Self::Hour, false) => "time.price",
-            (Self::Markup, false) => "time.markup",
-            (_, false) => "time.percent",
+    // The code of a caller's value that cannot be used.
+    fn input(self) -> &'static str {
+        match self {
+            Self::Hour => "phase.price",
+            Self::Markup => "phase.markup",
+            _ => "phase.percent",
+        }
+    }
+
+    // The rule a bid's value answers.
+    fn rule(self) -> &'static crate::BusinessRule {
+        match self {
+            Self::Hour => &r::TIME_PRICE,
+            Self::Markup => &r::TIME_MARKUP,
+            _ => &r::TIME_PERCENT,
         }
     }
 
@@ -116,17 +123,13 @@ impl<'a> Levels<'a> {
                 .push(((row.categories.len(), row.kind), at));
         }
     }
-    fn conflicts(self, code: &'static str) -> Vec<Issue> {
+    // One issue per entry of a service area priced on several levels.
+    fn conflicts(self, issue: impl Fn(crate::At, &str) -> Issue) -> Vec<Issue> {
         let mut errors = vec![];
         for entries in self.0.into_values() {
             if entries.array_windows::<2>().any(|[a, b]| a.0 != b.0) {
                 errors.extend(entries.into_iter().map(|(_, at)| {
-                    Issue::new(
-                        at,
-                        code,
-                        "multiple active pricing levels in one service area",
-                        SOURCE,
-                    )
+                    issue(at, "multiple active pricing levels in one service area")
                 }));
             }
         }
@@ -161,7 +164,7 @@ impl TimeBid {
             if !row.requested {
                 continue;
             }
-            let code = row.kind.code(true);
+            let code = row.kind.input();
             if let Some(value) = self.amount(row) {
                 if !row.kind.valid(value) {
                     return Err(Issue::new(
@@ -196,7 +199,11 @@ impl TimeBid {
                 SOURCE,
             ));
         }
-        if let Some(error) = levels.conflicts("phase.level").into_iter().next() {
+        if let Some(error) = levels
+            .conflicts(|at, detail| Issue::new(at, "phase.level", detail, SOURCE))
+            .into_iter()
+            .next()
+        {
             return Err(error);
         }
         Ok(open)
@@ -205,42 +212,34 @@ impl TimeBid {
 
 pub(super) fn bill_reference(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
     if source.id != reply.id {
-        errors.push(Issue::new(
-            reply.at,
-            "time.bill",
-            "changed BoQ ID",
-            "GAEB 3.2–3.4 §§5.1–5.3, tgBoQ, GAEB Beispiel 01 2014-03",
-        ));
+        errors.push(Issue::found(reply.at, &r::TIME_BILL, "changed BoQ ID"));
     }
 }
 
 pub(super) fn references(source: &Bill, reply: &Bill, errors: &mut Vec<Issue>) {
     if source.award.1 != reply.award.1 {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             reply.award.0,
-            "time.award",
+            &r::TIME_AWARD,
             "changed AwardNo",
-            IDENTITY,
         ));
     }
     bill_reference(source, reply, errors);
     if source.breakdown.len() != reply.breakdown.len() {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             reply.at,
-            "time.breakdown",
+            &r::TIME_BREAKDOWN,
             "changed number of BoQBkdn levels",
-            IDENTITY,
         ));
     }
     for (a, b) in source.breakdown.iter().zip(&reply.breakdown) {
         for key in ["Type", "LblBoQBkdn", "Length", "Num"] {
             if a.get(key).map(|p| &p.1) != b.get(key).map(|p| &p.1) {
                 let at = b.get(key).map_or(reply.at, |p| p.0);
-                errors.push(Issue::new(
+                errors.push(Issue::found(
                     at,
-                    "time.breakdown",
+                    &r::TIME_BREAKDOWN,
                     &format!("changed BoQBkdn/{key}"),
-                    IDENTITY,
                 ));
             }
         }
@@ -261,20 +260,18 @@ pub(crate) fn check(source: &Bill, reply: &Bill) -> Vec<Issue> {
     let mut previous = None;
     for row in &reply.rows {
         let Some((index, original)) = pending.remove(row.id.as_str()) else {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 row.at,
-                "time.position",
+                &r::TIME_POSITION,
                 "unexpected or duplicate ID",
-                IDENTITY,
             ));
             continue;
         };
         if row.key() != original.key() || previous.is_some_and(|last| last > index) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 row.at,
-                "time.position",
+                &r::TIME_POSITION,
                 "changed kind, OZ or order",
-                IDENTITY,
             ));
         }
         previous = Some(index);
@@ -283,24 +280,22 @@ pub(crate) fn check(source: &Bill, reply: &Bill) -> Vec<Issue> {
                 levels.observe(original, value, *at);
             }
             None if !original.requested => {}
-            other => errors.push(Issue::new(
+            other => errors.push(Issue::found(
                 other.as_ref().map_or(row.at, |p| p.0),
-                original.kind.code(false),
+                original.kind.rule(),
                 &format!("missing, unrequested or invalid {}", original.kind.field()),
-                SOURCE,
             )),
         }
     }
     for row in &source.rows {
         if pending.contains_key(row.id.as_str()) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 reply.at,
-                "time.position",
+                &r::TIME_POSITION,
                 &format!("missing X83Z ID {}", row.id),
-                IDENTITY,
             ));
         }
     }
-    errors.extend(levels.conflicts("time.level"));
+    errors.extend(levels.conflicts(|at, detail| Issue::found(at, &r::TIME_LEVEL, detail)));
     errors
 }

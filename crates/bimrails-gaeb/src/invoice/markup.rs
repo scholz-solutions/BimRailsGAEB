@@ -5,9 +5,9 @@ use super::{Line, Observation, PositionNumber, Statement};
 use crate::{
     Decimal,
     award::totals::share_of,
+    bill::entry::{Entry, markup, yes},
     bill::{MarkupReference, Portion},
     pricing::{Basis, surcharge},
-    translator::boq::{Entry, markup, yes},
 };
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;

@@ -2,7 +2,9 @@
 //! An edit fails if it breaks the schema or introduces an OZ, element reference
 //! or category tax finding the document did not have before.
 
-use super::{Document, Node, award::framework_item, error, fields::token, parse};
+use super::{Document, Node, award::framework_item, error, fields::token};
+use crate::Phase;
+use crate::xml::{Content, Writer, Xml};
 use crate::{
     Diagnostic, SchemaValidator,
     generated::central as c,
@@ -10,6 +12,19 @@ use crate::{
     rules::Issue,
 };
 use std::collections::{HashMap, HashSet};
+
+// Elements without a namespace join `namespace`, as they would inside an
+// element that declares it as the default.
+fn adopt(xml: &mut Xml, namespace: &str) {
+    if xml.name.namespace.is_none() {
+        xml.name.namespace = Some(namespace.to_owned());
+    }
+    for child in &mut xml.content {
+        if let Content::Element(child) = child {
+            adopt(child, namespace);
+        }
+    }
+}
 
 fn unique<'a>(root: Node<'a, 'a>, id: &str) -> Result<Node<'a, 'a>, Diagnostic> {
     let id = token(id);
@@ -35,140 +50,28 @@ fn container(name: &str) -> Option<&'static str> {
     }
 }
 
-// Identify a finding independently of byte offsets, which shift with every
-// edit: by rule, the nearest element carrying an ID (GAEB xs:ID, unique in
-// the document) and the path below it by element name and same-name position.
-#[derive(Debug, Eq, Hash, PartialEq)]
-struct Finding<'a> {
-    code: &'static str,
-    anchor: Option<&'a str>,
-    path: Vec<(&'a str, usize)>,
-}
-
-struct Locator<'a> {
-    root: Node<'a, 'a>,
-    starts: HashMap<usize, Node<'a, 'a>>,
-}
-
-impl<'a> Locator<'a> {
-    fn new(xml: &'a roxmltree::Document<'a>) -> Self {
-        let root = xml.root_element();
-        let starts = root
-            .descendants()
-            .filter(Node::is_element)
-            .map(|n| (n.range().start, n))
-            .collect();
-        Self { root, starts }
-    }
-
-    fn element(&self, offset: usize) -> Node<'a, 'a> {
-        if let Some(&node) = self.starts.get(&offset) {
-            return node;
-        }
-        let mut node = self.root;
-        while let Some(inner) = node
-            .children()
-            .find(|n| n.is_element() && n.range().contains(&offset))
-        {
-            node = inner;
-        }
-        node
-    }
-
-    fn finding(&self, issue: &Issue) -> Finding<'a> {
-        let mut node = self.element(issue.offset.offset);
-        let mut path = Vec::new();
-        let anchor = loop {
-            if let Some(id) = node.attribute("ID") {
-                break Some(token(id));
-            }
-            let Some(parent) = node.parent_element() else {
-                break None;
-            };
-            let name = node.tag_name().name();
-            let index = node
-                .prev_siblings()
-                .filter(|n| n.is_element() && n.tag_name().name() == name)
-                .count();
-            path.push((name, index));
-            node = parent;
-        };
-        Finding {
-            code: issue.code,
-            anchor,
-            path,
-        }
-    }
-}
-
-// Each finding before the edit excuses one equal finding after it.
-fn introduced<'a>(
-    prior: &'a roxmltree::Document<'a>,
-    before: &[Issue],
-    current: &'a roxmltree::Document<'a>,
-    after: Vec<Issue>,
-) -> Option<Issue> {
-    let mut known: HashMap<Finding<'a>, usize> = HashMap::new();
-    let locator = Locator::new(prior);
-    for issue in before {
-        let count = known.entry(locator.finding(issue)).or_default();
+// Each finding before the edit excuses one equal finding after it. A finding
+// is identified independently of offsets and path indexes, which shift with
+// every edit: by its rule or message and its anchor.
+fn introduced<K: std::hash::Hash + Eq, T>(
+    before: impl Iterator<Item = K>,
+    after: Vec<T>,
+    key: impl Fn(&T) -> K,
+) -> Option<T> {
+    let mut known: HashMap<K, usize> = HashMap::new();
+    for finding in before {
+        let count = known.entry(finding).or_default();
         *count = count.saturating_add(1);
     }
-    let locator = Locator::new(current);
     after
         .into_iter()
-        .find(|issue| match known.get_mut(&locator.finding(issue)) {
+        .find(|finding| match known.get_mut(&key(finding)) {
             Some(count) if *count > 0 => {
                 *count = count.saturating_sub(1);
                 false
             }
             _ => true,
         })
-}
-
-// A schema violation independently of the indexes in its path, which shift
-// with every insertion and removal: by code and message, the nearest element
-// carrying an ID and the path below it.
-#[derive(Debug, Eq, Hash, PartialEq)]
-struct Violation {
-    code: &'static str,
-    message: String,
-    anchor: Option<String>,
-    below: Vec<String>,
-}
-
-fn violation(xml: &roxmltree::Document<'_>, issue: &Diagnostic) -> Violation {
-    let mut anchor = None;
-    let mut below = Vec::new();
-    let mut node = Some(xml.root());
-    for step in issue.path.as_deref().unwrap_or_default().split('/').skip(1) {
-        let (name, position) = match step.split_once('[') {
-            Some((name, rest)) => (
-                name,
-                rest.trim_end_matches(']').parse::<usize>().unwrap_or(1),
-            ),
-            None => (step, 1),
-        };
-        node = node.and_then(|parent| {
-            parent
-                .children()
-                .filter(|n| n.is_element() && n.tag_name().name() == name)
-                .nth(position.saturating_sub(1))
-        });
-        match node.and_then(|n| n.attribute("ID")) {
-            Some(id) => {
-                anchor = Some(token(id).to_owned());
-                below.clear();
-            }
-            None => below.push(step.to_owned()),
-        }
-    }
-    Violation {
-        code: issue.code,
-        message: issue.message.clone(),
-        anchor,
-        below,
-    }
 }
 
 impl Document {
@@ -184,41 +87,32 @@ impl Document {
         if before.is_empty() {
             return Ok(after.into_iter().next());
         }
-        let (prior, current) = (parse(self)?, parse(result)?);
-        Ok(introduced(&prior, &before, &current, after))
+        Ok(introduced(
+            before.iter().map(|i| (i.code, self.anchor(i.offset))),
+            after,
+            |i| (i.code, result.anchor(i.offset)),
+        ))
     }
 
     // K9: a document may already break its XSD. Reject only the violations
     // the edit introduces. The document is validated only when the result
     // has violations, so an edit of a valid document costs one validation.
-    fn new_violation(
-        &self,
-        schema: &dyn SchemaValidator,
-        result: &Self,
-    ) -> Result<Option<Diagnostic>, Diagnostic> {
+    fn new_violation(&self, schema: &dyn SchemaValidator, result: &Self) -> Option<Diagnostic> {
         let after = schema.validate(result);
         if after.is_empty() {
-            return Ok(None);
+            return None;
         }
         let before = schema.validate(self);
         if before.is_empty() {
-            return Ok(after.into_iter().next());
+            return after.into_iter().next();
         }
-        let (prior, current) = (parse(self)?, parse(result)?);
-        let mut known: HashMap<Violation, usize> = HashMap::new();
-        for issue in &before {
-            let count = known.entry(violation(&prior, issue)).or_default();
-            *count = count.saturating_add(1);
-        }
-        Ok(after
-            .into_iter()
-            .find(|issue| match known.get_mut(&violation(&current, issue)) {
-                Some(count) if *count > 0 => {
-                    *count = count.saturating_sub(1);
-                    false
-                }
-                _ => true,
-            }))
+        let key = |doc: &Self, d: &Diagnostic| {
+            let path = d.path.as_deref().unwrap_or_default();
+            (d.code, d.message.clone(), doc.anchor_of(path))
+        };
+        introduced(before.iter().map(|d| key(self, d)), after, |d| {
+            key(result, d)
+        })
     }
 
     fn accept_edit(
@@ -228,7 +122,7 @@ impl Document {
     ) -> Result<Self, Diagnostic> {
         let result = self.rewrite(model)?;
         if let Some(schema) = schema
-            && let Some(issue) = self.new_violation(schema, &result)?
+            && let Some(issue) = self.new_violation(schema, &result)
         {
             return Err(issue);
         }
@@ -625,7 +519,7 @@ fn identifiers(model: &c::Root) -> HashMap<String, Option<Known>> {
 impl Document {
     fn editable_namespace(&self) -> Result<&'static str, Diagnostic> {
         let profile = self.identified()?;
-        if profile.phase == "84" {
+        if profile.phase == Phase::X84 {
             return Err(Diagnostic::unlocated(
                 "edit.phase",
                 "X84 must retain the X83 bill structure (GAEB 3.1 §4.3 D84, 3.2 §4.6.18, 3.3–3.4 §4.6.19)",
@@ -642,19 +536,34 @@ impl Document {
 
     // The entry as the bill's XSD reads it, in a document made only of the
     // elements that hold it.
-    fn part(&self, xml: &str, container: &str) -> Result<Part, Diagnostic> {
+    fn part(&self, entry: &Xml, container: &str) -> Result<Part, Diagnostic> {
         let xsd = self
             .xsd
             .ok_or_else(|| Diagnostic::unlocated("gaeb.identity", "no XSD for this document"))?;
-        let (open, close) = match container {
-            "BoQBody" => ("", ""),
-            "Itemlist" => ("<Itemlist>", "</Itemlist>"),
-            _ => ("<Itemlist><MastAgrItems>", "</MastAgrItems></Itemlist>"),
+        // Elements without a namespace of their own join the bill's.
+        let mut entry = entry.clone();
+        adopt(&mut entry, xsd.namespace());
+        let around: &[&str] = match container {
+            "BoQBody" => &["GAEB", "Award", "BoQ", "BoQBody"],
+            "Itemlist" => &["GAEB", "Award", "BoQ", "BoQBody", "Itemlist"],
+            _ => &[
+                "GAEB",
+                "Award",
+                "BoQ",
+                "BoQBody",
+                "Itemlist",
+                "MastAgrItems",
+            ],
         };
-        let text = format!(
-            r#"<GAEB xmlns="{}"><Award><BoQ><BoQBody>{open}{xml}{close}</BoQBody></BoQ></Award></GAEB>"#,
-            xsd.namespace()
-        );
+        let mut w = Writer::new(xsd.namespace(), None);
+        for name in around {
+            w.start(name);
+        }
+        w.xml(&entry);
+        for name in around.iter().rev() {
+            w.end(name);
+        }
+        let text = w.finish();
         let parsed = super::parse_text(&text)?;
         let mut reader = crate::xml::Reader::new(xsd.namespace());
         let mut root = xsd.read(&mut reader, parsed.root_element());

@@ -1,6 +1,7 @@
 //! Matches bidder addition labels (`MarkLbl`) between the descriptions of an invitation and a bid.
 //! It also resolves the complement keys of `BidData` to the label they answer.
 use super::{Award, COMPLEMENTS, Issue, preparation::BidData};
+use crate::rules::generated as r;
 use crate::rules::text::label;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -33,31 +34,28 @@ pub(crate) struct Passage {
 impl Description {
     pub(crate) fn check(&self, reply: &Self, at: usize, x84: bool, issues: &mut Vec<Issue>) {
         if x84 && self.id.is_some() && self.id != reply.id {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 if reply.offset == 0 { at } else { reply.offset },
-                "bid.description-id",
+                &r::BID_DESCRIPTION_ID,
                 "description ID missing or changed",
-                "GAEB 3.2–3.4 §3.3, X84 tgDescription and tgPerfDescription/@ID",
             ));
         }
         let mut expected: HashSet<_> = self.labels.iter().map(|(key, _)| label(key)).collect();
         for (key, offset) in &reply.labels {
             if !expected.remove(&label(key)) {
-                issues.push(Issue::new(
+                issues.push(Issue::found(
                     *offset,
-                    "bid.complement",
+                    &r::BID_COMPLEMENT,
                     &format!("unexpected bidder label {key}"),
-                    COMPLEMENTS,
                 ));
             }
         }
         for (key, _) in &self.labels {
             if expected.contains(&label(key)) {
-                issues.push(Issue::new(
+                issues.push(Issue::found(
                     at,
-                    "bid.complement-missing",
+                    &r::BID_COMPLEMENT_MISSING,
                     &format!("missing bidder label {key}"),
-                    COMPLEMENTS,
                 ));
             }
         }

@@ -53,7 +53,7 @@ pub struct Kept {
 
 /// Content that the target XSD cannot hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lost {
+pub(crate) struct Lost {
     /// Where it is in the central model, such as `/GAEB/Award/BoQ/BoQInfo/Name`.
     pub path: String,
     /// The nearest element read from a document that holds it, and the rest

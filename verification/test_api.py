@@ -176,7 +176,12 @@ values = st.one_of(
         discount=bounded,
         after_discount=bounded,
     ),
-    st.builds(gaeb.Field, name=texts, offset=st.integers(0, 2**32), lexical=texts),
+    st.builds(
+        gaeb.Field,
+        name=texts,
+        offset=st.integers(0, 2**32),
+        lexical=bounded.map(lambda d: format(d, "f")),
+    ),
     st.builds(
         gaeb.CallOffLine,
         texts,

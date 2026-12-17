@@ -2,6 +2,7 @@
 //! Each position carries an `AlterBidStatus`. A difference bid in 3.1 and 3.2 transmits only the
 //! changed items and names its base offer (GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15).
 use super::{Award, Issue, Position, check_header, check_position, preparation::Plan};
+use crate::rules::generated as r;
 use crate::{BidData, rules::RuleContext};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -166,13 +167,13 @@ fn check_entry(
     issues: &mut Vec<Issue>,
 ) {
     let at = reply.item.offset;
-    let issue = |code, detail| Issue::new(at, code, detail, SOURCE);
+    let issue = |rule, detail| Issue::found(at, rule, detail);
     match (entry.status.as_str(), original) {
         ("New", None) => {}
         ("Modified", Some(source)) => super::sustainability::check(source, reply, issues),
-        ("New", Some(_)) => issues.push(issue("alternative.new", "new OZ already exists")),
+        ("New", Some(_)) => issues.push(issue(&r::ALTERNATIVE_NEW, "new OZ already exists")),
         ("Identical" | "Modified" | "N/A", None) => {
-            issues.push(issue("alternative.unexpected", "unknown OZ without New"));
+            issues.push(issue(&r::ALTERNATIVE_UNEXPECTED, "unknown OZ without New"));
         }
         ("N/A", Some(_)) => {
             if entry.priced
@@ -185,7 +186,7 @@ fn check_entry(
                 || reply.item.facts.quantity.is_some()
             {
                 issues.push(issue(
-                    "alternative.content",
+                    &r::ALTERNATIVE_CONTENT,
                     "omitted position carries bid values",
                 ));
             }
@@ -195,17 +196,16 @@ fn check_entry(
                 || (!source.item.facts.free_quantity && reply.item.facts.quantity.is_some())
             {
                 issues.push(issue(
-                    "alternative.content",
+                    &r::ALTERNATIVE_CONTENT,
                     "identical position carries full item data",
                 ));
             }
             check_position(source, reply, false, issues);
         }
-        _ => issues.push(Issue::new(
+        _ => issues.push(Issue::found(
             entry.at,
-            "alternative.status",
+            &r::ALTERNATIVE_STATUS,
             "invalid AlterBidStatus",
-            SOURCE,
         )),
     }
 }
@@ -217,7 +217,7 @@ pub(crate) struct Reference {
 
 impl Reference {
     fn check(&self, at: crate::At, expected: Option<&str>, issues: &mut Vec<Issue>) {
-        let issue = |offset, detail| Issue::new(offset, "alternative.reference", detail, SOURCE);
+        let issue = |offset, detail| Issue::found(offset, &r::ALTERNATIVE_REFERENCE, detail);
         match self.names.as_slice() {
             [] => issues.push(issue(at, "missing name of base offer")),
             [(offset, _)] if !self.allowed => {
@@ -251,33 +251,30 @@ pub(crate) fn check(
         if seen.insert(&reply.number) {
             check_entry(pending.remove(&reply.number), reply, entry, &mut issues);
         } else {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 reply.item.offset,
-                "alternative.duplicate",
+                &r::ALTERNATIVE_DUPLICATE,
                 "duplicate OZ",
-                SOURCE,
             ));
         }
     }
     if !reference.names.is_empty() || expected.is_some() {
         reference.check(crate::At::from(bid.offset), expected, &mut issues);
         if bid.positions.is_empty() {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 bid.offset,
-                "alternative.missing",
+                &r::ALTERNATIVE_MISSING,
                 "empty difference bid",
-                SOURCE,
             ));
         }
         return issues;
     }
     for p in &source.positions {
         if pending.contains_key(&p.number) {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 bid.offset,
-                "alternative.missing",
+                &r::ALTERNATIVE_MISSING,
                 &format!("missing OZ {:?}", p.number),
-                SOURCE,
             ));
         }
     }

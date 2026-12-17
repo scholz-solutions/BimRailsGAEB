@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 DIGEST = re.compile(r"^[0-9a-f]{12}$")
 REASONS = ("descriptive", "permission", "process", "xsd", "duplicate", "fragment")
-SOURCES = ("REB-VB", "Lib XSD", "X89 element table")
+SOURCES = ("REB-VB", "Lib XSD", "X89 element table", "Registry citation")
 
 
 def table(name: str) -> list[dict[str, str]]:
@@ -26,7 +26,9 @@ def targets(reference: str) -> list[str]:
 
 def outside(requirements: list[dict[str, str]]) -> set[str]:
     """Requirements whose basis is a source no passage states: REB-VB, an
-    annotation of the Lib XSD or the X89 element table."""
+    annotation of the Lib XSD or the X89 element table; and the pair checks
+    inventoried from the citations of the rule registry, whose passages are
+    not mapped yet."""
     return {row["id"] for row in requirements if row["basis"].startswith(SOURCES)}
 
 

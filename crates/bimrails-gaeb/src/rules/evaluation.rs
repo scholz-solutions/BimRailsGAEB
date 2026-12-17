@@ -187,27 +187,8 @@ impl Observations {
     }
 }
 
-// Every slice that Observations::check, check_costs and check_invoice apply.
-// PRICE_COMPONENTS is part of ITEM_RULES and also applies to SubDescr prices.
+// Every row of the rule table, whether a single document or a pair check
+// applies it.
 pub(super) fn registry() -> Vec<BusinessRule> {
-    fn all<T>(rules: &[Rule<T>]) -> impl Iterator<Item = BusinessRule> + '_ {
-        rules.iter().map(Rule::describe)
-    }
-    all(ITEM_RULES)
-        .chain(std::iter::once(ITEM_TOTAL.describe()))
-        .chain(all(contents::RULES))
-        .chain(all(contents::CHANGE_RULES))
-        .chain(all(numbering::MASK_RULES))
-        .chain(all(numbering::DEPTH_RULES))
-        .chain(all(numbering::CATEGORY_RULES))
-        .chain(all(numbering::POSITION_RULES))
-        .chain(all(costs::RULES))
-        .chain(all(invoice::RULES))
-        .chain(all(order::RULES))
-        .chain(all(structure::RULES))
-        .chain(all(text::RULES))
-        .chain(all(takeoff::RULES))
-        .chain(all(sustainability::RULES))
-        .chain(all(digits::RULES))
-        .collect()
+    super::generated::ALL.iter().map(|rule| **rule).collect()
 }

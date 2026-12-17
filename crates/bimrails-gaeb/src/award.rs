@@ -1,4 +1,5 @@
 //! Version-independent projection of invitations and bids.
+use crate::Phase;
 pub(crate) mod acceptance;
 pub(crate) mod alternative;
 pub(crate) mod bid_amounts;
@@ -14,6 +15,7 @@ pub(crate) mod supplement;
 pub(crate) mod sustainability;
 pub(crate) mod time;
 pub(crate) mod totals;
+use crate::rules::generated as r;
 use crate::{
     Decimal, PositionNumber,
     bill::{Markup, MarkupReference},
@@ -198,22 +200,21 @@ pub(crate) struct Layout {
 
 impl Layout {
     pub(crate) fn from_positions(positions: &[Position], profile: RuleContext) -> Self {
-        let request = profile.phase == "83";
+        let request = profile.phase == Phase::X83;
         let mut layout = Self::default();
         for (i, p) in positions.iter().enumerate() {
             layout.surcharges |= p.markup.is_some();
-            if profile.phase == "84" && !p.item.is_markup {
+            if profile.phase == Phase::X84 && !p.item.is_markup {
                 let (rule, code) = if p.item.facts.status.not_offered {
-                    (NOT_OFFERED, "bid.not-offered")
+                    (NOT_OFFERED, &r::BID_NOT_OFFERED)
                 } else {
-                    (MISSING_OFFER, "bid.offer-missing")
+                    (MISSING_OFFER, &r::BID_OFFER_MISSING)
                 };
                 if rule.rejects(profile, &p.item.facts) {
-                    layout.offer_issues.push(Issue::new(
+                    layout.offer_issues.push(Issue::found(
                         p.item.offset,
                         code,
                         rule.meta.message(),
-                        rule.meta.source(),
                     ));
                 }
             }
@@ -259,7 +260,7 @@ impl Layout {
 #[derive(Clone, Debug)]
 pub(crate) struct Position<'a> {
     /// The item or markup item in the central model.
-    pub entry: crate::translator::boq::Entry<'a>,
+    pub entry: crate::bill::entry::Entry<'a>,
     pub number: PositionNumber,
     pub item: ObservedItem,
     pub markup: Option<Markup>,
@@ -290,7 +291,6 @@ impl Position<'_> {
 
 pub(crate) use crate::rules::Issue;
 
-const STRUCTURE: &str = "GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19";
 const BREAKDOWN: &str = "GAEB 3.1 §2.8.2.1, 3.2 §4.6.4, 3.3/3.4 §4.6.5 and tgItem/UPBkdn";
 const COMMENTS: &str = "GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13";
 const COMPLEMENTS: &str = "GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16";
@@ -307,41 +307,33 @@ fn check_quantity(
     let offered = bid.quantity.as_ref().map(Decimal::value);
     if request.free_quantity {
         if offered.is_none() && !declined {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 at,
-                "bid.quantity-missing",
+                &r::BID_QUANTITY_MISSING,
                 "free quantity missing",
-                QUANTITY,
             ));
         }
     } else if offered.is_some()
         && offered != fixed
         && !(request.implicit_one() && offered.is_some_and(|q| q == 1))
     {
-        errors.push(Issue::new(
-            at,
-            "bid.quantity",
-            "fixed quantity changed",
-            QUANTITY,
-        ));
+        errors.push(Issue::found(at, &r::BID_QUANTITY, "fixed quantity changed"));
     }
 }
 
 fn check_position(request: &Position, bid: &Position, x84: bool, errors: &mut Vec<Issue>) {
     if request.markup.is_some() != bid.markup.is_some() {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             bid.item.offset,
-            "bid.kind",
+            &r::BID_KIND,
             "position kind changed",
-            STRUCTURE,
         ));
     }
     if request.missing_components(&bid.item.facts) {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             bid.item.offset,
-            "bid.components",
+            &r::BID_COMPONENTS,
             "requested unit price breakdown incomplete",
-            BREAKDOWN,
         ));
     }
     check_quantity(
@@ -373,36 +365,36 @@ fn check_structure(
         (
             request.project() != bid.project(),
             name_at,
-            "bid.project",
+            &r::BID_PROJECT,
             "project name changed",
         ),
         (
             bid.label().is_some() && request.label() != bid.label(),
             label_at,
-            "bid.project-label",
+            &r::BID_PROJECT_LABEL,
             "project label changed",
         ),
         (
             request.name() != bid.name(),
             bill_at,
-            "bid.bill",
+            &r::BID_BILL,
             "bill name changed",
         ),
         (
             unparsed_change.unwrap_or_else(|| request.breakdown != bid.breakdown),
             bid.offset.into(),
-            "bid.breakdown",
+            &r::BID_BREAKDOWN,
             "bill breakdown changed",
         ),
         (
             !alternative && request.categories != bid.categories,
             bid.offset.into(),
-            "bid.categories",
+            &r::BID_CATEGORIES,
             "category structure changed",
         ),
     ] {
         if changed {
-            errors.push(Issue::new(at, code, detail, STRUCTURE));
+            errors.push(Issue::found(at, code, detail));
         }
     }
 }
@@ -415,48 +407,43 @@ fn check_header(
 ) -> Vec<Issue> {
     let mut errors = Vec::new();
     if !alternative && request.key() != bid.key() {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             bid.key_offset(),
-            "bid.key",
+            &r::BID_KEY,
             "award key missing or changed",
-            "GAEB 3.2–3.4 §4.6.1",
         ));
     }
     if request.project_id() != bid.project_id() && (!alternative || bid.project_id().is_some()) {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             bid.project_offset(),
-            "bid.project-id",
+            &r::BID_PROJECT_ID,
             "project identifier missing or changed",
-            "GAEB 3.3/3.4 §4.6.19 and tgPrjInfo/PrjID",
         ));
     }
     if request.currency().is_some()
         && request.currency() != bid.currency()
         && (!alternative || bid.currency().is_some())
     {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             bid.currency_offset(),
-            "bid.currency",
+            &r::BID_CURRENCY,
             "bill currency missing or changed",
-            "GAEB 3.1 §5.1 AwardInfo/Cur, 3.2 §§4.6.17–18, 3.3/3.4 §§4.6.18–19",
         ));
     }
     check_structure(request, bid, alternative, unparsed_change, &mut errors);
     if request.comment_permission().is_none() {
         if let Some(at) = bid.comment_permission() {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 at,
-                "bid.comment-permission",
+                &r::BID_COMMENT_PERMISSION,
                 "only X83 can enable bidder comments",
-                COMMENTS,
             ));
         }
         for offset in &bid.layout.comments {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 *offset,
-                "bid.comment",
+                &r::BID_COMMENT,
                 "bidder comments were not enabled",
-                COMMENTS,
             ));
         }
     }
@@ -482,21 +469,19 @@ impl Declared {
         if let Some((at, stated)) = &self.basis
             && base.is_some_and(|v| v != stated.value())
         {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 *at,
-                "bid.basis",
+                &r::BID_BASIS,
                 "surcharge basis differs from the referenced amounts",
-                "GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4 and tgMarkupItem",
             ));
         }
         if let Some((at, stated)) = &self.total
             && amount_disagrees(stated, request, bid, offer)
         {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 *at,
-                "bid.amount",
+                &r::BID_AMOUNT,
                 "declared item total differs from the rounded price",
-                "GAEB 3.1 §2.1.2, 3.2 §4.6.16, 3.3/3.4 §4.6.17",
             ));
         }
     }
@@ -613,20 +598,18 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
     let mut last = None;
     for (i, reply) in bid.positions.iter().enumerate() {
         let Some((index, original)) = remaining.remove(&reply.number) else {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 reply.item.offset,
-                "bid.unexpected",
+                &r::BID_UNEXPECTED,
                 "unexpected or duplicate OZ",
-                STRUCTURE,
             ));
             continue;
         };
         if last.is_some_and(|previous| index < previous) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 reply.item.offset,
-                "bid.order",
+                &r::BID_ORDER,
                 "position order changed",
-                STRUCTURE,
             ));
         }
         last = Some(index);
@@ -645,11 +628,10 @@ fn check_unmatched(request: &Award, bid: &Award, errors: &mut Vec<Issue>) {
     }
     for item in &request.positions {
         if remaining.contains_key(&item.number) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 bid.offset,
-                "bid.missing",
+                &r::BID_MISSING,
                 &format!("missing OZ {:?}", item.number),
-                STRUCTURE,
             ));
         }
     }

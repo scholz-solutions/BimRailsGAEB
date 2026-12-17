@@ -22,9 +22,9 @@ pub struct AddText {
     /// The element `DetailAddText`.
     pub detail_add_text: Option<Box<FText>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Address`.
@@ -63,9 +63,9 @@ pub struct Address {
     /// The element `Bank`.
     pub bank: Vec<Bank>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Article`.
@@ -84,9 +84,9 @@ pub struct Article {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Award`.
@@ -113,9 +113,9 @@ pub struct Award {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<AwardMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `Award`.
@@ -194,9 +194,9 @@ pub struct AwardInfo {
     /// The element `MastAgrInfo`.
     pub mast_agr_info: Option<Box<MastAgrInfo>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Bank`.
@@ -213,9 +213,9 @@ pub struct Bank {
     /// The element `IBAN`.
     pub iban: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQ`.
@@ -242,9 +242,9 @@ pub struct BoQ {
     /// The element `CtlgAttachment`.
     pub ctlg_attachment: Option<Box<BoQCtlgAttachment>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQBkdn`.
@@ -261,9 +261,9 @@ pub struct BoQBkdn {
     /// The element `Alignment`.
     pub alignment: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQBody`.
@@ -274,9 +274,9 @@ pub struct BoQBody {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<BoQBodyMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `BoQBody`.
@@ -338,9 +338,9 @@ pub struct BoQCtgy {
     /// The element `BidUpDownPct`.
     pub bid_up_down_pct: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQCtgyRef`.
@@ -353,9 +353,9 @@ pub struct BoQCtgyRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQCtlgAttachment`.
@@ -364,9 +364,9 @@ pub struct BoQCtlgAttachment {
     /// The element `Attachment`.
     pub attachment: Vec<BoQCtlgAttachmentAttachment>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQCtlgAttachmentAttachment`.
@@ -383,9 +383,9 @@ pub struct BoQCtlgAttachmentAttachment {
     /// The element `Data`.
     pub data: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQInfo`.
@@ -436,9 +436,9 @@ pub struct BoQInfo {
     /// The element `CtlgSustainability`.
     pub ctlg_sustainability: Vec<CtlgSustainability>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQItemRef`.
@@ -453,9 +453,9 @@ pub struct BoQItemRef {
     /// The element `AddItem`.
     pub add_item: Option<Box<Item>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `BoQText`.
@@ -468,9 +468,9 @@ pub struct BoQText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<BoQTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `BoQText`.
@@ -514,9 +514,9 @@ pub struct COInfo {
     /// The element `CODate`.
     pub co_date: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CPVCode`.
@@ -527,9 +527,9 @@ pub struct CPVCode {
     /// The element `CPVText`.
     pub cpv_text: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CTR`.
@@ -560,9 +560,9 @@ pub struct CTR {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CashDiscDays`.
@@ -573,9 +573,9 @@ pub struct CashDiscDays {
     /// The attribute `TypeOfDays`.
     pub type_of_days: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CashDiscount`.
@@ -588,9 +588,9 @@ pub struct CashDiscount {
     /// The element `DiscountPcnt`.
     pub discount_pcnt: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CategoryElement`.
@@ -615,9 +615,9 @@ pub struct CategoryElement {
     /// The element `EleNo`.
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CategoryElementRef`.
@@ -630,9 +630,9 @@ pub struct CategoryElementRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CheckNote`.
@@ -645,9 +645,9 @@ pub struct CheckNote {
     /// The element `Annotation`.
     pub annotation: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CnstSite`.
@@ -662,9 +662,9 @@ pub struct CnstSite {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Communication`.
@@ -675,9 +675,9 @@ pub struct Communication {
     /// The element `Response`.
     pub response: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ComplBodyDec`.
@@ -686,9 +686,9 @@ pub struct ComplBodyDec {
     /// The attribute `Value`.
     pub value_attr: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ComplBodyInt`.
@@ -697,9 +697,9 @@ pub struct ComplBodyInt {
     /// The attribute `Value`.
     pub value_attr: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CompleteText`.
@@ -714,9 +714,9 @@ pub struct CompleteText {
     /// The element `OutlineText`.
     pub outline_text: Option<Box<OutlineText>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ConsortiumMember`.
@@ -729,9 +729,9 @@ pub struct ConsortiumMember {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ConsortiumMemberRef`.
@@ -740,9 +740,9 @@ pub struct ConsortiumMemberRef {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ContrValCode`.
@@ -753,9 +753,9 @@ pub struct ContrValCode {
     /// The element `Number`.
     pub number: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CostApproach`.
@@ -772,9 +772,9 @@ pub struct CostApproach {
     /// The element `Value`.
     pub value_: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CostElement`.
@@ -821,9 +821,9 @@ pub struct CostElement {
     /// The element `CostElement`.
     pub cost_element: Vec<CostElement>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CostElementRef`.
@@ -836,9 +836,9 @@ pub struct CostElementRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CostType`.
@@ -853,9 +853,9 @@ pub struct CostType {
     /// The element `Markup`.
     pub markup: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Ctlg`.
@@ -870,9 +870,9 @@ pub struct Ctlg {
     /// The element `CtlgAssignType`.
     pub ctlg_assign_type: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CtlgAssign`.
@@ -885,9 +885,9 @@ pub struct CtlgAssign {
     /// The element `Quantity`.
     pub quantity: Option<Box<CtlgAssignQuantity>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CtlgAssignQuantity`.
@@ -898,9 +898,9 @@ pub struct CtlgAssignQuantity {
     /// The text content.
     pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CtlgSustainability`.
@@ -911,9 +911,9 @@ pub struct CtlgSustainability {
     /// The element `IndicatorInfo`.
     pub indicator_info: Option<Box<SustainabilityIndicatorInfo>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `CustomerInfo`.
@@ -924,9 +924,9 @@ pub struct CustomerInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `DateOfInformation`.
@@ -937,9 +937,9 @@ pub struct DateOfInformation {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `DeliveryPlaceInfo`.
@@ -950,9 +950,9 @@ pub struct DeliveryPlaceInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Description`.
@@ -975,9 +975,9 @@ pub struct Description {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Dimension`.
@@ -992,9 +992,9 @@ pub struct Dimension {
     /// The element `Length`.
     pub length: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `DimensionElement`.
@@ -1023,9 +1023,9 @@ pub struct DimensionElement {
     /// The element `EleNo`.
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `DimensionElementRef`.
@@ -1038,9 +1038,9 @@ pub struct DimensionElementRef {
     /// The element `Portion`.
     pub portion: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `div`.
@@ -1053,9 +1053,9 @@ pub struct Div {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<DivMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `div`.
@@ -1095,9 +1095,9 @@ pub struct ECBkdn {
     /// The element `Alignment`.
     pub alignment: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ECBody`.
@@ -1106,9 +1106,9 @@ pub struct ECBody {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<ECBodyMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `ECBody`.
@@ -1159,9 +1159,9 @@ pub struct ECCtgy {
     /// The element `EleNo`.
     pub ele_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ECInfo`.
@@ -1198,9 +1198,9 @@ pub struct ECInfo {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ElementalCosting`.
@@ -1217,9 +1217,9 @@ pub struct ElementalCosting {
     /// The element `ECBody`.
     pub ec_body: Option<Box<ECBody>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `FText`.
@@ -1232,9 +1232,9 @@ pub struct FText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<FTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `FText`.
@@ -1303,9 +1303,9 @@ pub struct GAEB {
     /// The element `Signature`.
     pub signature: Vec<Xml>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `GAEB_Cost`.
@@ -1320,9 +1320,9 @@ pub struct GAEBCost {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `GAEBInfo`.
@@ -1343,9 +1343,9 @@ pub struct GAEBInfo {
     /// The element `Certific`.
     pub certific: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `HourItem`.
@@ -1374,9 +1374,9 @@ pub struct HourItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ISOCur`.
@@ -1387,9 +1387,9 @@ pub struct ISOCur {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Image`.
@@ -1414,9 +1414,9 @@ pub struct Image {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `IndivAgrInfo`.
@@ -1429,9 +1429,9 @@ pub struct IndivAgrInfo {
     /// The element `CnstSiteLoc`.
     pub cnst_site_loc: Option<Box<MLText>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `InsAs`.
@@ -1444,9 +1444,9 @@ pub struct InsAs {
     /// The element `InsAsNo`.
     pub ins_as_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Invoice`.
@@ -1491,9 +1491,9 @@ pub struct Invoice {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<InvoiceMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `Invoice`.
@@ -1524,9 +1524,9 @@ pub struct InvoiceCreator {
     /// The element `TaxNo`.
     pub tax_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `InvoiceHeader`.
@@ -1551,9 +1551,9 @@ pub struct InvoiceHeader {
     /// The element `SequentialNo`.
     pub sequential_no: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `InvoiceInfo`.
@@ -1584,9 +1584,9 @@ pub struct InvoiceInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `InvoiceMadeOut`.
@@ -1603,9 +1603,9 @@ pub struct InvoiceMadeOut {
     /// The element `InvoiceNo`.
     pub invoice_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `InvoiceRecipient`.
@@ -1616,9 +1616,9 @@ pub struct InvoiceRecipient {
     /// The element `TaxNo`.
     pub tax_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `InvoiceShare`.
@@ -1635,9 +1635,9 @@ pub struct InvoiceShare {
     /// The element `CounterClaim`.
     pub counter_claim: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Item`.
@@ -1768,9 +1768,9 @@ pub struct Item {
     /// The element `Sustainability`.
     pub sustainability: Option<Box<Sustainability>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Itemlist`.
@@ -1779,9 +1779,9 @@ pub struct Itemlist {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<ItemlistMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `Itemlist`.
@@ -1821,9 +1821,9 @@ pub struct LblUpComp {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `li`.
@@ -1836,9 +1836,9 @@ pub struct Li {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<LiMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `li`.
@@ -1884,9 +1884,9 @@ pub struct LifeCycleStage {
     /// The attribute `Value`.
     pub value_attr: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `LotGrp`.
@@ -1903,9 +1903,9 @@ pub struct LotGrp {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MLText`.
@@ -1918,9 +1918,9 @@ pub struct MLText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<MLTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `MLText`.
@@ -1965,9 +1965,9 @@ pub struct MaintInfo {
     /// The element `Deadline`.
     pub deadline: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MarkupItem`.
@@ -2026,9 +2026,9 @@ pub struct MarkupItem {
     /// The element `CheckNote`.
     pub check_note: Vec<CheckNote>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MarkupItemCTR`.
@@ -2049,9 +2049,9 @@ pub struct MarkupItemCTR {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MarkupItemOWN`.
@@ -2072,9 +2072,9 @@ pub struct MarkupItemOWN {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MarkupSubQty`.
@@ -2085,9 +2085,9 @@ pub struct MarkupSubQty {
     /// The element `SubQty`.
     pub sub_qty: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MastAgrInfo`.
@@ -2126,9 +2126,9 @@ pub struct MastAgrInfo {
     /// The element `CostResponsible`.
     pub cost_responsible: Option<Box<MLText>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MastAgrItems`.
@@ -2137,9 +2137,9 @@ pub struct MastAgrItems {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<MastAgrItemsMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `MastAgrItems`.
@@ -2186,9 +2186,9 @@ pub struct MaterialItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `MetalResources`.
@@ -2209,9 +2209,9 @@ pub struct MetalResources {
     /// The element `CurDELQuotation`.
     pub cur_del_quotation: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `NotifSite`.
@@ -2226,9 +2226,9 @@ pub struct NotifSite {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OWN`.
@@ -2249,9 +2249,9 @@ pub struct OWN {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ol`.
@@ -2266,9 +2266,9 @@ pub struct Ol {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<OlMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `ol`.
@@ -2314,9 +2314,9 @@ pub struct Order {
     /// The element `OrderItem`.
     pub order_item: Vec<OrderItem>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OrderInfo`.
@@ -2393,9 +2393,9 @@ pub struct OrderInfo {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OrderItem`.
@@ -2490,9 +2490,9 @@ pub struct OrderItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OrderItemQU`.
@@ -2503,9 +2503,9 @@ pub struct OrderItemQU {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OrderItemQty`.
@@ -2514,9 +2514,9 @@ pub struct OrderItemQty {
     /// The text content.
     pub value: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OrderTotals`.
@@ -2527,9 +2527,9 @@ pub struct OrderTotals {
     /// The element `ItemTotal`.
     pub item_total: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `OutlTxt`.
@@ -2542,9 +2542,9 @@ pub struct OutlTxt {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<OutlTxtMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `OutlTxt`.
@@ -2575,9 +2575,9 @@ pub struct OutlineText {
     /// The element `OutlTxt`.
     pub outl_txt: Option<Box<OutlTxt>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `p`.
@@ -2590,9 +2590,9 @@ pub struct P {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<PMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `p`.
@@ -2631,9 +2631,9 @@ pub struct PMLText {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<PMLTextMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `pMLText`.
@@ -2678,9 +2678,9 @@ pub struct PaymentMade {
     /// The element `PaymentNote`.
     pub payment_note: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `PerfDescr`.
@@ -2701,9 +2701,9 @@ pub struct PerfDescr {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `PlannerInfo`.
@@ -2714,9 +2714,9 @@ pub struct PlannerInfo {
     /// The element `Address`.
     pub address: Option<Box<Address>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `PriceModification`.
@@ -2743,9 +2743,9 @@ pub struct PriceModification {
     /// The element `Multiplicator`.
     pub multiplicator: Option<Box<crate::model::PriceModificationMultiplicator>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `PriceModificationQuotation`.
@@ -2754,9 +2754,9 @@ pub struct PriceModificationQuotation {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `PrjInfo`.
@@ -2791,9 +2791,9 @@ pub struct PrjInfo {
     /// The element `Communication`.
     pub communication: Vec<Communication>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Product`.
@@ -2806,9 +2806,9 @@ pub struct Product {
     /// The element `Article`.
     pub article: Vec<Article>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `ProjectBoQItemRef`.
@@ -2821,9 +2821,9 @@ pub struct ProjectBoQItemRef {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Property`.
@@ -2846,9 +2846,9 @@ pub struct Property {
     /// The element `CAD_ID`.
     pub cad_id: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QDetermItem`.
@@ -2859,9 +2859,9 @@ pub struct QDetermItem {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QDetermItemQTakeoff`.
@@ -2870,9 +2870,9 @@ pub struct QDetermItemQTakeoff {
     /// The attribute `Row`.
     pub row: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QtyDeterm`.
@@ -2883,9 +2883,9 @@ pub struct QtyDeterm {
     /// The element `QDetermItem`.
     pub q_determ_item: Vec<QDetermItem>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QtyDetermInfo`.
@@ -2910,9 +2910,9 @@ pub struct QtyDetermInfo {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QtyDetermination`.
@@ -2931,9 +2931,9 @@ pub struct QtyDetermination {
     /// The element `BoQ`.
     pub boq: Option<Box<BoQ>>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QtySplit`.
@@ -2946,9 +2946,9 @@ pub struct QtySplit {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Quotation`.
@@ -2973,9 +2973,9 @@ pub struct Quotation {
     /// The element `WeightPart`.
     pub weight_part: Vec<WeightPart>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `QuotationKind`.
@@ -2984,9 +2984,9 @@ pub struct QuotationKind {
     /// The attribute `ID`.
     pub id: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `RefBoQ`.
@@ -2995,9 +2995,9 @@ pub struct RefBoQ {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `RefBoQCtgy`.
@@ -3006,9 +3006,9 @@ pub struct RefBoQCtgy {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `RefGroup`.
@@ -3019,9 +3019,9 @@ pub struct RefGroup {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<RefGroupMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `RefGroup`.
@@ -3065,9 +3065,9 @@ pub struct RefItem {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `RefItems`.
@@ -3076,9 +3076,9 @@ pub struct RefItems {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<RefItemsMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `RefItems`.
@@ -3119,9 +3119,9 @@ pub struct RefItemsCustomer {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `RefItemsSupplier`.
@@ -3130,9 +3130,9 @@ pub struct RefItemsSupplier {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `RefLotGrp`.
@@ -3141,9 +3141,9 @@ pub struct RefLotGrp {
     /// The attribute `IDRef`.
     pub id_ref: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Remark`.
@@ -3160,9 +3160,9 @@ pub struct Remark {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Requester`.
@@ -3177,9 +3177,9 @@ pub struct Requester {
     /// The element `AddText`.
     pub add_text: Vec<AddText>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `STLBBau`.
@@ -3190,9 +3190,9 @@ pub struct STLBBau {
     /// The element `STLBBauID`.
     pub stlb_bau_id: Vec<STLBBauID>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `STLBBauCtlg`.
@@ -3209,9 +3209,9 @@ pub struct STLBBauCtlg {
     /// The element `CostGrp`.
     pub cost_grp: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `STLBBauID`.
@@ -3226,9 +3226,9 @@ pub struct STLBBauID {
     /// The element `OutlTextPart`.
     pub outl_text_part: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `span`.
@@ -3241,9 +3241,9 @@ pub struct Span {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `StLNo`.
@@ -3254,9 +3254,9 @@ pub struct StLNo {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Style`.
@@ -3267,9 +3267,9 @@ pub struct Style {
     /// The text content.
     pub value: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `SubDescr`.
@@ -3308,9 +3308,9 @@ pub struct SubDescr {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `SupplierInfo`.
@@ -3325,9 +3325,9 @@ pub struct SupplierInfo {
     /// The element `RegNo`.
     pub reg_no: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Sustainability`.
@@ -3336,9 +3336,9 @@ pub struct Sustainability {
     /// The element `Indicator`.
     pub indicator: Vec<SustainabilityIndicator>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `SustainabilityIndicator`.
@@ -3359,9 +3359,9 @@ pub struct SustainabilityIndicator {
     /// The element `Stage`.
     pub stage: Vec<LifeCycleStage>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `SustainabilityIndicatorInfo`.
@@ -3370,9 +3370,9 @@ pub struct SustainabilityIndicatorInfo {
     /// The element `Desc`.
     pub desc: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `table`.
@@ -3399,9 +3399,9 @@ pub struct Table {
     /// The element `tr`.
     pub tr: Vec<Tr>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `td`.
@@ -3422,9 +3422,9 @@ pub struct Td {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<TdMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `td`.
@@ -3491,9 +3491,9 @@ pub struct TextComplement {
     /// The element `CtlgAssign`.
     pub ctlg_assign: Vec<CtlgAssign>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `th`.
@@ -3510,9 +3510,9 @@ pub struct Th {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<ThMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `th`.
@@ -3566,9 +3566,9 @@ pub struct TotalNetUpComp {
     /// The element `UpComp6`.
     pub up_comp6: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `Totals`.
@@ -3597,9 +3597,9 @@ pub struct Totals {
     /// The element `TotalGross`.
     pub total_gross: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `tr`.
@@ -3616,9 +3616,9 @@ pub struct Tr {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<TrMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `tr`.
@@ -3651,9 +3651,9 @@ pub struct Ul {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<UlMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `ul`.
@@ -3687,9 +3687,9 @@ pub struct UserValue {
     /// The element `Value`.
     pub value_: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `VATPart`.
@@ -3702,9 +3702,9 @@ pub struct VATPart {
     /// The element `VATAmount`.
     pub vat_amount: Option<Decimal>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `WeightPart`.
@@ -3719,9 +3719,9 @@ pub struct WeightPart {
     /// The element `UnitBase`.
     pub unit_base: Option<String>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// The GAEB type `WgChange`.
@@ -3734,9 +3734,9 @@ pub struct WgChange {
     /// The child elements of the repeated group, in document order.
     pub items: Vec<WgChangeMember>,
     /// The element as written, when it does not fit its XSD.
-    pub kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     /// Where the element was read from.
-    pub at: Origin,
+    pub(crate) at: Origin,
 }
 
 /// A child element of the repeated group of `WgChange`.

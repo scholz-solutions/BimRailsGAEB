@@ -282,7 +282,7 @@ impl Document {
         gaeb.qty_determ = Some(Box::new(c::QtyDetermination {
             prj_info,
             qty_determ_info: Some(takeoff_info(info, method)),
-            dp: Some(route.target.to_owned()),
+            dp: Some(route.target.to_string()),
             own,
             ctr,
             boq,

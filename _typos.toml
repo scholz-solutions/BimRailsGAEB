@@ -1,12 +1,14 @@
 [files]
 # Generated code contains the GAEB names as the XSDs
-# spell them; passages.tsv holds hexadecimal digests.
+# spell them; passages.tsv holds hexadecimal digests; LICENSES-rust.txt
+# quotes the license texts of other authors.
 extend-exclude = [
   "*.lock",
   "target/",
   ".venv/",
   "crates/bimrails-gaeb/src/generated/",
   "verification/passages.tsv",
+  "bindings/python/LICENSES-rust.txt",
 ]
 
 [default.extend-words]

@@ -1,6 +1,7 @@
 //! Validates bidder prices, quantities and components for numbered subdescriptions of a bid.
 //! GAEB 3.1 §§2.7.4.2, 2.8.2.8, 3.2–3.4 §4.4.2 and `tgSubDescr`.
 use super::{Award, BidData, Decimal, Issue, ItemFacts, PRICE_COMPONENTS, Plan, RuleContext};
+use crate::Phase;
 use crate::{award::SubItem, rules::digits::integer_digits};
 use std::collections::HashMap;
 
@@ -133,7 +134,7 @@ impl Plan {
                 }
                 let description = &part.description;
                 if !description.labels.is_empty()
-                    || profile.phase == "84" && description.id.is_some()
+                    || profile.phase == Phase::X84 && description.id.is_some()
                 {
                     let texts = self.complements(description, answers);
                     self.descriptions.insert(description.offset, texts);

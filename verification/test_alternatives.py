@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
+import edits
 import pytest
 import transitions as T
 from alternatives import DIFFERENCE, NAME, Answer, applicable, build
@@ -129,9 +130,8 @@ def test_alternative(
     source = ET.fromstring(raw).getroottree()
     if len(by_number(source)) < len(positions(source)):
         # GAEB 3.1 §2.7.2.1, 3.2-3.4 §4.2.1: an OZ names one position.
-        with pytest.raises(gaeb.GaebError) as refused:
-            gaeb.Document(raw).model()
-        assert refused.value.code == "gaeb.duplicate", refused.value.message
+        # The request is read; only an answer to it is refused.
+        assert edits.ambiguous_request(gaeb.Document(raw), source.getroot())
         oracle.record(PROP, "refused ambiguous OZ in the request")
         return
     request = gaeb.Document(raw).model()

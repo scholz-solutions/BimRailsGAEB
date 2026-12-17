@@ -75,9 +75,8 @@ impl Projection {
                 invoice: model.map_or_else(Vec::new, |m| invoice::observe(m, profile)),
                 order: model.map_or_else(Vec::new, |m| order::observe(m, profile)),
                 structure: model.map_or_else(Vec::new, |m| structure::observe(m, profile)),
-                sustainability: model.map_or_else(Vec::new, |m| {
-                    sustainability::observe(m, profile.phase.as_str())
-                }),
+                sustainability: model
+                    .map_or_else(Vec::new, |m| sustainability::observe(m, profile.phase)),
                 takeoffs: model.map_or_else(Vec::new, |m| measurements::observe(m, profile)),
                 texts: model.map_or_else(Vec::new, |m| text::observe(m, profile)),
                 masks: model.map_or_else(Vec::new, |m| numbering::masks(m, profile)),
@@ -108,8 +107,6 @@ impl Projection {
 pub struct Document {
     // The input as given.
     source: Arc<[u8]>,
-    // The input decoded to UTF-8, which the projections parse again.
-    bytes: Arc<[u8]>,
     // The document as Canonical XML 2.0; empty if the input is not XML.
     written: Arc<[u8]>,
     xsd: Option<Xsd>,
@@ -124,8 +121,8 @@ pub struct Document {
     decimals: Vec<Field>,
     content: Arc<Projection>,
     well_formed: bool,
-    // Where findings are, indexed on first use.
-    locations: Arc<std::sync::OnceLock<locations::Locations>>,
+    // Where findings are: the elements of the input, indexed while reading.
+    locations: Arc<crate::locations::Locations>,
 }
 
 impl Document {
@@ -153,7 +150,6 @@ impl Document {
     pub fn read(bytes: &[u8]) -> Self {
         let mut doc = Self {
             source: bytes.into(),
-            bytes: bytes.into(),
             written: Arc::default(),
             xsd: None,
             root: None,
@@ -174,7 +170,6 @@ impl Document {
                 return doc;
             }
         };
-        doc.bytes = text.as_bytes().into();
         let xml = match parse_text(&text) {
             Ok(xml) => xml,
             Err(error) => {
@@ -183,6 +178,7 @@ impl Document {
             }
         };
         doc.well_formed = true;
+        doc.locations = Arc::new(crate::locations::Locations::of(&xml));
         let root = xml.root_element();
         match detect(root) {
             Ok(profile) => doc.profile = Some(profile),
@@ -191,7 +187,7 @@ impl Document {
         doc.write_model(root);
         if let Some(profile) = doc.profile {
             (doc.decimals, doc.content) =
-                translate(root, doc.root.as_deref(), Source(&doc.bytes), profile);
+                translate(root, doc.root.as_deref(), Source(&doc.locations), profile);
         }
         doc.with_limits()
     }
@@ -271,13 +267,14 @@ impl Document {
         self.well_formed.then(|| Arc::clone(&self.written))
     }
 
-    pub(super) fn xml_bytes(&self) -> &[u8] {
-        &self.bytes
+    /// The index of the source, to locate findings of the central model.
+    pub(super) fn source(&self) -> Source<'_> {
+        Source(&self.locations)
     }
 
-    /// The decoded source, to locate findings of the central model.
-    pub(super) fn source(&self) -> Source<'_> {
-        Source(&self.bytes)
+    /// The document as it is written, to compare two documents cheaply.
+    pub(super) fn written(&self) -> &[u8] {
+        &self.written
     }
 
     /// The document as Canonical XML 2.0 with the default settings of the
@@ -320,21 +317,17 @@ impl Document {
     }
 
     /// Resolve spans obtained from this document to the paths of their
-    /// elements, with one parse of the document.
+    /// elements.
     #[must_use]
     pub fn locate_all(
         &self,
         sources: impl IntoIterator<Item = crate::Span>,
     ) -> Vec<Option<String>> {
-        let xml = std::str::from_utf8(&self.bytes)
-            .ok()
-            .and_then(|text| Xml::parse(text).ok());
         sources
             .into_iter()
             .map(|span| {
-                xml.as_ref()
-                    .and_then(|xml| element_at(xml, span.0))
-                    .map(crate::xml::path)
+                let node = self.locations.element(span.0)?;
+                Some(self.locations.path(node))
             })
             .collect()
     }
@@ -345,15 +338,12 @@ impl Document {
             .unwrap_or_else(|| Diagnostic::unlocated(code, String::new()))
     }
 
-    // Locate many findings with one parse of the document.
+    // Locate many findings.
     fn at_all<A: Into<crate::At>>(
         &self,
         findings: impl Iterator<Item = (A, &'static str, String)>,
     ) -> Vec<Diagnostic> {
-        let index = self
-            .locations
-            .get_or_init(|| locations::Locations::new(&self.bytes));
-        place(index, findings)
+        crate::locations::place(&self.locations, findings)
     }
 
     /// The path and OZ of a place below an element read from this document.
@@ -362,9 +352,7 @@ impl Document {
         at: crate::model::Origin,
         below: &str,
     ) -> Option<(String, Option<String>)> {
-        let index = self
-            .locations
-            .get_or_init(|| locations::Locations::new(&self.bytes));
+        let index = &self.locations;
         let node = index.element(crate::At::from(at.offset()?))?;
         // The source's own path where it reaches, such as `Remark` for the
         // only `Remark[1]`.
@@ -381,19 +369,59 @@ impl Document {
         at: crate::model::Origin,
         below: &str,
     ) -> Option<(String, Option<String>)> {
-        let index = self
-            .locations
-            .get_or_init(|| locations::Locations::new(&self.bytes));
+        let index = &self.locations;
         let node = index.element(crate::At::from(at.offset()?))?;
         let (found, _) = index.descend(node, below);
         Some((index.path(found), index.oz(found)))
     }
 
+    /// Where an element below the document element starts in the source.
+    pub(crate) fn start_at(&self, below: &str) -> Option<usize> {
+        self.locations.start_below(0, below)
+    }
+
+    /// The nearest element with an ID at or above a finding and the steps
+    /// below it, which insertions and removals elsewhere leave unchanged.
+    pub(super) fn anchor(&self, at: crate::At) -> Anchor {
+        self.locations
+            .element(at)
+            .map_or_else(Anchor::default, |node| self.anchor_at(node, ""))
+    }
+
+    /// The same for a path of this document, such as a schema finding's.
+    pub(super) fn anchor_of(&self, path: &str) -> Anchor {
+        let below = path
+            .strip_prefix('/')
+            .and_then(|rest| rest.find('/').and_then(|at| rest.get(at..)))
+            .unwrap_or_default();
+        let (node, rest) = self.locations.descend(0, below);
+        self.anchor_at(node, rest)
+    }
+
+    // `rest` is what the index does not reach below the element.
+    fn anchor_at(&self, node: u32, rest: &str) -> Anchor {
+        let (id, steps) = self.locations.anchor(node);
+        let mut below: Vec<(String, u32)> = steps
+            .into_iter()
+            .rev()
+            .map(|(name, position)| (name.to_owned(), position))
+            .collect();
+        for step in rest.split('/').filter(|s| !s.is_empty()) {
+            let (name, position) = step.split_once('[').map_or((step, 0), |(name, n)| {
+                let n: u32 = n.trim_end_matches(']').parse().unwrap_or(1);
+                (name, n.saturating_sub(1))
+            });
+            below.push((name.to_owned(), position));
+        }
+        Anchor {
+            id: id.map(str::to_owned),
+            below,
+        }
+    }
+
     /// Where an element below a read one starts in the source.
     pub(crate) fn start_below(&self, at: crate::model::Origin, below: &str) -> Option<usize> {
-        let index = self
-            .locations
-            .get_or_init(|| locations::Locations::new(&self.bytes));
+        let index = &self.locations;
         let node = index.element(crate::At::from(at.offset()?))?;
         index.start_below(node, below)
     }
@@ -408,6 +436,13 @@ impl Document {
             Some(offset) => self.at(offset, code, message),
             None => Diagnostic::unlocated(code, message),
         }
+    }
+
+    // A mismatch of the order exchange, with the reference of its rule.
+    fn mismatch(&self, found: crate::order::Mismatch) -> Diagnostic {
+        let mut diagnostic = self.located(found.offset, found.code, found.message.into());
+        diagnostic.rule_source = found.source;
+        diagnostic
     }
 
     fn identified(&self) -> Result<Profile, Diagnostic> {
@@ -455,12 +490,6 @@ pub(super) fn parse_written(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
     parse_text(text)
 }
 
-pub(super) fn parse(doc: &Document) -> Result<Xml<'_>, Diagnostic> {
-    let text = std::str::from_utf8(&doc.bytes)
-        .map_err(|e| Diagnostic::unlocated("xml.encoding", e.to_string()))?;
-    parse_text(text)
-}
-
 // A file that is not well-formed XML is not a GAEB problem: one diagnostic,
 // with the parser's message and position, and nothing else runs.
 pub(super) fn parse_text(text: &str) -> Result<Xml<'_>, Diagnostic> {
@@ -480,9 +509,18 @@ pub(super) fn parse_text(text: &str) -> Result<Xml<'_>, Diagnostic> {
     })
 }
 
-/// The decoded source a central model was read from, to locate findings.
+/// An element independently of the indexes in its path, which shift with
+/// every insertion and removal: the nearest element with an ID and the steps
+/// below it, by name and position among equally named siblings.
+#[derive(Debug, Default, Eq, Hash, PartialEq)]
+pub(super) struct Anchor {
+    id: Option<String>,
+    below: Vec<(String, u32)>,
+}
+
+/// The index of the source a central model was read from, to locate findings.
 #[derive(Clone, Copy)]
-pub(super) struct Source<'a>(&'a [u8]);
+pub(super) struct Source<'a>(&'a crate::locations::Locations);
 
 impl Source<'_> {
     /// A finding at an element of the source, by its path and OZ.
@@ -492,66 +530,13 @@ impl Source<'_> {
         code: &'static str,
         message: &str,
     ) -> Diagnostic {
-        located(
+        crate::locations::place(
             self.0,
             std::iter::once((at.into(), code, message.to_owned())),
         )
         .pop()
         .unwrap_or_else(|| Diagnostic::unlocated(code, message))
     }
-}
-
-/// Locate findings at byte offsets of an XML text by the path and OZ of their
-/// elements, with one parse of the text.
-pub(crate) fn located<A: Into<crate::At>>(
-    bytes: &[u8],
-    findings: impl Iterator<Item = (A, &'static str, String)>,
-) -> Vec<Diagnostic> {
-    place(&locations::Locations::new(bytes), findings)
-}
-
-fn place<A: Into<crate::At>>(
-    index: &locations::Locations,
-    findings: impl Iterator<Item = (A, &'static str, String)>,
-) -> Vec<Diagnostic> {
-    findings
-        .map(|(at, code, message)| match index.element(at.into()) {
-            Some(node) => Diagnostic::at(code, message, index.path(node), index.oz(node)),
-            None => Diagnostic::unlocated(code, message),
-        })
-        .collect()
-}
-
-// The element of a finding: the element whose markup holds the offset, or
-// its first child of the given name if it has one.
-fn element_at<'a, 'input>(xml: &'a Xml<'input>, at: crate::At) -> Option<Node<'a, 'input>> {
-    let node = element_holding(xml, at.offset)?;
-    let child = at.child.and_then(|name| {
-        node.children()
-            .find(|c| c.is_element() && c.tag_name().name() == name)
-    });
-    Some(child.unwrap_or(node))
-}
-
-// The element whose markup holds a byte offset of the parsed text.
-fn element_holding<'a, 'input>(xml: &'a Xml<'input>, offset: usize) -> Option<Node<'a, 'input>> {
-    let node = |i: u32| xml.get_node(roxmltree::NodeId::new(i));
-    let mut end = 1_u32;
-    while node(end).is_some() {
-        end = end.checked_mul(2)?;
-    }
-    // The last node that starts at or before the offset.
-    let (mut low, mut high) = (0_u32, end);
-    while low.saturating_add(1) < high {
-        let mid = low.midpoint(high);
-        match node(mid) {
-            Some(n) if n.range().start <= offset => low = mid,
-            _ => high = mid,
-        }
-    }
-    node(low)?
-        .ancestors()
-        .find(|n| n.is_element() && n.range().contains(&offset))
 }
 
 // GAEB tgItem and tgBoQCtgy: the OZ joins the RNoPart of the categories and
@@ -607,7 +592,7 @@ fn central_model(
         .filter(|x| {
             x.namespace() == profile.namespace
                 && x.version() == profile.version.as_str()
-                && x.phases().contains(&profile.phase.as_str())
+                && profile.phase.of(*x)
         })
         .collect();
     let dated = candidates
@@ -741,7 +726,7 @@ fn detect(root: Node<'_, '_>) -> Result<Profile, Vec<Diagnostic>> {
         errors.push(error(root, "gaeb.missing", "missing GAEBInfo"));
     }
     let mut selected = match candidates.as_slice() {
-        [p] if p.version.translator().optional_phase == Some(p.phase.as_str()) => Some(**p),
+        [p] if p.version.translator().optional_phase == Some(p.phase) => Some(**p),
         _ => None,
     };
     for family in root.children().filter(|n| {
@@ -997,7 +982,6 @@ mod fields;
 mod invoice;
 mod issue;
 mod limits;
-mod locations;
 mod structure;
 mod sustainability;
 mod text;

@@ -1,1 +1,2 @@
 crates/bimrails-gaeb/src/generated/** linguist-generated=true
+bindings/python/LICENSES-rust.txt linguist-generated=true

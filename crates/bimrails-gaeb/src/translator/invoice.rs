@@ -7,6 +7,7 @@ use super::{
     award::references,
     boq::{self, Entry, position_number, token, whole, yes},
 };
+use crate::Phase;
 use crate::{
     At, Decimal, Diagnostic, Document, Profile,
     generated::central::{self, Element},
@@ -220,7 +221,7 @@ pub(super) fn project<'a>(
             &format!("missing {name}"),
         )
     })?;
-    let contract = profile.phase == "86";
+    let contract = profile.phase == Phase::X86;
     let mut lines = vec![];
     for (trail, entry) in boq::entries("family", family) {
         let cancelled = match entry {
@@ -260,7 +261,7 @@ impl crate::Translated<'_, crate::central::Award> {
     pub fn check_invoice(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.source.identified()?;
         let target = reply.identified()?;
-        if source.phase != "86" || !matches!(target.phase.as_str(), "89" | "89B") {
+        if source.phase != Phase::X86 || !matches!(target.phase, Phase::X89 | Phase::X89B) {
             return Err(Diagnostic::unlocated("gaeb.phase", "expected X86 and X89 or X89B").into());
         }
         let findings = self

@@ -1,5 +1,6 @@
 //! X86 to X89 or X89B invoices, from billed quantities or without positions.
 use super::{Derivation, Strategy};
+use crate::Phase;
 use crate::{
     Decimal, Diagnostic, Document, IssueData, invoice,
     rules::invoice::{BILL, IMAGE, Observation},
@@ -36,7 +37,7 @@ impl crate::Translated<'_, crate::central::Award> {
     ) -> Result<Derivation, crate::Error> {
         self.source
             .invoice_with(
-                phase.as_str(),
+                phase,
                 data,
                 Inputs {
                     details,
@@ -61,7 +62,7 @@ impl crate::Translated<'_, crate::central::Award> {
     ) -> Result<Derivation, crate::Error> {
         self.source
             .invoice_with(
-                phase.as_str(),
+                phase,
                 data,
                 Inputs {
                     details,
@@ -75,7 +76,7 @@ impl crate::Translated<'_, crate::central::Award> {
 impl Document {
     fn invoice_with(
         &self,
-        phase: &str,
+        phase: Phase,
         data: &IssueData<'_>,
         billing: Inputs<'_>,
     ) -> Result<Derivation, Diagnostic> {
@@ -325,16 +326,16 @@ fn unselected(source: &c::Root) -> HashSet<Option<usize>> {
 }
 
 // The invoice details of the target profile, without a bill.
-fn details<'d>(
-    details: Option<&'d Document>,
-    target: &str,
+fn details(
+    details: Option<&Document>,
+    target: Phase,
     version: crate::Version,
-) -> Result<Option<&'d c::Invoice>, Diagnostic> {
+) -> Result<Option<&c::Invoice>, Diagnostic> {
     let Some(details) = details else {
         return Ok(None);
     };
     let profile = details.identified()?;
-    if profile.phase.as_str() != target || profile.version != version {
+    if profile.phase != target || profile.version != version {
         return Err(Diagnostic::unlocated(
             "phase.input",
             "expected invoice details in the target profile",
@@ -358,7 +359,7 @@ fn details<'d>(
 // X89 tgInvoice takes the award's parties and bill; the rest is lost.
 fn into_invoice(
     award: c::Award,
-    target: &str,
+    target: Phase,
     drop_bill: bool,
     dropped: &mut Vec<Lost>,
 ) -> c::Invoice {
@@ -380,7 +381,7 @@ fn into_invoice(
         }
     }
     c::Invoice {
-        dp: Some(target.to_owned()),
+        dp: Some(target.to_string()),
         own: award.own,
         requester: award.requester,
         ctr: award.ctr,

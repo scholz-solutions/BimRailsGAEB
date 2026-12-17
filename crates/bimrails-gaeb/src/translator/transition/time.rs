@@ -155,7 +155,7 @@ impl crate::Translated<'_, crate::central::Award> {
     pub fn check_time_bid(&self, bid: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
         let source = self.source.identified()?;
         let target = bid.identified()?;
-        if !crate::transition::TIME_BID.accepts(source.phase.as_str())
+        if !crate::transition::TIME_BID.accepts(source.phase)
             || target.phase != crate::transition::TIME_BID.target
             || source.version != target.version
         {

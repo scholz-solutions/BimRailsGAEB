@@ -11,8 +11,8 @@ impl crate::Translated<'_, crate::central::Award> {
         &self,
         data: &IssueData<'_>,
     ) -> Result<(Derivation, Derivation), crate::Error> {
-        let (request, response) = transition::tender(self.source.identified()?.phase.as_str())
-            .ok_or_else(|| {
+        let (request, response) =
+            transition::tender(self.source.identified()?.phase).ok_or_else(|| {
                 crate::Diagnostic::unlocated("gaeb.phase", "BVBS AVA 3.3 §§3.3–3.4 require X86")
             })?;
         Ok((

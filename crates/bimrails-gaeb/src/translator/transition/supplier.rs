@@ -4,7 +4,6 @@ use crate::rules::order::{CALL, Observation};
 use crate::{
     OrderReply, Purchase,
     order::{
-        Mismatch,
         delivery::DELIVERY,
         reply::{Exchange, Reply},
     },
@@ -187,7 +186,7 @@ impl Document {
             ));
         };
         let call = profile.phase == route.target;
-        let diagnostic = |m: Mismatch| self.located(m.offset, m.code, m.message.into());
+        let diagnostic = |m: crate::order::Mismatch| self.mismatch(m);
         let selected = purchase.select(order, call).map_err(diagnostic)?;
         derive
             .open
@@ -221,7 +220,7 @@ impl Document {
             exchange,
             data: reply,
         };
-        let diagnostic = |m: Mismatch| self.located(m.offset, m.code, m.message.into());
+        let diagnostic = |m: crate::order::Mismatch| self.mismatch(m);
         let open = answer.validate(lines).map_err(diagnostic)?;
         derive.open.extend(open.into_iter().map(diagnostic));
         self.order_exchange(derive, route, &Preparation::Supplier(answer))
@@ -240,7 +239,7 @@ impl Document {
         if let c::Root::GAEB(gaeb) = &mut derive.model
             && let Some(order) = gaeb.order.as_deref_mut()
         {
-            order.dp = Some(route.target.to_owned());
+            order.dp = Some(route.target.to_string());
             state_header(order, &header, call_rejected);
             order
                 .order_item

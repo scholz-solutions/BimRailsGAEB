@@ -1,13 +1,14 @@
 //! Detached positions and categories, imported from XML or built for a profile.
 
 use super::{Diagnostic, Node, container, error, token};
+use crate::xml::{Writer, Xml};
 use crate::{
     Error, ItemData, Translated,
     central::Award,
     generated::central as c,
     model::{Lost, To},
 };
-use std::{fmt::Write, sync::Arc};
+use std::sync::Arc;
 
 /// A detached GAEB category or position. The target profile is checked on insertion.
 #[derive(Clone, Debug)]
@@ -16,7 +17,7 @@ pub struct BillEntry {
     name: String,
     namespace: Option<String>,
     parent: &'static str,
-    xml: Arc<str>,
+    xml: Arc<Xml>,
 }
 
 /// Why an entry does not fit where an edit puts it.
@@ -55,18 +56,18 @@ impl BillEntry {
         let key = root
             .attribute_node("ID")
             .ok_or_else(|| error(root, "edit.id", "missing ID"))?;
-        let mut text = src.trim().to_owned();
+        let mut tree = Xml::of(root);
         let mut id = token(key.value());
         if let Some((new, part, index)) = identity {
             id = token(new);
-            text = reidentify(root, id, part, index)?;
+            reidentify(&mut tree, root, id, part, index)?;
         }
         Ok(Self {
             id: id.into(),
             name: tag.name().into(),
             namespace: tag.namespace().map(str::to_owned),
             parent,
-            xml: text.into(),
+            xml: Arc::new(tree),
         })
     }
 
@@ -78,7 +79,7 @@ impl BillEntry {
         name: &str,
         id: Option<&str>,
         replace: bool,
-    ) -> Result<(&str, &'static str), Mismatch> {
+    ) -> Result<(&Xml, &'static str), Mismatch> {
         if self.namespace.as_deref().is_some_and(|uri| uri != ns) {
             return Err(Mismatch {
                 code: "edit.fragment",
@@ -95,105 +96,55 @@ impl BillEntry {
     }
 }
 
-// The start tag of an element as written: up to the first `>` outside quotes.
-fn start_tag(text: &str) -> &str {
-    let mut quote = None;
-    for (i, c) in text.char_indices() {
-        match (quote, c) {
-            (None, '"' | '\'') => quote = Some(c),
-            (Some(q), _) if c == q => quote = None,
-            (None, '>') => return text.get(..i).unwrap_or(text),
-            _ => {}
-        }
-    }
-    text
-}
-
-/// The element's XML with the namespace declarations it inherits
-/// (Namespaces in XML §6).
-pub(super) fn fragment(node: Node<'_, '_>) -> String {
-    let text = node
-        .document()
-        .input_text()
-        .get(node.range())
-        .unwrap_or_default();
-    let tag = start_tag(text);
-    let name_end = tag
-        .find(|c: char| c.is_whitespace() || c == '/')
-        .unwrap_or(tag.len());
-    let mut declarations = String::new();
-    for ns in node.namespaces() {
-        let attribute = ns
-            .name()
-            .map_or_else(|| "xmlns".to_owned(), |p| format!("xmlns:{p}"));
-        if ns.name() == Some("xml") || tag.contains(&format!("{attribute}=")) {
-            continue;
-        }
-        let mut value = String::new();
-        crate::xml::escape_attribute(&mut value, ns.uri());
-        let _ = write!(declarations, r#" {attribute}="{value}""#);
-    }
-    let (name, rest) = text.split_at_checked(name_end).unwrap_or((text, ""));
-    format!("{name}{declarations}{rest}")
+/// The element as Canonical XML 2.0, with the namespace declarations it needs.
+pub(super) fn written(node: Node<'_, '_>) -> String {
+    let mut w = Writer::new("", None);
+    w.xml(&Xml::of(node));
+    w.finish()
 }
 
 // The element with a new ID and local OZ; the final index is kept, replaced
 // or removed.
 fn reidentify(
+    tree: &mut Xml,
     root: Node<'_, '_>,
     id: &str,
     part: &str,
     index: Option<&str>,
-) -> Result<String, Diagnostic> {
-    let text = root.document().input_text();
-    let part_attr = root
-        .attributes()
-        .find(|a| a.name() == "RNoPart" && a.namespace().is_none())
-        .ok_or_else(|| error(root, "edit.oz", "missing RNoPart"))?;
-    let quoted = |value: &str| {
-        let mut out = String::new();
-        crate::xml::escape_attribute(&mut out, value);
-        out
-    };
-    // Replacements by byte range, applied from the end.
-    let mut changes: Vec<(std::ops::Range<usize>, String)> = Vec::new();
-    for attribute in root.attributes().filter(|a| a.namespace().is_none()) {
-        match attribute.name() {
-            "ID" if token(attribute.value()) != id => {
-                changes.push((attribute.range_value(), quoted(id)));
-            }
-            "RNoPart" => changes.push((attribute.range_value(), quoted(part))),
-            "RNoIndex" => {
-                if let Some(index) = index {
-                    changes.push((attribute.range_value(), quoted(index)));
-                } else {
-                    // The attribute and the space before it.
-                    let range = attribute.range();
-                    let before = text.get(..range.start).unwrap_or_default();
-                    changes.push((before.trim_end().len()..range.end, String::new()));
-                }
-            }
-            _ => {}
+) -> Result<(), Diagnostic> {
+    let plain =
+        |name: &crate::xml::Name, local: &str| name.namespace.is_none() && name.local == local;
+    if !tree
+        .attributes
+        .iter()
+        .any(|(name, _)| plain(name, "RNoPart"))
+    {
+        return Err(error(root, "edit.oz", "missing RNoPart"));
+    }
+    tree.attributes
+        .retain(|(name, _)| index.is_some() || !plain(name, "RNoIndex"));
+    let mut indexed = false;
+    for (name, value) in &mut tree.attributes {
+        if plain(name, "ID") && token(value) != id {
+            id.clone_into(value);
+        } else if plain(name, "RNoPart") {
+            part.clone_into(value);
+        } else if let Some(index) = index.filter(|_| plain(name, "RNoIndex")) {
+            index.clone_into(value);
+            indexed = true;
         }
     }
-    let indexed = root
-        .attributes()
-        .any(|a| a.name() == "RNoIndex" && a.namespace().is_none());
-    if let Some(index) = index
-        && !indexed
-    {
-        let end = part_attr.range().end;
-        changes.push((end..end, format!(r#" RNoIndex="{}""#, quoted(index))));
+    if let Some(index) = index.filter(|_| !indexed) {
+        tree.attributes.push((
+            crate::xml::Name {
+                namespace: None,
+                prefix: None,
+                local: "RNoIndex".to_owned(),
+            },
+            index.to_owned(),
+        ));
     }
-    changes.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
-    let mut out = fragment(root);
-    // The declarations `fragment` adds follow the name, before every attribute.
-    let added = out.len().saturating_sub(root.range().len());
-    let shift = |at: usize| at.saturating_sub(root.range().start).saturating_add(added);
-    for (range, value) in changes {
-        out.replace_range(shift(range.start)..shift(range.end), &value);
-    }
-    Ok(out)
+    Ok(())
 }
 
 impl Translated<'_, Award> {
@@ -260,7 +211,7 @@ impl Translated<'_, Award> {
                 .collect()
         };
         Ok((
-            fragment(node),
+            written(node),
             [own(to.lost), own(to.invalid), own(to.missing)],
         ))
     }

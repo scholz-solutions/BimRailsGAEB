@@ -69,7 +69,7 @@ impl crate::Translated<'_, crate::central::Award> {
         let target = order.identified()?;
         if target.phase != crate::transition::CALL_OFF.target
             || source.version != target.version
-            || !crate::transition::CALL_OFF.accepts(source.phase.as_str())
+            || !crate::transition::CALL_OFF.accepts(source.phase)
         {
             return Err(Diagnostic::unlocated(
                 "gaeb.phase",

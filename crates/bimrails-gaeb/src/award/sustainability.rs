@@ -1,6 +1,7 @@
 //! Prepares and checks bidder values for the GAEB 3.4 sustainability indicators of a position.
 //! GAEB 3.4 §11.1.2 permits omission. A supplied value must name a requested indicator and stage.
 use super::{Award, Issue, Position};
+use crate::rules::generated as r;
 use crate::{BidData, Decimal};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -154,7 +155,7 @@ pub(super) fn check(request: &Position, bid: &Position, issues: &mut Vec<Issue>)
         .iter()
         .map(|entry| (&entry.key, entry))
         .collect();
-    let mismatch = |at, detail| Issue::new(at, "bid.sustainability", detail, SOURCE);
+    let mismatch = |at, detail| Issue::found(at, &r::BID_SUSTAINABILITY, detail);
     for value in &bid.indicators {
         let Some(original) = expected.remove(&value.key) else {
             issues.push(mismatch(value.at, "unexpected or repeated indicator"));

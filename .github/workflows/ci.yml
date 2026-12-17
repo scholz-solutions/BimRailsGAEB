@@ -88,6 +88,8 @@ jobs:
               - "**/Cargo.toml"
               - Cargo.lock
               - deny.toml
+              - codegen/licenses.py
+              - bindings/python/LICENSES-rust.txt
               - justfile
               - .devcontainer/requirements-tools.txt
               - .devcontainer/tools/cargo-deny/**
@@ -289,6 +291,8 @@ jobs:
 
       - run: just deny
       - run: just shear
+      # K14: the wheel ships the license texts of the crates it links.
+      - run: just licenses --check
 
   # The committed models must be what the generator writes from the pinned
   # XSDs. Downloading the XSDs is slow, so this runs in the merge queue.
@@ -328,9 +332,10 @@ jobs:
       contents: read
     uses: ./.github/workflows/wheels.yml # zizmor: ignore[self-repository]
 
-  # The only required check. Skipped jobs count as success: path filtering
-  # skips jobs on pull requests, and the platform wheels run only in the
-  # merge queue.
+  # The only required check. A job may be skipped only where this workflow
+  # skips it on purpose: path filtering on pull requests, and the generated
+  # code and the platform wheels outside the merge queue. In the merge queue
+  # every job has to succeed.
   ci-ok:
     name: CI OK
     needs: [changes, prek, rust, wheel, python, deps, codegen, final]
@@ -341,11 +346,25 @@ jobs:
     steps:
       - name: Check job results
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          echo "Job results: $RESULTS"
-          for result in $RESULTS; do
+          case "$EVENT_NAME" in
+            merge_group) required="changes prek rust wheel python deps codegen final" ;;
+            pull_request) required="changes prek" ;;
+            *) required="changes prek rust wheel python deps" ;;
+          esac
+          failed=0
+          while read -r job result; do
+            echo "$job: $result"
             case "$result" in
-              failure | cancelled) exit 1 ;;
+              success) ;;
+              skipped)
+                case " $required " in
+                  *" $job "*) echo "::error::$job was skipped but is required for $EVENT_NAME"; failed=1 ;;
+                esac
+                ;;
+              *) failed=1 ;;
             esac
-          done
+          done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$NEEDS")
+          exit "$failed"

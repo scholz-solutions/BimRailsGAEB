@@ -27,6 +27,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="time operations on official bills and 100-fold copies",
     )
     parser.addoption("--scaling-samples", type=int, default=7)
+    parser.addoption(
+        "--practice",
+        type=Path,
+        default=None,
+        help="folder of files from AVA programs for test_practice.py (level 3)",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:

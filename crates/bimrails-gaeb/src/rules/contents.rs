@@ -1,6 +1,7 @@
 //! Rules on the required content of items and the change status of supplement positions.
 //! `CHANGE_RULES` check `CONo` and `COStatus` against the phase.
 use super::{ItemFacts, Rule, RuleContext, generated};
+use crate::Phase;
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub(crate) struct Content {
@@ -31,7 +32,7 @@ pub(crate) struct Lead {
 impl ItemFacts {
     // GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15: other X85 items follow X84.
     pub(crate) fn full_required(&self, profile: RuleContext) -> bool {
-        profile.phase != "85" || self.status.full_alternative
+        profile.phase != Phase::X85 || self.status.full_alternative
     }
 }
 

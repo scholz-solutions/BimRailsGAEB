@@ -3,6 +3,7 @@
 use super::{
     Diagnostic, Document, Edition, Profile, Sequence, bill, edition, entry, items, method,
 };
+use crate::Phase;
 use crate::{
     At,
     generated::central::{self, Element},
@@ -189,7 +190,7 @@ pub(super) fn read(
         let (_, element) = root.element();
         src.error(At::of(element.at()), "gaeb.missing", "missing BoQ")
     })?;
-    let standalone = profile.phase == "31";
+    let standalone = profile.phase == Phase::X31;
     if !standalone && boq.boq_info.is_none() {
         return Err(src.error(At::of(boq.at), "gaeb.missing", "missing BoQInfo"));
     }
@@ -236,8 +237,8 @@ impl<T: crate::TakeoffSource> crate::Translated<'_, T> {
         let source = self.source.identified()?;
         let target = reply.identified()?;
         if source.version != target.version
-            || target.phase != "31"
-            || transition::find(source.phase.as_str(), target.phase.as_str()).is_none()
+            || target.phase != Phase::X31
+            || transition::find(source.phase, target.phase).is_none()
         {
             return Err(Diagnostic::unlocated(
                 "gaeb.phase",

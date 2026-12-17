@@ -1,5 +1,6 @@
 //! Inserts REB takeoff rows into X31 items in address order.
 
+use crate::Phase;
 use crate::{
     Diagnostic, Document, IssueData, SchemaValidator, generated::central as c,
     measurement::address, model::Origin, translator::issue::header,
@@ -165,7 +166,7 @@ impl crate::Translated<'_, crate::central::QtyDetermination> {
         rows: &BTreeMap<String, Vec<String>>,
     ) -> Result<Document, crate::Error> {
         let profile = self.source.identified()?;
-        if profile.phase != "31" {
+        if profile.phase != Phase::X31 {
             return Err(Diagnostic::unlocated("measurement.phase", "requires X31").into());
         }
         let mut model = self

@@ -36,6 +36,7 @@ fn error(offset: impl Into<crate::At>, code: &'static str, message: &'static str
         offset: Some(offset.into()),
         code,
         message,
+        source: None,
     }
 }
 

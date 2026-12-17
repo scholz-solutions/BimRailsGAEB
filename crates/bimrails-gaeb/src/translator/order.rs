@@ -1,6 +1,7 @@
 //! Reads X93, X94, X96 and X97 orders from the central model and checks
 //! request against reply.
 
+use crate::Phase;
 mod delivery;
 use super::Source;
 use crate::{
@@ -116,8 +117,8 @@ impl crate::Translated<'_, central::Order> {
     /// # Errors
     /// Requires an identifiable request and the matching response phase.
     pub fn check_order(&self, reply: &Document) -> Result<Vec<Diagnostic>, crate::Error> {
-        let target = reply.identified()?.phase.as_str();
-        let source = self.source.identified()?.phase.as_str();
+        let target = reply.identified()?.phase;
+        let source = self.source.identified()?.phase;
         let issues = self.order_issues(reply, source, target)?;
         Ok(Document::with_header(issues, reply, &[self.source]))
     }
@@ -125,8 +126,8 @@ impl crate::Translated<'_, central::Order> {
     fn order_issues(
         &self,
         reply: &Document,
-        source: &str,
-        target: &str,
+        source: Phase,
+        target: Phase,
     ) -> Result<Vec<Diagnostic>, crate::Error> {
         let purchase = crate::transition::find(source, target)
             .is_some_and(|route| matches!(route.strategy, crate::transition::Strategy::Purchase));
@@ -147,7 +148,7 @@ impl crate::Translated<'_, central::Order> {
         Ok(
             crate::order::compare(order(self.source)?, order(reply)?, exchange)
                 .into_iter()
-                .map(|e| reply.located(e.offset, e.code, e.message.into()))
+                .map(|e| reply.mismatch(e))
                 .collect(),
         )
     }

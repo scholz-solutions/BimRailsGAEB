@@ -1,6 +1,7 @@
 //! Reads REB 23.003 takeoffs in X31 and in bills with embedded takeoffs from
 //! the central model. The row arithmetic lives in `crate::measurement`.
 
+use crate::Phase;
 mod edits;
 mod pair;
 use super::{
@@ -281,7 +282,7 @@ impl<T: crate::Measured> crate::Translated<'_, T> {
         };
         let embedded;
         let model = match profile.family {
-            crate::Family::QtyDeterm if profile.phase == "31" => {
+            crate::Family::QtyDeterm if profile.phase == Phase::X31 => {
                 embedded = pair::read(root()?, profile, false, self.source.source())?;
                 &embedded
             }

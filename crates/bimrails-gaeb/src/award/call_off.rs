@@ -5,6 +5,7 @@ use super::{
     Issue,
     time::{self, Bill, Kind, Row},
 };
+use crate::rules::generated as r;
 use crate::{Bidder, Decimal};
 use std::collections::{HashMap, HashSet};
 
@@ -222,11 +223,10 @@ impl Entry {
     fn check(&self, row: &Row, targets: &HashSet<&str>, issues: &mut Vec<Issue>) {
         if row.kind.markup() {
             if self.references.is_empty() {
-                issues.push(Issue::new(
+                issues.push(Issue::found(
                     row.at,
-                    "time.reference",
+                    &r::TIME_REFERENCE_CALL,
                     "missing RefItem",
-                    SOURCE,
                 ));
             }
         } else if !self
@@ -235,16 +235,19 @@ impl Entry {
             .and_then(|v| v.1.as_ref())
             .is_some_and(|v| row.kind.accepts(v))
         {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 self.value.as_ref().map_or(row.at, |v| v.0),
-                "time.quantity",
+                &r::TIME_QUANTITY_CALL,
                 "missing or invalid Qty/PredIT",
-                SOURCE,
             ));
         }
         for (at, id) in &self.references {
             if !row.kind.markup() || !targets.contains(id.as_str()) {
-                issues.push(Issue::new(*at, "time.reference", "invalid RefItem", SOURCE));
+                issues.push(Issue::found(
+                    *at,
+                    &r::TIME_REFERENCE_CALL,
+                    "invalid RefItem",
+                ));
             }
         }
     }
@@ -260,16 +263,15 @@ fn framework_match(
 ) -> Option<Issue> {
     let (at, wic) = &entry.original;
     let key = numeric(wic);
-    let unmatched = |detail| Some(Issue::new(*at, "time.reference", detail, SOURCE));
+    let unmatched = |detail| Some(Issue::found(*at, &r::TIME_REFERENCE_CALL, detail));
     if shared.contains(&key) {
         return unmatched("framework OZ names several services (GAEB 3.2–3.4 §4.2.1)");
     }
     match services.get(&key) {
-        Some(line) if line.kind != row.kind => Some(Issue::new(
+        Some(line) if line.kind != row.kind => Some(Issue::found(
             row.at,
-            "time.position",
+            &r::TIME_POSITION_CALL,
             "changed service type",
-            SOURCE,
         )),
         Some(line) if line.id == row.id || !ids.contains(row.id.as_str()) => None,
         _ => unmatched("unmatched framework OZ"),
@@ -282,11 +284,10 @@ pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue
     if reply.award.1.trim().is_empty()
         || !source.award.1.trim().is_empty() && source.award.1 != reply.award.1
     {
-        issues.push(Issue::new(
+        issues.push(Issue::found(
             reply.award.0,
-            "time.award",
+            &r::TIME_AWARD_CALL,
             "missing or changed AwardNo",
-            SOURCE,
         ));
     }
     time::bill_reference(source, reply, &mut issues);
@@ -307,11 +308,10 @@ pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue
     let mut used_ids = HashSet::new();
     let mut used_numbers = HashSet::new();
     if entries.is_empty() {
-        issues.push(Issue::new(
+        issues.push(Issue::found(
             reply.at,
-            "time.position",
+            &r::TIME_POSITION_CALL,
             "no services ordered",
-            SOURCE,
         ));
     }
     for (row, entry) in reply
@@ -324,11 +324,10 @@ pub(crate) fn check(source: &Bill, reply: &Bill, entries: &[Entry]) -> Vec<Issue
             || !used_ids.insert(&row.id)
             || !used_numbers.insert(numeric(&number(row)))
         {
-            issues.push(Issue::new(
+            issues.push(Issue::found(
                 row.at,
-                "time.position",
+                &r::TIME_POSITION_CALL,
                 "duplicate OZ or missing/duplicate ID",
-                SOURCE,
             ));
         }
         issues.extend(framework_match(&services, &shared, &ids, row, entry));

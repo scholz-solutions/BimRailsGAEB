@@ -1,5 +1,6 @@
 //! Collects observations on sustainability catalogs and item indicators in GAEB 3.4 bills.
 
+use crate::Phase;
 use crate::{
     At,
     generated::central::{self, Element},
@@ -31,7 +32,7 @@ fn fields(indicator: &central::SustainabilityIndicator, out: &mut Vec<(At, Obser
 }
 
 // GAEB 3.4 §4.3: the catalog in BoQInfo and the indicators of each item.
-pub(super) fn observe(root: &central::Root, phase: &str) -> Vec<(At, Observation)> {
+pub(super) fn observe(root: &central::Root, phase: Phase) -> Vec<(At, Observation)> {
     let mut out = Vec::new();
     if !PHASES.contains(&phase) {
         return out;

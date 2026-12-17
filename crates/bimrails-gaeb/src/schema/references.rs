@@ -123,7 +123,7 @@ pub(super) fn unresolved(xml: &Xml, bytes: &[u8], names: &[String]) -> Vec<Diagn
             }
         }
     }
-    crate::translator::located(bytes, issues.into_iter())
+    crate::locations::located(bytes, issues.into_iter())
 }
 
 /// An unqualified attribute of the `xs:IDREF` names, with its normalized value.

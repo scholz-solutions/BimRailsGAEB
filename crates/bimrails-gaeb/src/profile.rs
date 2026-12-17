@@ -10,10 +10,41 @@ use std::sync::LazyLock;
 pub struct Phase(pub(crate) &'static str);
 
 impl Phase {
+    pub(crate) const X31: Self = Self("31");
+    pub(crate) const X50_2: Self = Self("50.2");
+    pub(crate) const X51_2: Self = Self("51.2");
+    pub(crate) const X52: Self = Self("52");
+    pub(crate) const X80: Self = Self("80");
+    pub(crate) const X81: Self = Self("81");
+    pub(crate) const X82: Self = Self("82");
+    pub(crate) const X83: Self = Self("83");
+    pub(crate) const X84: Self = Self("84");
+    pub(crate) const X85: Self = Self("85");
+    pub(crate) const X86: Self = Self("86");
+    pub(crate) const X87: Self = Self("87");
+    pub(crate) const X89: Self = Self("89");
+    pub(crate) const X89B: Self = Self("89B");
+    pub(crate) const X83Z: Self = Self("83Z");
+    pub(crate) const X84Z: Self = Self("84Z");
+    pub(crate) const X86ZR: Self = Self("86ZR");
+    pub(crate) const X86ZE: Self = Self("86ZE");
+    pub(crate) const X93: Self = Self("93");
+    pub(crate) const X94: Self = Self("94");
+    pub(crate) const X96: Self = Self("96");
+    pub(crate) const X97: Self = Self("97");
+
     /// Resolve a DP code without the X prefix.
     #[must_use]
     pub fn parse(code: &str) -> Option<Self> {
-        profiles().iter().find(|p| p.phase == code).map(|p| p.phase)
+        profiles()
+            .iter()
+            .find(|p| p.phase.0 == code)
+            .map(|p| p.phase)
+    }
+
+    /// Whether the XSD declares this phase.
+    pub(crate) fn of(self, xsd: Xsd) -> bool {
+        xsd.phases().contains(&self.0)
     }
 
     /// The DP code in the schema.
@@ -45,12 +76,6 @@ impl std::str::FromStr for Phase {
             )
             .into()
         })
-    }
-}
-
-impl PartialEq<&str> for Phase {
-    fn eq(&self, other: &&str) -> bool {
-        self.0 == *other
     }
 }
 
@@ -147,7 +172,7 @@ pub(crate) fn catalog() -> &'static [Profile] {
 
 impl Profile {
     pub(crate) fn rules(self) -> RuleContext {
-        RuleContext::new(self.phase.as_str(), self.version)
+        RuleContext::new(self.phase, self.version)
     }
 
     // Whether an XSD of this profile names the release month; an XSD
@@ -157,7 +182,7 @@ impl Profile {
             x.version() == self.version.as_str()
                 && x.namespace() == self.namespace
                 && x.family() == self.family.as_str()
-                && x.phases().contains(&self.phase.as_str())
+                && self.phase.of(x)
                 && x.date().is_none_or(|d| d == month)
         })
     }
@@ -229,7 +254,7 @@ pub(crate) struct Translator {
     // GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2: an export names its own
     // program and must not copy GAEBInfo from the imported document.
     pub(crate) own_header: bool,
-    pub(crate) optional_phase: Option<&'static str>,
+    pub(crate) optional_phase: Option<Phase>,
 }
 
 pub(crate) struct BillFormat {
@@ -282,7 +307,7 @@ const XML32: Translator = Translator {
     difference_bids: true,
     own_header: true,
     // GAEB_DA_XML_89_3.2_2013-10.xsd, tgGAEB/Invoice minOccurs=0.
-    optional_phase: Some("89"),
+    optional_phase: Some(Phase::X89),
 };
 
 const XML33: Translator = Translator {
@@ -296,3 +321,38 @@ const XML34: Translator = Translator {
     bill: BillFormat { ..XML33.bill },
     ..XML33
 };
+
+#[cfg(test)]
+mod tests {
+    use super::Phase;
+
+    #[test]
+    fn constants_name_phases_of_the_schemas() {
+        for phase in [
+            Phase::X31,
+            Phase::X50_2,
+            Phase::X51_2,
+            Phase::X52,
+            Phase::X80,
+            Phase::X81,
+            Phase::X82,
+            Phase::X83,
+            Phase::X84,
+            Phase::X85,
+            Phase::X86,
+            Phase::X87,
+            Phase::X89,
+            Phase::X89B,
+            Phase::X83Z,
+            Phase::X84Z,
+            Phase::X86ZR,
+            Phase::X86ZE,
+            Phase::X93,
+            Phase::X94,
+            Phase::X96,
+            Phase::X97,
+        ] {
+            assert_eq!(Phase::parse(phase.as_str()), Some(phase));
+        }
+    }
+}

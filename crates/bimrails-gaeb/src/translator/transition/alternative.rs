@@ -1,5 +1,6 @@
 //! X83 to X85 alternative and difference bids, and their check against the invitation by OZ.
 use super::{Derivation, Input};
+use crate::Phase;
 use crate::{
     AlternativeData, At, Diagnostic, Document, IssueData,
     award::alternative::{self, Entry, Reference},
@@ -77,7 +78,7 @@ impl Document {
         bid: &Self,
         expected: Option<&str>,
     ) -> Result<Vec<Diagnostic>, crate::Error> {
-        let source = &self.bid_model("83")?;
+        let source = &self.bid_model(Phase::X83)?;
         let target = bid.identified()?;
         if target.phase != crate::transition::ALTERNATIVE.target
             || self.identified()?.version != target.version
@@ -487,7 +488,7 @@ impl Document {
                 "GAEB 3.3/3.4 §4.6.15 requires a complete X85".into(),
             ));
         }
-        let model = self.award_model()?;
+        let model = self.bid_model(Phase::X83)?;
         validate_discounts(self, &model, &offer.bid)?;
         let allowed = root
             .gaeb()

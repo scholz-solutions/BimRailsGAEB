@@ -9,9 +9,9 @@ use crate::{
         Award, Position,
         contract::{Prices, price},
     },
+    bill::entry::{Entry, whole, yes},
     bill::{MarkupReference, Portion, SupplementNumber},
     rules::{Issue, LUMP_SUM, exceeds_lump_sum, invoice::Observation},
-    translator::boq::{Entry, whole, yes},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 

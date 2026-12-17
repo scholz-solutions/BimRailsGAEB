@@ -1,7 +1,7 @@
 //! X96 purchase orders placed on an X94 quotation or an earlier X96 call order.
 //! Implements GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
 
-use super::{Mismatch, delivery, error, header, id};
+use super::{Mismatch, delivery, error, found, header, id, r};
 use crate::{At, Decimal, generated::central as c};
 use std::collections::{BTreeMap, HashSet};
 
@@ -181,8 +181,6 @@ impl Purchase {
     }
 }
 
-const ITEM: &str = "order must reference each available quotation item at most once (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem)";
-
 /// Compare an X96 placed on the X94 quotation `source` (GAEB 3.1 §§4.3,
 /// 7.1, 3.2–3.4 §§3.3, 9.1). The order keeps the quotation's header and item
 /// terms and customer positions, orders only supplied items and gives a
@@ -195,11 +193,7 @@ pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
     if let Some((kind, at)) = delivery::kind(reply)
         && !matches!(kind, "CO" | "COfromOffer" | "CreateCOfromOffer")
     {
-        issues.push(error(
-            at,
-            "order.call",
-            "an order on a quotation is CO, COfromOffer or CreateCOfromOffer (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder)",
-        ));
+        issues.push(found(at, &r::ORDER_CALL_PURCHASE));
     }
     delivery::compare_terms(
         &delivery::header_terms(source),
@@ -208,7 +202,7 @@ pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
         &mut issues,
     );
     if reply.order_item.is_empty() {
-        issues.push(error(at, "order.item", ITEM));
+        issues.push(found(at, &r::ORDER_ITEM_PURCHASE));
     }
     let mut lines: std::collections::HashMap<_, _> = source
         .order_item
@@ -219,7 +213,7 @@ pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
     for line in &reply.order_item {
         let at = At::of(line.at);
         let Some(original) = id(line).and_then(|id| lines.remove(id)) else {
-            issues.push(error(at, "order.item", ITEM));
+            issues.push(found(at, &r::ORDER_ITEM_PURCHASE));
             continue;
         };
         super::compare_customers(
@@ -235,10 +229,9 @@ pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
         if quantity.is_none_or(|(q, _)| {
             !super::reply::valid_decimal(q, 13) || !delivery::permitted(q, None)
         }) {
-            issues.push(error(
+            issues.push(found(
                 quantity.map_or(at, |q| q.1),
-                "order.quantity",
-                "invalid order quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)",
+                &r::ORDER_QUANTITY_PURCHASE,
             ));
         }
         delivery::compare_terms(

@@ -5,6 +5,7 @@
 //! model lacks stays open, both at their place in the source.
 
 use super::{Derivation, Document};
+use crate::Phase;
 use crate::generated::{central, schemas::Xsd};
 use crate::model::{self, Lost};
 use crate::transition::{Condition, Key, Tender, Transition};
@@ -31,22 +32,20 @@ pub(super) struct Derive<'a> {
 // Routes whose target phase exists only in another release of the version:
 // the GAEB 3.1 order XSD only in 2007-06, the GAEB 3.2 framework XSDs only
 // in 2014-03. Source phase, target phase, source release, target release.
-const RELEASE_CHANGES: &[(&str, &str, &str, Option<&str>)] = &[
-    ("83", "93", "2009-12", None),
-    ("86", "86ZE", "2013-10", Some("2014-03")),
+const RELEASE_CHANGES: &[(Phase, Phase, &str, Option<&str>)] = &[
+    (Phase::X83, Phase::X93, "2009-12", None),
+    (Phase::X86, Phase::X86ZE, "2013-10", Some("2014-03")),
 ];
 
 /// The XSD of a phase in the source's release; of two, the one for fewer phases.
-pub(super) fn target(from: Xsd, source: &str, phase: &str) -> Option<Xsd> {
+pub(super) fn target(from: Xsd, source: Phase, phase: Phase) -> Option<Xsd> {
     let date = RELEASE_CHANGES
         .iter()
         .find(|&&(a, b, d, _)| (a, b) == (source, phase) && from.date() == Some(d))
         .map_or(from.date(), |&(.., d)| d);
     Xsd::ALL
         .into_iter()
-        .filter(|x| {
-            x.version() == from.version() && x.date() == date && x.phases().contains(&phase)
-        })
+        .filter(|x| x.version() == from.version() && x.date() == date && phase.of(*x))
         .min_by_key(|x| x.phases().len())
 }
 
@@ -174,7 +173,7 @@ impl<'a> Derive<'a> {
         let target = source
             .xsd
             .filter(|from| from.date().is_some() || release == UNDATED)
-            .and_then(|from| target(from, profile.phase.as_str(), route.target))
+            .and_then(|from| target(from, profile.phase, route.target))
             .ok_or_else(|| {
                 Diagnostic::unlocated(
                     "phase.edition",
@@ -299,7 +298,7 @@ impl<'a> Derive<'a> {
 
     /// The award's phase and, GAEB 3.2–3.4 §4.6.1, its key.
     pub(super) fn award_phase(&mut self) -> Result<(), Diagnostic> {
-        let phase = self.route.target.to_owned();
+        let phase = self.route.target;
         let key = self.data.boq_id;
         let rule = self.route.transfer.key;
         let admitted = admits_key(self.target);
@@ -307,7 +306,7 @@ impl<'a> Derive<'a> {
         let Some(award) = self.award() else {
             return Ok(());
         };
-        award.dp = Some(phase);
+        award.dp = Some(phase.to_string());
         let at = crate::At::of(award.at);
         let original = award.award_info.as_ref().and_then(|i| i.boq_id.clone());
         if rule == Key::Require {

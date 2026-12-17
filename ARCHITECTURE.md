@@ -142,8 +142,11 @@ The public API starts at a few types:
 - `Document::check_rules` returns the rule findings. `convert` writes the
   document in another version, `derive` produces the document for the next
   phase, and `differences` compares two documents.
-- `Editor` changes positions and categories in the central model and returns
-  a new `Document` after each accepted change.
+- `Editor` is a working copy of a bill: every edit takes `&mut self`, and
+  `document` gives the document as of the last accepted edit. Element keys
+  from `Editor::element` follow their element through later edits. The Python
+  package puts the working copy behind a lock, because Python objects are
+  shared between threads.
 - `SchemaValidator` is the trait for XSD validation. `Schema` implements it
   with libxml2.
 
@@ -231,7 +234,12 @@ Business checks from the Fachdokumentation. Each rule is one row in
 `rules/rules.tsv`: a code, the versions and phases it applies to, and the
 section of the Fachdokumentation it implements. `build.rs` turns the rows into
 Rust constants at build time. The checks themselves are Rust functions on the
-central model.
+central model. The checks across two documents (`check_bid`, `check_award`,
+`check_order` and the others) are rows of the same table; their phases name
+the document a finding is reported on. Phases are values of the type `Phase`,
+never strings: the phase groups of `rules/phases.tsv`, the routes of
+`transition` and every comparison use it, and `build.rs` rejects a phase that
+no XSD declares.
 
 **Architecture Invariant:** every rule names its section. Rules report
 findings and never change the document.
@@ -319,8 +327,9 @@ These topics affect every component:
   XSD cannot hold. `Conversion` and `Derivation` list it as `Loss` with its
   path, and list fields that a party still has to fill in, such as bid prices,
   as `open`.
-- **Threads:** the default Cargo feature `parallel` reads large documents on a
-  second thread.
+- **Threads:** the library starts no thread unless the Cargo feature
+  `parallel` is enabled; then it reads large documents on a second thread. The
+  Python package enables it.
 - **Schemas:** the official XSDs are not in the repository. `codegen/fetch.py`
   downloads them and checks their checksums, for code generation and for the
   tests.

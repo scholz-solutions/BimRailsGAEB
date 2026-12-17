@@ -1,4 +1,5 @@
 //! X83 and X84 to X86 contract award, with the element replacement and totals other routes share.
+use crate::Phase;
 use crate::{
     AwardData, Diagnostic, Document,
     award::{
@@ -546,8 +547,8 @@ impl Document {
         reply_root: &'m model_types::Root,
         bid: &Document,
     ) -> Result<(), Diagnostic> {
-        let mut request = self.award_model()?;
-        let offer = &bid.bid_model(bid.identified()?.phase.as_str())?;
+        let mut request = self.bid_model(Phase::X83)?;
+        let offer = &bid.bid_model(bid.identified()?.phase)?;
         answer_complements(work, &request, offer, request_root, reply_root);
         let mut choices = Choices::default();
         let (request_infos, request_categories, request_entries) = parts(request_root);

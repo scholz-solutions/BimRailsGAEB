@@ -61,6 +61,7 @@ impl Reply<'_> {
                 offset: None,
                 code: "phase.number",
                 message: "supplier number exceeds 15 characters (GAEB tgOrderInfo)",
+                source: None,
             });
         }
         for (offset, id) in lines {
@@ -69,6 +70,7 @@ impl Reply<'_> {
                     offset: Some(offset.into()),
                     code: "phase.id",
                     message: "missing or ambiguous OrderItem ID (GAEB tgOrderItem 1)",
+                    source: None,
                 });
             };
             if let Some(issue) = self.line(offset, id)? {
@@ -81,6 +83,7 @@ impl Reply<'_> {
                     offset: None,
                     code: "phase.id",
                     message: "unknown OrderItem ID (GAEB tgOrderItem 1)",
+                    source: None,
                 });
             }
         }
@@ -95,6 +98,7 @@ impl Reply<'_> {
                 offset: Some(offset.into()),
                 code: "phase.input",
                 message: "conflicting price and no supply (GAEB tgOrderItem/DeliveryChara)",
+                source: None,
             });
         }
         if let Some(p) = price {
@@ -107,6 +111,7 @@ impl Reply<'_> {
                     offset: Some(offset.into()),
                     code: "phase.price",
                     message: "price outside GAEB tgDecimal_10_2",
+                    source: None,
                 });
             }
             if p.offer_price.is_some() || p.net_price.is_some() {
@@ -120,6 +125,7 @@ impl Reply<'_> {
                 offset: Some(offset.into()),
                 code: "phase.price",
                 message: "missing supplier price (GAEB 3.1 §4.3, 3.2–3.4 §3.3, X94)",
+                source: None,
             }),
         )
     }

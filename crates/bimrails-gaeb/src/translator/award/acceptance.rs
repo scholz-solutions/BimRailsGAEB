@@ -2,6 +2,7 @@
 //! The comparison itself lives in `crate::award::acceptance`.
 
 use super::{passage, sub_number};
+use crate::Phase;
 use crate::{
     At, Diagnostic, Document,
     award::Term,
@@ -261,7 +262,7 @@ fn visit(
         Element::Remark(_) | Element::PerfDescr(_)
             if parent.is_some_and(|(p, _)| matches!(*p, "BoQBody" | "Itemlist")) =>
         {
-            if profile.phase == "86"
+            if profile.phase == Phase::X86
                 && let Some(part) = passage(
                     trail,
                     profile,
@@ -342,9 +343,9 @@ impl crate::Translated<'_, crate::central::Award> {
         let source = self.source.identified()?;
         let quote = bid.identified()?;
         let target = contract.identified()?;
-        if source.phase != "83"
-            || !matches!(quote.phase.as_str(), "84" | "85")
-            || target.phase != "86"
+        if source.phase != Phase::X83
+            || !matches!(quote.phase, Phase::X84 | Phase::X85)
+            || target.phase != Phase::X86
         {
             return Err(Diagnostic::unlocated(
                 "gaeb.phase",
@@ -366,7 +367,7 @@ impl crate::Translated<'_, crate::central::Award> {
         let basis = self.source.contract_terms(bid)?;
         let findings = acceptance::check(
             &basis.as_ref().award_model()?,
-            &bid.bid_model(quote.phase.as_str())?,
+            &bid.bid_model(quote.phase)?,
             &ordered(&basis)?,
             &ordered(bid)?,
             &ordered(contract)?,

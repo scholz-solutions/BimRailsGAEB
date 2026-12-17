@@ -4,9 +4,8 @@
 
 use super::{Entry, QtyDeterm};
 use crate::rules::Issue;
+use crate::rules::generated as r;
 use std::collections::{HashMap, HashSet};
-
-const SOURCE: &str = "GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD";
 
 fn check_header(source: &QtyDeterm, reply: &QtyDeterm, errors: &mut Vec<Issue>) {
     for (name, (at, value)) in &reply.references {
@@ -15,21 +14,19 @@ fn check_header(source: &QtyDeterm, reply: &QtyDeterm, errors: &mut Vec<Issue>) 
             .get(name)
             .is_some_and(|(_, original)| original != value)
         {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 *at,
-                "measurement.reference",
+                &r::MEASUREMENT_REFERENCE,
                 &format!("changed {name}"),
-                SOURCE,
             ));
         }
     }
     if reply.edition.is_none() || source.method_at.is_some() && source.edition != reply.edition {
         let at = reply.method_at.unwrap_or(reply.at.into());
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             at,
-            "measurement.method",
+            &r::MEASUREMENT_METHOD_PAIR,
             "missing or incompatible REB method",
-            SOURCE,
         ));
     }
 }
@@ -43,11 +40,10 @@ fn compare_levels(
     errors: &mut Vec<Issue>,
 ) {
     if source.level_offsets.len() != reply.level_offsets.len() {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             reply.at,
-            "measurement.breakdown",
+            &r::MEASUREMENT_BREAKDOWN,
             "different number of BoQBkdn levels",
-            SOURCE,
         ));
     }
     // GAEB 3.2–3.4 §7.3, tgBoQQD: compare the key layout, independent of
@@ -70,11 +66,10 @@ fn compare_levels(
     for (fields, offsets) in changes.zip(&reply.level_offsets) {
         for ((changed, at), name) in fields.into_iter().zip(offsets).zip(LEVEL_FIELDS) {
             if changed {
-                errors.push(Issue::new(
+                errors.push(Issue::found(
                     *at,
-                    "measurement.breakdown",
+                    &r::MEASUREMENT_BREAKDOWN,
                     &format!("different BoQBkdn/{name}"),
-                    SOURCE,
                 ));
             }
         }
@@ -89,7 +84,7 @@ fn compare_list(
     original: &[(usize, String)],
     actual: &[(usize, String)],
     at: usize,
-    code: &'static str,
+    rule: &crate::BusinessRule,
     errors: &mut Vec<Issue>,
 ) {
     let mut present = HashMap::new();
@@ -100,16 +95,15 @@ fn compare_list(
         if let Some(n) = present.get_mut(value).filter(|n| **n > 0) {
             *n -= 1;
         } else {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 *offset,
-                code,
+                rule,
                 "changed or unexpected takeoff data",
-                SOURCE,
             ));
         }
     }
     for _ in actual.len()..original.len() {
-        errors.push(Issue::new(at, code, "missing takeoff data", SOURCE));
+        errors.push(Issue::found(at, rule, "missing takeoff data"));
     }
 }
 
@@ -118,30 +112,34 @@ fn compare_entry(original: &Entry, actual: &Entry, errors: &mut Vec<Issue>) {
         return;
     }
     let Some(at) = actual.detail else {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             actual.at,
-            "measurement.missing",
+            &r::MEASUREMENT_MISSING,
             "missing QtyDeterm",
-            SOURCE,
         ));
         return;
     };
     if original.stated.as_ref().map(crate::Decimal::value)
         != actual.stated.as_ref().map(crate::Decimal::value)
     {
-        errors.push(Issue::new(
+        errors.push(Issue::found(
             actual.quantity.unwrap_or(at.into()),
-            "measurement.quantity",
+            &r::MEASUREMENT_QUANTITY,
             "changed takeoff Qty",
-            SOURCE,
         ));
     }
-    compare_list(&original.rows, &actual.rows, at, "measurement.row", errors);
+    compare_list(
+        &original.rows,
+        &actual.rows,
+        at,
+        &r::MEASUREMENT_ROW,
+        errors,
+    );
     compare_list(
         &original.assignments,
         &actual.assignments,
         at,
-        "measurement.assignment",
+        &r::MEASUREMENT_ASSIGNMENT,
         errors,
     );
 }
@@ -161,21 +159,19 @@ pub(crate) fn check(source: &QtyDeterm, reply: &QtyDeterm, unparsed: Vec<[bool; 
         {
             compare_entry(expected, entry, &mut errors);
         } else {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 entry.at,
-                "measurement.position",
+                &r::MEASUREMENT_POSITION,
                 "unknown or duplicate takeoff OZ",
-                SOURCE,
             ));
         }
     }
     for item in &source.entries {
         if item.detail.is_some() && !seen.contains(&item.number) {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 reply.at,
-                "measurement.missing",
+                &r::MEASUREMENT_MISSING,
                 &format!("missing takeoff for {}", item.id),
-                SOURCE,
             ));
         }
     }

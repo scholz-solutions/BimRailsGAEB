@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
+import edits
 import pytest
 import transitions as T
 import xmlschema
@@ -26,8 +27,6 @@ from generate import present
 from hypothesis import given
 from hypothesis import strategies as st
 from lxml import etree as ET
-from pairs import by_number
-from pairs import positions as pair_positions
 from profiles import entries
 from test_transitions import PARSER, dates, draw_source, programs, published
 
@@ -90,13 +89,11 @@ def oracle(root: Path, pytestconfig: pytest.Config) -> Iterator[Reference]:
 
 
 def award_model(oracle: Reference, prop: str, raw: bytes) -> gaeb.Award | None:
-    """The model; GAEB 3.1 §2.7.2.1, 3.2-3.4 §4.2.1 refuse an OZ given twice."""
-    tree = ET.fromstring(raw, PARSER).getroottree()
-    try:
-        model = gaeb.Document(raw).model()
-    except gaeb.GaebError as exc:
-        assert exc.code == "gaeb.duplicate", exc.message
-        assert len(by_number(tree)) < len(pair_positions(tree)), exc.message
+    """The model; GAEB 3.1 §2.7.2.1, 3.2-3.4 §4.2.1 want each OZ once, so a
+    request that repeats one is read but takes no bid."""
+    doc = gaeb.Document(raw)
+    model = doc.model()
+    if edits.ambiguous_request(doc, ET.fromstring(raw, PARSER)):
         oracle.record(prop, "refused ambiguous OZ")
         return None
     assert isinstance(model, gaeb.Award)
@@ -303,8 +300,9 @@ def articles(tree: ET._Element) -> dict[tuple[str, int], ET._Element]:
 
 
 def filled(article: ET._Element, name: str) -> str | None:
-    value = article.findtext(f"{{*}}{name}")
-    return value if value and value.strip() else None
+    # Canonical XML 2.0 writes text without leading and trailing white space.
+    value = (article.findtext(f"{{*}}{name}") or "").strip(" \t\r\n")
+    return value or None
 
 
 def supplied(raw: bytes, data: st.DataObject) -> bytes:

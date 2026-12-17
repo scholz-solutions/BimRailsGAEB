@@ -1,6 +1,6 @@
 //! Rules every answer document follows relative to the document it answers.
 
-use super::{Node, fields::child, parse, scalar};
+use super::{Node, fields::child, parse_written, scalar};
 use crate::{Diagnostic, Document};
 
 const SOURCE: &str = "GAEB 3.2 §11.2.3, 3.3 §11.2.2, 3.4 §12.2.2";
@@ -28,12 +28,12 @@ impl Document {
         if !profile.version.translator().own_header {
             return None;
         }
-        let (source, reply) = (parse(self).ok()?, parse(answer).ok()?);
+        let (source, reply) = (parse_written(self).ok()?, parse_written(answer).ok()?);
         let (_, expected) = export_run(source.root_element())?;
-        let (info, found) = export_run(reply.root_element())?;
+        let (_, found) = export_run(reply.root_element())?;
         (!found.is_empty() && found == expected).then(|| Diagnostic {
             rule_source: Some(SOURCE),
-            ..answer.at(info.range().start, "pair.gaebinfo", COPIED.into())
+            ..answer.located(answer.start_at("/GAEBInfo"), "pair.gaebinfo", COPIED.into())
         })
     }
 

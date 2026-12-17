@@ -8,6 +8,7 @@ use super::{
     costs::normalized_key,
     invoice::family,
 };
+use crate::Phase;
 use crate::{
     At, Diagnostic, Document, PositionNumber, Profile,
     generated::central::{self, Element as Node, RefGroupMember},
@@ -247,7 +248,7 @@ fn element_number(
     trail: &Trail<'_>,
     profile: Profile,
 ) -> Option<PositionNumber> {
-    if profile.phase.as_str().ends_with(".2") {
+    if matches!(profile.phase, Phase::X50_2 | Phase::X51_2) {
         return key(node.ele_no.as_ref()).as_deref().and_then(full_number);
     }
     let item = node.ele_part.as_deref().filter(|s| !s.trim().is_empty())?;

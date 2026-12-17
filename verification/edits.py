@@ -178,28 +178,39 @@ def apply(
     editor: gaeb.Editor, handle: gaeb.Element, action: str, edit: Edit, draw: Draw
 ) -> None:
     if action == "apply_edits":
-        editor.apply_edits([gaeb.BillEdit.renumber(*r) for r in edit.renumbering])
+        editor.apply_edits(
+            [
+                gaeb.BillEdit.renumber(r.id, number=r.number, index=r.rno_index)
+                for r in edit.renumbering
+            ]
+        )
         return
     inputs: tuple[str | gaeb.BillEntry, ...] = (edit.key,)
+    named: dict[str, str] = {}
     if action in ("replace", "insert_before", "append"):
         assert isinstance(edit.value, bytes)
         fragment = edit.fragment
         entry = (
             handle.entry(
                 str(fragment.get("ID")),
-                str(fragment.get("RNoPart")),
-                fragment.get("RNoIndex"),
+                number=str(fragment.get("RNoPart")),
+                index=fragment.get("RNoIndex"),
             )
             if draw(st.booleans())
             else gaeb.BillEntry.read(edit.value)
         )
         inputs = edit.key, entry
     elif edit.value is not None:
-        inputs = edit.key, edit.target
+        name = {
+            "move_to": "parent_id",
+            "move_before": "anchor_id",
+            "renumber": "number",
+        }
+        named = {name[action]: edit.target}
     if draw(st.booleans()):
-        editor.apply_edits([getattr(gaeb.BillEdit, action)(*inputs)])
+        editor.apply_edits([getattr(gaeb.BillEdit, action)(*inputs, **named)])
     else:
-        getattr(editor, action)(*inputs)
+        getattr(editor, action)(*inputs, **named)
 
 
 def positions(root: ET._Element) -> list[ET._Element]:
@@ -301,13 +312,16 @@ def duplicates(root: ET._Element) -> list[ET._Element]:
 
 
 def ambiguous_request(doc: gaeb.Document, root: ET._Element) -> bool:
-    """Check that a request whose OZ repeats is rejected, as bids refer to it."""
+    """Check that a request whose OZ repeats takes no bid, as bids refer to it."""
     if doc.family != "Award" or doc.phase != "83" or not repeated(root):
         return False
-    # GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1. The OZ must identify each item.
+    # GAEB 3.1 §2.7.2.1, 3.2–3.4 §4.2.1. The OZ must identify each item. The
+    # request itself is read, so that it can be checked and renumbered.
+    assert isinstance(doc.model(), gaeb.Award)
     with pytest.raises(gaeb.GaebError) as raised:
-        doc.model()
-    assert raised.value.code == "gaeb.duplicate", raised.value
+        doc.derive("84", "2026-01-01", "verification")
+    # Editions without a bid phase refuse for that reason first.
+    assert raised.value.code in {"gaeb.duplicate", "phase.edition"}, raised.value
     return True
 
 
@@ -400,7 +414,7 @@ def entries(
             unit = str(node.findtext("{*}QU"))
             entry = model.item(key, number, qty, unit, text, node.get("RNoIndex"))
         else:
-            entry = model.category(key, number, text)
+            entry = model.category(key, number=number, label=text)
         editor = model.editor(schema)
         try:
             editor.replace(key, entry)
@@ -515,7 +529,7 @@ def append_entries(
             result = validate(editor.document().to_bytes())
             inspect_entry(result, key, number, "Description", text, qty, unit)
         else:
-            entry = model.category(key, number, text)
+            entry = model.category(key, number=number, label=text)
             editor.append(parent, entry)
             inspect_entry(
                 validate(editor.document().to_bytes()), key, number, "LblTx", text

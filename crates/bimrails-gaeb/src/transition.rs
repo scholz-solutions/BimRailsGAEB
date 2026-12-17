@@ -2,11 +2,13 @@
 //! Follows GAEB 3.1 §4.3 and 3.2–3.4 §3.3; `transfer` decides
 //! which source elements each transition keeps.
 
+use crate::Phase;
 mod transfer;
 
 pub(crate) use transfer::{Condition, Key, Tender};
 
 type Names = &'static [&'static str];
+type Phases = &'static [Phase];
 
 /// A Gregorian creation date in the GAEB YYYY-MM-DD format.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -85,15 +87,15 @@ impl<'a> IssueData<'a> {
 }
 
 pub(crate) struct Transition {
-    sources: Names,
-    pub target: &'static str,
+    sources: Phases,
+    pub target: Phase,
     pub strategy: Strategy,
     pub transfer: transfer::Transfer,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Selection {
-    phases: Names,
+    phases: Phases,
     pub missing: &'static str,
 }
 
@@ -117,31 +119,36 @@ pub(crate) enum Strategy {
 }
 
 impl Transition {
-    pub(crate) fn accepts(&self, source: &str) -> bool {
+    pub(crate) fn accepts(&self, source: Phase) -> bool {
         self.sources.contains(&source)
     }
 
-    pub(crate) fn rejection(&self, source: &str) -> String {
+    pub(crate) fn rejection(&self, source: Phase) -> String {
         if let Strategy::Contract(selection) | Strategy::TimeAward(selection) = self.strategy
             && selection.phases.contains(&source)
         {
             return format!(
                 "cannot derive X{} from X{source} alone: supply X{} and a selected offer (GAEB 3.1 §4.3, 3.2–3.4 §§3.3, 5.2)",
                 self.target,
-                self.sources.join(" or X")
+                alternatives(self.sources)
             );
         }
         format!(
             "cannot derive X{} from X{source}: expected X{} (GAEB 3.1 §4.3, 3.2–3.4 §3.3)",
             self.target,
-            self.sources.join(" or X")
+            alternatives(self.sources)
         )
     }
 }
 
+fn alternatives(phases: Phases) -> String {
+    let names: Vec<&str> = phases.iter().map(|p| p.as_str()).collect();
+    names.join(" or X")
+}
+
 const fn route(
-    sources: Names,
-    target: &'static str,
+    sources: Phases,
+    target: Phase,
     strategy: Strategy,
     transfer: transfer::Transfer,
 ) -> Transition {
@@ -154,21 +161,29 @@ const fn route(
 }
 
 // GAEB 3.1 §4.3, 3.2–3.4 §3.3 and BVBS Texterstellung 3.3 §2.1.
-pub(crate) const ESTIMATE: &Transition =
-    &route(&["81"], "82", Strategy::Estimate, transfer::LOCKED);
+pub(crate) const ESTIMATE: &Transition = &route(
+    &[Phase::X81],
+    Phase::X82,
+    Strategy::Estimate,
+    transfer::LOCKED,
+);
 const INVITATION: &Transition = &route(
-    &["81", "82"],
-    "83",
+    &[Phase::X81, Phase::X82],
+    Phase::X83,
     Strategy::Invitation { supplement: false },
     transfer::INVITATION,
 );
-pub(crate) const BID: &Transition = &route(&["83"], "84", Strategy::Bid, transfer::BID);
-pub(crate) const ALTERNATIVE: &Transition =
-    &route(&["83"], "85", Strategy::Alternative, transfer::ALTERNATIVE);
-const OFFERS: [&str; 2] = [BID.target, ALTERNATIVE.target];
+pub(crate) const BID: &Transition = &route(&[Phase::X83], Phase::X84, Strategy::Bid, transfer::BID);
+pub(crate) const ALTERNATIVE: &Transition = &route(
+    &[Phase::X83],
+    Phase::X85,
+    Strategy::Alternative,
+    transfer::ALTERNATIVE,
+);
+const OFFERS: [Phase; 2] = [BID.target, ALTERNATIVE.target];
 pub(crate) const CONTRACT: &Transition = &route(
-    &["83"],
-    "86",
+    &[Phase::X83],
+    Phase::X86,
     Strategy::Contract(Selection {
         phases: &OFFERS,
         missing: "missing selected X84 or full X85",
@@ -176,26 +191,30 @@ pub(crate) const CONTRACT: &Transition = &route(
     transfer::CONTRACT,
 );
 const CONFIRMATION: &Transition = &route(
-    &["86"],
-    "87",
+    &[Phase::X86],
+    Phase::X87,
     Strategy::Confirmation,
     transfer::CONFIRMATION,
 );
 // GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3.
 pub(crate) const SUPPLEMENT: &Transition = &route(
-    &["86"],
-    "83",
+    &[Phase::X86],
+    Phase::X83,
     Strategy::Invitation { supplement: true },
     transfer::REISSUE,
 );
 
 // GAEB 3.2–3.4 §§5.1–5.3.
-pub(crate) const TIME_BID: &Transition =
-    &route(&["83Z"], "84Z", Strategy::TimeBid, transfer::TIME_BID);
-const TIME_OFFERS: [&str; 1] = [TIME_BID.target];
+pub(crate) const TIME_BID: &Transition = &route(
+    &[Phase::X83Z],
+    Phase::X84Z,
+    Strategy::TimeBid,
+    transfer::TIME_BID,
+);
+const TIME_OFFERS: [Phase; 1] = [TIME_BID.target];
 pub(crate) const TIME_AWARD: &Transition = &route(
-    &["83Z"],
-    "86ZR",
+    &[Phase::X83Z],
+    Phase::X86ZR,
     Strategy::TimeAward(Selection {
         phases: &TIME_OFFERS,
         missing: "missing X84Z selection",
@@ -203,43 +222,77 @@ pub(crate) const TIME_AWARD: &Transition = &route(
     transfer::TIME_AWARD,
 );
 pub(crate) const CALL_OFF: &Transition = &route(
-    &["86", "86ZR"],
-    "86ZE",
+    &[Phase::X86, Phase::X86ZR],
+    Phase::X86ZE,
     Strategy::CallOff,
     transfer::CALL_OFF,
 );
 
 // GAEB 3.2–3.4 §§7.1–7.3.
 pub(crate) const TAKEOFF: &Transition = &route(
-    &["80", "81", "82", "83", "84", "85", "86", "87", "89", "89B"],
-    "31",
+    &[
+        Phase::X80,
+        Phase::X81,
+        Phase::X82,
+        Phase::X83,
+        Phase::X84,
+        Phase::X85,
+        Phase::X86,
+        Phase::X87,
+        Phase::X89,
+        Phase::X89B,
+    ],
+    Phase::X31,
     Strategy::Takeoff,
     transfer::MEASUREMENTS,
 );
 // GAEB 3.2 §8.4, 3.3/3.4 §§8.1.3 and 8.2.2.
-const INVOICE: &Transition = &route(&["86"], "89", Strategy::Invoice, transfer::INVOICE);
-const INVOICE_B: &Transition = &route(&["86"], "89B", Strategy::Invoice, transfer::INVOICE);
+const INVOICE: &Transition = &route(
+    &[Phase::X86],
+    Phase::X89,
+    Strategy::Invoice,
+    transfer::INVOICE,
+);
+const INVOICE_B: &Transition = &route(
+    &[Phase::X86],
+    Phase::X89B,
+    Strategy::Invoice,
+    transfer::INVOICE,
+);
 
 // GAEB 3.1 §§4.3, 7.1, 3.2–3.4 §§3.3, 9.1 and tgOrderInfo.
-pub(crate) const INQUIRY: &Transition = &route(&["83"], "93", Strategy::Inquiry, transfer::INQUIRY);
-pub(crate) const PURCHASE: &Transition =
-    &route(&["94", "96"], "96", Strategy::Purchase, transfer::SHARED);
+pub(crate) const INQUIRY: &Transition = &route(
+    &[Phase::X83],
+    Phase::X93,
+    Strategy::Inquiry,
+    transfer::INQUIRY,
+);
+pub(crate) const PURCHASE: &Transition = &route(
+    &[Phase::X94, Phase::X96],
+    Phase::X96,
+    Strategy::Purchase,
+    transfer::SHARED,
+);
 const QUOTATION: &Transition = &route(
-    &["93"],
-    "94",
+    &[Phase::X93],
+    Phase::X94,
     Strategy::Supplier(crate::order::reply::Exchange::Quotation),
     transfer::SHARED,
 );
 const ORDER_CONFIRMATION: &Transition = &route(
-    &["96"],
-    "97",
+    &[Phase::X96],
+    Phase::X97,
     Strategy::Supplier(crate::order::reply::Exchange::Confirmation),
     transfer::SHARED,
 );
 
 // GAEB 3.2 §10.2, 3.3/3.4 §10.3.2: only into an existing bill.
-pub(crate) const CALCULATION: &Transition =
-    &route(&["52"], "80", Strategy::Calculation, transfer::SHARED);
+pub(crate) const CALCULATION: &Transition = &route(
+    &[Phase::X52],
+    Phase::X80,
+    Strategy::Calculation,
+    transfer::SHARED,
+);
 
 const WORKFLOW: &[&Transition] = &[
     ESTIMATE,
@@ -265,33 +318,38 @@ const WORKFLOW: &[&Transition] = &[
 // BVBS AVA 3.3 §§3.3–3.4 export the contract only as a pair.
 const EXPORT: (&Transition, &Transition) = (
     &route(
-        &["86"],
-        "83",
+        &[Phase::X86],
+        Phase::X83,
         Strategy::Invitation { supplement: false },
         transfer::REISSUE,
     ),
-    &route(&["86"], "84", Strategy::ContractBid, transfer::EXPORTED_BID),
+    &route(
+        &[Phase::X86],
+        Phase::X84,
+        Strategy::ContractBid,
+        transfer::EXPORTED_BID,
+    ),
 );
 
-pub(crate) fn tender(source: &str) -> Option<(&'static Transition, &'static Transition)> {
+pub(crate) fn tender(source: Phase) -> Option<(&'static Transition, &'static Transition)> {
     (EXPORT.0.accepts(source) && EXPORT.1.accepts(source)).then_some(EXPORT)
 }
 
-pub(crate) fn supplier(source: &str) -> Option<(&'static str, crate::order::reply::Exchange)> {
+pub(crate) fn supplier(source: Phase) -> Option<(Phase, crate::order::reply::Exchange)> {
     WORKFLOW.iter().find_map(|route| match route.strategy {
         Strategy::Supplier(exchange) if route.accepts(source) => Some((route.target, exchange)),
         _ => None,
     })
 }
 
-pub(crate) fn find(source: &str, target: &str) -> Option<&'static Transition> {
+pub(crate) fn find(source: Phase, target: Phase) -> Option<&'static Transition> {
     WORKFLOW
         .iter()
         .copied()
         .find(|t| t.accepts(source) && t.target == target)
 }
 
-pub(crate) fn rejection(source: &str, target: &str) -> String {
+pub(crate) fn rejection(source: Phase, target: Phase) -> String {
     if target == EXPORT.1.target && EXPORT.1.accepts(source) {
         return format!(
             "cannot derive X{target} from X{source} alone: only a paired export is defined (BVBS AVA 3.3 §§3.3–3.4)"

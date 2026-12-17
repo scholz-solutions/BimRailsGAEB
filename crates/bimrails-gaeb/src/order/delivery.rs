@@ -1,7 +1,7 @@
 //! Call orders and the checks on a `COfromCO` delivery placed against one.
 //! Implements GAEB 3.1 §§4.3, 7.1 and 3.2–3.4 §§3.3, 9.1.
 
-use super::{Mismatch, compare_customers, error, header, id, reference};
+use super::{Mismatch, compare_customers, error, found, header, id, r, reference};
 use crate::{At, Decimal, generated::central as c};
 use std::collections::{BTreeMap, HashMap};
 
@@ -153,14 +153,13 @@ pub(super) fn compare_terms(
     at: At,
     issues: &mut Vec<Mismatch>,
 ) {
-    const TERMS: &str = "delivery must retain the order terms (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo and tgOrderItem)";
     for (name, (value, at)) in target {
         if source.get(name).is_none_or(|(v, _)| v != value) {
-            issues.push(error(*at, "order.terms", TERMS));
+            issues.push(found(*at, &r::ORDER_TERMS));
         }
     }
     for _ in source.keys().filter(|name| !target.contains_key(*name)) {
-        issues.push(error(at, "order.terms", TERMS));
+        issues.push(found(at, &r::ORDER_TERMS));
     }
 }
 
@@ -185,30 +184,20 @@ fn check_header(source: &c::Order, reply: &c::Order, issues: &mut Vec<Mismatch>)
             .and_then(|i| i.part_no.as_deref())
             != called.map(|v| v.0)
     {
-        issues.push(error(
-            called.map_or(at, |v| v.1),
-            "order.reference",
-            super::REFERENCE,
-        ));
+        issues.push(found(called.map_or(at, |v| v.1), &r::ORDER_REFERENCE));
     }
     if number(reply).is_none() {
-        issues.push(error(
-            at,
-            "order.number",
-            "missing delivery PartNo (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo)",
-        ));
+        issues.push(found(at, &r::ORDER_NUMBER));
     }
     compare_terms(&header_terms(source), &header_terms(reply), at, issues);
 }
 
 /// Compare a delivery with the call order it was placed against.
 pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
-    const AMOUNT: &str = "invalid call quantity (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty)";
-    const ITEM: &str = "delivery must reference an order item once (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/RepOrder)";
     let mut issues = Vec::new();
     check_header(source, reply, &mut issues);
     if reply.order_item.is_empty() {
-        issues.push(error(header(reply), "order.item", ITEM));
+        issues.push(found(header(reply), &r::ORDER_ITEM_DELIVERY));
     }
     let mut lines: HashMap<_, _> = source
         .order_item
@@ -219,7 +208,7 @@ pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
         let at = At::of(line.at);
         let key = reference(line.at, line.rep_order.as_ref());
         let Some(original) = key.and_then(|(id, _)| lines.remove(id)) else {
-            issues.push(error(key.map_or(at, |v| v.1), "order.item", ITEM));
+            issues.push(found(key.map_or(at, |v| v.1), &r::ORDER_ITEM_DELIVERY));
             continue;
         };
         compare_customers(
@@ -235,10 +224,9 @@ pub(crate) fn compare(source: &c::Order, reply: &c::Order) -> Vec<Mismatch> {
             .and_then(|q| Some((q.value.as_ref()?, At::of(q.at))));
         if quantity.is_none_or(|(q, _)| !super::reply::valid_decimal(q, 13) || !permitted(q, limit))
         {
-            issues.push(error(
+            issues.push(found(
                 quantity.map_or(at, |q| q.1),
-                "order.quantity",
-                AMOUNT,
+                &r::ORDER_QUANTITY_DELIVERY,
             ));
         }
         compare_terms(&item_terms(original), &item_terms(line), at, &mut issues);

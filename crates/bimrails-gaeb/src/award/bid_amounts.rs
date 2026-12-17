@@ -2,12 +2,9 @@
 //! Sums come from rounded item contributions in `totals::Amounts`, and the translator supplies
 //! the `Section`s (GAEB 3.2 §4.6.16, 3.3/3.4 §4.6.17, `tgTotals`).
 use super::{Award, Issue, Offer, totals::Amounts};
+use crate::rules::generated as r;
 use crate::{Decimal, pricing::Adjustment};
 use bigdecimal::BigDecimal;
-
-const SOURCE: &str = "GAEB 3.1 §§2.1.2, 2.8.2.3, 3.2 §4.6.16, 3.3/3.4 §4.6.17 (3–7), tgTotals";
-
-const VAT: &str = "GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTotals and tgVATPart";
 
 #[derive(Clone, Debug)]
 pub(crate) struct Part {
@@ -49,11 +46,10 @@ impl Section {
             if let Some((at, value)) = declared
                 && value.value() != actual
             {
-                errors.push(Issue::new(
+                errors.push(Issue::found(
                     *at,
-                    "bid.total",
+                    &r::BID_TOTAL,
                     "declared sum differs from rounded bid contributions",
-                    SOURCE,
                 ));
             }
         }
@@ -80,21 +76,19 @@ impl Section {
         if let Some((at, value)) = &self.tax
             && value.value() != &(&gross - &sums.net)
         {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 *at,
-                "bid.vat",
+                &r::BID_VAT,
                 "VAT amount differs from tax on adjusted net",
-                VAT,
             ));
         }
         if let Some((at, value)) = &self.gross
             && value.value() != &gross
         {
-            errors.push(Issue::new(
+            errors.push(Issue::found(
                 *at,
-                "bid.gross",
+                &r::BID_GROSS,
                 "gross differs from adjusted net plus VAT",
-                VAT,
             ));
         }
     }
@@ -113,20 +107,18 @@ impl Section {
             if let Some(base) = sums.vat_basis(&part.rate)
                 && &base != part.net.value()
             {
-                errors.push(Issue::new(
+                errors.push(Issue::found(
                     part.net_at,
-                    "bid.vat-base",
+                    &r::BID_VAT_BASE,
                     "declared tax base differs from the adjusted sum for this VAT rate",
-                    VAT,
                 ));
             }
             let tax = crate::pricing::surcharge(part.net.value(), &part.rate, None);
             if part.amount.value() != &tax {
-                errors.push(Issue::new(
+                errors.push(Issue::found(
                     part.at,
-                    "bid.vat",
+                    &r::BID_VAT,
                     "VAT amount differs from tax on TotalNetPart",
-                    VAT,
                 ));
             }
             covered += part.net.value();

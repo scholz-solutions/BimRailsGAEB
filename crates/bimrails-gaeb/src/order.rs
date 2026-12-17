@@ -5,6 +5,7 @@ pub(crate) mod delivery;
 pub(crate) mod inquiry;
 pub(crate) mod purchase;
 pub(crate) mod reply;
+use crate::rules::generated as r;
 use crate::{At, generated::central as c};
 use reply::Exchange;
 use std::collections::HashMap;
@@ -49,11 +50,24 @@ fn reference(at: crate::model::Origin, value: Option<&String>) -> Option<(&str, 
     Some((value?.as_str(), At::child(at, "RepOrder")))
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Mismatch {
     /// `None` for a mismatch in caller input without a source location.
     pub offset: Option<crate::At>,
     pub code: &'static str,
     pub message: &'static str,
+    /// The reference of the registered rule the mismatch violates.
+    pub source: Option<&'static str>,
+}
+
+// A violation of a registered rule of the order exchange.
+pub(super) fn found(offset: impl Into<crate::At>, rule: &'static crate::BusinessRule) -> Mismatch {
+    Mismatch {
+        offset: Some(offset.into()),
+        code: rule.code(),
+        message: rule.message(),
+        source: Some(rule.source()),
+    }
 }
 
 fn error(offset: impl Into<crate::At>, code: &'static str, message: &'static str) -> Mismatch {
@@ -61,12 +75,9 @@ fn error(offset: impl Into<crate::At>, code: &'static str, message: &'static str
         offset: Some(offset.into()),
         code,
         message,
+        source: None,
     }
 }
-
-const REFERENCE: &str = "order reference differs from the originating document (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo)";
-const CUSTOMER: &str =
-    "customer position must be returned unchanged (GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgRefItems)";
 
 // tgRefItems permits several customer numbers on one supplier line.
 #[expect(
@@ -90,12 +101,12 @@ fn compare_customers<'a>(
         {
             *n -= 1;
         } else {
-            issues.push(error(offset, "order.customer", CUSTOMER));
+            issues.push(found(offset, &r::ORDER_CUSTOMER));
             changed += 1;
         }
     }
     for _ in changed..expected.values().sum() {
-        issues.push(error(at, "order.customer", CUSTOMER));
+        issues.push(found(at, &r::ORDER_CUSTOMER));
     }
 }
 
@@ -121,10 +132,9 @@ pub(crate) fn compare(
         (Some(source), Some(response)) => {
             let reply = key(response, exchange);
             if key(source, exchange).map(|p| p.0) != reply.map(|p| p.0) {
-                issues.push(error(
+                issues.push(found(
                     reply.map_or(At::of(response.at), |p| p.1),
-                    "order.reference",
-                    REFERENCE,
+                    &r::ORDER_REFERENCE,
                 ));
             }
             compare_customers(
@@ -135,12 +145,13 @@ pub(crate) fn compare(
             );
         }
         (None, Some(response)) => {
-            issues.push(error(At::of(response.at), "order.unexpected", REFERENCE));
+            issues.push(found(At::of(response.at), &r::ORDER_UNEXPECTED));
         }
         (Some(_), None) => issues.push(Mismatch {
             offset: None,
-            code: "order.missing",
-            message: REFERENCE,
+            code: r::ORDER_MISSING.code(),
+            message: r::ORDER_MISSING.message(),
+            source: Some(r::ORDER_MISSING.source()),
         }),
         (None, None) => {}
     }

@@ -122,3 +122,102 @@ TEXT_SHORT_BIDDER	text.short-bidder	error	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2 §§4
 TEXT_STYLE_V31	text.style	error	3.1	@TEXT_BILLS	GAEB 3.1 §5.5, tgAttStyle	a style property must be one of the formatting properties
 TEXT_STYLE	text.style	error	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2/3.3 §11.3.2, 3.4 §12.3.2, tgAttStyle	a style property must be one of the formatting properties
 TEXT_LABEL	text.label	error	3.2 3.3 3.4	@TEXT_BILLS	GAEB 3.2 §§4.6.15, 8.4.3, 10.2, 3.3/3.4 §§4.6.16, 8.1.3.2, 8.2.2.2, 10.1, 10.2, 10.3.2	MarkLbl must be unique within a description
+# Checks across two documents: the phases name the document a finding is reported on.
+BID_NOT_OFFERED	bid.not-offered	error	3.2 3.3 3.4	84 85	GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4	a position marked NotOffered cannot carry a unit price, including zero
+BID_OFFER_MISSING	bid.offer-missing	error	3.2 3.3 3.4	84 85	GAEB 3.2 §4.6.3, 3.3/3.4 §4.6.4	an item requires a unit price or NotOffered=Yes
+BID_OFFER_MISSING_SUBITEM	bid.offer-missing	error	ALL	84 85	GAEB 3.1 §§2.7.4.2, 4.3, 3.2–3.4 §§3.3, 4.4.2, X83–X86 tgSubDescr	a subdescription with a requested unit price requires that price
+BID_PRICE	bid.price	error	ALL	84 85	GAEB 3.1 §§2.7.4.2, 4.3, 3.2–3.4 §§3.3, 4.4.2, X83–X86 tgSubDescr	a subdescription carries a unit price only where the invitation enabled it
+BID_UNIT	bid.unit	error	ALL	84 85	GAEB 3.1 §§2.7.4.2, 4.3, 3.2–3.4 §§3.3, 4.4.2, X83–X86 tgSubDescr	the bid keeps the unit of a subdescription
+BID_UNEXPECTED_SUBITEM	bid.unexpected	error	ALL	84 85	GAEB 3.1 §§2.7.4.2, 4.3, 3.2–3.4 §§3.3, 4.4.2, X83–X86 tgSubDescr	the bid answers each subdescription of the invitation once and no other
+BID_QUANTITY_MISSING	bid.quantity-missing	error	ALL	84 85	GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84	the bidder states the quantity of a position with a free quantity
+BID_QUANTITY	bid.quantity	error	ALL	84 85	GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84	the bid keeps the quantity the invitation fixes
+BID_KIND	bid.kind	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	a position stays an item or a surcharge as in the invitation
+BID_COMPONENTS	bid.components	error	ALL	84 85	GAEB 3.1 §2.8.2.1, 3.2 §4.6.4, 3.3/3.4 §4.6.5 and tgItem/UPBkdn	the bid states every unit price component the invitation requests
+BID_PROJECT	bid.project	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid keeps the project name of the invitation
+BID_PROJECT_LABEL	bid.project-label	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid keeps the project label of the invitation
+BID_BILL	bid.bill	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid keeps the name of the bill
+BID_BREAKDOWN	bid.breakdown	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid keeps the breakdown of the bill
+BID_CATEGORIES	bid.categories	error	ALL	84	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid keeps the category structure of the bill
+BID_KEY	bid.key	error	3.2 3.3 3.4	84	GAEB 3.2–3.4 §4.6.1	the bid returns the award key of the invitation
+BID_PROJECT_ID	bid.project-id	error	3.3 3.4	84 85	GAEB 3.3/3.4 §4.6.19 and tgPrjInfo/PrjID	the bid returns the project identifier of the invitation
+BID_CURRENCY	bid.currency	error	ALL	84 85	GAEB 3.1 §5.1 AwardInfo/Cur, 3.2 §§4.6.17–18, 3.3/3.4 §§4.6.18–19	the bid uses the currency of the invitation
+BID_COMMENT_PERMISSION	bid.comment-permission	error	ALL	84 85	GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13	only the invitation enables bidder comments
+BID_COMMENT	bid.comment	error	ALL	84 85	GAEB 3.1 §2.8.2.10, 3.2 §4.6.12, 3.3/3.4 §4.6.13	bidder comments require that the invitation enabled them
+BID_BASIS	bid.basis	error	ALL	84 85	GAEB 3.1 §2.8.2.11, 3.2–3.4 §4.5.4 and tgMarkupItem	the stated basis of a surcharge equals the amounts it refers to
+BID_AMOUNT	bid.amount	error	ALL	84 85	GAEB 3.1 §2.1.2, 3.2 §4.6.16, 3.3/3.4 §4.6.17	the stated total of a position equals its rounded price
+BID_UNEXPECTED	bid.unexpected	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid contains each position of the invitation once and no other
+BID_ORDER	bid.order	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid keeps the order of the positions
+BID_MISSING	bid.missing	error	ALL	84 85	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19	the bid contains every position of the invitation
+BID_TOTAL	bid.total	error	ALL	84 85	GAEB 3.1 §§2.1.2, 2.8.2.3, 3.2 §4.6.16, 3.3/3.4 §4.6.17 (3–7), tgTotals	a stated sum equals the rounded contributions of its positions
+BID_VAT	bid.vat	error	ALL	84 85	GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTotals and tgVATPart	the VAT amount equals the tax on its base
+BID_GROSS	bid.gross	error	ALL	84 85	GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTotals and tgVATPart	the gross total equals the net total plus VAT
+BID_VAT_BASE	bid.vat-base	error	ALL	84 85	GAEB §2.1.2, 3.1 §9.1, 3.2/3.3 §11.4.2, 3.4 §12.4.2, tgTotals and tgVATPart	the tax base of a VAT rate equals the sum of the positions with that rate
+BID_DESCRIPTION_ID	bid.description-id	error	3.2 3.3 3.4	84 85	GAEB 3.2–3.4 §3.3, X84 tgDescription and tgPerfDescription/@ID	the bid returns the ID of each description
+BID_COMPLEMENT	bid.complement	error	ALL	84 85	GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16	the bid carries only bidder text complements the invitation requests
+BID_COMPLEMENT_MISSING	bid.complement-missing	error	ALL	84 85	GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16	the bid answers every bidder text complement the invitation requests
+BID_SUSTAINABILITY	bid.sustainability	error	3.4	84 85	GAEB 3.4 §§11.1.2, 11.3.1–2 and X84 tgSustainabilityIndicator	the bid answers only the indicators and stages the invitation requests, in their unit
+AWARD_PROJECT	award.project	error	ALL	86	GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X85/X86	the award keeps the project data of the invitation
+AWARD_OWNER	award.owner	error	ALL	86	GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X85/X86	the award keeps the owner of the invitation
+AWARD_CONTRACTOR	award.contractor	error	ALL	86	GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X85/X86	the award names the bidder of the accepted bid as contractor
+AWARD_DESCRIPTION	award.description	error	ALL	86	GAEB 3.1 §4.3, 3.2–3.4 §3.3 X83/X84/X85/X86	the award keeps the descriptions of the invitation
+AWARD_COMPLEMENT	award.complement	error	ALL	86	GAEB 3.1 §4.3 and DA84, 3.2 §4.6.15, 3.3/3.4 §4.6.16	the award carries the bidder text complements of the accepted bid
+AWARD_SUPPLEMENT	award.supplement	error	ALL	86	GAEB 3.1 §2.8.1.2, 3.2 §4.6.2, 3.3/3.4 §4.6.3 and tgCONo	the award keeps the supplement number and states its status
+AWARD_QUANTITY	award.quantity	error	ALL	86	GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84, X83/X86 tgItem/QtySplit	the award keeps the quantities of the invitation and the bidder's free quantities
+AWARD_POSITION	award.position	error	ALL	86	GAEB 3.1 §2.7.2.1 and D84, 3.2 §4.6.18, 3.3/3.4 §4.6.19; 3.1 §§2.7.4.2, 4.3, 3.2–3.4 §§3.3, 4.4.2, X83–X86 tgSubDescr	the award contains the positions of the invitation, unchanged in kind and order
+AWARD_UNIT	award.unit	error	ALL	86	GAEB 3.1 §2.7.5.5 and D84, 3.2–3.4 §4.5.5 and X84	the award keeps the unit of a position
+AWARD_PRICE	award.price	error	ALL	86	GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17	the award carries the prices of the accepted bid
+AWARD_COMPONENTS	award.components	error	ALL	86	GAEB 3.1 §2.8.2.1, 3.2 §4.6.4, 3.3/3.4 §4.6.5 and tgItem/UPBkdn	the award carries the unit price components of the accepted bid
+AWARD_PROVISIONAL	award.provisional	error	ALL	86	GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3, tgAccepted, tgItem/ProvisAccpt	the award decides provisional positions of the invitation and no others
+AWARD_AMOUNT	award.amount	error	ALL	86	GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17	the total of an awarded position equals its rounded price
+AWARD_TOTAL	award.total	error	ALL	86	GAEB 3.1 §5.4, 3.2 §4.6.16, 3.3–3.4 §4.6.17	the sums of the award follow from the accepted prices
+AWARD_ALTERNATIVE	award.alternative	error	ALL	86	GAEB 3.1 §2.7.5.2–3, 3.2–3.4 §4.5.2–3, tgAccepted, tgItem/ProvisAccpt	the award accepts exactly one position of each group of alternatives
+ALTERNATIVE_NEW	alternative.new	error	ALL	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	a position marked New has an OZ the invitation does not use
+ALTERNATIVE_UNEXPECTED	alternative.unexpected	error	ALL	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	a position unknown to the invitation is marked New
+ALTERNATIVE_CONTENT	alternative.content	error	ALL	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	the content of a position agrees with its AlterBidStatus
+ALTERNATIVE_STATUS	alternative.status	error	ALL	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	every position of an alternative bid states a valid AlterBidStatus
+ALTERNATIVE_REFERENCE	alternative.reference	error	3.1 3.2	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	a difference bid names the bid it refers to
+ALTERNATIVE_DUPLICATE	alternative.duplicate	error	ALL	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	an alternative bid uses each OZ once
+ALTERNATIVE_MISSING	alternative.missing	error	ALL	85	GAEB 3.1 §2.8.2.12, 3.2 §4.6.14, 3.3/3.4 §4.6.15 and tgAlterBidStatus	a complete alternative bid answers every position of the invitation
+CONFIRMATION_TERMS	confirmation.terms	error	ALL	87	GAEB 3.1 §4.3, 3.2–3.4 §3.3 X86/X87	the confirmation returns the terms of the award unchanged
+CONFIRMATION_POSITION	confirmation.position	error	ALL	87	GAEB 3.1 §4.3, 3.2–3.4 §3.3 X86/X87	the confirmation contains the positions of the award and no others
+TIME_PRICE	time.price	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgBoQCtgy, tgItem, tgMastAgrItems	the bid states a valid hourly rate where the invitation requests one, and only there
+TIME_MARKUP	time.markup	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgBoQCtgy, tgItem, tgMastAgrItems	the bid states a valid markup where the invitation requests one, and only there
+TIME_PERCENT	time.percent	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgBoQCtgy, tgItem, tgMastAgrItems	the bid states a valid up or down percentage where the invitation requests one, and only there
+TIME_LEVEL	time.level	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgBoQCtgy, tgItem, tgMastAgrItems	one service area is priced on one level
+TIME_BILL	time.bill	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §§5.1–5.3, tgBoQ, GAEB Beispiel 01 2014-03	the bid keeps the ID of the bill
+TIME_AWARD	time.award	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgOWN, tgBoQ, GAEB Beispiel 01 2014-03	the bid keeps the award number of the invitation
+TIME_BREAKDOWN	time.breakdown	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgOWN, tgBoQ, GAEB Beispiel 01 2014-03	the bid keeps the breakdown of the bill
+TIME_POSITION	time.position	error	3.2 3.3 3.4	84Z	GAEB 3.2–3.4 §5.2, X83Z/X84Z tgOWN, tgBoQ, GAEB Beispiel 01 2014-03	the bid contains the entries of the invitation, unchanged in kind, OZ and order
+TIME_PRICE_FRAMEWORK	time.price	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract carries the hourly rates of the bid
+TIME_MARKUP_FRAMEWORK	time.markup	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract carries the markups of the bid
+TIME_PERCENT_FRAMEWORK	time.percent	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract carries the up and down percentages of the bid
+TIME_QUANTITY_FRAMEWORK	time.quantity	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract keeps the predicted quantities and units
+TIME_DATE_FRAMEWORK	time.date	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract keeps the bid date and the term of the agreement
+TIME_DESCRIPTION_FRAMEWORK	time.description	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract keeps the descriptions
+TIME_AWARD_FRAMEWORK	time.award	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract keeps the award data
+TIME_BILL_FRAMEWORK	time.bill	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract keeps the data of the bill
+TIME_CONTRACTOR_FRAMEWORK	time.contractor	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract names the bidder as contractor
+TIME_POSITION_FRAMEWORK	time.position	error	3.2 3.3 3.4	86ZR	GAEB 3.2–3.4 §5.2, X86ZR tgAward, tgBoQBody	the framework contract contains the entries of the invitation, unchanged in kind, OZ and order
+TIME_REFERENCE_CALL	time.reference	error	3.2 3.3 3.4	86ZE	GAEB 3.2–3.4 §§5.1–5.3, X86ZE tgDescription, tgItem, tgMastAgrItems	a called service refers to services of the framework contract
+TIME_QUANTITY_CALL	time.quantity	error	3.2 3.3 3.4	86ZE	GAEB 3.2–3.4 §§5.1–5.3, X86ZE tgDescription, tgItem, tgMastAgrItems	a called service states a valid quantity or amount
+TIME_POSITION_CALL	time.position	error	3.2 3.3 3.4	86ZE	GAEB 3.2–3.4 §§5.1–5.3, X86ZE tgDescription, tgItem, tgMastAgrItems	a call-off orders services of the framework contract, each once and unchanged in kind
+TIME_AWARD_CALL	time.award	error	3.2 3.3 3.4	86ZE	GAEB 3.2–3.4 §§5.1–5.3, X86ZE tgDescription, tgItem, tgMastAgrItems	a call-off names the award number of its framework contract
+MEASUREMENT_REFERENCE	measurement.reference	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the takeoff keeps the references of its bill
+MEASUREMENT_METHOD_PAIR	measurement.method	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the takeoff uses the REB method of its bill
+MEASUREMENT_BREAKDOWN	measurement.breakdown	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the takeoff keeps the breakdown of its bill
+MEASUREMENT_MISSING	measurement.missing	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the takeoff carries the quantity determination of every measured position
+MEASUREMENT_QUANTITY	measurement.quantity	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the takeoff keeps the measured quantity
+MEASUREMENT_ROW	measurement.row	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the takeoff rows agree with the rows embedded in the bill
+MEASUREMENT_ASSIGNMENT	measurement.assignment	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	the catalog assignments of the takeoff agree with the bill
+MEASUREMENT_POSITION	measurement.position	error	3.2 3.3 3.4	31	GAEB 3.2–3.4 §§7.1–7.3, X31 tgQtyDetermination, tgBoQQD, tgItemQD	a takeoff position names one position of the bill
+ORDER_REFERENCE	order.reference	error	ALL	94 96 97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo	a reply names the number of the document it answers
+ORDER_UNEXPECTED	order.unexpected	error	ALL	94 96 97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo	a reply carries an order only if the originating document has one
+ORDER_MISSING	order.missing	error	ALL	94 96 97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo	a reply carries the order of the originating document
+ORDER_CUSTOMER	order.customer	error	ALL	94 96 97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgRefItems	customer positions are returned unchanged
+ORDER_TERMS	order.terms	error	ALL	96 97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo and tgOrderItem	an order or delivery retains the terms of the document it answers
+ORDER_NUMBER	order.number	error	ALL	97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo	a delivery states its PartNo
+ORDER_ITEM_DELIVERY	order.item	error	ALL	97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/RepOrder	a delivery references items of its call order, each at most once
+ORDER_ITEM_PURCHASE	order.item	error	ALL	96	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem	an order references available items of its quotation, each at most once
+ORDER_QUANTITY_DELIVERY	order.quantity	error	ALL	97	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty	a delivery states a valid quantity within its call order
+ORDER_QUANTITY_PURCHASE	order.quantity	error	ALL	96	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderItem/Qty	an order states a valid positive quantity
+ORDER_CALL_PURCHASE	order.call	error	ALL	96	GAEB 3.1 §7.1, 3.2–3.4 §9.1, tgOrderInfo/CallOrder	an order on a quotation is CO, COfromOffer or CreateCOfromOffer

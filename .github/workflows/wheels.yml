@@ -83,12 +83,26 @@ jobs:
         run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv
       - name: Build stable ABI wheel
         run: uv run --no-sync maturin build --release --locked -m bindings/python/Cargo.toml --out dist
-      - name: Check that the wheel links libxml2 statically
-        if: runner.os == 'Linux'
+      # K14: the wheel needs no libxml2 on the target system and ships the
+      # license texts of everything it links.
+      - name: Check that the wheel links libxml2 statically and ships the licenses
         run: |
           unzip -o -q dist/*.whl -d "$RUNNER_TEMP/wheel"
-          if find "$RUNNER_TEMP/wheel" -path '*.libs*' | grep .; then exit 1; fi
-          if readelf -d "$RUNNER_TEMP"/wheel/bimrails_gaeb/_core*.so | grep -i xml2; then exit 1; fi
+          cd "$RUNNER_TEMP/wheel"
+          for license in LICENSE-APACHE LICENSE-MIT LICENSE-libxml2 LICENSES-rust.txt; do
+            test -s bimrails_gaeb-*.dist-info/licenses/"$license"
+          done
+          # No bundled shared library: auditwheel, delocate and delvewheel
+          # would put one into these folders.
+          if find . -path '*.libs*' -o -path '*.dylibs*' | grep .; then exit 1; fi
+          case "$RUNNER_OS" in
+            Linux) needed=$(readelf -d bimrails_gaeb/_core*.so) ;;
+            macOS) needed=$(otool -L bimrails_gaeb/_core*.so) ;;
+            # The import table names each DLL the module loads.
+            Windows) needed=$(uv run --no-sync --project "$GITHUB_WORKSPACE" python "$GITHUB_WORKSPACE/codegen/dlls.py" bimrails_gaeb/_core*.pyd) ;;
+          esac
+          echo "$needed"
+          if grep -i xml2 <<<"$needed"; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bimrails-gaeb-${{ runner.os }}
