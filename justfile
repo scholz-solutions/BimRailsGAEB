@@ -18,8 +18,15 @@ lint:
 
 test: test-rust test-python
 
+# K16: every check with all features and without the default features.
 test-rust:
-    cargo test --workspace
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy -p bimrails-gaeb --all-targets --no-default-features -- -D warnings
+    cargo test --workspace --all-features
+    cargo test -p bimrails-gaeb --no-default-features
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+    RUSTDOCFLAGS="-D warnings" cargo doc -p bimrails-gaeb --no-deps --no-default-features
 
 test-python:
     uv run pytest verification/test_api.py

@@ -75,7 +75,9 @@ jobs:
               echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
               ;;
           esac
-      - run: cargo doc
+      - run: cargo doc --workspace --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
       - run: uv sync --locked --no-install-workspace
       - name: Fetch pinned inputs
         run: uv run --no-sync python codegen/fetch.py target/gaeb-data codegen/schemas.tsv verification/samples.tsv

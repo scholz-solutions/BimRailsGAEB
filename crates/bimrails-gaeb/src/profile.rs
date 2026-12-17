@@ -58,15 +58,15 @@ impl PartialEq<&str> for Phase {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Family {
-    /// See [`crate::Award`].
+    /// See [`crate::central::Award`].
     Award,
-    /// See [`crate::Invoice`].
+    /// See [`crate::central::Invoice`].
     Invoice,
-    /// See [`crate::Order`].
+    /// See [`crate::central::Order`].
     Order,
-    /// See [`crate::QtyDeterm`].
+    /// See [`crate::central::QtyDetermination`].
     QtyDeterm,
-    /// See [`crate::ElementalCosting`].
+    /// See [`crate::central::ElementalCosting`].
     ElementalCosting,
 }
 

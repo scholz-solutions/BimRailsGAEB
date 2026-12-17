@@ -193,7 +193,7 @@ impl<T> Clone for Translated<'_, T> {
 }
 
 impl<'a, T> Translated<'a, T> {
-    /// The family model, such as [`Award`] or [`Invoice`], with its declared values.
+    /// The family model, such as [`central::Award`] or [`central::Invoice`], with its declared values.
     ///
     /// The view does not dereference to the model, so a method on the view
     /// never shadows a method of the same name on the model.
