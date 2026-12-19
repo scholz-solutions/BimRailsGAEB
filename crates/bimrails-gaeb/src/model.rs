@@ -1,56 +1,46 @@
-//! The central data model.
-//!
-//! The model describes what a GAEB file means, not how the XSD spells it.
-//! XML wrapper elements such as `Award`, `BoQBody` or `Itemlist` have no
-//! counterpart here; their content lives where it logically belongs.
-//!
-//! The prototype covers only a small part of a bill of quantities.
+//! The central model. It follows the meaning of the data; the `gaeb`
+//! annotations say where each field lives in the XML of each version.
+//! Field order is the order in which elements are written.
+
+use bimrails_gaeb_derive::Gaeb;
+
+use crate::xml::XmlText;
 
 /// A GAEB DA XML document.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub struct GaebDocument {
     /// Version of the GAEB DA XML standard.
+    #[gaeb(path = "GAEBInfo/Version")]
     pub version: Version,
-    /// Edition of the standard as written in the file, e.g. `2009-12`.
+    /// Edition of the standard, e.g. `2009-12`.
+    #[gaeb(path = "GAEBInfo/VersDate")]
     pub edition: Option<String>,
-    /// Exchange phase of the document.
-    pub phase: Phase,
-    /// When and with which software the document was created.
+    /// Creation date, time and software.
+    #[gaeb(path = "GAEBInfo")]
     pub creation: Creation,
-    /// The project the document belongs to.
+    /// The project.
+    #[gaeb(path = "PrjInfo")]
     pub project: Project,
-    /// The bill of quantities, if the document contains one.
+    /// Exchange phase.
+    #[gaeb(path = "Award/DP")]
+    pub phase: Phase,
+    /// The bill of quantities.
+    #[gaeb(path = "Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
 }
 
 /// Version of the GAEB DA XML standard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[allow(missing_docs)]
 pub enum Version {
-    /// GAEB DA XML 3.1
     V3_1,
-    /// GAEB DA XML 3.2
     V3_2,
-    /// GAEB DA XML 3.3
     V3_3,
-    /// GAEB DA XML 3.4
     V3_4,
 }
 
-impl Version {
-    /// The version as written in a GAEB file, e.g. `3.2`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::V3_1 => "3.1",
-            Self::V3_2 => "3.2",
-            Self::V3_3 => "3.3",
-            Self::V3_4 => "3.4",
-        }
-    }
-
-    /// Parses the version as written in a GAEB file.
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
+impl XmlText for Version {
+    fn parse(text: &str) -> Option<Self> {
         match text.trim() {
             "3.1" => Some(Self::V3_1),
             "3.2" => Some(Self::V3_2),
@@ -59,107 +49,125 @@ impl Version {
             _ => None,
         }
     }
+
+    fn text(&self) -> String {
+        match self {
+            Self::V3_1 => "3.1",
+            Self::V3_2 => "3.2",
+            Self::V3_3 => "3.3",
+            Self::V3_4 => "3.4",
+        }
+        .to_owned()
+    }
 }
 
-/// Exchange phase of a bill of quantities (GAEB "Datenaustauschphase").
+/// Exchange phase of a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Phase {
-    /// 80: bill of quantities catalogue (LV-Katalog)
+    /// 80 LV-Katalog
     Catalogue,
-    /// 81: tender specification (Leistungsbeschreibung)
+    /// 81 Leistungsbeschreibung
     TenderSpecification,
-    /// 82: cost estimate (Kostenanschlag)
+    /// 82 Kostenanschlag
     CostEstimate,
-    /// 83: request for bids (Angebotsaufforderung)
+    /// 83 Angebotsaufforderung
     RequestForBids,
-    /// 84: bid (Angebotsabgabe)
+    /// 84 Angebotsabgabe
     Bid,
-    /// 85: alternative bid (Nebenangebot)
+    /// 85 Nebenangebot
     AlternativeBid,
-    /// 86: contract award (Auftragserteilung)
+    /// 86 Auftragserteilung
     ContractAward,
-    /// 87: order confirmation (Auftragsbestätigung)
+    /// 87 Auftragsbestätigung
     OrderConfirmation,
 }
 
-impl Phase {
-    /// The phase number as written in a GAEB file, e.g. `83`.
-    #[must_use]
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::Catalogue => "80",
-            Self::TenderSpecification => "81",
-            Self::CostEstimate => "82",
-            Self::RequestForBids => "83",
-            Self::Bid => "84",
-            Self::AlternativeBid => "85",
-            Self::ContractAward => "86",
-            Self::OrderConfirmation => "87",
-        }
+const PHASES: [(Phase, &str); 8] = [
+    (Phase::Catalogue, "80"),
+    (Phase::TenderSpecification, "81"),
+    (Phase::CostEstimate, "82"),
+    (Phase::RequestForBids, "83"),
+    (Phase::Bid, "84"),
+    (Phase::AlternativeBid, "85"),
+    (Phase::ContractAward, "86"),
+    (Phase::OrderConfirmation, "87"),
+];
+
+impl XmlText for Phase {
+    fn parse(text: &str) -> Option<Self> {
+        PHASES
+            .iter()
+            .find(|(_, code)| *code == text.trim())
+            .map(|(p, _)| *p)
     }
 
-    /// Parses the phase number as written in a GAEB file.
-    #[must_use]
-    pub fn parse(code: &str) -> Option<Self> {
-        match code.trim() {
-            "80" => Some(Self::Catalogue),
-            "81" => Some(Self::TenderSpecification),
-            "82" => Some(Self::CostEstimate),
-            "83" => Some(Self::RequestForBids),
-            "84" => Some(Self::Bid),
-            "85" => Some(Self::AlternativeBid),
-            "86" => Some(Self::ContractAward),
-            "87" => Some(Self::OrderConfirmation),
-            _ => None,
-        }
+    fn text(&self) -> String {
+        PHASES
+            .iter()
+            .find(|(p, _)| p == self)
+            .map_or_default(|(_, code)| (*code).to_owned())
     }
 }
 
 /// When and with which software a document was created.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Creation {
-    /// Creation date, e.g. `2009-01-05`.
+    /// Date, e.g. `2009-01-05`.
+    #[gaeb(path = "Date")]
     pub date: Option<String>,
-    /// Creation time, e.g. `14:00:00`.
+    /// Time, e.g. `14:00:00`.
+    #[gaeb(path = "Time")]
     pub time: Option<String>,
-    /// The software system that created the document (Programmsystem).
+    /// Programmsystem.
+    #[gaeb(path = "ProgSystem")]
     pub software: Option<String>,
-    /// The program that converted the data to GAEB XML (Umsetzprogramm).
+    /// Umsetzprogramm.
+    #[gaeb(path = "ProgName")]
     pub converter: Option<String>,
 }
 
-/// The project a document belongs to.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// A project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Project {
-    /// Short name of the project.
+    /// Short name.
+    #[gaeb(path = "NamePrj")]
     pub name: Option<String>,
-    /// Descriptive title of the project.
+    /// Identifier, since 3.3.
+    #[gaeb(path = "PrjID", since = "3.3")]
+    pub id: Option<String>,
+    /// Title.
+    #[gaeb(path = "LblPrj")]
     pub title: Option<String>,
-    /// Currency as ISO 4217 code, e.g. `EUR`.
+    /// ISO 4217 currency code.
+    #[gaeb(path = "Cur")]
     pub currency: Option<String>,
 }
 
 /// A bill of quantities (Leistungsverzeichnis).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub struct BillOfQuantities {
-    /// Identifier of the bill of quantities within the file.
+    /// Identifier within the file.
+    #[gaeb(attr = "ID")]
     pub id: Option<String>,
-    /// Short name of the bill of quantities.
+    /// Short name.
+    #[gaeb(path = "BoQInfo/Name")]
     pub name: Option<String>,
-    /// Descriptive title of the bill of quantities.
+    /// Title.
+    #[gaeb(path = "BoQInfo/LblBoQ")]
     pub title: Option<String>,
-    /// The categories or items of the top level.
+    /// Top level content.
+    #[gaeb(path = "BoQBody")]
     pub content: Content,
 }
 
-/// What a bill of quantities or a category contains.
-///
-/// A level holds either sub-categories or items, never both.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The content of one level: either categories or items.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Content {
-    /// Sub-categories, e.g. lots, sections or titles.
+    /// Sub-categories.
+    #[gaeb(path = "BoQCtgy")]
     Categories(Vec<Category>),
-    /// Items (Positionen).
+    /// Items.
+    #[gaeb(path = "Itemlist/Item")]
     Items(Vec<Item>),
 }
 
@@ -169,54 +177,68 @@ impl Default for Content {
     }
 }
 
-/// A category of a bill of quantities, e.g. a lot, section or title.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A category, e.g. a lot, section or title.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub struct Category {
-    /// Identifier of the category within the file.
+    /// Identifier within the file.
+    #[gaeb(attr = "ID")]
     pub id: Option<String>,
-    /// This level's part of the reference number (Ordnungszahl), e.g. `01`.
+    /// This level's part of the reference number.
+    #[gaeb(attr = "RNoPart")]
     pub number: String,
-    /// The sub-categories or items of this category.
+    /// Sub-categories or items.
+    #[gaeb(path = "BoQBody")]
     pub content: Content,
 }
 
-/// An item of a bill of quantities (Position).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An item (Position).
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub struct Item {
-    /// Identifier of the item within the file.
+    /// Identifier within the file.
+    #[gaeb(attr = "ID")]
     pub id: Option<String>,
-    /// The item's part of the reference number (Ordnungszahl), e.g. `0010`.
+    /// The item's part of the reference number.
+    #[gaeb(attr = "RNoPart")]
     pub number: String,
     /// Quantity.
+    #[gaeb(path = "Qty")]
     pub quantity: Option<Decimal>,
-    /// Unit of the quantity, e.g. `m2`.
+    /// Unit, e.g. `m2`.
+    #[gaeb(path = "QU")]
     pub unit: Option<String>,
 }
 
-/// A decimal number that keeps its written form.
-///
-/// `100.000` stays `100.000` when written again, so that reading and writing
-/// a file does not change it.
+/// A decimal number that keeps its written form, so `100.000` stays `100.000`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decimal(String);
 
 impl Decimal {
-    /// Creates a decimal from its written form.
-    ///
-    /// Returns `None` if the text is not a plain decimal number such as
-    /// `-12.500`.
+    /// The written form.
     #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
-        let text = text.trim();
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl XmlText for Decimal {
+    fn parse(text: &str) -> Option<Self> {
         let digits = text.strip_prefix('-').unwrap_or(text);
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, "0"));
         let all_digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
         (all_digits(whole) && all_digits(fraction)).then(|| Self(text.to_owned()))
     }
 
-    /// The written form of the number.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
+    fn text(&self) -> String {
+        self.0.clone()
+    }
+}
+
+impl XmlText for String {
+    fn parse(text: &str) -> Option<Self> {
+        Some(text.to_owned())
+    }
+
+    fn text(&self) -> String {
+        self.clone()
     }
 }

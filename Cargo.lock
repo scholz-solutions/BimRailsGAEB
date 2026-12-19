@@ -6,7 +6,17 @@ version = 4
 name = "bimrails-gaeb"
 version = "0.1.0"
 dependencies = [
+ "bimrails-gaeb-derive",
  "quick-xml",
+]
+
+[[package]]
+name = "bimrails-gaeb-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]

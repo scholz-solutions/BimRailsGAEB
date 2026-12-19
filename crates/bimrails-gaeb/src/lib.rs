@@ -1,14 +1,8 @@
-//! Core library for reading and writing GAEB data.
-//!
-//! GAEB XML is read into a central model ([`GaebDocument`]) and written back
-//! from it. The model follows the meaning of the data, not the structure of
-//! the XSD.
+//! Reading and writing GAEB DA XML through a central model.
 
 #![forbid(unsafe_code)]
 
 mod model;
-mod read;
-mod write;
 mod xml;
 
 use std::fmt;
@@ -17,8 +11,7 @@ pub use model::{
     BillOfQuantities, Category, Content, Creation, Decimal, GaebDocument, Item, Phase, Project,
     Version,
 };
-pub use read::read_str;
-pub use write::write_string;
+use xml::{XmlNode, XmlText};
 
 /// Returns the version of this crate.
 ///
@@ -30,6 +23,47 @@ pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Reads a GAEB XML document. Element order does not matter and unknown
+/// elements are skipped.
+///
+/// # Errors
+///
+/// If the text is not well-formed XML, or a required value is missing or invalid.
+pub fn read_str(text: &str) -> Result<GaebDocument, Error> {
+    let root = xml::parse(text)?;
+    let version_text = root
+        .children
+        .iter()
+        .find(|c| c.name == "GAEBInfo")
+        .and_then(|info| info.children.iter().find(|c| c.name == "Version"))
+        .map_or_default(|e| e.text.trim().to_owned());
+    let version = Version::parse(&version_text).ok_or(Error::InvalidValue(version_text))?;
+    GaebDocument::read(&root, version)
+}
+
+/// Writes a document as GAEB XML in its version, following Canonical XML 1.0.
+#[must_use]
+pub fn write_string(document: &GaebDocument) -> String {
+    let mut root = xml::Element::new("GAEB");
+    root.attributes
+        .push(("xmlns".to_owned(), namespace(document)));
+    document.write(&mut root, document.version);
+    let mut out = String::new();
+    xml::serialize(&root, &mut out);
+    out
+}
+
+fn namespace(document: &GaebDocument) -> String {
+    match document.version {
+        Version::V3_1 => "http://www.gaeb.de/GAEB_DA_XML/200407".to_owned(),
+        v => format!(
+            "http://www.gaeb.de/GAEB_DA_XML/DA{}/{}",
+            document.phase.text(),
+            v.text()
+        ),
+    }
+}
+
 /// An error while reading a GAEB document.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -38,12 +72,10 @@ pub enum Error {
     Xml(quick_xml::Error),
     /// The document is not well-formed XML.
     Malformed(&'static str),
-    /// The GAEB version is missing or unknown.
-    UnknownVersion(String),
-    /// The exchange phase is missing or unknown.
-    UnknownPhase(String),
-    /// A number cannot be read.
-    InvalidNumber(String),
+    /// A required element or attribute is missing.
+    Missing(String),
+    /// A value cannot be read.
+    InvalidValue(String),
 }
 
 impl fmt::Display for Error {
@@ -51,9 +83,8 @@ impl fmt::Display for Error {
         match self {
             Self::Xml(error) => write!(f, "XML error: {error}"),
             Self::Malformed(reason) => write!(f, "malformed XML: {reason}"),
-            Self::UnknownVersion(text) => write!(f, "unknown GAEB version: {text:?}"),
-            Self::UnknownPhase(text) => write!(f, "unknown exchange phase: {text:?}"),
-            Self::InvalidNumber(text) => write!(f, "invalid number: {text:?}"),
+            Self::Missing(name) => write!(f, "missing: {name}"),
+            Self::InvalidValue(text) => write!(f, "invalid value: {text:?}"),
         }
     }
 }
