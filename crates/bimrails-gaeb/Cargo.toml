@@ -8,3 +8,7 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+bimrails-gaeb-derive = { version = "0.1.0", path = "../bimrails-gaeb-derive" }
+quick-xml = "0.42"
