@@ -1,322 +1,250 @@
-//! Element tree, lenient parser, Canonical XML 1.0 writer and the traits the
-//! `Gaeb` derive builds on.
+//! Checks used by the generated version models, and the XML writer.
+//!
+//! Reading and writing XML is done by serde and quick-xml on the models that
+//! `bimrails-gaeb-codegen` generates from the annotations of the model.
 
-use quick_xml::escape::resolve_predefined_entity;
-use quick_xml::events::{BytesRef, BytesStart, Event};
-use quick_xml::{Reader, XmlVersion};
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+use serde::Serialize;
 
 use crate::{Error, Version};
 
-#[derive(Debug, Default)]
-pub(crate) struct Element {
-    pub(crate) name: String,
-    pub(crate) attributes: Vec<(String, String)>,
-    pub(crate) children: Vec<Element>,
-    pub(crate) text: String,
+/// Version and phase code of the document being written, and the IDs
+/// written so far.
+pub(crate) struct Ctx {
+    pub(crate) version: Version,
+    pub(crate) phase: &'static str,
+    pub(crate) ids: RefCell<HashSet<String>>,
 }
 
-impl Element {
-    pub(crate) fn new(name: &str) -> Self {
-        Self {
-            name: name.to_owned(),
-            ..Self::default()
+/// Writes the root element `GAEB`; empty elements get an end tag.
+pub(crate) fn serialize<T: Serialize>(root: &T) -> Result<String, Error> {
+    let mut out = String::new();
+    let mut serializer = quick_xml::se::Serializer::with_root(&mut out, Some("GAEB"))?;
+    serializer.expand_empty_elements(true);
+    root.serialize(serializer)?;
+    Ok(out)
+}
+
+/// Checks the rules of a field present `count` times: whether it exists in
+/// the version, whether it is forbidden or required, and its minimum and
+/// maximum count.
+pub(crate) fn check_rules(
+    count: usize,
+    available: bool,
+    forbidden: bool,
+    required: bool,
+    min: Option<usize>,
+    max: Option<usize>,
+) -> Result<(), String> {
+    if count > 0 && !available {
+        Err("not available in this version".to_owned())
+    } else if count > 0 && forbidden {
+        Err("not allowed in this version and phase".to_owned())
+    } else if count == 0 && required {
+        Err("missing".to_owned())
+    } else if let Some(min) = min.filter(|m| count < *m) {
+        Err(format!("{count} present, at least {min} needed"))
+    } else if let Some(max) = max.filter(|m| count > *m) {
+        Err(format!("{count} present, at most {max} allowed"))
+    } else {
+        Ok(())
+    }
+}
+
+// Value checks, one per XSD base type.
+
+pub(crate) fn check_max_len(text: &str, max: Option<usize>) -> Result<(), String> {
+    match max {
+        Some(max) if text.chars().count() > max => Err(format!(
+            "{} characters, at most {max} allowed",
+            text.chars().count()
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn all_digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The value without the leading and trailing white space that the XSD
+/// ignores for all types but strings (`whiteSpace` `collapse`).
+fn collapse(text: &str) -> &str {
+    text.trim_matches([' ', '\t', '\n', '\r'])
+}
+
+/// `xs:integer`.
+pub(crate) fn check_integer(text: &str) -> Result<(), String> {
+    let value = collapse(text);
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+    if all_digits(digits) {
+        Ok(())
+    } else {
+        Err(format!("{text:?} is not an integer"))
+    }
+}
+
+/// Integer within `range`, both ends included.
+pub(crate) fn check_range(text: &str, range: Option<(i64, i64)>) -> Result<(), String> {
+    check_integer(text)?;
+    match (range, collapse(text).parse::<i64>()) {
+        (Some((min, max)), Ok(n)) if (min..=max).contains(&n) => Ok(()),
+        (Some((min, max)), _) => Err(format!("{text:?} is not within {min}..{max}")),
+        (None, _) => Ok(()),
+    }
+}
+
+/// `xs:decimal` with at most `digits` total and fraction digits.
+pub(crate) fn check_digits(text: &str, digits: Option<(i64, i64)>) -> Result<(), String> {
+    let value = collapse(text);
+    let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let valid = (whole.is_empty() || all_digits(whole))
+        && (fraction.is_empty() || all_digits(fraction))
+        && !(whole.is_empty() && fraction.is_empty());
+    if !valid {
+        return Err(format!("{text:?} is not a decimal number"));
+    }
+    let Some((total_max, fraction_max)) = digits else {
+        return Ok(());
+    };
+    // The digit facets apply to the value: leading and trailing zeros do not count.
+    let whole = whole.trim_start_matches('0');
+    let fraction = fraction.trim_end_matches('0');
+    let total = whole.len() + fraction.len();
+    if i64::try_from(fraction.len()).unwrap_or(i64::MAX) > fraction_max {
+        Err(format!(
+            "{text:?} has more than {fraction_max} fraction digits"
+        ))
+    } else if i64::try_from(total).unwrap_or(i64::MAX) > total_max {
+        Err(format!("{text:?} has more than {total_max} digits"))
+    } else {
+        Ok(())
+    }
+}
+
+/// `xs:decimal`.
+pub(crate) fn check_decimal(text: &str) -> Result<(), String> {
+    check_digits(text, None)
+}
+
+/// Optional time zone at the end of a date or time.
+fn strip_zone(text: &str) -> Option<&str> {
+    if let Some(rest) = text.strip_suffix('Z') {
+        return Some(rest);
+    }
+    // A split inside a character cannot be a time zone.
+    if text.len() > 6 {
+        let (rest, zone) = text.split_at_checked(text.len() - 6)?;
+        let b = zone.as_bytes();
+        if (b[0] == b'+' || b[0] == b'-') && b[3] == b':' {
+            // At most 14 hours: -14:00 to +14:00.
+            let (h, m) = (&zone[1..3], &zone[4..6]);
+            let valid =
+                all_digits(h) && all_digits(m) && (h < "14" && m <= "59" || zone[1..] == *"14:00");
+            return valid.then_some(rest);
         }
     }
+    Some(text)
+}
 
-    fn attribute(&self, name: &str) -> Option<&str> {
-        self.attributes
-            .iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.as_str())
+/// `xs:date`, e.g. `2026-12-20`.
+pub(crate) fn check_date(text: &str) -> Result<(), String> {
+    let error = || format!("{text:?} is not a date");
+    let rest = strip_zone(collapse(text)).ok_or_else(error)?;
+    let rest = rest.strip_prefix('-').unwrap_or(rest);
+    let mut parts = rest.splitn(3, '-');
+    let (Some(y), Some(m), Some(d)) = (parts.next(), parts.next(), parts.next()) else {
+        return Err(error());
+    };
+    if y.len() < 4 || m.len() != 2 || d.len() != 2 || ![y, m, d].into_iter().all(all_digits) {
+        return Err(error());
+    }
+    let (Ok(year), Ok(month), Ok(day)) = (y.parse::<u64>(), m.parse::<u32>(), d.parse::<u32>())
+    else {
+        return Err(error());
+    };
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return Err(error()),
+    };
+    // There is no year 0000, and longer years have no leading zero.
+    if (1..=days).contains(&day) && year != 0 && !(y.len() > 4 && y.starts_with('0')) {
+        Ok(())
+    } else {
+        Err(error())
     }
 }
 
-/// A value written as element text or attribute value.
-pub(crate) trait XmlText: Sized {
-    fn parse(text: &str) -> Option<Self>;
-    fn text(&self) -> String;
-}
-
-/// A type mapped to an XML element.
-pub(crate) trait XmlNode: Sized {
-    fn read(e: &Element, v: Version) -> Result<Self, Error>;
-    fn write(&self, e: &mut Element, v: Version);
-}
-
-impl<T: XmlText> XmlNode for T {
-    fn read(e: &Element, _: Version) -> Result<Self, Error> {
-        let text = e.text.trim();
-        T::parse(text).ok_or_else(|| Error::InvalidValue(text.to_owned()))
+/// `xs:time`, e.g. `14:00:00` or `14:00:00.5+01:00`.
+pub(crate) fn check_time(text: &str) -> Result<(), String> {
+    let error = || format!("{text:?} is not a time");
+    let rest = strip_zone(collapse(text)).ok_or_else(error)?;
+    let (main, fraction) = rest.split_once('.').unwrap_or((rest, "0"));
+    let parts: Vec<&str> = main.split(':').collect();
+    let [h, m, s] = parts.as_slice() else {
+        return Err(error());
+    };
+    if [h, m, s].iter().any(|p| p.len() != 2 || !all_digits(p)) || !all_digits(fraction) {
+        return Err(error());
     }
-
-    fn write(&self, e: &mut Element, _: Version) {
-        e.text = self.text();
+    let midnight = *h == "24" && *m == "00" && *s == "00" && fraction.bytes().all(|b| b == b'0');
+    if (*h < "24" && *m < "60" && *s < "60") || midnight {
+        Ok(())
+    } else {
+        Err(error())
     }
 }
 
-/// How a field maps to elements: required, optional or repeated.
-pub(crate) trait Field: Sized {
-    fn read(found: &[&Element], path: &str, v: Version) -> Result<Self, Error>;
-    fn absent(name: &str) -> Result<Self, Error>;
-    fn write(&self, e: &mut Element, path: &str, v: Version);
+/// First character of an XML name without colon (`[\i-[:]]`): XML 1.0
+/// 5th edition, without the characters above U+FFFF, which not every
+/// validator accepts.
+fn is_name_start(c: char) -> bool {
+    matches!(c,
+        'A'..='Z' | '_' | 'a'..='z' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}'
+        | '\u{f8}'..='\u{2ff}' | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}'
+        | '\u{200c}'..='\u{200d}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
+        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}')
 }
 
-impl<T: XmlNode> Field for T {
-    fn read(found: &[&Element], path: &str, v: Version) -> Result<Self, Error> {
-        found
-            .first()
-            .map_or_else(|| Self::absent(path), |e| T::read(e, v))
-    }
-
-    fn absent(name: &str) -> Result<Self, Error> {
-        Err(Error::Missing(name.to_owned()))
-    }
-
-    fn write(&self, e: &mut Element, path: &str, v: Version) {
-        XmlNode::write(self, create(e, path, true), v);
-    }
+/// Further character of an XML name without colon (`[\c-[:]]`).
+fn is_name_char(c: char) -> bool {
+    is_name_start(c)
+        || matches!(c,
+            '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
-impl<T: XmlNode> Field for Option<T> {
-    fn read(found: &[&Element], _: &str, v: Version) -> Result<Self, Error> {
-        found.first().map(|e| T::read(e, v)).transpose()
-    }
-
-    fn absent(_: &str) -> Result<Self, Error> {
-        Ok(None)
-    }
-
-    fn write(&self, e: &mut Element, path: &str, v: Version) {
-        if let Some(value) = self {
-            Field::write(value, e, path, v);
-        }
+/// `xs:ID`: a name without colon, unique within the document.
+pub(crate) fn check_id(text: &str, cx: &Ctx) -> Result<(), String> {
+    let value = collapse(text);
+    let mut chars = value.chars();
+    if !(chars.next().is_some_and(is_name_start) && chars.all(is_name_char)) {
+        Err(format!("{text:?} is not an XML name"))
+    } else if !cx.ids.borrow_mut().insert(value.to_owned()) {
+        Err(format!("ID {text:?} is used twice"))
+    } else {
+        Ok(())
     }
 }
 
-impl<T: XmlNode> Field for Vec<T> {
-    fn read(found: &[&Element], _: &str, v: Version) -> Result<Self, Error> {
-        found.iter().map(|e| T::read(e, v)).collect()
-    }
-
-    fn absent(_: &str) -> Result<Self, Error> {
-        Ok(Vec::new())
-    }
-
-    fn write(&self, e: &mut Element, path: &str, v: Version) {
-        for value in self {
-            XmlNode::write(value, create(e, path, false), v);
-        }
-    }
-}
-
-/// How a field maps to an attribute: required or optional.
-pub(crate) trait AttrField: Sized {
-    fn read(value: Option<&str>, name: &str) -> Result<Self, Error>;
-    fn text(&self) -> Option<String>;
-}
-
-impl<T: XmlText> AttrField for T {
-    fn read(value: Option<&str>, name: &str) -> Result<Self, Error> {
-        let value = value.ok_or_else(|| Error::Missing(name.to_owned()))?;
-        T::parse(value).ok_or_else(|| Error::InvalidValue(value.to_owned()))
-    }
-
-    fn text(&self) -> Option<String> {
-        Some(XmlText::text(self))
-    }
-}
-
-impl<T: XmlText> AttrField for Option<T> {
-    fn read(value: Option<&str>, name: &str) -> Result<Self, Error> {
-        value
-            .map(|_| <T as AttrField>::read(value, name))
-            .transpose()
-    }
-
-    fn text(&self) -> Option<String> {
-        self.as_ref().map(XmlText::text)
-    }
-}
-
-/// The name of a field in version `v`, or `None` if the version lacks it.
-pub(crate) fn select(
-    v: Version,
-    default: &'static str,
-    overrides: &[(Version, &'static str)],
-    since: Option<Version>,
-    until: Option<Version>,
-) -> Option<&'static str> {
-    if since.is_some_and(|s| v < s) || until.is_some_and(|u| v > u) {
-        return None;
-    }
-    Some(
-        overrides
-            .iter()
-            .find(|(o, _)| *o == v)
-            .map_or(default, |(_, name)| name),
-    )
-}
-
-pub(crate) fn read_field<F: Field>(
-    e: &Element,
-    path: Option<&str>,
-    v: Version,
-) -> Result<F, Error> {
-    match path {
-        Some(path) => F::read(&find(e, path), path, v),
-        None => F::absent(""),
-    }
-}
-
-pub(crate) fn write_field<F: Field>(value: &F, e: &mut Element, path: Option<&str>, v: Version) {
-    if let Some(path) = path {
-        value.write(e, path, v);
-    }
-}
-
-pub(crate) fn read_attr<F: AttrField>(
-    e: &Element,
-    name: Option<&str>,
-    _: Version,
-) -> Result<F, Error> {
-    let name = name.unwrap_or_default();
-    F::read(e.attribute(name), name)
-}
-
-pub(crate) fn write_attr<F: AttrField>(value: &F, e: &mut Element, name: Option<&str>, _: Version) {
-    if let (Some(name), Some(text)) = (name, value.text()) {
-        e.attributes.push((name.to_owned(), text));
-    }
-}
-
-pub(crate) fn exists(e: &Element, path: &str) -> bool {
-    !find(e, path).is_empty()
-}
-
-/// All elements at `path`, matched by name in any order.
-fn find<'a>(e: &'a Element, path: &str) -> Vec<&'a Element> {
-    let mut current = vec![e];
-    for segment in path.split('/') {
-        current = current
-            .iter()
-            .flat_map(|c| c.children.iter().filter(move |child| child.name == segment))
-            .collect();
-    }
-    current
-}
-
-/// Creates the elements of `path`. Wrapper elements continue the last child
-/// of the same name; the last element does so only if `reuse` is set.
-fn create<'a>(e: &'a mut Element, path: &str, reuse: bool) -> &'a mut Element {
-    let segments: Vec<&str> = path.split('/').collect();
-    let mut current = e;
-    for (i, segment) in segments.iter().enumerate() {
-        let continue_last = (reuse || i + 1 < segments.len())
-            && current.children.last().is_some_and(|c| c.name == *segment);
-        if !continue_last {
-            current.children.push(Element::new(segment));
-        }
-        let last = current.children.len() - 1;
-        current = &mut current.children[last];
-    }
-    current
-}
-
-pub(crate) fn parse(text: &str) -> Result<Element, Error> {
-    let mut reader = Reader::from_str(text.strip_prefix('\u{feff}').unwrap_or(text));
-    let mut stack: Vec<Element> = Vec::new();
-    loop {
-        match reader.read_event()? {
-            Event::Start(start) => stack.push(open(&start)?),
-            Event::Empty(start) => {
-                let element = open(&start)?;
-                attach(&mut stack, element)?;
-            }
-            Event::End(_) => {
-                let element = stack.pop().ok_or(Error::Malformed("unexpected end tag"))?;
-                if stack.is_empty() {
-                    return Ok(element);
-                }
-                attach(&mut stack, element)?;
-            }
-            Event::Text(text) => push_text(&mut stack, &text.xml10_content()),
-            Event::CData(data) => push_text(&mut stack, &data.xml10_content()),
-            Event::GeneralRef(reference) => push_text(&mut stack, &resolve(&reference)?),
-            Event::Eof => return Err(Error::Malformed("no root element")),
-            Event::Comment(_) | Event::Decl(_) | Event::PI(_) | Event::DocType(_) => {}
-        }
-    }
-}
-
-fn open(start: &BytesStart<'_>) -> Result<Element, Error> {
-    let mut element = Element::new(start.local_name().into_inner());
-    for attribute in start.attributes() {
-        let attribute = attribute.map_err(quick_xml::Error::from)?;
-        let value = attribute.normalized_value(XmlVersion::Implicit1_0)?;
-        let name = attribute.key.local_name().into_inner().to_owned();
-        element.attributes.push((name, value.into_owned()));
-    }
-    Ok(element)
-}
-
-fn attach(stack: &mut [Element], element: Element) -> Result<(), Error> {
-    let parent = stack
-        .last_mut()
-        .ok_or(Error::Malformed("element outside of root"))?;
-    parent.children.push(element);
-    Ok(())
-}
-
-fn push_text(stack: &mut [Element], text: &str) {
-    if let Some(element) = stack.last_mut() {
-        element.text.push_str(text);
-    }
-}
-
-fn resolve(reference: &BytesRef<'_>) -> Result<String, Error> {
-    if let Some(character) = reference.resolve_char_ref()? {
-        return Ok(character.to_string());
-    }
-    resolve_predefined_entity(&reference.xml10_content())
-        .map(str::to_owned)
-        .ok_or(Error::Malformed("unknown entity reference"))
-}
-
-/// Serializes following Canonical XML 1.0: namespace declarations first,
-/// attributes sorted, no empty-element tags.
-pub(crate) fn serialize(e: &Element, out: &mut String) {
-    let mut attributes: Vec<&(String, String)> = e.attributes.iter().collect();
-    attributes.sort_by_key(|(name, _)| (name != "xmlns", name.as_str()));
-    out.push('<');
-    out.push_str(&e.name);
-    for (name, value) in attributes {
-        out.push(' ');
-        out.push_str(name);
-        out.push_str("=\"");
-        escape(out, value, true);
-        out.push('"');
-    }
-    out.push('>');
-    escape(out, &e.text, false);
-    for child in &e.children {
-        serialize(child, out);
-    }
-    out.push_str("</");
-    out.push_str(&e.name);
-    out.push('>');
-}
-
-fn escape(out: &mut String, text: &str, attribute: bool) {
-    for c in text.chars() {
-        match (c, attribute) {
-            ('&', _) => out.push_str("&amp;"),
-            ('<', _) => out.push_str("&lt;"),
-            ('>', false) => out.push_str("&gt;"),
-            ('"', true) => out.push_str("&quot;"),
-            ('\t', true) => out.push_str("&#x9;"),
-            ('\n', true) => out.push_str("&#xA;"),
-            ('\r', _) => out.push_str("&#xD;"),
-            _ => out.push(c),
-        }
+/// Part of a reference number: 1 to 14 letters, digits or underscores.
+pub(crate) fn check_rno_part(text: &str) -> Result<(), String> {
+    let value = collapse(text);
+    let valid = (1..=14).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if valid {
+        Ok(())
+    } else {
+        Err(format!(
+            "{text:?} is not 1 to 14 letters, digits or underscores"
+        ))
     }
 }
