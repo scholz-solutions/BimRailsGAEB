@@ -6,3 +6,6 @@ gaeb = "gaeb"
 # Names from the GAEB XML schema.
 absolut = "absolut"
 certific = "certific"
+accpt = "accpt"
+thi = "thi"
+wrk = "wrk"

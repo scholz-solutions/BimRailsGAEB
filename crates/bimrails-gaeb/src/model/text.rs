@@ -171,7 +171,7 @@ pub enum LineContent<C = NoComplement> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Span {
     /// The text, white space kept.
-    #[gaeb(text = "raw")]
+    #[gaeb(text, raw)]
     pub text: String,
     /// CSS class.
     #[gaeb(attr = "class", since = "3.2")]
@@ -416,7 +416,7 @@ pub enum CellContent<C = NoComplement> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Image {
     /// The encoded image data, white space kept.
-    #[gaeb(text = "raw")]
+    #[gaeb(text, raw)]
     pub data: String,
     /// Horizontal alignment.
     #[gaeb(attr = "align")]

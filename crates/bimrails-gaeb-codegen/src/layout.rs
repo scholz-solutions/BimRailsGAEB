@@ -7,7 +7,7 @@
 //! the model is kept.
 
 use crate::annotations::{FieldDef, Map};
-use crate::condition::{CondCx, available};
+use crate::condition::CondCx;
 use crate::{CTy, Gen, Inst, Kind, Res, Shape};
 
 /// Which model a tree is built for.
@@ -43,6 +43,8 @@ impl Tag {
 #[derive(Clone, Debug)]
 pub(crate) enum LeafTy {
     Text,
+    /// A struct written as plain text (`plain`).
+    Plain(Inst),
     Struct(Inst),
     OneOf(Inst),
     Version,
@@ -76,6 +78,20 @@ pub(crate) enum Item {
         inst: Inst,
     },
     Elem(Elem),
+    /// The fields of a struct inlined into this node by `flatten`, with
+    /// their layout. Reading also places repeated groups so.
+    Flat {
+        tag: Tag,
+        layout: usize,
+    },
+    /// Repeated groups of elements in the write model: their own node, and
+    /// in the XML one element after the other.
+    Group {
+        tag: Tag,
+        slot: String,
+        layout: usize,
+        node: Node,
+    },
 }
 
 #[derive(Debug, Default)]
@@ -139,10 +155,11 @@ impl Node {
     fn slot_name(&self, base: &str) -> String {
         let taken = |s: &str| {
             self.items.iter().any(|i| match i {
-                Item::Attr { slot, .. } => slot == s,
+                Item::Attr { slot, .. } | Item::Group { slot, .. } => slot == s,
                 Item::Elem(e) => e.slot == s,
                 Item::Text { .. } => s == "text",
                 Item::Value { .. } => s == "value",
+                Item::Flat { .. } => false,
             })
         };
         let mut name = base.to_owned();
@@ -164,9 +181,17 @@ impl Node {
                         item,
                     });
                 }
-                Item::Text { tag: t } | Item::Value { tag: t, .. } if *t == tag => {
+                Item::Text { tag: t } | Item::Value { tag: t, .. } | Item::Flat { tag: t, .. }
+                    if *t == tag =>
+                {
                     return Some(Access {
                         slots: Vec::new(),
+                        item,
+                    });
+                }
+                Item::Group { tag: t, slot, .. } if *t == tag => {
+                    return Some(Access {
+                        slots: vec![slot],
                         item,
                     });
                 }
@@ -186,6 +211,22 @@ impl Node {
             }
         }
         None
+    }
+
+    /// The node of the wrapper elements at `slots`.
+    pub(crate) fn at(&self, slots: &[&str]) -> Res<&Node> {
+        let mut cur = self;
+        for s in slots {
+            cur = cur
+                .items
+                .iter()
+                .find_map(|i| match i {
+                    Item::Elem(e) if e.slot == *s => Some(&e.sub),
+                    _ => None,
+                })
+                .ok_or("internal: wrapper expected")?;
+        }
+        Ok(cur)
     }
 
     /// Like [`Node::find`], but an error if the member has no item.
@@ -235,10 +276,21 @@ fn segments(path: &str) -> Vec<String> {
 
 /// A member to add to a node, collected before the node is changed.
 enum Plan {
-    Attr(String, Tag, bool),
+    Attr {
+        xml: String,
+        tag: Tag,
+        always: bool,
+    },
     Text(Tag),
     Value(Tag, String, Inst),
     Elem(Vec<String>, Leaf),
+    /// The fields of a struct below the wrappers at `segs`.
+    Flat {
+        segs: Vec<String>,
+        inner: Inst,
+        repeated: bool,
+        tag: Tag,
+    },
 }
 
 /// How a write model holds an element.
@@ -260,13 +312,14 @@ pub(crate) fn container(e: &Elem) -> Container {
     }
 }
 
-fn add_elem(node: &mut Node, segs: &[String], leaf: Leaf, mode: Mode) -> Res<()> {
-    let (first, rest) = segs.split_first().ok_or("empty path")?;
+/// Index of the element `xml` in `node` to add to, created if needed. Reading
+/// merges all elements of a name; writing only consecutive ones, and only
+/// wrappers or single elements.
+fn elem_index(node: &mut Node, xml: &str, wrapper: bool, vec: bool, mode: Mode) -> usize {
     let pos = match mode {
         Mode::Write(_) => match node.items.last() {
             Some(Item::Elem(e))
-                if &e.xml == first
-                    && (!rest.is_empty() || (!leaf.vec && !e.leaves.iter().any(|l| l.vec))) =>
+                if e.xml == xml && (wrapper || (!vec && !e.leaves.iter().any(|l| l.vec))) =>
             {
                 Some(node.items.len() - 1)
             }
@@ -275,28 +328,40 @@ fn add_elem(node: &mut Node, segs: &[String], leaf: Leaf, mode: Mode) -> Res<()>
         Mode::Read => node
             .items
             .iter()
-            .position(|i| matches!(i, Item::Elem(e) if &e.xml == first)),
+            .position(|i| matches!(i, Item::Elem(e) if e.xml == xml)),
     };
-    let idx = if let Some(i) = pos {
-        i
-    } else {
-        let slot = node.slot_name(&format!("e_{}", sanitize(first)));
+    pos.unwrap_or_else(|| {
+        let slot = node.slot_name(&format!("e_{}", sanitize(xml)));
         node.items.push(Item::Elem(Elem {
-            xml: first.clone(),
+            xml: xml.to_owned(),
             slot,
             ..Elem::default()
         }));
         node.items.len() - 1
-    };
+    })
+}
+
+/// The node inside the wrapper elements `segs`, created if needed.
+fn sub_node<'a>(mut node: &'a mut Node, segs: &[String], mode: Mode) -> Res<&'a mut Node> {
+    for seg in segs {
+        let idx = elem_index(node, seg, true, false, mode);
+        let Some(Item::Elem(e)) = node.items.get_mut(idx) else {
+            return Err("internal: element expected".into());
+        };
+        node = &mut e.sub;
+    }
+    Ok(node)
+}
+
+fn add_elem(node: &mut Node, segs: &[String], leaf: Leaf, mode: Mode) -> Res<()> {
+    let (last, wrappers) = segs.split_last().ok_or("empty path")?;
+    let node = sub_node(node, wrappers, mode)?;
+    let idx = elem_index(node, last, false, leaf.vec, mode);
     let Some(Item::Elem(e)) = node.items.get_mut(idx) else {
         return Err("internal: element expected".into());
     };
-    if rest.is_empty() {
-        e.leaves.push(leaf);
-        Ok(())
-    } else {
-        add_elem(&mut e.sub, rest, leaf, mode)
-    }
+    e.leaves.push(leaf);
+    Ok(())
 }
 
 impl Gen {
@@ -317,7 +382,7 @@ impl Gen {
             return Ok((format!("{owner}__{}", e.slot), Some(n)));
         }
         let ty = match &e.leaves[0].ty {
-            LeafTy::Text => "String".to_owned(),
+            LeafTy::Text | LeafTy::Plain(_) => "String".to_owned(),
             LeafTy::Struct(i) | LeafTy::OneOf(i) => self.ident(i),
             LeafTy::Version => return Err("internal: Version not merged".into()),
         };
@@ -343,7 +408,7 @@ impl Gen {
         let mut plan = Vec::new();
         for (j, var) in self.vars(e)?.iter().enumerate() {
             if let Mode::Write(v) = mode
-                && !available(var.since.as_ref(), var.until.as_ref(), v)
+                && !var.span.has(v)
             {
                 continue;
             }
@@ -371,19 +436,23 @@ impl Gen {
         let always = match mode {
             Mode::Read => false,
             Mode::Write(v) => {
-                if !available(f.since.as_ref(), f.until.as_ref(), v) {
+                if !f.span.has(v) {
                     return Ok(Vec::new());
                 }
                 let cx = CondCx {
                     v,
                     tc: self.tc(inst),
                 };
-                shape == Shape::One || cx.always(f.required.as_deref(), &self.phases(v)?)?
+                shape == Shape::One || cx.always(&f.required, &self.phases(v)?)
             }
         };
         Ok(match &f.map {
-            Map::Attr(n) => vec![Plan::Attr(n.clone(), tag, always)],
-            Map::Text(_) => vec![Plan::Text(tag)],
+            Map::Attr { name, .. } => vec![Plan::Attr {
+                xml: name.clone(),
+                tag,
+                always,
+            }],
+            Map::Text { .. } => vec![Plan::Text(tag)],
             Map::Children => {
                 let CTy::Inst(i) = inner else {
                     return Err("`children` needs a Vec of a choice".into());
@@ -399,11 +468,30 @@ impl Gen {
                     ..tag
                 })?
             }
+            Map::Flatten(n) => {
+                let CTy::Inst(i) = inner else {
+                    return Err("`flatten` needs a struct".into());
+                };
+                if shape == Shape::Opt {
+                    return Err("`flatten` needs a struct or a Vec of structs".into());
+                }
+                vec![Plan::Flat {
+                    segs: segments(n),
+                    inner: i.clone(),
+                    repeated: shape == Shape::Vec,
+                    tag,
+                }]
+            }
             Map::Element(n) | Map::OneOf(n) => vec![Plan::Elem(
                 segments(n),
                 Leaf {
                     tag,
-                    ty: self.leaf_ty(inner, matches!(f.map, Map::OneOf(_)))?,
+                    ty: match (mode, inner) {
+                        (Mode::Write(version), CTy::Inst(plain)) if Self::plain_in(f, version) => {
+                            LeafTy::Plain(plain.clone())
+                        }
+                        _ => self.leaf_ty(inner, matches!(f.map, Map::OneOf(_)))?,
+                    },
                     vec: shape == Shape::Vec,
                     always,
                 },
@@ -421,7 +509,7 @@ impl Gen {
                 .map_err(|e| e.or_at(&f.loc))?;
             plan.extend(p);
         }
-        apply(node, plan, mode)?;
+        self.apply(node, plan, mode)?;
         Ok(layout)
     }
 
@@ -429,7 +517,7 @@ impl Gen {
     fn add_one_of(&mut self, node: &mut Node, inst: &Inst, mode: Mode) -> Res<usize> {
         let layout = self.layout();
         let plan = self.one_of_plan(inst, mode, |j| Tag::new(layout, j))?;
-        apply(node, plan, mode)?;
+        self.apply(node, plan, mode)?;
         Ok(layout)
     }
 
@@ -451,6 +539,10 @@ impl Gen {
     /// Builds the content of merged elements.
     fn finalize(&mut self, node: &mut Node, mode: Mode) -> Res<()> {
         for item in &mut node.items {
+            if let Item::Group { node: group, .. } = item {
+                self.finalize(group, mode)?;
+                continue;
+            }
             let Item::Elem(e) = item else { continue };
             self.finalize(&mut e.sub, mode)?;
             if !e.is_merged() {
@@ -466,7 +558,7 @@ impl Gen {
                     LeafTy::Version => self.add_version(&mut m, mode)?,
                     LeafTy::Struct(i) => self.add_struct(&mut m, i, mode)?,
                     LeafTy::OneOf(i) => self.add_one_of(&mut m, i, mode)?,
-                    LeafTy::Text => {
+                    LeafTy::Text | LeafTy::Plain(_) => {
                         return Err(format!("text element `{}` is shared", e.xml).into());
                     }
                 };
@@ -474,6 +566,58 @@ impl Gen {
             }
             self.finalize(&mut m, mode)?;
             e.merged = Some(Merged { node: m, layouts });
+        }
+        Ok(())
+    }
+
+    /// Adds the planned members to `node`.
+    fn apply(&mut self, node: &mut Node, plan: Vec<Plan>, mode: Mode) -> Res<()> {
+        for p in plan {
+            match p {
+                Plan::Attr { xml, tag, always } => {
+                    let slot = format!("a_{}", sanitize(&xml));
+                    let twice = node
+                        .items
+                        .iter()
+                        .any(|i| matches!(i, Item::Attr { slot: s, .. } if *s == slot));
+                    if twice {
+                        return Err(format!("attribute `{xml}` twice in one element").into());
+                    }
+                    node.items.push(Item::Attr {
+                        xml,
+                        slot,
+                        tag,
+                        always,
+                    });
+                }
+                Plan::Text(tag) => node.items.push(Item::Text { tag }),
+                Plan::Value(tag, choice, inst) => {
+                    node.items.push(Item::Value { tag, choice, inst });
+                }
+                Plan::Elem(segs, leaf) => add_elem(node, &segs, leaf, mode)?,
+                Plan::Flat {
+                    segs,
+                    inner,
+                    repeated,
+                    tag,
+                } => {
+                    let sub = sub_node(node, &segs, mode)?;
+                    if repeated && mode != Mode::Read {
+                        let mut group = Node::default();
+                        let layout = self.add_struct(&mut group, &inner, mode)?;
+                        let slot = sub.slot_name(&format!("g_{}", sanitize(&inner.name)));
+                        sub.items.push(Item::Group {
+                            tag,
+                            slot,
+                            layout,
+                            node: group,
+                        });
+                    } else {
+                        let layout = self.add_struct(sub, &inner, mode)?;
+                        sub.items.push(Item::Flat { tag, layout });
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -489,31 +633,4 @@ impl Gen {
         self.finalize(&mut node, mode)?;
         Ok((node, layout))
     }
-}
-
-fn apply(node: &mut Node, plan: Vec<Plan>, mode: Mode) -> Res<()> {
-    for p in plan {
-        match p {
-            Plan::Attr(xml, tag, always) => {
-                let slot = format!("a_{}", sanitize(&xml));
-                let twice = node
-                    .items
-                    .iter()
-                    .any(|i| matches!(i, Item::Attr { slot: s, .. } if *s == slot));
-                if twice {
-                    return Err(format!("attribute `{xml}` twice in one element").into());
-                }
-                node.items.push(Item::Attr {
-                    xml,
-                    slot,
-                    tag,
-                    always,
-                });
-            }
-            Plan::Text(tag) => node.items.push(Item::Text { tag }),
-            Plan::Value(tag, choice, inst) => node.items.push(Item::Value { tag, choice, inst }),
-            Plan::Elem(segs, leaf) => add_elem(node, &segs, leaf, mode)?,
-        }
-    }
-    Ok(())
 }

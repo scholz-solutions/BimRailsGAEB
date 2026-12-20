@@ -11,7 +11,7 @@ use quote::{format_ident, quote};
 
 use crate::annotations::Map;
 use crate::layout::{Elem, Item, Leaf, LeafTy, Node, Tag, nested};
-use crate::{ArmContent, CTy, Gen, Inst, Kind, ROOT, Res, Shape, VERSION, id};
+use crate::{Arm, ArmContent, CTy, Gen, Inst, Kind, ROOT, Res, Shape, VERSION, id};
 
 impl Gen {
     /// Struct of a read node and of the nodes below it, with an enum of its
@@ -21,9 +21,16 @@ impl Gen {
         out: &mut Vec<TokenStream>,
         name: &str,
         node: &Node,
+        plain: bool,
     ) -> Res<()> {
         let mut fields = Vec::new();
         let mut variants = Vec::new();
+        if plain {
+            variants.push(quote!(
+                #[serde(rename = "$text")]
+                x_text(String)
+            ));
+        }
         let mut nested_nodes = Vec::new();
         let mut names = BTreeSet::new();
         let child = format_ident!("{name}__Child");
@@ -41,7 +48,7 @@ impl Gen {
                     pub(crate) text: String
                 }),
                 Item::Value { inst, .. } => {
-                    let arms = self.arms(inst)?;
+                    let arms = self.read_arms(inst)?;
                     let arms = arms.iter().filter(|arm| names.insert(arm.xml.clone()));
                     variants.extend(
                         arms.map(|arm| self.arm_variant(arm, &format_ident!("c_{}", arm.ident()))),
@@ -60,6 +67,8 @@ impl Gen {
                     let (xml, var, content) = (&e.xml, id(&e.slot), id(&content));
                     variants.push(quote!(#[serde(rename = #xml)] #var(#content)));
                 }
+                Item::Flat { .. } => {}
+                Item::Group { .. } => return Err("internal: group in the read model".into()),
             }
         }
         if !variants.is_empty() {
@@ -85,9 +94,18 @@ impl Gen {
             }
         });
         for (n, node) in nested_nodes {
-            self.read_node_types(out, &n, node)?;
+            self.read_node_types(out, &n, node, false)?;
         }
         Ok(())
+    }
+
+    /// The elements of a choice as read: the first variant of each element
+    /// name.
+    fn read_arms(&self, c: &Inst) -> Res<Vec<Arm>> {
+        let mut seen = BTreeSet::new();
+        let mut arms = self.arms(c)?;
+        arms.retain(|arm| seen.insert(arm.xml.clone()));
+        Ok(arms)
     }
 
     /// `match c { … }` converting a child `c` of the read node `owner` into
@@ -96,11 +114,7 @@ impl Gen {
         let rust = Self::rust(c);
         let child = format_ident!("{owner}__Child");
         let mut arms = Vec::new();
-        let mut seen = BTreeSet::new();
-        for arm in self.arms(c)? {
-            if !seen.insert(arm.xml.clone()) {
-                continue;
-            }
+        for arm in self.read_arms(c)? {
             let var = format_ident!("c_{}", arm.ident());
             let ctor = match arm.variant {
                 Some(j) => {
@@ -190,7 +204,7 @@ impl Gen {
                     let body = self.read_one_of_body(i, &m.node, layout, &mname, None)?;
                     Ok(quote!((|r: &read::#mtype| -> Result<Option<_>, Error> { #body })(#x)))
                 }
-                LeafTy::Text => Err("internal: text merged".into()),
+                LeafTy::Text | LeafTy::Plain(_) => Err("internal: text merged".into()),
             };
         }
         Ok(match (&leaf.ty, inner) {
@@ -286,15 +300,26 @@ impl Gen {
         })
     }
 
-    /// The value of an attribute.
-    fn read_attr(&self, node: &Node, tag: Tag, shape: Shape, inner: &CTy) -> Res<TokenStream> {
+    /// The value of an attribute; trimmed unless `raw`.
+    fn read_attr(
+        &self,
+        raw: bool,
+        node: &Node,
+        tag: Tag,
+        shape: Shape,
+        inner: &CTy,
+    ) -> Res<TokenStream> {
         let slot = id(node.get(tag)?.slots[0]);
-        let value = quote!(r.#slot.as_deref());
+        let value = if raw {
+            quote!(r.#slot.as_deref())
+        } else {
+            quote!(r.#slot.as_deref().map(str::trim))
+        };
         let parse = self.parse_text(inner, &quote!(t))?;
         Ok(match shape {
-            Shape::Opt => quote!(#value.map(str::trim).map(|t| #parse).transpose()?),
+            Shape::Opt => quote!(#value.map(|t| #parse).transpose()?),
             Shape::One => quote!({
-                let t = #value.map(str::trim).unwrap_or_default();
+                let t = #value.unwrap_or_default();
                 #parse?
             }),
             Shape::Vec => return Err("an attribute holds one value".into()),
@@ -336,13 +361,27 @@ impl Gen {
             let (shape, inner) = ty.shape();
             let tag = Tag::new(layout, m);
             let expr = match &f.map {
-                Map::Attr(_) => self.read_attr(node, tag, shape, inner)?,
-                Map::Text(raw) => self.read_text(*raw, shape, inner)?,
+                Map::Attr { raw, .. } => self.read_attr(*raw, node, tag, shape, inner)?,
+                Map::Text { raw } => self.read_text(*raw, shape, inner)?,
                 Map::Children => {
                     let CTy::Inst(c) = inner else {
                         return Err("`children` needs a Vec of a choice".into());
                     };
-                    let pick = self.read_choice_match(c, owner)?;
+                    let mut pick = self.read_choice_match(c, owner)?;
+                    if self.plain.contains(inst) {
+                        // Plain text of a version without structure.
+                        let p = self.plain_text(inst)?;
+                        let (var, holder) = (id(&p.variant), Self::rust(&p.holder));
+                        let (choice, text) = (Self::rust(&p.choice), id(&p.text));
+                        let child = format_ident!("{owner}__Child");
+                        pick = quote!(match c {
+                            read::#child::x_text(t) => Some(Ok(#choice::#var(#holder {
+                                #text: t.clone(),
+                                ..Default::default()
+                            }))),
+                            c => #pick,
+                        });
+                    }
                     quote! {
                         r.value
                             .iter()
@@ -364,6 +403,7 @@ impl Gen {
                         Shape::Vec => return Err("`one_of` holds one value".into()),
                     }
                 }
+                Map::Flatten(_) => self.read_flat(node, tag, shape, inner, owner)?,
                 Map::Element(_) | Map::OneOf(_) => {
                     let (acc, elem, leaf) = node.leaf(tag)?;
                     let found = Self::access_iter(&quote!(r), owner, &acc.slots);
@@ -381,6 +421,94 @@ impl Gen {
         }
         let rust = Self::rust(inst);
         Ok(quote!(#rust { #(#fields,)* }))
+    }
+
+    /// A `flatten` field: a struct from the elements of `r`, or groups of
+    /// them. A new group starts where an element comes before the previous
+    /// one in the struct, or repeats though it is single.
+    fn read_flat(
+        &self,
+        node: &Node,
+        tag: Tag,
+        shape: Shape,
+        inner: &CTy,
+        owner: &str,
+    ) -> Res<TokenStream> {
+        let CTy::Inst(inst) = inner else {
+            return Err("`flatten` needs a struct".into());
+        };
+        let acc = node.get(tag)?;
+        let Item::Flat { layout, .. } = acc.item else {
+            return Err("internal: flat item expected".into());
+        };
+        if shape == Shape::One {
+            if !acc.slots.is_empty() {
+                return Err("a single `flatten` struct has no path".into());
+            }
+            return self.read_struct_expr(inst, node, *layout, owner);
+        }
+        let parent = nested(owner, &acc.slots);
+        let pnode = node.at(&acc.slots)?;
+        let child = format_ident!("{parent}__Child");
+        let mut arms = Vec::new();
+        for item in &pnode.items {
+            match item {
+                Item::Elem(e) if e.leaves.iter().any(|l| l.tag.layout == *layout) => {
+                    let [leaf] = e.leaves.as_slice() else {
+                        return Err(format!("element `{}` is also outside the group", e.xml).into());
+                    };
+                    let (var, member, vec) = (id(&e.slot), leaf.tag.member, leaf.vec);
+                    arms.push(quote!(read::#child::#var(_) => Some((#member, #vec))));
+                }
+                Item::Value { tag: t, inst, .. } if t.layout == *layout => {
+                    let member = t.member;
+                    for arm in self.read_arms(inst)? {
+                        let var = format_ident!("c_{}", arm.ident());
+                        arms.push(quote!(read::#child::#var(..) => Some((#member, true))));
+                    }
+                }
+                _ => {}
+            }
+        }
+        let src = if acc.slots.is_empty() {
+            quote!(Some(r))
+        } else {
+            let iter = Self::access_iter(&quote!(r), owner, &acc.slots);
+            quote!(#iter.next())
+        };
+        let body = self.read_struct_expr(inst, pnode, *layout, &parent)?;
+        Ok(quote!({
+            struct G<'a> {
+                value: Vec<&'a read::#child>,
+            }
+            let mut groups: Vec<Vec<&read::#child>> = Vec::new();
+            if let Some(src) = #src {
+                let mut last: Option<usize> = None;
+                for c in &src.value {
+                    let Some((pos, repeated)) = (match c { #(#arms,)* _ => None }) else {
+                        continue;
+                    };
+                    let next = match last {
+                        None => true,
+                        Some(l) => pos < l || (pos == l && !repeated),
+                    };
+                    if next {
+                        groups.push(Vec::new());
+                    }
+                    last = Some(pos);
+                    if let Some(g) = groups.last_mut() {
+                        g.push(c);
+                    }
+                }
+            }
+            groups
+                .into_iter()
+                .map(|value| -> Result<_, Error> {
+                    let r = &G { value };
+                    Ok(#body)
+                })
+                .collect::<Result<Vec<_>, Error>>()?
+        }))
     }
 
     /// Statements returning the first variant of the `one_of` enum `e` whose
@@ -447,7 +575,6 @@ impl Gen {
                 let body = self.read_struct_expr(i, node, layout, &ident)?;
                 quote! {
                     pub(crate) fn #f(r: &read::#t, v: crate::Version) -> Result<#rust, Error> {
-                        let _ = v;
                         Ok(#body)
                     }
                 }
@@ -460,7 +587,6 @@ impl Gen {
                         r: &read::#t,
                         v: crate::Version,
                     ) -> Result<Option<#rust>, Error> {
-                        let _ = v;
                         #body
                     }
                 }
@@ -513,7 +639,7 @@ impl Gen {
         let mut fallback = quote!(Err(Error::InvalidValue(t.to_owned())));
         for var in self.vars(i)? {
             let v = id(&var.ident);
-            if var.other {
+            if var.other.is_some() {
                 fallback = quote!(Ok(#rust::#v(t.to_owned())));
             } else {
                 let value = var

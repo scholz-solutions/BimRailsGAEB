@@ -6,6 +6,7 @@
 //! Values the schema restricts are kept as read: required data is `Option`,
 //! numbers and dates are `String` and value lists have an `Other` variant.
 
+mod award;
 mod bill_of_quantities;
 mod catalogue;
 mod document;
@@ -16,6 +17,7 @@ mod text;
 
 use bimrails_gaeb_derive::Gaeb;
 
+pub use award::*;
 pub use bill_of_quantities::*;
 pub use catalogue::*;
 pub use document::*;

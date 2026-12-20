@@ -12,6 +12,7 @@ mod xml;
     non_camel_case_types,
     unreachable_code,
     unused_parens,
+    unused_variables,
     clippy::all,
     clippy::cognitive_complexity,
     clippy::pedantic,
@@ -89,6 +90,7 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
         version: document.version,
         phase: generated::code_Phase(&document.phase),
         ids: std::cell::RefCell::default(),
+        refs: std::cell::RefCell::default(),
     };
     let namespace = match cx.version {
         Version::V3_1_2007 | Version::V3_1_2009 => {

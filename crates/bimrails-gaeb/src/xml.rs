@@ -10,12 +10,22 @@ use serde::Serialize;
 
 use crate::{Error, Version};
 
-/// Version and phase code of the document being written, and the IDs
-/// written so far.
+/// Version and phase code of the document being written, and the IDs and
+/// references to IDs written so far.
 pub(crate) struct Ctx {
     pub(crate) version: Version,
     pub(crate) phase: &'static str,
     pub(crate) ids: RefCell<HashSet<String>>,
+    pub(crate) refs: RefCell<Vec<String>>,
+}
+
+/// Checks that every reference names an ID of the document.
+pub(crate) fn check_refs(cx: &Ctx) -> Result<(), Error> {
+    let ids = cx.ids.borrow();
+    match cx.refs.borrow().iter().find(|r| !ids.contains(*r)) {
+        Some(r) => Err(Error::invalid("", format!("reference {r:?} to no ID"))),
+        None => Ok(()),
+    }
 }
 
 /// Writes the root element `GAEB`; empty elements get an end tag.
@@ -27,33 +37,171 @@ pub(crate) fn serialize<T: Serialize>(root: &T) -> Result<String, Error> {
     Ok(out)
 }
 
-/// Checks the rules of a field present `count` times: whether it exists in
-/// the version, whether it is forbidden or required, and its minimum and
-/// maximum count.
-pub(crate) fn check_rules(
-    count: usize,
-    available: bool,
-    forbidden: bool,
-    required: bool,
-    min: Option<usize>,
-    max: Option<usize>,
-) -> Result<(), String> {
-    if count > 0 && !available {
-        Err("not available in this version".to_owned())
-    } else if count > 0 && forbidden {
-        Err("not allowed in this version and phase".to_owned())
-    } else if count == 0 && required {
-        Err("missing".to_owned())
-    } else if let Some(min) = min.filter(|m| count < *m) {
-        Err(format!("{count} present, at least {min} needed"))
-    } else if let Some(max) = max.filter(|m| count > *m) {
-        Err(format!("{count} present, at most {max} allowed"))
-    } else {
-        Ok(())
+/// A field or variant that does not exist in the version.
+pub(crate) const NOT_AVAILABLE: &str = "not available in this version";
+/// A field or variant that the phase does not allow.
+pub(crate) const NOT_ALLOWED: &str = "not allowed in this version and phase";
+
+/// A value that the version or phase does not allow.
+pub(crate) fn value_not_allowed(text: &str) -> String {
+    format!("value {text:?} not allowed in this version or phase")
+}
+
+/// The rules of a field in the version and phase written.
+pub(crate) struct Rules {
+    pub(crate) available: bool,
+    pub(crate) forbidden: bool,
+    pub(crate) required: bool,
+    pub(crate) min: Option<usize>,
+    pub(crate) max: Option<usize>,
+}
+
+impl Rules {
+    /// Checks the rules for a field present `count` times.
+    pub(crate) fn check(&self, count: usize) -> Result<(), String> {
+        if count > 0 && !self.available {
+            Err(NOT_AVAILABLE.to_owned())
+        } else if count > 0 && self.forbidden {
+            Err(NOT_ALLOWED.to_owned())
+        } else if count == 0 && self.required {
+            Err("missing".to_owned())
+        } else if let Some(min) = self.min.filter(|m| count < *m) {
+            Err(format!("{count} present, at least {min} needed"))
+        } else if let Some(max) = self.max.filter(|m| count > *m) {
+            Err(format!("{count} present, at most {max} allowed"))
+        } else {
+            Ok(())
+        }
     }
 }
 
-// Value checks, one per XSD base type.
+/// The formats of the annotation `format`, one per XSD base type or pattern.
+#[derive(Clone, Copy)]
+pub(crate) enum Format {
+    Date,
+    Time,
+    Integer,
+    Decimal,
+    Float,
+    YearMonth,
+    Id,
+    /// An ID of the document.
+    Idref,
+    RnoPart,
+    Numeric,
+    Alphanumeric,
+    Iban,
+    TakeoffRow,
+}
+
+impl Format {
+    pub(crate) fn check(self, text: &str, cx: &Ctx) -> Result<(), String> {
+        match self {
+            Self::Date => check_date(text),
+            Self::Time => check_time(text),
+            Self::Integer => check_integer(text),
+            Self::Decimal => check_digits(text, None),
+            Self::Float => check_float(text),
+            Self::YearMonth => check_year_month(text),
+            Self::Id => check_id(text, cx),
+            Self::Idref => check_idref(text, cx),
+            Self::RnoPart => check_rno_part(text),
+            Self::Numeric => check_pattern(text, "digits", |c| c.is_ascii_digit()),
+            Self::Alphanumeric => {
+                check_pattern(text, "letters or digits", |c| c.is_ascii_alphanumeric())
+            }
+            Self::Iban => check_iban(text),
+            Self::TakeoffRow => check_takeoff_row(text),
+        }
+    }
+}
+
+/// One of the allowed values, if restricted.
+pub(crate) fn check_values(text: &str, values: Option<&[&str]>) -> Result<(), String> {
+    match values {
+        Some(values) if !values.contains(&collapse(text)) => Err(value_not_allowed(text)),
+        _ => Ok(()),
+    }
+}
+
+/// Only characters matching `allowed`, possibly none.
+fn check_pattern(text: &str, what: &str, allowed: impl Fn(char) -> bool) -> Result<(), String> {
+    if collapse(text).chars().all(allowed) {
+        Ok(())
+    } else {
+        Err(format!("{text:?} has other characters than {what}"))
+    }
+}
+
+/// IBAN: two capital letters, two digits and 1 to 30 capital letters or
+/// digits.
+fn check_iban(text: &str) -> Result<(), String> {
+    let b = collapse(text).as_bytes();
+    let valid = (5..=34).contains(&b.len())
+        && b[..2].iter().all(u8::is_ascii_uppercase)
+        && b[2..4].iter().all(u8::is_ascii_digit)
+        && b[4..]
+            .iter()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+    if valid {
+        Ok(())
+    } else {
+        Err(format!("{text:?} is not an IBAN"))
+    }
+}
+
+/// Row of a quantity takeoff: 80 characters, the first 11 spaces. The
+/// schema replaces tabs and line breaks by spaces first (`normalizedString`).
+fn check_takeoff_row(text: &str) -> Result<(), String> {
+    let chars: Vec<char> = text
+        .chars()
+        .map(|c| {
+            if matches!(c, '\t' | '\n' | '\r') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    if chars.len() == 80 && chars[..11].iter().all(|c| *c == ' ') {
+        Ok(())
+    } else {
+        Err(format!(
+            "{text:?} is not 80 characters starting with 11 spaces"
+        ))
+    }
+}
+
+/// `xs:float`, e.g. `1.5E3`, `INF` or `NaN`.
+fn check_float(text: &str) -> Result<(), String> {
+    let value = collapse(text);
+    if matches!(value, "INF" | "-INF" | "NaN") {
+        return Ok(());
+    }
+    let (mantissa, exponent) = value.split_once(['e', 'E']).unwrap_or((value, "0"));
+    let exponent = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+    if check_digits(mantissa, None).is_ok() && all_digits(exponent) {
+        Ok(())
+    } else {
+        Err(format!("{text:?} is not a floating point number"))
+    }
+}
+
+/// `xs:gYearMonth`, e.g. `2026-12`.
+fn check_year_month(text: &str) -> Result<(), String> {
+    let error = || format!("{text:?} is not a year and month");
+    let rest = strip_zone(collapse(text)).ok_or_else(error)?;
+    let rest = rest.strip_prefix('-').unwrap_or(rest);
+    let (y, m) = rest.split_once('-').ok_or_else(error)?;
+    let valid = y.len() >= 4
+        && all_digits(y)
+        && y.bytes().any(|b| b != b'0')
+        && !(y.len() > 4 && y.starts_with('0'))
+        && m.len() == 2
+        && all_digits(m)
+        && ("01"..="12").contains(&m);
+    if valid { Ok(()) } else { Err(error()) }
+}
 
 pub(crate) fn check_max_len(text: &str, max: Option<usize>) -> Result<(), String> {
     match max {
@@ -76,7 +224,7 @@ fn collapse(text: &str) -> &str {
 }
 
 /// `xs:integer`.
-pub(crate) fn check_integer(text: &str) -> Result<(), String> {
+fn check_integer(text: &str) -> Result<(), String> {
     let value = collapse(text);
     let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
     if all_digits(digits) {
@@ -86,18 +234,28 @@ pub(crate) fn check_integer(text: &str) -> Result<(), String> {
     }
 }
 
-/// Integer within `range`, both ends included.
-pub(crate) fn check_range(text: &str, range: Option<(i64, i64)>) -> Result<(), String> {
+/// Integer within `range`, both ends included; `None` is no upper end.
+pub(crate) fn check_range(text: &str, range: Option<(i64, Option<i64>)>) -> Result<(), String> {
     check_integer(text)?;
-    match (range, collapse(text).parse::<i64>()) {
-        (Some((min, max)), Ok(n)) if (min..=max).contains(&n) => Ok(()),
-        (Some((min, max)), _) => Err(format!("{text:?} is not within {min}..{max}")),
-        (None, _) => Ok(()),
+    let value = collapse(text);
+    // Integers beyond `i64` are below any lower end when negative, and above
+    // any upper end else.
+    let n = value.parse::<i64>().unwrap_or(if value.starts_with('-') {
+        i64::MIN
+    } else {
+        i64::MAX
+    });
+    match range {
+        None => Ok(()),
+        Some((min, None)) if n >= min => Ok(()),
+        Some((min, None)) => Err(format!("{text:?} is less than {min}")),
+        Some((min, Some(max))) if (min..=max).contains(&n) => Ok(()),
+        Some((min, Some(max))) => Err(format!("{text:?} is not within {min}..{max}")),
     }
 }
 
 /// `xs:decimal` with at most `digits` total and fraction digits.
-pub(crate) fn check_digits(text: &str, digits: Option<(i64, i64)>) -> Result<(), String> {
+pub(crate) fn check_digits(text: &str, digits: Option<(usize, usize)>) -> Result<(), String> {
     let value = collapse(text);
     let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
@@ -114,20 +272,15 @@ pub(crate) fn check_digits(text: &str, digits: Option<(i64, i64)>) -> Result<(),
     let whole = whole.trim_start_matches('0');
     let fraction = fraction.trim_end_matches('0');
     let total = whole.len() + fraction.len();
-    if i64::try_from(fraction.len()).unwrap_or(i64::MAX) > fraction_max {
+    if fraction.len() > fraction_max {
         Err(format!(
             "{text:?} has more than {fraction_max} fraction digits"
         ))
-    } else if i64::try_from(total).unwrap_or(i64::MAX) > total_max {
+    } else if total > total_max {
         Err(format!("{text:?} has more than {total_max} digits"))
     } else {
         Ok(())
     }
-}
-
-/// `xs:decimal`.
-pub(crate) fn check_decimal(text: &str) -> Result<(), String> {
-    check_digits(text, None)
 }
 
 /// Optional time zone at the end of a date or time.
@@ -151,7 +304,7 @@ fn strip_zone(text: &str) -> Option<&str> {
 }
 
 /// `xs:date`, e.g. `2026-12-20`.
-pub(crate) fn check_date(text: &str) -> Result<(), String> {
+fn check_date(text: &str) -> Result<(), String> {
     let error = || format!("{text:?} is not a date");
     let rest = strip_zone(collapse(text)).ok_or_else(error)?;
     let rest = rest.strip_prefix('-').unwrap_or(rest);
@@ -183,7 +336,7 @@ pub(crate) fn check_date(text: &str) -> Result<(), String> {
 }
 
 /// `xs:time`, e.g. `14:00:00` or `14:00:00.5+01:00`.
-pub(crate) fn check_time(text: &str) -> Result<(), String> {
+fn check_time(text: &str) -> Result<(), String> {
     let error = || format!("{text:?} is not a time");
     let rest = strip_zone(collapse(text)).ok_or_else(error)?;
     let (main, fraction) = rest.split_once('.').unwrap_or((rest, "0"));
@@ -220,21 +373,35 @@ fn is_name_char(c: char) -> bool {
             '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
-/// `xs:ID`: a name without colon, unique within the document.
-pub(crate) fn check_id(text: &str, cx: &Ctx) -> Result<(), String> {
+/// An XML name without colon (`xs:NCName`), without white space around.
+fn name(text: &str) -> Result<&str, String> {
     let value = collapse(text);
     let mut chars = value.chars();
-    if !(chars.next().is_some_and(is_name_start) && chars.all(is_name_char)) {
-        Err(format!("{text:?} is not an XML name"))
-    } else if !cx.ids.borrow_mut().insert(value.to_owned()) {
-        Err(format!("ID {text:?} is used twice"))
+    if chars.next().is_some_and(is_name_start) && chars.all(is_name_char) {
+        Ok(value)
     } else {
-        Ok(())
+        Err(format!("{text:?} is not an XML name"))
     }
 }
 
+/// `xs:ID`: a name without colon, unique within the document.
+fn check_id(text: &str, cx: &Ctx) -> Result<(), String> {
+    if cx.ids.borrow_mut().insert(name(text)?.to_owned()) {
+        Ok(())
+    } else {
+        Err(format!("ID {text:?} is used twice"))
+    }
+}
+
+/// `xs:IDREF`: a name without colon that has to name an ID of the document;
+/// checked by [`check_refs`] when the document is written.
+fn check_idref(text: &str, cx: &Ctx) -> Result<(), String> {
+    cx.refs.borrow_mut().push(name(text)?.to_owned());
+    Ok(())
+}
+
 /// Part of a reference number: 1 to 14 letters, digits or underscores.
-pub(crate) fn check_rno_part(text: &str) -> Result<(), String> {
+fn check_rno_part(text: &str) -> Result<(), String> {
     let value = collapse(text);
     let valid = (1..=14).contains(&value.len())
         && value

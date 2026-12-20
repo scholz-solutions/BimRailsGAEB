@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use darling::util::Override;
+use darling::util::{Flag, Override};
 use darling::{FromDeriveInput, FromField, FromVariant};
 use proc_macro2::Span;
 use syn::spanned::Spanned;
 
-use crate::condition::{self, Clause};
+use crate::condition::{self, Cond, Valued, Versions};
 use crate::{Error, Res};
 
 /// Place of an annotation: file, line and column.
@@ -43,11 +43,11 @@ struct FieldAnn {
     ty: syn::Type,
     path: Option<String>,
     attr: Option<String>,
-    text: Option<Override<String>>,
-    #[darling(default)]
-    children: bool,
-    #[darling(default)]
-    one_of: bool,
+    text: Flag,
+    raw: Flag,
+    children: Flag,
+    one_of: Flag,
+    flatten: Flag,
     since: Option<String>,
     until: Option<String>,
     required: Option<Override<String>>,
@@ -60,6 +60,9 @@ struct FieldAnn {
     range: Option<String>,
     requires: Option<String>,
     excludes: Option<String>,
+    either: Option<String>,
+    values: Option<String>,
+    plain: Option<String>,
 }
 
 #[derive(FromVariant)]
@@ -68,8 +71,7 @@ struct VariantAnn {
     name: Option<String>,
     value: Option<String>,
     path: Option<String>,
-    #[darling(default)]
-    other: bool,
+    other: Option<Override<String>>,
     #[darling(default)]
     delegate: bool,
     since: Option<String>,
@@ -101,10 +103,37 @@ pub(crate) enum Ty {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum Map {
     Element(String),
-    Attr(String),
-    Text(bool),
+    /// Attribute; `raw` keeps white space.
+    Attr {
+        name: String,
+        raw: bool,
+    },
+    /// The element's own text; `raw` keeps white space.
+    Text {
+        raw: bool,
+    },
     Children,
     OneOf(String),
+    /// The fields of a struct inline, below the path.
+    Flatten(String),
+}
+
+/// How a field depends on other fields of its struct.
+#[derive(Clone, Copy)]
+pub(crate) enum LinkKind {
+    /// One of the others is present too.
+    Requires,
+    /// This or one of the others is present.
+    Either,
+    /// The other is not present too.
+    Excludes,
+}
+
+/// A link of a field to other fields, where `when` holds.
+pub(crate) struct Link {
+    pub(crate) kind: LinkKind,
+    pub(crate) when: Cond,
+    pub(crate) others: Vec<String>,
 }
 
 pub(crate) struct FieldDef {
@@ -112,33 +141,35 @@ pub(crate) struct FieldDef {
     pub(crate) ident: String,
     pub(crate) ty: Ty,
     pub(crate) map: Map,
-    pub(crate) since: Option<String>,
-    pub(crate) until: Option<String>,
-    pub(crate) required: Option<String>,
-    pub(crate) forbidden: Option<String>,
-    pub(crate) min: Option<String>,
-    pub(crate) max: Option<String>,
-    pub(crate) max_len: Option<String>,
-    pub(crate) format: Option<String>,
-    pub(crate) digits: Option<String>,
-    pub(crate) range: Option<String>,
-    pub(crate) requires: Option<String>,
-    pub(crate) excludes: Option<String>,
+    pub(crate) span: Versions,
+    pub(crate) required: Cond,
+    pub(crate) forbidden: Cond,
+    pub(crate) min: Valued<usize>,
+    pub(crate) max: Valued<usize>,
+    pub(crate) max_len: Valued<usize>,
+    /// One of [`FORMATS`].
+    pub(crate) format: Valued<String>,
+    pub(crate) digits: Valued<(usize, usize)>,
+    pub(crate) range: Valued<(i64, Option<i64>)>,
+    pub(crate) values: Valued<Vec<String>>,
+    pub(crate) links: Vec<Link>,
+    /// Versions in which the struct is written as plain text.
+    pub(crate) plain: Cond,
 }
 
 impl FieldDef {
     /// Path or attribute name.
     pub(crate) fn name(&self) -> &str {
         match &self.map {
-            Map::Element(n) | Map::Attr(n) | Map::OneOf(n) => n,
-            Map::Text(_) | Map::Children => "",
+            Map::Element(n) | Map::Attr { name: n, .. } | Map::OneOf(n) | Map::Flatten(n) => n,
+            Map::Text { .. } | Map::Children => "",
         }
     }
 
     /// Name in errors: path, or `@` and attribute name.
     pub(crate) fn label(&self) -> String {
         match &self.map {
-            Map::Attr(n) => format!("@{n}"),
+            Map::Attr { name, .. } => format!("@{name}"),
             _ => self.name().to_owned(),
         }
     }
@@ -151,11 +182,11 @@ pub(crate) struct VarDef {
     pub(crate) name: Option<String>,
     pub(crate) value: Option<String>,
     pub(crate) path: Option<String>,
-    pub(crate) other: bool,
+    /// `other` variant; it is written where the condition holds.
+    pub(crate) other: Option<Cond>,
     pub(crate) delegate: bool,
-    pub(crate) since: Option<String>,
-    pub(crate) until: Option<String>,
-    pub(crate) forbidden: Option<String>,
+    pub(crate) span: Versions,
+    pub(crate) forbidden: Cond,
 }
 
 pub(crate) enum Kind {
@@ -256,9 +287,7 @@ impl Model {
                 }
             }
         }
-        let model = Self { types };
-        model.check()?;
-        Ok(model)
+        Ok(Self { types })
     }
 
     fn type_def(file: &str, input: &syn::DeriveInput) -> Res<TypeDef> {
@@ -274,18 +303,31 @@ impl Model {
             })
             .transpose()?;
         let kind = match &input.data {
-            syn::Data::Struct(s) => Kind::Struct(
-                s.fields
+            syn::Data::Struct(s) => {
+                let fields = s
+                    .fields
                     .iter()
                     .map(|f| Self::field_def(file, f, param.as_deref()))
-                    .collect::<Res<_>>()?,
-            ),
+                    .collect::<Res<Vec<_>>>()?;
+                let unknown = fields.iter().find_map(|f| {
+                    let mut names = f.links.iter().flat_map(|l| &l.others);
+                    let name = names.find(|n| !fields.iter().any(|g| g.ident == **n))?;
+                    Some(Error::at(&f.loc, format!("unknown field `{name}`")))
+                });
+                if let Some(error) = unknown {
+                    return Err(error);
+                }
+                Kind::Struct(fields)
+            }
             syn::Data::Enum(e) => {
                 let vars = e
                     .variants
                     .iter()
                     .map(|v| Self::var_def(file, v, param.as_deref()))
                     .collect::<Res<Vec<_>>>()?;
+                if ann.choice && ann.one_of {
+                    return Err(Error::at(&loc, "`choice` and `one_of` exclude each other"));
+                }
                 if ann.choice {
                     Kind::Choice(vars)
                 } else if ann.one_of {
@@ -317,47 +359,76 @@ impl Model {
             .ident
             .as_ref()
             .ok_or_else(|| at("only named fields".to_owned()))?;
-        let map = if let Some(p) = &a.path {
-            if a.one_of {
+        let map = if a.flatten.is_present() {
+            Map::Flatten(a.path.clone().unwrap_or_else(|| ".".to_owned()))
+        } else if let Some(p) = &a.path {
+            if a.one_of.is_present() {
                 Map::OneOf(p.clone())
             } else {
                 Map::Element(p.clone())
             }
         } else if let Some(n) = &a.attr {
-            Map::Attr(n.clone())
-        } else if let Some(t) = &a.text {
-            Map::Text(matches!(t, Override::Explicit(s) if s == "raw"))
-        } else if a.children {
+            Map::Attr {
+                name: n.clone(),
+                raw: a.raw.is_present(),
+            }
+        } else if a.text.is_present() {
+            Map::Text {
+                raw: a.raw.is_present(),
+            }
+        } else if a.children.is_present() {
             Map::Children
-        } else if a.one_of {
+        } else if a.one_of.is_present() {
             Map::OneOf(".".to_owned())
         } else {
             return Err(at(
                 "missing `path`, `attr`, `text`, `children` or `one_of`".to_owned()
             ));
         };
-        let opt_lit = |l: &Option<syn::Lit>| l.as_ref().map(lit).transpose().map_err(at);
-        Ok(FieldDef {
-            ident: ident.to_string(),
-            ty: parse_ty(&a.ty, param).map_err(at)?,
-            map,
-            since: a.since.clone(),
-            until: a.until.clone(),
-            required: a.required.as_ref().map(|r| match r {
-                Override::Inherit => String::new(),
-                Override::Explicit(s) => s.clone(),
-            }),
-            forbidden: a.forbidden.clone(),
-            min: opt_lit(&a.min)?,
-            max: opt_lit(&a.max)?,
-            max_len: opt_lit(&a.max_len)?,
-            format: a.format.clone(),
-            digits: a.digits.clone(),
-            range: a.range.clone(),
-            requires: a.requires.clone(),
-            excludes: a.excludes.clone(),
-            loc,
-        })
+        if a.raw.is_present() && !matches!(map, Map::Attr { .. } | Map::Text { .. }) {
+            return Err(at("`raw` needs `attr` or `text`".to_owned()));
+        }
+        let generic = param.is_some();
+        let text = |l: &Option<syn::Lit>| l.as_ref().map(lit).transpose().map_err(at);
+        let (min, max, max_len) = (text(&a.min)?, text(&a.max)?, text(&a.max_len)?);
+        let number = |text: Option<&str>| Valued::parse(text, generic, condition::number);
+        let plain = cond(a.plain.as_deref(), generic).map_err(at)?;
+        if plain.beyond_versions() {
+            return Err(at("`plain` holds versions only".to_owned()));
+        }
+        let rules = || -> Result<FieldDef, String> {
+            Ok(FieldDef {
+                ident: ident.to_string(),
+                ty: parse_ty(&a.ty, param)?,
+                map,
+                span: Versions::parse(a.since.as_deref(), a.until.as_deref())?,
+                required: match &a.required {
+                    None => Cond::Never,
+                    Some(Override::Inherit) => Cond::Always,
+                    Some(Override::Explicit(t)) => Cond::parse(t, generic)?,
+                },
+                forbidden: cond(a.forbidden.as_deref(), generic)?,
+                min: number(min.as_deref())?,
+                max: number(max.as_deref())?,
+                max_len: number(max_len.as_deref())?,
+                format: Valued::parse(a.format.as_deref(), generic, |s| {
+                    if FORMATS.contains(&s) {
+                        Ok(s.to_owned())
+                    } else {
+                        Err(format!("unknown format `{s}`"))
+                    }
+                })?,
+                digits: Valued::parse(a.digits.as_deref(), generic, condition::digits)?,
+                range: Valued::parse(a.range.as_deref(), generic, condition::range)?,
+                values: Valued::parse(a.values.as_deref(), generic, |s| {
+                    Ok(s.split_whitespace().map(str::to_owned).collect())
+                })?,
+                links: links(&a, generic)?,
+                plain,
+                loc: loc.clone(),
+            })
+        };
+        rules().map_err(at)
     }
 
     fn var_def(file: &str, v: &syn::Variant, param: Option<&str>) -> Res<VarDef> {
@@ -370,6 +441,17 @@ impl Model {
             }
             _ => return Err(Error::at(&loc, "a variant holds one unnamed field or none")),
         };
+        let generic = param.is_some();
+        let rules = || -> Result<_, String> {
+            let other = match a.other {
+                None => None,
+                Some(Override::Inherit) => Some(Cond::Never),
+                Some(Override::Explicit(t)) => Some(Cond::parse(&t, generic)?),
+            };
+            let span = Versions::parse(a.since.as_deref(), a.until.as_deref())?;
+            Ok((other, span, cond(a.forbidden.as_deref(), generic)?))
+        };
+        let (other, span, forbidden) = rules().map_err(|e| Error::at(&loc, e))?;
         Ok(VarDef {
             loc,
             ident: v.ident.to_string(),
@@ -377,111 +459,69 @@ impl Model {
             name: a.name,
             value: a.value,
             path: a.path,
-            other: a.other,
+            other,
             delegate: a.delegate,
-            since: a.since,
-            until: a.until,
-            forbidden: a.forbidden,
+            span,
+            forbidden,
         })
     }
+}
 
-    /// Checks the syntax of all rules, so that later errors cannot come from
-    /// the annotations.
-    fn check(&self) -> Res<()> {
-        for def in self.types.values() {
-            match &def.kind {
-                Kind::Struct(fields) => {
-                    let names: Vec<String> = fields.iter().map(|f| f.ident.clone()).collect();
-                    for f in fields {
-                        check_field(f, &names, def.param.is_some())
-                            .map_err(|e| Error::at(&f.loc, e))?;
-                    }
+/// A condition if given, else never.
+fn cond(text: Option<&str>, generic: bool) -> Result<Cond, String> {
+    text.map_or(Ok(Cond::Never), |t| Cond::parse(t, generic))
+}
+
+/// The links of a field: `;`-separated parts with an optional `cond:` in
+/// front, alternatives separated by `|`; `excludes` names fields separated by
+/// spaces, each its own link.
+fn links(a: &FieldAnn, generic: bool) -> Result<Vec<Link>, String> {
+    let mut out = Vec::new();
+    for (kind, text) in [
+        (LinkKind::Requires, &a.requires),
+        (LinkKind::Either, &a.either),
+        (LinkKind::Excludes, &a.excludes),
+    ] {
+        for part in text.iter().flat_map(|t| t.split(';')) {
+            let (when, names) = match part.split_once(':') {
+                Some((c, names)) => (Cond::parse(c, generic)?, names),
+                None => (Cond::Always, part),
+            };
+            let groups: Vec<Vec<String>> = match kind {
+                LinkKind::Excludes => names
+                    .split_whitespace()
+                    .map(|n| vec![n.to_owned()])
+                    .collect(),
+                LinkKind::Requires | LinkKind::Either => {
+                    vec![names.split('|').map(|n| n.trim().to_owned()).collect()]
                 }
-                Kind::Choice(vars) | Kind::OneOf(vars) | Kind::Value(vars) => {
-                    for v in vars {
-                        check_versions(v.since.as_ref(), v.until.as_ref())
-                            .and_then(|()| check_flag(v.forbidden.as_ref(), def.param.is_some()))
-                            .map_err(|e| Error::at(&v.loc, e))?;
-                    }
-                }
+            };
+            for others in groups {
+                out.push(Link {
+                    kind,
+                    when: when.clone(),
+                    others,
+                });
             }
         }
-        Ok(())
     }
+    Ok(out)
 }
 
-fn check_versions(since: Option<&String>, until: Option<&String>) -> Result<(), String> {
-    for v in [since, until].into_iter().flatten() {
-        condition::span(v)?;
-    }
-    Ok(())
-}
-
-fn check_tc(clauses: &[Clause], generic: bool) -> Result<(), String> {
-    if !generic && clauses.iter().any(|c| c.tc) {
-        return Err("`tc` needs a type with a type parameter".to_owned());
-    }
-    Ok(())
-}
-
-fn check_flag(text: Option<&String>, generic: bool) -> Result<(), String> {
-    match text {
-        Some(t) if !t.is_empty() => check_tc(&condition::parse_cond(t)?, generic),
-        _ => Ok(()),
-    }
-}
-
-fn check_valued(
-    text: Option<&String>,
-    generic: bool,
-    value: impl Fn(&str) -> Result<(), String>,
-) -> Result<(), String> {
-    let Some(text) = text else {
-        return Ok(());
-    };
-    for (cond, v) in condition::valued_clauses(text) {
-        if let Some(cond) = cond {
-            check_tc(&[condition::parse_clause(cond)?], generic)?;
-        }
-        value(v)?;
-    }
-    Ok(())
-}
-
-fn check_field(f: &FieldDef, names: &[String], generic: bool) -> Result<(), String> {
-    check_versions(f.since.as_ref(), f.until.as_ref())?;
-    check_flag(f.required.as_ref(), generic)?;
-    check_flag(f.forbidden.as_ref(), generic)?;
-    let number = |s: &str| condition::number(s).map(drop);
-    check_valued(f.min.as_ref(), generic, number)?;
-    check_valued(f.max.as_ref(), generic, number)?;
-    check_valued(f.max_len.as_ref(), generic, number)?;
-    check_valued(f.digits.as_ref(), generic, |s| {
-        condition::pair(s, ",").map(drop)
-    })?;
-    check_valued(f.range.as_ref(), generic, |s| {
-        condition::pair(s, "..").map(drop)
-    })?;
-    if let Some(format) = &f.format
-        && !matches!(
-            format.as_str(),
-            "date" | "time" | "integer" | "decimal" | "id" | "rno_part"
-        )
-    {
-        return Err(format!("unknown format `{format}`"));
-    }
-    let known = |n: &str| {
-        if names.iter().any(|x| x == n) {
-            Ok(())
-        } else {
-            Err(format!("unknown field `{n}`"))
-        }
-    };
-    if let Some(r) = &f.requires {
-        r.split('|').try_for_each(|n| known(n.trim()))?;
-    }
-    if let Some(x) = &f.excludes {
-        x.split_whitespace().try_for_each(known)?;
-    }
-    Ok(())
-}
+/// The formats of `format`; each is the variant of `crate::xml::Format` with
+/// its name in camel case, e.g. `year_month` is `YearMonth`.
+pub(crate) const FORMATS: [&str; 13] = [
+    "date",
+    "time",
+    "integer",
+    "decimal",
+    "float",
+    "year_month",
+    "id",
+    "idref",
+    "rno_part",
+    "numeric",
+    "alphanumeric",
+    "iban",
+    "takeoff_row",
+];

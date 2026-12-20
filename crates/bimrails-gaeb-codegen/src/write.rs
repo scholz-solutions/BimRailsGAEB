@@ -9,8 +9,8 @@
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
-use crate::annotations::{FieldDef, Map, VarDef};
-use crate::condition::{self, CondCx, available};
+use crate::annotations::{FieldDef, LinkKind, Map, VarDef};
+use crate::condition::{Cond, CondCx};
 use crate::layout::{Container, Elem, Item, LeafTy, Node, Tag, container, nested};
 use crate::{Arm, ArmContent, CTy, Gen, Inst, Kind, ROOT, Res, Shape, VERSIONS, id, version_paths};
 
@@ -33,7 +33,64 @@ struct At<'a> {
     v: usize,
 }
 
+/// Calls the statements `fill`, which write `x` of type `rust` into `n` of
+/// type `node`, with the arguments `x` and `n`.
+fn fill_call(
+    rust: &TokenStream,
+    node: &TokenStream,
+    fill: &TokenStream,
+    x: &TokenStream,
+    n: &TokenStream,
+) -> TokenStream {
+    quote! {
+        (|x: &#rust, n: &mut #node| -> Result<(), Error> {
+            #fill
+            Ok(())
+        })(#x, #n)
+    }
+}
+
 impl Gen {
+    /// `pt_*`: the plain text of a struct, if it holds nothing else.
+    pub(crate) fn plain_fn(&self, i: &Inst) -> Res<TokenStream> {
+        let p = self.plain_text(i)?;
+        let (rust, choice, holder) = (Self::rust(i), Self::rust(&p.choice), Self::rust(&p.holder));
+        let (variant, text) = (id(&p.variant), id(&p.text));
+        let mut empty = Vec::new();
+        for (k, f) in self.fields(i)?.iter().enumerate() {
+            let field = id(&f.ident);
+            if k != p.children {
+                empty.push(match self.resolve(&f.ty, i.arg.as_ref())?.shape().0 {
+                    Shape::Opt => quote!(x.#field.is_none()),
+                    Shape::Vec => quote!(x.#field.is_empty()),
+                    Shape::One => quote!(true),
+                });
+            }
+        }
+        let children = id(&self.fields(i)?[p.children].ident);
+        let f = format_ident!("pt_{}", self.ident(i));
+        Ok(quote! {
+            pub(crate) fn #f(x: &#rust) -> Result<String, String> {
+                let refused = || "only plain text allowed in this version".to_owned();
+                if !(true #(&& #empty)*) {
+                    return Err(refused());
+                }
+                let mut out = String::new();
+                for c in &x.#children {
+                    match c {
+                        #choice::#variant(s)
+                            if *s == #holder { #text: s.#text.clone(), ..Default::default() } =>
+                        {
+                            out.push_str(&s.#text);
+                        }
+                        _ => return Err(refused()),
+                    }
+                }
+                Ok(out)
+            }
+        })
+    }
+
     /// Struct of a write node and of the nodes below it.
     pub(crate) fn write_node_types(
         &self,
@@ -65,6 +122,17 @@ impl Gen {
             .filter(|i| !matches!(i, Item::Attr { .. }));
         for item in attrs.into_iter().chain(others) {
             fields.push(match item {
+                Item::Flat { .. } => continue,
+                Item::Group { slot, node: g, .. } => {
+                    let group = format!("{name}__{slot}");
+                    out.push(self.write_group_type(&group, g)?);
+                    nested_nodes.push((group.clone(), g));
+                    let (items, slot) = (format_ident!("{group}__Item"), id(slot));
+                    quote! {
+                        #[serde(rename = "$value", skip_serializing_if = "Vec::is_empty")]
+                        pub(crate) #slot: Vec<#items>
+                    }
+                }
                 Item::Attr {
                     xml, slot, always, ..
                 } => {
@@ -106,6 +174,123 @@ impl Gen {
         Ok(())
     }
 
+    /// Enum of the elements of a repeated group, written one after the other;
+    /// choices are written as they are.
+    fn write_group_type(&self, group: &str, node: &Node) -> Res<TokenStream> {
+        let mut variants = Vec::new();
+        let mut untagged = Vec::new();
+        for item in &node.items {
+            variants.push(match item {
+                Item::Elem(e) => {
+                    let (content, _) = self.elem_content(e, group)?;
+                    let (xml, slot, content) = (&e.xml, id(&e.slot), id(&content));
+                    quote!(#[serde(rename = #xml)] #slot(#content))
+                }
+                Item::Value { choice, .. } => {
+                    // serde wants untagged variants last; the order of
+                    // variants does not matter.
+                    let choice = id(choice);
+                    untagged.push(quote!(#[serde(untagged)] value(#choice)));
+                    continue;
+                }
+                _ => return Err("a repeated group holds elements only".into()),
+            });
+        }
+        let name = format_ident!("{group}__Item");
+        Ok(quote! {
+            #[derive(serde::Serialize)]
+            pub(crate) enum #name {
+                #(#variants,)*
+                #(#untagged,)*
+            }
+        })
+    }
+
+    /// Statements writing a `flatten` field: a struct into the same node, or
+    /// each group into its own node and then its elements in order.
+    fn write_flat(
+        &self,
+        inner: &CTy,
+        values: &Member<'_>,
+        tag: Tag,
+        at: &At<'_>,
+    ) -> Res<TokenStream> {
+        let CTy::Inst(inst) = inner else {
+            return Err("`flatten` needs a struct".into());
+        };
+        let (rust, module) = (Self::rust(inst), id(VERSIONS[at.v].module));
+        let acc = at.node.get(tag)?;
+        let Member { items, all, .. } = values;
+        match acc.item {
+            Item::Flat { layout, .. } => {
+                let fill = self.fill_struct(inst, *layout, at)?;
+                let owner = id(at.owner);
+                let call = fill_call(
+                    &rust,
+                    &quote!(#module::#owner),
+                    &fill,
+                    &quote!(item),
+                    &quote!(&mut *n),
+                );
+                Ok(quote!(for item in #items { #call?; }))
+            }
+            Item::Group {
+                layout, node: g, ..
+            } => {
+                let group = format!(
+                    "{}__{}",
+                    acc.parent(at.owner),
+                    acc.slots[acc.slots.len() - 1]
+                );
+                let place = Self::place(at.node, &acc.slots);
+                let fill = self.fill_struct(
+                    inst,
+                    *layout,
+                    &At {
+                        node: g,
+                        owner: &group,
+                        v: at.v,
+                    },
+                )?;
+                let item_ty = format_ident!("{group}__Item");
+                let mut pushes = Vec::new();
+                for item in &g.items {
+                    pushes.push(match item {
+                        Item::Elem(e) => {
+                            let slot = id(&e.slot);
+                            let push = quote!(#place.push(#module::#item_ty::#slot(w)));
+                            match container(e) {
+                                Container::Plain => quote!({ let w = g.#slot; #push; }),
+                                Container::Opt => quote!(if let Some(w) = g.#slot { #push; }),
+                                Container::Vec => quote!(for w in g.#slot { #push; }),
+                            }
+                        }
+                        Item::Value { .. } => {
+                            quote!(for w in g.value { #place.push(#module::#item_ty::value(w)); })
+                        }
+                        _ => return Err("a repeated group holds elements only".into()),
+                    });
+                }
+                let group = id(&group);
+                let call = fill_call(
+                    &rust,
+                    &quote!(#module::#group),
+                    &fill,
+                    &quote!(item),
+                    &quote!(&mut g),
+                );
+                Ok(quote! {
+                    for item in &#all {
+                        let mut g = #module::#group::default();
+                        #call?;
+                        #(#pushes)*
+                    }
+                })
+            }
+            _ => Err("internal: flat item expected".into()),
+        }
+    }
+
     /// Enum of a choice in version `v`: one variant per element.
     pub(crate) fn write_choice_type(&self, c: &Inst, v: usize) -> Res<TokenStream> {
         let name = id(&self.choice_ident(c)?);
@@ -116,7 +301,7 @@ impl Gen {
         let mut variants = Vec::new();
         for arm in self.arms(c)? {
             if let (Some(vars), Some(j)) = (vars, arm.variant)
-                && !available(vars[j].since.as_ref(), vars[j].until.as_ref(), v)
+                && !vars[j].span.has(v)
             {
                 continue;
             }
@@ -142,7 +327,7 @@ impl Gen {
         for var in vars {
             let v = id(&var.ident);
             match &var.value {
-                _ if var.other => {
+                _ if var.other.is_some() => {
                     other = true;
                     texts.push(quote!(#rust::#v(t) => t.clone()));
                 }
@@ -172,18 +357,21 @@ impl Gen {
             let mut checks = Vec::new();
             for var in vars {
                 let ident = id(&var.ident);
-                if var.other {
-                    checks
-                        .push(quote!(#rust::#ident(t) => Err(format!("value {t:?} not allowed"))));
+                if let Some(when) = &var.other {
+                    let written = cx.flag(when);
+                    checks.push(quote! {
+                        #rust::#ident(t) => if #written {
+                            Ok(())
+                        } else {
+                            Err(format!("value {t:?} not allowed"))
+                        }
+                    });
                     continue;
                 }
                 let value = var.value.clone().unwrap_or_default();
-                let refused = quote!(Err(format!(
-                    "value {:?} not allowed in this version or phase",
-                    #value
-                )));
-                checks.push(if available(var.since.as_ref(), var.until.as_ref(), v) {
-                    let forbidden = cx.flag(var.forbidden.as_deref())?;
+                let refused = quote!(Err(crate::xml::value_not_allowed(#value)));
+                checks.push(if var.span.has(v) {
+                    let forbidden = cx.flag(&var.forbidden);
                     quote!(#rust::#ident => if #forbidden { #refused } else { Ok(()) })
                 } else {
                     quote!(#rust::#ident => #refused)
@@ -192,7 +380,6 @@ impl Gen {
             let k_fn = format_ident!("k_{}_{ident}", version.module);
             out.extend(quote! {
                 pub(crate) fn #k_fn(x: &#rust, cx: &Ctx) -> Result<(), String> {
-                    let _ = cx;
                     match x { #(#checks,)* }
                 }
             });
@@ -232,14 +419,21 @@ impl Gen {
         })
     }
 
-    /// Checks that a value enum `x` may be written in this version and phase.
-    fn check_value(&self, inner: &CTy, x: &TokenStream, label: &str, v: usize) -> TokenStream {
+    /// `Result<(), Error>` expression: whether a value enum `x` may be
+    /// written in this version and phase; `None` for other types.
+    fn check_value(
+        &self,
+        inner: &CTy,
+        x: &TokenStream,
+        label: &str,
+        v: usize,
+    ) -> Option<TokenStream> {
         match inner {
             CTy::Inst(i) if self.is_value(i) => {
                 let k = format_ident!("k_{}_{}", VERSIONS[v].module, self.ident(i));
-                quote!(#k(#x, cx).map_err(|r| Error::invalid(#label, r))?;)
+                Some(quote!(#k(#x, cx).map_err(|r| Error::invalid(#label, r))))
             }
-            _ => TokenStream::new(),
+            _ => None,
         }
     }
 
@@ -263,18 +457,25 @@ impl Gen {
                 Shape::Vec => quote!(let #count = x.#field.len();),
             });
         }
-        out.push(Self::links(fields)?);
+        out.push(Self::links(fields, &cx));
         for (member, (f, ty)) in fields.iter().zip(&types).enumerate() {
-            let avail = available(f.since.as_ref(), f.until.as_ref(), at.v);
+            let avail = f.span.has(at.v);
             let label = f.label();
-            let forbidden = cx.flag(f.forbidden.as_deref())?;
-            let required = cx.flag(f.required.as_deref())?;
-            let min = cx.valued(f.min.as_deref(), condition::number_lit)?;
-            let max = cx.valued(f.max.as_deref(), condition::number_lit)?;
+            let forbidden = cx.flag(&f.forbidden);
+            let required = cx.flag(&f.required);
+            let min = cx.valued(&f.min, |n| quote!(#n));
+            let max = cx.valued(&f.max, |n| quote!(#n));
             let count = count(f);
             out.push(quote! {
-                crate::xml::check_rules(#count, #avail, #forbidden, #required, #min, #max)
-                    .map_err(|r| Error::invalid(#label, r))?;
+                crate::xml::Rules {
+                    available: #avail,
+                    forbidden: #forbidden,
+                    required: #required,
+                    min: #min,
+                    max: #max,
+                }
+                .check(#count)
+                .map_err(|r| Error::invalid(#label, r))?;
             });
             if !avail {
                 continue;
@@ -289,9 +490,13 @@ impl Gen {
                 all: quote!(x.#field),
                 name: f.name(),
             };
-            let checks = self.value_checks(f, ty.shape().1, &cx, &values.items)?;
+            let checks = self
+                .value_checks(f, ty.shape().1, &cx, &values.items)
+                .map_err(|e| e.or_at(&f.loc))?;
             let tag = Tag::new(layout, member);
-            let write = self.write_field(&f.map, ty.shape(), &values, tag, at)?;
+            let write = self
+                .write_field(&f.map, ty.shape(), &values, tag, at)
+                .map_err(|e| e.or_at(&f.loc))?;
             out.push(quote! {
                 if #count > 0 {
                     #checks
@@ -302,43 +507,45 @@ impl Gen {
         Ok(quote!(#(#out)*))
     }
 
-    /// The links between fields: `requires`, then `excludes`.
-    fn links(fields: &[FieldDef]) -> Res<TokenStream> {
-        let find = |n: &str| {
-            fields
-                .iter()
-                .find(|f| f.ident == n)
-                .ok_or_else(|| format!("unknown field `{n}`"))
-        };
+    /// The links between fields: `requires`, `either`, then `excludes`;
+    /// each holds where its condition does.
+    fn links(fields: &[FieldDef], cx: &CondCx) -> TokenStream {
         let mut out = Vec::new();
         for f in fields {
-            let (present, label) = (count(f), f.label());
-            if let Some(requires) = &f.requires {
-                let others = requires
-                    .split('|')
-                    .map(|n| find(n.trim()))
-                    .collect::<Result<Vec<_>, _>>()?;
-                let absent = others.iter().map(|o| count(o));
+            for link in &f.links {
+                let when = cx.flag(&link.when);
+                // The names are checked when the annotations are read.
+                let others: Vec<&FieldDef> = link
+                    .others
+                    .iter()
+                    .filter_map(|n| fields.iter().find(|o| o.ident == *n))
+                    .collect();
+                let counts = others.iter().map(|o| count(o));
                 let names: Vec<String> = others.iter().map(|o| o.label()).collect();
-                let reason = format!("requires {}", names.join(" or "));
+                let names = names.join(" or ");
+                let (present, label) = (count(f), f.label());
+                let (violated, reason) = match link.kind {
+                    LinkKind::Requires => (
+                        quote!(#present > 0 #(&& #counts == 0)*),
+                        format!("requires {names}"),
+                    ),
+                    LinkKind::Either => (
+                        quote!(#present == 0 #(&& #counts == 0)*),
+                        format!("missing, or {names}"),
+                    ),
+                    LinkKind::Excludes => (
+                        quote!(#present > 0 #(&& #counts > 0)*),
+                        format!("not together with {names}"),
+                    ),
+                };
                 out.push(quote! {
-                    if #present > 0 #(&& #absent == 0)* {
-                        return Err(Error::invalid(#label, #reason));
-                    }
-                });
-            }
-            for n in f.excludes.iter().flat_map(|x| x.split_whitespace()) {
-                let other = find(n)?;
-                let reason = format!("not together with {}", other.label());
-                let other = count(other);
-                out.push(quote! {
-                    if #present > 0 && #other > 0 {
+                    if #when && #violated {
                         return Err(Error::invalid(#label, #reason));
                     }
                 });
             }
         }
-        Ok(quote!(#(#out)*))
+        quote!(#(#out)*)
     }
 
     /// Length, format, digits and range of each value of a field.
@@ -349,38 +556,66 @@ impl Gen {
         cx: &CondCx,
         items: &TokenStream,
     ) -> Res<TokenStream> {
-        if f.max_len.is_none() && f.format.is_none() && f.digits.is_none() && f.range.is_none() {
+        if !(f.max_len.is_set()
+            || f.format.is_set()
+            || f.digits.is_set()
+            || f.range.is_set()
+            || f.values.is_set())
+        {
             return Ok(TokenStream::new());
         }
-        if matches!(f.map, Map::Children | Map::OneOf(_)) {
+        if matches!(f.map, Map::Children | Map::OneOf(_) | Map::Flatten(_)) {
             return Err("value checks need a value field".into());
         }
         let label = f.label();
+        let text = match inner {
+            CTy::Inst(i) if !matches!(f.plain, Cond::Never) => {
+                if !Self::plain_in(f, cx.v) {
+                    return Ok(TokenStream::new());
+                }
+                let pt = format_ident!("pt_{}", self.ident(i));
+                quote!(#pt(item).map_err(|r| Error::invalid(#label, r))?)
+            }
+            _ => self.text_of(inner, &quote!(item))?,
+        };
         let invalid = quote!(.map_err(|r| Error::invalid(#label, r))?;);
         let mut checks = Vec::new();
-        if f.max_len.is_some() {
-            let n = cx.valued(f.max_len.as_deref(), condition::number_lit)?;
+        if f.max_len.is_set() {
+            let n = cx.valued(&f.max_len, |n| quote!(#n));
             checks.push(quote!(crate::xml::check_max_len(&text, #n) #invalid));
         }
-        if let Some(format) = &f.format {
-            let check = format_ident!("check_{format}");
-            // IDs are unique within the document: their check sees the others.
-            let args = if format == "id" {
-                quote!(&text, cx)
-            } else {
-                quote!(&text)
-            };
-            checks.push(quote!(crate::xml::#check(#args) #invalid));
+        if f.format.is_set() {
+            let format = cx.valued(&f.format, |name| {
+                let variant: String = name
+                    .split('_')
+                    .flat_map(|w| {
+                        let mut c = w.chars();
+                        c.next()
+                            .map(|h| h.to_ascii_uppercase())
+                            .into_iter()
+                            .chain(c)
+                    })
+                    .collect();
+                let variant = id(&variant);
+                quote!(crate::xml::Format::#variant)
+            });
+            checks.push(quote!(if let Some(format) = #format { format.check(&text, cx) #invalid }));
         }
-        if f.digits.is_some() {
-            let d = cx.valued(f.digits.as_deref(), |s| condition::pair_lit(s, ","))?;
+        if f.values.is_set() {
+            let values = cx.valued(&f.values, |list| quote!(&[#(#list),*][..]));
+            checks.push(quote!(crate::xml::check_values(&text, #values) #invalid));
+        }
+        if f.digits.is_set() {
+            let d = cx.valued(&f.digits, |(total, fraction)| quote!((#total, #fraction)));
             checks.push(quote!(crate::xml::check_digits(&text, #d) #invalid));
         }
-        if f.range.is_some() {
-            let r = cx.valued(f.range.as_deref(), |s| condition::pair_lit(s, ".."))?;
+        if f.range.is_set() {
+            let r = cx.valued(&f.range, |(min, max)| {
+                let max = max.map_or_else(|| quote!(None), |max| quote!(Some(#max)));
+                quote!((#min, #max))
+            });
             checks.push(quote!(crate::xml::check_range(&text, #r) #invalid));
         }
-        let text = self.text_of(inner, &quote!(item))?;
         Ok(quote! {
             for item in #items {
                 let text = #text;
@@ -401,19 +636,23 @@ impl Gen {
         let items = &values.items;
         let item = quote!(item);
         Ok(match map {
-            Map::Attr(_) => {
+            Map::Attr { .. } => {
                 let acc = at.node.get(tag)?;
                 let Item::Attr { always, .. } = acc.item else {
                     return Err("internal: attribute expected".into());
                 };
                 let slot = id(acc.slots[0]);
-                let check = self.check_value(inner, &item, &format!("@{}", values.name), at.v);
+                let check = self
+                    .check_value(inner, &item, &format!("@{}", values.name), at.v)
+                    .map(|c| quote!(#c?;));
                 let text = self.text_of(inner, &item)?;
                 let value = if *always { text } else { quote!(Some(#text)) };
                 quote!(for item in #items { #check n.#slot = #value; })
             }
-            Map::Text(_) => {
-                let check = self.check_value(inner, &item, "", at.v);
+            Map::Text { .. } => {
+                let check = self
+                    .check_value(inner, &item, "", at.v)
+                    .map(|c| quote!(#c?;));
                 let text = self.text_of(inner, &item)?;
                 quote!(for item in #items { #check n.text = #text; })
             }
@@ -434,18 +673,17 @@ impl Gen {
                     return Err("`one_of` needs an enum".into());
                 };
                 let fill = self.fill_one_of(e, tag.layout, Some(tag.member), at)?;
-                let (rust, module, owner) =
-                    (Self::rust(e), id(VERSIONS[at.v].module), id(at.owner));
-                quote! {
-                    for item in #items {
-                        (|x: &#rust, n: &mut #module::#owner| -> Result<(), Error> {
-                            #fill
-                            Ok(())
-                        })(item, &mut *n)
-                        .map_err(|e| e.within("."))?;
-                    }
-                }
+                let (module, owner) = (id(VERSIONS[at.v].module), id(at.owner));
+                let call = fill_call(
+                    &Self::rust(e),
+                    &quote!(#module::#owner),
+                    &fill,
+                    &quote!(item),
+                    &quote!(&mut *n),
+                );
+                quote!(for item in #items { #call.map_err(|e| e.within("."))?; })
             }
+            Map::Flatten(_) => self.write_flat(inner, values, tag, at)?,
             Map::Element(_) | Map::OneOf(_) => {
                 self.write_elements((shape, inner), values, tag, at)?
             }
@@ -485,14 +723,19 @@ impl Gen {
         let value = match (&leaf.ty, inner) {
             (LeafTy::Text, CTy::Str) => quote!(Ok::<_, Error>(item.clone())),
             (LeafTy::Text, CTy::Inst(inst)) => {
-                let ident = self.ident(inst);
-                let check = format_ident!("k_{module}_{ident}");
-                let text = format_ident!("t_{ident}");
-                quote!(#check(item, cx).map_err(|r| Error::invalid("", r)).map(|()| #text(item)))
+                let text = format_ident!("t_{}", self.ident(inst));
+                let check = self
+                    .check_value(inner, &quote!(item), "", at.v)
+                    .unwrap_or_else(|| quote!(Ok::<(), Error>(())));
+                quote!(#check.map(|()| #text(item)))
             }
             (LeafTy::Struct(inst), _) => {
                 let write = format_ident!("w_{module}_{}", self.ident(inst));
                 quote!(#write(item, cx))
+            }
+            (LeafTy::Plain(inst), _) => {
+                let pt = format_ident!("pt_{}", self.ident(inst));
+                quote!(#pt(item).map_err(|r| Error::invalid("", r)))
             }
             (LeafTy::OneOf(inst), _) => {
                 let ident = self.ident(inst);
@@ -555,20 +798,22 @@ impl Gen {
                 } else {
                     self.fill_one_of(inst, layout, None, at)?
                 };
-                let (rust, module, owner) =
-                    (Self::rust(inst), id(VERSIONS[at.v].module), id(at.owner));
+                let (module, owner) = (id(VERSIONS[at.v].module), id(at.owner));
+                let call = fill_call(
+                    &Self::rust(inst),
+                    &quote!(#module::#owner),
+                    &fill,
+                    &quote!(item),
+                    &quote!(m),
+                );
                 quote! {
                     for item in #items {
                         let m = #target;
-                        (|x: &#rust, n: &mut #module::#owner| -> Result<(), Error> {
-                            #fill
-                            Ok(())
-                        })(item, m)
-                        .map_err(|e| e.within(#name))?;
+                        #call.map_err(|e| e.within(#name))?;
                     }
                 }
             }
-            LeafTy::Text => return Err("internal: merged text".into()),
+            LeafTy::Text | LeafTy::Plain(_) => return Err("internal: merged text".into()),
         })
     }
 
@@ -590,15 +835,15 @@ impl Gen {
         for (j, var) in self.vars(e)?.iter().enumerate() {
             let ident = id(&var.ident);
             let path = var.path.as_deref().unwrap_or_default();
-            if !available(var.since.as_ref(), var.until.as_ref(), at.v) {
+            if !var.span.has(at.v) {
                 arms.push(quote! {
                     #rust::#ident(_) => {
-                        return Err(Error::invalid(#path, "not available in this version"));
+                        return Err(Error::invalid(#path, crate::xml::NOT_AVAILABLE));
                     }
                 });
                 continue;
             }
-            let forbidden = cx.flag(var.forbidden.as_deref())?;
+            let forbidden = cx.flag(&var.forbidden);
             let ty = var.ty.as_ref().ok_or("`one_of` variants hold a field")?;
             let ty = self.resolve(ty, e.arg.as_ref())?;
             let tag = match member {
@@ -620,8 +865,9 @@ impl Gen {
             let write = self.write_elements(ty.shape(), &values, tag, at)?;
             arms.push(quote! {
                 #rust::#ident(y) => {
-                    crate::xml::check_rules(1, true, #forbidden, false, None, None)
-                        .map_err(|r| Error::invalid(#path, r))?;
+                    if #forbidden {
+                        return Err(Error::invalid(#path, crate::xml::NOT_ALLOWED));
+                    }
                     #write
                 }
             });
@@ -652,7 +898,6 @@ impl Gen {
                 let fill = self.fill_struct(inst, layout, &at)?;
                 quote! {
                     pub(crate) fn #name(x: &#rust, cx: &Ctx) -> Result<#module::#ty, Error> {
-                        let _ = cx;
                         let mut node = #module::#ty::default();
                         let n = &mut node;
                         #fill
@@ -669,7 +914,6 @@ impl Gen {
                         n: &mut #module::#ty,
                         cx: &Ctx,
                     ) -> Result<(), Error> {
-                        let _ = cx;
                         #fill
                         Ok(())
                     }
@@ -705,7 +949,6 @@ impl Gen {
         };
         Ok(quote! {
             pub(crate) fn #name(x: &#rust, cx: &Ctx) -> Result<#module::#ty, Error> {
-                let _ = cx;
                 #body
             }
         })
@@ -732,7 +975,7 @@ impl Gen {
             // A delegate to an empty choice holds no value.
             return Ok(quote!(#rust::#ident(y) => match *y {}));
         };
-        let avail = available(var.since.as_ref(), var.until.as_ref(), cx.v);
+        let avail = var.span.has(cx.v);
         let pat = match (&var.ty, avail) {
             (None, _) => quote!(#rust::#ident),
             (Some(_), false) => quote!(#rust::#ident(_)),
@@ -740,20 +983,21 @@ impl Gen {
         };
         if !avail {
             return Ok(quote! {
-                #pat => Err(Error::invalid(#label, "not available in this version"))
+                #pat => Err(Error::invalid(#label, crate::xml::NOT_AVAILABLE))
             });
         }
-        let forbidden = cx.flag(var.forbidden.as_deref())?;
+        let forbidden = cx.flag(&var.forbidden);
         let (xml, variant) = (&arm.xml, arm.ident());
         let value = match &arm.content {
             ArmContent::Unit => quote!(Ok(#module::#ty::#variant)),
             ArmContent::Str => quote!(Ok(#module::#ty::#variant(y.clone()))),
             ArmContent::Value(inst) => {
-                let value = self.ident(inst);
-                let check = format_ident!("k_{module}_{value}");
-                let text = format_ident!("t_{value}");
+                let text = format_ident!("t_{}", self.ident(inst));
+                let check = self
+                    .check_value(&CTy::Inst(inst.clone()), &quote!(y), "", cx.v)
+                    .unwrap_or_else(|| quote!(Ok::<(), Error>(())));
                 quote! {
-                    #check(y, cx).map_err(|r| Error::invalid("", r).within(#xml))?;
+                    #check.map_err(|e| e.within(#xml))?;
                     Ok(#module::#ty::#variant(#text(y)))
                 }
             }
@@ -764,8 +1008,9 @@ impl Gen {
         };
         Ok(quote! {
             #pat => {
-                crate::xml::check_rules(1, true, #forbidden, false, None, None)
-                    .map_err(|r| Error::invalid(#label, r))?;
+                if #forbidden {
+                    return Err(Error::invalid(#label, crate::xml::NOT_ALLOWED));
+                }
                 #value
             }
         })
@@ -788,6 +1033,7 @@ impl Gen {
                 match cx.version {
                     #(#versions => {
                         let mut w = #writers(x, cx)?;
+                        crate::xml::check_refs(cx)?;
                         w.a_xmlns = xmlns.to_owned();
                         crate::xml::serialize(&w)
                     })*

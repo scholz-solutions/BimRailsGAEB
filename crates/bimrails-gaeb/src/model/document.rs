@@ -3,7 +3,10 @@
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::{BillOfQuantities, FormattedText, MultilineText, Party, Project};
+use super::{
+    AwardInfo, BillOfQuantities, Contractor, FormattedText, IndividualOrder, MultilineText, Owner,
+    Project, Requester, Site, WageChange,
+};
 use crate::Error;
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
@@ -21,26 +24,66 @@ pub struct Document {
     /// Exchange phase.
     #[gaeb(path = "Award/DP")]
     pub phase: Phase,
+    /// Information about the award.
+    #[gaeb(path = "Award/AwardInfo")]
+    pub award: Option<AwardInfo>,
+    /// Information about an individual order of a master agreement.
+    #[gaeb(
+        path = "Award/IndivAgrInfo",
+        since = "3.2",
+        forbidden = "80 83 84 85 86 87"
+    )]
+    pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
     #[gaeb(
         path = "Award/OWN",
         required = "3.2.. 86 87",
         forbidden = "84 | 3.2.. 85"
     )]
-    pub owner: Option<Party>,
+    pub owner: Option<Owner>,
+    /// The parties that need the work (Bedarfsträger).
+    #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
+    pub requesters: Vec<Requester>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
     #[gaeb(
         path = "Award/CTR",
         required = "3.2.. 84 86 87",
         forbidden = "3.2.. 83"
     )]
-    pub contractor: Option<Party>,
+    pub contractor: Option<Contractor>,
+    /// Construction sites and the places to notify about them.
+    #[gaeb(path = "Award", flatten, forbidden = "84 | 3.2.. 85")]
+    pub sites: Vec<Site>,
+    /// Additional texts of the award.
+    #[gaeb(path = "Award/AddText", forbidden = "84")]
+    pub award_texts: Vec<AdditionalText>,
     /// The bill of quantities.
     #[gaeb(path = "Award/BoQ", required = "3.1 | 84")]
     pub bill_of_quantities: Option<BillOfQuantities>,
+    /// A change of the wages and the prices it applies to.
+    #[gaeb(path = "Award/WgChange")]
+    pub wage_change: Option<WageChange>,
     /// Additional texts of the document.
     #[gaeb(path = "AddText", forbidden = "84")]
     pub additional_texts: Vec<AdditionalText>,
+    /// Whether white space in the document's texts is kept; without it, it
+    /// is kept in 3.1.
+    #[gaeb(attr = "xml:space", until = "3.1")]
+    pub white_space: Option<WhiteSpace>,
+}
+
+/// Handling of white space (`xml:space`).
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum WhiteSpace {
+    /// The application's default.
+    #[gaeb(value = "default")]
+    Default,
+    /// Kept as written.
+    #[gaeb(value = "preserve")]
+    Preserve,
+    /// A value outside the schema; not written.
+    #[gaeb(other)]
+    Other(String),
 }
 
 /// Version and edition of the GAEB DA XML standard.
@@ -81,9 +124,7 @@ impl Version {
             Self::V3_4 => "2026-09",
         }
     }
-}
 
-impl Version {
     /// The version read from the texts of `Version` and `VersDate` of
     /// `GAEBInfo`: the edition of 3.1 follows from both.
     pub(crate) fn read_texts(version: &str, date: &str) -> Result<Self, Error> {

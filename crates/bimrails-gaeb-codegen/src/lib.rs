@@ -12,9 +12,16 @@
 //! # Mapping of struct fields
 //! - `path = "A/B"`: child element path
 //! - `attr = "ID"`: attribute
-//! - `text`: the element's own text, trimmed; `text = "raw"` keeps white space
+//! - `text`: the element's own text, trimmed
+//! - `raw`: with `attr` or `text`, keeps white space instead of trimming
 //! - `children`: `Vec` of a `choice` enum, read from all children in document order
 //! - `one_of`: a `one_of` enum, read at `path` (default: the element itself)
+//! - `flatten`: the fields of a struct inline, below `path` if given; a `Vec`
+//!   of them is a repeated group of elements, read in document order, where
+//!   a new group starts at an element that comes earlier in the struct or
+//!   repeats though it is single
+//! - `plain = "3.1"`: in these versions the struct is written as plain text,
+//!   held in its `children` choice by the variant whose struct has `text`
 //!
 //! # Rules
 //! Conditions are described in the module `condition`. Valued rules take `cond: value`
@@ -23,9 +30,15 @@
 //! - `required`, `required = "cond"`, `forbidden = "cond"`
 //! - `min = "cond: 1 | 0"`, `max = 7`: number of elements or children
 //! - `max_len = 60`, `max_len = "3.1-2007: 20 | 60"`
-//! - `format = "date" | "time" | "integer" | "decimal" | "id" | "rno_part"`
-//! - `digits = "13,2"`, `range = "1..14"`
-//! - `requires = "a"` or `"a|b"`, `excludes = "a b"`
+//! - `format = "date"`, `format = "3.4: iban | alphanumeric"`: a variant of
+//!   `Format` in the crate's module `xml`, in snake case, e.g. `year_month`;
+//!   `idref` names an ID of the document
+//! - `digits = "13,2"`, `range = "1..14"`, `range = "1.."`
+//! - `values = "3.2..: Yes"`: the allowed texts, separated by spaces
+//! - links, each `;`-separated part with an optional `cond:` in front:
+//!   `requires = "a"` or `"a|b"` (one of them is present too), `either = "a"`
+//!   (this or one of them is present), `excludes = "a b"` (none of them is
+//!   present too), e.g. `requires = "3.1: a; 3.2..: b"`
 //!
 //! # Types
 //! - struct: element content; `#[gaeb(name = "X")]` also makes it a choice of element `X`
@@ -33,7 +46,8 @@
 //!   unit variants are empty elements, `delegate` variants hold another choice
 //! - `#[gaeb(one_of)]` enum: the first variant whose `path` is present
 //! - value enum: unit variants with `value = "…"` and an optional
-//!   `#[gaeb(other)] Other(String)` that is never written
+//!   `#[gaeb(other)] Other(String)` that is never written, or written where
+//!   the condition of `#[gaeb(other = "3.3..")]` holds
 
 mod annotations;
 mod condition;
@@ -48,7 +62,7 @@ use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
 use annotations::{FieldDef, Kind, Loc, Map, Model, Ty, TypeDef, VarDef};
-use condition::{CondCx, available};
+use condition::{Cond, CondCx};
 use layout::{Mode, Node};
 
 /// A version: its variant of `crate::Version`, the module of its write model
@@ -226,6 +240,18 @@ enum ArmContent {
     Struct(Inst),
 }
 
+/// Where a struct written as plain text holds its text.
+struct PlainText {
+    /// Index of the `children` field.
+    children: usize,
+    choice: Inst,
+    /// The variant whose struct holds the text.
+    variant: String,
+    holder: Inst,
+    /// The `text` field of that struct.
+    text: String,
+}
+
 /// An identifier from a generated name.
 fn id(name: &str) -> Ident {
     format_ident!("{name}")
@@ -250,6 +276,8 @@ struct Gen {
     insts: BTreeSet<Inst>,
     /// Choices used by `children` fields.
     choices: BTreeSet<Inst>,
+    /// Types also written as plain text in some versions (`plain`).
+    plain: BTreeSet<Inst>,
     next_layout: usize,
 }
 
@@ -266,6 +294,7 @@ impl Gen {
             empty,
             insts: BTreeSet::new(),
             choices: BTreeSet::new(),
+            plain: BTreeSet::new(),
             next_layout: 0,
         };
         g.collect(&Inst {
@@ -324,6 +353,7 @@ impl Gen {
         let d = self.def(&inst.name)?;
         let mut found = Vec::new();
         let mut choices = Vec::new();
+        let mut plain = Vec::new();
         match &d.kind {
             Kind::Struct(fields) => {
                 for f in fields {
@@ -334,6 +364,11 @@ impl Gen {
                         && let (Shape::Vec, CTy::Inst(i)) = t.shape()
                     {
                         choices.push(i.clone());
+                    }
+                    if !matches!(f.plain, Cond::Never)
+                        && let CTy::Inst(i) = t.shape().1
+                    {
+                        plain.push(i.clone());
                     }
                     found.push(t);
                 }
@@ -350,6 +385,7 @@ impl Gen {
             }
         }
         self.choices.extend(choices);
+        self.plain.extend(plain);
         for mut t in &found {
             while let CTy::Opt(x) | CTy::Vec(x) = t {
                 t = x;
@@ -413,14 +449,61 @@ impl Gen {
         let mut out = Vec::new();
         for var in self.vars(&inst)? {
             let Some(value) = &var.value else { continue };
-            if !available(var.since.as_ref(), var.until.as_ref(), v) {
-                continue;
-            }
-            if !cx.always(var.forbidden.as_deref(), std::slice::from_ref(value))? {
+            if var.span.has(v) && !cx.always(&var.forbidden, std::slice::from_ref(value)) {
                 out.push(value.clone());
             }
         }
         Ok(out)
+    }
+
+    /// Whether the field is written as plain text in version `v`.
+    fn plain_in(f: &FieldDef, v: usize) -> bool {
+        CondCx { v, tc: None }.always(&f.plain, &[String::new()])
+    }
+
+    /// How plain text is held by the struct `i`: the variant of its
+    /// `children` choice whose struct has a `text` field, e.g. a `span`.
+    fn plain_text(&self, i: &Inst) -> Res<PlainText> {
+        let error = || {
+            format!(
+                "`plain` needs `{}` to hold text in a `children` choice",
+                i.name
+            )
+        };
+        let (children, choice) = self
+            .fields(i)?
+            .iter()
+            .enumerate()
+            .find_map(|(k, f)| {
+                let t = self.resolve(&f.ty, i.arg.as_ref()).ok()?;
+                match (&f.map, t.shape()) {
+                    (Map::Children, (Shape::Vec, CTy::Inst(c))) => Some((k, c.clone())),
+                    _ => None,
+                }
+            })
+            .ok_or_else(error)?;
+        for var in self.vars(&choice)? {
+            let Some(Ok(CTy::Inst(s))) = var
+                .ty
+                .as_ref()
+                .map(|t| self.resolve(t, choice.arg.as_ref()))
+            else {
+                continue;
+            };
+            let Ok(fields) = self.fields(&s) else {
+                continue;
+            };
+            if let Some(text) = fields.iter().find(|f| matches!(f.map, Map::Text { .. })) {
+                return Ok(PlainText {
+                    children,
+                    choice: choice.clone(),
+                    variant: var.ident.clone(),
+                    holder: s.clone(),
+                    text: text.ident.clone(),
+                });
+            }
+        }
+        Err(error().into())
     }
 
     /// Name of the generated enum of a choice.
@@ -551,10 +634,18 @@ impl Gen {
         let mut read_types = Vec::new();
         let mut code = Vec::new();
         for (i, (node, layout)) in &read_tops {
-            self.read_node_types(&mut read_types, &self.ident(i), node)?;
+            self.read_node_types(
+                &mut read_types,
+                &self.ident(i),
+                node,
+                self.plain.contains(i),
+            )?;
             code.push(self.read_fn(i, node, *layout)?);
         }
         code.push(self.read_document(&read_tops)?);
+        for i in &self.plain {
+            code.push(self.plain_fn(i)?);
+        }
         for i in &insts {
             if self.is_value(i) {
                 code.push(self.parse_value_fn(i)?);

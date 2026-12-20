@@ -1,27 +1,61 @@
-//! Conditions of the rules and the code that tests them.
+//! Conditions of the rules: their syntax, and the code that tests them.
 //!
 //! A condition holds clauses separated by `|`. A clause lists versions
 //! (`3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.3`), phases (`84`, `!84`) and
 //! `tc` (the type parameter is not an empty choice). Versions are
 //! alternatives, phases are alternatives, everything else has to hold.
 //! Versions and `tc` are decided while generating, phases at run time.
+//!
+//! A valued rule holds `cond: value` clauses separated by `|`, and an
+//! unconditional value; its conditions are single clauses.
 
-use proc_macro2::{Literal, TokenStream};
+use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::{LAST, VERSIONS};
 
-#[derive(Default)]
+#[derive(Clone)]
 pub(crate) struct Clause {
     versions: Vec<(usize, usize)>,
     phases: Vec<String>,
     not_phases: Vec<String>,
-    pub(crate) tc: bool,
+    tc: bool,
+}
+
+/// When a rule holds.
+#[derive(Clone)]
+pub(crate) enum Cond {
+    Never,
+    Always,
+    When(Vec<Clause>),
+}
+
+/// A rule whose value depends on conditions; empty if not given.
+pub(crate) struct Valued<T>(Vec<(Option<Clause>, T)>);
+
+/// The versions a field or variant exists in (`since`, `until`).
+#[derive(Clone, Copy)]
+pub(crate) struct Versions {
+    from: usize,
+    to: usize,
+}
+
+impl Versions {
+    pub(crate) fn has(self, v: usize) -> bool {
+        (self.from..=self.to).contains(&v)
+    }
+
+    pub(crate) fn parse(since: Option<&str>, until: Option<&str>) -> Result<Self, String> {
+        Ok(Self {
+            from: since.map(span).transpose()?.map_or(0, |(a, _)| a),
+            to: until.map(span).transpose()?.map_or(LAST, |(_, b)| b),
+        })
+    }
 }
 
 /// Index range of a version name; a name also covers its editions, e.g. `3.1`
 /// covers `3.1-2007` and `3.1-2009`.
-pub(crate) fn span(name: &str) -> Result<(usize, usize), String> {
+fn span(name: &str) -> Result<(usize, usize), String> {
     let covered = |v: &str| v == name || v.strip_prefix(name).is_some_and(|e| e.starts_with('-'));
     let mut hits = (0..VERSIONS.len()).filter(|i| covered(VERSIONS[*i].name));
     let first = hits
@@ -30,26 +64,23 @@ pub(crate) fn span(name: &str) -> Result<(usize, usize), String> {
     Ok((first, hits.next_back().unwrap_or(first)))
 }
 
-/// Whether a field with `since` and `until` exists in version `v`.
-pub(crate) fn available(since: Option<&String>, until: Option<&String>, v: usize) -> bool {
-    let from = since.and_then(|s| span(s).ok()).map_or(0, |(a, _)| a);
-    let to = until.and_then(|u| span(u).ok()).map_or(LAST, |(_, b)| b);
-    (from..=to).contains(&v)
-}
-
 fn is_phase(t: &str) -> bool {
     t.len() == 2 && t.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Parses a condition.
-pub(crate) fn parse_cond(text: &str) -> Result<Vec<Clause>, String> {
-    text.split('|').map(parse_clause).collect()
-}
-
-pub(crate) fn parse_clause(text: &str) -> Result<Clause, String> {
-    let mut c = Clause::default();
+/// Parses a clause; `tc` only in a type with a type parameter (`generic`).
+fn parse_clause(text: &str, generic: bool) -> Result<Clause, String> {
+    let mut c = Clause {
+        versions: Vec::new(),
+        phases: Vec::new(),
+        not_phases: Vec::new(),
+        tc: false,
+    };
     for token in text.split_whitespace() {
         if token == "tc" {
+            if !generic {
+                return Err("`tc` needs a type with a type parameter".to_owned());
+            }
             c.tc = true;
         } else if let Some(rest) = token.strip_prefix('!') {
             if !is_phase(rest) {
@@ -75,14 +106,49 @@ pub(crate) fn parse_clause(text: &str) -> Result<Clause, String> {
     Ok(c)
 }
 
-/// The clauses of a valued rule: an optional condition and the value.
-pub(crate) fn valued_clauses(text: &str) -> Vec<(Option<&str>, &str)> {
-    text.split('|')
-        .map(|clause| match clause.split_once(':') {
-            Some((cond, value)) => (Some(cond), value.trim()),
-            None => (None, clause.trim()),
-        })
-        .collect()
+impl Cond {
+    pub(crate) fn parse(text: &str, generic: bool) -> Result<Self, String> {
+        Ok(Self::When(
+            text.split('|')
+                .map(|c| parse_clause(c, generic))
+                .collect::<Result<_, _>>()?,
+        ))
+    }
+
+    /// Whether the condition names phases or `tc`, not only versions.
+    pub(crate) fn beyond_versions(&self) -> bool {
+        match self {
+            Self::When(clauses) => clauses
+                .iter()
+                .any(|c| c.tc || !c.phases.is_empty() || !c.not_phases.is_empty()),
+            Self::Never | Self::Always => false,
+        }
+    }
+}
+
+impl<T> Valued<T> {
+    pub(crate) fn is_set(&self) -> bool {
+        !self.0.is_empty()
+    }
+
+    /// Parses `cond: value | value`; `value` parses one value.
+    pub(crate) fn parse(
+        text: Option<&str>,
+        generic: bool,
+        value: impl Fn(&str) -> Result<T, String>,
+    ) -> Result<Self, String> {
+        let Some(text) = text else {
+            return Ok(Self(Vec::new()));
+        };
+        let mut clauses = Vec::new();
+        for clause in text.split('|') {
+            clauses.push(match clause.split_once(':') {
+                Some((cond, v)) => (Some(parse_clause(cond, generic)?), value(v.trim())?),
+                None => (None, value(clause.trim())?),
+            });
+        }
+        Ok(Self(clauses))
+    }
 }
 
 pub(crate) fn number(text: &str) -> Result<usize, String> {
@@ -90,25 +156,26 @@ pub(crate) fn number(text: &str) -> Result<usize, String> {
         .map_err(|_| format!("`{text}` is not a number"))
 }
 
-pub(crate) fn pair(text: &str, sep: &str) -> Result<(i64, i64), String> {
-    let error = || format!("expected two numbers `a{sep}b`, got `{text}`");
-    let (a, b) = text.split_once(sep).ok_or_else(error)?;
+/// Total and fraction digits `a,b`.
+pub(crate) fn digits(text: &str) -> Result<(usize, usize), String> {
+    let error = || format!("expected two numbers `a,b`, got `{text}`");
+    let (a, b) = text.split_once(',').ok_or_else(error)?;
+    Ok((
+        a.trim().parse().map_err(|_| error())?,
+        b.trim().parse().map_err(|_| error())?,
+    ))
+}
+
+/// A range `a..b`, or `a..` without upper end.
+pub(crate) fn range(text: &str) -> Result<(i64, Option<i64>), String> {
+    let error = || format!("expected a range `a..b` or `a..`, got `{text}`");
+    let (a, b) = text.split_once("..").ok_or_else(error)?;
     let a = a.trim().parse().map_err(|_| error())?;
-    let b = b.trim().parse().map_err(|_| error())?;
+    let b = match b.trim() {
+        "" => None,
+        b => Some(b.parse().map_err(|_| error())?),
+    };
     Ok((a, b))
-}
-
-/// `usize` literal of a number.
-pub(crate) fn number_lit(text: &str) -> Result<TokenStream, String> {
-    let n = Literal::usize_suffixed(number(text)?);
-    Ok(quote!(#n))
-}
-
-/// `(i64, i64)` literal of a pair.
-pub(crate) fn pair_lit(text: &str, sep: &str) -> Result<TokenStream, String> {
-    let (a, b) = pair(text, sep)?;
-    let (a, b) = (Literal::i64_suffixed(a), Literal::i64_suffixed(b));
-    Ok(quote!((#a, #b)))
 }
 
 /// Context of a condition: version and `tc`.
@@ -118,22 +185,17 @@ pub(crate) struct CondCx {
 }
 
 impl CondCx {
-    fn has_version(&self, c: &Clause) -> bool {
-        c.versions.is_empty() || c.versions.iter().any(|(a, b)| (*a..=*b).contains(&self.v))
+    /// Whether the clause can hold in this version and type.
+    fn possible(&self, c: &Clause) -> bool {
+        (c.versions.is_empty() || c.versions.iter().any(|(a, b)| (*a..=*b).contains(&self.v)))
+            && (!c.tc || self.tc == Some(true))
     }
 
     /// `None` if the clause cannot hold in this version and type, else its
     /// run-time test; an empty test always holds.
-    fn clause(&self, c: &Clause) -> Result<Option<TokenStream>, String> {
-        if !self.has_version(c) {
-            return Ok(None);
-        }
-        if c.tc {
-            match self.tc {
-                None => return Err("`tc` needs a type with a type parameter".to_owned()),
-                Some(false) => return Ok(None),
-                Some(true) => {}
-            }
+    fn clause(&self, c: &Clause) -> Option<TokenStream> {
+        if !self.possible(c) {
+            return None;
         }
         let mut parts = Vec::new();
         if !c.phases.is_empty() {
@@ -144,52 +206,48 @@ impl CondCx {
         for p in &c.not_phases {
             parts.push(quote!(cx.phase != #p));
         }
-        Ok(Some(join(&parts, &quote!(&&))))
+        Some(join(&parts, &quote!(&&)))
     }
 
-    /// `bool` expression of `required` or `forbidden`: whether it holds.
-    pub(crate) fn flag(&self, text: Option<&str>) -> Result<TokenStream, String> {
-        let Some(text) = text else {
-            return Ok(quote!(false));
+    /// `bool` expression: whether the condition holds.
+    pub(crate) fn flag(&self, cond: &Cond) -> TokenStream {
+        let clauses = match cond {
+            Cond::Never => return quote!(false),
+            Cond::Always => return quote!(true),
+            Cond::When(clauses) => clauses,
         };
-        if text.is_empty() {
-            return Ok(quote!(true));
-        }
         let mut tests = Vec::new();
-        for c in parse_cond(text)? {
-            match self.clause(&c)? {
+        for c in clauses {
+            match self.clause(c) {
                 None => {}
-                Some(when) if when.is_empty() => return Ok(quote!(true)),
+                Some(when) if when.is_empty() => return quote!(true),
                 // `&&` binds stronger than `||`.
                 Some(when) => tests.push(when),
             }
         }
-        Ok(if tests.is_empty() {
+        if tests.is_empty() {
             quote!(false)
         } else {
             join(&tests, &quote!(||))
-        })
+        }
     }
 
     /// `Option<T>` expression of a valued rule: `if t1 { Some(v1) } else if …
     /// else { fallback }`, ending at the first clause that always holds.
-    pub(crate) fn valued(
+    pub(crate) fn valued<T>(
         &self,
-        text: Option<&str>,
-        value: impl Fn(&str) -> Result<TokenStream, String>,
-    ) -> Result<TokenStream, String> {
-        let Some(text) = text else {
-            return Ok(quote!(None));
-        };
+        rule: &Valued<T>,
+        value: impl Fn(&T) -> TokenStream,
+    ) -> TokenStream {
         let (mut tests, mut values) = (Vec::new(), Vec::new());
         let mut last = quote!(None);
-        for (cond, v) in valued_clauses(text) {
-            let v = value(v)?;
+        for (cond, v) in &rule.0 {
+            let v = value(v);
             let Some(cond) = cond else {
                 last = quote!(Some(#v));
                 continue;
             };
-            match self.clause(&parse_clause(cond)?)? {
+            match self.clause(cond) {
                 None => {}
                 Some(when) if when.is_empty() => {
                     last = quote!(Some(#v));
@@ -202,28 +260,25 @@ impl CondCx {
             }
         }
         if tests.is_empty() {
-            return Ok(last);
+            return last;
         }
-        Ok(quote!((#(if #tests { #values } else)* { #last })))
+        quote!((#(if #tests { #values } else)* { #last }))
     }
 
     /// Whether a condition holds in every phase of `phases`.
-    pub(crate) fn always(&self, text: Option<&str>, phases: &[String]) -> Result<bool, String> {
-        let Some(text) = text else {
-            return Ok(false);
+    pub(crate) fn always(&self, cond: &Cond, phases: &[String]) -> bool {
+        let clauses = match cond {
+            Cond::Never => return false,
+            Cond::Always => return true,
+            Cond::When(clauses) => clauses,
         };
-        if text.is_empty() {
-            return Ok(true);
-        }
-        let clauses = parse_cond(text)?;
-        Ok(phases.iter().all(|p| {
+        phases.iter().all(|p| {
             clauses.iter().any(|c| {
-                self.has_version(c)
-                    && (!c.tc || self.tc == Some(true))
+                self.possible(c)
                     && (c.phases.is_empty() || c.phases.contains(p))
                     && !c.not_phases.contains(p)
             })
-        }))
+        })
     }
 }
 
