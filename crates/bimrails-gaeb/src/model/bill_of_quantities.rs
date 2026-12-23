@@ -284,10 +284,6 @@ impl Write for Content {
             Self::Categories(entries) => write_entries(entries, element, cx),
             Self::Items(entries) => {
                 let mut list = Element::new(ITEMS);
-                let cx = &Cx {
-                    depth: cx.depth + 1,
-                    ..*cx
-                };
                 write_entries(entries, &mut list, cx).map_err(|e| e.within(ITEMS))?;
                 element.children.push(list);
                 Ok(())

@@ -48,7 +48,6 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
         within: "",
         role: "",
         raw: false,
-        depth: 1,
         ids: &ids,
     };
     // Where fields are found depends on the version.
@@ -80,7 +79,6 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
         within: "",
         role: "",
         raw: false,
-        depth: 1,
         ids: &ids,
     };
     let mut root = Element::new("GAEB");

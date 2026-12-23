@@ -19,8 +19,6 @@ pub(crate) struct Cx<'a> {
     pub(crate) role: &'static str,
     /// Whether white space around a text is kept when reading.
     pub(crate) raw: bool,
-    /// How deep the element is nested; counted when writing.
-    pub(crate) depth: usize,
     pub(crate) ids: &'a Ids,
 }
 
@@ -432,14 +430,11 @@ fn is_name_char(c: char) -> bool {
             '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
-/// An XML name without colon (`xs:NCName`), without white space around. Not
-/// every validator accepts digits of other scripts at the start.
+/// An XML name without colon (`xs:NCName`), without white space around.
 fn name(text: &str) -> Result<&str, String> {
     let value = trim(text);
     let mut chars = value.chars();
-    if (chars.next()).is_some_and(|c| is_name_start(c) && !c.is_numeric())
-        && chars.all(is_name_char)
-    {
+    if chars.next().is_some_and(is_name_start) && chars.all(is_name_char) {
         Ok(value)
     } else {
         Err(format!("{text:?} is not an XML name"))

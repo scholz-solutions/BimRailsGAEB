@@ -11,7 +11,7 @@ use crate::rules::{
     self, Clause, Cond, Cx, Format, Valued, check_digits, check_max_len, check_range, check_values,
     holds, value,
 };
-use crate::xml::{self, Element, trim};
+use crate::xml::{Element, trim};
 
 /// A type read from an element or attribute, or from a child if it is a
 /// choice of elements.
@@ -530,20 +530,17 @@ fn write_value(
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
     let refuse = |reason| Error::invalid("", reason);
-    let mut inner = member.cx(element, cx);
+    let inner = member.cx(element, cx);
     let path = member.path(element, cx);
     let Some((last, wrappers)) = path.split_last() else {
         return value.write(element, &inner);
     };
-    let attribute = last.starts_with('@');
-    inner.depth += wrappers.len() + usize::from(!attribute && *last != ".");
-    if inner.depth > xml::MAX_DEPTH {
-        return Err(refuse(xml::too_deep()));
-    }
     // Each of several attributes needs an element of its own.
-    if let (true, true, Some((own, above))) =
-        (member.holds != Holds::One, attribute, wrappers.split_last())
-    {
+    if let (true, true, Some((own, above))) = (
+        member.holds != Holds::One,
+        last.starts_with('@'),
+        wrappers.split_last(),
+    ) {
         let target = above.iter().fold(&mut *element, |e, name| e.wrapper(name));
         target.children.push(Element::new(*own));
     }

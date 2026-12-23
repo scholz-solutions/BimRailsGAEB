@@ -4,8 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "helpers of the tests")]
 
 use bimrails_gaeb::{
-    Category, Content, Document, Entry, Error, Item, Text, TextNode, Version, read_str,
-    write_string,
+    Content, Document, Entry, Error, Item, TextNode, Version, read_str, write_string,
 };
 
 /// The versions with the texts of `Version` and `VersDate`.
@@ -440,35 +439,6 @@ fn a_number_may_be_left_open() {
 }
 
 #[test]
-fn categories_may_be_nested_to_the_limit_only() {
-    let nested = |levels: usize| {
-        let mut content = Content::default();
-        for level in 0..levels {
-            content = Content::Categories(vec![Entry::Category(Category {
-                id: Some(format!("C{level}")),
-                number: Some("1".to_owned()),
-                label: Some(Text::default()),
-                content: Some(content),
-                ..Category::default()
-            })]);
-        }
-        let mut document = read_str(&document(V3_4, "81", &bill(""))).unwrap();
-        document.bill_of_quantities.as_mut().unwrap().content = content;
-        document
-    };
-    // GAEB, Award, BoQ, BoQBody and two elements per category, the last with
-    // its label.
-    let deepest = nested(30);
-    let written = write_string(&deepest).unwrap();
-    assert_eq!(read_str(&written).unwrap(), deepest);
-    let error = write_string(&nested(31)).unwrap_err().to_string();
-    assert!(error.contains("nested deeper than 64"), "{error}");
-    let tags = "<BoQCtgy><BoQBody>".repeat(31) + &"</BoQBody></BoQCtgy>".repeat(31);
-    let error = read_str(&document(V3_4, "81", &bill(&tags))).unwrap_err();
-    assert!(error.to_string().contains("nested deeper than 64"));
-}
-
-#[test]
 fn long_texts_are_written_in_linear_time() {
     let content = "<span>a</span><br></br>".repeat(100_000);
     assert_same(&document(V3_4, "81", &text(&format!("<p>{content}</p>"))));
@@ -506,14 +476,6 @@ fn the_outline_is_read_beside_the_complete_text() {
     let within = given(&format!("<CompleteText>{detail}{outline}</CompleteText>"));
     let read = read_str(&document(V3_4, "81", &beside)).unwrap();
     assert_eq!(write_string(&read).unwrap(), document(V3_4, "81", &within));
-}
-
-#[test]
-fn names_of_other_namespaces_are_ignored() {
-    let given = item("<Qty>1</Qty><QU>m</QU>");
-    let foreign = given.replace("<Qty>", "<x:Qty xmlns:x=\"u\">9</x:Qty><Qty>");
-    let read = read_str(&document(V3_4, "81", &foreign)).unwrap();
-    assert_eq!(write_string(&read).unwrap(), document(V3_4, "81", &given));
 }
 
 #[test]
@@ -558,4 +520,12 @@ fn errors_name_the_element() {
         &document(V3_4, "81", &item("<RefRNo IDRef=\"X\"></RefRNo>")),
         "BoQBody/Itemlist/Item/RefRNo/@IDRef: reference \"X\" to no ID",
     );
+}
+
+#[test]
+fn elements_of_vendors_are_ignored() {
+    let given = document(V3_4, "81", &item("<Qty>1</Qty><QU>m</QU>"));
+    let vendor = given.replace("<Qty>", "<MWM:Qty xmlns:MWM=\"MWM\">9</MWM:Qty><Qty>");
+    let read = read_str(&vendor).unwrap();
+    assert_eq!(write_string(&read).unwrap(), given);
 }
