@@ -35,9 +35,57 @@ just hooks   # install the Git hooks
 | `just dev` | Rebuild the Python extension after Rust changes |
 | `just fmt` | Format Rust, Python, TOML and Markdown |
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
-| `just test` | nextest, Rust doctests and pytest |
-| `just model-docs` | Update the diagram in `docs/model` after changes to the model |
+| `just test` | All tests |
+| `just fuzz` | All tests with many more random documents |
+| `just stubs` | Update the Python stubs after changes to what the Rust library exports |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
+
+## Python
+
+The crate `bindings/python` makes the library available in Python. The library
+itself knows nothing of Python; PyO3 is a dependency of the bindings only.
+
+- `build.rs` generates a class for each type of the model from its Rust source.
+- `src/functions.rs` wraps the functions, `src/lib.rs` lists what the module
+  exports.
+- `just stubs` generates `_core.pyi` from the compiled module. It shows the
+  whole Python API with types and documentation. CI fails if it is out of date.
+
+| Rust | Python |
+| --- | --- |
+| struct | immutable class; the constructor takes the fields as keywords |
+| enum with content, e.g. `Entry` | a class for each variant: `Entry.Item(item)` |
+| value list, e.g. `YesNo`, `Phase` | `str` with the text of the XML: `"Yes"`, `"83"` |
+| `Vec`, array | `tuple` |
+| field `class`, `from` | `class_`, `from_`, as they are keywords |
+| `Error` | `ValueError` |
+
+```python
+import bimrails_gaeb as gaeb
+
+document = gaeb.read_str(xml)
+creation = document.creation.__replace__(software="My program")
+document = document.__replace__(creation=creation)  # copy.replace in Python 3.13
+xml = gaeb.write_string(document)
+```
+
+Reading a field copies it, so objects are immutable: with mutable ones, a change
+to `document.project.name` would be lost without an error. For the same reason
+keep `bill.content` in a variable instead of reading it in every step of a loop.
+
+The functions release the GIL, so other Python threads run while Rust reads or
+writes. In `asyncio`, call them in a thread to keep the event loop running:
+
+```python
+document = await asyncio.to_thread(gaeb.read_str, xml)
+```
+
+## Tests
+
+All tests are [Hypothesis](https://hypothesis.readthedocs.io) tests: they draw
+GAEB files from the official XSDs and check rules that hold for every file.
+Other tests are not allowed. [The README of the
+tests](bindings/python/tests/README.md) lists them and says why each is there.
 
 ## License
 

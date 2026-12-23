@@ -16,7 +16,6 @@ RUN --mount=type=bind,source=tools,target=/tmp/tools \
         "https://github.com/cargo-bins/cargo-binstall/releases/download/v$(pin cargo-binstall)/cargo-binstall-$(uname -m)-unknown-linux-musl.tgz" \
     | tar -xz -C "${CARGO_HOME}/bin" cargo-binstall \
     && cargo binstall -y --disable-strategies compile \
-        "cargo-nextest@$(pin cargo-nextest)" \
         "cargo-deny@$(pin cargo-deny)" \
         "cargo-shear@$(pin cargo-shear)" \
     && rm -rf "${CARGO_HOME}/registry" "${CARGO_HOME}/git" \

@@ -1,0 +1,31 @@
+"""Canonical XML by libxml2, independent of the library."""
+
+from gaeb_schemas import XML_SPACE
+from lxml import etree
+
+# Text and attributes that `read_str` keeps unchanged; it drops the white space
+# around all others.
+RAW_TEXT = {"span", "Image", "image", "Style"}
+RAW_ATTRIBUTES = {("QTakeoff", "Row")}
+
+
+def canonical(document: etree._Element) -> str:
+    """The document as Canonical XML 1.0."""
+    return etree.tostring(document, method="c14n").decode()
+
+
+def expected(document: etree._Element) -> str:
+    """The XML the library has to write for a document.
+
+    This is Canonical XML 1.0 without the white space that the documentation of
+    `bimrails_gaeb::read_str` says is dropped.
+    """
+    document = etree.fromstring(canonical(document))
+    for node in document.iter():
+        name = etree.QName(node).localname
+        if name not in RAW_TEXT:
+            node.text = (node.text or "").strip(XML_SPACE)
+        for key, value in node.items():
+            if (name, key) not in RAW_ATTRIBUTES:
+                node.set(key, value.strip(XML_SPACE))
+    return canonical(document)

@@ -2,13 +2,29 @@
 //! entries (`crate::fields::Member`) made from them.
 
 use darling::util::{Flag, Override};
-use darling::{FromField, FromVariant};
+use darling::{FromField, FromMeta, FromVariant};
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::spanned::Spanned;
 use syn::{Error, Result};
 
 use crate::condition::{Cond, valued};
+
+/// Where a field or variant exists.
+#[derive(FromMeta)]
+struct Place {
+    only: Option<String>,
+    since: Option<String>,
+    until: Option<String>,
+}
+
+impl Place {
+    fn cond(&self) -> std::result::Result<Cond, String> {
+        let only = self.only.as_deref();
+        only.map_or_else(|| Ok(Cond::always()), Cond::parse)?
+            .during(self.since.as_deref(), self.until.as_deref())
+    }
+}
 
 /// The annotations of a field.
 #[derive(FromField)]
@@ -28,10 +44,9 @@ pub(crate) struct Field {
     wrapper: Flag,
     /// Where a text is written without elements.
     plain: Option<String>,
-    only: Option<String>,
-    since: Option<String>,
-    until: Option<String>,
-    pub(crate) required: Option<Override<String>>,
+    #[darling(flatten)]
+    place: Place,
+    required: Option<Override<String>>,
     forbidden: Option<String>,
     min: Option<String>,
     max: Option<String>,
@@ -43,10 +58,6 @@ pub(crate) struct Field {
     requires: Option<String>,
     either: Option<String>,
     excludes: Option<String>,
-    /// Identifies the object; makes the struct an entity.
-    pub(crate) key: Flag,
-    /// The entities whose key the value is, separated by spaces.
-    pub(crate) refers: Option<String>,
 }
 
 /// The annotations of a variant.
@@ -66,30 +77,10 @@ pub(crate) struct Variant {
     /// The variant takes all other texts; they are written where the
     /// condition holds.
     pub(crate) other: Option<Override<String>>,
-    only: Option<String>,
-    since: Option<String>,
-    until: Option<String>,
+    #[darling(flatten)]
+    place: Place,
     forbidden: Option<String>,
-    pub(crate) refers: Option<String>,
 }
-
-/// The formats; each is a variant of `crate::rules::Format` in camel case.
-const FORMATS: [&str; 14] = [
-    "date",
-    "time",
-    "integer",
-    "decimal",
-    "float",
-    "positive_float",
-    "year_month",
-    "id",
-    "idref",
-    "rno_part",
-    "numeric",
-    "alphanumeric",
-    "iban",
-    "takeoff_row",
-];
 
 type Tokens = std::result::Result<TokenStream, String>;
 
@@ -106,13 +97,17 @@ fn number(text: &str) -> Tokens {
     Ok(quote!(#n))
 }
 
+/// The variant of `crate::datatypes::Format` in snake case.
 fn format(text: &str) -> Tokens {
-    if !FORMATS.contains(&text) {
-        return Err(format!("unknown format `{text}`"));
+    let mut name = String::new();
+    for word in text.split('_') {
+        let mut chars = word.chars();
+        name.extend(chars.next().map(|c| c.to_ascii_uppercase()));
+        name.extend(chars);
     }
-    let words = text.split('_').map(|w| w[..1].to_uppercase() + &w[1..]);
-    let name = format_ident!("{}", words.collect::<String>());
-    Ok(quote!(crate::rules::Format::#name))
+    let name: syn::Ident =
+        syn::parse_str(&name).map_err(|_| format!("`{text}` is not a format"))?;
+    Ok(quote!(crate::datatypes::Format::#name))
 }
 
 /// Total and fraction digits `a,b`.
@@ -146,16 +141,6 @@ fn cond(text: Option<&str>) -> std::result::Result<Cond, String> {
     text.map_or(Ok(Cond::default()), Cond::parse)
 }
 
-/// The condition of `only`, `since` and `until`.
-fn only(
-    only: Option<&str>,
-    since: Option<&str>,
-    until: Option<&str>,
-) -> std::result::Result<Cond, String> {
-    only.map_or_else(|| Ok(Cond::always()), Cond::parse)?
-        .during(since, until)
-}
-
 impl Field {
     /// The table entry; `names` are the names of all fields.
     pub(crate) fn member(&self, names: &[String]) -> Result<TokenStream> {
@@ -171,11 +156,7 @@ impl Field {
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
         let plain = cond(self.plain.as_deref())?;
-        let only = only(
-            self.only.as_deref(),
-            self.since.as_deref(),
-            self.until.as_deref(),
-        )?;
+        let only = self.place.cond()?;
         let required = match &self.required {
             Some(Override::Inherit) => Cond::always(),
             Some(Override::Explicit(text)) => Cond::parse(text)?,
@@ -198,20 +179,22 @@ impl Field {
             raw: #raw,
             wrapper: #wrapper,
             plain: #plain,
-            only: #only,
-            required: #required,
-            forbidden: #forbidden,
-            min: #min,
-            max: #max,
-            max_len: #max_len,
-            format: #format,
-            digits: #digits,
-            range: #range,
-            values: #values,
-            links: &[#(#links),*],
             present: <#value::Value as crate::fields::Read>::present,
             variants: <#value::Value as crate::fields::Read>::members,
             holds: #value::HOLDS,
+            rules: crate::rules::Rules {
+                only: #only,
+                required: #required,
+                forbidden: #forbidden,
+                min: #min,
+                max: #max,
+                max_len: #max_len,
+                format: #format,
+                digits: #digits,
+                range: #range,
+                values: #values,
+                links: &[#(#links),*],
+            },
         }))
     }
 
@@ -238,8 +221,8 @@ impl Field {
                 let others = others
                     .map(index)
                     .collect::<std::result::Result<Vec<_>, _>>()?;
-                links.push(quote!(crate::fields::Link {
-                    kind: crate::fields::LinkKind::#kind,
+                links.push(quote!(crate::rules::Link {
+                    kind: crate::rules::LinkKind::#kind,
                     when: #when,
                     others: &[#(#others),*],
                 }));
@@ -269,26 +252,21 @@ impl Variant {
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let wrapper = self.wrapper.is_present();
         let format = valued(self.format.as_deref(), format)?;
-        let only = self.only()?;
+        let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?;
         Ok(quote!(crate::fields::Member {
             path: #path,
             role: #role,
             wrapper: #wrapper,
-            format: #format,
-            only: #only,
-            forbidden: #forbidden,
             holds: crate::fields::Holds::Variant,
+            rules: crate::rules::Rules {
+                format: #format,
+                only: #only,
+                forbidden: #forbidden,
+                ..crate::rules::Rules::NONE
+            },
             ..crate::fields::Member::NEW
         }))
-    }
-
-    fn only(&self) -> std::result::Result<Cond, String> {
-        only(
-            self.only.as_deref(),
-            self.since.as_deref(),
-            self.until.as_deref(),
-        )
     }
 
     /// Where the text of a variant of a value list may be written.
@@ -300,7 +278,7 @@ impl Variant {
         let cond = match &self.other {
             Some(Override::Inherit) => Ok(Cond::default()),
             Some(Override::Explicit(text)) => Cond::parse(text),
-            None => self.only(),
+            None => self.place.cond(),
         };
         cond.map_err(|e| Error::new(self.ident.span(), e))
     }

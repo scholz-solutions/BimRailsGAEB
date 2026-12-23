@@ -18,16 +18,45 @@ pub(crate) fn trim(text: &str) -> &str {
     text.trim_matches([' ', '\t', '\n', '\r'])
 }
 
+/// Whether XML can contain the character at all, escaped or not.
+pub(crate) fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..)
+}
+
+/// An XML name without colon (`xs:NCName`), without the characters above
+/// U+FFFF, which not every validator accepts.
+pub(crate) fn is_name(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
+}
+
+/// First character of an XML name without colon (`[\i-[:]]`): XML 1.0
+/// 5th edition up to U+FFFF.
+fn is_name_start(c: char) -> bool {
+    matches!(c,
+        'A'..='Z' | '_' | 'a'..='z' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}'
+        | '\u{f8}'..='\u{2ff}' | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}'
+        | '\u{200c}'..='\u{200d}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
+        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}')
+}
+
+/// Further character of an XML name without colon (`[\c-[:]]`).
+fn is_name_char(c: char) -> bool {
+    is_name_start(c)
+        || matches!(c,
+            '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
+}
+
 /// An element, or an attribute: a child whose name starts with `@`. Names
 /// have no namespace prefix, except those that vendors add to GAEB files, e.g.
 /// `MWM:OZ`, and `xml:`; so they never match a name of GAEB.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Element {
     pub(crate) name: Cow<'static, str>,
-    /// The text of an element without child elements.
+    /// All text directly in the element.
     pub(crate) text: String,
-    /// Attributes and child elements. GAEB has no text next to child elements;
-    /// if there is some, it is a child without a name.
+    /// Attributes and child elements. Text next to child elements is a child
+    /// without a name too, if it is more than white space.
     pub(crate) children: Vec<Element>,
 }
 
@@ -48,52 +77,53 @@ impl Element {
         self.children.iter().filter(|c| !c.is_attribute())
     }
 
-    /// The last child element if it has this name, else a new one.
-    pub(crate) fn wrapper(&mut self, name: &'static str) -> &mut Self {
-        let last = self.children.iter().rposition(|c| !c.is_attribute());
-        let at = match last {
-            Some(i) if self.children[i].name == name => i,
-            _ => {
-                self.children.push(Self::new(name));
-                self.children.len() - 1
-            }
-        };
-        &mut self.children[at]
+    /// The element below these elements, one in the other. The last child
+    /// element is used if it has the name, else a new one is added.
+    pub(crate) fn descend(&mut self, names: &[&'static str]) -> &mut Self {
+        names.iter().fold(self, |element, name| {
+            let last = element.children.iter().rposition(|c| !c.is_attribute());
+            let at = last
+                .filter(|i| element.children[*i].name == *name)
+                .unwrap_or_else(|| {
+                    element.children.push(Self::new(*name));
+                    element.children.len() - 1
+                });
+            &mut element.children[at]
+        })
     }
+}
 
-    /// All text directly in the element. Child elements within a text are
-    /// unknown ones.
-    pub(crate) fn content(&self) -> Cow<'_, str> {
-        let mut parts = self.children.iter().filter(|c| c.name.is_empty());
-        match parts.next() {
-            None => Cow::Borrowed(&self.text),
-            Some(first) => {
-                let rest = parts.map(|c| c.text.as_str());
-                let texts = [self.text.as_str(), &first.text];
-                Cow::Owned(texts.into_iter().chain(rest).collect())
-            }
-        }
-    }
+/// An element whose end tag is not read yet.
+#[derive(Default)]
+struct Open {
+    element: Element,
+    /// How much of its text is before the last child element.
+    before: usize,
+}
 
-    /// Makes the text read so far a child, if it is more than white space.
+impl Open {
+    /// Makes the text since the last child element a child.
     fn keep_text(&mut self) {
-        let text = std::mem::take(&mut self.text);
-        if !trim(&text).is_empty() {
-            self.children.push(Self {
-                text,
-                ..Self::default()
+        let text = &self.element.text[self.before..];
+        if !trim(text).is_empty() {
+            self.element.children.push(Element {
+                text: text.to_owned(),
+                ..Element::default()
             });
         }
+        self.before = self.element.text.len();
     }
 }
 
 /// Parses a document into its root element.
 pub(crate) fn parse(text: &str) -> Result<Element, Error> {
+    check_chars(text)?;
     let mut reader = quick_xml::Reader::from_str(text.strip_prefix('\u{feff}').unwrap_or(text));
     let config = reader.config_mut();
     config.expand_empty_elements = true;
+    config.check_comments = true;
     // The open elements below a holder of the root.
-    let mut open = vec![Element::default()];
+    let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
         let event = reader.read_event()?;
@@ -114,21 +144,22 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
                 if prefix.is_some() && prefix != *expected {
                     element.name = tag.name().into_inner().to_owned().into();
                 }
-                open.push(element);
+                open.push(Open { element, before: 0 });
             }
             Event::End(_) => {
-                if current.elements().next().is_some() {
+                if current.element.elements().next().is_some() {
                     current.keep_text();
                 }
-                if let Some(element) = open.pop()
+                if let Some(closed) = open.pop()
                     && let Some(parent) = open.last_mut()
                 {
-                    parent.children.push(element);
+                    parent.element.children.push(closed.element);
                 }
             }
-            Event::Text(text) => current.text.push_str(&text.xml10_content()),
-            Event::CData(text) => current.text.push_str(&text.xml10_content()),
-            Event::GeneralRef(entity) => push_entity(&mut current.text, &entity)?,
+            Event::Text(text) if text.contains("]]>") => return Err(invalid("]]>")),
+            Event::Text(text) => current.element.text.push_str(&text.xml10_content()),
+            Event::CData(text) => current.element.text.push_str(&text.xml10_content()),
+            Event::GeneralRef(entity) => push_entity(&mut current.element.text, &entity)?,
             Event::Eof => break,
             Event::Empty(_)
             | Event::Comment(_)
@@ -141,27 +172,53 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
         return Err(Error::Missing("end tag".to_owned()));
     };
     holder.keep_text();
-    match (holder.children.pop(), holder.children.pop()) {
+    let mut children = holder.element.children;
+    match (children.pop(), children.pop()) {
         (Some(root), None) if !root.name.is_empty() => Ok(root),
         (None, _) => Err(Error::Missing("root element".to_owned())),
-        _ => Err(Error::InvalidValue("content besides the root".to_owned())),
+        _ => Err(invalid("content besides the root")),
+    }
+}
+
+fn invalid(text: &str) -> Error {
+    Error::InvalidValue(text.to_owned())
+}
+
+fn check_chars(text: &str) -> Result<(), Error> {
+    match text.chars().find(|c| !is_xml_char(*c)) {
+        Some(c) => Err(invalid(&c.to_string())),
+        None => Ok(()),
+    }
+}
+
+/// Checks the name of an element or attribute, with or without a prefix.
+fn check_name(name: &str) -> Result<(), Error> {
+    if name.splitn(2, ':').all(is_name) {
+        Ok(())
+    } else {
+        Err(invalid(name))
     }
 }
 
 /// The element of a start tag, with its attributes.
 fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
+    check_name(tag.name().into_inner())?;
     let mut element = Element::new(tag.local_name().as_ref().to_owned());
     for attribute in tag.attributes() {
         let attribute = attribute.map_err(quick_xml::Error::from)?;
         let name: &str = attribute.key.as_ref();
+        check_name(name)?;
+        if attribute.value.contains('<') {
+            return Err(invalid(&attribute.value));
+        }
+        let text = attribute.normalized_value(XmlVersion::Implicit1_0)?;
+        check_chars(&text)?;
         if name == "xmlns" || name.starts_with("xmlns:") {
             continue;
         }
         element.children.push(Element {
             name: format!("@{name}").into(),
-            text: attribute
-                .normalized_value(XmlVersion::Implicit1_0)?
-                .into_owned(),
+            text: text.into_owned(),
             children: Vec::new(),
         });
     }
@@ -171,12 +228,13 @@ fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
 /// Adds the character of `&amp;`, `&#x41;` and so on.
 fn push_entity(text: &mut String, entity: &BytesRef<'_>) -> Result<(), Error> {
     if let Some(c) = entity.resolve_char_ref()? {
+        check_chars(&c.to_string())?;
         text.push(c);
     } else if let Some(value) = resolve_predefined_entity(entity) {
         text.push_str(value);
     } else {
         let name: &str = entity;
-        return Err(Error::InvalidValue(format!("&{name};")));
+        return Err(invalid(&format!("&{name};")));
     }
     Ok(())
 }
@@ -237,62 +295,4 @@ fn write_attribute(out: &mut String, name: &str, value: &str) {
         }
     }
     out.push('"');
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn canonical(text: &str) -> String {
-        write(&parse(text).unwrap(), "urn:x")
-    }
-
-    #[test]
-    fn writes_canonical_xml() {
-        assert_eq!(
-            canonical(
-                "<?xml version='1.0'?><!-- c --><g:a xmlns:g='u' b='2' a='&quot;&#9;&lt;>\n'>\
-                 <e/><t>1 &lt; 2 &#x41;<![CDATA[&]]></t></g:a>"
-            ),
-            "<a xmlns=\"urn:x\" a=\"&quot;&#x9;&lt;> \" b=\"2\">\
-             <e></e><t>1 &lt; 2 A&amp;</t></a>"
-        );
-    }
-
-    #[test]
-    fn keeps_white_space_of_leaves_only() {
-        let root = parse("<a>\n <b> </b>\n</a>").unwrap();
-        assert_eq!(root.text, "");
-        assert_eq!(root.children.len(), 1);
-        assert_eq!(root.children[0].text, " ");
-    }
-
-    #[test]
-    fn refuses_what_is_not_well_formed() {
-        for text in [
-            "",
-            "text",
-            "<a>",
-            "<a><b/>",
-            "<a></b>",
-            "<a>&unknown;</a>",
-            "<a b='1' b='2'/>",
-            "<a/><b/>",
-            "<a/>text",
-            "text<a/>",
-        ] {
-            assert!(parse(text).is_err(), "{text}");
-        }
-    }
-
-    #[test]
-    fn unknown_elements_do_not_drop_the_text_around_them() {
-        assert_eq!(parse("<a>1<b/>2</a>").unwrap().content(), "12");
-    }
-
-    #[test]
-    fn nesting_is_limited() {
-        let deep = "<a>".repeat(1000) + &"</a>".repeat(1000);
-        assert!(parse(&deep).is_err());
-    }
 }

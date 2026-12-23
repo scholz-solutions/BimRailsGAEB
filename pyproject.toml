@@ -6,10 +6,14 @@ requires-python = ">=3.11"
 [dependency-groups]
 dev = [
   "bimrails-gaeb",
+  "hypothesis>=6.177",
   "import-linter>=2.17",
+  "lxml>=6.2.1",
   "maturin>=1.16,<2",
   "pytest>=9.2",
   "ty>=1.4.0",
+  "types-lxml>=2026.2.16",
+  "xmlschema>=4.3.2",
 ]
 
 [tool.complexipy]

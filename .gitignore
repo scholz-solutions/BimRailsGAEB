@@ -3,6 +3,7 @@
 __pycache__/
 *.so
 .pytest_cache/
+.hypothesis/
 .ruff_cache/
 *.pyd
 lcov.info
