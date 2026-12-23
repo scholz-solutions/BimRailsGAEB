@@ -18,7 +18,9 @@ env:
 
 jobs:
   # Tool versions come from the dev container pins, so CI and local runs match.
-  # Path filtering applies only to pull requests; other events run every job.
+  # Path filtering applies only to pull requests. The merge queue has already
+  # tested the exact commit that is pushed to main, so a push only fills the
+  # caches, which pull requests and the merge queue can read only from main.
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
@@ -105,6 +107,7 @@ jobs:
   prek:
     name: prek hooks
     needs: changes
+    if: github.event_name != 'push'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -200,21 +203,28 @@ jobs:
 
       - name: Sync environment (builds the extension)
         run: uv sync --locked
-      - run: prek run --show-diff-on-failure --color=always --all-files stubs ty lint-imports
+
+      # The result does not depend on the Python version, so one is enough.
+      - name: Check stubs, types and imports
+        if: matrix.python == '3.11'
+        run: prek run --show-diff-on-failure --color=always --all-files stubs ty lint-imports
 
       # The tests download the official GAEB schemas from gaeb.de.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: schemas
         with:
           path: bindings/python/.pytest_cache/d/gaeb-schemas
           key: gaeb-schemas-${{ hashFiles('bindings/python/tests/gaeb_schemas.py') }}
-      - run: uv run --no-sync pytest bindings/python
+      - name: Run tests
+        if: github.event_name != 'push' || steps.schemas.outputs.cache-hit != 'true'
+        run: uv run --no-sync pytest bindings/python
 
   # No scheduled run: Dependabot alerts report new vulnerabilities in existing
   # dependencies (the GitHub Advisory Database imports RustSec).
   deps:
     name: Dependencies
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true'
+    if: github.event_name != 'push' && (github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
