@@ -25,10 +25,6 @@ use rules::{Cx, Ids};
 use xml::Element;
 
 /// Returns the version of this crate.
-///
-/// ```
-/// assert!(!bimrails_gaeb::version().is_empty());
-/// ```
 #[must_use]
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

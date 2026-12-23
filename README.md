@@ -35,7 +35,7 @@ just hooks   # install the Git hooks
 | `just dev` | Rebuild the Python extension after Rust changes |
 | `just fmt` | Format Rust, Python, TOML and Markdown |
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
-| `just test` | nextest, Rust doctests and pytest |
+| `just test` | nextest and pytest |
 | `just fuzz` | The round trip test with 2000 instead of 150 documents per version and phase |
 | `just stubs` | Update the Python stubs after changes to what the Rust library exports |
 | `just check` | Everything CI runs (lint, test, deny, shear) |

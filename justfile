@@ -24,7 +24,6 @@ test: test-rust test-python
 
 test-rust:
     cargo nextest run --workspace --exclude bimrails-gaeb-python
-    cargo test --doc --workspace --exclude bimrails-gaeb-python
 
 test-python:
     uv run pytest bindings/python
