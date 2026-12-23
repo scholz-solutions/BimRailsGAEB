@@ -30,6 +30,9 @@ Component: TypeAlias = Any
 MAX_TEXT = 12
 MAX_PLACES = 20
 MAX_ELEMENTS = 200
+# Lists and tables nest without a limit; `read_str` allows 64 elements. Here is
+# room for the required content of the last element.
+MAX_DEPTH = 40
 # How much of the optional content an element has, in tenths.
 FILL = st.sampled_from([1, 1, 1, 8])
 
@@ -151,6 +154,7 @@ class _Builder:
         self.draw = draw
         self.fixed = fixed
         self.count = 0
+        self.depth = 0
         self.ids: list[str] = []
         self.keys: set[tuple[str, str]] = set()
         self.references: list[tuple[etree._Element, str]] = []
@@ -161,9 +165,13 @@ class _Builder:
         self.wanted = {part for _ in range(count) for part in draw(place)}
         self.root = self.element(root)
 
+    def is_full(self) -> bool:
+        """Whether to add only required content."""
+        return self.count >= MAX_ELEMENTS or self.depth >= MAX_DEPTH
+
     def optional(self, fill: int) -> bool:
         """Whether to add optional content, in `fill` of ten cases."""
-        return self.count < MAX_ELEMENTS and self.draw(st.integers(0, 9)) >= 10 - fill
+        return not self.is_full() and self.draw(st.integers(0, 9)) >= 10 - fill
 
     def take(self, part: Component) -> bool:
         """Whether a part is wanted, once."""
@@ -187,7 +195,9 @@ class _Builder:
                 self.attribute(node, name, attribute.type)
         content = _content(declaration)
         if isinstance(content, XsdGroup):
+            self.depth += 1
             self.group(node, declaration, fill)
+            self.depth -= 1
         else:
             node.text = self.fixed.get(declaration.local_name)
             if node.text is None:
@@ -214,7 +224,7 @@ class _Builder:
         parts = _parts(owner)
         if _content(owner).model == "choice" and parts:
             wanted = [p for p in parts if p in self.wanted]
-            if self.count >= MAX_ELEMENTS:
+            if self.is_full():
                 wanted = wanted or parts[:1]
             parts = [self.draw(st.sampled_from(wanted or parts))]
         for part in parts:
