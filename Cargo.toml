@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bindings/python", "crates/bimrails-gaeb", "crates/bimrails-gaeb-codegen", "crates/bimrails-gaeb-derive"]
+members = ["bindings/python", "crates/bimrails-gaeb", "crates/bimrails-gaeb-derive"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,15 +12,12 @@ license = "MIT OR Apache-2.0"
 # each crate adds the features it needs.
 [workspace.dependencies]
 bimrails-gaeb = { path = "crates/bimrails-gaeb", version = "0.1.0" }
-bimrails-gaeb-codegen = { path = "crates/bimrails-gaeb-codegen", version = "0.1.0" }
 bimrails-gaeb-derive = { path = "crates/bimrails-gaeb-derive", version = "0.1.0" }
 darling = "0.24"
-prettyplease = "0.3"
 proc-macro2 = "1"
 pyo3 = "0.30.1"
 quick-xml = "0.42"
 quote = "1"
-serde = "1"
 syn = "3"
 
 [workspace.lints.clippy]

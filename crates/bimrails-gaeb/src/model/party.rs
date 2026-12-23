@@ -4,35 +4,10 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{AdditionalText, CatalogueAssignment};
 
-/// The client (Auftraggeber).
+/// A party of the contract: the client (Auftraggeber), or the bidder or
+/// contractor (Bieter, Auftragnehmer).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct Owner {
-    /// Address.
-    #[gaeb(path = "Address", required = "3.1 | 86 87")]
-    pub address: Option<Address>,
-    /// Number for data processing (DV-Nummer).
-    #[gaeb(path = "DPNo", max_len = "3.1-2007: 8 | 60")]
-    pub data_processing_number: Option<String>,
-    /// Number of the award (Vergabenummer).
-    #[gaeb(path = "AwardNo", max_len = "3.1-2007: 15 | 60")]
-    pub award_number: Option<String>,
-    /// Number of the accounts receivable (Debitorennummer).
-    #[gaeb(path = "AcctRecNo", max_len = "20")]
-    pub accounts_receivable_number: Option<String>,
-    /// Kind of the country.
-    #[gaeb(path = "CntryType")]
-    pub country_kind: Option<CountryKind>,
-    /// Country, as international vehicle registration code.
-    #[gaeb(path = "CntryName", max_len = "3", requires = "country_kind")]
-    pub country: Option<String>,
-    /// Additional texts.
-    #[gaeb(path = "AddText")]
-    pub additional_texts: Vec<AdditionalText>,
-}
-
-/// The bidder or contractor (Bieter, Auftragnehmer).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct Contractor {
+pub struct ContractParty {
     /// Address.
     #[gaeb(path = "Address", required = "3.1 | 84 86 87")]
     pub address: Option<Address>,
@@ -42,11 +17,18 @@ pub struct Contractor {
     /// Number of the award (Vergabenummer).
     #[gaeb(path = "AwardNo", max_len = "3.1-2007: 15 | 60")]
     pub award_number: Option<String>,
-    /// Number of the accounts payable (Kreditorennummer).
-    #[gaeb(path = "AcctsPayNo", max_len = "20")]
-    pub accounts_payable_number: Option<String>,
+    /// Number of the account of the party at the other: accounts receivable
+    /// of the client (Debitorennummer), accounts payable of the contractor
+    /// (Kreditorennummer).
+    #[gaeb(path = "<OWN>: AcctRecNo | AcctsPayNo", max_len = "20")]
+    pub account_number: Option<String>,
     /// Number of the bidder.
-    #[gaeb(path = "BidderNo", forbidden = "3.2.. 84", max_len = "8")]
+    #[gaeb(
+        path = "BidderNo",
+        only = "<CTR>",
+        forbidden = "3.2.. 84",
+        max_len = "8"
+    )]
     pub bidder_number: Option<String>,
     /// Kind of the country.
     #[gaeb(path = "CntryType")]
@@ -54,18 +36,18 @@ pub struct Contractor {
     /// Country, as international vehicle registration code.
     #[gaeb(path = "CntryName", max_len = "3", requires = "country_kind")]
     pub country: Option<String>,
-    /// Sector.
-    #[gaeb(path = "SectorType")]
+    /// Sector of the bidder.
+    #[gaeb(path = "SectorType", only = "<CTR>")]
     pub sector: Option<Sector>,
     /// Why the bidder is preferred.
-    #[gaeb(path = "PrefBidType")]
+    #[gaeb(path = "PrefBidType", only = "<CTR>")]
     pub preference: Option<Preference>,
     /// Whether the work is done by the bidder or by subcontractors.
-    #[gaeb(path = "SCType")]
+    #[gaeb(path = "SCType", only = "<CTR>")]
     pub subcontracting: Option<Subcontracting>,
-    /// Membership in the employers' liability insurance association
-    /// (Berufsgenossenschaft).
-    #[gaeb(path = "InsAs")]
+    /// Membership of the bidder in the employers' liability insurance
+    /// association (Berufsgenossenschaft).
+    #[gaeb(path = "InsAs", only = "<CTR>")]
     pub insurance: Option<Insurance>,
     /// Additional texts.
     #[gaeb(path = "AddText")]
@@ -166,62 +148,36 @@ pub struct Insurance {
     pub number: Option<String>,
 }
 
-/// The party that needs the work (Bedarfsträger).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct Requester {
-    /// Address.
-    #[gaeb(path = "Address", required = "3.1")]
-    pub address: Option<Address>,
-    /// Identifying number.
-    #[gaeb(path = "RequestIDNo", max_len = "20")]
-    pub number: Option<String>,
-    /// Name.
-    #[gaeb(path = "RequestName", max_len = "60")]
-    pub name: Option<String>,
-    /// Additional texts.
-    #[gaeb(path = "AddText")]
-    pub additional_texts: Vec<AdditionalText>,
-}
-
 /// A construction site and the place to notify about it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Site {
     /// The construction site (Ausführungsort).
     #[gaeb(path = "CnstSite")]
-    pub construction: ConstructionSite,
+    pub construction: NamedAddress,
     /// The place to notify (Benachrichtigungsort).
     #[gaeb(path = "NotifSite")]
-    pub notification: Option<NotificationSite>,
+    pub notification: Option<NamedAddress>,
 }
 
-/// A construction site (Ausführungsort).
+/// A named place or party with its address: a construction site
+/// (Ausführungsort), a place to notify (Benachrichtigungsort) or a party that
+/// needs the work (Bedarfsträger).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct ConstructionSite {
+pub struct NamedAddress {
     /// Address.
-    #[gaeb(path = "Address", required = "3.1 | 86 87")]
+    #[gaeb(path = "Address", required = "3.1 | 86 87 <CnstSite>")]
     pub address: Option<Address>,
     /// Identifying number.
-    #[gaeb(path = "CnstSiteIDNo", max_len = "20")]
+    #[gaeb(
+        path = "<Requester>: RequestIDNo | <CnstSite>: CnstSiteIDNo | NotifSiteIDNo",
+        max_len = "20"
+    )]
     pub number: Option<String>,
     /// Name, e.g. from the register of properties.
-    #[gaeb(path = "CnstSiteName", max_len = "60")]
-    pub name: Option<String>,
-    /// Additional texts.
-    #[gaeb(path = "AddText")]
-    pub additional_texts: Vec<AdditionalText>,
-}
-
-/// A place to notify about a construction site (Benachrichtigungsort).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct NotificationSite {
-    /// Address.
-    #[gaeb(path = "Address", required = "3.1")]
-    pub address: Option<Address>,
-    /// Identifying number.
-    #[gaeb(path = "NotifSiteIDNo", max_len = "20")]
-    pub number: Option<String>,
-    /// Name.
-    #[gaeb(path = "NotifSiteName", max_len = "60")]
+    #[gaeb(
+        path = "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName",
+        max_len = "60"
+    )]
     pub name: Option<String>,
     /// Additional texts.
     #[gaeb(path = "AddText")]

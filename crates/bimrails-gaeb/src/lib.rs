@@ -2,30 +2,21 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod describe;
+#[cfg(test)]
+mod diagram;
+mod fields;
 mod model;
+mod rules;
 mod xml;
-
-/// Version models and conversions generated from the annotations of the model.
-#[allow(
-    dead_code,
-    non_snake_case,
-    non_camel_case_types,
-    unreachable_code,
-    unused_parens,
-    unused_variables,
-    clippy::all,
-    clippy::cognitive_complexity,
-    clippy::pedantic,
-    missing_docs,
-    reason = "generated code"
-)]
-mod generated {
-    include!(concat!(env!("OUT_DIR"), "/generated.rs"));
-}
 
 use std::fmt;
 
+use fields::{Read, Write};
 pub use model::*;
+use rules::{Cx, Ids};
+use xml::Element;
 
 /// Returns the version of this crate.
 ///
@@ -40,11 +31,28 @@ pub fn version() -> &'static str {
 /// Reads a GAEB XML document of any version. Nothing but the version and the
 /// phase is required; limits, element order and unknown content do not matter.
 ///
+/// White space around texts is dropped, except in formatted text, images,
+/// style sheets and rows of quantity takeoffs.
+///
 /// # Errors
 ///
-/// If the text is not well-formed XML, or the version or phase is missing or unknown.
+/// If the text is not well-formed XML or nested too deeply, or the version or
+/// phase is missing or unknown.
 pub fn read_str(text: &str) -> Result<Document, Error> {
-    generated::read_document(text)
+    let root = xml::parse(text)?;
+    let ids = Ids::default();
+    let mut cx = Cx {
+        version: Version::V3_4,
+        phase: "",
+        within: "",
+        role: "",
+        raw: false,
+        ids: &ids,
+    };
+    // Where fields are found depends on the version.
+    let info = root.elements().find(|e| e.name == "GAEBInfo");
+    cx.version = Version::read(info.unwrap_or(&Element::default()), &cx)?;
+    Document::read(&root, &cx)
 }
 
 /// Writes a document as GAEB XML in its version and phase, following
@@ -52,57 +60,41 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
 ///
 /// The output has no XML declaration and is UTF-8. Empty elements are
 /// written as start and end tag. The namespace declaration comes first, and
-/// the other attributes follow sorted, in double quotes. `&`, `<` and `>` are
-/// escaped in text, and `&`, `<` and `"` in attributes. Line ends, and tabs
-/// and line breaks in attribute values, are normalized when reading, as XML
-/// requires.
-///
-/// # Deviations from Canonical XML 1.0
-///
-/// quick-xml escapes a few characters differently from Canonical XML 1.0.
-/// Both forms mean the same, but Canonical XML allows only one of them.
-/// These deviations stay until quick-xml fixes them:
-///
-/// | Where | Character | Canonical XML 1.0 | written |
-/// |---|---|---|---|
-/// | attribute value | greater-than sign `>` | `>` | `&gt;` |
-/// | attribute value | tab | `&#x9;` | `&#9;` |
-/// | attribute value | line feed | `&#xA;` | `&#10;` |
-/// | attribute value and text | carriage return | `&#xD;` | `&#13;` |
-///
-/// See quick-xml issues [#163](https://github.com/tafia/quick-xml/issues/163)
-/// (Canonical XML, closed without a change) and
-/// [#890](https://github.com/tafia/quick-xml/issues/890).
-///
-/// When reading, text made only of spaces or tabs is lost in elements that
-/// also have attributes: `span`, `Image`, `Style` and `Quantity`. A `span`
-/// that separates two words is missing after reading, so the words are joined
-/// when written. See quick-xml issue
-/// [#896](https://github.com/tafia/quick-xml/issues/896) and pull request
-/// [#897](https://github.com/tafia/quick-xml/pull/897).
+/// the other attributes follow sorted, in double quotes. `&`, `<`, `>` and
+/// carriage returns are escaped in text, and `&`, `<`, `"`, tabs and line
+/// breaks in attributes.
 ///
 /// # Errors
 ///
 /// [`Error::Invalid`] at the first content that the XML schema of the version
 /// and phase does not allow.
 pub fn write_string(document: &Document) -> Result<String, Error> {
-    let cx = xml::Ctx {
-        version: document.version,
-        phase: generated::code_Phase(&document.phase),
-        ids: std::cell::RefCell::default(),
-        refs: std::cell::RefCell::default(),
+    let version = document.version;
+    let phase = document.phase.code();
+    let ids = Ids::default();
+    let cx = Cx {
+        version,
+        phase,
+        within: "",
+        role: "",
+        raw: false,
+        ids: &ids,
     };
-    let namespace = match cx.version {
+    let mut root = Element::new("GAEB");
+    document
+        .write(&mut root, &cx)
+        .and_then(|()| ids.check())
+        .map_err(|error| error.within("GAEB"))?;
+    let namespace = match version {
         Version::V3_1_2007 | Version::V3_1_2009 => {
             "http://www.gaeb.de/GAEB_DA_XML/200407".to_owned()
         }
-        v => format!(
-            "http://www.gaeb.de/GAEB_DA_XML/DA{}/{}",
-            cx.phase,
-            v.number()
+        _ => format!(
+            "http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{}",
+            version.number()
         ),
     };
-    generated::write_document(document, &cx, &namespace).map_err(|err| err.within("GAEB"))
+    Ok(xml::write(&root, &namespace))
 }
 
 /// An error while reading or writing a GAEB document.
@@ -110,9 +102,7 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
 #[non_exhaustive]
 pub enum Error {
     /// The document is not well-formed XML.
-    Read(quick_xml::DeError),
-    /// The XML writer reported an error.
-    Write(quick_xml::SeError),
+    Read(quick_xml::Error),
     /// A required element or attribute is missing while reading.
     Missing(String),
     /// A value cannot be read.
@@ -156,7 +146,6 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Read(error) => write!(f, "XML error: {error}"),
-            Self::Write(error) => write!(f, "XML error: {error}"),
             Self::Missing(name) => write!(f, "missing: {name}"),
             Self::InvalidValue(text) => write!(f, "invalid value: {text:?}"),
             Self::Invalid { path, reason } => write!(f, "{path}: {reason}"),
@@ -168,21 +157,14 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Read(error) => Some(error),
-            Self::Write(error) => Some(error),
             _ => None,
         }
     }
 }
 
-impl From<quick_xml::DeError> for Error {
-    fn from(error: quick_xml::DeError) -> Self {
+impl From<quick_xml::Error> for Error {
+    fn from(error: quick_xml::Error) -> Self {
         Self::Read(error)
-    }
-}
-
-impl From<quick_xml::SeError> for Error {
-    fn from(error: quick_xml::SeError) -> Self {
-        Self::Write(error)
     }
 }
 

@@ -1,22 +1,24 @@
-//! The document: exchange information, the award frame and additional
-//! texts.
+//! The document: exchange information and the award frame.
 
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AwardInfo, BillOfQuantities, Contractor, FormattedText, IndividualOrder, MultilineText, Owner,
-    Project, Requester, Site, WageChange,
+    AdditionalText, AwardInfo, BillOfQuantities, ContractParty, IndividualOrder, NamedAddress,
+    Project, Site, WageChange,
 };
 use crate::Error;
+use crate::fields::{Read, Write};
+use crate::rules::Cx;
+use crate::xml::Element;
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
-    #[gaeb(path = "GAEBInfo")]
+    #[gaeb(path = "GAEBInfo/.")]
     pub version: Version,
     /// Creation date, time and software.
-    #[gaeb(path = "GAEBInfo")]
+    #[gaeb(path = "GAEBInfo/.")]
     pub creation: Creation,
     /// The project.
     #[gaeb(path = "PrjInfo")]
@@ -40,19 +42,19 @@ pub struct Document {
         required = "3.2.. 86 87",
         forbidden = "84 | 3.2.. 85"
     )]
-    pub owner: Option<Owner>,
+    pub owner: Option<ContractParty>,
     /// The parties that need the work (Bedarfsträger).
     #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
-    pub requesters: Vec<Requester>,
+    pub requesters: Vec<NamedAddress>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
     #[gaeb(
         path = "Award/CTR",
         required = "3.2.. 84 86 87",
         forbidden = "3.2.. 83"
     )]
-    pub contractor: Option<Contractor>,
+    pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
-    #[gaeb(path = "Award", flatten, forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "Award/.", forbidden = "84 | 3.2.. 85")]
     pub sites: Vec<Site>,
     /// Additional texts of the award.
     #[gaeb(path = "Award/AddText", forbidden = "84")]
@@ -66,24 +68,10 @@ pub struct Document {
     /// Additional texts of the document.
     #[gaeb(path = "AddText", forbidden = "84")]
     pub additional_texts: Vec<AdditionalText>,
-    /// Whether white space in the document's texts is kept; without it, it
-    /// is kept in 3.1.
-    #[gaeb(attr = "xml:space", until = "3.1")]
-    pub white_space: Option<WhiteSpace>,
-}
-
-/// Handling of white space (`xml:space`).
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum WhiteSpace {
-    /// The application's default.
-    #[gaeb(value = "default")]
-    Default,
-    /// Kept as written.
-    #[gaeb(value = "preserve")]
-    Preserve,
-    /// A value outside the schema; not written.
-    #[gaeb(other)]
-    Other(String),
+    /// Whether white space in the document's texts is kept (`preserve`) or
+    /// not (`default`); without it, it is kept in 3.1.
+    #[gaeb(path = "@xml:space", until = "3.1", values = "default preserve")]
+    pub white_space: Option<String>,
 }
 
 /// Version and edition of the GAEB DA XML standard.
@@ -124,11 +112,17 @@ impl Version {
             Self::V3_4 => "2026-09",
         }
     }
+}
 
-    /// The version read from the texts of `Version` and `VersDate` of
-    /// `GAEBInfo`: the edition of 3.1 follows from both.
-    pub(crate) fn read_texts(version: &str, date: &str) -> Result<Self, Error> {
-        match (version, date) {
+/// Read from the elements `Version` and `VersDate` of `GAEBInfo`: the
+/// edition of 3.1 follows from both.
+impl Read for Version {
+    fn read(element: &Element, _: &Cx<'_>) -> Result<Self, Error> {
+        let text = |name| {
+            let found = element.elements().find(|e| e.name == name);
+            found.map_or("", |e| e.text.trim())
+        };
+        match (text("Version"), text("VersDate")) {
             ("3.0", _) | ("3.1", "2009-12") => Ok(Self::V3_1_2009),
             ("3.1", _) => Ok(Self::V3_1_2007),
             ("3.2", _) => Ok(Self::V3_2),
@@ -137,6 +131,17 @@ impl Version {
             ("", _) => Err(Error::Missing("GAEBInfo/Version".to_owned())),
             (other, _) => Err(Error::InvalidValue(other.to_owned())),
         }
+    }
+}
+
+impl Write for Version {
+    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
+        for (name, text) in [("Version", self.number()), ("VersDate", self.edition())] {
+            let mut child = Element::new(name);
+            text.clone_into(&mut child.text);
+            element.children.push(child);
+        }
+        Ok(())
     }
 }
 
@@ -165,8 +170,25 @@ pub enum Phase {
     #[gaeb(value = "86")]
     ContractAward,
     /// 87 Auftragsbestätigung; not in 3.1 edition 2007-11.
-    #[gaeb(value = "87", forbidden = "3.1-2007")]
+    #[gaeb(value = "87", since = "3.1-2009")]
     OrderConfirmation,
+}
+
+impl Phase {
+    /// The number of the phase as written, e.g. `83`.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Catalogue => "80",
+            Self::TenderSpecification => "81",
+            Self::CostEstimate => "82",
+            Self::RequestForBids => "83",
+            Self::Bid => "84",
+            Self::AlternativeBid => "85",
+            Self::ContractAward => "86",
+            Self::OrderConfirmation => "87",
+        }
+    }
 }
 
 /// When and with which software a document was created.
@@ -184,29 +206,7 @@ pub struct Creation {
     /// Umsetzprogramm.
     #[gaeb(path = "ProgName", max_len = "60")]
     pub converter: Option<String>,
-    /// A certificate for the used GAEB version is available.
-    #[gaeb(path = "Certific")]
-    pub certificate: Option<Certificate>,
-}
-
-/// Certificate of the software for the GAEB version.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum Certificate {
-    /// Available.
-    #[gaeb(value = "Available")]
-    Available,
-    /// A value outside the schema; not written.
-    #[gaeb(other)]
-    Other(String),
-}
-
-/// An additional text.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct AdditionalText {
-    /// Short text.
-    #[gaeb(path = "OutlineAddText")]
-    pub outline: Option<MultilineText>,
-    /// Long text.
-    #[gaeb(path = "DetailAddText", required)]
-    pub detail: Option<FormattedText>,
+    /// `Available` if there is a certificate for the used GAEB version.
+    #[gaeb(path = "Certific", values = "Available")]
+    pub certificate: Option<String>,
 }

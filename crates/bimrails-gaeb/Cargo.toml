@@ -8,11 +8,7 @@ publish = false
 
 [dependencies]
 bimrails-gaeb-derive.workspace = true
-quick-xml = { workspace = true, features = ["serialize"] }
-serde = { workspace = true, features = ["derive"] }
-
-[build-dependencies]
-bimrails-gaeb-codegen.workspace = true
+quick-xml.workspace = true
 
 [lints]
 workspace = true

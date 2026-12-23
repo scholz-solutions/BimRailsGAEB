@@ -5,7 +5,10 @@ Rust library for GAEB data with Python bindings (PyO3 + maturin).
 | Path | Content |
 | --- | --- |
 | `crates/bimrails-gaeb` | Rust core library |
+| `crates/bimrails-gaeb-derive` | Derive macro for the `gaeb` annotations of the model |
 | `bindings/python` | Python package `bimrails_gaeb` (native module `_core`) |
+| `docs/model` | [Diagram of the model](docs/model/README.md): entities, value objects and how they relate |
+| `docs/gaeb-schema` | [Domain documentation](docs/gaeb-schema/README.md) of GAEB DA XML |
 
 ## Development setup
 
@@ -33,6 +36,7 @@ just hooks   # install the Git hooks
 | `just fmt` | Format Rust, Python, TOML and Markdown |
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
 | `just test` | nextest, Rust doctests and pytest |
+| `just model-docs` | Update the diagram in `docs/model` after changes to the model |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
 
 ## License
