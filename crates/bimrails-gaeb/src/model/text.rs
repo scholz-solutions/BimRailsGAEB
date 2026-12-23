@@ -1,34 +1,70 @@
 //! Texts: the small HTML subset of GAEB, and the texts of items with their
 //! text complements.
 //!
-//! One [`Text`] serves all places. What it may contain depends on the place,
-//! given by the role of the field:
+//! One [`Text`] serves all places and all parts of a text, as the elements of
+//! HTML do. What it may contain depends on its element and on the place, given
+//! by the role of the field:
 //!
 //! | Role | Text | allows |
 //! |---|---|---|
 //! | none | multiline text (`tgMLText`) | paragraphs, divisions, line breaks |
 //! | `formatted` | formatted text (`tgFText`) | also lists, tables, images, page breaks |
 //! | `detail` | long text of an item (`tgFTextTC`) | also text complements |
+//! | `parts` | short or long text of a description | texts, text complements, attachments |
 //!
 //! In phase 84 a `detail` text keeps no text of its own, only its structure,
 //! its attributes and the text complements.
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::{CatalogueAssignment, YesNo};
+use super::{CatalogueAssignment, PartyRole, YesNo};
 
-/// A multiline or formatted text.
+/// A text or a part of it: a paragraph, division, list, list item, table row
+/// or table cell.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Text {
+    /// Style sheet of a short or long text.
+    #[gaeb(path = "Style", raw, only = "3.2.. @parts", forbidden = "3.2 84")]
+    pub style_sheet: Option<String>,
+    /// Type of the style sheet.
+    #[gaeb(path = "Style/@type", values = "text/css", requires = "style_sheet")]
+    pub style_sheet_type: Option<String>,
     /// Paragraphs, lists, tables and so on, in order.
-    #[gaeb(children)]
+    #[gaeb(children, min = "3.2.. <ul> <ol>: 1")]
     pub content: Vec<TextNode>,
+    /// CSS class, only of parts.
+    #[gaeb(
+        path = "@class",
+        only = "3.2.. <p> <div> <ul> <ol> <li> <tr> <th> <td> <CostDescription>"
+    )]
+    pub class: Option<String>,
     /// CSS style.
-    #[gaeb(path = "@style", since = "3.2")]
+    #[gaeb(
+        path = "@style",
+        only = "3.2.. | <p> <div> <ul> <ol> <li> <tr> <th> <td>"
+    )]
     pub style: Option<String>,
-    /// Width of the text.
-    #[gaeb(path = "@textWidth")]
-    pub text_width: Option<String>,
+    /// Width of a whole text.
+    #[gaeb(
+        path = "@textWidth",
+        only = "!@parts !<p> !<div> !<ul> !<ol> !<li> !<tr> !<th> !<td> !<CostDescription>"
+    )]
+    pub width: Option<String>,
+    /// First number of an ordered list.
+    #[gaeb(path = "@start", only = "3.2.. <ol>")]
+    pub start: Option<String>,
+    /// Horizontal alignment of a row or cell.
+    #[gaeb(path = "@align", only = "<tr> <th> <td>")]
+    pub align: Option<Align>,
+    /// Vertical alignment of a row or cell.
+    #[gaeb(path = "@valign", only = "<tr> <th> <td>")]
+    pub vertical_align: Option<VerticalAlign>,
+    /// Number of columns a cell spans.
+    #[gaeb(path = "@colspan", only = "<td>", format = "integer")]
+    pub column_span: Option<String>,
+    /// Number of rows a cell spans.
+    #[gaeb(path = "@rowspan", only = "<td>", format = "integer")]
+    pub row_span: Option<String>,
 }
 
 /// Part of a text; the rules say which part may contain which.
@@ -38,77 +74,93 @@ pub struct Text {
     reason = "variants mirror the XML elements"
 )]
 pub enum TextNode {
+    /// Text of a description; in a short text only multiline text.
+    #[gaeb(
+        path = "<OutlTxt>: TextOutlTxt | Text",
+        role = "<DetailTxt>: detail | multiline",
+        only = "@parts",
+        forbidden = "..3.2 84"
+    )]
+    Text(Text),
     /// Paragraph.
-    #[gaeb(path = "p", only = "!<p> !<div> !<ul> !<ol>")]
-    Paragraph(TextBlock),
+    #[gaeb(path = "p", only = "!@parts !<p> !<div> !<ul> !<ol> !<tr>")]
+    Paragraph(Text),
     /// Division.
-    #[gaeb(path = "div", only = "!<p> !<div> !<ul> !<ol>")]
-    Division(TextBlock),
-    /// Text.
-    #[gaeb(path = "span", only = "!<ul> !<ol>", forbidden = "84 @detail")]
+    #[gaeb(path = "div", only = "!@parts !<p> !<div> !<ul> !<ol> !<tr>")]
+    Division(Text),
+    /// Text with one style.
+    #[gaeb(
+        path = "span",
+        only = "!@parts !<ul> !<ol> !<tr>",
+        forbidden = "84 @detail"
+    )]
     Span(Span),
     /// Unordered list; in 3.1 lists are nested directly, since 3.2 in
     /// list items.
     #[gaeb(
         path = "ul",
-        only = "@formatted @detail !<p> !<div> !<li> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
+        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
     )]
-    List(TextBlock),
+    List(Text),
     /// Ordered list.
     #[gaeb(
         path = "ol",
-        only = "@formatted @detail !<p> !<div> !<li> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
+        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
     )]
-    OrderedList(TextBlock),
+    OrderedList(Text),
     /// Entry of a list.
     #[gaeb(path = "li", only = "<ul> <ol>")]
-    ListItem(TextBlock),
+    ListItem(Text),
     /// Table.
     #[gaeb(
         path = "table",
-        only = "@formatted @detail !<p> !<div> !<li> !<ul> !<ol>"
+        only = "@formatted @detail !<p> !<div> !<li> !<ul> !<ol> !<tr>"
     )]
     Table(Table),
+    /// Header cell of a table row; without text complements.
+    #[gaeb(
+        path = "th",
+        role = "formatted",
+        only = "<tr>",
+        forbidden = "84 @detail"
+    )]
+    HeaderCell(Text),
+    /// Data cell of a table row.
+    #[gaeb(path = "td", only = "<tr>")]
+    Cell(Text),
     /// Line break.
-    #[gaeb(path = "br", only = "!<ul> !<ol>", forbidden = "84 @detail")]
+    #[gaeb(
+        path = "br",
+        only = "!@parts !<ul> !<ol> !<tr>",
+        forbidden = "84 @detail"
+    )]
     LineBreak,
     /// Page break.
     #[gaeb(
         path = "page",
-        only = "@formatted @detail !<p> !<div> !<li> !<td> !<th> !<ul> !<ol>",
+        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
         forbidden = "84 @detail"
     )]
     PageBreak,
     /// Image.
     #[gaeb(
         path = "<p>: image | Image",
-        only = "@formatted @detail !<div> !<li> !<td> !<th> !<ul> !<ol>",
+        only = "@formatted @detail !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
         forbidden = "84 @detail"
     )]
     Image(Image),
     /// Text complement.
-    #[gaeb(path = "TextComplement", only = "3.2.. @detail !<ul> !<ol>")]
+    #[gaeb(
+        path = "TextComplement",
+        only = "@parts | 3.2.. @detail !<ul> !<ol> !<tr>"
+    )]
     Complement(TextComplement),
+    /// Name of a file attached to a long text.
+    #[gaeb(path = "attachment", only = "<DetailTxt>", forbidden = "84")]
+    Attachment(String),
 }
 
-/// A paragraph, division, list or list item.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct TextBlock {
-    /// Content, in order.
-    #[gaeb(children, min = "3.2.. <ul> <ol>: 1")]
-    pub content: Vec<TextNode>,
-    /// CSS class.
-    #[gaeb(path = "@class", since = "3.2")]
-    pub class: Option<String>,
-    /// CSS style.
-    #[gaeb(path = "@style")]
-    pub style: Option<String>,
-    /// First number of an ordered list.
-    #[gaeb(path = "@start", only = "3.2.. <ol>")]
-    pub start: Option<String>,
-}
-
-/// A piece of text.
+/// A piece of text with one style.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Span {
     /// The text, white space kept.
@@ -131,7 +183,7 @@ pub struct Table {
         role = "@formatted: formatted | @detail: detail",
         min = "1"
     )]
-    pub rows: Vec<TableRow>,
+    pub rows: Vec<Text>,
     /// CSS class.
     #[gaeb(path = "@class", since = "3.2")]
     pub class: Option<String>,
@@ -159,63 +211,6 @@ pub struct Table {
     /// Organization of the table; `TAB` is based on tabulators.
     #[gaeb(path = "@org", values = "TAB")]
     pub organization: Option<String>,
-}
-
-/// A table row.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct TableRow {
-    /// Cells, in order.
-    #[gaeb(children)]
-    pub cells: Vec<TableCell>,
-    /// CSS class.
-    #[gaeb(path = "@class", since = "3.2")]
-    pub class: Option<String>,
-    /// CSS style.
-    #[gaeb(path = "@style")]
-    pub style: Option<String>,
-    /// Horizontal alignment.
-    #[gaeb(path = "@align")]
-    pub align: Option<Align>,
-    /// Vertical alignment.
-    #[gaeb(path = "@valign")]
-    pub vertical_align: Option<VerticalAlign>,
-}
-
-/// A header or data cell of a table row.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum TableCell {
-    /// Header cell; without text complements.
-    #[gaeb(path = "th", role = "formatted", forbidden = "84 @detail")]
-    Header(Cell),
-    /// Data cell.
-    #[gaeb(path = "td")]
-    Data(Cell),
-}
-
-/// Content of a table cell.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct Cell {
-    /// Content, in order.
-    #[gaeb(children)]
-    pub content: Vec<TextNode>,
-    /// CSS class.
-    #[gaeb(path = "@class", since = "3.2")]
-    pub class: Option<String>,
-    /// CSS style.
-    #[gaeb(path = "@style")]
-    pub style: Option<String>,
-    /// Horizontal alignment.
-    #[gaeb(path = "@align")]
-    pub align: Option<Align>,
-    /// Number of columns spanned.
-    #[gaeb(path = "@colspan", only = "<td>", format = "integer")]
-    pub column_span: Option<String>,
-    /// Number of rows spanned.
-    #[gaeb(path = "@rowspan", only = "<td>", format = "integer")]
-    pub row_span: Option<String>,
-    /// Vertical alignment.
-    #[gaeb(path = "@valign")]
-    pub vertical_align: Option<VerticalAlign>,
 }
 
 /// An embedded image.
@@ -363,10 +358,11 @@ pub struct Description {
     /// Long text.
     #[gaeb(
         path = "CompleteText/DetailTxt",
+        role = "parts",
         required = "84",
         either = "3.1 | 83 85 86 87: outline"
     )]
-    pub detail: Option<ItemText>,
+    pub detail: Option<Text>,
     /// The short text is of the standard text library A.
     #[gaeb(
         path = "+CompleteText: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
@@ -377,9 +373,10 @@ pub struct Description {
     /// Short text.
     #[gaeb(
         path = "+CompleteText: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
+        role = "parts",
         forbidden = "84"
     )]
-    pub outline: Option<ItemText>,
+    pub outline: Option<Text>,
     /// Comment for the submission.
     #[gaeb(
         path = "SubmissionComment",
@@ -390,45 +387,6 @@ pub struct Description {
     /// Assignments to catalogues, only of performance descriptions.
     #[gaeb(path = "CtlgAssign", only = "3.3.. @performance", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
-}
-
-/// The short or the long text of a description.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct ItemText {
-    /// Style sheet.
-    #[gaeb(path = "Style", raw, since = "3.2", forbidden = "3.2 84")]
-    pub style_sheet: Option<String>,
-    /// Type of the style sheet.
-    #[gaeb(path = "Style/@type", values = "text/css", requires = "style_sheet")]
-    pub style_sheet_type: Option<String>,
-    /// Texts, text complements and attachments, in order.
-    #[gaeb(children)]
-    pub content: Vec<TextPart>,
-    /// CSS style.
-    #[gaeb(path = "@style", since = "3.2")]
-    pub style: Option<String>,
-}
-
-/// Part of a short or long text.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[allow(
-    clippy::large_enum_variant,
-    reason = "variants mirror the XML elements"
-)]
-pub enum TextPart {
-    /// Formatted text; in a short text only multiline text.
-    #[gaeb(
-        path = "<OutlTxt>: TextOutlTxt | Text",
-        role = "<DetailTxt>: detail",
-        forbidden = "..3.2 84"
-    )]
-    Text(Text),
-    /// Text complement.
-    #[gaeb(path = "TextComplement")]
-    Complement(TextComplement),
-    /// Name of an attached file, only in long texts.
-    #[gaeb(path = "attachment", only = "<DetailTxt>", forbidden = "84")]
-    Attachment(String),
 }
 
 /// A part of a text to be completed by the client or the bidder.
@@ -456,8 +414,8 @@ pub struct TextComplement {
     #[gaeb(path = "@MarkLbl", key, required, format = "integer")]
     pub mark: Option<String>,
     /// Who completes it.
-    #[gaeb(path = "@Kind", required)]
-    pub kind: Option<ComplementKind>,
+    #[gaeb(path = "@Kind", required, values = "Bidder Owner")]
+    pub completed_by: Option<PartyRole>,
     /// Not completed.
     #[gaeb(path = "@Empty", values = "Yes")]
     pub empty: Option<YesNo>,
@@ -466,37 +424,15 @@ pub struct TextComplement {
     pub characteristic: Option<String>,
 }
 
-/// The value of a text complement as a number.
+/// The value of a text complement as a number; empty if not completed yet.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ComplementValue {
     /// A decimal number.
-    #[gaeb(path = "ComplBodyDec")]
-    Decimal(Number),
+    #[gaeb(path = "ComplBodyDec/@Value", wrapper, format = "decimal")]
+    Decimal(String),
     /// An integer.
-    #[gaeb(path = "ComplBodyInt")]
-    Integer(Number),
-}
-
-/// A number in the attribute `Value`; empty if not completed yet.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct Number {
-    /// The number.
-    #[gaeb(path = "@Value", format = "<ComplBodyDec>: decimal | integer")]
-    pub value: Option<String>,
-}
-
-/// Who completes a text complement.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum ComplementKind {
-    /// The bidder.
-    #[gaeb(value = "Bidder")]
-    Bidder,
-    /// The client.
-    #[gaeb(value = "Owner")]
-    Owner,
-    /// A value outside the schema; not written.
-    #[gaeb(other)]
-    Other(String),
+    #[gaeb(path = "ComplBodyInt/@Value", wrapper, format = "integer")]
+    Integer(String),
 }
 
 /// Key of a text of the standard text library STLB-Bau.

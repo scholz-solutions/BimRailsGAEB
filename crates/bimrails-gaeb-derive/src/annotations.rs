@@ -58,6 +58,8 @@ pub(crate) struct Variant {
     /// Element of a variant of a choice.
     pub(crate) path: Option<String>,
     role: Option<String>,
+    #[darling(default)]
+    wrapper: Flag,
     format: Option<String>,
     /// Text of a variant of a value list.
     pub(crate) value: Option<String>,
@@ -264,12 +266,14 @@ impl Variant {
         }
         let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
+        let wrapper = self.wrapper.is_present();
         let format = valued(self.format.as_deref(), format)?;
         let only = self.only()?;
         let forbidden = cond(self.forbidden.as_deref())?;
         Ok(quote!(crate::fields::Member {
             path: #path,
             role: #role,
+            wrapper: #wrapper,
             format: #format,
             only: #only,
             forbidden: #forbidden,

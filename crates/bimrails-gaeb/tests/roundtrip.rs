@@ -391,3 +391,48 @@ fn characters_outside_xml_are_refused() {
         "{error}"
     );
 }
+
+#[test]
+fn a_style_sheet_belongs_to_the_texts_of_a_description() {
+    let style = "<DetailTxt><Style type=\"text/css\">p {}</Style><Text>";
+    let given = |version| {
+        let item = item(&format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}"));
+        document(version, "81", &item.replace("<DetailTxt><Text>", style))
+    };
+    let read = assert_same(&given(V3_2));
+    let detail = &first_item(&read).description.as_ref().unwrap().detail;
+    assert_eq!(
+        detail.as_ref().unwrap().style_sheet.as_deref(),
+        Some("p {}")
+    );
+    let old = given(V3_1).replace("<Award>", PROJECT);
+    assert_refused(&old, "DetailTxt/Style: not available");
+}
+
+#[test]
+fn a_table_row_holds_only_cells() {
+    let table = |row: &str| document(V3_4, "81", &text(&format!("<table><tr>{row}</tr></table>")));
+    assert_same(&table(
+        "<th align=\"left\"><span>a</span></th><td colspan=\"2\"><p><span>b</span></p></td>",
+    ));
+    assert_refused(&table("lost"), "tr[1]/span[1]: not available");
+    assert_refused(&table("<th colspan=\"2\"></th>"), "th[1]/@colspan");
+}
+
+#[test]
+fn a_number_may_be_left_open() {
+    let complement = |number: &str| {
+        let item = item(&format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}"));
+        let complement = format!(
+            "<TextComplement Kind=\"Bidder\" MarkLbl=\"1\"><ComplCaption></ComplCaption>{number}\
+             <ComplBody></ComplBody><ComplTail></ComplTail></TextComplement></DetailTxt>"
+        );
+        document(V3_4, "81", &item.replace("</DetailTxt>", &complement))
+    };
+    assert_same(&complement("<ComplBodyInt></ComplBodyInt>"));
+    assert_same(&complement("<ComplBodyInt Value=\"7\"></ComplBodyInt>"));
+    assert_refused(
+        &complement("<ComplBodyInt Value=\"7.5\"></ComplBodyInt>"),
+        "ComplBodyInt/@Value",
+    );
+}

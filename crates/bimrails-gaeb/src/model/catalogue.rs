@@ -3,7 +3,7 @@
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::TextBlock;
+use super::Text;
 
 /// Assignment to an entry of a catalogue.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -122,7 +122,7 @@ pub struct CostType {
     pub key: Option<String>,
     /// Description.
     #[gaeb(path = "CostDescription")]
-    pub description: Option<TextBlock>,
+    pub description: Option<Text>,
     /// Unit.
     #[gaeb(path = "CostTypeUnit", max_len = "4")]
     pub unit: Option<String>,

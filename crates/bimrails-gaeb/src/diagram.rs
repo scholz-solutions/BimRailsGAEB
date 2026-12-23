@@ -255,9 +255,8 @@ impl Model {
             let many = many || relation.many;
             if relation.reference || Self::class(to) != "value" {
                 *found.entry((to.name, relation.reference)).or_default() |= many;
-            } else if !["Text", "TextBlock"].contains(&to.name) && seen.insert(to.name) {
-                // Only the long text of a description has complements within
-                // its formatting, and the description has them already.
+            } else if (to.name != "Text" || ty.name == "Description") && seen.insert(to.name) {
+                // Only the texts of a description have complements.
                 self.reach(to, many, seen, found);
             }
         }

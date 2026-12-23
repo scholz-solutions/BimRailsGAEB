@@ -138,7 +138,7 @@ Without lines, for there would be too many:
 
 ## Whole model
 
-1 root, 15 entities and 53 value objects with all their fields. The text behind a field is its place in the XML; `condition: path` parts give different places. Choices are not shown: what they hold is attached to the object that has the choice. `AdditionalText`, `Address`, `CatalogueAssignment`, `Text` have no lines from the objects that hold them, for there would be too many: the objects have them as fields.
+1 root, 15 entities and 48 value objects with all their fields. The text behind a field is its place in the XML; `condition: path` parts give different places. Choices are not shown: what they hold is attached to the object that has the choice. `AdditionalText`, `Address`, `CatalogueAssignment`, `Text` have no lines from the objects that hold them, for there would be too many: the objects have them as fields.
 
 ```mermaid
 erDiagram
@@ -250,19 +250,11 @@ erDiagram
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
         Text label "LblTx"
     }
-    Cell:::value {
-        String class "@class"
-        String style "@style"
-        Align align "@align"
-        String column_span "@colspan"
-        String row_span "@rowspan"
-        VerticalAlign vertical_align "@valign"
-    }
     ChangeOrder:::entity {
         String number PK "CONo"
         ChangeOrderPhase phase "COPhase"
         ChangeOrderStatus status "COStatus"
-        Initiator initiator "COInit"
+        PartyRole initiator "COInit"
         String contract_bill "RefBoQCOInfo"
         String date "CODate"
         Text reasons "COReas"
@@ -306,6 +298,7 @@ erDiagram
         String key PK "@Key"
         String unit "CostTypeUnit"
         String markup "Markup"
+        Text description "CostDescription"
     }
     CpvCode:::value {
         String code "CPVNo"
@@ -331,6 +324,8 @@ erDiagram
         YesNo standard_text_b "CompleteText/ComplTSB"
         YesNo outline_standard_text_a "+CompleteText: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
+        Text detail "CompleteText/DetailTxt"
+        Text outline "+CompleteText: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt"
         Text submission_comment "SubmissionComment"
     }
     Document:::root {
@@ -390,13 +385,6 @@ erDiagram
         YesNo price_breakdown "UPBkdn"
         YesNo markup "MarkupIt"
     }
-    ItemText:::value {
-        String style_sheet "Style"
-        String style_sheet_type "Style/@type"
-        String[] content_attachment "attachment"
-        String style "@style"
-        Text[] content
-    }
     LifeCycleStage:::value {
         String key "@Key"
         String value "@Value"
@@ -455,9 +443,6 @@ erDiagram
         String name "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName"
         AdditionalText[] additional_texts "AddText"
         Address address "Address"
-    }
-    Number:::value {
-        String value "@Value"
     }
     PaymentDays:::value {
         String days "@Days"
@@ -578,26 +563,28 @@ erDiagram
         String height "@height"
         String width "@width"
         String organization "@org"
-    }
-    TableRow:::value {
-        String class "@class"
-        String style "@style"
-        Align align "@align"
-        VerticalAlign vertical_align "@valign"
+        Text[] rows "tr"
     }
     Text:::value {
-        String style "@style"
-        String text_width "@textWidth"
-    }
-    TextBlock:::value {
+        String style_sheet "Style"
+        String style_sheet_type "Style/@type"
+        String[] content_attachment "attachment"
         String class "@class"
         String style "@style"
+        String width "@textWidth"
         String start "@start"
+        Align align "@align"
+        VerticalAlign vertical_align "@valign"
+        String column_span "@colspan"
+        String row_span "@rowspan"
+        Text[] content
     }
     TextComplement:::entity {
+        String value_decimal "ComplBodyDec/@Value"
+        String value_integer "ComplBodyInt/@Value"
         String id PK "@ID"
         String mark PK "@MarkLbl"
-        ComplementKind kind "@Kind"
+        PartyRole completed_by "@Kind"
         YesNo empty "@Empty"
         String characteristic "@ArtChrIdent"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
@@ -675,17 +662,9 @@ erDiagram
     Category ||--o{ PerformanceDescription : content
     Category ||--o{ Remark : content
     Category ||--o| Totals : totals
-    Cell ||--o{ Image : content
-    Cell ||--o{ Span : content
-    Cell ||--o{ Table : content
-    Cell ||--o{ TextBlock : content
-    Cell ||--o{ TextComplement : content
     ChangeOrderMark }o..o| ChangeOrder : number
     ContractParty ||--o| Insurance : insurance
     CostApproach }o..o| CostType : cost_type
-    CostType ||--o| TextBlock : description
-    Description ||--o| ItemText : detail
-    Description ||--o| ItemText : outline
     Description ||--o| StlbBau : stlb_bau
     Document ||--o| AwardInfo : award
     Document ||--o| BillOfQuantities : bill_of_quantities
@@ -712,7 +691,6 @@ erDiagram
     Item ||--o{ SustainabilityIndicator : sustainability
     Item ||--o| TextSource : text_source
     Item ||--o| Usage : usage
-    ItemText ||--o{ TextComplement : content
     LotGroup }o..o{ Category : lots
     LotGroup ||--o| Totals : totals
     MarkedQuantity }o..o| Item : item
@@ -737,19 +715,10 @@ erDiagram
     SubDescription ||--o| Price : price
     SustainabilityIndicator ||--o{ LifeCycleStage : stages
     SustainabilityIndicator }o..o| SustainabilityIndicatorInfo : key
-    Table ||--o{ TableRow : rows
-    TableRow ||--o{ Cell : cells
     Text ||--o{ Image : content
     Text ||--o{ Span : content
     Text ||--o{ Table : content
-    Text ||--o{ TextBlock : content
     Text ||--o{ TextComplement : content
-    TextBlock ||--o{ Image : content
-    TextBlock ||--o{ Span : content
-    TextBlock ||--o{ Table : content
-    TextBlock ||--o{ TextBlock : content
-    TextBlock ||--o{ TextComplement : content
-    TextComplement ||--o| Number : value
     TextSource }o..o| Item : item
     TextSource }o..o| MarkupItem : item
     TextSource }o..o| PerformanceDescription : performance_description
@@ -776,7 +745,6 @@ erDiagram
 | `Breakdown` | `BillOfQuantities` | One level of the reference number. |
 | `CashDiscount` | `AwardInfo` | A cash discount (Skonto). |
 | `CatalogueAssignment` | `Address`, `AwardInfo`, `BillOfQuantities`, `Category`, `Description`, `Item`, `LotGroup`, `MarkupItem`, `PerformanceDescription`, `Project`, `QuantityDeterminationInfo`, `QuantityDeterminationLine`, `QuantitySplit`, `Remark`, `SubDescription`, `TextComplement` | Assignment to an entry of a catalogue. |
-| `Cell` | `TableRow` | Content of a table cell. |
 | `ChangeOrderMark` | `BillOfQuantities`, `Category`, `Item`, `MarkupItem` | The change order (Nachtrag) a part of a bill belongs to. |
 | `Communication` | `Project` | A question of one party and the answer of the other. |
 | `ComponentLabel` | `BillOfQuantities` | Name and kind of a unit price component. |
@@ -786,17 +754,15 @@ erDiagram
 | `CpvCode` | `BillOfQuantities`, `Category` | A code of the Common Procurement Vocabulary. |
 | `Creation` | `Document` | When and with which software a document was created. |
 | `Currency` | `AwardInfo`, `Project` | A currency. |
-| `Image` | `Cell`, `Text`, `TextBlock` | An embedded image. |
+| `Image` | `Text` | An embedded image. |
 | `IndividualOrder` | `Document` | Information about an individual order of a master agreement (Einzelauftrag). |
 | `Insurance` | `ContractParty` | Membership in the employers' liability insurance association. |
 | `ItemFlags` | `Item`, `MarkupItem` | What kind of item an item or markup item is. |
-| `ItemText` | `Description` | The short or the long text of a description. |
 | `LifeCycleStage` | `SustainabilityIndicator` | The value of an indicator in one stage of the life cycle. |
 | `Maintenance` | `AwardInfo` | Information about a maintenance award. |
 | `MarkedQuantity` | `MarkupItem` | The quantity of an item that a markup applies to. |
 | `MasterAgreement` | `AwardInfo` | A master agreement (Rahmenvertrag). |
 | `NamedAddress` | `Document`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort) or a party that needs the work (Bedarfsträger). |
-| `Number` | `TextComplement` | A number in the attribute `Value`; empty if not completed yet. |
 | `PaymentDays` | `CashDiscount` | A period of payment in days. |
 | `Price` | `Item`, `SubDescription` | The unit price of an item or a sub-description. |
 | `PriceRange` | `Item` | The range of the unit price or of its wage part in a catalogue. |
@@ -806,14 +772,12 @@ erDiagram
 | `QuantityDeterminationLine` | `QuantityDetermination` | A line of a quantity determination. |
 | `QuantitySplit` | `Item` | A part of the quantity of an item. |
 | `Site` | `Document` | A construction site and the place to notify about it. |
-| `Span` | `Cell`, `Text`, `TextBlock` | A piece of text. |
+| `Span` | `Text` | A piece of text with one style. |
 | `StlbBau` | `Description` | Key of a text of the standard text library STLB-Bau. |
 | `StlbCharacteristic` | `StlbBau` | A characteristic of an STLB-Bau text and its chosen value. |
 | `SustainabilityIndicator` | `Item` | A sustainability indicator of an item. |
-| `Table` | `Cell`, `Text`, `TextBlock` | A table. |
-| `TableRow` | `Table` | A table row. |
-| `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `Description`, `IndividualOrder`, `Item`, `ItemText`, `MasterAgreement`, `Project`, `TextComplement` | A multiline or formatted text. |
-| `TextBlock` | `Cell`, `CostType`, `Text`, `TextBlock` | A paragraph, division, list or list item. |
+| `Table` | `Text` | A table. |
+| `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `CostType`, `Description`, `IndividualOrder`, `Item`, `MasterAgreement`, `Project`, `Table`, `Text`, `TextComplement` | A text or a part of it: a paragraph, division, list, list item, table row or table cell. |
 | `TextSource` | `Item`, `MarkupItem` | The item or performance description that the text of an item refers to. |
 | `Totals` | `BillOfQuantities`, `Category`, `LotGroup` | Totals of a bill, a category or a lot group, as given; nothing is calculated. |
 | `Usage` | `Item` | Use of provided plant (Vorhalteleistung). |
@@ -827,12 +791,10 @@ One of several elements.
 
 | Type | Meaning | Variants |
 |---|---|---|
-| `ComplementValue` | The value of a text complement as a number. | `Decimal`, `Integer` |
+| `ComplementValue` | The value of a text complement as a number; empty if not completed yet. | `Decimal`, `Integer` |
 | `Content` | The content of a bill or category: a list of categories, or of items. | `Categories`, `Items` |
 | `Entry` | An entry of the content of a bill or category. | `Category`, `Item`, `MarkupItem`, `Remark`, `PerformanceDescription` |
-| `TableCell` | A header or data cell of a table row. | `Header`, `Data` |
-| `TextNode` | Part of a text; the rules say which part may contain which. | `Paragraph`, `Division`, `Span`, `List`, `OrderedList`, `ListItem`, `Table`, `LineBreak`, `PageBreak`, `Image`, `Complement` |
-| `TextPart` | Part of a short or long text. | `Text`, `Complement`, `Attachment` |
+| `TextNode` | Part of a text; the rules say which part may contain which. | `Text`, `Paragraph`, `Division`, `Span`, `List`, `OrderedList`, `ListItem`, `Table`, `HeaderCell`, `Cell`, `LineBreak`, `PageBreak`, `Image`, `Complement`, `Attachment` |
 | `WageChangePart` | A part of a bill a wage change applies to. | `BillOfQuantities`, `Lot`, `LotGroup`, `Item` |
 
 ## Value lists
@@ -849,18 +811,17 @@ One of several texts.
 | `CatalogueKind` | Kind of a catalogue. | `CostGroupDin276_1981`, `CostGroupDin276_1993`, `CostGroupDin276_2006`, `CostGroupDin276_2008`, `CostGroupDin276_2018`, `Locality`, `WorkCategory`, `CostUnit`, `Bim`, `Miscellaneous` |
 | `ChangeOrderPhase` | Exchange phase of a change order. | `Request`, `Bid`, `Agreement` |
 | `ChangeOrderStatus` | Status of a change order. | `Filed`, `Offered`, `FormallyAcknowledged`, `Recognised`, `ObjectionToRejection`, `Approved`, `Rejected`, `Withdrawn` |
-| `ComplementKind` | Who completes a text complement. | `Bidder`, `Owner` |
 | `ComponentKind` | What a unit price component holds. | `Wages`, `Materials`, `Plant`, `Miscellaneous`, `Unknown` |
 | `CountryKind` | Kind of a country. | `EuropeanEconomicArea`, `OtherState` |
 | `DayKind` | Which days count. | `WorkingDays`, `WeekDays`, `CalendarDays` |
 | `Frame` | Sides of a table frame. | `Box`, `HorizontalSides`, `Void`, `VerticalSides` |
 | `HoldOutKind` | Kind of the provision of plant. | `Base`, `Extension`, `Rent`, `Dismantling` |
 | `ImageType` | Media type of an image. | `Jpeg`, `Gif`, `Png` |
-| `Initiator` | Who initiated something. | `Owner`, `Contractor` |
 | `MaintenanceKind` | Kind of a maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
 | `MaintenanceProcess` | How a maintenance order is processed. | `StandardContract`, `InsuranceClaim`, `FlatInspection`, `InvoiceToTenant`, `ThirdPartyBill` |
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
+| `PartyRole` | The part someone plays in an award. | `Owner`, `Bidder`, `Contractor` |
 | `Phase` | Exchange phase of a bill of quantities. | `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |

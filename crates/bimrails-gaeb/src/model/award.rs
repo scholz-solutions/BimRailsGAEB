@@ -3,7 +3,7 @@
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::{Address, CatalogueAssignment, Currency, Text, YesNo};
+use super::{Address, CatalogueAssignment, Currency, PartyRole, Text, YesNo};
 
 /// Information about the award.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -197,8 +197,8 @@ pub struct ChangeOrder {
     #[gaeb(path = "COStatus")]
     pub status: Option<ChangeOrderStatus>,
     /// Who initiated the change order.
-    #[gaeb(path = "COInit")]
-    pub initiator: Option<Initiator>,
+    #[gaeb(path = "COInit", values = "Owner Contractor")]
+    pub initiator: Option<PartyRole>,
     /// Reasons.
     #[gaeb(path = "COReas", role = "formatted")]
     pub reasons: Option<Text>,
@@ -271,20 +271,6 @@ pub enum ChangeOrderPhase {
     /// Agreement on the change order.
     #[gaeb(value = "SupplAgree")]
     Agreement,
-    /// A value outside the schema; not written.
-    #[gaeb(other)]
-    Other(String),
-}
-
-/// Who initiated something.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum Initiator {
-    /// The client.
-    #[gaeb(value = "Owner")]
-    Owner,
-    /// The contractor.
-    #[gaeb(value = "Contractor")]
-    Contractor,
     /// A value outside the schema; not written.
     #[gaeb(other)]
     Other(String),

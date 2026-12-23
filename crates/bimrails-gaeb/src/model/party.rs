@@ -54,6 +54,23 @@ pub struct ContractParty {
     pub additional_texts: Vec<AdditionalText>,
 }
 
+/// The part someone plays in an award.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum PartyRole {
+    /// The client.
+    #[gaeb(value = "Owner")]
+    Owner,
+    /// The bidder.
+    #[gaeb(value = "Bidder")]
+    Bidder,
+    /// The contractor.
+    #[gaeb(value = "Contractor")]
+    Contractor,
+    /// A value outside the schema; not written.
+    #[gaeb(other)]
+    Other(String),
+}
+
 /// Kind of a country.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum CountryKind {

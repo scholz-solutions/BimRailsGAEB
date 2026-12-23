@@ -155,7 +155,7 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
 
 fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     let name = &input.ident;
-    let (mut reads, mut writes) = (Vec::new(), Vec::new());
+    let (mut reads, mut codes, mut conditions) = (Vec::new(), Vec::new(), Vec::new());
     let mut other = quote!(Err(crate::Error::InvalidValue(text.to_owned())));
     for variant in variants {
         let ident = &variant.ident;
@@ -163,11 +163,13 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
         match (&variant.value, &variant.other) {
             (Some(value), None) => {
                 reads.push(quote!(#value => Ok(Self::#ident)));
-                writes.push(quote!(Self::#ident => (#value, #allowed)));
+                codes.push(quote!(Self::#ident => #value));
+                conditions.push(quote!(Self::#ident => #allowed));
             }
             (None, Some(_)) => {
                 other = quote!(Ok(Self::#ident(text.to_owned())));
-                writes.push(quote!(Self::#ident(text) => (text, #allowed)));
+                codes.push(quote!(Self::#ident(text) => text));
+                conditions.push(quote!(Self::#ident(_) => #allowed));
             }
             _ => {
                 return Err(syn::Error::new(
@@ -179,6 +181,16 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
     }
     let describe = describe::value_list(input, variants);
     Ok(quote! {
+        impl #name {
+            /// The text as in the XML.
+            #[must_use]
+            pub fn code(&self) -> &str {
+                match self {
+                    #(#codes,)*
+                }
+            }
+        }
+
         impl crate::fields::Read for #name {
             fn read(
                 element: &crate::xml::Element,
@@ -197,10 +209,10 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
                 element: &mut crate::xml::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let (text, allowed): (&str, crate::rules::Cond) = match self {
-                    #(#writes,)*
+                let allowed: crate::rules::Cond = match self {
+                    #(#conditions,)*
                 };
-                crate::fields::write_code(text, allowed, element, cx)
+                crate::fields::write_code(self.code(), allowed, element, cx)
             }
         }
 

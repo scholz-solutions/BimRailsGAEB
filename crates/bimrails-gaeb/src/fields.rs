@@ -44,7 +44,8 @@ pub(crate) struct Member {
     pub(crate) path: Valued<&'static [&'static str]>,
     pub(crate) role: Valued<&'static str>,
     pub(crate) raw: bool,
-    /// Whether the elements above the value are written without it too.
+    /// Whether the elements above the value are written without it too; a
+    /// variant has no value if its text is empty.
     pub(crate) wrapper: bool,
     /// Where a text is written without elements.
     pub(crate) plain: Cond,
@@ -438,7 +439,7 @@ fn write_member(
         }
         return Err(Error::invalid(&label, reason));
     }
-    if member.wrapper && holds(member.only, element, cx) {
+    if member.wrapper && member.holds == Holds::One && holds(member.only, element, cx) {
         let path = member.path(element, cx);
         path[..path.len() - 1]
             .iter()
@@ -501,6 +502,9 @@ fn write_value(
     }
     let mut child = Element::new(numbered(last, number));
     value.write(&mut child, &inner).map_err(within)?;
+    if member.wrapper && member.holds == Holds::Variant && child.text.is_empty() {
+        return Ok(());
+    }
     if holds(member.plain, element, cx) {
         make_plain(&mut child).map_err(|r| Error::invalid(&label, r))?;
     }

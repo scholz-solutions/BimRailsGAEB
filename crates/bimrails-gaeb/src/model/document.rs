@@ -174,23 +174,6 @@ pub enum Phase {
     OrderConfirmation,
 }
 
-impl Phase {
-    /// The number of the phase as written, e.g. `83`.
-    #[must_use]
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Catalogue => "80",
-            Self::TenderSpecification => "81",
-            Self::CostEstimate => "82",
-            Self::RequestForBids => "83",
-            Self::Bid => "84",
-            Self::AlternativeBid => "85",
-            Self::ContractAward => "86",
-            Self::OrderConfirmation => "87",
-        }
-    }
-}
-
 /// When and with which software a document was created.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Creation {
