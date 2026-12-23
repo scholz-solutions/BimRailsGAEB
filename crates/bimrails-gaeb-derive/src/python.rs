@@ -1,10 +1,50 @@
-//! `#[python]`: makes a type of the model available in Python.
+//! `#[python]`: makes a function or a type of the model available in Python.
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DataEnum, DataStruct, DeriveInput, Field, Fields, Ident, Result, Type};
+use syn::{
+    Data, DataEnum, DataStruct, DeriveInput, Field, Fields, FnArg, Ident, Item, ItemFn, Result,
+    Type,
+};
 
-pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
+pub(crate) fn expand(input: Item) -> Result<TokenStream> {
+    match input {
+        Item::Fn(input) => Ok(function(&input)),
+        input => model(&syn::parse2(quote!(#input))?),
+    }
+}
+
+/// The function for Python lets other Python threads run in the meantime.
+///
+/// `PyO3` looks for what it exports in a module with the name of the function.
+fn function(input: &ItemFn) -> TokenStream {
+    let (name, output) = (&input.sig.ident, &input.sig.output);
+    let docs = input.attrs.iter().filter(|a| a.path().is_ident("doc"));
+    let parameters: Vec<_> = input.sig.inputs.iter().collect();
+    let arguments = parameters.iter().filter_map(|p| match p {
+        FnArg::Typed(parameter) => Some(&parameter.pat),
+        FnArg::Receiver(_) => None,
+    });
+    quote! {
+        #input
+
+        #[cfg(feature = "python")]
+        #[doc(hidden)]
+        pub mod #name {
+            use super::*;
+
+            pub use self::#name::*;
+
+            #(#docs)*
+            #[pyo3::pyfunction]
+            pub fn #name(py: pyo3::Python<'_>, #(#parameters),*) #output {
+                py.detach(|| super::#name(#(#arguments),*))
+            }
+        }
+    }
+}
+
+fn model(input: &DeriveInput) -> Result<TokenStream> {
     let name = &input.ident;
     let implementation = match &input.data {
         Data::Struct(data) => class(name, data)?,

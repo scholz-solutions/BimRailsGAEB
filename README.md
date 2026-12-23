@@ -46,8 +46,8 @@ just hooks   # install the Git hooks
 The Python package has no API of its own. It is the public API of the Rust
 crate, made available with the feature `python`:
 
-- `#[python]` at a type of the model and `pyo3::pyfunction` at a function make
-  them available. `bindings/python/src/lib.rs` lists what the module exports.
+- `#[python]` at a function or a type of the model makes it available.
+  `bindings/python/src/lib.rs` lists what the module exports.
 - `just stubs` generates `_core.pyi` from the compiled module. It shows the
   whole Python API with types and documentation. CI fails if it is out of date.
 
@@ -71,6 +71,13 @@ xml = gaeb.write_string(document)
 Reading a field copies it, so objects are immutable: with mutable ones, a change
 to `document.project.name` would be lost without an error. For the same reason
 keep `bill.content` in a variable instead of reading it in every step of a loop.
+
+The functions release the GIL, so other Python threads run while Rust reads or
+writes. In `asyncio`, call them in a thread to keep the event loop running:
+
+```python
+document = await asyncio.to_thread(gaeb.read_str, xml)
+```
 
 ## Round trip test
 

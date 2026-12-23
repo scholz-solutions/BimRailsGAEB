@@ -32,10 +32,12 @@ pub fn derive_gaeb(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
         .into()
 }
 
-/// Makes a type of the model available in Python, with the feature `python`.
+/// Makes a function or a type of the model available in Python, with the
+/// feature `python`.
 ///
-/// | Type | in Python |
+/// | Item | in Python |
 /// |---|---|
+/// | function | function that releases the GIL while it runs |
 /// | struct | immutable class with keyword arguments and `__replace__` |
 /// | enum with content | class with a subclass for each variant |
 /// | enum with `#[gaeb(value)]` | `str`, the text of the XML |
@@ -45,8 +47,8 @@ pub fn python(
     _: proc_macro::TokenStream,
     input: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    let input = syn::parse_macro_input!(input as DeriveInput);
-    python::expand(&input)
+    let input = syn::parse_macro_input!(input as syn::Item);
+    python::expand(input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
