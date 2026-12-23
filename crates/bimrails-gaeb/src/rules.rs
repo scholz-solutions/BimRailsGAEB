@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use crate::xml::Element;
+use crate::xml::{Element, trim};
 use crate::{Error, Version};
 
 /// Where a value is read or written; conditions depend on it.
@@ -19,6 +19,8 @@ pub(crate) struct Cx<'a> {
     pub(crate) role: &'static str,
     /// Whether white space around a text is kept when reading.
     pub(crate) raw: bool,
+    /// How deep the element is nested; counted when writing.
+    pub(crate) depth: usize,
     pub(crate) ids: &'a Ids,
 }
 
@@ -30,14 +32,34 @@ pub(crate) struct Ids {
 }
 
 impl Ids {
-    /// Checks that every reference names an ID of the document.
-    pub(crate) fn check(&self) -> Result<(), Error> {
+    /// Checks that every reference in the document names an ID of it.
+    pub(crate) fn check(&self, root: &Element) -> Result<(), Error> {
         let used = self.used.borrow();
         match self.referred.borrow().iter().find(|r| !used.contains(*r)) {
-            Some(r) => Err(Error::invalid("", format!("reference {r:?} to no ID"))),
+            Some(r) => {
+                let path = path_to(root, r).unwrap_or_default();
+                Err(Error::invalid(&path, format!("reference {r:?} to no ID")))
+            }
             None => Ok(()),
         }
     }
+}
+
+/// The path to the first reference to `id`, with the numbers of elements that
+/// are there several times.
+fn path_to(element: &Element, id: &str) -> Option<String> {
+    let children = &element.children;
+    children.iter().enumerate().find_map(|(i, child)| {
+        if child.name == "@IDRef" && trim(&child.text) == id {
+            return Some(child.name.to_string());
+        }
+        let rest = path_to(child, id)?;
+        let same = |others: &[Element]| others.iter().filter(|c| c.name == child.name).count();
+        Some(match same(children) {
+            1 => format!("{}/{rest}", child.name),
+            _ => format!("{}[{}]/{rest}", child.name, same(&children[..=i])),
+        })
+    })
 }
 
 /// The alternatives of a condition; it holds if one of them does.
@@ -80,7 +102,7 @@ impl Clause {
         present: &[],
     };
 
-    fn holds(&self, element: &Element, cx: &Cx<'_>) -> bool {
+    pub(crate) fn holds(&self, element: &Element, cx: &Cx<'_>) -> bool {
         let version = |(from, to): &(Version, Version)| (*from..=*to).contains(&cx.version);
         (self.versions.is_empty() || self.versions.iter().any(version))
             && self.phases.hold(cx.phase)
@@ -118,6 +140,7 @@ pub(crate) enum Format {
     Integer,
     Decimal,
     Float,
+    PositiveFloat,
     YearMonth,
     Id,
     /// An ID of the document.
@@ -137,6 +160,7 @@ impl Format {
             Self::Integer => check_integer(text),
             Self::Decimal => check_digits(text, None),
             Self::Float => check_float(text),
+            Self::PositiveFloat => check_positive_float(text),
             Self::YearMonth => check_year_month(text),
             Self::Id => check_id(text, cx),
             Self::Idref => check_idref(text, cx),
@@ -151,9 +175,10 @@ impl Format {
     }
 }
 
-/// One of the allowed values.
+/// One of the allowed values. Like all texts it keeps white space around it,
+/// other than numbers, dates and names.
 pub(crate) fn check_values(text: &str, values: &[&str]) -> Result<(), String> {
-    if values.contains(&collapse(text)) {
+    if values.contains(&text) {
         Ok(())
     } else {
         Err(value_not_allowed(text))
@@ -162,7 +187,7 @@ pub(crate) fn check_values(text: &str, values: &[&str]) -> Result<(), String> {
 
 /// Only characters matching `allowed`, possibly none.
 fn check_pattern(text: &str, what: &str, allowed: impl Fn(char) -> bool) -> Result<(), String> {
-    if collapse(text).chars().all(allowed) {
+    if text.chars().all(allowed) {
         Ok(())
     } else {
         Err(format!("{text:?} has other characters than {what}"))
@@ -172,7 +197,7 @@ fn check_pattern(text: &str, what: &str, allowed: impl Fn(char) -> bool) -> Resu
 /// IBAN: two capital letters, two digits and 1 to 30 capital letters or
 /// digits.
 fn check_iban(text: &str) -> Result<(), String> {
-    let b = collapse(text).as_bytes();
+    let b = text.as_bytes();
     let valid = (5..=34).contains(&b.len())
         && b[..2].iter().all(u8::is_ascii_uppercase)
         && b[2..4].iter().all(u8::is_ascii_digit)
@@ -210,7 +235,7 @@ fn check_takeoff_row(text: &str) -> Result<(), String> {
 
 /// `xs:float`, e.g. `1.5E3`, `INF` or `NaN`.
 fn check_float(text: &str) -> Result<(), String> {
-    let value = collapse(text);
+    let value = trim(text);
     if matches!(value, "INF" | "-INF" | "NaN") {
         return Ok(());
     }
@@ -223,10 +248,19 @@ fn check_float(text: &str) -> Result<(), String> {
     }
 }
 
+/// `xs:float` above 0.
+fn check_positive_float(text: &str) -> Result<(), String> {
+    check_float(text)?;
+    match trim(text).parse::<f32>() {
+        Ok(value) if value > 0.0 => Ok(()),
+        _ => Err(format!("{text:?} is not above 0")),
+    }
+}
+
 /// `xs:gYearMonth`, e.g. `2026-12`.
 fn check_year_month(text: &str) -> Result<(), String> {
     let error = || format!("{text:?} is not a year and month");
-    let rest = strip_zone(collapse(text)).ok_or_else(error)?;
+    let rest = strip_zone(trim(text)).ok_or_else(error)?;
     let rest = rest.strip_prefix('-').unwrap_or(rest);
     let (y, m) = rest.split_once('-').ok_or_else(error)?;
     let valid = y.len() >= 4
@@ -250,15 +284,9 @@ fn all_digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// The value without the leading and trailing white space that the XSD
-/// ignores for all types but strings (`whiteSpace` `collapse`).
-fn collapse(text: &str) -> &str {
-    text.trim_matches([' ', '\t', '\n', '\r'])
-}
-
 /// `xs:integer`.
 fn check_integer(text: &str) -> Result<(), String> {
-    let value = collapse(text);
+    let value = trim(text);
     let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
     if all_digits(digits) {
         Ok(())
@@ -270,7 +298,7 @@ fn check_integer(text: &str) -> Result<(), String> {
 /// Integer within `range`, both ends included; `None` is no upper end.
 pub(crate) fn check_range(text: &str, (min, max): (i64, Option<i64>)) -> Result<(), String> {
     check_integer(text)?;
-    let value = collapse(text);
+    let value = trim(text);
     // Integers beyond `i64` are below any lower end when negative, and above
     // any upper end else.
     let n = value.parse::<i64>().unwrap_or(if value.starts_with('-') {
@@ -287,7 +315,7 @@ pub(crate) fn check_range(text: &str, (min, max): (i64, Option<i64>)) -> Result<
 
 /// `xs:decimal` with at most `digits` total and fraction digits.
 pub(crate) fn check_digits(text: &str, digits: Option<(usize, usize)>) -> Result<(), String> {
-    let value = collapse(text);
+    let value = trim(text);
     let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
     let valid = (whole.is_empty() || all_digits(whole))
@@ -337,7 +365,7 @@ fn strip_zone(text: &str) -> Option<&str> {
 /// `xs:date`, e.g. `2026-12-20`.
 fn check_date(text: &str) -> Result<(), String> {
     let error = || format!("{text:?} is not a date");
-    let rest = strip_zone(collapse(text)).ok_or_else(error)?;
+    let rest = strip_zone(trim(text)).ok_or_else(error)?;
     let rest = rest.strip_prefix('-').unwrap_or(rest);
     let mut parts = rest.splitn(3, '-');
     let (Some(y), Some(m), Some(d)) = (parts.next(), parts.next(), parts.next()) else {
@@ -369,7 +397,7 @@ fn check_date(text: &str) -> Result<(), String> {
 /// `xs:time`, e.g. `14:00:00` or `14:00:00.5+01:00`.
 fn check_time(text: &str) -> Result<(), String> {
     let error = || format!("{text:?} is not a time");
-    let rest = strip_zone(collapse(text)).ok_or_else(error)?;
+    let rest = strip_zone(trim(text)).ok_or_else(error)?;
     let (main, fraction) = rest.split_once('.').unwrap_or((rest, "0"));
     let parts: Vec<&str> = main.split(':').collect();
     let [h, m, s] = parts.as_slice() else {
@@ -404,11 +432,14 @@ fn is_name_char(c: char) -> bool {
             '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
-/// An XML name without colon (`xs:NCName`), without white space around.
+/// An XML name without colon (`xs:NCName`), without white space around. Not
+/// every validator accepts digits of other scripts at the start.
 fn name(text: &str) -> Result<&str, String> {
-    let value = collapse(text);
+    let value = trim(text);
     let mut chars = value.chars();
-    if chars.next().is_some_and(is_name_start) && chars.all(is_name_char) {
+    if (chars.next()).is_some_and(|c| is_name_start(c) && !c.is_numeric())
+        && chars.all(is_name_char)
+    {
         Ok(value)
     } else {
         Err(format!("{text:?} is not an XML name"))
@@ -433,7 +464,7 @@ fn check_idref(text: &str, cx: &Cx<'_>) -> Result<(), String> {
 
 /// Part of a reference number: 1 to 14 letters, digits or underscores.
 fn check_rno_part(text: &str) -> Result<(), String> {
-    let value = collapse(text);
+    let value = trim(text);
     let valid = (1..=14).contains(&value.len())
         && value
             .bytes()

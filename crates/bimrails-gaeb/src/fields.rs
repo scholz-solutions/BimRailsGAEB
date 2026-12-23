@@ -11,7 +11,7 @@ use crate::rules::{
     self, Clause, Cond, Cx, Format, Valued, check_digits, check_max_len, check_range, check_values,
     holds, value,
 };
-use crate::xml::Element;
+use crate::xml::{self, Element, trim};
 
 /// A type read from an element or attribute, or from a child if it is a
 /// choice of elements.
@@ -26,7 +26,10 @@ pub(crate) trait Read: Sized {
     /// Whether the type has any content in the element.
     fn present(element: &Element, cx: &Cx<'_>) -> bool {
         let members = Self::members();
-        members.is_empty() || members.iter().any(|m| !m.find(element, 0, cx).is_empty())
+        members.is_empty()
+            || members
+                .iter()
+                .any(|m| !m.find(element, None, cx).is_empty())
     }
 }
 
@@ -139,6 +142,8 @@ impl Member {
             return path.trim_end_matches('/').to_owned();
         }
         match (path.strip_suffix('#'), number) {
+            // The children have names of their own.
+            _ if path.is_empty() => path,
             (_, None) => path,
             (Some(path), Some(number)) => format!("{path}{}", number + 1),
             (None, Some(number)) => format!("{path}[{}]", number + 1),
@@ -158,10 +163,36 @@ impl Member {
         }
     }
 
-    /// The elements with the values of this field in `element`; `number` is
-    /// the one of the value of an array.
-    fn find<'e>(&self, element: &'e Element, number: usize, cx: &Cx<'_>) -> Vec<&'e Element> {
-        let Some((last, wrappers)) = self.path(element, cx).split_last() else {
+    /// The elements with the values of this field in `element`, or with the
+    /// one of this number of an array.
+    fn find<'e>(
+        &self,
+        element: &'e Element,
+        number: Option<usize>,
+        cx: &Cx<'_>,
+    ) -> Vec<&'e Element> {
+        for (clause, path) in self.path.iter().filter(|(c, _)| c.holds(element, cx)) {
+            let found = self.find_at(path, element, number, cx);
+            // Where a value is may depend on what else is there; without
+            // the right order it may be in the other place too.
+            if !found.is_empty() || clause.present.is_empty() {
+                return found;
+            }
+        }
+        if self.path.is_empty() {
+            return self.find_at(&[], element, number, cx);
+        }
+        Vec::new()
+    }
+
+    fn find_at<'e>(
+        &self,
+        path: &[&'static str],
+        element: &'e Element,
+        number: Option<usize>,
+        cx: &Cx<'_>,
+    ) -> Vec<&'e Element> {
+        let Some((last, wrappers)) = path.split_last() else {
             let variants = (self.variants)();
             return element
                 .elements()
@@ -180,10 +211,16 @@ impl Member {
             found.retain(|e| (self.present)(e, &inner.at(&e.name)));
             return found;
         }
-        let name = numbered(last, number);
+        let matches = |name: &str| match (last.strip_suffix('#'), number) {
+            (None, _) => name == *last,
+            (Some(_), Some(number)) => name == numbered(last, number),
+            (Some(start), None) => name
+                .strip_prefix(start)
+                .is_some_and(|n| n.parse::<usize>().is_ok()),
+        };
         found
             .iter()
-            .flat_map(|e| e.children.iter().filter(|c| c.name == name))
+            .flat_map(|e| e.children.iter().filter(|c| matches(&c.name)))
             .collect()
     }
 }
@@ -242,7 +279,7 @@ impl<T: Read> ReadField for T {
     type Value = T;
     fn read_field(member: &Member, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         let inner = member.cx(element, cx);
-        match member.find(element, 0, cx).first() {
+        match member.find(element, None, cx).first() {
             Some(found) => T::read(found, &inner),
             None => T::read(&Element::default(), &inner)
                 .map_err(|_| Error::Missing(member.label(element, cx, None))),
@@ -253,7 +290,7 @@ impl<T: Read> ReadField for T {
 impl<T: Read> ReadField for Option<T> {
     type Value = T;
     fn read_field(member: &Member, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
-        let found = member.find(element, 0, cx);
+        let found = member.find(element, None, cx);
         let inner = member.cx(element, cx);
         found.first().map(|e| T::read(e, &inner)).transpose()
     }
@@ -264,11 +301,11 @@ impl<T: Read> ReadField for Vec<T> {
     const HOLDS: Holds = Holds::Many;
     fn read_field(member: &Member, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         let inner = member.cx(element, cx);
-        let found = member.find(element, 0, cx);
+        let found = member.find(element, None, cx);
         let path = member.path(element, cx);
-        if path.is_empty() && found.is_empty() && !element.text.trim().is_empty() {
+        if path.is_empty() && found.is_empty() && !trim(&element.text).is_empty() {
             let mut text = Element::default();
-            element.text.trim().clone_into(&mut text.text);
+            trim(&element.text).clone_into(&mut text.text);
             let known = variant(T::members(), &text, cx).is_some();
             return known.then(|| T::read(&text, &inner)).into_iter().collect();
         }
@@ -287,7 +324,7 @@ impl<T: Read, const N: usize> ReadField for [Option<T>; N] {
         let inner = member.cx(element, cx);
         let mut out = [const { None }; N];
         for (number, value) in out.iter_mut().enumerate() {
-            let found = member.find(element, number, cx);
+            let found = member.find(element, Some(number), cx);
             let read = |e: &&Element| T::read(e, &inner);
             *value = found.first().map(read).transpose()?;
         }
@@ -409,12 +446,17 @@ pub(crate) fn write_variant(
     element: &mut Element,
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
-    let name = member.path(element, cx).first();
-    let before = name.map_or(0, |n| element.elements().filter(|c| c.name == *n).count());
-    write_member(member, &[(before, value)], element, cx)
+    let before = element.children.len();
+    write_member(member, &[(0, value)], element, cx).map_err(|error| {
+        element.children.truncate(before);
+        let name = member.path(element, cx).first();
+        let number = name.map_or(0, |n| element.elements().filter(|c| c.name == *n).count());
+        error.within(&member.label(element, cx, Some(number)))
+    })
 }
 
-/// Checks the rules of a member and writes its values into `element`.
+/// Checks the rules of a member and writes its values into `element`. Errors
+/// of a variant are without its name.
 fn write_member(
     member: &Member,
     values: &[(usize, &dyn Write)],
@@ -422,22 +464,22 @@ fn write_member(
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
     if let Err(reason) = check_count(member, values.len(), element, cx) {
-        let number = values.first().map_or(0, |(number, _)| *number);
-        let mut label = member.label(
-            element,
-            cx,
-            (member.holds == Holds::Variant).then_some(number),
-        );
-        if let ("", Some((_, group))) = (label.as_str(), values.first()) {
+        let mut error = Error::invalid("", reason);
+        let path = member.path(element, cx);
+        if let ([above @ .., "."], Some((_, group))) = (path, values.first()) {
             // Fields of the same element: name the first that is present.
-            let mut written = Element::new(element.name.clone());
+            let within = above.last().map_or(element.name.clone(), |n| (*n).into());
+            let mut written = Element::new(within);
             let _ = group.write(&mut written, &member.cx(element, cx));
-            label = written
-                .children
-                .first()
-                .map_or(label, |c| c.name.to_string());
+            if let Some(first) = written.children.first() {
+                error = error.within(&first.name);
+            }
         }
-        return Err(Error::invalid(&label, reason));
+        return Err(if member.holds == Holds::Variant {
+            error
+        } else {
+            error.within(&member.label(element, cx, None))
+        });
     }
     if member.wrapper && member.holds == Holds::One && holds(member.only, element, cx) {
         let path = member.path(element, cx);
@@ -446,7 +488,11 @@ fn write_member(
             .fold(&mut *element, |e, name| e.wrapper(name));
     }
     for (number, value) in values {
-        write_value(member, *number, *value, element, cx)?;
+        write_value(member, *number, *value, element, cx).map_err(|error| match member.holds {
+            Holds::Variant => error,
+            Holds::One => error.within(&member.label(element, cx, None)),
+            Holds::Many => error.within(&member.label(element, cx, Some(*number))),
+        })?;
     }
     Ok(())
 }
@@ -475,6 +521,7 @@ fn check_count(
     Ok(())
 }
 
+/// Writes one value of a member; errors are without its name.
 fn write_value(
     member: &Member,
     number: usize,
@@ -482,33 +529,38 @@ fn write_value(
     element: &mut Element,
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
-    let inner = member.cx(element, cx);
+    let refuse = |reason| Error::invalid("", reason);
+    let mut inner = member.cx(element, cx);
     let path = member.path(element, cx);
     let Some((last, wrappers)) = path.split_last() else {
         return value.write(element, &inner);
     };
-    let many = member.holds != Holds::One;
-    let label = member.label(element, cx, many.then_some(number));
-    let within = |error: Error| error.within(&label);
+    let attribute = last.starts_with('@');
+    inner.depth += wrappers.len() + usize::from(!attribute && *last != ".");
+    if inner.depth > xml::MAX_DEPTH {
+        return Err(refuse(xml::too_deep()));
+    }
     // Each of several attributes needs an element of its own.
-    if let (true, true, Some((own, above))) = (many, last.starts_with('@'), wrappers.split_last()) {
+    if let (true, true, Some((own, above))) =
+        (member.holds != Holds::One, attribute, wrappers.split_last())
+    {
         let target = above.iter().fold(&mut *element, |e, name| e.wrapper(name));
         target.children.push(Element::new(*own));
     }
     if *last == "." {
         let target = wrappers.iter().fold(element, |e, name| e.wrapper(name));
-        value.write(target, &inner).map_err(within)?;
-        return check_text(member, target, cx).map_err(|r| Error::invalid(&label, r));
+        value.write(target, &inner)?;
+        return check_text(member, target, cx).map_err(refuse);
     }
     let mut child = Element::new(numbered(last, number));
-    value.write(&mut child, &inner).map_err(within)?;
+    value.write(&mut child, &inner)?;
     if member.wrapper && member.holds == Holds::Variant && child.text.is_empty() {
         return Ok(());
     }
     if holds(member.plain, element, cx) {
-        make_plain(&mut child).map_err(|r| Error::invalid(&label, r))?;
+        make_plain(&mut child).map_err(refuse)?;
     }
-    check_text(member, &child, cx).map_err(|r| Error::invalid(&label, r))?;
+    check_text(member, &child, cx).map_err(refuse)?;
     let target = wrappers.iter().fold(element, |e, name| e.wrapper(name));
     target.children.push(child);
     Ok(())
@@ -548,9 +600,9 @@ fn make_plain(element: &mut Element) -> Result<(), String> {
 impl Read for String {
     fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         Ok(if cx.raw {
-            element.text.clone()
+            element.content().into_owned()
         } else {
-            element.text.trim().to_owned()
+            trim(&element.content()).to_owned()
         })
     }
 }

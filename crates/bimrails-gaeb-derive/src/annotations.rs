@@ -74,12 +74,13 @@ pub(crate) struct Variant {
 }
 
 /// The formats; each is a variant of `crate::rules::Format` in camel case.
-const FORMATS: [&str; 13] = [
+const FORMATS: [&str; 14] = [
     "date",
     "time",
     "integer",
     "decimal",
     "float",
+    "positive_float",
     "year_month",
     "id",
     "idref",

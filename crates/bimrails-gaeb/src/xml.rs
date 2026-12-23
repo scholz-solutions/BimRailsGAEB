@@ -5,14 +5,23 @@ use std::borrow::Cow;
 use quick_xml::XmlVersion;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesRef, BytesStart, Event};
+use quick_xml::name::ResolveResult;
 
 use crate::Error;
 
 /// Elements may be nested this deep; more is an error, not a stack overflow.
-const MAX_DEPTH: usize = 128;
+/// Even with seven levels of categories, items need less than half of it.
+pub(crate) const MAX_DEPTH: usize = 64;
 
-/// An element, or an attribute: a child whose name starts with `@`. Names
-/// have no namespace prefix, except `xml:`.
+/// The text without white space around it, as XML defines it: a no-break
+/// space is content.
+pub(crate) fn trim(text: &str) -> &str {
+    text.trim_matches([' ', '\t', '\n', '\r'])
+}
+
+/// An element, or an attribute: a child whose name starts with `@`. Only names
+/// of other namespaces than that of the root have a prefix, e.g. `xml:`; so
+/// they never match a name of GAEB.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Element {
     pub(crate) name: Cow<'static, str>,
@@ -53,10 +62,24 @@ impl Element {
         &mut self.children[at]
     }
 
+    /// All text directly in the element. Child elements within a text are
+    /// unknown ones.
+    pub(crate) fn content(&self) -> Cow<'_, str> {
+        let mut parts = self.children.iter().filter(|c| c.name.is_empty());
+        match parts.next() {
+            None => Cow::Borrowed(&self.text),
+            Some(first) => {
+                let rest = parts.map(|c| c.text.as_str());
+                let texts = [self.text.as_str(), &first.text];
+                Cow::Owned(texts.into_iter().chain(rest).collect())
+            }
+        }
+    }
+
     /// Makes the text read so far a child, if it is more than white space.
     fn keep_text(&mut self) {
         let text = std::mem::take(&mut self.text);
-        if !text.trim().is_empty() {
+        if !trim(&text).is_empty() {
             self.children.push(Self {
                 text,
                 ..Self::default()
@@ -67,11 +90,12 @@ impl Element {
 
 /// Parses a document into its root element.
 pub(crate) fn parse(text: &str) -> Result<Element, Error> {
-    let mut reader = quick_xml::Reader::from_str(text.strip_prefix('\u{feff}').unwrap_or(text));
+    let mut reader = quick_xml::NsReader::from_str(text.strip_prefix('\u{feff}').unwrap_or(text));
     let config = reader.config_mut();
     config.expand_empty_elements = true;
     // The open elements below a holder of the root.
     let mut open = vec![Element::default()];
+    let mut namespace = None;
     loop {
         let event = reader.read_event()?;
         let Some(current) = open.last_mut() else {
@@ -80,11 +104,19 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
         match event {
             Event::Start(tag) => {
                 current.keep_text();
-                let element = start(&tag)?;
                 if open.len() > MAX_DEPTH {
-                    return Err(Error::InvalidValue(format!(
-                        "elements nested deeper than {MAX_DEPTH}"
-                    )));
+                    return Err(Error::InvalidValue(too_deep()));
+                }
+                let mut element = start(&tag)?;
+                let (found, _) = reader.resolver().resolve_element(tag.name());
+                let found = match &found {
+                    ResolveResult::Bound(name) => name.into_inner(),
+                    ResolveResult::Unknown(prefix) => prefix,
+                    ResolveResult::Unbound => "",
+                };
+                let root = namespace.get_or_insert_with(|| found.to_owned());
+                if tag.name().prefix().is_some() && found != root {
+                    element.name = tag.name().into_inner().to_owned().into();
                 }
                 open.push(element);
             }
@@ -109,26 +141,34 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
             | Event::DocType(_) => {}
         }
     }
-    match (open.pop().and_then(|mut e| e.children.pop()), open.pop()) {
+    let (Some(mut holder), None) = (open.pop(), open.pop()) else {
+        return Err(Error::Missing("end tag".to_owned()));
+    };
+    holder.keep_text();
+    match (holder.children.pop(), holder.children.pop()) {
         (Some(root), None) if !root.name.is_empty() => Ok(root),
-        _ => Err(Error::Missing("root element".to_owned())),
+        (None, _) => Err(Error::Missing("root element".to_owned())),
+        _ => Err(Error::InvalidValue("content besides the root".to_owned())),
     }
+}
+
+/// Why an element is not read or written.
+pub(crate) fn too_deep() -> String {
+    format!("elements nested deeper than {MAX_DEPTH}")
 }
 
 /// The element of a start tag, with its attributes.
 fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
     let mut element = Element::new(tag.local_name().as_ref().to_owned());
+    if !(element.name).starts_with(|c: char| c.is_alphabetic() || c == '_') {
+        return Err(Error::InvalidValue(format!("<{}>", element.name)));
+    }
     for attribute in tag.attributes() {
         let attribute = attribute.map_err(quick_xml::Error::from)?;
         let name: &str = attribute.key.as_ref();
         if name == "xmlns" || name.starts_with("xmlns:") {
             continue;
         }
-        let name = if name.starts_with("xml:") {
-            name
-        } else {
-            name.split_once(':').map_or(name, |(_, local)| local)
-        };
         element.children.push(Element {
             name: format!("@{name}").into(),
             text: attribute
@@ -249,9 +289,32 @@ mod tests {
             "<a></b>",
             "<a>&unknown;</a>",
             "<a b='1' b='2'/>",
+            "<a/><b/>",
+            "<a/>text",
+            "text<a/>",
+            "<@a/>",
         ] {
             assert!(parse(text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn names_of_other_namespaces_keep_their_prefix() {
+        let root =
+            parse("<g:a xmlns:g='u' xmlns:x='v'><g:b/><c/><x:b x:d='1' d='2'/></g:a>").unwrap();
+        let names: Vec<_> = root.children.iter().map(|c| &*c.name).collect();
+        assert_eq!(names, ["b", "c", "x:b"]);
+        let names: Vec<_> = root.children[2].children.iter().map(|c| &*c.name).collect();
+        assert_eq!(names, ["@x:d", "@d"]);
+    }
+
+    #[test]
+    fn unknown_elements_do_not_drop_the_text_around_them() {
+        assert_eq!(parse("<a>1<b/>2</a>").unwrap().content(), "12");
+    }
+
+    #[test]
+    fn nesting_is_limited() {
         let deep = "<a>".repeat(1000) + &"</a>".repeat(1000);
         assert!(parse(&deep).is_err());
     }

@@ -570,7 +570,7 @@ pub struct SustainabilityIndicator {
     #[gaeb(path = "@UoM", required = "84")]
     pub unit: Option<String>,
     /// Conversion factor.
-    #[gaeb(path = "@ConversionFactor", format = "float")]
+    #[gaeb(path = "@ConversionFactor", format = "positive_float")]
     pub conversion_factor: Option<String>,
     /// Source, e.g. a URL.
     #[gaeb(path = "Source")]

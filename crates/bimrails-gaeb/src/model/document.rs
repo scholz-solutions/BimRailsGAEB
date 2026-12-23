@@ -9,7 +9,7 @@ use super::{
 use crate::Error;
 use crate::fields::{Read, Write};
 use crate::rules::Cx;
-use crate::xml::Element;
+use crate::xml::{Element, trim};
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
@@ -120,9 +120,9 @@ impl Read for Version {
     fn read(element: &Element, _: &Cx<'_>) -> Result<Self, Error> {
         let text = |name| {
             let found = element.elements().find(|e| e.name == name);
-            found.map_or("", |e| e.text.trim())
+            found.map_or_else(String::new, |e| trim(&e.content()).to_owned())
         };
-        match (text("Version"), text("VersDate")) {
+        match (&*text("Version"), &*text("VersDate")) {
             ("3.0", _) | ("3.1", "2009-12") => Ok(Self::V3_1_2009),
             ("3.1", _) => Ok(Self::V3_1_2007),
             ("3.2", _) => Ok(Self::V3_2),

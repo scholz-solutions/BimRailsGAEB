@@ -29,7 +29,8 @@ pub fn version() -> &'static str {
 }
 
 /// Reads a GAEB XML document of any version. Nothing but the version and the
-/// phase is required; limits, element order and unknown content do not matter.
+/// phase is required; limits and element order do not matter. Unknown elements
+/// are ignored, and of an element that may occur once the first counts.
 ///
 /// White space around texts is dropped, except in formatted text, images,
 /// style sheets and rows of quantity takeoffs.
@@ -47,6 +48,7 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
         within: "",
         role: "",
         raw: false,
+        depth: 1,
         ids: &ids,
     };
     // Where fields are found depends on the version.
@@ -78,12 +80,13 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
         within: "",
         role: "",
         raw: false,
+        depth: 1,
         ids: &ids,
     };
     let mut root = Element::new("GAEB");
     document
         .write(&mut root, &cx)
-        .and_then(|()| ids.check())
+        .and_then(|()| ids.check(&root))
         .map_err(|error| error.within("GAEB"))?;
     let namespace = match version {
         Version::V3_1_2007 | Version::V3_1_2009 => {
