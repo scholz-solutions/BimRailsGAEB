@@ -58,7 +58,7 @@ example, a tender must not contain prices. And partners use programs of differen
 ages, so a file often has to be saved in an older version.
 
 **What the test does:** It takes the content of a file of any version and phase and
-saves it as each of the others.
+saves it as another one.
 
 **What it does not do:** The library does not turn one phase into another yet: it
 does not leave out prices or take over the bidder's ones. So there is nothing to
