@@ -140,6 +140,43 @@ fn version_and_phase_are_needed() {
 }
 
 #[test]
+fn broken_files_are_errors() {
+    let given = document(V3_4, "81", "");
+    assert!(read_str(&given).is_ok());
+    let nested = "<x>".repeat(1000) + &"</x>".repeat(1000);
+    for broken in [
+        given.replace("</DP>", "</XX>"),
+        given.replace("</DP>", "&unknown;</DP>"),
+        given.replace("<DP>", "<DP a=\"1\" a=\"2\">"),
+        given.replace("</DP>", &format!("</DP>{nested}")),
+        format!("{given}{given}"),
+        format!("text{given}"),
+        format!("{given}text"),
+    ] {
+        assert!(read_str(&broken).is_err(), "{broken}");
+    }
+}
+
+#[test]
+fn other_notations_of_xml_are_written_canonically() {
+    let content = "<p style=\"a\"><span>1 &lt; 2 A&amp;</span><br></br></p>";
+    let expected = document(V3_4, "81", &text(content));
+    let other = "<!-- c --><p style='a'><span>1 &lt; 2 &#x41;<![CDATA[&]]></span><br/></p>";
+    let other = document(V3_4, "81", &text(other))
+        .replace("</", "</g:")
+        .replace("xmlns=", "xmlns:g=")
+        .split('<')
+        .map(|tag| match tag.chars().next() {
+            Some(c) if c.is_alphabetic() => format!("<g:{tag}"),
+            Some(_) => format!("<{tag}"),
+            None => String::new(),
+        })
+        .collect::<String>();
+    let other = format!("\u{feff}<?xml version='1.0'?>{other}");
+    assert_eq!(write_string(&read_str(&other).unwrap()).unwrap(), expected);
+}
+
+#[test]
 fn phases_restrict_what_is_written() {
     let price = item("<Qty>1</Qty><QU>m</QU><UP>2.000</UP><Description></Description>");
     assert_refused(
