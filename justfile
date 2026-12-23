@@ -16,6 +16,10 @@ fmt:
 lint:
     prek run --all-files
 
+# Update the diagram of the model in docs/model
+model-docs:
+    UPDATE_DOCS=1 cargo test -p bimrails-gaeb --lib docs_show_the_current_model
+
 test: test-rust test-python
 
 test-rust:
