@@ -6,7 +6,7 @@
 use pyo3::prelude::*;
 
 use crate::bridge::{Bridge, error};
-use crate::model::{Document, Version};
+use crate::model::{PyDocument, PyVersion};
 
 /// Reads a GAEB XML document of any version.
 ///
@@ -17,9 +17,9 @@ use crate::model::{Document, Version};
 ///     ValueError: The text is not well-formed XML or nested too deeply, or
 ///         its version or phase is missing or unknown.
 #[pyfunction]
-pub fn read_str(py: Python<'_>, text: &str) -> PyResult<Document> {
+pub fn read_str(py: Python<'_>, text: &str) -> PyResult<PyDocument> {
     let document = py.detach(|| bimrails_gaeb::read_str(text));
-    document.map(Document).map_err(error)
+    document.map(PyDocument).map_err(error)
 }
 
 /// Writes a document as GAEB XML in its version and phase, following
@@ -29,7 +29,7 @@ pub fn read_str(py: Python<'_>, text: &str) -> PyResult<Document> {
 ///     ValueError: The XML schema of the version and phase does not allow the
 ///         content.
 #[pyfunction]
-pub fn write_string(py: Python<'_>, document: &Document) -> PyResult<String> {
+pub fn write_string(py: Python<'_>, document: &PyDocument) -> PyResult<String> {
     let text = py.detach(|| bimrails_gaeb::write_string(&document.0));
     text.map_err(error)
 }
@@ -42,7 +42,7 @@ pub fn version() -> &'static str {
 
 #[allow(clippy::trivially_copy_pass_by_ref, reason = "PyO3 needs `&self`")]
 #[pymethods]
-impl Version {
+impl PyVersion {
     /// The version number as written, e.g. `3.1`.
     fn number(&self) -> PyResult<&'static str> {
         Ok(bimrails_gaeb::Version::from_python(*self)?.number())

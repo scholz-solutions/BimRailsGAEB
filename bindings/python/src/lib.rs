@@ -10,9 +10,14 @@ mod functions;
 #[allow(
     clippy::clone_on_copy,
     clippy::large_enum_variant,
-    reason = "generated the same way for every type, with the variants of the model"
+    clippy::wildcard_imports,
+    reason = "generated the same way for every type of the model"
 )]
 mod model {
+    use bimrails_gaeb::*;
+    use pyo3::prelude::*;
+    use pyo3::types::PyDict;
+
     use crate::bridge::{Bridge, Changes, Tuple, error};
 
     include!(concat!(env!("OUT_DIR"), "/model.rs"));
@@ -25,16 +30,18 @@ mod _core {
     use crate::functions::{read_str, version, write_string};
     #[pymodule_export]
     use crate::model::{
-        AdditionalText, Address, Alternative, Article, AwardInfo, Bank, BillOfQuantities,
-        Breakdown, CashDiscount, Catalogue, CatalogueAssignment, Category, ChangeOrder,
-        ChangeOrderMark, Communication, ComplementValue, ComponentLabel, ComponentTotals, Content,
-        ContractParty, CostApproach, CostType, CpvCode, Creation, Currency, Description, Document,
-        Entry, Image, IndividualOrder, Insurance, Item, ItemFlags, LifeCycleStage, LotGroup,
-        Maintenance, MarkedQuantity, MarkupItem, MasterAgreement, NamedAddress, PaymentDays,
-        PerformanceDescription, Price, PriceRange, Product, Project, QuantityDetermination,
-        QuantityDeterminationInfo, QuantityDeterminationLine, QuantitySplit, Remark, Site, Span,
-        StlbBau, StlbCharacteristic, SubDescription, SustainabilityIndicator,
-        SustainabilityIndicatorInfo, Table, Text, TextComplement, TextNode, TextSource, Totals,
-        Usage, VatPart, Version, WageChange, WageChangeGroup, WageChangePart,
+        PyAdditionalText, PyAddress, PyAlternative, PyArticle, PyAwardInfo, PyBank,
+        PyBillOfQuantities, PyBreakdown, PyCashDiscount, PyCatalogue, PyCatalogueAssignment,
+        PyCategory, PyChangeOrder, PyChangeOrderMark, PyCommunication, PyComplementValue,
+        PyComponentLabel, PyComponentTotals, PyContent, PyContractParty, PyCostApproach,
+        PyCostType, PyCpvCode, PyCreation, PyCurrency, PyDescription, PyDocument, PyEntry, PyImage,
+        PyIndividualOrder, PyInsurance, PyItem, PyItemFlags, PyLifeCycleStage, PyLotGroup,
+        PyMaintenance, PyMarkedQuantity, PyMarkupItem, PyMasterAgreement, PyNamedAddress,
+        PyPaymentDays, PyPerformanceDescription, PyPrice, PyPriceRange, PyProduct, PyProject,
+        PyQuantityDetermination, PyQuantityDeterminationInfo, PyQuantityDeterminationLine,
+        PyQuantitySplit, PyRemark, PySite, PySpan, PyStlbBau, PyStlbCharacteristic,
+        PySubDescription, PySustainabilityIndicator, PySustainabilityIndicatorInfo, PyTable,
+        PyText, PyTextComplement, PyTextNode, PyTextSource, PyTotals, PyUsage, PyVatPart,
+        PyVersion, PyWageChange, PyWageChangeGroup, PyWageChangePart,
     };
 }

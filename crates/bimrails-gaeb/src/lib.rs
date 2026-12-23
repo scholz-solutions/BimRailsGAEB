@@ -2,6 +2,17 @@
 
 #![forbid(unsafe_code)]
 
+// Where to change what:
+//
+// - `model`: what GAEB data means, and by annotations where it is in the XML
+//   and which rules apply to it.
+// - `fields`: how values are found in and put into the XML by the annotations.
+// - `rules`: which conditions and rules an annotation can state.
+// - `datatypes`: which texts are dates, numbers, IBANs and so on.
+// - `xml`: XML itself; knows nothing of GAEB.
+// - `describe`, `diagram`: the generated documentation of the model.
+
+mod datatypes;
 #[cfg(test)]
 mod describe;
 #[cfg(test)]
@@ -41,19 +52,9 @@ pub fn version() -> &'static str {
 /// phase is missing or unknown.
 pub fn read_str(text: &str) -> Result<Document, Error> {
     let root = xml::parse(text)?;
-    let ids = Ids::default();
-    let mut cx = Cx {
-        version: Version::V3_4,
-        phase: "",
-        within: "",
-        role: "",
-        raw: false,
-        ids: &ids,
-    };
     // Where fields are found depends on the version.
-    let info = root.elements().find(|e| e.name == "GAEBInfo");
-    cx.version = Version::read(info.unwrap_or(&Element::default()), &cx)?;
-    Document::read(&root, &cx)
+    let version = Version::of(&root)?;
+    Document::read(&root, &Cx::new(version, "", &Ids::default()))
 }
 
 /// Writes a document as GAEB XML in its version and phase, following
@@ -70,32 +71,14 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
 /// [`Error::Invalid`] at the first content that the XML schema of the version
 /// and phase does not allow.
 pub fn write_string(document: &Document) -> Result<String, Error> {
-    let version = document.version;
     let phase = document.phase.code();
     let ids = Ids::default();
-    let cx = Cx {
-        version,
-        phase,
-        within: "",
-        role: "",
-        raw: false,
-        ids: &ids,
-    };
     let mut root = Element::new("GAEB");
     document
-        .write(&mut root, &cx)
+        .write(&mut root, &Cx::new(document.version, phase, &ids))
         .and_then(|()| ids.check(&root))
         .map_err(|error| error.within("GAEB"))?;
-    let namespace = match version {
-        Version::V3_1_2007 | Version::V3_1_2009 => {
-            "http://www.gaeb.de/GAEB_DA_XML/200407".to_owned()
-        }
-        _ => format!(
-            "http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{}",
-            version.number()
-        ),
-    };
-    Ok(xml::write(&root, &namespace))
+    Ok(xml::write(&root, &document.version.namespace(phase)))
 }
 
 /// An error while reading or writing a GAEB document.
@@ -166,15 +149,5 @@ impl std::error::Error for Error {
 impl From<quick_xml::Error> for Error {
     fn from(error: quick_xml::Error) -> Self {
         Self::Read(error)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn version_matches_package() {
-        assert_eq!(version(), env!("CARGO_PKG_VERSION"));
     }
 }

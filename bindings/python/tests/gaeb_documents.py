@@ -148,22 +148,31 @@ def _places(root: Component) -> list[tuple[Component, ...]]:
 
 
 class _Builder:
-    """Draws one document."""
+    """Draws one document with `document`; the other methods are its parts."""
 
-    def __init__(self, draw: st.DrawFn, root: Component, fixed: dict[str, str]) -> None:
+    def __init__(self, draw: st.DrawFn, fixed: dict[str, str]) -> None:
         self.draw = draw
         self.fixed = fixed
+        self.wanted: set[Component] = set()
         self.count = 0
         self.depth = 0
         self.ids: list[str] = []
         self.keys: set[tuple[str, str]] = set()
         self.references: list[tuple[etree._Element, str]] = []
+
+    def document(self, root: Component) -> etree._Element:
         # Purely random documents hardly get to the depths of the schema. So
         # some places are drawn first; the document contains each if it can.
         place = st.sampled_from(_places(root))
-        count = draw(st.integers(0, MAX_PLACES))
-        self.wanted = {part for _ in range(count) for part in draw(place)}
-        self.root = self.element(root)
+        count = self.draw(st.integers(0, MAX_PLACES))
+        self.wanted = {part for _ in range(count) for part in self.draw(place)}
+        document = self.element(root)
+        # Only the complete document has all IDs to refer to.
+        for node, name in self.references:
+            if not self.ids:
+                reject()
+            node.set(name, self.draw(st.sampled_from(self.ids)))
+        return document
 
     def is_full(self) -> bool:
         """Whether to add only required content."""
@@ -255,9 +264,4 @@ def documents(
         root: Declaration of the root element.
         fixed: Text of elements by name, for values the schema leaves open.
     """
-    builder = _Builder(draw, root, fixed)
-    for node, name in builder.references:
-        if not builder.ids:
-            reject()
-        node.set(name, draw(st.sampled_from(builder.ids)))
-    return builder.root
+    return _Builder(draw, fixed).document(root)

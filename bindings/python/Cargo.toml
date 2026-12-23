@@ -21,7 +21,7 @@ pyo3 = { workspace = true, features = ["abi3-py311"] }
 [build-dependencies]
 proc-macro2.workspace = true
 quote.workspace = true
-syn = { workspace = true, features = ["full", "visit-mut"] }
+syn = { workspace = true, features = ["full"] }
 
 [lints]
 workspace = true

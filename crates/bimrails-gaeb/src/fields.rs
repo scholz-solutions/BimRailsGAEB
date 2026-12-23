@@ -2,15 +2,14 @@
 //!
 //! `#[derive(Gaeb)]` implements [`Read`] and [`Write`] for each type from a
 //! table of its [`Member`]s; the functions here interpret that table. So one
-//! model serves all versions and phases, and what differs is data.
+//! model serves all versions and phases, and what differs is data. Reading and
+//! writing are together, because both follow the same paths.
+//!
 //! Reading takes elements by name in any order and checks no rule; writing
 //! follows the order of the fields and checks all of them.
 
 use crate::Error;
-use crate::rules::{
-    self, Clause, Cond, Cx, Format, Valued, check_digits, check_max_len, check_range, check_values,
-    holds, value,
-};
+use crate::rules::{Cond, Cx, Rules, Valued, holds, value, value_not_allowed};
 use crate::xml::{Element, trim};
 
 /// A type read from an element or attribute, or from a child if it is a
@@ -52,23 +51,12 @@ pub(crate) struct Member {
     pub(crate) wrapper: bool,
     /// Where a text is written without elements.
     pub(crate) plain: Cond,
-    /// Where the field exists.
-    pub(crate) only: Cond,
-    pub(crate) required: Cond,
-    pub(crate) forbidden: Cond,
-    pub(crate) min: Valued<usize>,
-    pub(crate) max: Valued<usize>,
-    pub(crate) max_len: Valued<usize>,
-    pub(crate) format: Valued<Format>,
-    pub(crate) digits: Valued<(usize, usize)>,
-    pub(crate) range: Valued<(i64, Option<i64>)>,
-    pub(crate) values: Valued<&'static [&'static str]>,
-    pub(crate) links: &'static [Link],
     /// [`Read::present`] of the type of the value.
     pub(crate) present: fn(&Element, &Cx<'_>) -> bool,
     /// [`Read::members`] of the type of the value.
     pub(crate) variants: fn() -> &'static [Member],
     pub(crate) holds: Holds,
+    pub(crate) rules: Rules,
 }
 
 /// What a member stands for.
@@ -82,30 +70,6 @@ pub(crate) enum Holds {
     Variant,
 }
 
-/// How a field depends on other fields of its struct.
-pub(crate) struct Link {
-    pub(crate) kind: LinkKind,
-    pub(crate) when: Cond,
-    pub(crate) others: &'static [usize],
-}
-
-pub(crate) enum LinkKind {
-    /// One of the others is present too.
-    Requires,
-    /// This or one of the others is present.
-    Either,
-    /// None of the others is present too.
-    Excludes,
-}
-
-fn always_present(_: &Element, _: &Cx<'_>) -> bool {
-    true
-}
-
-fn no_variants() -> &'static [Member] {
-    &[]
-}
-
 impl Member {
     /// A member without rules.
     pub(crate) const NEW: Self = Self {
@@ -114,20 +78,10 @@ impl Member {
         raw: false,
         wrapper: false,
         plain: &[],
-        only: &[Clause::ALWAYS],
-        required: &[],
-        forbidden: &[],
-        min: &[],
-        max: &[],
-        max_len: &[],
-        format: &[],
-        digits: &[],
-        range: &[],
-        values: &[],
-        links: &[],
-        present: always_present,
-        variants: no_variants,
+        present: |_, _| true,
+        variants: || &[],
         holds: Holds::One,
+        rules: Rules::NONE,
     };
 
     fn path(&self, element: &Element, cx: &Cx<'_>) -> &'static [&'static str] {
@@ -222,15 +176,6 @@ impl Member {
             .iter()
             .flat_map(|e| e.children.iter().filter(|c| matches(&c.name)))
             .collect()
-    }
-}
-
-impl<'a> Cx<'a> {
-    pub(crate) fn at<'b>(&self, within: &'b str) -> Cx<'b>
-    where
-        'a: 'b,
-    {
-        Cx { within, ..*self }
     }
 }
 
@@ -400,43 +345,17 @@ pub(crate) fn write_struct(
     let within = element.name.clone();
     let cx = &cx.at(&within);
     let values: Vec<_> = fields.iter().map(|f| f.values()).collect();
-    for (member, own) in members.iter().zip(&values) {
-        for link in member.links {
-            check_link(link, members, own.len(), &values, element, cx)
-                .map_err(|reason| Error::invalid(&member.label(element, cx, None), reason))?;
-        }
+    for (i, member) in members.iter().enumerate() {
+        let present = |i: usize| !values[i].is_empty();
+        let name = |i: usize| members[i].label(element, cx, None);
+        (member.rules)
+            .check_links(i, present, name, element, cx)
+            .map_err(|reason| Error::invalid(&name(i), reason))?;
     }
     for (member, values) in members.iter().zip(&values) {
         write_member(member, values, element, cx)?;
     }
     Ok(())
-}
-
-fn check_link(
-    link: &Link,
-    members: &[Member],
-    own: usize,
-    values: &[Vec<(usize, &dyn Write)>],
-    element: &Element,
-    cx: &Cx<'_>,
-) -> Result<(), String> {
-    let other = link.others.iter().any(|i| !values[*i].is_empty());
-    let names = || {
-        let names = link
-            .others
-            .iter()
-            .map(|i| members[*i].label(element, cx, None));
-        names.collect::<Vec<_>>().join(" or ")
-    };
-    if !holds(link.when, element, cx) {
-        return Ok(());
-    }
-    match link.kind {
-        LinkKind::Requires if own > 0 && !other => Err(format!("requires {}", names())),
-        LinkKind::Either if own == 0 && !other => Err(format!("missing, or {}", names())),
-        LinkKind::Excludes if own > 0 && other => Err(format!("not together with {}", names())),
-        _ => Ok(()),
-    }
 }
 
 /// Writes the value of a variant as a new child of `element`.
@@ -456,14 +375,18 @@ pub(crate) fn write_variant(
 }
 
 /// Checks the rules of a member and writes its values into `element`. Errors
-/// of a variant are without its name.
+/// of a variant are without its name, which only [`write_variant`] can number.
 fn write_member(
     member: &Member,
     values: &[(usize, &dyn Write)],
     element: &mut Element,
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
-    if let Err(reason) = check_count(member, values.len(), element, cx) {
+    let named = |error: Error, element: &Element, number| match member.holds {
+        Holds::Variant => error,
+        _ => error.within(&member.label(element, cx, number)),
+    };
+    if let Err(reason) = member.rules.check_count(values.len(), element, cx) {
         let mut error = Error::invalid("", reason);
         let path = member.path(element, cx);
         if let ([above @ .., "."], Some((_, group))) = (path, values.first()) {
@@ -475,48 +398,20 @@ fn write_member(
                 error = error.within(&first.name);
             }
         }
-        return Err(if member.holds == Holds::Variant {
-            error
-        } else {
-            error.within(&member.label(element, cx, None))
-        });
+        return Err(named(error, element, None));
     }
-    if member.wrapper && member.holds == Holds::One && holds(member.only, element, cx) {
-        let path = member.path(element, cx);
-        path[..path.len() - 1]
-            .iter()
-            .fold(&mut *element, |e, name| e.wrapper(name));
+    if member.wrapper
+        && member.holds == Holds::One
+        && holds(member.rules.only, element, cx)
+        && let [above @ .., _] = member.path(element, cx)
+    {
+        element.descend(above);
     }
     for (number, value) in values {
-        write_value(member, *number, *value, element, cx).map_err(|error| match member.holds {
-            Holds::Variant => error,
-            Holds::One => error.within(&member.label(element, cx, None)),
-            Holds::Many => error.within(&member.label(element, cx, Some(*number))),
+        write_value(member, *number, *value, element, cx).map_err(|error| {
+            let number = (member.holds == Holds::Many).then_some(*number);
+            named(error, element, number)
         })?;
-    }
-    Ok(())
-}
-
-fn check_count(
-    member: &Member,
-    count: usize,
-    element: &Element,
-    cx: &Cx<'_>,
-) -> Result<(), String> {
-    if count > 0 && !holds(member.only, element, cx) {
-        return Err("not available in this version or element".to_owned());
-    }
-    if count > 0 && holds(member.forbidden, element, cx) {
-        return Err("not allowed in this version and phase".to_owned());
-    }
-    if count == 0 && holds(member.required, element, cx) {
-        return Err("missing".to_owned());
-    }
-    if let Some(min) = value(member.min, element, cx).filter(|min| count < *min) {
-        return Err(format!("{count} present, at least {min} needed"));
-    }
-    if let Some(max) = value(member.max, element, cx).filter(|max| count > *max) {
-        return Err(format!("{count} present, at most {max} allowed"));
     }
     Ok(())
 }
@@ -531,23 +426,20 @@ fn write_value(
 ) -> Result<(), Error> {
     let refuse = |reason| Error::invalid("", reason);
     let inner = member.cx(element, cx);
-    let path = member.path(element, cx);
-    let Some((last, wrappers)) = path.split_last() else {
+    let Some((last, wrappers)) = member.path(element, cx).split_last() else {
         return value.write(element, &inner);
     };
     // Each of several attributes needs an element of its own.
-    if let (true, true, Some((own, above))) = (
-        member.holds != Holds::One,
-        last.starts_with('@'),
-        wrappers.split_last(),
-    ) {
-        let target = above.iter().fold(&mut *element, |e, name| e.wrapper(name));
-        target.children.push(Element::new(*own));
+    if member.holds != Holds::One
+        && last.starts_with('@')
+        && let Some((own, above)) = wrappers.split_last()
+    {
+        element.descend(above).children.push(Element::new(*own));
     }
     if *last == "." {
-        let target = wrappers.iter().fold(element, |e, name| e.wrapper(name));
+        let target = element.descend(wrappers);
         value.write(target, &inner)?;
-        return check_text(member, target, cx).map_err(refuse);
+        return member.rules.check_text(target, cx).map_err(refuse);
     }
     let mut child = Element::new(numbered(last, number));
     value.write(&mut child, &inner)?;
@@ -557,30 +449,8 @@ fn write_value(
     if holds(member.plain, element, cx) {
         make_plain(&mut child).map_err(refuse)?;
     }
-    check_text(member, &child, cx).map_err(refuse)?;
-    let target = wrappers.iter().fold(element, |e, name| e.wrapper(name));
-    target.children.push(child);
-    Ok(())
-}
-
-/// Length, format, digits, range and list of values of the written text.
-fn check_text(member: &Member, written: &Element, cx: &Cx<'_>) -> Result<(), String> {
-    let text = &written.text;
-    if let Some(max) = value(member.max_len, written, cx) {
-        check_max_len(text, max)?;
-    }
-    if let Some(format) = value(member.format, written, cx) {
-        format.check(text, cx)?;
-    }
-    if let Some(values) = value(member.values, written, cx) {
-        check_values(text, values)?;
-    }
-    if let Some(digits) = value(member.digits, written, cx) {
-        check_digits(text, Some(digits))?;
-    }
-    if let Some(range) = value(member.range, written, cx) {
-        check_range(text, range)?;
-    }
+    member.rules.check_text(&child, cx).map_err(refuse)?;
+    element.descend(wrappers).children.push(child);
     Ok(())
 }
 
@@ -631,7 +501,7 @@ pub(crate) fn write_code(
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
     if !holds(allowed, element, cx) {
-        return Err(Error::invalid("", rules::value_not_allowed(text)));
+        return Err(Error::invalid("", value_not_allowed(text)));
     }
     set_text(element, text)
 }

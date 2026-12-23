@@ -48,17 +48,19 @@ impl Element {
         self.children.iter().filter(|c| !c.is_attribute())
     }
 
-    /// The last child element if it has this name, else a new one.
-    pub(crate) fn wrapper(&mut self, name: &'static str) -> &mut Self {
-        let last = self.children.iter().rposition(|c| !c.is_attribute());
-        let at = match last {
-            Some(i) if self.children[i].name == name => i,
-            _ => {
-                self.children.push(Self::new(name));
-                self.children.len() - 1
-            }
-        };
-        &mut self.children[at]
+    /// The element below these elements, one in the other. The last child
+    /// element is used if it has the name, else a new one is added.
+    pub(crate) fn descend(&mut self, names: &[&'static str]) -> &mut Self {
+        names.iter().fold(self, |element, name| {
+            let last = element.children.iter().rposition(|c| !c.is_attribute());
+            let at = last
+                .filter(|i| element.children[*i].name == *name)
+                .unwrap_or_else(|| {
+                    element.children.push(Self::new(*name));
+                    element.children.len() - 1
+                });
+            &mut element.children[at]
+        })
     }
 
     /// All text directly in the element. Child elements within a text are
