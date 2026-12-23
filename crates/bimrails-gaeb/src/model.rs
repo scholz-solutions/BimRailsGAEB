@@ -7,10 +7,10 @@
 //! places differ, e.g. an item and a markup item, the differences are rules of
 //! the fields, not further types.
 //!
-//! Types with a field annotated as `key` are entities: the key identifies them
-//! in the document and in the documents of the next phases. All others are value
-//! objects, which only their content distinguishes. `docs/model` shows
-//! all of them in a diagram.
+//! Types with a key are entities: the key identifies them in the document and
+//! in the documents of the next phases. All others are value objects, which
+//! only their content distinguishes. `docs/model` shows all of them in a
+//! diagram.
 //!
 //! Values the schema restricts are kept as read: required data is `Option`,
 //! numbers and dates are `String` and value lists have an `Other` variant.

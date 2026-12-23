@@ -112,15 +112,22 @@ impl Version {
             Self::V3_4 => "2026-09",
         }
     }
-}
 
-/// Read from the elements `Version` and `VersDate` of `GAEBInfo`: the
-/// edition of 3.1 follows from both.
-impl Read for Version {
-    fn read(element: &Element, _: &Cx<'_>) -> Result<Self, Error> {
+    /// The namespace of a document of this version and phase.
+    pub(crate) fn namespace(self, phase: &str) -> String {
+        match self {
+            Self::V3_1_2007 | Self::V3_1_2009 => "http://www.gaeb.de/GAEB_DA_XML/200407".to_owned(),
+            _ => format!("http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{}", self.number()),
+        }
+    }
+
+    /// The version of the document with this root element. The edition of 3.1
+    /// follows from `Version` and `VersDate` together.
+    pub(crate) fn of(root: &Element) -> Result<Self, Error> {
+        let info = root.elements().find(|e| e.name == "GAEBInfo");
         let text = |name| {
-            let found = element.elements().find(|e| e.name == name);
-            found.map_or_else(String::new, |e| trim(&e.content()).to_owned())
+            let found = info.and_then(|info| info.elements().find(|e| e.name == name));
+            found.map_or_else(String::new, |e| trim(&e.text).to_owned())
         };
         match (&*text("Version"), &*text("VersDate")) {
             ("3.0", _) | ("3.1", "2009-12") => Ok(Self::V3_1_2009),
@@ -131,6 +138,13 @@ impl Read for Version {
             ("", _) => Err(Error::Missing("GAEBInfo/Version".to_owned())),
             (other, _) => Err(Error::InvalidValue(other.to_owned())),
         }
+    }
+}
+
+/// The version is known before the fields are read, for they depend on it.
+impl Read for Version {
+    fn read(_: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
+        Ok(cx.version)
     }
 }
 

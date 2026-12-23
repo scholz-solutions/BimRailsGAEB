@@ -27,7 +27,13 @@ pub struct Text {
     #[gaeb(path = "Style", raw, only = "3.2.. @parts", forbidden = "3.2 84")]
     pub style_sheet: Option<String>,
     /// Type of the style sheet.
-    #[gaeb(path = "Style/@type", values = "text/css", requires = "style_sheet")]
+    #[gaeb(
+        path = "Style/@type",
+        only = "3.2.. @parts",
+        forbidden = "3.2 84",
+        values = "text/css",
+        requires = "style_sheet"
+    )]
     pub style_sheet_type: Option<String>,
     /// Paragraphs, lists, tables and so on, in order.
     #[gaeb(children, min = "3.2.. <ul> <ol>: 1")]
@@ -335,7 +341,7 @@ pub struct AdditionalText {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Description {
     /// Identifier; kept from phase 83 to 84.
-    #[gaeb(path = "@ID", key, since = "3.2", max_len = "3.2: 36")]
+    #[gaeb(path = "@ID", since = "3.2", max_len = "3.2: 36")]
     pub id: Option<String>,
     /// Key of the standard text library STLB-Bau.
     #[gaeb(path = "STLBBau", forbidden = "84", excludes = "standard_number")]
@@ -344,7 +350,7 @@ pub struct Description {
     #[gaeb(path = "StLNo", forbidden = "84", format = "numeric", max_len = "17")]
     pub standard_number: Option<String>,
     /// The library of the standard text.
-    #[gaeb(path = "StLNo/@Type", requires = "standard_number")]
+    #[gaeb(path = "StLNo/@Type", forbidden = "84", requires = "standard_number")]
     pub standard_library: Option<StandardLibrary>,
     /// Number in the catalogue the text comes from.
     #[gaeb(path = "WICNo", forbidden = "84", max_len = "40")]
@@ -408,10 +414,10 @@ pub struct TextComplement {
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Identifier; kept from phase 83 to 84.
-    #[gaeb(path = "@ID", key, since = "3.2", max_len = "3.2: 36")]
+    #[gaeb(path = "@ID", since = "3.2", max_len = "3.2: 36")]
     pub id: Option<String>,
     /// Number of the mark in the text.
-    #[gaeb(path = "@MarkLbl", key, required, format = "integer")]
+    #[gaeb(path = "@MarkLbl", required, format = "integer")]
     pub mark: Option<String>,
     /// Who completes it.
     #[gaeb(path = "@Kind", required, values = "Bidder Owner")]

@@ -11,7 +11,7 @@ use super::{
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Item {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// The item's part of the reference number.
     #[gaeb(path = "@RNoPart", required, format = "rno_part")]
@@ -129,7 +129,7 @@ pub struct Item {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkupItem {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// The item's part of the reference number.
     #[gaeb(path = "@RNoPart", required, format = "rno_part")]
@@ -257,17 +257,12 @@ pub struct TextSource {
     /// The item (Bezugsposition).
     #[gaeb(
         path = "RefRNo/@IDRef",
-        refers = "Item MarkupItem",
         format = "idref",
         excludes = "performance_description"
     )]
     pub item: Option<String>,
     /// The performance description.
-    #[gaeb(
-        path = "RefPerfNo/@IDRef",
-        refers = "PerformanceDescription",
-        format = "idref"
-    )]
+    #[gaeb(path = "RefPerfNo/@IDRef", format = "idref")]
     pub performance_description: Option<String>,
 }
 
@@ -292,18 +287,13 @@ pub struct Usage {
     #[gaeb(path = "HoldOutType", requires = "duration")]
     pub kind: Option<HoldOutKind>,
     /// Duration, in time units.
-    #[gaeb(path = "UseDur", digits = "13,2", requires = "kind")]
+    #[gaeb(path = "UseDur", digits = "13,2", requires = "duration_unit")]
     pub duration: Option<String>,
     /// Time unit of the duration.
     #[gaeb(path = "UseDurLblTime", requires = "kind")]
     pub duration_unit: Option<TimeUnit>,
     /// The base items of an extension or dismantling item.
-    #[gaeb(
-        path = "RefBaseItem/@IDRef",
-        refers = "Item",
-        format = "idref",
-        requires = "kind"
-    )]
+    #[gaeb(path = "RefBaseItem/@IDRef", format = "idref", requires = "kind")]
     pub base_items: Vec<String>,
 }
 
@@ -410,7 +400,7 @@ pub struct QuantitySplit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkedQuantity {
     /// The item.
-    #[gaeb(path = "RefItem/@IDRef", refers = "Item", required, format = "idref")]
+    #[gaeb(path = "RefItem/@IDRef", required, format = "idref")]
     pub item: Option<String>,
     /// Its quantity or part of it.
     #[gaeb(path = "SubQty", digits = "11,3")]
@@ -421,7 +411,7 @@ pub struct MarkedQuantity {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SubDescription {
     /// Number.
-    #[gaeb(path = "SubDNo", key, required, format = "integer", range = "1..99")]
+    #[gaeb(path = "SubDNo", required, format = "integer", range = "1..99")]
     pub number: Option<String>,
     /// Texts.
     #[gaeb(path = "Description", required = "!84")]
@@ -513,7 +503,7 @@ pub struct Article {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostApproach {
     /// Key of the cost type.
-    #[gaeb(path = "@Key", refers = "CostType", required)]
+    #[gaeb(path = "@Key", required)]
     pub cost_type: Option<String>,
     /// Quantity.
     #[gaeb(path = "CostApproachQty", required, digits = "13,3")]
@@ -556,12 +546,7 @@ pub struct QuantityDeterminationLine {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicator {
     /// Key of the indicator in the bill.
-    #[gaeb(
-        path = "@Key",
-        refers = "SustainabilityIndicatorInfo",
-        required,
-        max_len = "50"
-    )]
+    #[gaeb(path = "@Key", required, max_len = "50")]
     pub key: Option<String>,
     /// Value.
     #[gaeb(path = "@Value", required = "84", format = "float")]

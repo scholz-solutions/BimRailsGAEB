@@ -25,7 +25,10 @@ name = "bimrails-gaeb-python"
 version = "0.1.0"
 dependencies = [
  "bimrails-gaeb",
+ "proc-macro2",
  "pyo3",
+ "quote",
+ "syn",
 ]
 
 [[package]]

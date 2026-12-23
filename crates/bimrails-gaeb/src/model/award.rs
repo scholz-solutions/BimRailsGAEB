@@ -188,7 +188,7 @@ pub enum WarrantyUnit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ChangeOrder {
     /// Number.
-    #[gaeb(path = "CONo", key, required, format = "integer", range = "0..999")]
+    #[gaeb(path = "CONo", required, format = "integer", range = "0..999")]
     pub number: Option<String>,
     /// Exchange phase of the change order.
     #[gaeb(path = "COPhase")]
@@ -248,7 +248,6 @@ pub struct ChangeOrderMark {
     /// Number of the change order.
     #[gaeb(
         path = "CONo",
-        refers = "ChangeOrder",
         format = "integer",
         range = "0..999",
         requires = "status"
@@ -542,15 +541,15 @@ pub struct WageChangeGroup {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum WageChangePart {
     /// A bill of quantities.
-    #[gaeb(path = "RefBoQ/@IDRef", format = "idref", refers = "BillOfQuantities")]
+    #[gaeb(path = "RefBoQ/@IDRef", format = "idref")]
     BillOfQuantities(String),
     /// A lot.
-    #[gaeb(path = "RefLotNo/@IDRef", format = "idref", refers = "Category")]
+    #[gaeb(path = "RefLotNo/@IDRef", format = "idref")]
     Lot(String),
     /// A lot group.
-    #[gaeb(path = "RefLotGrNo/@IDRef", format = "idref", refers = "LotGroup")]
+    #[gaeb(path = "RefLotGrNo/@IDRef", format = "idref")]
     LotGroup(String),
     /// An item.
-    #[gaeb(path = "RefItem/@IDRef", format = "idref", refers = "Item")]
+    #[gaeb(path = "RefItem/@IDRef", format = "idref")]
     Item(String),
 }
