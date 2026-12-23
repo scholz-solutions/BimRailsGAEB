@@ -1,6 +1,6 @@
 //! Items, markup items and their quantities and further data.
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 use super::{
     AdditionalText, Address, Alternative, AlternativeBidStatus, CatalogueAssignment,
@@ -8,6 +8,7 @@ use super::{
 };
 
 /// An item (Position).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Item {
     /// Identifier within the file.
@@ -126,6 +127,7 @@ pub struct Item {
 }
 
 /// A markup item (Zuschlagsposition): a markup in percent on other items.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkupItem {
     /// Identifier within the file.
@@ -198,6 +200,7 @@ pub struct MarkupItem {
 }
 
 /// What kind of item an item or markup item is.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ItemFlags {
     /// Provisional item (Bedarfsposition).
@@ -235,6 +238,7 @@ pub struct ItemFlags {
 }
 
 /// Kind of a provisional item.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Provisional {
     /// Counted in the total.
@@ -249,6 +253,7 @@ pub enum Provisional {
 }
 
 /// The item or performance description that the text of an item refers to.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct TextSource {
     /// The text refers to or repeats the other text.
@@ -272,6 +277,7 @@ pub struct TextSource {
 }
 
 /// How an item uses another item's text.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum TextReference {
     /// Refers to it (Bezugsbeschreibung).
@@ -286,6 +292,7 @@ pub enum TextReference {
 }
 
 /// Use of provided plant (Vorhalteleistung).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Usage {
     /// Kind of the provision.
@@ -308,6 +315,7 @@ pub struct Usage {
 }
 
 /// Kind of the provision of plant.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum HoldOutKind {
     /// Base period (Grundeinsatz).
@@ -328,6 +336,7 @@ pub enum HoldOutKind {
 }
 
 /// A time unit.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum TimeUnit {
     /// Minute.
@@ -351,6 +360,7 @@ pub enum TimeUnit {
 }
 
 /// How the price of a maintenance item is meant.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum PriceInfo {
     /// Approximately.
@@ -371,6 +381,7 @@ pub enum PriceInfo {
 }
 
 /// Which items a markup applies to.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum MarkupKind {
     /// All items of the category.
@@ -388,6 +399,7 @@ pub enum MarkupKind {
 }
 
 /// A part of the quantity of an item.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantitySplit {
     /// The part in percent.
@@ -407,6 +419,7 @@ pub struct QuantitySplit {
 }
 
 /// The quantity of an item that a markup applies to.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkedQuantity {
     /// The item.
@@ -418,6 +431,7 @@ pub struct MarkedQuantity {
 }
 
 /// A sub-description (Unterbeschreibung) of a leading description.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SubDescription {
     /// Number.
@@ -473,6 +487,7 @@ pub struct SubDescription {
 }
 
 /// An offered product.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Product {
     /// Address of the manufacturer.
@@ -487,6 +502,7 @@ pub struct Product {
 }
 
 /// An article of a product.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Article {
     /// Brand or series.
@@ -510,6 +526,7 @@ pub struct Article {
 }
 
 /// A cost approach (Kostenansatz) of a catalogue item.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostApproach {
     /// Key of the cost type.
@@ -530,6 +547,7 @@ pub struct CostApproach {
 }
 
 /// The quantity determination of an item.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDetermination {
     /// The determined quantity.
@@ -541,6 +559,7 @@ pub struct QuantityDetermination {
 }
 
 /// A line of a quantity determination.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDeterminationLine {
     /// Row of the quantity takeoff (Aufmaßzeile) in the fixed format of REB
@@ -553,6 +572,7 @@ pub struct QuantityDeterminationLine {
 }
 
 /// A sustainability indicator of an item.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicator {
     /// Key of the indicator in the bill.
@@ -584,6 +604,7 @@ pub struct SustainabilityIndicator {
 }
 
 /// The value of an indicator in one stage of the life cycle.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct LifeCycleStage {
     /// Key of the stage, e.g. `A1-A3`.

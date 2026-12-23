@@ -25,7 +25,7 @@ mod price;
 mod project;
 mod text;
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 pub use award::*;
 pub use bill_of_quantities::*;
@@ -38,6 +38,7 @@ pub use project::*;
 pub use text::*;
 
 /// Yes or no; some flags know only yes, or are absent.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum YesNo {
     /// Yes.

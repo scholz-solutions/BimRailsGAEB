@@ -1,6 +1,6 @@
 //! The document: exchange information and the award frame.
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 use super::{
     AdditionalText, AwardInfo, BillOfQuantities, ContractParty, IndividualOrder, NamedAddress,
@@ -12,6 +12,7 @@ use crate::rules::Cx;
 use crate::xml::{Element, trim};
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
@@ -75,6 +76,7 @@ pub struct Document {
 }
 
 /// Version and edition of the GAEB DA XML standard.
+#[python]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Version {
     /// 3.1, edition 2007-11 (any `VersDate` other than 2009-12).
@@ -89,10 +91,12 @@ pub enum Version {
     V3_4,
 }
 
+#[cfg_attr(feature = "python", pyo3::pymethods)]
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "PyO3 needs a reference")]
 impl Version {
     /// The version number as written, e.g. `3.1`.
     #[must_use]
-    pub fn number(self) -> &'static str {
+    pub fn number(&self) -> &'static str {
         match self {
             Self::V3_1_2007 | Self::V3_1_2009 => "3.1",
             Self::V3_2 => "3.2",
@@ -103,7 +107,7 @@ impl Version {
 
     /// The edition written as `VersDate`.
     #[must_use]
-    pub fn edition(self) -> &'static str {
+    pub fn edition(&self) -> &'static str {
         match self {
             Self::V3_1_2007 => "2007-11",
             Self::V3_1_2009 => "2009-12",
@@ -146,6 +150,7 @@ impl Write for Version {
 }
 
 /// Exchange phase of a bill of quantities.
+#[python]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]
 pub enum Phase {
     /// 80 LV-Katalog; not in 3.1.
@@ -175,6 +180,7 @@ pub enum Phase {
 }
 
 /// When and with which software a document was created.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Creation {
     /// Date, e.g. `2009-01-05`.

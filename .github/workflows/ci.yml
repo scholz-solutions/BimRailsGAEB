@@ -125,7 +125,7 @@ jobs:
 
       - name: Run hooks
         env:
-          SKIP: cargo-fmt,cargo-clippy,ty,lint-imports
+          SKIP: cargo-fmt,cargo-clippy,stubs,ty,lint-imports
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LINT_CONFIG: ${{ needs.changes.outputs.lint-config }}
@@ -206,7 +206,7 @@ jobs:
 
       - name: Sync environment (builds the extension)
         run: uv sync --locked
-      - run: prek run --color=always --all-files ty lint-imports
+      - run: prek run --show-diff-on-failure --color=always --all-files stubs ty lint-imports
 
       # The round trip test downloads the official GAEB schemas from gaeb.de.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

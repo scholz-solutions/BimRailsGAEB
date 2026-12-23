@@ -1,35 +1,21 @@
 //! Python bindings for `bimrails-gaeb`.
 
-use pyo3::prelude::*;
-
 /// Native extension module `bimrails_gaeb._core`.
-#[pymodule]
+#[pyo3::pymodule]
 mod _core {
-    use pyo3::exceptions::PyValueError;
-    use pyo3::prelude::*;
-
-    /// A GAEB document read into the central model.
-    #[pyclass(frozen)]
-    struct Document(bimrails_gaeb::Document);
-
-    /// Reads a GAEB XML document of any version.
-    #[pyfunction]
-    fn read_str(text: &str) -> PyResult<Document> {
-        bimrails_gaeb::read_str(text)
-            .map(Document)
-            .map_err(|err| PyValueError::new_err(err.to_string()))
-    }
-
-    /// Writes a document as GAEB XML in its version and phase.
-    #[pyfunction]
-    fn write_string(document: &Document) -> PyResult<String> {
-        bimrails_gaeb::write_string(&document.0)
-            .map_err(|err| PyValueError::new_err(err.to_string()))
-    }
-
-    /// Returns the version of the underlying Rust crate.
-    #[pyfunction]
-    fn version() -> &'static str {
-        bimrails_gaeb::version()
-    }
+    #[pymodule_export]
+    use bimrails_gaeb::{
+        AdditionalText, Address, Alternative, Article, AwardInfo, Bank, BillOfQuantities,
+        Breakdown, CashDiscount, Catalogue, CatalogueAssignment, Category, ChangeOrder,
+        ChangeOrderMark, Communication, ComplementValue, ComponentLabel, ComponentTotals, Content,
+        ContractParty, CostApproach, CostType, CpvCode, Creation, Currency, Description, Document,
+        Entry, Image, IndividualOrder, Insurance, Item, ItemFlags, LifeCycleStage, LotGroup,
+        Maintenance, MarkedQuantity, MarkupItem, MasterAgreement, NamedAddress, PaymentDays,
+        PerformanceDescription, Price, PriceRange, Product, Project, QuantityDetermination,
+        QuantityDeterminationInfo, QuantityDeterminationLine, QuantitySplit, Remark, Site, Span,
+        StlbBau, StlbCharacteristic, SubDescription, SustainabilityIndicator,
+        SustainabilityIndicatorInfo, Table, Text, TextComplement, TextNode, TextSource, Totals,
+        Usage, VatPart, Version, WageChange, WageChangeGroup, WageChangePart, read_str, version,
+        write_string,
+    };
 }

@@ -1,11 +1,12 @@
 //! Information about the award: procedure, dates, change orders,
 //! maintenance, master agreements, cash discounts and wage changes.
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 use super::{Address, CatalogueAssignment, Currency, PartyRole, Text, YesNo};
 
 /// Information about the award.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct AwardInfo {
     /// Identifier of the bill of quantities, a GUID.
@@ -113,6 +114,7 @@ pub struct AwardInfo {
 }
 
 /// Kind of the award procedure (Vergabeart).
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Procedure {
     /// Open procedure (offenes Verfahren).
@@ -154,6 +156,7 @@ pub enum Procedure {
 }
 
 /// Special kind of an award.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum SpecialAward {
     /// Maintenance.
@@ -171,6 +174,7 @@ pub enum SpecialAward {
 }
 
 /// Unit of the duration of a warranty.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum WarrantyUnit {
     /// Months.
@@ -185,6 +189,7 @@ pub enum WarrantyUnit {
 }
 
 /// A change order (Nachtrag).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ChangeOrder {
     /// Number.
@@ -211,6 +216,7 @@ pub struct ChangeOrder {
 }
 
 /// Status of a change order.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ChangeOrderStatus {
     /// Filed (angemeldet).
@@ -243,6 +249,7 @@ pub enum ChangeOrderStatus {
 }
 
 /// The change order (Nachtrag) a part of a bill belongs to.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ChangeOrderMark {
     /// Number of the change order.
@@ -260,6 +267,7 @@ pub struct ChangeOrderMark {
 }
 
 /// Exchange phase of a change order.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ChangeOrderPhase {
     /// Request for a change order bid.
@@ -277,6 +285,7 @@ pub enum ChangeOrderPhase {
 }
 
 /// Information about a maintenance award.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Maintenance {
     /// Kind of the maintenance.
@@ -300,6 +309,7 @@ pub struct Maintenance {
 }
 
 /// Kind of a maintenance.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum MaintenanceKind {
     /// Maintenance.
@@ -323,6 +333,7 @@ pub enum MaintenanceKind {
 }
 
 /// How a maintenance order is processed.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum MaintenanceProcess {
     /// Standard contract.
@@ -346,6 +357,7 @@ pub enum MaintenanceProcess {
 }
 
 /// Who orders maintenance for whom.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum OrderLaw {
     /// The owner for itself.
@@ -363,6 +375,7 @@ pub enum OrderLaw {
 }
 
 /// Urgency of a maintenance order.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Urgency {
     /// Immediately.
@@ -380,6 +393,7 @@ pub enum Urgency {
 }
 
 /// A master agreement (Rahmenvertrag).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MasterAgreement {
     /// Bids above or below the prices are asked for (Auf- und
@@ -457,6 +471,7 @@ pub struct MasterAgreement {
 }
 
 /// A cash discount (Skonto).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CashDiscount {
     /// Period of payment in days.
@@ -471,6 +486,7 @@ pub struct CashDiscount {
 }
 
 /// A period of payment in days.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PaymentDays {
     /// Number of days.
@@ -482,6 +498,7 @@ pub struct PaymentDays {
 }
 
 /// Which days count.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum DayKind {
     /// Working days.
@@ -500,6 +517,7 @@ pub enum DayKind {
 
 /// Information about an individual order of a master agreement
 /// (Einzelauftrag).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct IndividualOrder {
     /// Who gives information.
@@ -514,6 +532,7 @@ pub struct IndividualOrder {
 }
 
 /// A change of the wages (Lohnänderung) and the prices it applies to.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct WageChange {
     /// Name of the relevant wage.
@@ -528,6 +547,7 @@ pub struct WageChange {
 }
 
 /// Parts of a bill and the factor of the wage change for them.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct WageChangeGroup {
     /// The parts.
@@ -539,6 +559,7 @@ pub struct WageChangeGroup {
 }
 
 /// A part of a bill a wage change applies to.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum WageChangePart {
     /// A bill of quantities.

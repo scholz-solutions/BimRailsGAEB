@@ -1,4 +1,7 @@
 //! Reading and writing GAEB DA XML through a central model.
+//!
+//! The feature `python` makes the functions and the model available for a
+//! Python module, `python-stubs` also their types for the generated stubs.
 
 #![forbid(unsafe_code)]
 
@@ -8,6 +11,8 @@ mod describe;
 mod diagram;
 mod fields;
 mod model;
+#[cfg(feature = "python")]
+mod python;
 mod rules;
 mod xml;
 
@@ -24,6 +29,7 @@ use xml::Element;
 /// assert!(!bimrails_gaeb::version().is_empty());
 /// ```
 #[must_use]
+#[cfg_attr(feature = "python", pyo3::pyfunction)]
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
@@ -39,6 +45,7 @@ pub fn version() -> &'static str {
 ///
 /// If the text is not well-formed XML or nested too deeply, or the version or
 /// phase is missing or unknown.
+#[cfg_attr(feature = "python", pyo3::pyfunction)]
 pub fn read_str(text: &str) -> Result<Document, Error> {
     let root = xml::parse(text)?;
     let ids = Ids::default();
@@ -69,6 +76,7 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
 ///
 /// [`Error::Invalid`] at the first content that the XML schema of the version
 /// and phase does not allow.
+#[cfg_attr(feature = "python", pyo3::pyfunction)]
 pub fn write_string(document: &Document) -> Result<String, Error> {
     let version = document.version;
     let phase = document.phase.code();

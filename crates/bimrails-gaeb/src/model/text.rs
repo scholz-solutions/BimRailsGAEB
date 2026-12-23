@@ -15,12 +15,13 @@
 //! In phase 84 a `detail` text keeps no text of its own, only its structure,
 //! its attributes and the text complements.
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 use super::{CatalogueAssignment, PartyRole, YesNo};
 
 /// A text or a part of it: a paragraph, division, list, list item, table row
 /// or table cell.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Text {
     /// Style sheet of a short or long text.
@@ -37,7 +38,7 @@ pub struct Text {
         path = "@class",
         only = "3.2.. <p> <div> <ul> <ol> <li> <tr> <th> <td> <CostDescription>"
     )]
-    pub class: Option<String>,
+    pub css_class: Option<String>,
     /// CSS style.
     #[gaeb(
         path = "@style",
@@ -68,6 +69,7 @@ pub struct Text {
 }
 
 /// Part of a text; the rules say which part may contain which.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[allow(
     clippy::large_enum_variant,
@@ -134,14 +136,14 @@ pub enum TextNode {
         only = "!@parts !<ul> !<ol> !<tr>",
         forbidden = "84 @detail"
     )]
-    LineBreak,
+    LineBreak(),
     /// Page break.
     #[gaeb(
         path = "page",
         only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
         forbidden = "84 @detail"
     )]
-    PageBreak,
+    PageBreak(),
     /// Image.
     #[gaeb(
         path = "<p>: image | Image",
@@ -161,6 +163,7 @@ pub enum TextNode {
 }
 
 /// A piece of text with one style.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Span {
     /// The text, white space kept.
@@ -168,13 +171,14 @@ pub struct Span {
     pub text: String,
     /// CSS class.
     #[gaeb(path = "@class", since = "3.2")]
-    pub class: Option<String>,
+    pub css_class: Option<String>,
     /// CSS style.
     #[gaeb(path = "@style")]
     pub style: Option<String>,
 }
 
 /// A table.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Table {
     /// Rows.
@@ -186,7 +190,7 @@ pub struct Table {
     pub rows: Vec<Text>,
     /// CSS class.
     #[gaeb(path = "@class", since = "3.2")]
-    pub class: Option<String>,
+    pub css_class: Option<String>,
     /// CSS style.
     #[gaeb(path = "@style")]
     pub style: Option<String>,
@@ -214,6 +218,7 @@ pub struct Table {
 }
 
 /// An embedded image.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Image {
     /// The encoded image data, white space kept.
@@ -246,6 +251,7 @@ pub struct Image {
 }
 
 /// Horizontal alignment; not every place knows all of them.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Align {
     /// Left.
@@ -266,6 +272,7 @@ pub enum Align {
 }
 
 /// Vertical alignment of a row or cell.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum VerticalAlign {
     /// Bottom.
@@ -283,6 +290,7 @@ pub enum VerticalAlign {
 }
 
 /// Sides of a table frame.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Frame {
     /// All sides.
@@ -303,6 +311,7 @@ pub enum Frame {
 }
 
 /// Media type of an image.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ImageType {
     /// JPEG.
@@ -320,6 +329,7 @@ pub enum ImageType {
 }
 
 /// An additional text.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct AdditionalText {
     /// Short text.
@@ -332,6 +342,7 @@ pub struct AdditionalText {
 
 /// The short and long text of an item, markup item, remark, performance
 /// description or sub-description.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Description {
     /// Identifier; kept from phase 83 to 84.
@@ -390,6 +401,7 @@ pub struct Description {
 }
 
 /// A part of a text to be completed by the client or the bidder.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct TextComplement {
     /// Text before the complement.
@@ -425,6 +437,7 @@ pub struct TextComplement {
 }
 
 /// The value of a text complement as a number; empty if not completed yet.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ComplementValue {
     /// A decimal number.
@@ -436,6 +449,7 @@ pub enum ComplementValue {
 }
 
 /// Key of a text of the standard text library STLB-Bau.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct StlbBau {
     /// Name of the catalogue.
@@ -459,6 +473,7 @@ pub struct StlbBau {
 }
 
 /// A characteristic of an STLB-Bau text and its chosen value.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct StlbCharacteristic {
     /// Identifier of the characteristic.
@@ -476,6 +491,7 @@ pub struct StlbCharacteristic {
 }
 
 /// Library of a standard text.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum StandardLibrary {
     /// Standardleistungsbuch.

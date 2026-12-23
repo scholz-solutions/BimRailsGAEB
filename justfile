@@ -20,10 +20,14 @@ lint:
 model-docs:
     UPDATE_DOCS=1 cargo test -p bimrails-gaeb --lib docs_show_the_current_model
 
+# Update the Python stubs after changes to what the Rust library exports
+stubs:
+    uv run --no-sync maturin generate-stubs -m bindings/python/Cargo.toml --features stubs --out bindings/python/python
+
 test: test-rust test-python
 
 test-rust:
-    cargo nextest run --workspace --no-tests=warn
+    cargo nextest run --workspace --exclude bimrails-gaeb-python
     cargo test --doc --workspace --exclude bimrails-gaeb-python
 
 test-python:

@@ -6,12 +6,16 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# For `just stubs`: adds the types to the module.
+stubs = ["bimrails-gaeb/python-stubs"]
+
 [lib]
 crate-type = ["cdylib"]
 name = "_core"
 
 [dependencies]
-bimrails-gaeb.workspace = true
+bimrails-gaeb = { workspace = true, features = ["python"] }
 pyo3 = { workspace = true, features = ["abi3-py311"] }
 
 [lints]

@@ -1,6 +1,6 @@
 //! The bill of quantities, its levels and lot groups.
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description, Item,
@@ -12,6 +12,7 @@ use crate::rules::Cx;
 use crate::xml::Element;
 
 /// A bill of quantities (Leistungsverzeichnis).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct BillOfQuantities {
     /// Identifier within the file.
@@ -83,6 +84,7 @@ pub struct BillOfQuantities {
 }
 
 /// Which texts a bill of quantities contains.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum TextCompleteness {
     /// Short and long texts.
@@ -100,6 +102,7 @@ pub enum TextCompleteness {
 }
 
 /// One level of the reference number.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
@@ -120,6 +123,7 @@ pub struct Breakdown {
 }
 
 /// Kind of a level of the reference number.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum BreakdownKind {
     /// Lot.
@@ -140,6 +144,7 @@ pub enum BreakdownKind {
 }
 
 /// Name and kind of a unit price component.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ComponentLabel {
     /// The name.
@@ -151,6 +156,7 @@ pub struct ComponentLabel {
 }
 
 /// What a unit price component holds.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ComponentKind {
     /// Wages.
@@ -174,6 +180,7 @@ pub enum ComponentKind {
 }
 
 /// A code of the Common Procurement Vocabulary.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CpvCode {
     /// The code.
@@ -185,6 +192,7 @@ pub struct CpvCode {
 }
 
 /// Information about the quantity determination (Mengenermittlung).
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDeterminationInfo {
     /// Identifier.
@@ -217,6 +225,7 @@ pub struct QuantityDeterminationInfo {
 }
 
 /// Method of the quantity determination.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum QuantityMethod {
     /// REB procedure 23.003, 1979.
@@ -232,6 +241,7 @@ pub enum QuantityMethod {
 
 /// The content of a bill or category: a list of categories, or of items;
 /// both with remarks and performance descriptions in between.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Content {
     /// Categories.
@@ -293,6 +303,7 @@ impl Write for Content {
 }
 
 /// An entry of the content of a bill or category.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[allow(
     clippy::large_enum_variant,
@@ -317,6 +328,7 @@ pub enum Entry {
 }
 
 /// A category, e.g. a lot, section or title.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Category {
     /// Identifier within the file.
@@ -355,6 +367,7 @@ pub struct Category {
 }
 
 /// Position of a category or item in a group of a base and its alternatives.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Alternative {
     /// Number of the group (Zuordnungszahl).
@@ -379,6 +392,7 @@ pub struct Alternative {
 }
 
 /// Which of a base and its alternatives is awarded (Beauftragt).
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Acceptance {
     /// The alternative is awarded.
@@ -393,6 +407,7 @@ pub enum Acceptance {
 }
 
 /// Status of a part of an alternative bid (Nebenangebot).
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum AlternativeBidStatus {
     /// Unchanged.
@@ -413,6 +428,7 @@ pub enum AlternativeBidStatus {
 }
 
 /// A remark (Hinweistext): text without quantity and price.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Remark {
     /// Identifier within the file.
@@ -440,6 +456,7 @@ pub struct Remark {
 
 /// A performance description (Ausführungsbeschreibung) that items refer
 /// to.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PerformanceDescription {
     /// Identifier within the file.
@@ -472,6 +489,7 @@ pub struct PerformanceDescription {
 }
 
 /// A lot group (Losgruppe): lots that are awarded together.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct LotGroup {
     /// Identifier within the file.

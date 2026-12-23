@@ -369,7 +369,7 @@ fn a_label_is_plain_text_in_3_1() {
 
     let info = read.award.as_mut().unwrap();
     let label = info.master_agreement.as_mut().unwrap().label.as_mut();
-    label.unwrap().content.push(TextNode::LineBreak);
+    label.unwrap().content.push(TextNode::LineBreak());
     read.version = Version::V3_1_2009;
     let error = write_string(&read).unwrap_err().to_string();
     assert!(error.contains("only plain text"), "{error}");

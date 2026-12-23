@@ -1,7 +1,10 @@
 """Round trip of generated documents: canonical XML in, the same XML out."""
 
+import inspect
+import operator
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import bimrails_gaeb
 import pytest
@@ -48,6 +51,23 @@ def expected(document: etree._Element) -> str:
     return canonical(document)
 
 
+def rebuilt(value: Any) -> Any:
+    """A copy made in Python from all fields, as a program would make it."""
+    cls = type(value)
+    if isinstance(value, tuple | list):
+        return [rebuilt(entry) for entry in value]
+    if cls.__module__ != "bimrails_gaeb" or cls is bimrails_gaeb.Version:
+        return value
+    # Fails if the package does not export the class.
+    cls = operator.attrgetter(cls.__qualname__)(bimrails_gaeb)
+    if hasattr(cls, "__match_args__"):  # variant of an enum
+        return cls(*(rebuilt(content) for content in value))
+    fields = [
+        n for n, member in vars(cls).items() if inspect.isgetsetdescriptor(member)
+    ]
+    return cls(**{name: rebuilt(getattr(value, name)) for name in fields})
+
+
 @lru_cache(maxsize=1)
 def load(path: Path) -> tuple[XsdElement, etree.XMLSchema]:
     """The root element of a schema, and a validator independent of it."""
@@ -74,6 +94,8 @@ def test_canonical_xml_round_trip(
     note(xml)
     validator.assertValid(etree.fromstring(xml))
 
-    written = bimrails_gaeb.write_string(bimrails_gaeb.read_str(xml))
+    read = bimrails_gaeb.read_str(xml)
+    copy = rebuilt(read)
 
-    assert written == expected(document)
+    assert copy == read
+    assert bimrails_gaeb.write_string(copy) == expected(document)

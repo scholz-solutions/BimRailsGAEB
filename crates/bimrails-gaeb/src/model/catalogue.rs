@@ -1,11 +1,12 @@
 //! Catalogues and other lists of a bill of quantities, and the references
 //! to their entries.
 
-use bimrails_gaeb_derive::Gaeb;
+use bimrails_gaeb_derive::{Gaeb, python};
 
 use super::Text;
 
 /// Assignment to an entry of a catalogue.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CatalogueAssignment {
     /// Identifier of the catalogue.
@@ -23,6 +24,7 @@ pub struct CatalogueAssignment {
 }
 
 /// Kind of a catalogue quantity.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum QuantityKind {
     /// Absolute quantity.
@@ -37,6 +39,7 @@ pub enum QuantityKind {
 }
 
 /// A catalogue that catalogue assignments refer to.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Catalogue {
     /// Identifier, used by the assignments.
@@ -54,6 +57,7 @@ pub struct Catalogue {
 }
 
 /// Kind of a catalogue.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum CatalogueKind {
     /// Cost groups of DIN 276, 1981.
@@ -92,6 +96,7 @@ pub enum CatalogueKind {
 }
 
 /// How the entries of a catalogue are assigned.
+#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum AssignmentKind {
     /// One entry per object.
@@ -115,6 +120,7 @@ pub enum AssignmentKind {
 }
 
 /// A cost type of the cost approaches (Kostenart), only in catalogues.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostType {
     /// Key, used by the cost approaches.
@@ -132,6 +138,7 @@ pub struct CostType {
 }
 
 /// A sustainability indicator that items use.
+#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicatorInfo {
     /// Key, used by the indicators of the items.

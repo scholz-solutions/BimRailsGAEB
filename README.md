@@ -37,15 +37,47 @@ just hooks   # install the Git hooks
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
 | `just test` | nextest, Rust doctests and pytest |
 | `just fuzz` | The round trip test with 2000 instead of 150 documents per version and phase |
+| `just stubs` | Update the Python stubs after changes to what the Rust library exports |
 | `just model-docs` | Update the diagram in `docs/model` after changes to the model |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
+
+## Python
+
+The Python package has no API of its own. It is the public API of the Rust
+crate, made available with the feature `python`:
+
+- `#[python]` at a type of the model and `pyo3::pyfunction` at a function make
+  them available. `bindings/python/src/lib.rs` lists what the module exports.
+- `just stubs` generates `_core.pyi` from the compiled module. It shows the
+  whole Python API with types and documentation. CI fails if it is out of date.
+
+| Rust | Python |
+| --- | --- |
+| struct | immutable class; the constructor takes the fields as keywords |
+| enum with content, e.g. `Entry` | a class for each variant: `Entry.Item(item)` |
+| value list, e.g. `YesNo`, `Phase` | `str` with the text of the XML: `"Yes"`, `"83"` |
+| `Vec`, array | `tuple`; `list` as the content of a variant |
+| `Error` | `ValueError` |
+
+```python
+import bimrails_gaeb as gaeb
+
+document = gaeb.read_str(xml)
+creation = document.creation.__replace__(software="My program")
+document = document.__replace__(creation=creation)  # copy.replace in Python 3.13
+xml = gaeb.write_string(document)
+```
+
+Reading a field copies it, so objects are immutable: with mutable ones, a change
+to `document.project.name` would be lost without an error. For the same reason
+keep `bill.content` in a variable instead of reading it in every step of a loop.
 
 ## Round trip test
 
 `bindings/python/tests/test_round_trip.py` generates GAEB files with
 [Hypothesis](https://hypothesis.readthedocs.io) for every version and phase,
-reads and writes them, and compares the output with the canonical input byte
-for byte. The only difference allowed is the white space around texts, which
+reads them, builds each document again from its fields in Python, writes it, and
+compares the output with the canonical input byte for byte. The only difference allowed is the white space around texts, which
 `read_str` drops. The files are drawn from the official XSDs, which the first
 run downloads from gaeb.de into the pytest cache.
 

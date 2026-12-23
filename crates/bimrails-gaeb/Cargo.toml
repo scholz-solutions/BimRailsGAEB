@@ -6,8 +6,15 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# Makes the functions and the model available for a Python module.
+python = ["dep:pyo3"]
+# Adds the types to the module, from which maturin generates the stubs.
+python-stubs = ["pyo3/experimental-inspect", "python"]
+
 [dependencies]
 bimrails-gaeb-derive.workspace = true
+pyo3 = { workspace = true, optional = true }
 quick-xml.workspace = true
 
 [lints]
