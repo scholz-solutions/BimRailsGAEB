@@ -9,7 +9,7 @@ use super::Text;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CatalogueAssignment {
     /// Identifier of the catalogue.
-    #[gaeb(path = "CtlgID", refers = "Catalogue", required, max_len = "100")]
+    #[gaeb(path = "CtlgID", required, max_len = "100")]
     pub catalogue_id: Option<String>,
     /// Key of the entry.
     #[gaeb(path = "CtlgCode", required, max_len = "100")]
@@ -40,7 +40,7 @@ pub enum QuantityKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Catalogue {
     /// Identifier, used by the assignments.
-    #[gaeb(path = "CtlgID", key, required, max_len = "3.1: 20 | 100")]
+    #[gaeb(path = "CtlgID", required, max_len = "3.1: 20 | 100")]
     pub id: Option<String>,
     /// Kind of the catalogue.
     #[gaeb(path = "CtlgType", required)]
@@ -118,7 +118,7 @@ pub enum AssignmentKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostType {
     /// Key, used by the cost approaches.
-    #[gaeb(path = "@Key", key, required)]
+    #[gaeb(path = "@Key", required)]
     pub key: Option<String>,
     /// Description.
     #[gaeb(path = "CostDescription")]
@@ -135,7 +135,7 @@ pub struct CostType {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicatorInfo {
     /// Key, used by the indicators of the items.
-    #[gaeb(path = "@Key", key, required, max_len = "50")]
+    #[gaeb(path = "@Key", required, max_len = "50")]
     pub key: Option<String>,
     /// Description.
     #[gaeb(path = "IndicatorInfo/Desc", wrapper, max_len = "256")]

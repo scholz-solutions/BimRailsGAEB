@@ -38,7 +38,6 @@ just hooks   # install the Git hooks
 | `just test` | nextest, Rust doctests and pytest |
 | `just fuzz` | The round trip test with 2000 instead of 150 documents per version and phase |
 | `just stubs` | Update the Python stubs after changes to what the Rust library exports |
-| `just model-docs` | Update the diagram in `docs/model` after changes to the model |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
 
 ## Python

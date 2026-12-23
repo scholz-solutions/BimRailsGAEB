@@ -46,7 +46,7 @@ pub(crate) struct Field {
     plain: Option<String>,
     #[darling(flatten)]
     place: Place,
-    pub(crate) required: Option<Override<String>>,
+    required: Option<Override<String>>,
     forbidden: Option<String>,
     min: Option<String>,
     max: Option<String>,
@@ -58,10 +58,6 @@ pub(crate) struct Field {
     requires: Option<String>,
     either: Option<String>,
     excludes: Option<String>,
-    /// Identifies the object; makes the struct an entity.
-    pub(crate) key: Flag,
-    /// The entities whose key the value is, separated by spaces.
-    pub(crate) refers: Option<String>,
 }
 
 /// The annotations of a variant.
@@ -84,7 +80,6 @@ pub(crate) struct Variant {
     #[darling(flatten)]
     place: Place,
     forbidden: Option<String>,
-    pub(crate) refers: Option<String>,
 }
 
 type Tokens = std::result::Result<TokenStream, String>;

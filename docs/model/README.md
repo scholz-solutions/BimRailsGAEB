@@ -1,5 +1,3 @@
-<!-- Generated from the annotations of the model; update with `just model-docs`. -->
-
 # Model
 
 The types of the crate `bimrails-gaeb` and how they relate. One model serves all

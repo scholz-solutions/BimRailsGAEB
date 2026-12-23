@@ -335,7 +335,7 @@ pub struct AdditionalText {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Description {
     /// Identifier; kept from phase 83 to 84.
-    #[gaeb(path = "@ID", key, since = "3.2", max_len = "3.2: 36")]
+    #[gaeb(path = "@ID", since = "3.2", max_len = "3.2: 36")]
     pub id: Option<String>,
     /// Key of the standard text library STLB-Bau.
     #[gaeb(path = "STLBBau", forbidden = "84", excludes = "standard_number")]
@@ -408,10 +408,10 @@ pub struct TextComplement {
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Identifier; kept from phase 83 to 84.
-    #[gaeb(path = "@ID", key, since = "3.2", max_len = "3.2: 36")]
+    #[gaeb(path = "@ID", since = "3.2", max_len = "3.2: 36")]
     pub id: Option<String>,
     /// Number of the mark in the text.
-    #[gaeb(path = "@MarkLbl", key, required, format = "integer")]
+    #[gaeb(path = "@MarkLbl", required, format = "integer")]
     pub mark: Option<String>,
     /// Who completes it.
     #[gaeb(path = "@Kind", required, values = "Bidder Owner")]

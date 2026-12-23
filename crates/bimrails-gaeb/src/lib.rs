@@ -10,13 +10,8 @@
 // - `rules`: which conditions and rules an annotation can state.
 // - `datatypes`: which texts are dates, numbers, IBANs and so on.
 // - `xml`: XML itself; knows nothing of GAEB.
-// - `describe`, `diagram`: the generated documentation of the model.
 
 mod datatypes;
-#[cfg(test)]
-mod describe;
-#[cfg(test)]
-mod diagram;
 mod fields;
 mod model;
 mod rules;

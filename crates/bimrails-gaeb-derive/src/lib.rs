@@ -14,7 +14,6 @@
 
 mod annotations;
 mod condition;
-mod describe;
 
 use annotations::{Field, Variant};
 use darling::{FromField, FromVariant};
@@ -60,7 +59,6 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
     let members = fields.iter().map(|f| f.member(&names));
     let members = members.collect::<Result<Vec<_>>>()?;
     let index = 0..fields.len();
-    let describe = describe::structure(input, fields);
     Ok(quote! {
         impl crate::fields::Read for #name {
             fn members() -> &'static [crate::fields::Member] {
@@ -90,8 +88,6 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
                 crate::fields::write_struct(members, &[#(&self.#idents),*], element, cx)
             }
         }
-
-        #describe
     })
 }
 
@@ -116,7 +112,6 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
             crate::fields::write_variant(&members[#i], #value, element, cx)
         }));
     }
-    let describe = describe::choice(input, variants);
     Ok(quote! {
         impl crate::fields::Read for #name {
             fn members() -> &'static [crate::fields::Member] {
@@ -148,8 +143,6 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 }
             }
         }
-
-        #describe
     })
 }
 
@@ -179,7 +172,6 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
             }
         }
     }
-    let describe = describe::value_list(input, variants);
     Ok(quote! {
         impl #name {
             /// The text as in the XML.
@@ -224,7 +216,5 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
                 crate::fields::write_code(self.code(), allowed, element, cx)
             }
         }
-
-        #describe
     })
 }

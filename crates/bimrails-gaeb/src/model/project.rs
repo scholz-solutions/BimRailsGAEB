@@ -11,7 +11,7 @@ pub struct Project {
     #[gaeb(path = "NamePrj", required = "3.1 | 84", max_len = "3.1-2007: 20 | 60")]
     pub name: Option<String>,
     /// Identifier.
-    #[gaeb(path = "PrjID", key, since = "3.3")]
+    #[gaeb(path = "PrjID", since = "3.3")]
     pub id: Option<String>,
     /// Title.
     #[gaeb(path = "LblPrj", max_len = "3.1-2007: 60 | 100")]

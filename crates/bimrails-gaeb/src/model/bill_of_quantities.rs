@@ -15,7 +15,7 @@ use crate::xml::Element;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct BillOfQuantities {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// Short name.
     #[gaeb(path = "BoQInfo/Name", required, max_len = "20")]
@@ -320,7 +320,7 @@ pub enum Entry {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Category {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// This level's part of the reference number.
     #[gaeb(path = "@RNoPart", required, format = "rno_part")]
@@ -416,7 +416,7 @@ pub enum AlternativeBidStatus {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Remark {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// Texts.
     #[gaeb(path = "Description", required = "!84")]
@@ -424,7 +424,6 @@ pub struct Remark {
     /// Number of the change order (Nachtrag).
     #[gaeb(
         path = "CONo",
-        refers = "ChangeOrder",
         forbidden = "84 | 3.2.. 85",
         format = "integer",
         range = "0..999"
@@ -443,7 +442,7 @@ pub struct Remark {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PerformanceDescription {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// Number.
     #[gaeb(path = "PerfNo", required, format = "integer", range = "0..9999")]
@@ -457,7 +456,6 @@ pub struct PerformanceDescription {
     /// Number of the change order (Nachtrag).
     #[gaeb(
         path = "CONo",
-        refers = "ChangeOrder",
         forbidden = "84 | 3.2.. 85",
         format = "integer",
         range = "0..999"
@@ -475,7 +473,7 @@ pub struct PerformanceDescription {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct LotGroup {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", key, required, format = "id")]
+    #[gaeb(path = "@ID", required, format = "id")]
     pub id: Option<String>,
     /// Number.
     #[gaeb(path = "LotGrNo", required)]
@@ -483,7 +481,6 @@ pub struct LotGroup {
     /// The lots.
     #[gaeb(
         path = "RefLotNo/@IDRef",
-        refers = "Category",
         required = "3.1 | 83",
         forbidden = "3.2.. 84",
         format = "idref"
