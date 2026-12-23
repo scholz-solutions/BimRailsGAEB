@@ -55,6 +55,7 @@ error-on-warning = true
 cache-keys = [
   { file = "pyproject.toml" },
   { file = "Cargo.toml" },
+  { file = "build.rs" },
   { file = "src/**/*.rs" },
   { file = "../../Cargo.toml" },
   { file = "../../Cargo.lock" },

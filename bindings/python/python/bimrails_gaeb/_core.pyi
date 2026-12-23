@@ -2,7 +2,7 @@
 Native extension module `bimrails_gaeb._core`.
 """
 
-from _typeshed import SupportsGetItem, SupportsLenAndGetItem
+from _typeshed import SupportsGetItem
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
@@ -384,7 +384,7 @@ class BillOfQuantities:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsLenAndGetItem[ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ...) -> BillOfQuantities: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ...) -> BillOfQuantities: ...
     def __replace__(self, /, **changes) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -850,7 +850,7 @@ class ComponentTotals:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, components: SupportsLenAndGetItem[str | None] = ...) -> ComponentTotals: ...
+    def __new__(cls, /, *, components: SupportsGetItem[int, str | None] = ...) -> ComponentTotals: ...
     def __replace__(self, /, **changes) -> ComponentTotals:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -878,7 +878,7 @@ class Content:
         """
         __match_args__: Final = ("_0",)
         @property
-        def _0(self, /) -> list[Entry]: ...
+        def _0(self, /) -> tuple[Entry, ...]: ...
         def __getitem__(self, key: SupportsIndex, /) -> Any: ...
         def __len__(self, /) -> int: ...
         def __new__(cls, /, _0: SupportsGetItem[int, Entry]) -> Content.Categories: ...
@@ -889,7 +889,7 @@ class Content:
         """
         __match_args__: Final = ("_0",)
         @property
-        def _0(self, /) -> list[Entry]: ...
+        def _0(self, /) -> tuple[Entry, ...]: ...
         def __getitem__(self, key: SupportsIndex, /) -> Any: ...
         def __len__(self, /) -> int: ...
         def __new__(cls, /, _0: SupportsGetItem[int, Entry]) -> Content.Items: ...
@@ -2150,7 +2150,7 @@ class Price:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, unit: str | None = None, above_110: str | None = None, components: SupportsLenAndGetItem[str | None] = ..., discount_percent: str | None = None) -> Price: ...
+    def __new__(cls, /, *, unit: str | None = None, above_110: str | None = None, components: SupportsGetItem[int, str | None] = ..., discount_percent: str | None = None) -> Price: ...
     def __replace__(self, /, **changes) -> Price:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2184,7 +2184,7 @@ class PriceRange:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, lowest: str | None = None, average: str | None = None, highest: str | None = None) -> PriceRange: ...
+    def __new__(cls, /, *, from_: str | None = None, average: str | None = None, to: str | None = None) -> PriceRange: ...
     def __replace__(self, /, **changes) -> PriceRange:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2196,14 +2196,14 @@ class PriceRange:
         Mean price.
         """
     @property
-    def highest(self, /) -> str | None:
-        """
-        Highest price.
-        """
-    @property
-    def lowest(self, /) -> str | None:
+    def from_(self, /) -> str | None:
         """
         Lowest price.
+        """
+    @property
+    def to(self, /) -> str | None:
+        """
+        Highest price.
         """
 
 @final
@@ -2511,14 +2511,14 @@ class Span:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, text: str, css_class: str | None = None, style: str | None = None) -> Span: ...
+    def __new__(cls, /, *, text: str, class_: str | None = None, style: str | None = None) -> Span: ...
     def __replace__(self, /, **changes) -> Span:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
     @property
-    def css_class(self, /) -> str | None:
+    def class_(self, /) -> str | None:
         """
         CSS class.
         """
@@ -2755,7 +2755,7 @@ class Table:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, rows: SupportsGetItem[int, Text] = ..., css_class: str | None = None, style: str | None = None, align: str | None = None, border: str | None = None, cell_padding: str | None = None, frame: str | None = None, height: str | None = None, width: str | None = None, organization: str | None = None) -> Table: ...
+    def __new__(cls, /, *, rows: SupportsGetItem[int, Text] = ..., class_: str | None = None, style: str | None = None, align: str | None = None, border: str | None = None, cell_padding: str | None = None, frame: str | None = None, height: str | None = None, width: str | None = None, organization: str | None = None) -> Table: ...
     def __replace__(self, /, **changes) -> Table:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2777,7 +2777,7 @@ class Table:
         Cell padding.
         """
     @property
-    def css_class(self, /) -> str | None:
+    def class_(self, /) -> str | None:
         """
         CSS class.
         """
@@ -2820,7 +2820,7 @@ class Text:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, style_sheet: str | None = None, style_sheet_type: str | None = None, content: SupportsGetItem[int, TextNode] = ..., css_class: str | None = None, style: str | None = None, width: str | None = None, start: str | None = None, align: str | None = None, vertical_align: str | None = None, column_span: str | None = None, row_span: str | None = None) -> Text: ...
+    def __new__(cls, /, *, style_sheet: str | None = None, style_sheet_type: str | None = None, content: SupportsGetItem[int, TextNode] = ..., class_: str | None = None, style: str | None = None, width: str | None = None, start: str | None = None, align: str | None = None, vertical_align: str | None = None, column_span: str | None = None, row_span: str | None = None) -> Text: ...
     def __replace__(self, /, **changes) -> Text:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2832,6 +2832,11 @@ class Text:
         Horizontal alignment of a row or cell.
         """
     @property
+    def class_(self, /) -> str | None:
+        """
+        CSS class, only of parts.
+        """
+    @property
     def column_span(self, /) -> str | None:
         """
         Number of columns a cell spans.
@@ -2840,11 +2845,6 @@ class Text:
     def content(self, /) -> tuple[TextNode, ...]:
         """
         Paragraphs, lists, tables and so on, in order.
-        """
-    @property
-    def css_class(self, /) -> str | None:
-        """
-        CSS class, only of parts.
         """
     @property
     def row_span(self, /) -> str | None:
@@ -3426,26 +3426,19 @@ class WageChangePart:
 
 def read_str(text: str) -> Document:
     """
-    Reads a GAEB XML document of any version. Nothing but the version and the
-    phase is required; limits and element order do not matter. Unknown elements
-    are ignored, and of an element that may occur once the first counts.
+    Reads a GAEB XML document of any version.
 
     White space around texts is dropped, except in formatted text, images,
     style sheets and rows of quantity takeoffs.
 
-    # Errors
-
-    If the text is not well-formed XML or nested too deeply, or the version or
-    phase is missing or unknown.
+    Raises:
+        ValueError: The text is not well-formed XML or nested too deeply, or
+            its version or phase is missing or unknown.
     """
 
 def version() -> str:
     """
-    Returns the version of this crate.
-
-    ```
-    assert!(!bimrails_gaeb::version().is_empty());
-    ```
+    Returns the version of the library.
     """
 
 def write_string(document: Document) -> str:
@@ -3453,14 +3446,7 @@ def write_string(document: Document) -> str:
     Writes a document as GAEB XML in its version and phase, following
     Canonical XML 1.0.
 
-    The output has no XML declaration and is UTF-8. Empty elements are
-    written as start and end tag. The namespace declaration comes first, and
-    the other attributes follow sorted, in double quotes. `&`, `<`, `>` and
-    carriage returns are escaped in text, and `&`, `<`, `"`, tabs and line
-    breaks in attributes.
-
-    # Errors
-
-    [`Error::Invalid`] at the first content that the XML schema of the version
-    and phase does not allow.
+    Raises:
+        ValueError: The XML schema of the version and phase does not allow the
+            content.
     """

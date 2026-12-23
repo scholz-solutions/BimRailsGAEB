@@ -1,9 +1,8 @@
 //! Prices and totals, as given; nothing is calculated.
 
-use bimrails_gaeb_derive::{Gaeb, python};
+use bimrails_gaeb_derive::Gaeb;
 
 /// A currency.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Currency {
     /// ISO 4217 code.
@@ -15,7 +14,6 @@ pub struct Currency {
 }
 
 /// The unit price of an item or a sub-description.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Price {
     /// Unit price.
@@ -44,23 +42,21 @@ pub struct Price {
 }
 
 /// The range of the unit price or of its wage part in a catalogue.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PriceRange {
     /// Lowest price.
     #[gaeb(path = "@wage: UPWgFrom | UPFrom", digits = "13,3")]
-    pub lowest: Option<String>,
+    pub from: Option<String>,
     /// Mean price.
     #[gaeb(path = "@wage: UPWgAvg | UPAvg", digits = "13,3")]
     pub average: Option<String>,
     /// Highest price.
     #[gaeb(path = "@wage: UPWgTo | UPTo", digits = "13,3")]
-    pub highest: Option<String>,
+    pub to: Option<String>,
 }
 
 /// Totals of a bill, a category or a lot group, as given; nothing is
 /// calculated.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Totals {
     /// Total.
@@ -113,7 +109,6 @@ pub struct Totals {
 }
 
 /// Net totals of the unit price components.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ComponentTotals {
     /// The totals, one per component.
@@ -122,7 +117,6 @@ pub struct ComponentTotals {
 }
 
 /// Net total and VAT amount of one VAT rate.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct VatPart {
     /// Net total.

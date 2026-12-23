@@ -43,11 +43,12 @@ just hooks   # install the Git hooks
 
 ## Python
 
-The Python package has no API of its own. It is the public API of the Rust
-crate, made available with the feature `python`:
+The crate `bindings/python` makes the library available in Python. The library
+itself knows nothing of Python; PyO3 is a dependency of the bindings only.
 
-- `#[python]` at a function or a type of the model makes it available.
-  `bindings/python/src/lib.rs` lists what the module exports.
+- `build.rs` generates a class for each type of the model from its Rust source.
+- `src/functions.rs` wraps the functions, `src/lib.rs` lists what the module
+  exports.
 - `just stubs` generates `_core.pyi` from the compiled module. It shows the
   whole Python API with types and documentation. CI fails if it is out of date.
 
@@ -56,7 +57,8 @@ crate, made available with the feature `python`:
 | struct | immutable class; the constructor takes the fields as keywords |
 | enum with content, e.g. `Entry` | a class for each variant: `Entry.Item(item)` |
 | value list, e.g. `YesNo`, `Phase` | `str` with the text of the XML: `"Yes"`, `"83"` |
-| `Vec`, array | `tuple`; `list` as the content of a variant |
+| `Vec`, array | `tuple` |
+| field `class`, `from` | `class_`, `from_`, as they are keywords |
 | `Error` | `ValueError` |
 
 ```python

@@ -15,7 +15,6 @@
 mod annotations;
 mod condition;
 mod describe;
-mod python;
 
 use annotations::{Field, Variant};
 use darling::{FromField, FromVariant};
@@ -28,27 +27,6 @@ use syn::{Data, DeriveInput, Result};
 pub fn derive_gaeb(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = syn::parse_macro_input!(input as DeriveInput);
     expand(&input)
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
-}
-
-/// Makes a function or a type of the model available in Python, with the
-/// feature `python`.
-///
-/// | Item | in Python |
-/// |---|---|
-/// | function | function that releases the GIL while it runs |
-/// | struct | immutable class with keyword arguments and `__replace__` |
-/// | enum with content | class with a subclass for each variant |
-/// | enum with `#[gaeb(value)]` | `str`, the text of the XML |
-/// | other enum | enum class |
-#[proc_macro_attribute]
-pub fn python(
-    _: proc_macro::TokenStream,
-    input: proc_macro::TokenStream,
-) -> proc_macro::TokenStream {
-    let input = syn::parse_macro_input!(input as syn::Item);
-    python::expand(input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -131,11 +109,7 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 quote!(value),
             )
         } else {
-            (
-                quote!(Ok(Self::#ident {})),
-                quote!(Self::#ident {}),
-                quote!(&()),
-            )
+            (quote!(Ok(Self::#ident)), quote!(Self::#ident), quote!(&()))
         };
         reads.push(quote!(Some(#i) => #read));
         writes.push(quote!(#pattern => {

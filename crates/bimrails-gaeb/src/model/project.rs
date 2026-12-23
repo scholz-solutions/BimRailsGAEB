@@ -1,11 +1,10 @@
 //! The project.
 
-use bimrails_gaeb_derive::{Gaeb, python};
+use bimrails_gaeb_derive::Gaeb;
 
 use super::{AdditionalText, CatalogueAssignment, Currency, Text, YesNo};
 
 /// A project.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Project {
     /// Short name.
@@ -49,7 +48,6 @@ pub struct Project {
 }
 
 /// A question of one party and the answer of the other.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Communication {
     /// The question.

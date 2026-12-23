@@ -1,12 +1,11 @@
 //! The parties and places of an award and their addresses.
 
-use bimrails_gaeb_derive::{Gaeb, python};
+use bimrails_gaeb_derive::Gaeb;
 
 use super::{AdditionalText, CatalogueAssignment};
 
 /// A party of the contract: the client (Auftraggeber), or the bidder or
 /// contractor (Bieter, Auftragnehmer).
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ContractParty {
     /// Address.
@@ -56,7 +55,6 @@ pub struct ContractParty {
 }
 
 /// The part someone plays in an award.
-#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum PartyRole {
     /// The client.
@@ -74,7 +72,6 @@ pub enum PartyRole {
 }
 
 /// Kind of a country.
-#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum CountryKind {
     /// A state of the European Economic Area.
@@ -89,7 +86,6 @@ pub enum CountryKind {
 }
 
 /// Sector of a bidder.
-#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Sector {
     /// Industry.
@@ -113,7 +109,6 @@ pub enum Sector {
 }
 
 /// Why a bidder is preferred.
-#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Preference {
     /// Workshop for disabled people.
@@ -140,7 +135,6 @@ pub enum Preference {
 }
 
 /// Whether work is done by the bidder or by subcontractors.
-#[python]
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Subcontracting {
     /// By the bidder.
@@ -158,7 +152,6 @@ pub enum Subcontracting {
 }
 
 /// Membership in the employers' liability insurance association.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Insurance {
     /// Name of the association.
@@ -173,7 +166,6 @@ pub struct Insurance {
 }
 
 /// A construction site and the place to notify about it.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Site {
     /// The construction site (Ausführungsort).
@@ -187,7 +179,6 @@ pub struct Site {
 /// A named place or party with its address: a construction site
 /// (Ausführungsort), a place to notify (Benachrichtigungsort) or a party that
 /// needs the work (Bedarfsträger).
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct NamedAddress {
     /// Address.
@@ -211,7 +202,6 @@ pub struct NamedAddress {
 }
 
 /// A postal address with contact data.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Address {
     /// Name, line 1.
@@ -265,7 +255,6 @@ pub struct Address {
 }
 
 /// A bank account.
-#[python]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Bank {
     /// Name of the bank.

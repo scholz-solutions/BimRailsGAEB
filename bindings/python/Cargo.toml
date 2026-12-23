@@ -8,15 +8,20 @@ publish = false
 
 [features]
 # For `just stubs`: adds the types to the module.
-stubs = ["bimrails-gaeb/python-stubs"]
+stubs = ["pyo3/experimental-inspect"]
 
 [lib]
 crate-type = ["cdylib"]
 name = "_core"
 
 [dependencies]
-bimrails-gaeb = { workspace = true, features = ["python"] }
+bimrails-gaeb.workspace = true
 pyo3 = { workspace = true, features = ["abi3-py311"] }
+
+[build-dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn = { workspace = true, features = ["full", "visit-mut"] }
 
 [lints]
 workspace = true

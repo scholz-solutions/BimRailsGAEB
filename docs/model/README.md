@@ -463,9 +463,9 @@ erDiagram
         String discount_percent "DiscountPcnt"
     }
     PriceRange:::value {
-        String lowest "@wage: UPWgFrom | UPFrom"
+        String from "@wage: UPWgFrom | UPFrom"
         String average "@wage: UPWgAvg | UPAvg"
-        String highest "@wage: UPWgTo | UPTo"
+        String to "@wage: UPWgTo | UPTo"
     }
     Product:::value {
         AdditionalText[] additional_texts "AddText"
@@ -515,7 +515,7 @@ erDiagram
     }
     Span:::value {
         String text "."
-        String css_class "@class"
+        String class "@class"
         String style "@style"
     }
     StlbBau:::value {
@@ -554,7 +554,7 @@ erDiagram
         String description "IndicatorInfo/Desc"
     }
     Table:::value {
-        String css_class "@class"
+        String class "@class"
         String style "@style"
         Align align "@align"
         String border "@border"
@@ -569,7 +569,7 @@ erDiagram
         String style_sheet "Style"
         String style_sheet_type "Style/@type"
         String[] content_attachment "attachment"
-        String css_class "@class"
+        String class "@class"
         String style "@style"
         String width "@textWidth"
         String start "@start"
