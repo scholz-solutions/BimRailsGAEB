@@ -1,11 +1,9 @@
-//! Documents survive reading and writing in all versions, and the rules of the
-//! versions and phases hold. The documents are written for these tests.
+//! What the round trip of generated documents in `bindings/python/tests` does
+//! not find: it only knows valid documents in canonical form.
 
 #![allow(clippy::unwrap_used, reason = "helpers of the tests")]
 
-use bimrails_gaeb::{
-    Content, Document, Entry, Error, Item, TextNode, Version, read_str, write_string,
-};
+use bimrails_gaeb::{Document, Error, TextNode, Version, read_str, write_string};
 
 /// The versions with the texts of `Version` and `VersDate`.
 const VERSIONS: [(&str, &str); 5] = [
@@ -79,30 +77,6 @@ fn assert_refused(text: &str, expected: &str) {
             assert!(error.contains(expected), "{error}");
         }
         other => panic!("{other:?}"),
-    }
-}
-
-/// The item of a document made with [`item`].
-fn first_item(document: &Document) -> &Item {
-    let bill = document.bill_of_quantities.as_ref().unwrap();
-    match &bill.content {
-        Content::Items(entries) => match &entries[0] {
-            Entry::Item(item) => item,
-            other => panic!("{other:?}"),
-        },
-        other @ Content::Categories(_) => panic!("{other:?}"),
-    }
-}
-
-#[test]
-fn one_model_serves_all_versions() {
-    let content = format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}");
-    let (first, rest) = VERSIONS.split_first().unwrap();
-    let mut expected = assert_same(&document(*first, "81", &item(&content)));
-    for version in rest {
-        let read = assert_same(&document(*version, "81", &item(&content)));
-        expected.version = read.version;
-        assert_eq!(read, expected);
     }
 }
 
@@ -188,46 +162,6 @@ fn phases_restrict_what_is_written() {
 }
 
 #[test]
-fn unit_price_components_keep_their_number() {
-    let content = format!(
-        "<Qty>1</Qty><QU>m</QU><UP>3.000</UP><UPComp2>1.000</UPComp2><UPComp6>2.000</UPComp6>{TEXT}"
-    );
-    let read = assert_same(&document(
-        V3_4,
-        "86",
-        &format!("<OWN>{ADDRESS}</OWN><CTR>{ADDRESS}</CTR>{}", item(&content)),
-    ));
-    let price = first_item(&read).price.as_ref().unwrap();
-    let given = price.components.iter().map(Option::is_some);
-    assert_eq!(
-        given.collect::<Vec<_>>(),
-        [false, true, false, false, false, true]
-    );
-}
-
-#[test]
-fn shared_types_take_the_names_of_their_place() {
-    assert_same(&document(
-        V3_4,
-        "81",
-        &format!(
-            "<OWN>{ADDRESS}<AcctRecNo>1</AcctRecNo></OWN>\
-             <Requester><RequestIDNo>2</RequestIDNo></Requester>\
-             <CTR>{ADDRESS}<AcctsPayNo>3</AcctsPayNo></CTR>\
-             <CnstSite><CnstSiteIDNo>4</CnstSiteIDNo></CnstSite>\
-             <NotifSite><NotifSiteIDNo>5</NotifSiteIDNo></NotifSite>{}",
-            bill(&format!(
-                "<BoQCtgy ID=\"C\" RNoPart=\"1\"><LblTx></LblTx><ALNBGroupNo>1</ALNBGroupNo>\
-                 <ALNBSerNo>0</ALNBSerNo><BoQBody><Itemlist><Item ID=\"I\" RNoPart=\"1\">\
-                 <ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>\
-                 <UPFrom>1</UPFrom><UPTo>3</UPTo><UPWgAvg>2</UPWgAvg>{TEXT}</Item></Itemlist>\
-                 </BoQBody></BoQCtgy>"
-            ))
-        ),
-    ));
-}
-
-#[test]
 fn fields_of_other_places_are_refused() {
     let mut read = read_str(&document(V3_4, "81", &format!("<OWN>{ADDRESS}</OWN>"))).unwrap();
     read.owner.as_mut().unwrap().bidder_number = Some("1".to_owned());
@@ -235,26 +169,6 @@ fn fields_of_other_places_are_refused() {
     assert!(
         error.starts_with("GAEB/Award/OWN/BidderNo: not available"),
         "{error}"
-    );
-}
-
-#[test]
-fn repeated_groups_stay_together() {
-    let site = "<CnstSite><CnstSiteIDNo>1</CnstSiteIDNo></CnstSite>";
-    let notify = "<NotifSite></NotifSite>";
-    let read = assert_same(&document(V3_4, "81", &[site, site, notify, site].concat()));
-    let notified = read.sites.iter().map(|s| s.notification.is_some());
-    assert_eq!(notified.collect::<Vec<_>>(), [false, true, false]);
-
-    let change = "<WgChange><LblRefWage>W</LblRefWage>\
-                  <RefItem IDRef=\"I\"></RefItem><RefBoQ IDRef=\"B\"></RefBoQ>\
-                  <WgChangeRate>0.5</WgChangeRate><RefItem IDRef=\"I\"></RefItem>\
-                  <WgChangeRate>0.6</WgChangeRate></WgChange>";
-    let read = assert_same(&document(V3_4, "81", &(item(TEXT) + change)));
-    let parts = read.wage_change.unwrap().groups;
-    assert_eq!(
-        parts.iter().map(|g| g.parts.len()).collect::<Vec<_>>(),
-        [2, 1]
     );
 }
 
@@ -286,18 +200,9 @@ fn content_is_a_list_of_categories_or_of_items() {
 }
 
 #[test]
-fn an_outline_alone_has_no_complete_text() {
-    let outline = "<Description><OutlineText><OutlTSA>Yes</OutlTSA><OutlTxt><TextOutlTxt>\
-                   <p><span>short</span></p></TextOutlTxt></OutlTxt></OutlineText></Description>";
-    assert_same(&document(V3_4, "81", &item(outline)));
+fn a_description_needs_a_text() {
     let neither = item("<Qty>1</Qty><QU>m</QU><Description></Description>");
     assert_refused(&document(V3_4, "83", &neither), "missing, or");
-}
-
-#[test]
-fn white_space_between_words_is_kept() {
-    let words = "<p><span style=\"a\">one</span><span style=\"b\"> </span><span>two</span></p>";
-    assert_same(&document(V3_4, "81", &text(words)));
 }
 
 #[test]
@@ -376,12 +281,6 @@ fn a_bid_keeps_only_the_text_complements() {
             );
         document(V3_4, "84", &format!("<CTR>{ADDRESS}</CTR>{bill}"))
     };
-    let complement = "<p style=\"a\"><TextComplement Kind=\"Bidder\" MarkLbl=\"1\">\
-                      <ComplBodyDec Value=\"1.5\"></ComplBodyDec><ComplBody><span>1.5</span>\
-                      </ComplBody></TextComplement></p>";
-    let read = assert_same(&bid(complement));
-    let detail = first_item(&read).description.as_ref().unwrap();
-    assert!(detail.outline.is_none());
     assert_refused(
         &bid("<p><span>text</span></p>"),
         "p[1]/span[1]: not allowed",
@@ -413,13 +312,6 @@ fn a_label_is_plain_text_in_3_1() {
 }
 
 #[test]
-fn special_characters_are_escaped_canonically() {
-    let special =
-        "<p style=\"&lt;>&amp;&quot;&#x9;&#xA;&#xD;.\"><span>&lt;&gt;&amp;\"\n</span></p>";
-    assert_same(&document(V3_4, "81", &text(special)));
-}
-
-#[test]
 fn characters_outside_xml_are_refused() {
     let mut read = read_str(&document(V3_4, "81", "")).unwrap();
     read.creation.software = Some("a\u{1}".to_owned());
@@ -433,46 +325,27 @@ fn characters_outside_xml_are_refused() {
 #[test]
 fn a_style_sheet_belongs_to_the_texts_of_a_description() {
     let style = "<DetailTxt><Style type=\"text/css\">p {}</Style><Text>";
-    let given = |version| {
-        let item = item(&format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}"));
-        document(version, "81", &item.replace("<DetailTxt><Text>", style))
-    };
-    let read = assert_same(&given(V3_2));
-    let detail = &first_item(&read).description.as_ref().unwrap().detail;
-    assert_eq!(
-        detail.as_ref().unwrap().style_sheet.as_deref(),
-        Some("p {}")
-    );
-    let old = given(V3_1).replace("<Award>", PROJECT);
-    assert_refused(&old, "DetailTxt/Style: not available");
+    let item = item(&format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}"));
+    let given = document(V3_1, "81", &item.replace("<DetailTxt><Text>", style));
+    let given = given.replace("<Award>", PROJECT);
+    assert_refused(&given, "DetailTxt/Style: not available");
 }
 
 #[test]
 fn a_table_row_holds_only_cells() {
     let table = |row: &str| document(V3_4, "81", &text(&format!("<table><tr>{row}</tr></table>")));
-    assert_same(&table(
-        "<th align=\"left\"><span>a</span></th><td colspan=\"2\"><p><span>b</span></p></td>",
-    ));
     assert_refused(&table("lost"), "tr[1]/span[1]: not available");
     assert_refused(&table("<th colspan=\"2\"></th>"), "th[1]/@colspan");
 }
 
 #[test]
-fn a_number_may_be_left_open() {
-    let complement = |number: &str| {
-        let item = item(&format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}"));
-        let complement = format!(
-            "<TextComplement Kind=\"Bidder\" MarkLbl=\"1\"><ComplCaption></ComplCaption>{number}\
-             <ComplBody></ComplBody><ComplTail></ComplTail></TextComplement></DetailTxt>"
-        );
-        document(V3_4, "81", &item.replace("</DetailTxt>", &complement))
-    };
-    assert_same(&complement("<ComplBodyInt></ComplBodyInt>"));
-    assert_same(&complement("<ComplBodyInt Value=\"7\"></ComplBodyInt>"));
-    assert_refused(
-        &complement("<ComplBodyInt Value=\"7.5\"></ComplBodyInt>"),
-        "ComplBodyInt/@Value",
-    );
+fn a_whole_number_has_no_decimals() {
+    let item = item(&format!("<Qty>1.000</Qty><QU>m2</QU>{TEXT}"));
+    let complement = "<TextComplement Kind=\"Bidder\" MarkLbl=\"1\"><ComplCaption></ComplCaption>\
+                      <ComplBodyInt Value=\"7.5\"></ComplBodyInt><ComplBody></ComplBody>\
+                      <ComplTail></ComplTail></TextComplement></DetailTxt>";
+    let given = document(V3_4, "81", &item.replace("</DetailTxt>", complement));
+    assert_refused(&given, "ComplBodyInt/@Value");
 }
 
 #[test]
@@ -496,8 +369,6 @@ fn nothing_known_is_lost_silently() {
     let written = write_string(&read).unwrap();
     assert!(written.contains("<span>one  three</span>"), "{written}");
     // A no-break space is not white space.
-    let given = text("<p><span>a</span><br></br><span>\u{a0}</span></p>");
-    assert_same(&document(V3_4, "81", &given));
     let bare = text("<p>\u{a0}</p>");
     let read = read_str(&document(V3_4, "81", &bare)).unwrap();
     assert!(write_string(&read).unwrap().contains("<span>\u{a0}</span>"));
