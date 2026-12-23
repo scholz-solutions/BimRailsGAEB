@@ -25,6 +25,10 @@ test-rust:
 test-python:
     uv run pytest bindings/python
 
+# Round trip with more random documents per version and phase than `test-python`
+fuzz examples="2000" *args:
+    uv run pytest bindings/python -k round_trip --examples {{ examples }} {{ args }}
+
 deny:
     cargo deny check
 

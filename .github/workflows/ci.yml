@@ -207,6 +207,12 @@ jobs:
       - name: Sync environment (builds the extension)
         run: uv sync --locked
       - run: prek run --color=always --all-files ty lint-imports
+
+      # The round trip test downloads the official GAEB schemas from gaeb.de.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bindings/python/.pytest_cache/d/gaeb-schemas
+          key: gaeb-schemas-${{ hashFiles('bindings/python/tests/gaeb_schemas.py') }}
       - run: uv run --no-sync pytest bindings/python
 
   # No scheduled run: Dependabot alerts report new vulnerabilities in existing

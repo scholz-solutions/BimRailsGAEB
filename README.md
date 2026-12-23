@@ -33,7 +33,21 @@ just hooks   # install the Git hooks
 | `just fmt` | Format Rust, Python, TOML and Markdown |
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
 | `just test` | nextest, Rust doctests and pytest |
+| `just fuzz` | The round trip test with 2000 instead of 150 documents per version and phase |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
+
+## Round trip test
+
+`bindings/python/tests/test_round_trip.py` generates GAEB files with
+[Hypothesis](https://hypothesis.readthedocs.io) for every version and phase,
+reads and writes them, and compares the output with the canonical input byte
+for byte. The only differences allowed are the documented deviations from
+Canonical XML. The files are drawn from the official XSDs, which the first run
+downloads from gaeb.de into the pytest cache.
+
+In CI every run draws the same files, local runs draw new ones. A deeper run
+is manual: `just fuzz` takes about half an hour, `just fuzz 5000` draws more
+documents, and `just fuzz 5000 -k 3.4-2026-09-X83` tests one phase.
 
 ## License
 

@@ -74,7 +74,11 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
 /// (Canonical XML, closed without a change) and
 /// [#890](https://github.com/tafia/quick-xml/issues/890).
 ///
-/// When reading, text made only of spaces or tabs is lost in elements that
+/// When reading, white space around text and attribute values is removed, also
+/// a no-break space. Only `span`, `Image`, `Style`, the row of a quantity
+/// takeoff and, in version 3.1, `MastAgrLbl` keep it.
+///
+/// When reading, text made only of white space is lost in elements that
 /// also have attributes: `span`, `Image`, `Style` and `Quantity`. A `span`
 /// that separates two words is missing after reading, so the words are joined
 /// when written. See quick-xml issue
