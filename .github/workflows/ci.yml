@@ -34,7 +34,6 @@ jobs:
       prek: ${{ steps.pins.outputs.prek }}
       just: ${{ steps.pins.outputs.just }}
       uv: ${{ steps.pins.outputs.uv }}
-      cargo-nextest: ${{ steps.pins.outputs.cargo-nextest }}
       cargo-deny: ${{ steps.pins.outputs.cargo-deny }}
       cargo-shear: ${{ steps.pins.outputs.cargo-shear }}
     steps:
@@ -49,7 +48,7 @@ jobs:
             echo "prek=$(sed -n 's/^prek==//p' .devcontainer/requirements-tools.txt)"
             echo "just=$(sed -n 's/^rust-just==//p' .devcontainer/requirements-tools.txt)"
             echo "uv=$(sed -n 's|^FROM ghcr.io/astral-sh/uv:\([^ ]*\) .*|\1|p' .devcontainer/Dockerfile)"
-            for tool in cargo-nextest cargo-deny cargo-shear; do
+            for tool in cargo-deny cargo-shear; do
               echo "${tool}=$(sed -n 's/^.* = "=\(.*\)"$/\1/p' ".devcontainer/tools/${tool}/Cargo.toml")"
             done
           } | tee -a "$GITHUB_OUTPUT"
@@ -68,9 +67,7 @@ jobs:
               - rust-toolchain.toml
               - rustfmt.toml
               - clippy.toml
-              - justfile
               - .devcontainer/requirements-tools.txt
-              - .devcontainer/tools/cargo-nextest/**
             python:
               - .github/workflows/ci.yml
               - bindings/python/**
@@ -156,17 +153,12 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: just@${{ needs.changes.outputs.just }},cargo-nextest@${{ needs.changes.outputs.cargo-nextest }}
-
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           prek-version: ${{ needs.changes.outputs.prek }}
           install-only: true
 
       - run: prek run --show-diff-on-failure --color=always --all-files cargo-fmt cargo-clippy
-      - run: just test-rust
 
   python:
     name: Python ${{ matrix.python }}
@@ -208,7 +200,7 @@ jobs:
         run: uv sync --locked
       - run: prek run --show-diff-on-failure --color=always --all-files stubs ty lint-imports
 
-      # The round trip test downloads the official GAEB schemas from gaeb.de.
+      # The tests download the official GAEB schemas from gaeb.de.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: bindings/python/.pytest_cache/d/gaeb-schemas

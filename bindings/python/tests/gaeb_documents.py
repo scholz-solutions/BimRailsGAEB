@@ -108,28 +108,32 @@ def _values(simple: Component) -> st.SearchStrategy[str]:
     return short | st.sampled_from("a😀").map(lambda c: c * longest)
 
 
-def _content(part: Component) -> Component:
-    """The group of parts of an element or a group, or the type of its text."""
-    if isinstance(part, XsdGroup):
-        return part
-    return part.type if part.type.is_simple() else part.type.content
+def _content(declaration: Component) -> Component:
+    """The group of the content of an element, or the type of its text."""
+    kind = declaration.type
+    return kind if kind.is_simple() else kind.content
 
 
 def _parts(part: Component) -> list[Component]:
-    """The parts of an element or a group.
+    """The parts of a group; the one part of an element is its group.
 
     The digital signature of version 3.1 is left out: the library does not
     support it on purpose.
     """
-    group = _content(part)
-    if not isinstance(group, XsdGroup):
-        return []
-    return [p for p in group if p.max_occurs != 0 and p.name != SIGNATURE]
+    if isinstance(part, XsdElement):
+        group = _content(part)
+        return [group] if isinstance(group, XsdGroup) else []
+    return [p for p in part if p.max_occurs != 0 and p.name != SIGNATURE]
+
+
+def _names(path: tuple[Component, ...]) -> tuple[str, ...]:
+    """The names of the elements on a path, and of the attribute at its end."""
+    return tuple(part.local_name for part in path if not isinstance(part, XsdGroup))
 
 
 @cache
-def _places(root: Component) -> list[tuple[Component, ...]]:
-    """The shortest path to every element and attribute of the schema."""
+def places(root: Component) -> dict[tuple[str, ...], tuple[Component, ...]]:
+    """The shortest path to every element and attribute of the schema, by names."""
     places = []
     seen = set()
     queue: list[tuple[Component, ...]] = [(root,)]
@@ -144,15 +148,16 @@ def _places(root: Component) -> list[tuple[Component, ...]]:
         children = [(*path, p) for p in _parts(part)]
         places += [p for p in children if isinstance(p[-1], XsdElement)]
         queue += children
-    return places
+    return {_names(path): path for path in reversed(places)}
 
 
 class _Builder:
     """Draws one document with `document`; the other methods are its parts."""
 
-    def __init__(self, draw: st.DrawFn, fixed: dict[str, str]) -> None:
+    def __init__(self, draw: st.DrawFn, fixed: dict[str, str], prefix: str) -> None:
         self.draw = draw
         self.fixed = fixed
+        self.prefix = prefix
         self.wanted: set[Component] = set()
         self.count = 0
         self.depth = 0
@@ -160,12 +165,18 @@ class _Builder:
         self.keys: set[tuple[str, str]] = set()
         self.references: list[tuple[etree._Element, str]] = []
 
-    def document(self, root: Component) -> etree._Element:
+    def document(
+        self, root: Component, topics: list[tuple[str, ...]]
+    ) -> etree._Element:
         # Purely random documents hardly get to the depths of the schema. So
         # some places are drawn first; the document contains each if it can.
-        place = st.sampled_from(_places(root))
+        known = places(root)
+        drawn = st.sampled_from(list(known.values()))
         count = self.draw(st.integers(0, MAX_PLACES))
-        self.wanted = {part for _ in range(count) for part in self.draw(place)}
+        self.wanted = {part for _ in range(count) for part in self.draw(drawn)}
+        for names in topics:
+            starts = (names[:end] for end in range(len(names), 0, -1))
+            self.wanted.update(next((known[n] for n in starts if n in known), ()))
         document = self.element(root)
         # Only the complete document has all IDs to refer to.
         for node, name in self.references:
@@ -205,7 +216,8 @@ class _Builder:
         content = _content(declaration)
         if isinstance(content, XsdGroup):
             self.depth += 1
-            self.group(node, declaration, fill)
+            for _ in range(self.occurrences(content, fill)):
+                self.group(node, content, fill)
             self.depth -= 1
         else:
             node.text = self.fixed.get(declaration.local_name)
@@ -215,7 +227,7 @@ class _Builder:
 
     def attribute(self, node: etree._Element, name: str, simple: Component) -> None:
         if _is(simple, XSD_ID):
-            value = f"id{len(self.ids)}"
+            value = f"{self.prefix}{len(self.ids)}"
             self.ids.append(value)
         elif _is(simple, XSD_IDREF):
             self.references.append((node, name))
@@ -229,9 +241,9 @@ class _Builder:
             self.keys.add((name, value.strip()))
         node.set(name, value)
 
-    def group(self, node: etree._Element, owner: Component, fill: int) -> None:
-        parts = _parts(owner)
-        if _content(owner).model == "choice" and parts:
+    def group(self, node: etree._Element, group: Component, fill: int) -> None:
+        parts = _parts(group)
+        if group.model == "choice" and parts:
             wanted = [p for p in parts if p in self.wanted]
             if self.is_full():
                 wanted = wanted or parts[:1]
@@ -255,7 +267,11 @@ class _Builder:
 
 @st.composite
 def documents(
-    draw: st.DrawFn, root: Component, fixed: dict[str, str]
+    draw: st.DrawFn,
+    root: Component,
+    fixed: dict[str, str],
+    prefix: str = "id",
+    topics: list[tuple[str, ...]] | None = None,
 ) -> etree._Element:
     """Documents of the schema with the element `root`.
 
@@ -263,5 +279,8 @@ def documents(
         draw: Set by Hypothesis.
         root: Declaration of the root element.
         fixed: Text of elements by name, for values the schema leaves open.
+        prefix: Start of all IDs, to combine parts of several documents.
+        topics: Places, by names, that the document contains as far as the
+            schema knows them.
     """
-    return _Builder(draw, fixed).document(root)
+    return _Builder(draw, fixed, prefix).document(root, topics or [])

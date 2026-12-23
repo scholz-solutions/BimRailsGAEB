@@ -127,7 +127,7 @@ impl Version {
         let info = root.elements().find(|e| e.name == "GAEBInfo");
         let text = |name| {
             let found = info.and_then(|info| info.elements().find(|e| e.name == name));
-            found.map_or_else(String::new, |e| trim(&e.content()).to_owned())
+            found.map_or_else(String::new, |e| trim(&e.text).to_owned())
         };
         match (&*text("Version"), &*text("VersDate")) {
             ("3.0", _) | ("3.1", "2009-12") => Ok(Self::V3_1_2009),

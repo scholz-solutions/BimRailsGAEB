@@ -10,7 +10,7 @@
 
 use crate::Error;
 use crate::rules::{Cond, Cx, Rules, Valued, holds, value, value_not_allowed};
-use crate::xml::{Element, trim};
+use crate::xml::{Element, is_xml_char, trim};
 
 /// A type read from an element or attribute, or from a child if it is a
 /// choice of elements.
@@ -89,7 +89,7 @@ impl Member {
     }
 
     /// The path as in the XML, for errors; with the number of one of several
-    /// values.
+    /// values. Elements with numbered names are named after the first one.
     fn label(&self, element: &Element, cx: &Cx<'_>, number: Option<usize>) -> String {
         let path = self.path(element, cx).join("/");
         if let Some(path) = path.strip_suffix('.') {
@@ -98,8 +98,8 @@ impl Member {
         match (path.strip_suffix('#'), number) {
             // The children have names of their own.
             _ if path.is_empty() => path,
-            (_, None) => path,
-            (Some(path), Some(number)) => format!("{path}{}", number + 1),
+            (Some(path), number) => format!("{path}{}", number.unwrap_or_default() + 1),
+            (None, None) => path,
             (None, Some(number)) => format!("{path}[{}]", number + 1),
         }
     }
@@ -393,9 +393,11 @@ fn write_member(
             // Fields of the same element: name the first that is present.
             let within = above.last().map_or(element.name.clone(), |n| (*n).into());
             let mut written = Element::new(within);
-            let _ = group.write(&mut written, &member.cx(element, cx));
+            let result = group.write(&mut written, &member.cx(element, cx));
             if let Some(first) = written.children.first() {
                 error = error.within(&first.name);
+            } else if let Err(Error::Invalid { path, .. }) = result {
+                error = error.within(path.split('/').next().unwrap_or_default());
             }
         }
         return Err(named(error, element, None));
@@ -412,6 +414,15 @@ fn write_member(
             let number = (member.holds == Holds::Many).then_some(*number);
             named(error, element, number)
         })?;
+    }
+    if !values.is_empty()
+        && let (Holds::Many, [above @ .., "."]) = (member.holds, member.path(element, cx))
+    {
+        let found = groups((member.variants)(), element.descend(above), cx).len();
+        if found != values.len() {
+            let reason = "a group without its last field would continue in the next one";
+            return Err(named(Error::invalid("", reason), element, None));
+        }
     }
     Ok(())
 }
@@ -442,11 +453,20 @@ fn write_value(
         return member.rules.check_text(target, cx).map_err(refuse);
     }
     let mut child = Element::new(numbered(last, number));
-    value.write(&mut child, &inner)?;
+    let plain = holds(member.plain, element, cx);
+    value
+        .write(&mut child, &inner)
+        .map_err(|error| match error {
+            // A plain text is not in a `span` in the XML.
+            Error::Invalid { path, reason } if plain && !path.contains('/') => {
+                Error::invalid(if path.starts_with("span") { "" } else { &path }, reason)
+            }
+            error => error,
+        })?;
     if member.wrapper && member.holds == Holds::Variant && child.text.is_empty() {
         return Ok(());
     }
-    if holds(member.plain, element, cx) {
+    if plain {
         make_plain(&mut child).map_err(refuse)?;
     }
     member.rules.check_text(&child, cx).map_err(refuse)?;
@@ -467,9 +487,9 @@ fn make_plain(element: &mut Element) -> Result<(), String> {
 impl Read for String {
     fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         Ok(if cx.raw {
-            element.content().into_owned()
+            element.text.clone()
         } else {
-            trim(&element.content()).to_owned()
+            trim(&element.text).to_owned()
         })
     }
 }
@@ -508,8 +528,7 @@ pub(crate) fn write_code(
 
 /// Sets the text; some control characters cannot be written in XML at all.
 fn set_text(element: &mut Element, text: &str) -> Result<(), Error> {
-    let allowed = |c| matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..);
-    if let Some(c) = text.chars().find(|c| !allowed(*c)) {
+    if let Some(c) = text.chars().find(|c| !is_xml_char(*c)) {
         return Err(Error::invalid(
             "",
             format!("character {c:?} not allowed in XML"),

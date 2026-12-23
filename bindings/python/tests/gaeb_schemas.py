@@ -6,10 +6,17 @@ from gaeb.de once and checked against a pinned checksum.
 
 import hashlib
 import io
+import re
 import urllib.request
 import zipfile
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
+
+import pytest
+import xmlschema
+from lxml import etree
+from xmlschema.validators import XsdElement, XsdGroup
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
 
@@ -21,6 +28,21 @@ class Edition(NamedTuple):
     date: str
     phases: str
     archives: dict[str, str]
+
+    @property
+    def name(self) -> str:
+        """The name of the edition in the library, e.g. `V3_1_2009`."""
+        year = f"_{self.date[:4]}" if self.version == "3.1" else ""
+        return f"V{self.version.replace('.', '_')}{year}"
+
+    def header(self, phase: str) -> dict[str, str]:
+        """The texts of the elements that say what a file is."""
+        return {"Version": self.version, "VersDate": self.date, "DP": phase}
+
+    def namespace(self, phase: str) -> str:
+        """The namespace of the files of a phase."""
+        name = "200407" if self.version == "3.1" else f"DA{phase}/{self.version}"
+        return f"http://www.gaeb.de/GAEB_DA_XML/{name}"
 
 
 EDITIONS = [
@@ -69,6 +91,18 @@ EDITIONS = [
 ]
 
 
+# Every version and phase there is.
+CASES = [(edition, phase) for edition in EDITIONS for phase in edition.phases.split()]
+
+# Runs a test once for each of them.
+each_version_and_phase = pytest.mark.parametrize(
+    ("edition", "phase"),
+    [pytest.param(e, p, id=f"{e.version}-{e.date}-X{p}") for e, p in CASES],
+)
+
+XML_SPACE = " \t\r\n"
+
+
 def _download(path: str, sha256: str) -> bytes:
     with urllib.request.urlopen(UPLOADS + path, timeout=60) as response:
         data = response.read()
@@ -78,9 +112,9 @@ def _download(path: str, sha256: str) -> bytes:
     return data
 
 
-def schema_path(edition: Edition, phase: str, cache: Path) -> Path:
-    """The schema of a phase, downloaded to `cache` if it is not there."""
-    folder = cache / edition.date
+def _schema_path(edition: Edition, phase: str, folder: Path) -> Path:
+    """The schema of a phase, downloaded to `folder` if it is not there."""
+    folder /= edition.date
     for path, sha256 in edition.archives.items():
         done = folder / f"{sha256}.done"
         if done.exists():
@@ -94,3 +128,70 @@ def schema_path(edition: Edition, phase: str, cache: Path) -> Path:
     # Version 3.1 has one schema for all phases but 84.
     own = [*folder.glob(f"GAEB_DA_XML_{phase}*.xsd")]
     return (own or [*folder.glob("GAEB_DA_XML[ .]*xsd")])[0]
+
+
+class Schema(NamedTuple):
+    """The XSD of a version and phase, which decides what is valid."""
+
+    root: XsdElement
+    validator: etree.XMLSchema
+
+    def problem(self, xml: str) -> str | None:
+        """Why the XML is not valid; none if it is."""
+        document = etree.fromstring(xml)
+        ids = {node.get("ID", "").strip(XML_SPACE) for node in document.iter()}
+        for node in document.iter():
+            # libxml2 does not check that a reference has a target, and refuses
+            # white space around a date or time, which XML Schema allows.
+            target = node.get("IDRef")
+            if target is not None and target.strip(XML_SPACE) not in ids:
+                return f"reference {target!r} to no ID"
+            if node.text and re.fullmatch(r"\s*-?\d+[-:]\d\d.*\s*", node.text):
+                node.text = node.text.strip(XML_SPACE)
+        if self.validator.validate(document):
+            return None
+        why = str(self.validator.error_log[0])
+        # libxml2 knows only the letters of the 4th edition of XML 1.0 in an ID.
+        return None if "xs:ID" in why and not why.isascii() else why
+
+    def allows(self, path: list[str]) -> bool:
+        """Whether there is a place for this path of names, `@` for attributes."""
+        found = [self.root] if path[0] == "GAEB" else []
+        for name in path[1:]:
+            if name.startswith("@"):
+                attributes = [a for e in found for a in e.attributes.values()]
+                return any(
+                    a.local_name == name.split(":")[-1].strip("@") for a in attributes
+                )
+            found = [
+                part for e in found for part in _children(e) if part.local_name == name
+            ]
+        return bool(found)
+
+
+@cache
+def _children(element: XsdElement) -> list[XsdElement]:
+    """The elements that may be directly in an element."""
+    content = getattr(element.type, "content", None)
+    if not isinstance(content, XsdGroup):
+        return []
+    parts = content.iter_elements()
+    return [p for p in parts if isinstance(p, XsdElement) and p.max_occurs != 0]
+
+
+class Schemas:
+    """The schemas, each loaded when it is first needed."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        self._loaded: dict[Path, Schema] = {}
+
+    def load(self, edition: Edition, phase: str) -> Schema:
+        """The schema of a version and phase."""
+        path = _schema_path(edition, phase, self._folder)
+        if path not in self._loaded:
+            # The schemas of version 3.4 have restrictions that are not quite valid.
+            root = xmlschema.XMLSchema10(path, validation="lax").elements["GAEB"]
+            validator = etree.XMLSchema(etree.parse(path))
+            self._loaded[path] = Schema(root, validator)
+        return self._loaded[path]

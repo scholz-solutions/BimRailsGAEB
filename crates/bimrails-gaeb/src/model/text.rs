@@ -27,7 +27,13 @@ pub struct Text {
     #[gaeb(path = "Style", raw, only = "3.2.. @parts", forbidden = "3.2 84")]
     pub style_sheet: Option<String>,
     /// Type of the style sheet.
-    #[gaeb(path = "Style/@type", values = "text/css", requires = "style_sheet")]
+    #[gaeb(
+        path = "Style/@type",
+        only = "3.2.. @parts",
+        forbidden = "3.2 84",
+        values = "text/css",
+        requires = "style_sheet"
+    )]
     pub style_sheet_type: Option<String>,
     /// Paragraphs, lists, tables and so on, in order.
     #[gaeb(children, min = "3.2.. <ul> <ol>: 1")]
@@ -344,7 +350,7 @@ pub struct Description {
     #[gaeb(path = "StLNo", forbidden = "84", format = "numeric", max_len = "17")]
     pub standard_number: Option<String>,
     /// The library of the standard text.
-    #[gaeb(path = "StLNo/@Type", requires = "standard_number")]
+    #[gaeb(path = "StLNo/@Type", forbidden = "84", requires = "standard_number")]
     pub standard_library: Option<StandardLibrary>,
     /// Number in the catalogue the text comes from.
     #[gaeb(path = "WICNo", forbidden = "84", max_len = "40")]

@@ -188,7 +188,7 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
                 element: &crate::xml::Element,
                 _: &crate::rules::Cx<'_>,
             ) -> Result<Self, crate::Error> {
-                crate::xml::trim(&element.content()).parse()
+                crate::xml::trim(&element.text).parse()
             }
         }
 

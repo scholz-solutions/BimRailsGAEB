@@ -213,6 +213,17 @@ impl Rules {
         links: &[],
     };
 
+    /// Whether the field may have a value at all.
+    fn check_place(&self, element: &Element, cx: &Cx<'_>) -> Result<(), String> {
+        if !holds(self.only, element, cx) {
+            return Err("not available in this version or element".to_owned());
+        }
+        if holds(self.forbidden, element, cx) {
+            return Err("not allowed in this version and phase".to_owned());
+        }
+        Ok(())
+    }
+
     /// Checks how many values there are.
     pub(crate) fn check_count(
         &self,
@@ -220,11 +231,8 @@ impl Rules {
         element: &Element,
         cx: &Cx<'_>,
     ) -> Result<(), String> {
-        if count > 0 && !holds(self.only, element, cx) {
-            return Err("not available in this version or element".to_owned());
-        }
-        if count > 0 && holds(self.forbidden, element, cx) {
-            return Err("not allowed in this version and phase".to_owned());
+        if count > 0 {
+            self.check_place(element, cx)?;
         }
         if count == 0 && holds(self.required, element, cx) {
             return Err("missing".to_owned());
@@ -239,7 +247,8 @@ impl Rules {
     }
 
     /// Checks the links of the field `own` to others of its struct; all are
-    /// given by their number.
+    /// given by their number. What other fields a field needs does not matter
+    /// where it is not allowed itself.
     pub(crate) fn check_links(
         &self,
         own: usize,
@@ -248,6 +257,9 @@ impl Rules {
         element: &Element,
         cx: &Cx<'_>,
     ) -> Result<(), String> {
+        if present(own) && self.check_place(element, cx).is_err() {
+            return Ok(());
+        }
         for link in self.links.iter().filter(|l| holds(l.when, element, cx)) {
             let names = || {
                 let names = link.others.iter().map(|other| name(*other));
@@ -269,13 +281,19 @@ impl Rules {
     /// Checks the text of a value and notes IDs and references to them.
     pub(crate) fn check_text(&self, written: &Element, cx: &Cx<'_>) -> Result<(), String> {
         let text = &written.text;
+        let format = value(self.format, written, cx);
         if let Some(max) = value(self.max_len, written, cx) {
-            let count = text.chars().count();
+            // White space around a part of a reference number does not count.
+            let counted = match format {
+                Some(Format::RnoPart) => trim(text),
+                _ => text,
+            };
+            let count = counted.chars().count();
             if count > max {
                 return Err(format!("{count} characters, at most {max} allowed"));
             }
         }
-        if let Some(format) = value(self.format, written, cx) {
+        if let Some(format) = format {
             format.check(text)?;
             match format {
                 Format::Id => cx.ids.define(text)?,

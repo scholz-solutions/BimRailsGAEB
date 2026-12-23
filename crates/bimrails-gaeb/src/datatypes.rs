@@ -3,7 +3,7 @@
 //! White space around numbers, dates and names does not count, as XML Schema
 //! defines it.
 
-use crate::xml::trim;
+use crate::xml::{is_name, trim};
 
 /// The formats of the annotation `format`, one per XSD base type or pattern.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -236,28 +236,4 @@ fn is_time(text: &str) -> bool {
     [h, m, s].iter().all(|p| p.len() == 2 && all_digits(p))
         && all_digits(fraction)
         && ((h < "24" && m < "60" && s < "60") || midnight)
-}
-
-/// An XML name without colon (`xs:NCName`).
-fn is_name(text: &str) -> bool {
-    let mut chars = text.chars();
-    chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
-}
-
-/// First character of an XML name without colon (`[\i-[:]]`): XML 1.0
-/// 5th edition, without the characters above U+FFFF, which not every
-/// validator accepts.
-fn is_name_start(c: char) -> bool {
-    matches!(c,
-        'A'..='Z' | '_' | 'a'..='z' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}'
-        | '\u{f8}'..='\u{2ff}' | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}'
-        | '\u{200c}'..='\u{200d}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
-        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}')
-}
-
-/// Further character of an XML name without colon (`[\c-[:]]`).
-fn is_name_char(c: char) -> bool {
-    is_name_start(c)
-        || matches!(c,
-            '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }

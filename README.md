@@ -35,8 +35,8 @@ just hooks   # install the Git hooks
 | `just dev` | Rebuild the Python extension after Rust changes |
 | `just fmt` | Format Rust, Python, TOML and Markdown |
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
-| `just test` | nextest and pytest |
-| `just fuzz` | The round trip test with 2000 instead of 150 documents per version and phase |
+| `just test` | All tests |
+| `just fuzz` | All tests with many more random documents |
 | `just stubs` | Update the Python stubs after changes to what the Rust library exports |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
 
@@ -80,18 +80,12 @@ writes. In `asyncio`, call them in a thread to keep the event loop running:
 document = await asyncio.to_thread(gaeb.read_str, xml)
 ```
 
-## Round trip test
+## Tests
 
-`bindings/python/tests/test_round_trip.py` generates GAEB files with
-[Hypothesis](https://hypothesis.readthedocs.io) for every version and phase,
-reads them, builds each document again from its fields in Python, writes it, and
-compares the output with the canonical input byte for byte. The only difference allowed is the white space around texts, which
-`read_str` drops. The files are drawn from the official XSDs, which the first
-run downloads from gaeb.de into the pytest cache.
-
-In CI every run draws the same files, local runs draw new ones. A deeper run
-is manual: `just fuzz` takes about half an hour, `just fuzz 5000` draws more
-documents, and `just fuzz 5000 -k 3.4-2026-09-X83` tests one phase.
+All tests are [Hypothesis](https://hypothesis.readthedocs.io) tests: they draw
+GAEB files from the official XSDs and check rules that hold for every file.
+Other tests are not allowed. [The README of the
+tests](bindings/python/tests/README.md) lists them and says why each is there.
 
 ## License
 

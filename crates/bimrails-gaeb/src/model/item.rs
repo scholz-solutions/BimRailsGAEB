@@ -287,7 +287,7 @@ pub struct Usage {
     #[gaeb(path = "HoldOutType", requires = "duration")]
     pub kind: Option<HoldOutKind>,
     /// Duration, in time units.
-    #[gaeb(path = "UseDur", digits = "13,2", requires = "kind")]
+    #[gaeb(path = "UseDur", digits = "13,2", requires = "duration_unit")]
     pub duration: Option<String>,
     /// Time unit of the duration.
     #[gaeb(path = "UseDurLblTime", requires = "kind")]

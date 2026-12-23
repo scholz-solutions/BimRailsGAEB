@@ -20,17 +20,12 @@ lint:
 stubs:
     uv run --no-sync maturin generate-stubs -m bindings/python/Cargo.toml --features stubs --out bindings/python/python
 
-test: test-rust test-python
-
-test-rust:
-    cargo nextest run --workspace --exclude bimrails-gaeb-python
-
-test-python:
+test:
     uv run pytest bindings/python
 
-# Round trip with more random documents per version and phase than `test-python`
-fuzz examples="2000" *args:
-    uv run pytest bindings/python -k round_trip --examples {{ examples }} {{ args }}
+# The same tests with more random documents per version and phase
+fuzz examples="500" *args:
+    uv run pytest bindings/python --examples {{ examples }} {{ args }}
 
 deny:
     cargo deny check
