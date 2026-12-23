@@ -1,0 +1,6 @@
+# Generated files: GitHub collapses them in diffs and leaves them out of the
+# language statistics. Add every new one here.
+Cargo.lock linguist-generated
+uv.lock linguist-generated
+.devcontainer/devcontainer-lock.json linguist-generated
+bindings/python/python/bimrails_gaeb/_core.pyi linguist-generated
