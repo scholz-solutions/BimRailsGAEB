@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 FROM mcr.microsoft.com/devcontainers/rust:2.1.7-1-trixie
 

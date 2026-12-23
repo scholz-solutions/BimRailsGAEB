@@ -3,6 +3,15 @@
 //! the XML schema of each version and phase allows when writing. Field order is
 //! the order in which elements are written.
 //!
+//! One type stands for one meaning, in all versions, phases and places. Where
+//! places differ, e.g. an item and a markup item, the differences are rules of
+//! the fields, not further types.
+//!
+//! Types with a field annotated as `key` are entities: the key identifies them
+//! in the document and in the documents of the next phases. All others are value
+//! objects, which only their content distinguishes. `docs/model` shows
+//! all of them in a diagram.
+//!
 //! Values the schema restricts are kept as read: required data is `Option`,
 //! numbers and dates are `String` and value lists have an `Other` variant.
 
@@ -12,6 +21,7 @@ mod catalogue;
 mod document;
 mod item;
 mod party;
+mod price;
 mod project;
 mod text;
 
@@ -23,10 +33,11 @@ pub use catalogue::*;
 pub use document::*;
 pub use item::*;
 pub use party::*;
+pub use price::*;
 pub use project::*;
 pub use text::*;
 
-/// Yes or no.
+/// Yes or no; some flags know only yes, or are absent.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum YesNo {
     /// Yes.
@@ -35,17 +46,6 @@ pub enum YesNo {
     /// No.
     #[gaeb(value = "No")]
     No,
-    /// A value outside the schema; not written.
-    #[gaeb(other)]
-    Other(String),
-}
-
-/// A flag that is either set or absent.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum Yes {
-    /// Yes.
-    #[gaeb(value = "Yes")]
-    Yes,
     /// A value outside the schema; not written.
     #[gaeb(other)]
     Other(String),

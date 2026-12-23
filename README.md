@@ -5,7 +5,10 @@ Rust library for GAEB data with Python bindings (PyO3 + maturin).
 | Path | Content |
 | --- | --- |
 | `crates/bimrails-gaeb` | Rust core library |
+| `crates/bimrails-gaeb-derive` | Derive macro for the `gaeb` annotations of the model |
 | `bindings/python` | Python package `bimrails_gaeb` (native module `_core`) |
+| `docs/model` | [Diagram of the model](docs/model/README.md): entities, value objects and how they relate |
+| `docs/gaeb-schema` | [Domain documentation](docs/gaeb-schema/README.md) of GAEB DA XML |
 
 ## Development setup
 
@@ -34,6 +37,7 @@ just hooks   # install the Git hooks
 | `just lint` | All prek hooks on all tracked files: clippy, ruff, ty, complexipy, import-linter, tombi, rumdl, typos |
 | `just test` | nextest, Rust doctests and pytest |
 | `just fuzz` | The round trip test with 2000 instead of 150 documents per version and phase |
+| `just model-docs` | Update the diagram in `docs/model` after changes to the model |
 | `just check` | Everything CI runs (lint, test, deny, shear) |
 
 ## Round trip test
@@ -41,9 +45,9 @@ just hooks   # install the Git hooks
 `bindings/python/tests/test_round_trip.py` generates GAEB files with
 [Hypothesis](https://hypothesis.readthedocs.io) for every version and phase,
 reads and writes them, and compares the output with the canonical input byte
-for byte. The only differences allowed are the documented deviations from
-Canonical XML. The files are drawn from the official XSDs, which the first run
-downloads from gaeb.de into the pytest cache.
+for byte. The only difference allowed is the white space around texts, which
+`read_str` drops. The files are drawn from the official XSDs, which the first
+run downloads from gaeb.de into the pytest cache.
 
 In CI every run draws the same files, local runs draw new ones. A deeper run
 is manual: `just fuzz` takes about half an hour, `just fuzz 5000` draws more

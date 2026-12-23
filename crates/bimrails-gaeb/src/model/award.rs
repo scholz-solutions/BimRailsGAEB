@@ -3,9 +3,7 @@
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::{
-    Address, CatalogueAssignment, ChangeOrderStatus, FormattedText, MultilineText, Reference, YesNo,
-};
+use super::{Address, CatalogueAssignment, Currency, PartyRole, Text, YesNo};
 
 /// Information about the award.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -24,12 +22,9 @@ pub struct AwardInfo {
     /// Special kind of the award.
     #[gaeb(path = "SpecialType", forbidden = "84 | 3.2.. 85 86 87")]
     pub special: Option<SpecialAward>,
-    /// ISO 4217 currency code.
-    #[gaeb(path = "Cur", max_len = "4")]
-    pub currency: Option<String>,
-    /// Name of the currency.
-    #[gaeb(path = "CurLbl", max_len = "50", requires = "currency")]
-    pub currency_label: Option<String>,
+    /// Currency.
+    #[gaeb(path = ".")]
+    pub currency: Option<Currency>,
     /// Date of the bid.
     #[gaeb(path = "BidDate", format = "date")]
     pub bid_date: Option<String>,
@@ -193,7 +188,7 @@ pub enum WarrantyUnit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ChangeOrder {
     /// Number.
-    #[gaeb(path = "CONo", required, format = "integer", range = "0..999")]
+    #[gaeb(path = "CONo", key, required, format = "integer", range = "0..999")]
     pub number: Option<String>,
     /// Exchange phase of the change order.
     #[gaeb(path = "COPhase")]
@@ -202,17 +197,66 @@ pub struct ChangeOrder {
     #[gaeb(path = "COStatus")]
     pub status: Option<ChangeOrderStatus>,
     /// Who initiated the change order.
-    #[gaeb(path = "COInit")]
-    pub initiator: Option<Initiator>,
+    #[gaeb(path = "COInit", values = "Owner Contractor")]
+    pub initiator: Option<PartyRole>,
     /// Reasons.
-    #[gaeb(path = "COReas")]
-    pub reasons: Option<FormattedText>,
+    #[gaeb(path = "COReas", role = "formatted")]
+    pub reasons: Option<Text>,
     /// Name of the bill of quantities of the contract.
     #[gaeb(path = "RefBoQCOInfo", max_len = "60")]
     pub contract_bill: Option<String>,
     /// Date of the award of the change order.
     #[gaeb(path = "CODate", format = "date")]
     pub date: Option<String>,
+}
+
+/// Status of a change order.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum ChangeOrderStatus {
+    /// Filed (angemeldet).
+    #[gaeb(value = "Filed")]
+    Filed,
+    /// Offered (angeboten).
+    #[gaeb(value = "Offered")]
+    Offered,
+    /// Acknowledged formally (formal bestätigt).
+    #[gaeb(value = "FormAckn")]
+    FormallyAcknowledged,
+    /// Recognised (anerkannt).
+    #[gaeb(value = "Recog")]
+    Recognised,
+    /// Objection to the rejection (Widerspruch gegen Ablehnung).
+    #[gaeb(value = "ObjToRecj")]
+    ObjectionToRejection,
+    /// Approved (beauftragt).
+    #[gaeb(value = "Approved")]
+    Approved,
+    /// Rejected (abgelehnt).
+    #[gaeb(value = "Rejected")]
+    Rejected,
+    /// Withdrawn (zurückgezogen).
+    #[gaeb(value = "Withdrawn")]
+    Withdrawn,
+    /// A value outside the schema; not written.
+    #[gaeb(other)]
+    Other(String),
+}
+
+/// The change order (Nachtrag) a part of a bill belongs to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct ChangeOrderMark {
+    /// Number of the change order.
+    #[gaeb(
+        path = "CONo",
+        refers = "ChangeOrder",
+        format = "integer",
+        range = "0..999",
+        requires = "status"
+    )]
+    pub number: Option<String>,
+    /// Status of the change order.
+    #[gaeb(path = "COStatus", requires = "number")]
+    pub status: Option<ChangeOrderStatus>,
 }
 
 /// Exchange phase of a change order.
@@ -227,20 +271,6 @@ pub enum ChangeOrderPhase {
     /// Agreement on the change order.
     #[gaeb(value = "SupplAgree")]
     Agreement,
-    /// A value outside the schema; not written.
-    #[gaeb(other)]
-    Other(String),
-}
-
-/// Who initiated something.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum Initiator {
-    /// The client.
-    #[gaeb(value = "Owner")]
-    Owner,
-    /// The contractor.
-    #[gaeb(value = "Contractor")]
-    Contractor,
     /// A value outside the schema; not written.
     #[gaeb(other)]
     Other(String),
@@ -363,13 +393,13 @@ pub struct MasterAgreement {
         plain = "3.1",
         max_len = "3.1: 60"
     )]
-    pub label: Option<MultilineText>,
+    pub label: Option<Text>,
     /// Number of the measure.
     #[gaeb(path = "MastAgrNo", since = "3.2", max_len = "60")]
     pub number: Option<String>,
     /// Description of the work categories and their expected yearly value.
-    #[gaeb(path = "Descrip", since = "3.2")]
-    pub description: Option<FormattedText>,
+    #[gaeb(path = "Descrip", since = "3.2", role = "formatted")]
+    pub description: Option<Text>,
     /// Start.
     #[gaeb(path = "MastAgrBeg", required = "3.1", format = "date")]
     pub start: Option<String>,
@@ -403,26 +433,27 @@ pub struct MasterAgreement {
     /// Greatest value of an order.
     #[gaeb(path = "MaxContrVal", digits = "13,2")]
     pub maximum_value: Option<String>,
-    /// Share of the orders and number of master agreements.
-    #[gaeb(path = "ContrValCode")]
-    pub value_code: Option<ContractValueCode>,
+    /// Share of the orders per master agreement, in percent.
+    #[gaeb(
+        path = "ContrValCode/Percent",
+        digits = "3.1: 5,2 | 9,6",
+        requires = "agreement_count"
+    )]
+    pub order_share: Option<String>,
+    /// Number of master agreements.
+    #[gaeb(
+        path = "ContrValCode/Number",
+        format = "integer",
+        range = "1..99999",
+        requires = "order_share"
+    )]
+    pub agreement_count: Option<String>,
     /// Address of the awarding agency.
     #[gaeb(path = "AwardAgencyAdr", since = "3.2")]
     pub awarding_agency: Option<Address>,
     /// The party that needs the work (Bedarfsträger).
     #[gaeb(path = "CostResponsible", since = "3.2")]
-    pub requester: Option<MultilineText>,
-}
-
-/// Share of the orders per master agreement.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct ContractValueCode {
-    /// Share in percent.
-    #[gaeb(path = "Percent", required, digits = "3.1: 5,2 | 9,6")]
-    pub percent: Option<String>,
-    /// Number of master agreements.
-    #[gaeb(path = "Number", required, format = "integer", range = "1..99999")]
-    pub number: Option<String>,
+    pub requester: Option<Text>,
 }
 
 /// A cash discount (Skonto).
@@ -443,10 +474,10 @@ pub struct CashDiscount {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PaymentDays {
     /// Number of days.
-    #[gaeb(attr = "Days", format = "integer", range = "1..")]
+    #[gaeb(path = "@Days", format = "integer", range = "1..")]
     pub days: Option<String>,
     /// Which days count.
-    #[gaeb(attr = "TypeOfDays")]
+    #[gaeb(path = "@TypeOfDays")]
     pub kind: Option<DayKind>,
 }
 
@@ -479,7 +510,7 @@ pub struct IndividualOrder {
     pub attestor: Option<String>,
     /// Where the work is done.
     #[gaeb(path = "CnstSiteLoc")]
-    pub location: Option<MultilineText>,
+    pub location: Option<Text>,
 }
 
 /// A change of the wages (Lohnänderung) and the prices it applies to.
@@ -492,7 +523,7 @@ pub struct WageChange {
     #[gaeb(path = "RedPriceComp", digits = "3.1: 5,2 | 9,6")]
     pub price_reduction: Option<String>,
     /// The parts of the bill and their factors.
-    #[gaeb(flatten, required)]
+    #[gaeb(path = ".", required)]
     pub groups: Vec<WageChangeGroup>,
 }
 
@@ -509,18 +540,17 @@ pub struct WageChangeGroup {
 
 /// A part of a bill a wage change applies to.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[gaeb(choice)]
 pub enum WageChangePart {
     /// A bill of quantities.
-    #[gaeb(name = "RefBoQ")]
-    BillOfQuantities(Reference),
+    #[gaeb(path = "RefBoQ/@IDRef", format = "idref", refers = "BillOfQuantities")]
+    BillOfQuantities(String),
     /// A lot.
-    #[gaeb(name = "RefLotNo")]
-    Lot(Reference),
+    #[gaeb(path = "RefLotNo/@IDRef", format = "idref", refers = "Category")]
+    Lot(String),
     /// A lot group.
-    #[gaeb(name = "RefLotGrNo")]
-    LotGroup(Reference),
+    #[gaeb(path = "RefLotGrNo/@IDRef", format = "idref", refers = "LotGroup")]
+    LotGroup(String),
     /// An item.
-    #[gaeb(name = "RefItem")]
-    Item(Reference),
+    #[gaeb(path = "RefItem/@IDRef", format = "idref", refers = "Item")]
+    Item(String),
 }

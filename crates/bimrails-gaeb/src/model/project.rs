@@ -2,7 +2,7 @@
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::{AdditionalText, CatalogueAssignment, FormattedText, Yes, YesNo};
+use super::{AdditionalText, CatalogueAssignment, Currency, Text, YesNo};
 
 /// A project.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -11,31 +11,23 @@ pub struct Project {
     #[gaeb(path = "NamePrj", required = "3.1 | 84", max_len = "3.1-2007: 20 | 60")]
     pub name: Option<String>,
     /// Identifier.
-    #[gaeb(path = "PrjID", since = "3.3")]
+    #[gaeb(path = "PrjID", key, since = "3.3")]
     pub id: Option<String>,
     /// Title.
     #[gaeb(path = "LblPrj", max_len = "3.1-2007: 60 | 100")]
     pub title: Option<String>,
     /// Short description.
-    #[gaeb(path = "Descrip", forbidden = "84")]
-    pub description: Option<FormattedText>,
-    /// ISO 4217 currency code.
-    #[gaeb(path = "Cur", forbidden = "84", max_len = "4")]
-    pub currency: Option<String>,
-    /// Name of the currency.
-    #[gaeb(
-        path = "CurLbl",
-        forbidden = "84",
-        max_len = "50",
-        requires = "currency"
-    )]
-    pub currency_label: Option<String>,
+    #[gaeb(path = "Descrip", forbidden = "84", role = "formatted")]
+    pub description: Option<Text>,
+    /// Currency.
+    #[gaeb(path = ".", forbidden = "84")]
+    pub currency: Option<Currency>,
     /// Bidders may comment.
     #[gaeb(path = "BidCommPerm", forbidden = "84")]
     pub bid_comments_allowed: Option<YesNo>,
     /// Alternative bids are allowed.
-    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85")]
-    pub alternative_bids_allowed: Option<Yes>,
+    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85", values = "Yes")]
+    pub alternative_bids_allowed: Option<YesNo>,
     /// Questions and answers of the parties.
     #[gaeb(path = "Communication", until = "3.1")]
     pub communication: Vec<Communication>,

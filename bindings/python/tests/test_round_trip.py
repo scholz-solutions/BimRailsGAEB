@@ -1,6 +1,5 @@
 """Round trip of generated documents: canonical XML in, the same XML out."""
 
-import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -20,9 +19,9 @@ CASES = [
     for phase in edition.phases.split()
 ]
 
-# Text and attributes the library keeps unchanged; it trims all others.
-# `MastAgrLbl` is plain text in version 3.1 and formatted text since 3.2.
-RAW_TEXT = {"span", "Image", "image", "Style", "MastAgrLbl"}
+# Text and attributes that `read_str` keeps unchanged; it drops the white space
+# around all others.
+RAW_TEXT = {"span", "Image", "image", "Style"}
 RAW_ATTRIBUTES = {("QTakeoff", "Row")}
 XML_SPACE = " \t\r\n"
 
@@ -35,28 +34,18 @@ def canonical(document: etree._Element) -> str:
 def expected(document: etree._Element) -> str:
     """The XML the library has to write for a document.
 
-    This is Canonical XML 1.0 apart from the deviations listed in the
-    documentation of `bimrails_gaeb::write_string`. They are exact: when one
-    of them disappears, the test fails until it is removed here too.
+    This is Canonical XML 1.0 without the white space that the documentation of
+    `bimrails_gaeb::read_str` says is dropped.
     """
     document = etree.fromstring(canonical(document))
     for node in document.iter():
         name = etree.QName(node).localname
-        text = node.text or ""
         if name not in RAW_TEXT:
-            node.text = text.strip()
-        elif name != "MastAgrLbl" and not text.strip(XML_SPACE):
-            # quick-xml issue 896
-            node.text = ""
+            node.text = (node.text or "").strip(XML_SPACE)
         for key, value in node.items():
             if (name, key) not in RAW_ATTRIBUTES:
-                node.set(key, value.strip())
-    # quick-xml escapes `>` in attributes and writes decimal character
-    # references. In canonical XML a bare `>` is in an attribute or ends a tag.
-    xml = re.sub(r'="[^"<]*"', lambda m: m[0].replace(">", "&gt;"), canonical(document))
-    for hexadecimal, decimal in {"9": "9", "A": "10", "D": "13"}.items():
-        xml = xml.replace(f"&#x{hexadecimal};", f"&#{decimal};")
-    return xml
+                node.set(key, value.strip(XML_SPACE))
+    return canonical(document)
 
 
 @lru_cache(maxsize=1)
