@@ -69,7 +69,9 @@ def _decimals(simple: Component) -> st.SearchStrategy[str]:
 def _floats(simple: Component) -> st.SearchStrategy[str]:
     """Numbers in single precision; smaller ones would count as zero."""
     special = {"inf": "INF", "-inf": "-INF", "nan": "NaN"}
-    numbers = st.floats(width=32, allow_subnormal=False)
+    # NaN is not within any range, but not every validator refuses it.
+    ranged = simple.min_value is not None or simple.max_value is not None
+    numbers = st.floats(width=32, allow_nan=not ranged, allow_subnormal=False)
     texts = st.builds(format, numbers, st.sampled_from(["", "E"]))
     return texts.map(lambda t: special.get(t.lower(), t)).filter(simple.is_valid)
 
