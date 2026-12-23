@@ -89,6 +89,13 @@ test there.
 
 ## Running
 
-`just test` takes a few minutes and is what CI runs, there always with the same
-files. `just fuzz` tries ten times as many. The first run downloads the official
-schemas from gaeb.de, because their copyright does not allow a copy here.
+`just test` takes a few minutes and is what CI runs. `just fuzz` tries ten times as
+many files. The first run downloads the official schemas from gaeb.de, because their
+copyright does not allow a copy here.
+
+Every run makes up new files, in CI too. So a pull request can fail because of a
+mistake that was there before. That is intended: the mistake is real. The output
+shows the smallest file that causes it, and a line starting with
+`@reproduce_failure` that [repeats exactly this
+case](https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html)
+on another computer.

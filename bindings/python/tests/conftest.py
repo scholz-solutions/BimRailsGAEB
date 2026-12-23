@@ -15,11 +15,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    # Extends the active profile: with `CI` set, Hypothesis draws the same
-    # documents in every run.
+    # Hypothesis draws the same documents in every CI run by default. New ones
+    # find more over time; the blob reproduces a failure elsewhere.
     settings.register_profile(
         "gaeb",
         max_examples=config.getoption("examples"),
+        derandomize=False,
+        print_blob=True,
         deadline=None,
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
     )
