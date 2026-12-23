@@ -1,7 +1,4 @@
-"""Reading: every GAEB file arrives completely, and nothing else is read.
-
-What each test is for is in README.md.
-"""
+"""A file comes from a business partner. README.md says what each test is for."""
 
 import re
 
@@ -26,7 +23,7 @@ DAMAGE = [
 
 @each_version_and_phase
 @given(data=st.data())
-def test_every_notation_is_read_completely(
+def test_nothing_in_the_file_is_lost(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     schema = schemas.load(edition, phase)
@@ -58,7 +55,7 @@ def is_readable(xml: str) -> bool:
 
 @each_version_and_phase
 @given(data=st.data())
-def test_only_gaeb_files_are_read(
+def test_a_broken_file_is_noticed(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     schema = schemas.load(edition, phase)

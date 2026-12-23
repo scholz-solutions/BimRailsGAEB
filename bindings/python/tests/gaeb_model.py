@@ -1,4 +1,4 @@
-"""Walks through a document of the library and changes it, as a program does."""
+"""Uses the documents of the library as a program does: copy, change, write."""
 
 import inspect
 import operator
@@ -8,6 +8,7 @@ from functools import cache
 from typing import Any, NamedTuple
 
 import bimrails_gaeb
+from gaeb_schemas import XML_SPACE
 from hypothesis import strategies as st
 
 # Values next to the limits of the types of the schemas, and characters that
@@ -173,3 +174,24 @@ def changes(draw: st.DrawFn, document: Any, other: Any) -> list[Change]:
                     Change(place, value, replaced(document, place.path, value))
                 )
     return found
+
+
+def written(document: bimrails_gaeb.Document) -> str | ValueError:
+    """The XML, or the error if the library refuses to write it."""
+    try:
+        return bimrails_gaeb.write_string(document)
+    except ValueError as error:
+        return error
+
+
+def contents(document: Any) -> dict[tuple[str | int, ...], str]:
+    """All texts of a document by their places, without white space around them."""
+    texts: dict[tuple[str | int, ...], str] = {}
+    for place in places_in(document):
+        # A plain text in version 3.1 does not keep where a span ends.
+        in_span = place.owner is bimrails_gaeb.Span and place.name == "text"
+        path = place.path[:-3] if in_span else place.path
+        if isinstance(place.value, str):
+            texts[path] = texts.get(path, "") + place.value
+    stripped = {path: text.strip(XML_SPACE) for path, text in texts.items()}
+    return {path: text for path, text in stripped.items() if text}
