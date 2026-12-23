@@ -21,6 +21,7 @@ jobs:
   # Path filtering applies only to pull requests. The merge queue has already
   # tested the exact commit that is pushed to main, so a push only fills the
   # caches, which pull requests and the merge queue can read only from main.
+  # The merge queue skips what the pull request has already tested.
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
@@ -33,6 +34,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       deps: ${{ steps.filter.outputs.deps }}
       lint-config: ${{ steps.filter.outputs.lint-config }}
+      tested: ${{ steps.tested.outputs.tested }}
       prek: ${{ steps.pins.outputs.prek }}
       just: ${{ steps.pins.outputs.just }}
       uv: ${{ steps.pins.outputs.uv }}
@@ -54,6 +56,22 @@ jobs:
               echo "${tool}=$(sed -n 's/^.* = "=\(.*\)"$/\1/p' ".devcontainer/tools/${tool}/Cargo.toml")"
             done
           } | tee -a "$GITHUB_OUTPUT"
+
+      # If the pull request contains the commit that the merge queue builds on,
+      # both have the same content. Any doubt leads to a full run.
+      - name: Check if the pull request tested the same content
+        id: tested
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          number=$(sed -n 's|^.*/pr-\([0-9]*\)-[0-9a-f]*$|\1|p' <<< "$HEAD_REF")
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.sha) || head=unknown
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$head" --jq .behind_by) || behind=unknown
+          echo "Pull request $number is $behind commits behind"
+          if [ "$behind" = 0 ]; then echo "tested=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Filter changed paths
         id: filter
@@ -107,7 +125,7 @@ jobs:
   prek:
     name: prek hooks
     needs: changes
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -139,7 +157,7 @@ jobs:
   rust:
     name: Rust
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.tested != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -174,9 +192,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests test only the oldest supported version. The merge queue
-        # and all other events test every supported version.
-        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
+        # Pull requests test only the oldest supported version, the merge queue
+        # the others too. All other events test every supported version.
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || needs.changes.outputs.tested == 'true' && '["3.12", "3.13", "3.14", "3.15"]' || '["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -224,7 +242,7 @@ jobs:
   deps:
     name: Dependencies
     needs: changes
-    if: github.event_name != 'push' && (github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true')
+    if: github.event_name != 'push' && needs.changes.outputs.tested != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
