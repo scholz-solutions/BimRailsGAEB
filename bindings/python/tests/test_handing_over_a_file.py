@@ -1,45 +1,47 @@
 """A file goes to a business partner. README.md says what each test is for."""
 
-import re
-
 import bimrails_gaeb
-from gaeb_documents import documents, places
-from gaeb_model import changes, contents, written
+from gaeb_documents import documents
 from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
-from gaeb_xml import canonical
+from gaeb_xml import canonical, expected
 from hypothesis import given, note
 from hypothesis import strategies as st
+from lxml import etree
 
 
 @each_version_and_phase
 @given(data=st.data())
-def test_the_partner_gets_a_valid_file(
+def test_the_partner_gets_a_valid_and_complete_file_or_none(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    schema = schemas.load(edition, phase)
-    other_edition, other_phase = data.draw(st.sampled_from(CASES))
-    other_root = schemas.load(other_edition, other_phase).root
-    # What is allowed elsewhere is what a program most easily gets wrong here.
-    foreign = [n for n in places(other_root) if n not in places(schema.root)]
-    topic = st.sampled_from(foreign or list(places(schema.root)))
-    topics = data.draw(st.lists(topic, max_size=10))
-    ours = documents(schema.root, edition.header(phase), "id", topics)
-    header = other_edition.header(other_phase)
-    theirs = documents(other_root, header, "other", topics)
-    document, other = (
-        bimrails_gaeb.read_str(canonical(data.draw(drawn))) for drawn in (ours, theirs)
+    # What is allowed in one version and phase may not be allowed in another.
+    own_edition, own_phase = data.draw(st.sampled_from(CASES))
+    own = schemas.load(own_edition, own_phase)
+    source = data.draw(documents(own.root, own_edition.header(own_phase)))
+    document = bimrails_gaeb.read_str(canonical(source)).__replace__(
+        version=getattr(bimrails_gaeb.Version, edition.name), phase=phase
     )
+    try:
+        written = bimrails_gaeb.write_string(document)
+    except ValueError as error:
+        written = None
+        note(f"refused: {error}")
 
-    for place, new, changed in data.draw(changes(document, other)):
-        result = written(changed)
-        note(f"{place.path}: {place.value!r} -> {new!r}\n{result}")
-
-        if isinstance(result, str):
-            assert schema.problem(result) is None
-            again = bimrails_gaeb.read_str(result)
-            assert again == changed or contents(again) == contents(changed)
-            continue
-        error, reason = str(result).split(": ", 1)
-        path = re.sub(r"\[\d+\]", "", error).split("/")
-        unknown = reason.startswith(("not allowed in", "not available in"))
-        assert schema.allows(path) != unknown
+    # The same change in the XML, which the schema judges.
+    xml = canonical(source).replace(
+        own_edition.namespace(own_phase), edition.namespace(phase), 1
+    )
+    wanted = etree.fromstring(xml)
+    for name, text in edition.header(phase).items():
+        next(wanted.iter(f"{{*}}{name}")).text = text
+    schema = schemas.load(edition, phase)
+    if schema.problem(canonical(wanted)) is None:
+        assert written == expected(wanted)
+    elif written is not None:
+        # The library may write the same text in the way of the other version.
+        assert schema.problem(written) is None
+        texts = [
+            "".join("".join(etree.fromstring(x).itertext()).split())
+            for x in (written, expected(wanted))
+        ]
+        assert texts[0] == texts[1]

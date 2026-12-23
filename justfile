@@ -24,7 +24,7 @@ test:
     uv run pytest bindings/python
 
 # The same tests with more random documents per version and phase
-fuzz examples="500" *args:
+fuzz examples="1000" *args:
     uv run pytest bindings/python --examples {{ examples }} {{ args }}
 
 deny:

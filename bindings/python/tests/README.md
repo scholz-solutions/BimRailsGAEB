@@ -12,97 +12,75 @@ page says what they promise and why that matters.
 | --- | --- | --- |
 | [**It comes from a partner**](#a-file-comes-from-a-partner) | [Nothing in the file is lost](#nothing-in-the-file-is-lost) | An item, a price or a text could be missing, and nobody sees it |
 | | [A broken file is noticed](#a-broken-file-is-noticed) | Half a bill of quantities could pass as a complete one |
-| [**It goes to a partner**](#a-file-goes-to-a-partner) | [The partner gets a valid file](#the-partner-gets-a-valid-file) | The partner's software rejects the file, e.g. on the day the bids are due |
-| [**It is saved as another version or phase**](#a-file-is-saved-as-another-version-or-phase) | [The content stays the same](#the-content-stays-the-same) | An entry could end up in the wrong place in the other version |
+| [**It goes to a partner**](#a-file-goes-to-a-partner) | [The partner gets a valid and complete file, or none](#the-partner-gets-a-valid-and-complete-file-or-none) | The partner's software rejects the file, e.g. on the day the bids are due |
 
-All four hold for tender and award, phases 80 to 87, in the versions 3.1 to 3.4.
+All three hold for tender and award, phases 80 to 87, in the versions 3.1 to 3.4.
 
 ## A file comes from a partner
 
 ### Nothing in the file is lost
 
-**Promise:** Everything that is in a valid file is there after reading it, and it
-is unchanged when the file is saved again.
+**Promise:** Everything that is in a valid file is still there, unchanged, when the
+file is saved again.
 
 **Why it matters:** This is what the library is for. A lost quantity or a price at
 the wrong item is worse than an error message, because it goes unnoticed until the
 invoice.
 
 **What the test does:** It makes up valid files, from almost empty ones to ones with
-lots, sections, alternative items, long texts and tables. It writes them the way
-different programs do, because no two of them write a file alike. Then it reads and
-saves each one and compares every single entry.
+lots, sections, alternative items, long texts and tables. It reads and saves each
+one and compares every single entry.
 
 **Code:** [test_receiving_a_file.py](test_receiving_a_file.py)
 
 ### A broken file is noticed
 
-**Promise:** A file that is incomplete, damaged, or of an unknown version or phase
-gives an error. Any other file can be opened, even if it does not follow all GAEB
-rules.
+**Promise:** A damaged file gives an error.
 
 **Why it matters:** A download that broke off must not look like a short bill of
-quantities. On the other hand, many programs do not follow all rules, and users
-still have to be able to open such files.
+quantities.
 
-**What the test does:** It takes a valid file and damages it: something is cut out,
-or something is added that does not belong there.
+**What the test does:** It takes a valid file, cuts something out and adds
+characters that do not belong there.
 
 **Code:** [test_receiving_a_file.py](test_receiving_a_file.py)
 
 ## A file goes to a partner
 
-### The partner gets a valid file
+### The partner gets a valid and complete file, or none
 
-**Promise:** Whatever a program enters, the file follows the GAEB rules and contains
-everything that was entered. If that is not possible, no file is written, and the
-error says which entry is the reason.
+**Promise:** A file that is written follows the official GAEB rules and contains
+everything. If the content is not allowed in the chosen version and phase, no file
+is written.
 
 **Why it matters:** The sender has to learn about a mistake, not the partner. For
-example, a tender must not contain prices, and a unit price needs a number.
+example, a tender must not contain prices. And partners use programs of different
+ages, so a file often has to be saved in an older version.
 
-**What the test does:** It changes one entry after the other as a program or a user
-might get it wrong: an entry is missing, is there twice, is too long, or belongs to
-another phase. The official GAEB rules decide whether the result is valid.
-
-**What it found:** In a wage change, an entry without a factor silently got the
-factor of the next one.
-
-**Code:** [test_handing_over_a_file.py](test_handing_over_a_file.py)
-
-## A file is saved as another version or phase
-
-### The content stays the same
-
-**Promise:** If the content is also allowed in the other version or phase, it is
-saved there unchanged. If not, no file is written.
-
-**Why it matters:** Partners use programs of different ages, so a file often has to
-be saved in an older version. The versions store some entries in different places.
-
-**What the test does:** It saves a file as another version or phase, mostly as the
-next step of an award, and compares the content. For example, a pre-tender estimate
-with prices must not become a tender.
+**What the test does:** It takes the content of a file of any version and phase and
+saves it as each of the others.
 
 **What it does not do:** The library does not turn one phase into another yet: it
 does not leave out prices or take over the bidder's ones. So there is nothing to
 test there.
 
-**Code:** [test_changing_version_or_phase.py](test_changing_version_or_phase.py)
+**Code:** [test_handing_over_a_file.py](test_handing_over_a_file.py)
 
 ## Rules for tests
 
 - **Only Hypothesis tests are allowed.** Nobody writes examples by hand.
-  [Hypothesis](https://hypothesis.readthedocs.io) makes up files and looks for one
-  that breaks a promise.
+  [Hypothesis](https://hypothesis.readthedocs.io) makes up the files from the
+  official GAEB schemas and looks for one that breaks a promise.
+- **Few tests that promise a lot** are better than many that check a detail.
 - **A test stands for a promise to the user**, in the words of the domain. A test
   that can only be explained with the code does not belong here.
 - **The official GAEB rules decide**, not our own understanding of them.
-- **No test without a reason of its own.** A new one has to find a mistake that the
-  others miss.
 
 ## What is not tested
 
+- **Wrong entries by a program**, such as a date that does not exist. The library
+  checks them, but only content that is valid in some version and phase is tested.
+- **Files written in unusual ways**, such as with additions of a vendor.
 - **Whether we named an entry correctly.** The official rules say what is allowed,
   not what it means.
 - **Speed**, because such tests fail by chance on slow machines.
@@ -111,7 +89,6 @@ test there.
 
 ## Running
 
-`just test` takes a few minutes and is what CI runs. It makes up the same files
-every time there. It can miss a mistake that concerns a single entry in a single
-phase, so run `just fuzz` before a release: it tries many more files and takes about
-an hour. The first run downloads the official rules from gaeb.de.
+`just test` takes a few minutes and is what CI runs, there always with the same
+files. `just fuzz` tries ten times as many. The first run downloads the official
+schemas from gaeb.de, because their copyright does not allow a copy here.

@@ -9,14 +9,13 @@ import io
 import re
 import urllib.request
 import zipfile
-from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
 import xmlschema
 from lxml import etree
-from xmlschema.validators import XsdElement, XsdGroup
+from xmlschema.validators import XsdElement
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
 
@@ -153,30 +152,6 @@ class Schema(NamedTuple):
         why = str(self.validator.error_log[0])
         # libxml2 knows only the letters of the 4th edition of XML 1.0 in an ID.
         return None if "xs:ID" in why and not why.isascii() else why
-
-    def allows(self, path: list[str]) -> bool:
-        """Whether there is a place for this path of names, `@` for attributes."""
-        found = [self.root] if path[0] == "GAEB" else []
-        for name in path[1:]:
-            if name.startswith("@"):
-                attributes = [a for e in found for a in e.attributes.values()]
-                return any(
-                    a.local_name == name.split(":")[-1].strip("@") for a in attributes
-                )
-            found = [
-                part for e in found for part in _children(e) if part.local_name == name
-            ]
-        return bool(found)
-
-
-@cache
-def _children(element: XsdElement) -> list[XsdElement]:
-    """The elements that may be directly in an element."""
-    content = getattr(element.type, "content", None)
-    if not isinstance(content, XsdGroup):
-        return []
-    parts = content.iter_elements()
-    return [p for p in parts if isinstance(p, XsdElement) and p.max_occurs != 0]
 
 
 class Schemas:

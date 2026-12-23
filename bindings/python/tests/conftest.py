@@ -9,8 +9,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--examples",
         type=int,
-        default=30,
-        help="generated documents per test, version and phase (default: 30)",
+        default=100,
+        help="generated documents per test, version and phase (default: 100)",
     )
 
 
