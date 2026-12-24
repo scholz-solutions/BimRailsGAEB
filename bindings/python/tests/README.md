@@ -42,7 +42,7 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 A valid file has the same content after it is read and written again. Only the amounts
 and measured quantities are recalculated. The test compares every element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
-tables.
+tables. The two spellings of the same file format, `jpg` and `jpeg`, count as equal.
 
 ### A truncated file is noticed
 

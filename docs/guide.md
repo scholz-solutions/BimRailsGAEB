@@ -101,13 +101,13 @@ the file:
 ```python
 for item in gaeb.find(document, gaeb.Item):
     if item.quantity_determination is not None:
-        print(item.number, item.quantity_determination.total)
+        print(item.number, item.quantity_determination.quantity)
 ```
 
-`total` is a `Decimal` with three decimals. It is `None` if a row does not follow the
-rules, for example because it refers to a row that does not exist. A written file then
-contains no quantity for this item. Only if there is nothing to calculate, because there
-are no rows or only text, does the quantity of the sender remain in `quantity`.
+`quantity` has three decimals. It is `None` if a row does not follow the rules, for
+example because it refers to a row that does not exist. A written file then contains no
+quantity for this item. Only if there is nothing to calculate, because there are no rows
+or only text, can you enter the quantity yourself, and the one of the sender remains.
 
 The rows can refer to rows of other items. Attached files, such as photos and drawings,
 are in `document.bill_of_quantities.attachments`.
@@ -200,7 +200,7 @@ bid, losses = gaeb.convert(work, phase="84")
 | enum with content, e.g. `Entry` | one class per variant, e.g. `Entry.Item(item)` |
 | value list, e.g. `YesNo`, `Phase` | `str` with the text used in the XML, e.g. `"Yes"`, `"83"` |
 | `Vec`, array | `tuple` |
-| `Amount`, `Quantity` | `Decimal` |
+| `Amount` | `Decimal` |
 | `Error` | `ValueError` |
 
 The fields `class` and `from` are called `class_` and `from_`, because both names are

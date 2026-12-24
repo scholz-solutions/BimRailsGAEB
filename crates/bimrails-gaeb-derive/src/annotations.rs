@@ -119,11 +119,13 @@ pub(crate) struct Variant {
     /// A text without an element is read as this variant.
     #[darling(default)]
     bare: Flag,
-    /// Text of a variant of a value list.
+    /// Text of a variant of a value list. Conditions can give it other texts, e.g.
+    /// `@file: jpeg | image/jpeg`; the last one is the text in the API.
     pub(crate) value: Option<String>,
     /// Texts of the variant if the list is spread over several `elements`.
     pub(crate) texts: Option<String>,
-    /// Another text of the first element that is read as this variant.
+    /// Another text that is read as this variant; with `texts`, of the first
+    /// element.
     pub(crate) alias: Option<String>,
     /// The variant takes every text that no other variant has. The text may be
     /// written where the condition holds.
@@ -174,7 +176,10 @@ impl Field {
     fn member(&self, container: &Container, names: &[String]) -> Tokens {
         let name = self.ident.as_ref().map(ToString::to_string);
         let (ty, name) = (&self.ty, name.unwrap_or_default());
-        let inline = self.path.ends_with(['.', '*']);
+        let inline = valued(Some(&self.path), |t| {
+            let is_inline = t.ends_with(['.', '*']);
+            Ok(quote!(#is_inline))
+        })?;
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?.or(container.forbidden(&name, names)?);
@@ -288,7 +293,7 @@ impl Variant {
         let forbidden = cond(self.forbidden.as_deref())?;
         Ok(quote!(crate::rules::Member {
             name: #name,
-            inline: false,
+            inline: &[],
             role: #role,
             holds: #holds,
             only: #only,
@@ -318,6 +323,21 @@ impl Variant {
             present: |_, _| true,
             variants: #variants,
         })
+    }
+
+    /// The texts of a variant of a value list with their conditions, and the one
+    /// that applies otherwise.
+    pub(crate) fn texts_by_place(&self) -> Result<Option<(TokenStream, Vec<String>)>> {
+        let Some(value) = &self.value else {
+            return Ok(None);
+        };
+        let rule = valued(Some(value), |text| Ok(quote!(#text)));
+        let rule = rule.map_err(|e| Error::new(self.ident.span(), e))?;
+        let texts = value.split('|').map(|part| {
+            let text = part.split_once(": ").map_or(part, |(_, text)| text);
+            text.trim().to_owned()
+        });
+        Ok(Some((rule, texts.collect())))
     }
 
     /// The variant named in the annotation `instead`.

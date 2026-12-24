@@ -329,10 +329,11 @@ fn value_list(
     for variant in variants {
         let ident = &variant.ident;
         let allowed = variant.allowed()?;
-        match (
-            variant.value.as_ref().or(variant.texts.as_ref()),
-            &variant.other,
-        ) {
+        let code = match variant.texts_by_place()? {
+            Some((_, mut texts)) => texts.pop(),
+            None => variant.texts.clone(),
+        };
+        match (code, &variant.other) {
             (Some(text), None) => {
                 codes.push(quote!(Self::#ident => #text));
                 conditions.push(quote!(Self::#ident => #allowed));
@@ -357,7 +358,7 @@ fn value_list(
     let substitute = substitute(variants)?;
     let xml = match elements {
         Some(elements) => several_texts(name, variants, elements),
-        None => one_text(name, variants),
+        None => one_text(name, variants)?,
     };
     Ok(quote! {
         impl #name {
@@ -391,16 +392,24 @@ fn value_list(
 }
 
 /// Reading and writing for a value list with one text.
-fn one_text(name: &Ident, variants: &[Variant]) -> TokenStream {
-    let mut reads = Vec::new();
+fn one_text(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
+    let (mut reads, mut writes) = (Vec::new(), Vec::new());
     let mut other = quote!(Err(crate::Error::InvalidValue(text.to_owned())));
-    for Variant { ident, value, .. } in variants {
-        match value {
-            Some(value) => reads.push(quote!(#value => Ok(Self::#ident))),
-            None => other = quote!(Ok(Self::#ident(text.to_owned()))),
+    for variant in variants {
+        let ident = &variant.ident;
+        if let Some((rule, mut texts)) = variant.texts_by_place()? {
+            texts.extend(variant.alias.clone());
+            reads.push(quote!(#(#texts)|* => Ok(Self::#ident)));
+            writes.push(quote!(Self::#ident => {
+                const TEXTS: crate::rules::Valued<&'static str> = #rule;
+                crate::rules::value(TEXTS, cx).unwrap_or_default()
+            }));
+        } else {
+            other = quote!(Ok(Self::#ident(text.to_owned())));
+            writes.push(quote!(Self::#ident(text) => text));
         }
     }
-    quote! {
+    Ok(quote! {
         /// Reads the text that GAEB has for the value.
         impl std::str::FromStr for #name {
             type Err = crate::Error;
@@ -426,12 +435,15 @@ fn one_text(name: &Ident, variants: &[Variant]) -> TokenStream {
             fn write(
                 &self,
                 element: &mut crate::xml::tree::Element,
-                _: &crate::rules::Cx<'_>,
+                cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                crate::xml::write::write_text(element, self.code())
+                let text = match self {
+                    #(#writes,)*
+                };
+                crate::xml::write::write_text(element, text)
             }
         }
-    }
+    })
 }
 
 /// Reading and writing for a value list whose texts are spread over several

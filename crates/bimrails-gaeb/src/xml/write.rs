@@ -3,7 +3,7 @@
 use super::binding::{Binding, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
-use crate::calc::{Amount, Computed, Quantity};
+use crate::calc::{Amount, Computed};
 use crate::model::Document;
 use crate::rules::{self, Cx, Holds, holds};
 
@@ -266,12 +266,6 @@ impl Write for String {
 }
 
 impl Write for Amount {
-    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
-        write_text(element, &self.to_string())
-    }
-}
-
-impl Write for Quantity {
     fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         write_text(element, &self.to_string())
     }

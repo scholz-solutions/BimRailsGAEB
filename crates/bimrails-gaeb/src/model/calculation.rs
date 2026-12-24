@@ -16,8 +16,8 @@ impl Document {
     /// Calculates all quantities and amounts of the bill of quantities:
     ///
     /// - The quantity of a [`QuantityDetermination`] is the sum of its lines, by
-    ///   the rules REB 23.003 and rounded to three decimals. A quantity that was
-    ///   given next to such lines is removed.
+    ///   the rules REB 23.003 and rounded to three decimals. It stays as it
+    ///   is only if there are no lines to calculate it from.
     /// - An item is its quantity times the unit price, less the discount.
     /// - A markup item is a percentage of the items it applies to, less the
     ///   discount.
@@ -68,11 +68,9 @@ impl Document {
         // `find` and `edit` return the items in the same order.
         let mut quantities = takeoff::quantities(&items).into_iter();
         self.edit(|it: &mut QuantityDetermination| {
-            let calculated = quantities.next().flatten();
-            if calculated.is_some() {
-                it.quantity = None;
+            if let Some(calculated) = quantities.next().flatten() {
+                it.quantity = calculated.ok().map(|quantity| quantity.to_string());
             }
-            it.total = Computed::new(calculated.and_then(Result::ok));
         });
     }
 }

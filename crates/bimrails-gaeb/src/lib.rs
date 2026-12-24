@@ -39,7 +39,7 @@ mod takeoff;
 mod transform;
 mod xml;
 
-pub use calc::{Amount, Computed, Quantity};
+pub use calc::{Amount, Computed};
 pub use error::Error;
 pub use model::*;
 pub use node::Part;

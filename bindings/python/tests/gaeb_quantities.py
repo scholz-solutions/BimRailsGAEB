@@ -362,8 +362,10 @@ class Takeoff:
 
 def _rounded(quantity: Number) -> str | None:
     """Three decimals, with half a thousandth rounded away from zero (2.4)."""
-    # The last of the 50 digits are not exact.
-    count = int(mp.floor(abs(quantity) * 1000 + mpf("0.5") + mpf(10) ** -30))
+    # Programs calculate with about 15 digits, so what is as close as this to a half
+    # counts as one.
+    thousandths = abs(quantity) * 1000 * (1 + mpf(10) ** -13)
+    count = int(mp.floor(thousandths + mpf("0.5")))
     if count >= 10**11:
         return None
     sign = "-" if quantity < 0 and count else ""

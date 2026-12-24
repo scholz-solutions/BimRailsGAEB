@@ -1,8 +1,6 @@
 //! Converts the values of the model to Python and back.
 
-use std::fmt::Display;
-
-use bimrails_gaeb::{Amount, Document, Loss, Part, Quantity, Transformation};
+use bimrails_gaeb::{Amount, Document, Loss, Part, Transformation};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -31,34 +29,22 @@ impl Bridge for String {
     }
 }
 
-/// A calculated number, in Python a `decimal.Decimal`.
-pub struct Decimal<T>(T);
+/// An amount, in Python a `decimal.Decimal`.
+pub struct Money(Amount);
 
 impl Bridge for Amount {
-    type Object = Decimal<Self>;
+    type Object = Money;
 
-    fn to_python(self) -> Decimal<Self> {
-        Decimal(self)
+    fn to_python(self) -> Money {
+        Money(self)
     }
 
-    fn from_python(value: Decimal<Self>) -> PyResult<Self> {
+    fn from_python(value: Money) -> PyResult<Self> {
         Ok(value.0)
     }
 }
 
-impl Bridge for Quantity {
-    type Object = Decimal<Self>;
-
-    fn to_python(self) -> Decimal<Self> {
-        Decimal(self)
-    }
-
-    fn from_python(value: Decimal<Self>) -> PyResult<Self> {
-        Ok(value.0)
-    }
-}
-
-impl<'py, T: Display> IntoPyObject<'py> for Decimal<T> {
+impl<'py> IntoPyObject<'py> for Money {
     type Target = PyAny;
     type Output = Bound<'py, PyAny>;
     type Error = PyErr;

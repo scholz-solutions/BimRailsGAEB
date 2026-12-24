@@ -22,9 +22,10 @@ pub currency: Option<Currency>,
 pub id: Option<String>,
 ```
 
-Phase 31 has a different structure: it allows only a few fields, and some of them are
-in another place. The annotations `fields` and `before` and a `path` with a condition
-describe this, so that the types stay the same.
+A subject has one type and one field, no matter how differently the versions and phases
+write it. Phase 31 for example allows only a few fields and has some of them in other
+places, and an attachment has the format `jpeg` where an image has `image/jpeg`. The
+annotations `fields`, `path`, `before` and `value` translate this.
 
 The derive macro turns the annotations into tables, which the code for reading, writing
 and converting interprets. For a new field, you therefore only add the field with its
@@ -57,9 +58,9 @@ well-formed Canonical XML, or an error if XML cannot represent the content.
 Neither checks whether a document is complete or fits its phase, so that people can save
 unfinished work. Only the tests use the official schemas, to check the library itself.
 
-Everything that can be calculated has the type `Computed`, such as amounts and measured
-quantities. These values are never read from a file, so they cannot contradict the rest
-of the document.
+Calculated amounts have the type `Computed`. They are never read from a file, so they
+cannot contradict the rest of the document. A measured quantity is calculated from its
+rows in the same way. It has no such type, because it can be given if there are no rows.
 
 ## Python bindings
 

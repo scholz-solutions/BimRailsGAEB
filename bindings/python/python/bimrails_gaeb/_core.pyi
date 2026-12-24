@@ -1398,7 +1398,7 @@ class Image:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, data: str, align: str | None = None, border: str | None = None, horizontal_space: str | None = None, vertical_space: str | None = None, width: str | None = None, kind: str | None = None, name: str | None = None, encoding: str | None = None) -> Image: ...
+    def __new__(cls, /, *, data: str, align: str | None = None, border: str | None = None, horizontal_space: str | None = None, vertical_space: str | None = None, width: str | None = None, format: str | None = None, name: str | None = None, encoding: str | None = None) -> Image: ...
     def __replace__(self, /, **changes) -> Image:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1425,14 +1425,14 @@ class Image:
         Encoding of the data.
         """
     @property
+    def format(self, /) -> str | None:
+        """
+        Format of the image.
+        """
+    @property
     def horizontal_space(self, /) -> str | None:
         """
         Horizontal space.
-        """
-    @property
-    def kind(self, /) -> str | None:
-        """
-        Media type.
         """
     @property
     def name(self, /) -> str | None:
@@ -2376,13 +2376,9 @@ class QuantityDetermination:
     @property
     def quantity(self, /) -> str | None:
         """
-        The quantity, if there are no lines to calculate it from. If there are,
-        [`Document::calculate`](crate::Document::calculate) removes it.
-        """
-    @property
-    def total(self, /) -> Decimal | None:
-        """
-        The quantity calculated from the lines; `None` if they do not give one.
+        The quantity. It is always calculated from the lines, and `None` if they
+        do not follow the rules. Only without lines to calculate it from can it
+        be given.
         """
 
 @final

@@ -18,8 +18,8 @@ The colours in the diagrams stand for the kind of a type:
 A solid line means that the upper object contains the lower one. A dashed line is a
 reference: a foreign key (`FK`) contains the key of an entity.
 
-Fields of the types `Amount` and `Quantity` are calculated from other fields. Phase 31 has
-some elements in other places; the diagrams show those of the phases 80 to 87.
+Fields of the type `Amount` are calculated from other fields. Phase 31 has some elements
+in other places; the diagrams show those of the phases 80 to 87.
 
 This page is written by hand. Please update it when you change the model.
 
@@ -218,7 +218,7 @@ erDiagram
         String name "Name"
         String text "Text"
         String description "Descrip"
-        AttachmentFormat format "Type"
+        FileFormat format "Type"
         String data "Data"
     }
     Bank:::value {
@@ -358,7 +358,7 @@ erDiagram
         String horizontal_space "@hspace"
         String vertical_space "@vspace"
         String width "@width"
-        ImageType kind "@Type"
+        FileFormat format "@Type"
         String name "@Name"
         String encoding "@Encoding"
     }
@@ -500,7 +500,6 @@ erDiagram
     }
     QuantityDetermination:::value {
         String quantity "Qty"
-        Quantity total "Qty"
     }
     QuantityDeterminationInfo:::value {
         String id "@ID"
@@ -825,7 +824,6 @@ A value list contains one of several fixed texts.
 | `Align` | Horizontal alignment. | `Left`, `Center`, `Right`, `Justify` |
 | `AlternativeBidStatus` | Status of a part of an alternative bid (Nebenangebot). | `Identical`, `Modified`, `New`, `NotApplicable` |
 | `AssignmentKind` | How the entries of a catalogue are assigned. | `Unique`, `Multi`, `Percentaged`, `Absolute`, `PercentagedOrAbsolute` |
-| `AttachmentFormat` | Format of an attached file. | `Jpeg`, `Jpg`, `Gif`, `Png`, `Bmp`, `Pdf` |
 | `BreakdownKind` | Kind of a level of the ordinal number. | `Lot`, `Level`, `Item`, `Index` |
 | `CatalogueKind` | Kind of a catalogue. | `CostGroupDin276_1981`, `CostGroupDin276_1993`, `CostGroupDin276_2006`, `CostGroupDin276_2008`, `CostGroupDin276_2018`, `Locality`, `WorkCategory`, `CostUnit`, `Bim`, `Miscellaneous` |
 | `ChangeOrderPhase` | Exchange phase of a change order. | `Request`, `Bid`, `Agreement` |
@@ -833,9 +831,9 @@ A value list contains one of several fixed texts.
 | `ComponentKind` | What a unit price component holds. | `Wages`, `Materials`, `Plant`, `Miscellaneous`, `Unknown` |
 | `CountryKind` | Kind of a country. | `EuropeanEconomicArea`, `OtherState` |
 | `DayKind` | Which days count. | `WorkingDays`, `WeekDays`, `CalendarDays` |
+| `FileFormat` | Format of a file: an image in a text, or an attachment. | `Jpeg`, `Gif`, `Png`, `Bmp`, `Pdf` |
 | `Frame` | Sides of a table frame. | `Box`, `HorizontalSides`, `Void`, `VerticalSides` |
 | `HoldOutKind` | Kind of the provision of plant. | `Base`, `Extension`, `Rent`, `Dismantling` |
-| `ImageType` | Media type of an image. | `Jpeg`, `Gif`, `Png` |
 | `MaintenanceKind` | Kind of maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
 | `MaintenanceProcess` | How a maintenance order is processed. | `StandardContract`, `InsuranceClaim`, `FlatInspection`, `InvoiceToTenant`, `ThirdPartyBill` |
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |

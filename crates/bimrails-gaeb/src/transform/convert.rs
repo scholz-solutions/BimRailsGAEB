@@ -13,7 +13,7 @@ use Piece::{Inside, Outside};
 use super::{Loss, Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    AwardInfo, ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
+    ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
     SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
@@ -218,7 +218,13 @@ impl Fitting {
             return is_replaced;
         }
         self.fit(value, path, &inner);
-        true
+        // Without an element of its own, a struct only exists with content.
+        let is_struct = value.text().is_none() && value.variant().is_none();
+        let is_nothing = member.holds == Holds::One
+            && member.is_inline(cx)
+            && is_struct
+            && value.parts().into_iter().all(Slot::is_empty);
+        !is_nothing
     }
 }
 
@@ -346,10 +352,6 @@ fn adapt(document: &mut Document) {
                 text.content = nodes;
             }
         });
-    }
-    if phase == Phase::QuantityDetermination && document.award == Some(AwardInfo::default()) {
-        // Here it has no element of its own, so it only exists with content.
-        document.award = None;
     }
     if version < Version::V3_2 {
         if !only_complements {

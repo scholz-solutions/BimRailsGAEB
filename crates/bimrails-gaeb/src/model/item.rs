@@ -6,7 +6,7 @@ use super::{
     AdditionalText, Address, Alternative, AlternativeBidStatus, CatalogueAssignment,
     ChangeOrderMark, Description, Price, PriceRange, Text, YesNo,
 };
-use crate::calc::{Amount, Computed, Quantity};
+use crate::calc::{Amount, Computed};
 
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -480,13 +480,11 @@ pub struct CostApproach {
 /// The quantity determination of an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDetermination {
-    /// The quantity, if there are no lines to calculate it from. If there are,
-    /// [`Document::calculate`](crate::Document::calculate) removes it.
+    /// The quantity. It is always calculated from the lines, and `None` if they
+    /// do not follow the rules. Only without lines to calculate it from can it
+    /// be given.
     #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
-    /// The quantity calculated from the lines; `None` if they do not give one.
-    #[gaeb(path = "Qty")]
-    pub total: Computed<Option<Quantity>>,
     /// The lines of the determination.
     #[gaeb(path = "QDetermItem")]
     pub lines: Vec<QuantityDeterminationLine>,

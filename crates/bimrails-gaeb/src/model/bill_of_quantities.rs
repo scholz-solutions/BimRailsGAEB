@@ -3,8 +3,8 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description, Item,
-    MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
+    Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
+    FileFormat, Item, MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
 
 /// A bill of quantities (Leistungsverzeichnis).
@@ -112,37 +112,11 @@ pub struct Attachment {
     #[gaeb(path = "Descrip")]
     pub description: Option<String>,
     /// Format of the file.
-    #[gaeb(path = "Type")]
-    pub format: Option<AttachmentFormat>,
+    #[gaeb(path = "Type", role = "file")]
+    pub format: Option<FileFormat>,
     /// The content of the file, in Base64.
     #[gaeb(path = "Data")]
     pub data: Option<String>,
-}
-
-/// Format of an attached file.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum AttachmentFormat {
-    /// JPEG image.
-    #[gaeb(value = "jpeg")]
-    Jpeg,
-    /// JPEG image, written `jpg`.
-    #[gaeb(value = "jpg")]
-    Jpg,
-    /// GIF image.
-    #[gaeb(value = "gif")]
-    Gif,
-    /// PNG image.
-    #[gaeb(value = "png")]
-    Png,
-    /// Bitmap image.
-    #[gaeb(value = "bmp")]
-    Bmp,
-    /// PDF document.
-    #[gaeb(value = "pdf")]
-    Pdf,
-    /// A value outside the schema.
-    #[gaeb(other)]
-    Other(String),
 }
 
 /// Which texts a bill of quantities contains.

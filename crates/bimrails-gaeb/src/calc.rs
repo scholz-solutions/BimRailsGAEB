@@ -1,6 +1,5 @@
-//! Arithmetic for amounts of money, and the types of calculated values. Nothing
-//! here depends on GAEB; `model::calculation` defines which field is calculated
-//! from what.
+//! Arithmetic for amounts of money and quantities. Nothing here depends on GAEB;
+//! `model::calculation` defines which field is calculated from what.
 //!
 //! | Calculation | Function |
 //! |---|---|
@@ -160,45 +159,9 @@ impl Amount {
     }
 }
 
-/// A calculated quantity, stored in thousandths of the unit.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Quantity(i64);
-
-/// Formats the quantity as in the XML, e.g. `-1234.500`.
-impl fmt::Display for Quantity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let sign = if self.0 < 0 { "-" } else { "" };
-        let thousandths = self.0.unsigned_abs();
-        write!(f, "{sign}{}.{:03}", thousandths / 1000, thousandths % 1000)
-    }
-}
-
 /// GAEB allows quantities with 11 digits, including the three decimals
 /// (`tgDecimal_11_3`).
 const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
-
-impl Quantity {
-    /// The quantity in thousandths of the unit.
-    #[must_use]
-    pub fn thousandths(self) -> i64 {
-        self.0
-    }
-
-    /// Returns the quotient, rounded to three decimals. The denominator must be
-    /// positive.
-    pub(crate) fn from_fraction(numerator: i128, denominator: i128) -> Known<Self> {
-        let (whole, rest) = (numerator / denominator, numerator % denominator);
-        // Only the rest is multiplied, which keeps the numbers small.
-        let (Some(whole), Some(rest)) = (whole.checked_mul(1000), rest.checked_mul(2000)) else {
-            return Err(Unknown);
-        };
-        let double = denominator.checked_mul(2).ok_or(Unknown)?;
-        let rest = rest.signum() * ((rest.abs() + denominator) / double);
-        let thousandths = Some(whole + rest).filter(|it| it.abs() < QUANTITY_LIMIT);
-        let thousandths = thousandths.and_then(|it| i64::try_from(it).ok());
-        thousandths.map(Self).ok_or(Unknown)
-    }
-}
 
 /// Divides with commercial rounding, as GAEB and German tax law require: a half
 /// is rounded away from zero. The divisor must be positive.
@@ -257,6 +220,14 @@ impl Number {
         })
     }
 
+    /// Returns the quotient as a quantity with three decimals. The divisor must
+    /// be positive, and neither number longer than 110 bits.
+    pub(crate) fn quantity(dividend: i128, divisor: i128) -> Known<Self> {
+        let digits = divide(1000 * dividend, divisor);
+        let is_short = digits.abs() < QUANTITY_LIMIT;
+        is_short.then_some(Self { digits, scale: 3 }).ok_or(Unknown)
+    }
+
     fn unit(self) -> i128 {
         10_i128.pow(self.scale)
     }
@@ -268,7 +239,8 @@ impl Number {
     }
 }
 
-/// Formats the number without trailing zeros, e.g. `19` for `19.00`.
+/// Formats the number with its decimals. A parsed one has no trailing zeros, e.g.
+/// `19` for `19.00`.
 impl fmt::Display for Number {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sign = if self.digits < 0 { "-" } else { "" };

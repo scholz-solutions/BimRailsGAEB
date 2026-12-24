@@ -112,7 +112,7 @@ pub(crate) struct Member {
     pub(crate) name: &'static str,
     /// The value has no element of its own. Its fields keep the `within` and
     /// `role` of the struct that holds it.
-    pub(crate) inline: bool,
+    pub(crate) inline: Valued<bool>,
     pub(crate) role: Valued<&'static str>,
     pub(crate) holds: Holds,
     /// Where the field exists.
@@ -141,17 +141,22 @@ impl Member {
     /// The context for the values of this field or variant. Inline values and
     /// variants inherit the role; all others start without one.
     pub(crate) fn cx(&self, cx: &Cx<'_>) -> Cx<'static> {
-        let inherits = self.inline || self.holds == Holds::Variant;
+        let is_inline = self.is_inline(cx);
+        let inherits = is_inline || self.holds == Holds::Variant;
         let inherited = if inherits { cx.role } else { "" };
         Cx {
             version: cx.version,
             phases_of: cx.phases_of,
             phase: cx.phase,
-            within: if self.inline { cx.within } else { self.name },
+            within: if is_inline { cx.within } else { self.name },
             role: value(self.role, cx).unwrap_or(inherited),
             has_place: cx.has_place && self.has_place(cx),
             fields: &[],
         }
+    }
+
+    pub(crate) fn is_inline(&self, cx: &Cx<'_>) -> bool {
+        value(self.inline, cx).unwrap_or_default()
     }
 
     /// Whether the version and phase allow the field.

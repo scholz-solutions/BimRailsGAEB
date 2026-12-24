@@ -191,13 +191,6 @@ def test_all_quantities_follow_from_the_takeoff(
     assert written == canonical(calculated(etree.fromstring(written)))
 
     # The quantities in the document are the same as in the file.
-    shown = [it.total for it in find(document, QuantityDetermination)]
-    sent = [
-        node.findtext("{*}Qty") if total is not None else None
-        for node, total in zip(
-            etree.fromstring(written).iterfind(".//{*}Item/{*}QtyDeterm"),
-            shown,
-            strict=True,
-        )
-    ]
-    assert [None if it is None else str(it) for it in shown] == sent
+    nodes = etree.fromstring(written).iterfind(".//{*}Item/{*}QtyDeterm")
+    shown = [it.quantity for it in find(document, QuantityDetermination)]
+    assert shown == [node.findtext("{*}Qty") for node in nodes]

@@ -154,6 +154,9 @@ def _calculations(
         if number in {"03", "24"}:
             # A triangle needs matching sides, and the slope of a ramp has a limit.
             values = st.sampled_from(["3000", "3500", "4000", "5000"])
+        if number == "10":
+            # The tangents are parallel at 200 gon, and their area is infinite.
+            values = st.integers(0, 150_000).map(str)
         drawn = sorted([draw(values) for _ in range(count)], reverse=number == "24")
         return number, [_cells([(value, " ") for value in drawn])]
     number = draw(
