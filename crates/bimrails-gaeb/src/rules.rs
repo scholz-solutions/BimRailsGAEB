@@ -112,7 +112,11 @@ pub(crate) struct Member {
     pub(crate) inline: bool,
     pub(crate) role: Valued<&'static str>,
     pub(crate) holds: Holds,
-    pub(crate) rules: Rules,
+    /// Where the field exists.
+    pub(crate) only: Cond,
+    pub(crate) forbidden: Cond,
+    pub(crate) values: Valued<&'static [&'static str]>,
+    pub(crate) links: &'static [Link],
 }
 
 /// What a member stands for.
@@ -142,19 +146,25 @@ impl Member {
             phase: cx.phase,
             within: if self.inline { cx.within } else { self.name },
             role: value(self.role, cx).unwrap_or(inherited),
-            has_place: cx.has_place && self.rules.has_place(cx),
+            has_place: cx.has_place && self.has_place(cx),
             fields: &[],
         }
     }
-}
 
-/// Where a field, or a variant of a choice, has a place.
-pub(crate) struct Rules {
-    /// Where the field exists.
-    pub(crate) only: Cond,
-    pub(crate) forbidden: Cond,
-    pub(crate) values: Valued<&'static [&'static str]>,
-    pub(crate) links: &'static [Link],
+    /// Whether the version and phase have the field.
+    fn has_place(&self, cx: &Cx<'_>) -> bool {
+        let phases = &Cx {
+            version: cx.phases_of,
+            ..*cx
+        };
+        holds(self.only, cx) && !holds(self.forbidden, cx) && !holds(self.forbidden, phases)
+    }
+
+    /// Whether a text is one of the `values`, if there are any. Like all texts
+    /// it keeps the white space around it.
+    pub(crate) fn lists(&self, text: &str, cx: &Cx<'_>) -> bool {
+        value(self.values, cx).is_none_or(|values| values.contains(&text))
+    }
 }
 
 /// How a field depends on other fields of its struct.
@@ -170,21 +180,4 @@ pub(crate) enum LinkKind {
     Requires,
     /// None of the others is present too.
     Excludes,
-}
-
-impl Rules {
-    /// Whether the version and phase have the field.
-    fn has_place(&self, cx: &Cx<'_>) -> bool {
-        let phases = &Cx {
-            version: cx.phases_of,
-            ..*cx
-        };
-        holds(self.only, cx) && !holds(self.forbidden, cx) && !holds(self.forbidden, phases)
-    }
-
-    /// Whether a text is one of the `values`, if there are any. Like all texts
-    /// it keeps the white space around it.
-    pub(crate) fn lists(&self, text: &str, cx: &Cx<'_>) -> bool {
-        value(self.values, cx).is_none_or(|values| values.contains(&text))
-    }
 }

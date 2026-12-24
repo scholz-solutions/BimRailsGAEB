@@ -37,7 +37,7 @@ invoice.
 lots, sections, alternative items, long texts and tables. It reads and saves each
 one and compares every single entry.
 
-**Code:** [test_receiving_a_file.py](test_receiving_a_file.py)
+**Code:** [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
 ### A broken file is noticed
 
@@ -49,7 +49,7 @@ quantities.
 **What the test does:** It takes a valid file, cuts something out and adds
 characters that do not belong there.
 
-**Code:** [test_receiving_a_file.py](test_receiving_a_file.py)
+**Code:** [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
 ## A file is worked on
 
@@ -119,7 +119,7 @@ saved in an older version.
 **What the test does:** It takes the content of a file of any version and phase,
 saves it as another one and reads it again.
 
-**Code:** [test_handing_over_a_file.py](test_handing_over_a_file.py)
+**Code:** [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
 ## A file becomes the next one
 

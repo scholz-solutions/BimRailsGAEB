@@ -15,7 +15,6 @@
 mod bid;
 mod convert;
 mod structure;
-mod wording;
 
 use std::fmt;
 

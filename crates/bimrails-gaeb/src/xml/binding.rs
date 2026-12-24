@@ -48,13 +48,6 @@ impl<T: Bindings> Bindings for Box<T> {
     }
 }
 
-/// The root element of a document.
-pub(crate) trait Root: Bindings {
-    const ELEMENT: &'static str;
-    /// The namespace, with `{version}` and `{phase}` in place of their numbers.
-    const NAMESPACE: Valued<&'static str>;
-}
-
 impl Binding {
     pub(crate) fn path(&self, cx: &Cx<'_>) -> &'static [&'static str] {
         value(self.path, cx).unwrap_or_default()
@@ -77,12 +70,6 @@ impl Binding {
                 None => format!("{path}[{}]", number + 1),
             },
         }
-    }
-
-    /// Whether each value is in an element of its own, even if it is an
-    /// attribute.
-    pub(crate) fn repeats(&self) -> bool {
-        matches!(self.member.holds, Holds::Many | Holds::Variant)
     }
 
     /// Whether the element has the elements around the values.

@@ -18,6 +18,9 @@
 // - `xml`: how the annotations are read and written. It knows no field or type
 //   of the model; the code between both is made by `#[derive(Gaeb)]`.
 //
+// What changes for the same reason is in one place, however long it is. Split by
+// reasons for a change, not by size or by the order of steps.
+//
 // A hook (`layers`) checks that the model does not use `xml`.
 
 mod calc;

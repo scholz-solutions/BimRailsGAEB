@@ -25,7 +25,6 @@ mod document;
 mod item;
 mod party;
 mod price;
-mod project;
 mod text;
 
 use bimrails_gaeb_derive::Gaeb;
@@ -37,7 +36,6 @@ pub use document::*;
 pub use item::*;
 pub use party::*;
 pub use price::*;
-pub use project::*;
 pub use text::*;
 
 /// Yes or no; some flags know only yes, or are absent.

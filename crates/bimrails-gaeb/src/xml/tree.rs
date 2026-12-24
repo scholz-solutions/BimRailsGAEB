@@ -17,13 +17,6 @@ pub(crate) fn is_xml_char(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..)
 }
 
-/// An XML name without colon (`xs:NCName`), without the characters above
-/// U+FFFF, which not every validator accepts.
-pub(crate) fn is_name(text: &str) -> bool {
-    let mut chars = text.chars();
-    chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
-}
-
 /// First character of an XML name without colon (`[\i-[:]]`): XML 1.0
 /// 5th edition up to U+FFFF.
 fn is_name_start(c: char) -> bool {
@@ -191,8 +184,13 @@ fn check_chars(text: &str) -> Result<(), Error> {
     }
 }
 
-/// Checks the name of an element or attribute, with or without a prefix.
+/// Checks the name of an element or attribute, with or without a prefix. The
+/// characters above U+FFFF, which not every validator accepts, are refused.
 fn check_name(name: &str) -> Result<(), Error> {
+    let is_name = |part: &str| {
+        let mut chars = part.chars();
+        chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
+    };
     if name.splitn(2, ':').all(is_name) {
         Ok(())
     } else {

@@ -17,12 +17,6 @@ pub trait Part: Any + Sealed {}
 /// Keeps other crates from implementing [`Part`]; not exported.
 pub trait Sealed {}
 
-/// What the annotations say about the fields of a struct, or about the variants
-/// of a choice.
-pub(crate) trait Members {
-    const MEMBERS: &'static [Member];
-}
-
 /// A value of the model with the values in it.
 pub(crate) trait Node: Any {
     /// The fields, or the content of a choice, in the order of their

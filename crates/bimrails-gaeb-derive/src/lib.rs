@@ -78,25 +78,29 @@ fn root(input: &DeriveInput, container: &Container) -> Result<Option<TokenStream
     let namespace = container.namespace();
     let namespace = namespace.map_err(|e| syn::Error::new_spanned(input, e))?;
     Ok(Some(quote! {
-        impl crate::xml::binding::Root for #name {
-            const ELEMENT: &'static str = #root;
-            const NAMESPACE: crate::rules::Valued<&'static str> = #namespace;
+        impl #name {
+            /// The name of the root element.
+            pub(crate) const ELEMENT: &'static str = #root;
+            /// The namespace, with `{version}` and `{phase}` in place of their
+            /// numbers.
+            pub(crate) const NAMESPACE: crate::rules::Valued<&'static str> = #namespace;
         }
     }))
 }
 
-/// The tables of a type: `Members` and `Bindings`.
+/// The tables of a type: `MEMBERS` and `Bindings`.
 fn tables(name: &Ident, entries: &[Entry]) -> TokenStream {
     let members = entries.iter().map(|entry| &entry.member);
     let bindings = entries.iter().enumerate().map(|(i, entry)| {
         let binding = &entry.binding;
         quote!(crate::xml::binding::Binding {
-            member: &<#name as crate::node::Members>::MEMBERS[#i],
+            member: &#name::MEMBERS[#i],
             #binding
         })
     });
     quote! {
-        impl crate::node::Members for #name {
+        impl #name {
+            /// What the annotations say about the fields or variants.
             const MEMBERS: &'static [crate::rules::Member] = &[#(#members),*];
         }
 
@@ -155,7 +159,7 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
             fn parts_mut(
                 &mut self,
             ) -> Vec<(&'static crate::rules::Member, &mut dyn crate::node::Slot)> {
-                let members = <Self as crate::node::Members>::MEMBERS;
+                let members = Self::MEMBERS;
                 let fields: Vec<&mut dyn crate::node::Slot> = vec![#(&mut self.#idents),*];
                 members.iter().zip(fields).collect()
             }
@@ -190,7 +194,7 @@ fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
                 let position: usize = match self {
                     #(#positions,)*
                 };
-                <Self as crate::node::Members>::MEMBERS.get(position)
+                Self::MEMBERS.get(position)
             }
 
             fn parts(&self) -> Vec<&dyn crate::node::Slot> {
@@ -202,7 +206,7 @@ fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
             fn parts_mut(
                 &mut self,
             ) -> Vec<(&'static crate::rules::Member, &mut dyn crate::node::Slot)> {
-                let members = <Self as crate::node::Members>::MEMBERS;
+                let members = Self::MEMBERS;
                 match self {
                     #(#parts_mut,)*
                 }

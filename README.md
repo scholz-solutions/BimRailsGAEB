@@ -46,8 +46,7 @@ The crate `bindings/python` makes the library available in Python. The library
 itself knows nothing of Python; PyO3 is a dependency of the bindings only.
 
 - `build.rs` generates a class for each type of the model from its Rust source.
-- `src/functions.rs` and `src/transform.rs` wrap the functions, `src/lib.rs` lists
-  what the module exports.
+- `src/functions.rs` wraps the functions, `src/lib.rs` lists what the module exports.
 - `just stubs` generates `_core.pyi` from the compiled module. It shows the
   whole Python API with types and documentation. CI fails if it is out of date.
 

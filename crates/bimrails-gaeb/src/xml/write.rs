@@ -1,6 +1,6 @@
 //! Export: writes the model as GAEB XML.
 
-use super::binding::{Binding, Root, groups, numbered};
+use super::binding::{Binding, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
 use crate::calc::{Amount, Computed};
@@ -171,7 +171,7 @@ fn write_member(
     };
     if binding.wrapper
         && member.holds != Holds::Variant
-        && holds(member.rules.only, cx)
+        && holds(member.only, cx)
         && let [above @ .., _] = binding.path(cx)
     {
         element.descend(above);
@@ -208,7 +208,7 @@ fn write_value(
         return Ok(());
     };
     // Each of several attributes needs an element of its own.
-    if binding.repeats()
+    if matches!(binding.member.holds, Holds::Many | Holds::Variant)
         && last.starts_with('@')
         && let Some((own, above)) = wrappers.split_last()
     {

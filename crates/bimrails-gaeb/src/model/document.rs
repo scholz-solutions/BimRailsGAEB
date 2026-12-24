@@ -1,10 +1,10 @@
-//! The document: exchange information and the award frame.
+//! The document: exchange information, the project and the award frame.
 
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AdditionalText, AwardInfo, BillOfQuantities, ContractParty, IndividualOrder, NamedAddress,
-    Project, Site, WageChange,
+    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty, Currency,
+    IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
 };
 use crate::node::{self, Part};
 
@@ -168,6 +168,55 @@ pub enum Phase {
     /// 87 Auftragsbestätigung; not in 3.1 edition 2007-11.
     #[gaeb(value = "87", since = "3.1-2009")]
     OrderConfirmation,
+}
+
+/// A project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct Project {
+    /// Short name.
+    #[gaeb(path = "NamePrj")]
+    pub name: Option<String>,
+    /// Identifier.
+    #[gaeb(path = "PrjID", since = "3.3")]
+    pub id: Option<String>,
+    /// Title.
+    #[gaeb(path = "LblPrj")]
+    pub title: Option<String>,
+    /// Short description.
+    #[gaeb(path = "Descrip", forbidden = "84", role = "formatted")]
+    pub description: Option<Text>,
+    /// Currency.
+    #[gaeb(path = ".", forbidden = "84")]
+    pub currency: Option<Currency>,
+    /// Bidders may comment.
+    #[gaeb(path = "BidCommPerm", forbidden = "84")]
+    pub bid_comments_allowed: Option<YesNo>,
+    /// Alternative bids are allowed.
+    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85", values = "Yes")]
+    pub alternative_bids_allowed: Option<YesNo>,
+    /// Questions and answers of the parties.
+    #[gaeb(path = "Communication", until = "3.1")]
+    pub communication: Vec<Communication>,
+    /// Additional texts.
+    #[gaeb(path = "AddText", forbidden = "84")]
+    pub additional_texts: Vec<AdditionalText>,
+    /// Unit prices are given with 2 or 3 decimals.
+    #[gaeb(path = "UPFracDig", forbidden = "84 | 3.2.. 85")]
+    pub unit_price_decimals: Option<String>,
+    /// Assignments to catalogues.
+    #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
+    pub catalogue_assignments: Vec<CatalogueAssignment>,
+}
+
+/// A question of one party and the answer of the other.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct Communication {
+    /// The question.
+    #[gaeb(path = "Question")]
+    pub question: Option<String>,
+    /// The answer.
+    #[gaeb(path = "Response")]
+    pub response: Option<String>,
 }
 
 /// When and with which software a document was created.

@@ -6,8 +6,8 @@
 use super::{Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    AwardInfo, BillOfQuantities, Category, Content, Description, Document, Entry, Item, MarkupItem,
-    PartyRole, Phase, SubDescription, TextComplement, WageChange, YesNo,
+    AwardInfo, BillOfQuantities, Content, Description, Document, Entry, Item, PartyRole, Phase,
+    SubDescription, TextComplement, YesNo,
 };
 use crate::node::{edit, find};
 
@@ -58,7 +58,10 @@ impl Transformation for TakeOverBid {
             take_award(document.award.get_or_insert_default(), award)?;
         }
         if let (Some(ours), Some(theirs)) = (&mut document.wage_change, &bid.wage_change) {
-            take_wage_change(ours, theirs);
+            ours.price_reduction.clone_from(&theirs.price_reduction);
+            for (our, their) in ours.groups.iter_mut().zip(&theirs.groups) {
+                our.factor.clone_from(&their.factor);
+            }
         }
         match (&mut document.bill_of_quantities, &bid.bill_of_quantities) {
             (Some(ours), Some(theirs)) => take_bill(ours, theirs)?,
@@ -109,13 +112,6 @@ fn take_award(ours: &mut AwardInfo, theirs: &AwardInfo) -> Result<(), Error> {
     Ok(())
 }
 
-fn take_wage_change(ours: &mut WageChange, theirs: &WageChange) {
-    ours.price_reduction.clone_from(&theirs.price_reduction);
-    for (our, their) in ours.groups.iter_mut().zip(&theirs.groups) {
-        our.factor.clone_from(&their.factor);
-    }
-}
-
 fn take_bill(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(), Error> {
     ours.totals.clone_from(&theirs.totals);
     let groups = pair(
@@ -162,11 +158,17 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
         let name = || name(their);
         match (our, their) {
             (Entry::Category(our), Entry::Category(it)) => {
-                take_category(our, it, &format!("{}.", number(their)))?;
+                our.totals.clone_from(&it.totals);
+                let mut none = Content::default();
+                let ours = our.content.as_mut().unwrap_or(&mut none);
+                let theirs = it.content.as_ref().map_or_default(Content::entries);
+                take_entries(ours.entries_mut(), theirs, &format!("{}.", number(their)))?;
             }
             (Entry::Item(our), Entry::Item(it)) => take_item(our, it, &name())?,
             (Entry::MarkupItem(our), Entry::MarkupItem(it)) => {
-                take_markup_item(our, it, &name())?;
+                our.markup.clone_from(&it.markup);
+                our.discount_percent.clone_from(&it.discount_percent);
+                take_texts(&mut our.description, &it.description, &name())?;
             }
             (Entry::Remark(our), Entry::Remark(it)) => {
                 take_texts(&mut our.description, &it.description, &name())?;
@@ -178,15 +180,6 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
         }
     }
     Ok(())
-}
-
-fn take_category(ours: &mut Category, theirs: &Category, above: &str) -> Result<(), Error> {
-    ours.totals.clone_from(&theirs.totals);
-    let theirs = theirs.content.as_ref().map_or_default(Content::entries);
-    match &mut ours.content {
-        Some(ours) => take_entries(ours.entries_mut(), theirs, above),
-        None => take_entries(&mut [], theirs, above),
-    }
 }
 
 fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
@@ -229,12 +222,6 @@ fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
 fn sub_name(item: &str, sub: &SubDescription) -> String {
     let number = sub.number.as_deref().unwrap_or_default();
     format!("sub-description {number} of {item}")
-}
-
-fn take_markup_item(ours: &mut MarkupItem, theirs: &MarkupItem, name: &str) -> Result<(), Error> {
-    ours.markup.clone_from(&theirs.markup);
-    ours.discount_percent.clone_from(&theirs.discount_percent);
-    take_texts(&mut ours.description, &theirs.description, name)
 }
 
 /// Takes over what the bidder filled into the texts of the entry `name`.

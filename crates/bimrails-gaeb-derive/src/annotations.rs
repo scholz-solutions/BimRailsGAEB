@@ -147,12 +147,10 @@ impl Field {
             inline: #inline,
             role: #role,
             holds: <#ty as crate::node::Field>::HOLDS,
-            rules: crate::rules::Rules {
-                only: #only,
-                forbidden: #forbidden,
-                values: #values,
-                links: &[#(#links),*],
-            },
+            only: #only,
+            forbidden: #forbidden,
+            values: #values,
+            links: &[#(#links),*],
         }))
     }
 
@@ -252,12 +250,10 @@ impl Variant {
             inline: false,
             role: #role,
             holds: #holds,
-            rules: crate::rules::Rules {
-                only: #only,
-                forbidden: #forbidden,
-                values: &[],
-                links: &[],
-            },
+            only: #only,
+            forbidden: #forbidden,
+            values: &[],
+            links: &[],
         }))
     }
 
