@@ -39,7 +39,7 @@ annotations. All annotations are documented in
 | --- | --- |
 | `model` | the types with their annotations; `model::calculation` defines which amount is calculated from what |
 | `calc` | arithmetic and rounding for amounts of money and quantities |
-| `takeoff` | calculates quantities from the rows of a quantity determination |
+| `takeoff` | calculates quantities from the rows of a quantity determination, and the formulas of properties |
 | `rules` | evaluates the conditions of the annotations |
 | `node` | finds and changes values at any depth |
 | `transform` | conversions, taking over a bid, structural changes |
@@ -61,6 +61,7 @@ unfinished work. Only the tests use the official schemas, to check the library i
 Calculated amounts have the type `Computed`. They are never read from a file, so they
 cannot contradict the rest of the document. A measured quantity is calculated from its
 rows in the same way. It has no such type, because it can be given if there are no rows.
+The same applies to the total of a cost element and the value of a property.
 
 ## Python bindings
 

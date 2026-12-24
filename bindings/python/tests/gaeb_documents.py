@@ -39,7 +39,16 @@ FILL = st.sampled_from([1, 1, 1, 8])
 # Largest everyday quantity or price.
 EVERYDAY = 250
 # The elements that references are meant for. The schema allows any identifier.
-TARGETS = {"RefLotNo": "BoQCtgy", "RefItem": "Item"}
+TARGETS = {
+    "RefLotNo": "BoQCtgy",
+    "RefItem": "Item",
+    "BoQItemRef": "Item",
+    "BoQCtgyRef": "BoQCtgy",
+    "CostElementRef": "CostElement",
+    "CategoryElementRef": "CategoryElement",
+    "DimensionElementRef": "DimensionElement",
+    "ConsortiumMemberRef": "ConsortiumMember",
+}
 
 SIGNATURE = "{http://www.w3.org/2000/09/xmldsig#}Signature"
 

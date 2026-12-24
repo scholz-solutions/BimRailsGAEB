@@ -13,8 +13,8 @@ use Piece::{Inside, Outside};
 use super::{Loss, Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
-    SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
+    ComponentKind, ComponentLabel, CostElement, CostEntry, Description, Document, MasterAgreement,
+    Phase, Span, SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
 use crate::rules::{Cx, Holds, LinkKind, Member, holds};
@@ -29,8 +29,9 @@ use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 ///
 /// Some content is only written differently in another version, e.g. nested
 /// lists, or text complements within a paragraph. It is rewritten and not
-/// reported. Formatting that an older version lacks is simplified, and the text
-/// stays.
+/// reported. The same applies to the bill of quantities, which a cost
+/// determination contains, and to the numbers of its elements. Formatting that
+/// an older version lacks is simplified, and the text stays.
 ///
 /// # What the caller has to do
 ///
@@ -107,6 +108,8 @@ impl Transformation for Convert {
             cx.phases_of = version.max(Version::V3_2);
         }
         (document.version, document.phase) = (version, phase);
+        move_bill(&mut document);
+        number_costs(&mut document);
         simplify(&mut document);
         let mut fitting = Fitting::default();
         fitting.fit(&mut document, &Path::Document, &cx);
@@ -209,7 +212,7 @@ impl Fitting {
         }
         let suits = |value: &dyn Node| {
             holds(value.allowed(), &inner)
-                && (value.text()).is_none_or(|text| member.lists(text, &inner))
+                && (value.text()).is_none_or(|text| member.lists(text, cx))
         };
         if !suits(value) {
             let is_replaced = value.substitute() && suits(value);
@@ -297,6 +300,93 @@ fn moves(node: &TextNode) -> bool {
     // A bid does not allow the text itself, but the complements in it.
     let may_answer = matches!(node, TextNode::Complement(_) | TextNode::Text(_));
     is_list(node) || (may_answer && !find::<TextComplement>(node).is_empty())
+}
+
+/// Moves the bill of quantities to where the phase has it: into the cost
+/// determination or out of it.
+fn move_bill(document: &mut Document) {
+    let has_costs = matches!(
+        document.phase,
+        Phase::CostCatalogue1
+            | Phase::CostCatalogue2
+            | Phase::CostDetermination1
+            | Phase::CostDetermination2
+    );
+    if has_costs && document.bill_of_quantities.is_some() {
+        let costs = document.cost_determination.get_or_insert_default();
+        costs
+            .bills_of_quantities
+            .extend(document.bill_of_quantities.take());
+    } else if !has_costs
+        && document.bill_of_quantities.is_none()
+        && let Some(costs) = &mut document.cost_determination
+        && costs.bills_of_quantities.len() == 1
+    {
+        document.bill_of_quantities = costs.bills_of_quantities.pop();
+    }
+}
+
+/// Gives the entries of a cost determination the numbers that the phase needs.
+/// The full number consists of the parts of all levels, separated by dots.
+/// `above` is the full number of the level above.
+fn number_costs(document: &mut Document) {
+    let with_full = match document.phase {
+        Phase::CostCatalogue1 | Phase::CostDetermination1 => false,
+        Phase::CostCatalogue2 | Phase::CostDetermination2 => true,
+        _ => return,
+    };
+    if let Some(costs) = &mut document.cost_determination {
+        number_entries(&mut costs.content, "", with_full);
+    }
+}
+
+fn number_entries(entries: &mut [CostEntry], above: &str, with_full: bool) {
+    for entry in entries {
+        match entry {
+            CostEntry::Section(it) => {
+                let own = number_entry(&mut it.number, &mut it.full_number, above, with_full);
+                number_entries(&mut it.content, &own, with_full);
+            }
+            CostEntry::Element(it) | CostEntry::Dimension(it) | CostEntry::Category(it) => {
+                number_element(it, above, with_full);
+            }
+        }
+    }
+}
+
+fn number_element(it: &mut CostElement, above: &str, with_full: bool) {
+    let own = number_entry(&mut it.number, &mut it.full_number, above, with_full);
+    for element in &mut it.elements {
+        number_element(element, &own, with_full);
+    }
+}
+
+/// Changes the numbers of one entry and returns its full number.
+fn number_entry(
+    part: &mut Option<String>,
+    full: &mut Option<String>,
+    above: &str,
+    with_full: bool,
+) -> String {
+    let joined = |part: &str| match above {
+        "" => part.to_owned(),
+        _ => format!("{above}.{part}"),
+    };
+    let calculated = part.as_deref().map(joined);
+    let number = full.clone().or_else(|| calculated.clone());
+    if with_full {
+        full.clone_from(&number);
+    } else if part.is_none() {
+        let own = full.take();
+        *part = own.map(|own| {
+            let rest = (own.strip_prefix(above).filter(|_| !above.is_empty()))
+                .and_then(|rest| rest.strip_prefix('.'));
+            rest.map_or_else(|| own.clone(), str::to_owned)
+        });
+    } else if *full == calculated {
+        *full = None;
+    }
+    number.unwrap_or_else(|| above.to_owned())
 }
 
 /// Simplifies content that would otherwise be left out in versions before 3.2.

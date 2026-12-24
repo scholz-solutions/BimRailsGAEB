@@ -228,6 +228,21 @@ impl Number {
         is_short.then_some(Self { digits, scale: 3 }).ok_or(Unknown)
     }
 
+    /// Returns `self * factor / divisor` with three decimals.
+    pub(crate) fn scaled(self, factor: Self, divisor: Self) -> Known<Self> {
+        let product = |numbers: [i128; 3]| {
+            let mut numbers = numbers.into_iter();
+            numbers.try_fold(1_i128, i128::checked_mul).ok_or(Unknown)
+        };
+        let dividend = product([self.digits, factor.digits, divisor.unit()])?;
+        let below = product([self.unit(), factor.unit(), divisor.digits])?;
+        let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
+        if below == 0 || !is_short(dividend) || !is_short(below) {
+            return Err(Unknown);
+        }
+        Self::quantity(dividend * below.signum(), below.abs())
+    }
+
     fn unit(self) -> i128 {
         10_i128.pow(self.scale)
     }

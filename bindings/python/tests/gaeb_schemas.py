@@ -1,4 +1,4 @@
-"""The official GAEB DA XML schemas of the phases 31 and 80 to 87.
+"""The official GAEB DA XML schemas of the phases 31, 50 to 52 and 80 to 87.
 
 They are under copyright and therefore not part of the repository. The first run
 downloads them from gaeb.de and compares them with pinned checksums.
@@ -10,12 +10,11 @@ import re
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import pytest
 import xmlschema
 from lxml import etree
-from xmlschema.validators import XsdElement
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
 
@@ -40,7 +39,7 @@ class Edition(NamedTuple):
 
     def namespace(self, phase: str) -> str:
         """The namespace of the files of a phase."""
-        name = "200407" if self.version == "3.1" else f"DA{phase}/{self.version}"
+        name = "200407" if self.version == "3.1" else f"DA{phase[:2]}/{self.version}"
         return f"http://www.gaeb.de/GAEB_DA_XML/{name}"
 
 
@@ -66,8 +65,9 @@ EDITIONS = [
     Edition(
         "3.2",
         "2013-10",
-        "31 80 81 82 83 84 85 86 87",
+        "31 52 80 81 82 83 84 85 86 87",
         {
+            "2019/04/Kalkulation_3.2_2013-10.zip": "7fa4ee0701c5faef5b7a84c833161984bc2a7845173b3e9010f178713e8d3081",
             "2019/04/Leistungsverzeichnis.zip": "b655e955db75df43c82f49bea0a4246c19f25bcb2ad01186a6a14ffdae03fe76",
             "2019/04/Mengenermittlung_3.2_2013-10.zip": "f360a10886d164d7b4ddf297d3327b9e70a9b1194e50f76c4e59f88cf02d9267",
         },
@@ -75,8 +75,9 @@ EDITIONS = [
     Edition(
         "3.3",
         "2021-05",
-        "31 80 81 82 83 84 85 86 87",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87",
         {
+            "2021/06/2021-05_Kosten_und_Kalkulation.zip": "41fc1b1f0b999ffcf2c6d2766167cbacc7c0ba7f7d400d269be087e0a7898b70",
             "2021/06/2021-05_Leistungsverzeichnis.zip": "d4f19a79c46119ba6a7bbca1067bc2a26ccadb60d1b5fd8a82725f45b491e203",
             "2021/06/2021-05_Mengenermittlung.zip": "88e796ec1c26419edf4446dab24953a83b449c0983297ae9c7e25ca3500888f0",
         },
@@ -92,8 +93,9 @@ EDITIONS = [
     Edition(
         "3.4",
         "2026-09",
-        "31 80 81 82 83 84 85 86 87",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87",
         {
+            "2026/12/2026-09_Kosten_und_Kalkulation.zip": "6e1ec6f3e8ec2d54f055d33399d10273c2f8d952c319210081f65a3d1429cbda",
             "2026/12/2026-09_Leistungsverzeichnis.zip": "68fab5432252165b2f94e7fa6ea9ba5478f58c6aafe2f41d465e7322853f0987",
             "2026/12/2026-09_Mengenermittlung.zip": "ef2a0e4860c172a269cc35e30e2729f5c0239ba71adb7466b661f76f65265b89",
         },
@@ -115,8 +117,10 @@ def _each(cases: list[tuple[Edition, str]]) -> pytest.MarkDecorator:
 
 # Runs a test once per version and phase.
 each_version_and_phase = _each(CASES)
-# Only version 3.1 has no quantity takeoffs.
-each_with_takeoffs = _each([(e, p) for e, p in CASES if e.version != "3.1"])
+# Version 3.1 has no quantity takeoffs, and neither have costs and calculations.
+each_with_takeoffs = _each(
+    [(e, p) for e, p in CASES if e.version != "3.1" and p[0] != "5"]
+)
 # Runs a test once per edition with bills of quantities.
 each_edition = pytest.mark.parametrize(
     "edition", BILLS, ids=lambda e: f"{e.version}-{e.date}"
@@ -155,8 +159,10 @@ def _schema_path(edition: Edition, phase: str, folder: Path) -> Path:
 class Schema(NamedTuple):
     """The XSD of a version and phase, which decides what is valid."""
 
-    root: XsdElement
-    validator: etree.XMLSchema
+    root: Any  # an `XsdElement`, whose annotations do not know lxml
+    # libxml2 cannot load the schemas of the phases 50 and 51, because they redefine
+    # types that were not defined, but only included, in the schema they redefine.
+    validator: etree.XMLSchema | None
 
     def problem(self, xml: str) -> str | None:
         """Why the XML is not valid, or `None` if it is."""
@@ -170,6 +176,9 @@ class Schema(NamedTuple):
                 return f"reference {target!r} to no ID"
             if node.text and re.fullmatch(r"\s*-?\d+[-:]\d\d.*\s*", node.text):
                 node.text = node.text.strip(XML_SPACE)
+        if self.validator is None:
+            error = next(self.root.iter_errors(document), None)
+            return None if error is None else f"{error.path}: {error.reason}"
         if self.validator.validate(document):
             return None
         why = str(self.validator.error_log[0])
@@ -190,6 +199,7 @@ class Schemas:
         if path not in self._loaded:
             # `lax`, because some restrictions in the schemas of 3.4 are invalid.
             root = xmlschema.XMLSchema10(path, validation="lax").elements["GAEB"]
-            validator = etree.XMLSchema(etree.parse(path))
+            is_chained = phase[:2] in {"50", "51"}
+            validator = None if is_chained else etree.XMLSchema(etree.parse(path))
             self._loaded[path] = Schema(root, validator)
         return self._loaded[path]

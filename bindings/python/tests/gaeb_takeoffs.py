@@ -136,6 +136,15 @@ def _expressions(draw: st.DrawFn, addresses: st.SearchStrategy[str]) -> list[str
     return [line.ljust(38) for line in lines]
 
 
+def formulas() -> st.SearchStrategy[str]:
+    """Expressions without rows, as in the properties of cost elements."""
+    return st.builds(
+        lambda lines, end: " ".join(lines).split("=")[0] + end,
+        _expressions(DECIMALS),
+        st.sampled_from(["", "="]),
+    )
+
+
 @st.composite
 def _calculations(
     draw: st.DrawFn, addresses: st.SearchStrategy[str]

@@ -13,6 +13,11 @@ from bimrails_gaeb import (
     Category,
     Content,
     ContractParty,
+    CostBasis,
+    CostDetermination,
+    CostElement,
+    CostEntry,
+    CostSection,
     Description,
     Document,
     Item,
@@ -25,6 +30,8 @@ from bimrails_gaeb import (
     Price,
     Product,
     Project,
+    ProjectItemReference,
+    Property,
     QuantityDeterminationInfo,
     QuantitySplit,
     Remark,
@@ -83,16 +90,93 @@ def _add_leading_description(item: Item) -> Item:
     return item.__replace__(leading_description=is_leading)
 
 
-def _add_first_lot(document: Document) -> Document:
-    # A lot group refers to its lots by their identifiers.
-    entries = [*find(document, Category), *find(document, BillOfQuantities)]
-    return _every(LotGroup, lots=[entry.id for entry in entries][:1])(document)
+def _add_first_lot(bill: Any) -> Any:
+    # A lot group refers to lots of its bill by their identifiers.
+    entries = [entry._0 for entry in bill.content._0]
+    lots = [it.id for it in entries if isinstance(it, Category)] or [bill.id or "new"]
+    groups = [
+        group.__replace__(lots=group.lots or lots[:1]) for group in bill.lot_groups
+    ]
+    return bill.__replace__(lot_groups=groups)
+
+
+def _add_number(value: Any) -> Any:
+    if value.number is not None or value.full_number is not None:
+        return value
+    return value.__replace__(number="1")
+
+
+def _add_costs(costs: CostDetermination) -> Step:
+    return lambda it: it.__replace__(cost_determination=it.cost_determination or costs)
+
+
+def _add_bill(bill: BillOfQuantities) -> Step:
+    def add(document: Document) -> Document:
+        # The document may already have a bill in another place.
+        document = with_bill_in_place(document, "80")
+        return document.__replace__(
+            bill_of_quantities=document.bill_of_quantities or bill
+        )
+
+    return add
 
 
 def _add_texts(description: Description) -> Description:
     if description.detail or description.outline:
         return description
     return description.__replace__(detail=TEXTS)
+
+
+def has_costs(phase: str) -> bool:
+    """Whether the files of a phase contain the costs of a project."""
+    return phase[:2] in {"50", "51"}
+
+
+def with_bill_in_place(document: Document, phase: str) -> Document:
+    """Moves the bill into the cost determination or out of it, as the phase needs."""
+    bill, costs = document.bill_of_quantities, document.cost_determination
+    if has_costs(phase) and bill:
+        costs = costs or CostDetermination()
+        bills = [*costs.bills_of_quantities, bill]
+        costs = costs.__replace__(bills_of_quantities=bills)
+        return document.__replace__(bill_of_quantities=None, cost_determination=costs)
+    if has_costs(phase) or bill or not costs:
+        return document
+    bills = costs.bills_of_quantities
+    if len(bills) != 1:
+        return document
+    costs = costs.__replace__(bills_of_quantities=())
+    return document.__replace__(bill_of_quantities=bills[0], cost_determination=costs)
+
+
+def with_numbers(document: Document, phase: str) -> Document:
+    """Gives sections and elements the numbers that the phase needs."""
+    costs = document.cost_determination
+    if not has_costs(phase) or not costs:
+        return document
+    content = [_with_number(entry, "", phase) for entry in costs.content]
+    return document.__replace__(cost_determination=costs.__replace__(content=content))
+
+
+def _with_number(value: Any, above: str, phase: str) -> Any:
+    if isinstance(value, CostEntry):
+        return type(value)(_with_number(value[0], above, phase))
+    part, full = value.number, value.full_number
+    joined = None if part is None else ".".join(filter(None, [above, part]))
+    if above and part == "":
+        joined = f"{above}."
+    own = joined if full is None else full
+    if phase.endswith("2"):
+        full = own
+    elif part is None:
+        part = full.removeprefix(f"{above}.") if full and above else full
+        full = None
+    elif full == joined:
+        full = None
+    field = "content" if isinstance(value, CostSection) else "elements"
+    own = above if own is None else own
+    below = [_with_number(it, own, phase) for it in getattr(value, field)]
+    return value.__replace__(number=part, full_number=full, **{field: below})
 
 
 def steps_to_a_valid_file(phase: str) -> list[Step]:
@@ -110,11 +194,19 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         totals=TOTALS,
         quantity_determination=takeoffs,
     )
+    costs = CostDetermination(id="costs", name="KE")
     assignment = CatalogueAssignment(catalogue_id="1", code="1")
     steps: list[Step] = [
         lambda it: it.__replace__(contractor=it.contractor or party),
         lambda it: it.__replace__(owner=it.owner or party),
-        lambda it: it.__replace__(bill_of_quantities=it.bill_of_quantities or bill),
+        _add_costs(costs) if has_costs(phase) else _add_bill(bill),
+        _every(CostDetermination, id="costs", name="KE"),
+        _every(CostBasis, date="2026-12-24"),
+        _every(CostSection, label=LABEL),
+        _every(CostElement, label=LABEL),
+        _every(Property, name="Fläche", unit="m2"),
+        _every(ProjectItemReference, bill="LV", number="1"),
+        _every(CostElement, unit="m2"),
         _every(ContractParty, address=ADDRESS),
         _every(NamedAddress, address=ADDRESS),
         _every(Address, street="Weg 1", postal_code="1", city="Ulm"),
@@ -141,8 +233,10 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         ],
         lambda it: edit(it, SubDescription, _add_quantity),
         lambda it: edit(it, MasterAgreement, _add_duration),
+        lambda it: edit(it, CostSection, _add_number),
+        lambda it: edit(it, CostElement, _add_number),
         lambda it: edit(it, Item, _add_leading_description),
-        _add_first_lot,
+        lambda it: edit(it, BillOfQuantities, _add_first_lot),
     ]
     if phase != "84":
         # The only texts in a bid are the answers of the bidder.

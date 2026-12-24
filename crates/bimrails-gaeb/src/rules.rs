@@ -66,7 +66,12 @@ impl Names {
     };
 
     fn hold(&self, name: &str) -> bool {
-        (self.any.is_empty() || self.any.contains(&name)) && !self.none.contains(&name)
+        // The number of a phase stands for its variants too: `51` for `51.1`.
+        let is_in = |names: &[&str]| {
+            let mut rest = names.iter().filter_map(|own| name.strip_prefix(own));
+            rest.any(|rest| rest.is_empty() || rest.starts_with('.'))
+        };
+        (self.any.is_empty() || is_in(self.any)) && !is_in(self.none)
     }
 }
 

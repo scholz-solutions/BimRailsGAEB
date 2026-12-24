@@ -5,11 +5,16 @@ Read, edit and write GAEB DA XML files in Python and Rust.
 [GAEB DA XML](https://www.gaeb.de) is the format in which the German construction
 industry exchanges bills of quantities (Leistungsverzeichnisse). BimRailsGAEB
 supports versions 3.1 to 3.4 and the phases 80 to 87, from the first description of
-the works to the order confirmation, as well as the quantity determination (phase 31),
-which records the work that was carried out. It can:
+the works to the order confirmation. It also supports the files that go with a bill:
+
+- the costs of a project (phase 51) and construction cost catalogues (phase 50)
+- the calculation of the prices (phase 52)
+- the quantity determination (phase 31), which records the work that was carried out
+
+It can:
 
 - change prices, quantities and texts, and move, add or renumber items
-- calculate totals, discounts, markups and VAT
+- calculate totals, discounts, markups and VAT, also of cost determinations
 - calculate the measured quantities from the rows of a quantity determination
 - convert files between versions and phases, for example a tender into a bid
 

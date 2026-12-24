@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -535,7 +535,8 @@ class BillOfQuantities:
 @final
 class Breakdown:
     """
-    One level of the ordinal number (Ordnungszahl).
+    One level of the ordinal number (Ordnungszahl), or of the number of a cost
+    element (role `cost`).
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -889,6 +890,35 @@ class ComponentLabel:
         The name.
         """
 
+@final
+class ConsortiumMember:
+    """
+    A member of a consortium (Arbeitsgemeinschaft), or a single company.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, description: str | None = None, address: Address | None = None) -> ConsortiumMember: ...
+    def __replace__(self, /, **changes) -> ConsortiumMember:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def address(self, /) -> Address | None:
+        """
+        Address.
+        """
+    @property
+    def description(self, /) -> str | None:
+        """
+        Description.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file.
+        """
+
 @disjoint_base
 class Content:
     """
@@ -1003,7 +1033,7 @@ class ContractParty:
 @final
 class CostApproach:
     """
-    A cost approach (Kostenansatz) of a catalogue item.
+    A cost approach (Kostenansatz): the costs of one cost type per unit of the item.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -1013,6 +1043,12 @@ class CostApproach:
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
+    @property
+    def cost_per_unit(self, /) -> str | None:
+        """
+        Costs per unit of the cost type (Kosten pro Einheit): the value times the
+        output, divided by the quantity. Not in the XML.
+        """
     @property
     def cost_type(self, /) -> str | None:
         """
@@ -1036,13 +1072,390 @@ class CostApproach:
     @property
     def value(self, /) -> str | None:
         """
-        Value in the currency of the bill.
+        Costs in the currency of the bill (Kalkulationswert).
+        """
+
+@final
+class CostBasis:
+    """
+    The information that a cost determination is based on.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, date: str | None = None, documents: SupportsGetItem[int, AdditionalText] = ...) -> CostBasis: ...
+    def __replace__(self, /, **changes) -> CostBasis:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def date(self, /) -> str | None:
+        """
+        Date of the latest information.
+        """
+    @property
+    def documents(self, /) -> tuple[AdditionalText, ...]:
+        """
+        List of the documents, e.g. plans and minutes.
+        """
+
+@final
+class CostDetermination:
+    """
+    The costs of a construction project (Kostenermittlung), e.g. by DIN 276, or a
+    construction cost catalogue (Baukostenkatalog), which belongs to no project.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, bills_of_quantities: SupportsGetItem[int, BillOfQuantities] = ..., name: str | None = None, title: str | None = None, kind: str | None = None, method: str | None = None, date: str | None = None, currency: Currency | None = None, basis: CostBasis | None = None, price_date: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., consortium_members: SupportsGetItem[int, ConsortiumMember] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: SupportsGetItem[int, AdditionalText] = ..., content: SupportsGetItem[int, CostEntry] = ...) -> CostDetermination: ...
+    def __replace__(self, /, **changes) -> CostDetermination:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def additional_texts(self, /) -> tuple[AdditionalText, ...]:
+        """
+        Additional texts.
+        """
+    @property
+    def basis(self, /) -> CostBasis | None:
+        """
+        The information that the costs are based on.
+        """
+    @property
+    def bills_of_quantities(self, /) -> tuple[BillOfQuantities, ...]:
+        """
+        The bills of quantities that the cost elements refer to.
+        """
+    @property
+    def breakdown(self, /) -> tuple[Breakdown, ...]:
+        """
+        Structure of the numbers, from the top level to the element.
+        """
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def catalogues(self, /) -> tuple[Catalogue, ...]:
+        """
+        Catalogues the assignments refer to.
+        """
+    @property
+    def consortium_members(self, /) -> tuple[ConsortiumMember, ...]:
+        """
+        Members of a consortium (Arbeitsgemeinschaft), or single companies.
+        """
+    @property
+    def content(self, /) -> tuple[CostEntry, ...]:
+        """
+        Top level content.
+        """
+    @property
+    def currency(self, /) -> Currency | None:
+        """
+        Currency.
+        """
+    @property
+    def date(self, /) -> str | None:
+        """
+        Date.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file.
+        """
+    @property
+    def kind(self, /) -> str | None:
+        """
+        Kind of the cost determination.
+        """
+    @property
+    def method(self, /) -> str | None:
+        """
+        Method of the cost determination.
+        """
+    @property
+    def name(self, /) -> str | None:
+        """
+        Short name.
+        """
+    @property
+    def price_date(self, /) -> str | None:
+        """
+        Date of the prices (Preisstand).
+        """
+    @property
+    def title(self, /) -> str | None:
+        """
+        Title.
+        """
+    @property
+    def totals(self, /) -> Totals:
+        """
+        Totals.
+        """
+
+@final
+class CostElement:
+    """
+    A building element, e.g. an outer wall.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, label: Text | None = None, catalogue_id: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., description: Description | None = None, remark: Text | None = None, properties: SupportsGetItem[int, Property] = ..., bill_element: str | None = None, quantity: str | None = None, unit: str | None = None, price: Price | None = None, markup: str | None = None, total: str | None = None, price_range: PriceRange | None = None, reference_groups: SupportsGetItem[int, ReferenceGroup] = ..., elements: SupportsGetItem[int, CostElement] = ...) -> CostElement: ...
+    def __replace__(self, /, **changes) -> CostElement:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def bill_element(self, /) -> str | None:
+        """
+        The element has no further references.
+        """
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def catalogue_id(self, /) -> str | None:
+        """
+        Identifier in a catalogue.
+        """
+    @property
+    def description(self, /) -> Description | None:
+        """
+        Texts.
+        """
+    @property
+    def elements(self, /) -> tuple[CostElement, ...]:
+        """
+        The elements that this one consists of.
+        """
+    @property
+    def full_number(self, /) -> str | None:
+        """
+        The full number.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file.
+        """
+    @property
+    def label(self, /) -> Text | None:
+        """
+        Title.
+        """
+    @property
+    def markup(self, /) -> str | None:
+        """
+        Markup in percent.
+        """
+    @property
+    def number(self, /) -> str | None:
+        """
+        The part of the number for this level.
+        """
+    @property
+    def price(self, /) -> Price | None:
+        """
+        Unit price.
+        """
+    @property
+    def price_range(self, /) -> PriceRange | None:
+        """
+        Range of the unit price in a catalogue.
+        """
+    @property
+    def properties(self, /) -> tuple[Property, ...]:
+        """
+        Properties.
+        """
+    @property
+    def quantity(self, /) -> str | None:
+        """
+        Quantity.
+        """
+    @property
+    def reference_groups(self, /) -> tuple[ReferenceGroup, ...]:
+        """
+        What the element consists of.
+        """
+    @property
+    def remark(self, /) -> Text | None:
+        """
+        Remark.
+        """
+    @property
+    def total(self, /) -> str | None:
+        """
+        Total with the markup. It is always calculated from the quantity and the
+        unit price, or else from the elements in this one. Only without them can
+        it be given.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit, e.g. `m2`.
+        """
+
+@disjoint_base
+class CostEntry:
+    """
+    An entry of a cost determination or of one of its sections.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @final
+    class Category(CostEntry):
+        """
+        An element without quantity and costs.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostElement: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostElement) -> CostEntry.Category: ...
+    @final
+    class Dimension(CostEntry):
+        """
+        An element with a quantity but without costs.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostElement: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostElement) -> CostEntry.Dimension: ...
+    @final
+    class Element(CostEntry):
+        """
+        An element with costs.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostElement: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostElement) -> CostEntry.Element: ...
+    @final
+    class Section(CostEntry):
+        """
+        A section, e.g. a cost group (Kostengruppe).
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostSection: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostSection) -> CostEntry.Section: ...
+
+@final
+class CostReference:
+    """
+    A reference of a cost element to a part of the same file.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, kind: str | None = None, portion: str | None = None, item: Item | None = None) -> CostReference: ...
+    def __replace__(self, /, **changes) -> CostReference:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier of the part.
+        """
+    @property
+    def item(self, /) -> Item | None:
+        """
+        Values that replace those of the item.
+        """
+    @property
+    def kind(self, /) -> str | None:
+        """
+        Kind of the reference.
+        """
+    @property
+    def portion(self, /) -> str | None:
+        """
+        Share in percent.
+        """
+
+@final
+class CostSection:
+    """
+    A section of a cost determination, e.g. a cost group (Kostengruppe).
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, label: Text | None = None, content: SupportsGetItem[int, CostEntry] = ..., properties: SupportsGetItem[int, Property] = ..., portion: str | None = None, totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> CostSection: ...
+    def __replace__(self, /, **changes) -> CostSection:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def content(self, /) -> tuple[CostEntry, ...]:
+        """
+        Sections and elements.
+        """
+    @property
+    def full_number(self, /) -> str | None:
+        """
+        The full number.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file.
+        """
+    @property
+    def label(self, /) -> Text | None:
+        """
+        Title.
+        """
+    @property
+    def number(self, /) -> str | None:
+        """
+        The part of the number for this level.
+        """
+    @property
+    def portion(self, /) -> str | None:
+        """
+        Share in percent. The totals do not depend on it.
+        """
+    @property
+    def properties(self, /) -> tuple[Property, ...]:
+        """
+        Properties.
+        """
+    @property
+    def totals(self, /) -> Totals:
+        """
+        Totals.
         """
 
 @final
 class CostType:
     """
-    A cost type of the cost approaches (Kostenart), only in catalogues.
+    A cost type of the cost approaches (Kostenart), only in catalogues and
+    calculations.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -1066,6 +1479,12 @@ class CostType:
     def markup(self, /) -> str | None:
         """
         Markup in percent.
+        """
+    @property
+    def total(self, /) -> Decimal | None:
+        """
+        The costs of all items for this cost type, without the markup. Not in the
+        XML.
         """
     @property
     def unit(self, /) -> str | None:
@@ -1239,11 +1658,12 @@ class Description:
 class Document:
     """
     A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-    or the quantity determination for one (phase 31).
+    its calculation (phase 52) or quantity determination (phase 31), or the
+    costs of a construction project (phases 50 and 51).
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: Version, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __new__(cls, /, *, version: Version, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, cost_determination: CostDetermination | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
     def __replace__(self, /, **changes) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1267,12 +1687,18 @@ class Document:
     @property
     def bill_of_quantities(self, /) -> BillOfQuantities | None:
         """
-        The bill of quantities.
+        The bill of quantities. Those that belong to a cost determination are in
+        [`CostDetermination::bills_of_quantities`].
         """
     @property
     def contractor(self, /) -> ContractParty | None:
         """
         The bidder or contractor (Bieter, Auftragnehmer).
+        """
+    @property
+    def cost_determination(self, /) -> CostDetermination | None:
+        """
+        The cost determination or the construction cost catalogue.
         """
     @property
     def creation(self, /) -> Creation:
@@ -1368,6 +1794,18 @@ class Entry:
         def __getitem__(self, key: SupportsIndex, /) -> Any: ...
         def __len__(self, /) -> int: ...
         def __new__(cls, /, _0: MarkupItem) -> Entry.MarkupItem: ...
+    @final
+    class MasterAgreementItems(Entry):
+        """
+        Items for master agreements; only in `Content::Items`. The group has no
+        identifier of its own.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> MasterAgreementItems: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: MasterAgreementItems) -> Entry.MasterAgreementItems: ...
     @final
     class PerformanceDescription(Entry):
         """
@@ -1555,7 +1993,7 @@ class Item:
     @property
     def cost_approaches(self, /) -> tuple[CostApproach, ...]:
         """
-        Cost approaches, only in catalogues.
+        Cost approaches, only in catalogues and calculations.
         """
     @property
     def description(self, /) -> Description | None:
@@ -1897,7 +2335,7 @@ class MarkupItem:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, kind: str | None = None, marked_quantities: SupportsGetItem[int, MarkedQuantity] = ..., markup: str | None = None, discount_percent: str | None = None, description: Description | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, items: SupportsGetItem[int, str] = ..., kind: str | None = None, marked_quantities: SupportsGetItem[int, MarkedQuantity] = ..., markup: str | None = None, discount_percent: str | None = None, description: Description | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
     def __replace__(self, /, **changes) -> MarkupItem:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1947,6 +2385,12 @@ class MarkupItem:
     def index(self, /) -> str | None:
         """
         Index of the ordinal number: one letter, digit or underscore.
+        """
+    @property
+    def items(self, /) -> tuple[str, ...]:
+        """
+        Identifiers of the items the markup applies to, only for master
+        agreements.
         """
     @property
     def kind(self, /) -> str | None:
@@ -2084,6 +2528,127 @@ class MasterAgreement:
         Version of the agreement.
         """
 
+@disjoint_base
+class MasterAgreementItem:
+    """
+    An item for a master agreement.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @final
+    class ClientMarkup(MasterAgreementItem):
+        """
+        A markup set by the client.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> MarkupItem: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: MarkupItem) -> MasterAgreementItem.ClientMarkup: ...
+    @final
+    class ContractorMarkup(MasterAgreementItem):
+        """
+        A markup offered by the contractor.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> MarkupItem: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: MarkupItem) -> MasterAgreementItem.ContractorMarkup: ...
+    @final
+    class Hourly(MasterAgreementItem):
+        """
+        Hourly paid work (Stundenlohnarbeiten).
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> Item: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: Item) -> MasterAgreementItem.Hourly: ...
+    @final
+    class Material(MasterAgreementItem):
+        """
+        Material.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> MaterialItem: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: MaterialItem) -> MasterAgreementItem.Material: ...
+
+@final
+class MasterAgreementItems:
+    """
+    Items for master agreements (Rahmenverträge).
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, items: SupportsGetItem[int, MasterAgreementItem] = ...) -> MasterAgreementItems: ...
+    def __replace__(self, /, **changes) -> MasterAgreementItems:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def items(self, /) -> tuple[MasterAgreementItem, ...]:
+        """
+        The items.
+        """
+
+@final
+class MaterialItem:
+    """
+    Material that is paid by its cost (Materialposition).
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, predicted_total: str | None = None, description: Description | None = None, markup: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> MaterialItem: ...
+    def __replace__(self, /, **changes) -> MaterialItem:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def description(self, /) -> Description | None:
+        """
+        Texts.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file.
+        """
+    @property
+    def index(self, /) -> str | None:
+        """
+        Index of the ordinal number: one letter, digit or underscore.
+        """
+    @property
+    def markup(self, /) -> str | None:
+        """
+        Markup or markdown (Aufgebot, Abgebot) of the bidder in percent.
+        """
+    @property
+    def number(self, /) -> str | None:
+        """
+        The part of the ordinal number for this item.
+        """
+    @property
+    def predicted_total(self, /) -> str | None:
+        """
+        The total that the client expects.
+        """
+
 @final
 class NamedAddress:
     """
@@ -2197,7 +2762,7 @@ class PerformanceDescription:
 @final
 class Price:
     """
-    The unit price of an item or a sub-description.
+    The unit price of an item, a sub-description or a cost element.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -2356,6 +2921,90 @@ class Project:
         """
 
 @final
+class ProjectItemReference:
+    """
+    A reference to an item of a bill of quantities in another file.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, bill: str | None = None, number: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> ProjectItemReference: ...
+    def __replace__(self, /, **changes) -> ProjectItemReference:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def bill(self, /) -> str | None:
+        """
+        Name of the bill of quantities.
+        """
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def number(self, /) -> str | None:
+        """
+        The ordinal number of the item.
+        """
+
+@final
+class Property:
+    """
+    A property of a section or an element, e.g. an area.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, label: Text | None = None, formula: str | None = None, value: str | None = None, unit: str | None = None, source: str | None = None, cad_id: str | None = None) -> Property: ...
+    def __replace__(self, /, **changes) -> Property:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def cad_id(self, /) -> str | None:
+        """
+        Identifier of the object in a CAD model, a GUID.
+        """
+    @property
+    def formula(self, /) -> str | None:
+        """
+        How the value is calculated (Mengenansatz), e.g. `2.5*(3+4)`.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file.
+        """
+    @property
+    def label(self, /) -> Text | None:
+        """
+        Title.
+        """
+    @property
+    def name(self, /) -> str | None:
+        """
+        Name.
+        """
+    @property
+    def source(self, /) -> str | None:
+        """
+        Where the value comes from.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit, e.g. `m2`.
+        """
+    @property
+    def value(self, /) -> str | None:
+        """
+        The value. It is always calculated from the formula. Only without a
+        formula that can be calculated can it be given.
+        """
+
+@final
 class QuantityDetermination:
     """
     The quantity determination of an item.
@@ -2492,6 +3141,116 @@ class QuantitySplit:
     def quantity(self, /) -> str | None:
         """
         The part as quantity.
+        """
+
+@disjoint_base
+class Reference:
+    """
+    What a reference of a cost element refers to.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @final
+    class Category(Reference):
+        """
+        An element without quantity and costs.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostReference: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostReference) -> Reference.Category: ...
+    @final
+    class ConsortiumMember(Reference):
+        """
+        A member of the consortium: its identifier.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> str: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: str) -> Reference.ConsortiumMember: ...
+    @final
+    class Dimension(Reference):
+        """
+        An element with a quantity but without costs.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostReference: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostReference) -> Reference.Dimension: ...
+    @final
+    class Element(Reference):
+        """
+        An element with costs.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostReference: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostReference) -> Reference.Element: ...
+    @final
+    class Item(Reference):
+        """
+        An item of a bill of quantities.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostReference: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostReference) -> Reference.Item: ...
+    @final
+    class ItemCategory(Reference):
+        """
+        A category of a bill of quantities, e.g. a trade for budgeting.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> CostReference: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: CostReference) -> Reference.ItemCategory: ...
+    @final
+    class ProjectItem(Reference):
+        """
+        An item of a bill of quantities in another file; not in catalogues.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> ProjectItemReference: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: ProjectItemReference) -> Reference.ProjectItem: ...
+
+@final
+class ReferenceGroup:
+    """
+    References that belong together.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, title: str | None = None, references: SupportsGetItem[int, Reference] = ...) -> ReferenceGroup: ...
+    def __replace__(self, /, **changes) -> ReferenceGroup:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def references(self, /) -> tuple[Reference, ...]:
+        """
+        The references.
+        """
+    @property
+    def title(self, /) -> str | None:
+        """
+        Title.
         """
 
 @final
@@ -3203,7 +3962,8 @@ class TextSource:
 @final
 class Totals:
     """
-    The totals of a bill, a category or a lot group, and the agreed discounts.
+    The totals of a bill, a category, a lot group or a cost determination, and the
+    agreed discounts.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...

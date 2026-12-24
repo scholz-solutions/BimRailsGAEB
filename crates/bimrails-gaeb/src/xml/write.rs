@@ -35,7 +35,7 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
     let namespace = rules::value(Document::NAMESPACE, &cx).unwrap_or_default();
     let namespace = namespace
         .replace("{version}", document.version.number())
-        .replace("{phase}", cx.phase);
+        .replace("{phase}", cx.phase.split('.').next().unwrap_or_default());
     Ok(tree::write(&root, &namespace))
 }
 

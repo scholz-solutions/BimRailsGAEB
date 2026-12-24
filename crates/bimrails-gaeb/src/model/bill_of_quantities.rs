@@ -4,7 +4,8 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
-    FileFormat, Item, MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
+    FileFormat, Item, MarkupItem, MasterAgreementItems, SustainabilityIndicatorInfo, Text, Totals,
+    YesNo,
 };
 
 /// A bill of quantities (Leistungsverzeichnis).
@@ -74,13 +75,18 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/CtlgSustainability", since = "3.4", forbidden = "84")]
     pub sustainability_indicators: Vec<SustainabilityIndicatorInfo>,
     /// Cost types of the cost approaches of the items.
-    #[gaeb(path = "BoQInfo/CostType", since = "3.2", forbidden = "!80")]
+    #[gaeb(
+        path = "BoQInfo/CostType",
+        since = "3.2",
+        forbidden = "!50 !51 !52 !80"
+    )]
     pub cost_types: Vec<CostType>,
     /// Information about the quantity determination.
     #[gaeb(
         path = "31: QtyDetermInfo | BoQInfo/QtyDetermInfo",
         before = "31: DP",
-        since = "3.2"
+        since = "3.2",
+        forbidden = "50 51 52"
     )]
     pub quantity_determination: Option<QuantityDeterminationInfo>,
     /// Top level content.
@@ -136,14 +142,15 @@ pub enum TextCompleteness {
     Other(String),
 }
 
-/// One level of the ordinal number (Ordnungszahl).
+/// One level of the ordinal number (Ordnungszahl), or of the number of a cost
+/// element (role `cost`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
-    #[gaeb(path = "Type")]
+    #[gaeb(path = "Type", role = "@cost: cost")]
     pub kind: Option<BreakdownKind>,
     /// Name of the level.
-    #[gaeb(path = "LblBoQBkdn")]
+    #[gaeb(path = "@cost: LblOutline | LblBoQBkdn")]
     pub label: Option<String>,
     /// Number of characters.
     #[gaeb(path = "Length")]
@@ -160,13 +167,13 @@ pub struct Breakdown {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum BreakdownKind {
     /// Lot.
-    #[gaeb(value = "Lot")]
+    #[gaeb(value = "Lot", only = "!@cost")]
     Lot,
-    /// Level of the bill.
-    #[gaeb(value = "BoQLevel")]
+    /// Level of the bill or of the cost determination.
+    #[gaeb(value = "@cost: CELevel | BoQLevel")]
     Level,
-    /// Item.
-    #[gaeb(value = "Item")]
+    /// Item or cost element.
+    #[gaeb(value = "@cost: Element | Item")]
     Item,
     /// Index.
     #[gaeb(value = "Index")]
@@ -319,6 +326,10 @@ pub enum Entry {
     /// A markup item (Zuschlagsposition); only in `Content::Items`.
     #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31")]
     MarkupItem(MarkupItem),
+    /// Items for master agreements; only in `Content::Items`. The group has no
+    /// identifier of its own.
+    #[gaeb(path = "MastAgrItems", only = "<Items>", forbidden = "!50 !51 !52")]
+    MasterAgreementItems(MasterAgreementItems),
     /// A remark (Hinweistext).
     #[gaeb(path = "Remark", forbidden = "31")]
     Remark(Remark),
@@ -335,6 +346,7 @@ impl Entry {
             Self::Category(it) => &it.id,
             Self::Item(it) => &it.id,
             Self::MarkupItem(it) => &it.id,
+            Self::MasterAgreementItems(_) => &None,
             Self::Remark(it) => &it.id,
             Self::PerformanceDescription(it) => &it.id,
         };

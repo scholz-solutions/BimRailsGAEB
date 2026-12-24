@@ -372,6 +372,19 @@ def _rounded(quantity: Number) -> str | None:
     return f"{sign}{count // 1000}.{count % 1000:03}"
 
 
+def evaluate(text: str) -> str | None:
+    """The value of an expression, or `None` if it cannot be calculated."""
+    if not text:
+        return None
+    takeoff = Takeoff([])
+    try:
+        value = takeoff._free(text)
+        is_number = not isinstance(value, mpc) and mp.isfinite(value)
+    except (UnknownError, SyntaxError, TypeError, ValueError, ArithmeticError):
+        return None
+    return _rounded(value) if is_number else None
+
+
 def determine(document: Node) -> None:
     """Replaces the quantity of each takeoff that contains a calculation."""
     nodes = [

@@ -10,7 +10,9 @@ use crate::calc::{Amount, Computed};
 
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "31: id number index catalogue_assignments quantity_determination")]
+#[gaeb(
+    fields = "31: id number index catalogue_assignments quantity_determination | <Hourly>: id number index flags quantity predicted_quantity unit price total description catalogue_assignments"
+)]
 pub struct Item {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
@@ -54,17 +56,17 @@ pub struct Item {
     #[gaeb(
         path = "PredQty",
         forbidden = "84 | 3.2.. 83 85",
-        excludes = "billed_quantity"
+        excludes = "billed_quantity; <Hourly>: quantity"
     )]
     pub predicted_quantity: Option<String>,
     /// Billed quantity.
     #[gaeb(path = "BillQty", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub billed_quantity: Option<String>,
     /// Unit, e.g. `m2`.
-    #[gaeb(path = "QU", forbidden = "3.2.. 84")]
+    #[gaeb(path = "QU", forbidden = "3.2.. 84", values = "<Hourly>: h")]
     pub unit: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", forbidden = "84 | 3.2 31")]
+    #[gaeb(path = "CtlgAssign", forbidden = "84 | 3.2 31 | <Hourly> ..3.2")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Unit price.
     #[gaeb(path = ".", forbidden = "3.2.. 83")]
@@ -76,7 +78,7 @@ pub struct Item {
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub wage_range: Option<PriceRange>,
     /// Total after the discount; `None` if the item does not count.
-    #[gaeb(path = "IT", forbidden = "3.2.. 83")]
+    #[gaeb(path = "IT", before = "<Hourly>: CtlgAssign", forbidden = "3.2.. 83")]
     pub total: Computed<Option<Amount>>,
     /// VAT rate in percent, if it differs from that of the category or bill.
     #[gaeb(path = "VAT")]
@@ -88,7 +90,7 @@ pub struct Item {
     #[gaeb(path = "TimeQu", forbidden = "3.2.. 83")]
     pub time_quantity: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description")]
+    #[gaeb(path = "Description", before = "<Hourly>: CtlgAssign")]
     pub description: Option<Description>,
     /// Comments of the bidder.
     #[gaeb(path = "BidComm", forbidden = "3.2.. 83")]
@@ -106,11 +108,16 @@ pub struct Item {
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
-    /// Cost approaches, only in catalogues.
-    #[gaeb(path = "CostApproach", since = "3.2", forbidden = "!80")]
+    /// Cost approaches, only in catalogues and calculations.
+    #[gaeb(path = "CostApproach", since = "3.2", forbidden = "!50 !51 !52 !80")]
     pub cost_approaches: Vec<CostApproach>,
     /// Quantity determination (Mengenermittlung).
-    #[gaeb(path = "QtyDeterm", before = "31: CtlgAssign", since = "3.2")]
+    #[gaeb(
+        path = "QtyDeterm",
+        before = "31: CtlgAssign",
+        since = "3.2",
+        forbidden = "50 51 52"
+    )]
     pub quantity_determination: Option<QuantityDetermination>,
     /// Sustainability indicators.
     #[gaeb(path = "Sustainability/Indicator", since = "3.4")]
@@ -119,6 +126,9 @@ pub struct Item {
 
 /// A markup item (Zuschlagsposition): a markup in percent on other items.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    fields = "<ClientMarkup> <ContractorMarkup>: id number index items markup description catalogue_assignments"
+)]
 pub struct MarkupItem {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
@@ -141,6 +151,10 @@ pub struct MarkupItem {
     /// The item or performance description the text refers to.
     #[gaeb(path = ".", forbidden = "84")]
     pub text_source: Option<TextSource>,
+    /// Identifiers of the items the markup applies to, only for master
+    /// agreements.
+    #[gaeb(path = "RefItem/@IDRef", only = "<ClientMarkup> <ContractorMarkup>")]
+    pub items: Vec<String>,
     /// Which items the markup applies to.
     #[gaeb(path = "MarkupType", forbidden = "84")]
     pub kind: Option<MarkupKind>,
@@ -170,8 +184,64 @@ pub struct MarkupItem {
     pub alternative_bid_status: Option<AlternativeBidStatus>,
 }
 
+/// Items for master agreements (Rahmenverträge).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct MasterAgreementItems {
+    /// The items.
+    #[gaeb(path = "*")]
+    pub items: Vec<MasterAgreementItem>,
+}
+
+/// An item for a master agreement.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nearly all are items, which are the largest"
+)]
+pub enum MasterAgreementItem {
+    /// Hourly paid work (Stundenlohnarbeiten).
+    #[gaeb(path = "HourItem")]
+    Hourly(Item),
+    /// Material.
+    #[gaeb(path = "MaterialItem")]
+    Material(MaterialItem),
+    /// A markup set by the client.
+    #[gaeb(path = "MarkupItemOWN")]
+    ClientMarkup(MarkupItem),
+    /// A markup offered by the contractor.
+    #[gaeb(path = "MarkupItemCTR")]
+    ContractorMarkup(MarkupItem),
+}
+
+/// Material that is paid by its cost (Materialposition).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct MaterialItem {
+    /// Identifier within the file.
+    #[gaeb(path = "@ID")]
+    pub id: Option<String>,
+    /// The part of the ordinal number for this item.
+    #[gaeb(path = "@RNoPart")]
+    pub number: Option<String>,
+    /// Index of the ordinal number: one letter, digit or underscore.
+    #[gaeb(path = "@RNoIndex")]
+    pub index: Option<String>,
+    /// The total that the client expects.
+    #[gaeb(path = "PredIT")]
+    pub predicted_total: Option<String>,
+    /// Texts.
+    #[gaeb(path = "Description")]
+    pub description: Option<Description>,
+    /// Markup or markdown (Aufgebot, Abgebot) of the bidder in percent.
+    #[gaeb(path = "BidUpDownPct")]
+    pub markup: Option<String>,
+    /// Assignments to catalogues.
+    #[gaeb(path = "CtlgAssign", since = "3.3")]
+    pub catalogue_assignments: Vec<CatalogueAssignment>,
+}
+
 /// Flags that say what kind of item it is. Several can apply.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "<Hourly>: markup")]
 pub struct ItemFlags {
     /// Provisional item (Bedarfsposition).
     #[gaeb(path = "Provis", forbidden = "84")]
@@ -180,7 +250,7 @@ pub struct ItemFlags {
     #[gaeb(path = "ProvisAccpt", forbidden = "84 | 3.2.. 83 85")]
     pub provisional_accepted: Option<YesNo>,
     /// Lump sum item (Pauschalposition).
-    #[gaeb(path = "LumpSumItem", only = "<Item>", forbidden = "84")]
+    #[gaeb(path = "LumpSumItem", only = "<Item> <item>", forbidden = "84")]
     pub lump_sum: Option<YesNo>,
     /// The item is dropped.
     #[gaeb(path = "NotAppl", forbidden = "84 | 3.2.. 83 85")]
@@ -188,7 +258,7 @@ pub struct ItemFlags {
     /// The bidder offers no price for the item.
     #[gaeb(
         path = "NotOffered",
-        only = "3.2.. <Item>",
+        only = "3.2.. <Item> <item>",
         forbidden = "!84",
         values = "Yes"
     )]
@@ -200,10 +270,10 @@ pub struct ItemFlags {
     #[gaeb(path = "KeyIt", forbidden = "84")]
     pub key: Option<YesNo>,
     /// The bidder is asked for a breakdown of the unit price.
-    #[gaeb(path = "UPBkdn", only = "<Item>", forbidden = "84")]
+    #[gaeb(path = "UPBkdn", only = "<Item> <item>", forbidden = "84")]
     pub price_breakdown: Option<YesNo>,
     /// Markup items apply to the item.
-    #[gaeb(path = "MarkupIt", only = "<Item>", forbidden = "84")]
+    #[gaeb(path = "MarkupIt", only = "<Item> <item> <Hourly>", forbidden = "84")]
     pub markup: Option<YesNo>,
 }
 
@@ -457,7 +527,7 @@ pub struct Article {
     pub additional_texts: Vec<AdditionalText>,
 }
 
-/// A cost approach (Kostenansatz) of a catalogue item.
+/// A cost approach (Kostenansatz): the costs of one cost type per unit of the item.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostApproach {
     /// Key of the cost type.
@@ -472,9 +542,13 @@ pub struct CostApproach {
     /// Output, e.g. in m² per hour, by which the costs are divided.
     #[gaeb(path = "Performance")]
     pub performance: Option<String>,
-    /// Value in the currency of the bill.
+    /// Costs in the currency of the bill (Kalkulationswert).
     #[gaeb(path = "Value")]
     pub value: Option<String>,
+    /// Costs per unit of the cost type (Kosten pro Einheit): the value times the
+    /// output, divided by the quantity. Not in the XML.
+    #[gaeb()]
+    pub cost_per_unit: Computed<Option<String>>,
 }
 
 /// The quantity determination of an item.

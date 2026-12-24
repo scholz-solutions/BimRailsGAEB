@@ -5,7 +5,9 @@
 
 use super::{Transformation, Transformed};
 use crate::Error;
-use crate::model::{BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry};
+use crate::model::{
+    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, MasterAgreementItem,
+};
 
 /// A place in a bill of quantities.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -189,10 +191,29 @@ impl Levels<'_> {
                     item.number = Some(number(items, self.items, "items")?);
                     item.index = None;
                 }
+                Entry::MasterAgreementItems(group) => {
+                    for item in &mut group.items {
+                        items += u64::from(self.step);
+                        let (own, index) = number_of(item);
+                        *own = Some(number(items, self.items, "items")?);
+                        *index = None;
+                    }
+                }
                 Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
         }
         Ok(())
+    }
+}
+
+/// The number and the index of an item for a master agreement.
+fn number_of(item: &mut MasterAgreementItem) -> (&mut Option<String>, &mut Option<String>) {
+    match item {
+        MasterAgreementItem::Hourly(it) => (&mut it.number, &mut it.index),
+        MasterAgreementItem::Material(it) => (&mut it.number, &mut it.index),
+        MasterAgreementItem::ClientMarkup(it) | MasterAgreementItem::ContractorMarkup(it) => {
+            (&mut it.number, &mut it.index)
+        }
     }
 }
 
@@ -283,7 +304,12 @@ impl Content {
     /// content already has entries of the other kind.
     fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
         let is_category = |entry: &Entry| matches!(entry, Entry::Category(_));
-        let is_item = |entry: &Entry| matches!(entry, Entry::Item(_) | Entry::MarkupItem(_));
+        let is_item = |entry: &Entry| {
+            matches!(
+                entry,
+                Entry::Item(_) | Entry::MarkupItem(_) | Entry::MasterAgreementItems(_)
+            )
+        };
         let own = self.entries_mut();
         if is_category(entry) {
             if own.iter().any(is_item) {

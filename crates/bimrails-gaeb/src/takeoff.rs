@@ -77,6 +77,14 @@ pub(crate) fn quantities(items: &[Vec<String>]) -> Vec<Option<Known<Number>>> {
     ranges.iter().cloned().map(quantity).collect()
 }
 
+/// Calculates an expression that is not in a row. There is no result if it is not
+/// an expression.
+pub(crate) fn expression(text: &str) -> Known<Number> {
+    let (text, _) = text.split_once('=').unwrap_or((text, ""));
+    let formula = tokens(&format!("{text}=")).map_or(Formula::Unknown, Formula::Free);
+    formula.value(&|_| Value::UNKNOWN).rounded()
+}
+
 /// A row, split into its columns.
 struct Row {
     columns: Vec<char>,

@@ -3,18 +3,19 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty, Currency,
-    IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
+    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty,
+    CostDetermination, Currency, IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
 };
 use crate::node::{self, Part};
 
 /// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-/// or the quantity determination for one (phase 31).
+/// its calculation (phase 52) or quantity determination (phase 31), or the
+/// costs of a construction project (phases 50 and 51).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[gaeb(
     root = "GAEB",
     namespace = "3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project phase award owner contractor bill_of_quantities"
+    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
@@ -27,7 +28,7 @@ pub struct Document {
     #[gaeb(path = "31: QtyDeterm/PrjInfo | PrjInfo", forbidden = "3.2 31")]
     pub project: Option<Project>,
     /// Exchange phase.
-    #[gaeb(path = "31: QtyDeterm/DP | Award/DP")]
+    #[gaeb(path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | Award/DP")]
     pub phase: Phase,
     /// Information about the award.
     #[gaeb(path = "31: QtyDeterm/. | Award/AwardInfo", forbidden = "3.2 31")]
@@ -62,9 +63,13 @@ pub struct Document {
     /// Additional texts of the award.
     #[gaeb(path = "Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
-    /// The bill of quantities.
+    /// The bill of quantities. Those that belong to a cost determination are in
+    /// [`CostDetermination::bills_of_quantities`].
     #[gaeb(path = "31: QtyDeterm/. | Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
+    /// The cost determination or the construction cost catalogue.
+    #[gaeb(path = "ElementalCosting/.", only = "50 51")]
+    pub cost_determination: Option<CostDetermination>,
     /// A change of the wages and the prices it applies to.
     #[gaeb(path = "Award/WgChange")]
     pub wage_change: Option<WageChange>,
@@ -156,13 +161,30 @@ impl Version {
     }
 }
 
-/// Exchange phase of a bill of quantities.
+/// Exchange phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]
 pub enum Phase {
     /// 31, quantity determination (Mengenermittlung); not in 3.1. The only phase of
     /// 3.3 edition 2023-01.
     #[gaeb(value = "31", since = "3.2")]
     QuantityDetermination,
+    /// 50.1, construction cost catalogue (Baukostenkatalog) whose sections and
+    /// elements have only the part of the number for their level.
+    #[gaeb(value = "50.1", only = "3.3-2021 3.4")]
+    CostCatalogue1,
+    /// 50.2, construction cost catalogue whose sections and elements have the
+    /// full number.
+    #[gaeb(value = "50.2", only = "3.3-2021 3.4")]
+    CostCatalogue2,
+    /// 51.1, cost determination (Kostenermittlung) with numbers as in 50.1.
+    #[gaeb(value = "51.1", only = "3.3-2021 3.4")]
+    CostDetermination1,
+    /// 51.2, cost determination with numbers as in 50.2.
+    #[gaeb(value = "51.2", only = "3.3-2021 3.4")]
+    CostDetermination2,
+    /// 52, calculation of a bill of quantities (Kalkulationsdaten); not in 3.1.
+    #[gaeb(value = "52", only = "3.2..3.3-2021 3.4")]
+    Calculation,
     /// 80, catalogue (LV-Katalog); not in 3.1.
     #[gaeb(value = "80", only = "3.2..3.3-2021 3.4")]
     Catalogue,

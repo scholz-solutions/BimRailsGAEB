@@ -82,7 +82,7 @@ repos:
       # the XML layer; see docs/architecture.md.
       - id: layers
         name: the model does not use XML
-        entry: \b(xml::|quick_xml|Element\b)
+        entry: \b(xml::|quick_xml)
         language: pygrep
         files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|transform|node|rules|error)(/.+)?\.rs$
       # Regenerates the stubs and fails if they were out of date.

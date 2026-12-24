@@ -41,6 +41,7 @@ pub(crate) struct Container {
     pub(crate) elements: Option<String>,
     /// A condition and the names of the only fields that are allowed where it
     /// holds, e.g. `31: id number`. It is short for `forbidden` on all others.
+    /// Several are separated by `|`.
     fields: Option<String>,
 }
 
@@ -55,15 +56,18 @@ impl Container {
         let Some(fields) = &self.fields else {
             return Ok(Cond::default());
         };
-        let (when, fields) = fields.split_once(": ").ok_or("expected a condition")?;
-        let fields: Vec<_> = fields.split_whitespace().collect();
-        if let Some(unknown) = fields.iter().find(|f| !names.iter().any(|n| n == *f)) {
-            return Err(format!("unknown field `{unknown}`"));
-        }
-        if fields.contains(&name) {
-            return Ok(Cond::default());
-        }
-        Cond::parse(when)
+        fields.split('|').try_fold(Cond::default(), |cond, list| {
+            let (when, fields) = list.split_once(": ").ok_or("expected a condition")?;
+            let fields: Vec<_> = fields.split_whitespace().collect();
+            if let Some(unknown) = fields.iter().find(|f| !names.iter().any(|n| n == *f)) {
+                return Err(format!("unknown field `{unknown}`"));
+            }
+            Ok(if fields.contains(&name) {
+                cond
+            } else {
+                cond.or(Cond::parse(when)?)
+            })
+        })
     }
 }
 
@@ -76,6 +80,8 @@ pub(crate) struct Field {
     /// Elements that lead to the value, e.g. `Award/DP`, `RefItem/@IDRef` or
     /// `@ID`. `.` stands for the element itself: its text, or the fields of a
     /// struct. With `*`, the values are the children, named by their variants.
+    /// Only a calculated value can have none; it is not in the XML.
+    #[darling(default)]
     path: String,
     /// Name for the use of the value here, e.g. `formatted`. Conditions inside
     /// the value test it with `@formatted`.
@@ -198,7 +204,8 @@ impl Field {
     }
 
     fn binding(&self) -> Tokens {
-        let path = valued(Some(&self.path), |t| Ok(path(t)))?;
+        let own = Some(self.path.as_str()).filter(|path| !path.is_empty());
+        let path = valued(own, |t| Ok(path(t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
         let before = valued(self.before.as_deref(), |t| Ok(quote!(#t)))?;
         let plain = cond(self.plain.as_deref())?;

@@ -15,6 +15,14 @@ def canonical(document: etree._Element) -> str:
     return etree.tostring(document, method="c14n").decode()
 
 
+def _remove_empty_lists(document: etree._Element) -> None:
+    """Removes lists without entries, which the library writes without an element."""
+    for empty in ["CtlgAttachment", "ECCtgy/{*}ECBody"]:
+        for node in document.findall(f".//{{*}}{empty}"):
+            if len(node) == 0:
+                next(node.iterancestors()).remove(node)
+
+
 def expected(document: etree._Element) -> str:
     """The XML that the library has to write for a document.
 
@@ -22,10 +30,7 @@ def expected(document: etree._Element) -> str:
     that `read_str` drops according to its documentation.
     """
     document = etree.fromstring(canonical(calculated(document)))
-    for bill in document.iter("{*}BoQ"):
-        # A list without entries has no element of its own.
-        for empty in bill.xpath("*[local-name() = 'CtlgAttachment'][not(*)]"):
-            bill.remove(empty)
+    _remove_empty_lists(document)
     for node in document.iterfind(".//{*}Attachment/{*}Type"):
         # Both texts stand for the same format.
         node.text = "jpeg" if node.text == "jpg" else node.text
@@ -39,13 +44,20 @@ def expected(document: etree._Element) -> str:
     return canonical(document)
 
 
+def _kind(phase: str) -> str:
+    """The element that contains the content of a file."""
+    return {"31": "QtyDeterm", "50": "ElementalCosting", "51": "ElementalCosting"}.get(
+        phase[:2], "Award"
+    )
+
+
 def as_other(
     document: etree._Element, own: tuple[Edition, str], other: tuple[Edition, str]
 ) -> etree._Element:
     """The same content as a file of another version and phase."""
     (own_edition, own_phase), (edition, phase) = own, other
-    if (own_phase == "31") != (phase == "31"):
-        # Phase 31 has the same content in other places, which the library knows.
+    if _kind(own_phase) != _kind(phase):
+        # These have the same content in other places, which the library knows.
         version = getattr(Version, edition.name)
         moved = read_str(canonical(document)).__replace__(version=version, phase=phase)
         return etree.fromstring(write_string(moved))

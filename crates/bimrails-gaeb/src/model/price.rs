@@ -15,20 +15,26 @@ pub struct Currency {
     pub label: Option<String>,
 }
 
-/// The unit price of an item or a sub-description.
+/// The unit price of an item, a sub-description or a cost element.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "<Hourly>: unit | @cost: unit")]
 pub struct Price {
     /// Unit price.
-    #[gaeb(path = "UP")]
+    #[gaeb(path = "UP", before = "<Hourly>: CtlgAssign")]
     pub unit: Option<String>,
     /// Unit price for quantities above 110 % of the tendered quantity.
-    #[gaeb(path = "UP110", only = "<Item>", forbidden = "84", requires = "unit")]
+    #[gaeb(
+        path = "UP110",
+        only = "<Item> <item>",
+        forbidden = "84",
+        requires = "unit"
+    )]
     pub above_110: Option<String>,
     /// Components of the unit price. Their names are in the bill.
     #[gaeb(path = "UPComp#", requires = "unit")]
     pub components: [Option<String>; 6],
     /// Discount in percent.
-    #[gaeb(path = "DiscountPcnt", only = "<Item>", requires = "unit")]
+    #[gaeb(path = "DiscountPcnt", only = "<Item> <item>", requires = "unit")]
     pub discount_percent: Option<String>,
 }
 
@@ -46,7 +52,8 @@ pub struct PriceRange {
     pub to: Option<String>,
 }
 
-/// The totals of a bill, a category or a lot group, and the agreed discounts.
+/// The totals of a bill, a category, a lot group or a cost determination, and the
+/// agreed discounts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Totals {
     /// Sum of the content, before any discount.
