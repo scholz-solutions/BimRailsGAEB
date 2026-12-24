@@ -1,4 +1,4 @@
-"""A file is worked on until it is ready. README.md says what each test is for."""
+"""A file is worked on until it is ready. README.md explains each test."""
 
 import re
 from collections.abc import Callable
@@ -64,16 +64,16 @@ def test_each_phase_can_be_reached_step_by_step(
     version = getattr(Version, edition.name)
     note(f"from {own_edition.version} {own_phase}")
 
-    # The phase comes first. Then the file is saved and opened after each step,
-    # though it is not complete yet and has more than the phase allows.
+    # Change the phase first. Then save and reopen the file after each step, although
+    # it is still incomplete and contains more than the phase allows.
     work = source.__replace__(phase=phase)
     steps = data.draw(st.permutations(steps_to_a_valid_file(phase)))
     for step in steps:
         work = read_str(write_string(step(work)))
     document, _ = convert(work, version=version, phase=phase)
     problem = schemas.load(edition, phase).problem(write_string(document))
-    # Another version may allow only shorter texts, or other values. And with a
-    # price of billions, a total has more digits than any version allows.
+    # Two problems are accepted: another version may allow only shorter texts or
+    # other values, and a price in the billions may give a total too many digits.
     is_limit = re.search(r"\[facet|is not a valid value", problem or "")
     is_too_large = any(it.total is None for it in find(document, Totals))
     assert problem is None or is_too_large or (is_limit and own_edition != edition), (
@@ -88,7 +88,7 @@ def test_each_phase_can_be_reached_step_by_step(
 
 
 class Row(NamedTuple):
-    """An entry of the bill, and the categories it is in."""
+    """An entry of the bill, with the identifiers of the categories it is in."""
 
     above: tuple[str, ...]
     id: str
@@ -97,8 +97,8 @@ class Row(NamedTuple):
 
 
 def _rows(content: Any, above: tuple[str, ...] = ()) -> list[Row]:
-    """The bill from top to bottom."""
-    # Each variant holds its value as the only part.
+    """The entries of the bill from top to bottom."""
+    # The value of a variant is its only element.
     entries: Any = content[0] if content else ()
     rows: list[Row] = []
     for entry in entries:
@@ -116,7 +116,7 @@ def _bill(document: Document) -> list[Row]:
 
 
 def _parts(document: Document) -> dict[str | None, Any]:
-    """Each entry of the bill as it is, without its place and number."""
+    """The entries of the bill by identifier, without their place and number."""
     parts: dict[str | None, Any] = {}
     for kind in (Category, Item, MarkupItem, Remark, PerformanceDescription):
         for value in find(document, kind):
@@ -150,7 +150,7 @@ def _new_entry(id: str, is_category: bool) -> Entry:
 def _moved(
     rows: list[Row], entry: list[Row], place: dict[str, str]
 ) -> list[Row] | None:
-    """The bill with the entry and all in it at a place; none if it is not one."""
+    """The bill with the entry at a place, or `None` if it cannot go there."""
     before, into = place.get("before"), place.get("into")
     target = next((row for row in rows if row.id == (before or into)), None)
     if place and (target is None or (into and target.kind != "Category")):
@@ -164,7 +164,7 @@ def _moved(
         at = 1 + max(
             i for i, row in enumerate(rows) if target.id in (*row.above, row.id)
         )
-    # GAEB has either categories or items in a category.
+    # A category contains either categories or items.
     kinds = {row.kind for row in rows if row.above == above} | {entry[0].kind}
     if {"Category", "Item"} <= kinds:
         return None
@@ -183,7 +183,7 @@ def _with_levels(document: Document, count: int) -> Document:
 
 
 def _numbers(document: Document) -> list[str]:
-    """The whole number of each category and item, from top to bottom."""
+    """The full ordinal number of each category and item, from top to bottom."""
     rows = _bill(document)
     lengths = {"Category": 2, "Item": 4}
     numbered = [row for row in rows if row.kind in lengths]
@@ -193,7 +193,7 @@ def _numbers(document: Document) -> list[str]:
 
 
 class Change(NamedTuple):
-    """A change of the bill, with the library and with the list of the test."""
+    """A change made with the library, and the result the test expects."""
 
     apply: Callable[[], Document]
     wanted: list[Row] | None
@@ -244,7 +244,7 @@ def test_a_new_structure_keeps_all_the_work(
         after = _parts(document)
         assert all(after[id] == before[id] for id in after.keys() & before.keys())
 
-    # New numbers: each entry has its own, and they ascend from top to bottom.
+    # The new numbers are unique and ascend from top to bottom.
     depth = max((len(row.above) for row in _bill(document)), default=0)
     assume(depth <= 5)
     parts = _parts(document)
@@ -255,6 +255,6 @@ def test_a_new_structure_keeps_all_the_work(
     numbers = _numbers(document)
     assert numbers == sorted(set(numbers))
 
-    # The structure is right. Only references to removed entries may be wrong.
+    # The file is valid, except for references to removed entries.
     problem = schema.problem(write_string(document))
     assert problem is None or problem.endswith("to no ID"), problem

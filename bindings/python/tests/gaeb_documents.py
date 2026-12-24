@@ -1,7 +1,7 @@
 """Hypothesis strategy for GAEB documents that are valid by their XSD.
 
-The schema is the only source: every element, attribute and value is drawn
-from its declaration, independent of the model of the library.
+Every element, attribute and value is drawn from its declaration in the schema,
+independently of the model of the library.
 """
 
 from collections.abc import Callable
@@ -20,30 +20,30 @@ from xmlschema.names import (
 )
 from xmlschema.validators import XsdElement, XsdGroup, XsdUnion
 
-# Elements, groups, attributes and types of a schema. `Any`, because the
-# annotations of xmlschema do not tell simple from complex types.
+# An element, group, attribute or type of a schema. It is `Any` because the
+# annotations of xmlschema do not distinguish simple and complex types.
 Component: TypeAlias = Any
 
-# Longest text drawn unless it has the maximum length, places of the schema a
-# document is made to contain, and elements after which no optional content is
-# added.
+# Length of random texts. Some texts have the maximum length of the schema instead.
 MAX_TEXT = 12
+# How many places of the schema are picked for the document to contain.
 MAX_PLACES = 20
+# Beyond this many elements, only required content is added.
 MAX_ELEMENTS = 200
-# Lists and tables nest without a limit; `read_str` allows 64 elements. Here is
-# room for the required content of the last element.
+# Beyond this depth, only required content is added. Lists and tables can nest
+# without limit, but `read_str` accepts at most 64 levels.
 MAX_DEPTH = 40
-# How much of the optional content an element has, in tenths.
+# How much of its optional content an element gets, in tenths.
 FILL = st.sampled_from([1, 1, 1, 8])
 
-# Large enough for quantities and prices.
+# Largest everyday quantity or price.
 EVERYDAY = 250
-# What references are meant for; the schema allows any identifier.
+# The elements that references are meant for. The schema allows any identifier.
 TARGETS = {"RefLotNo": "BoQCtgy", "RefItem": "Item"}
 
 SIGNATURE = "{http://www.w3.org/2000/09/xmldsig#}Signature"
 
-# All characters of XML 1.0; often those with a special meaning in XML.
+# All characters of XML 1.0, with a preference for those with a special meaning.
 TEXT = st.sampled_from("aB0&<>\"' \t\n\r\u00a0ä€😀") | st.characters(
     codec="utf-8",
     exclude_categories=["Cc", "Cs"],
@@ -69,7 +69,7 @@ def _decimals(simple: Component) -> st.SearchStrategy[str]:
     limit = 10 ** ((total.value if total is not None else 12) - places) - 1
     low = -limit if simple.min_value is None else simple.min_value
     high = limit if simple.max_value is None else simple.max_value
-    # Mostly those of everyday life, whose products and sums have a place too.
+    # Mostly everyday numbers, whose products and sums stay within the limits.
     usual = st.just((max(low, min(0, high)), min(high, EVERYDAY)))
     ranges = st.one_of(usual, usual, usual, st.just((low, high)))
     numbers = st.tuples(ranges, st.integers(0, places)).flatmap(
@@ -80,9 +80,9 @@ def _decimals(simple: Component) -> st.SearchStrategy[str]:
 
 
 def _floats(simple: Component) -> st.SearchStrategy[str]:
-    """Numbers in single precision; smaller ones would count as zero."""
+    """Numbers in single precision, without subnormal ones, which may become zero."""
     special = {"inf": "INF", "-inf": "-INF", "nan": "NaN"}
-    # NaN is not within any range, but not every validator refuses it.
+    # NaN is outside of every range, but some validators accept it.
     ranged = simple.min_value is not None or simple.max_value is not None
     numbers = st.floats(width=32, allow_nan=not ranged, allow_subnormal=False)
     texts = st.builds(format, numbers, st.sampled_from(["", "E"]))
@@ -119,16 +119,16 @@ def _values(simple: Component) -> st.SearchStrategy[str]:
 
 
 def _content(declaration: Component) -> Component:
-    """The group of the content of an element, or the type of its text."""
+    """The group of an element's content, or the type of its text."""
     kind = declaration.type
     return kind if kind.is_simple() else kind.content
 
 
 def _parts(part: Component) -> list[Component]:
-    """The parts of a group; the one part of an element is its group.
+    """The parts of a group. An element has one part, the group of its content.
 
-    The digital signature of version 3.1 is left out: the library does not
-    support it on purpose.
+    The digital signature of version 3.1 is left out, because the library
+    deliberately does not support it.
     """
     if isinstance(part, XsdElement):
         group = _content(part)
@@ -157,7 +157,7 @@ def _places(root: Component) -> list[tuple[Component, ...]]:
 
 
 class _Builder:
-    """Draws one document with `document`; the other methods are its parts."""
+    """Draws one document. The entry point is `document`."""
 
     def __init__(self, draw: st.DrawFn, fixed: dict[str, str]) -> None:
         self.draw = draw
@@ -170,13 +170,13 @@ class _Builder:
         self.references: list[tuple[etree._Element, str]] = []
 
     def document(self, root: Component) -> etree._Element:
-        # Purely random documents hardly get to the depths of the schema. So
-        # some places are drawn first; the document contains each if it can.
+        # Purely random documents rarely reach the deep parts of the schema. So
+        # some places are picked first, and the document contains them if it can.
         place = st.sampled_from(_places(root))
         count = self.draw(st.integers(0, MAX_PLACES))
         self.wanted = {part for _ in range(count) for part in self.draw(place)}
         document = self.element(root)
-        # Only the complete document has all IDs to refer to.
+        # References are filled in at the end, when all IDs exist.
         for node, name in self.references:
             if not self.ids:
                 reject()
@@ -188,15 +188,15 @@ class _Builder:
         return document
 
     def is_full(self) -> bool:
-        """Whether to add only required content."""
+        """Whether only required content may still be added."""
         return self.count >= MAX_ELEMENTS or self.depth >= MAX_DEPTH
 
     def optional(self, fill: int) -> bool:
-        """Whether to add optional content, in `fill` of ten cases."""
+        """Whether to add optional content: yes in `fill` out of ten cases."""
         return not self.is_full() and self.draw(st.integers(0, 9)) >= 10 - fill
 
     def take(self, part: Component) -> bool:
-        """Whether a part is wanted, once."""
+        """Whether a part is still wanted. Only the first call returns true."""
         wanted = part in self.wanted
         self.wanted.discard(part)
         return wanted
@@ -206,7 +206,7 @@ class _Builder:
         node = etree.Element(
             declaration.name, nsmap={None: declaration.target_namespace}
         )
-        # Some elements are almost complete, so that all of their parts meet.
+        # Some elements are almost complete, so that all their parts occur together.
         fill = self.draw(FILL)
         for name, attribute in declaration.attributes.items():
             if (
@@ -237,7 +237,7 @@ class _Builder:
         else:
             values = _values(simple)
             if name in {"ID", "Key"}:
-                # `xs:unique`
+                # The schema requires these to be unique (`xs:unique`).
                 values = values.filter(lambda v: (name, v.strip()) not in self.keys)
             value = self.draw(values)
             self.keys.add((name, value.strip()))

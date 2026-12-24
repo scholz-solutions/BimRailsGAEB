@@ -1,27 +1,34 @@
-//! Reading, writing and transforming GAEB DA XML through a central model.
+//! Reads, edits and writes GAEB DA XML, the format in which the German
+//! construction industry exchanges bills of quantities.
+//!
+//! [`read_str`] turns a file into a [`Document`] and [`write_string`] turns it
+//! back into XML. The same types serve all versions (3.1 to 3.4) and the phases
+//! 80 to 87. [`Document::edit`] and [`Document::find`] reach values at any
+//! depth. A [`Transformation`] such as [`Convert`] makes a new document out of
+//! an old one.
+//!
+//! The library does not check documents against the GAEB schemas.
+//!
+//! # Examples
+//!
+//! Making a tender out of a cost estimate:
+//!
+//! ```
+//! use bimrails_gaeb::{
+//!     Convert, Error, Phase, Transformation, Transformed, read_str, write_string,
+//! };
+//!
+//! fn tender(cost_estimate: &str) -> Result<String, Error> {
+//!     let estimate = read_str(cost_estimate)?;
+//!     let convert = Convert::to_phase(Phase::RequestForBids);
+//!     let Transformed { document, .. } = convert.apply(estimate)?;
+//!     write_string(&document)
+//! }
+//! ```
 
 #![forbid(unsafe_code)]
 
-// Where to change what:
-//
-// Import (`xml::read`) -> model -> export (`xml::write`):
-//
-// - `model`: what GAEB data means, and by annotations which rules apply to it
-//   and where it is in the XML. All that works on documents works on the model
-//   and knows nothing of XML:
-//   - `rules`: which conditions and rules an annotation can state.
-//   - `node`: how values within others are found and changed.
-//   - `calc`: building blocks for amounts: product, percentage, reduction, sum,
-//     tax. `model::calculation` says which field is calculated from what.
-//   - `transform`: what turns one document into another: a phase, a version, the
-//     answers of a bid.
-// - `xml`: how the annotations are read and written. It knows no field or type
-//   of the model; the code between both is made by `#[derive(Gaeb)]`.
-//
-// What changes for the same reason is in one place, however long it is. Split by
-// reasons for a change, not by size or by the order of steps.
-//
-// A hook (`layers`) checks that the model does not use `xml`.
+// Which module does what: see `docs/architecture.md`.
 
 mod calc;
 mod error;

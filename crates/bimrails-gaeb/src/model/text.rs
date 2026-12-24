@@ -1,20 +1,19 @@
-//! Texts: the small HTML subset of GAEB, and the texts of items with their
+//! Texts in the HTML subset of GAEB, including the texts of items with their
 //! text complements.
 //!
-//! One [`Text`] serves all places and all parts of a text, as the elements of
-//! HTML do. What it may contain depends on its element and on the place, given
-//! by the role of the field:
+//! [`Text`] stands for a whole text as well as for each part of it. The role of
+//! the field decides what it may contain:
 //!
 //! | Role | Text | allows |
 //! |---|---|---|
 //! | none | multiline text (`tgMLText`) | paragraphs, divisions, line breaks |
 //! | `formatted` | formatted text (`tgFText`) | also lists, tables, images, page breaks |
 //! | `detail` | long text of an item (`tgFTextTC`) | also text complements |
-//! | `cost` | description of a cost type | as without a role |
+//! | `cost` | description of a cost type | the same as without a role |
 //! | `parts` | short or long text of a description | texts, text complements, attachments |
 //!
-//! In phase 84 a `detail` text keeps no text of its own, only its structure,
-//! its attributes and the text complements.
+//! In a bid (84), a `detail` text keeps its structure, its attributes and the
+//! text complements, but not the text itself.
 
 use bimrails_gaeb_derive::Gaeb;
 
@@ -74,10 +73,11 @@ pub struct Text {
     pub row_span: Option<String>,
 }
 
-/// Part of a text; the rules say which part may contain which.
+/// A part of a text. Which parts are allowed depends on the text around them.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum TextNode {
-    /// Text of a description; in a short text only multiline text.
+    /// Text of a description. In a short text, only paragraphs, divisions and
+    /// line breaks are allowed in it.
     #[gaeb(
         path = "<outline>: TextOutlTxt | Text",
         role = "<detail>: detail | multiline",
@@ -105,8 +105,8 @@ pub enum TextNode {
         forbidden = "84 @detail"
     )]
     Span(Span),
-    /// Unordered list; in 3.1 lists are nested directly, since 3.2 in
-    /// list items.
+    /// Unordered list. A nested list is a child of the outer list in 3.1, and
+    /// of a list item since 3.2.
     #[gaeb(
         path = "ul",
         only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
@@ -127,7 +127,7 @@ pub enum TextNode {
         only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<List> !<OrderedList> !<rows>"
     )]
     Table(Table),
-    /// Header cell of a table row; without text complements.
+    /// Header cell of a table row; cannot contain text complements.
     #[gaeb(
         path = "th",
         role = "formatted",
@@ -173,7 +173,7 @@ pub enum TextNode {
 /// A piece of text with one style.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Span {
-    /// The text, white space kept.
+    /// The text, including its white space.
     #[gaeb(path = ".", raw)]
     pub text: String,
     /// CSS class.
@@ -222,7 +222,7 @@ pub struct Table {
 /// An embedded image.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Image {
-    /// The encoded image data, white space kept.
+    /// The encoded image data, including white space.
     #[gaeb(path = ".", raw)]
     pub data: String,
     /// Horizontal alignment.
@@ -251,7 +251,7 @@ pub struct Image {
     pub encoding: Option<String>,
 }
 
-/// Horizontal alignment; not every place knows all of them.
+/// Horizontal alignment. Not every element allows all of these.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Align {
     /// Left.
@@ -340,7 +340,7 @@ pub struct AdditionalText {
 /// description or sub-description.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Description {
-    /// Identifier; kept from phase 83 to 84.
+    /// Identifier. It is the same in tender (83) and bid (84).
     #[gaeb(path = "@ID", since = "3.2")]
     pub id: Option<String>,
     /// Key of the standard text library STLB-Bau.
@@ -408,7 +408,7 @@ pub struct TextComplement {
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
-    /// Identifier; kept from phase 83 to 84.
+    /// Identifier. It is the same in tender (83) and bid (84).
     #[gaeb(path = "@ID", since = "3.2")]
     pub id: Option<String>,
     /// Number of the mark in the text.
@@ -417,7 +417,7 @@ pub struct TextComplement {
     /// Who completes it.
     #[gaeb(path = "@Kind", values = "Bidder Owner")]
     pub completed_by: Option<PartyRole>,
-    /// Not completed.
+    /// Marks a complement that has not been filled in.
     #[gaeb(path = "@Empty", values = "Yes")]
     pub empty: Option<YesNo>,
     /// Identifier of the STLB-Bau characteristic.

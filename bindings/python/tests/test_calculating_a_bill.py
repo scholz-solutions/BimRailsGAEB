@@ -1,4 +1,4 @@
-"""The amounts of a bill of quantities. README.md says what each test is for."""
+"""The amounts of a bill of quantities. README.md explains each test."""
 
 from collections.abc import Iterator
 from decimal import Decimal
@@ -30,10 +30,10 @@ from hypothesis import strategies as st
 from lxml import etree
 
 YES = st.sampled_from([None, None, None, "Yes"])
-# Many of these lead to half cents and to cents left over.
+# Many of these lead to half cents, or to cents left over when splitting.
 QUANTITIES = st.sampled_from(["1", "3", "0.5", "73.789", "0.001", "12.345"])
 USUAL = ["9.77", "0.01", "0.005", "150", "333.33", "-20.5"]
-# With the last one, some totals have more digits than GAEB allows.
+# The last price gives some totals more digits than GAEB allows.
 PRICES = st.sampled_from([*USUAL * 3, "9999999999.99"])
 AMOUNTS = st.sampled_from(["0.01", "150", "333.33", "-20.5"])
 PERCENT = st.sampled_from(["1.5", "10", "33.333333", "-5", "0"])
@@ -153,7 +153,7 @@ def test_all_amounts_are_right_to_the_cent(
     note(written)
     assert written == canonical(calculated(etree.fromstring(written)))
 
-    # What the user sees is what the partner gets.
+    # The amounts in the document are the same as in the file.
     (shown,) = [it.totals for it in find(document, BillOfQuantities)]
     for path, amount in {"Total": shown.total, "TotalGross": shown.total_gross}.items():
         sent = etree.fromstring(written).findtext(

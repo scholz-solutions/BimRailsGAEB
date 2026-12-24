@@ -1,7 +1,7 @@
 """The official GAEB DA XML schemas of the phases 80 to 87.
 
-They are copyrighted and not part of the repository, so they are downloaded
-from gaeb.de once and checked against a pinned checksum.
+They are under copyright and therefore not part of the repository. The first run
+downloads them from gaeb.de and compares them with pinned checksums.
 """
 
 import hashlib
@@ -35,7 +35,7 @@ class Edition(NamedTuple):
         return f"V{self.version.replace('.', '_')}{year}"
 
     def header(self, phase: str) -> dict[str, str]:
-        """The texts of the elements that say what a file is."""
+        """The texts of the elements that name the version and phase of a file."""
         return {"Version": self.version, "VersDate": self.date, "DP": phase}
 
     def namespace(self, phase: str) -> str:
@@ -90,10 +90,10 @@ EDITIONS = [
 ]
 
 
-# Every version and phase there is.
+# All supported versions and phases.
 CASES = [(edition, phase) for edition in EDITIONS for phase in edition.phases.split()]
 
-# Runs a test once for each of them.
+# Runs a test once per version and phase.
 each_version_and_phase = pytest.mark.parametrize(
     ("edition", "phase"),
     [pytest.param(e, p, id=f"{e.version}-{e.date}-X{p}") for e, p in CASES],
@@ -136,7 +136,7 @@ class Schema(NamedTuple):
     validator: etree.XMLSchema
 
     def problem(self, xml: str) -> str | None:
-        """Why the XML is not valid; none if it is."""
+        """Why the XML is not valid, or `None` if it is."""
         document = etree.fromstring(xml)
         ids = {node.get("ID", "").strip(XML_SPACE) for node in document.iter()}
         for node in document.iter():
@@ -150,12 +150,12 @@ class Schema(NamedTuple):
         if self.validator.validate(document):
             return None
         why = str(self.validator.error_log[0])
-        # libxml2 knows only the letters of the 4th edition of XML 1.0 in an ID.
+        # In an ID, libxml2 accepts only the letters of the 4th edition of XML 1.0.
         return None if "xs:ID" in why and not why.isascii() else why
 
 
 class Schemas:
-    """The schemas, each loaded when it is first needed."""
+    """Loads each schema when it is first needed."""
 
     def __init__(self, folder: Path) -> None:
         self._folder = folder
@@ -165,7 +165,7 @@ class Schemas:
         """The schema of a version and phase."""
         path = _schema_path(edition, phase, self._folder)
         if path not in self._loaded:
-            # The schemas of version 3.4 have restrictions that are not quite valid.
+            # `lax`, because some restrictions in the schemas of 3.4 are invalid.
             root = xmlschema.XMLSchema10(path, validation="lax").elements["GAEB"]
             validator = etree.XMLSchema(etree.parse(path))
             self._loaded[path] = Schema(root, validator)

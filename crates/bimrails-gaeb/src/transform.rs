@@ -1,16 +1,16 @@
-//! Transformations: what turns one document into another.
+//! Transformations, which make a new document out of an old one.
 //!
-//! | Transformation | does |
+//! | Transformation | Effect |
 //! |---|---|
-//! | [`Convert`] | takes the document to another version or phase |
-//! | [`TakeOverBid`] | puts the answers of a bid into the tender |
+//! | [`Convert`] | changes the version or phase |
+//! | [`TakeOverBid`] | copies the answers of a bid into the tender |
 //! | [`Move`], [`Insert`], [`Remove`] | change the structure of the bill |
-//! | [`Renumber`] | numbers the entries by their order |
+//! | [`Renumber`] | renumbers the entries in their current order |
 //! | a closure | changes values, e.g. with [`Document::edit`] |
 //!
-//! All of them work on the model, never on the XML. So a version needs no
-//! conversion to each other version, only the annotations of the model that
-//! reading and writing need anyway.
+//! They work on the model and never see XML. There is no converter per pair of
+//! versions, because [`Convert`] uses the same annotations as reading and
+//! writing.
 
 mod bid;
 mod convert;
@@ -25,14 +25,14 @@ pub use structure::{Insert, Move, Place, Remove, Renumber};
 use crate::Error;
 use crate::model::Document;
 
-/// A step that turns one document into another.
+/// A step that makes a new document out of an old one.
 ///
-/// Closures that change a document are transformations, and so are lists of
-/// transformations, which are applied one after the other.
+/// Closures of the type `Fn(&mut Document)` are transformations. So are slices
+/// of transformations, which are applied in order.
 ///
 /// # Examples
 ///
-/// From the tender and a bid to the order:
+/// Making an order out of a tender and a bid:
 ///
 /// ```
 /// use bimrails_gaeb::{
@@ -40,7 +40,7 @@ use crate::model::Document;
 /// };
 ///
 /// fn order(tender: Document, bid: Document) -> Result<Transformed, Error> {
-///     let today = |document: &mut Document| {
+///     let set_date = |document: &mut Document| {
 ///         document.creation = Creation {
 ///             date: Some("2026-12-24".to_owned()),
 ///             ..Creation::default()
@@ -49,7 +49,7 @@ use crate::model::Document;
 ///     let steps: [&dyn Transformation; 3] = [
 ///         &TakeOverBid::new(bid)?,
 ///         &Convert::to_phase(Phase::ContractAward),
-///         &today,
+///         &set_date,
 ///     ];
 ///     steps.apply(tender)
 /// }
@@ -59,8 +59,8 @@ pub trait Transformation {
     ///
     /// # Errors
     ///
-    /// If the transformation is not possible for this document at all. What
-    /// only gets lost is no error, but in [`Transformed::losses`].
+    /// If the document cannot be transformed at all. Content that has to be
+    /// left out is not an error; it is listed in [`Transformed::losses`].
     fn apply(&self, document: Document) -> Result<Transformed, Error>;
 }
 
@@ -70,12 +70,12 @@ pub trait Transformation {
 pub struct Transformed {
     /// The new document.
     pub document: Document,
-    /// What the new document does not contain, in the order of the document.
+    /// What was left out or replaced.
     pub losses: Vec<Loss>,
 }
 
 impl From<Document> for Transformed {
-    /// Without any losses.
+    /// A result without losses.
     fn from(document: Document) -> Self {
         Self {
             document,
@@ -88,10 +88,10 @@ impl From<Document> for Transformed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Loss {
-    /// The fields down to the value in the document before, e.g.
-    /// `project.catalogue_assignments[1]`; numbers start at 0.
+    /// The path of the value in the old document, e.g.
+    /// `project.catalogue_assignments[1]`. Indices start at 0.
     pub path: String,
-    /// The value that is there instead; none if there is nothing.
+    /// The value it was replaced by, or `None` if it was left out.
     pub replacement: Option<String>,
 }
 

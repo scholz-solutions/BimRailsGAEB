@@ -1,7 +1,7 @@
 //! Python bindings for `bimrails-gaeb`.
 //!
-//! The library knows nothing of Python. This crate wraps its functions, and
-//! `build.rs` generates a class for each type of its model.
+//! This crate wraps the functions of the library, and `build.rs` generates a
+//! class for each type of the model.
 
 mod bridge;
 mod functions;

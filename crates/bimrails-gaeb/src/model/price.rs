@@ -21,10 +21,10 @@ pub struct Price {
     /// Unit price.
     #[gaeb(path = "UP")]
     pub unit: Option<String>,
-    /// Unit price for quantities above 110 %.
+    /// Unit price for quantities above 110 % of the tendered quantity.
     #[gaeb(path = "UP110", only = "<Item>", forbidden = "84", requires = "unit")]
     pub above_110: Option<String>,
-    /// The components of the unit price; the bill has their names.
+    /// Components of the unit price. Their names are in the bill.
     #[gaeb(path = "UPComp#", requires = "unit")]
     pub components: [Option<String>; 6],
     /// Discount in percent.
@@ -46,10 +46,10 @@ pub struct PriceRange {
     pub to: Option<String>,
 }
 
-/// The total of a bill, a category or a lot group, and what is agreed about it.
+/// The totals of a bill, a category or a lot group, and the agreed discounts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Totals {
-    /// Sum of what is in it.
+    /// Sum of the content, before any discount.
     #[gaeb(path = "Total")]
     pub total: Computed<Option<Amount>>,
     /// Discount in percent.
@@ -64,24 +64,23 @@ pub struct Totals {
     /// Lump sum, which replaces the total.
     #[gaeb(path = "TotalLSUM")]
     pub lump_sum: Option<String>,
-    /// VAT rate in percent, for all that has none of its own.
+    /// VAT rate in percent, for entries that have no rate of their own.
     #[gaeb(path = "VAT")]
     pub vat: Option<String>,
-    /// Net total: after the discount, or the lump sum.
+    /// Net total: the total after the discount, or the lump sum.
     #[gaeb(path = "TotalNet", since = "3.2")]
     pub total_net: Computed<Option<Amount>>,
-    /// The parts of the net total that belong to the components of the unit
-    /// prices.
+    /// Share of each unit price component in the net total.
     #[gaeb(path = "TotalNetUpComp/UpComp#", since = "3.2")]
     pub total_net_components: Computed<[Option<Amount>; 6]>,
-    /// Net total and VAT of each VAT rate; empty if the rate of something is
-    /// not known.
+    /// Net total and VAT for each VAT rate. Empty if the rate of any part is
+    /// unknown.
     #[gaeb(path = "VATPart", since = "3.2")]
     pub vat_parts: Computed<Vec<VatPart>>,
     /// VAT of all rates.
     #[gaeb(path = "VATAmount", since = "3.2")]
     pub vat_amount: Computed<Option<Amount>>,
-    /// Net total and VAT.
+    /// Net total plus VAT.
     #[gaeb(path = "TotalGross")]
     pub total_gross: Computed<Option<Amount>>,
 }
@@ -92,7 +91,7 @@ pub struct VatPart {
     /// Net total.
     #[gaeb(path = "TotalNetPart")]
     pub total_net: Computed<Option<Amount>>,
-    /// VAT, rounded once: on the net total of the rate and not for each item.
+    /// VAT, rounded once for the net total of the rate and not per item.
     #[gaeb(path = "VATAmount")]
     pub vat_amount: Computed<Option<Amount>>,
     /// VAT rate in percent.

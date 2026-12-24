@@ -1,9 +1,7 @@
-//! Changes of the structure of a bill: entries go to another place, are added
-//! or removed, and get new numbers.
+//! Moving, inserting, removing and renumbering the entries of a bill.
 //!
-//! Entries are named by their identifier, which the schema requires for each
-//! and which stays when the numbers change. References use it too, so they
-//! still name the same entry afterwards.
+//! Entries are addressed by their identifier. The schema requires one for every
+//! entry, and references use it too, so both survive a change of the numbers.
 
 use super::{Transformation, Transformed};
 use crate::Error;
@@ -14,17 +12,16 @@ use crate::model::{BillOfQuantities, Breakdown, BreakdownKind, Content, Document
 pub enum Place {
     /// In front of the entry with this identifier.
     Before(String),
-    /// The end of the category with this identifier.
+    /// At the end of the category with this identifier.
     EndOf(String),
-    /// The end of the bill, on the top level.
+    /// At the end of the top level of the bill.
     End,
 }
 
-/// Moves an entry with everything in it to another place, or to another
-/// position in the same category.
+/// Moves an entry and everything in it to another place.
 ///
-/// The numbers stay, so two entries may have the same one afterwards;
-/// [`Renumber`] gives new ones.
+/// The numbers do not change, so two entries may have the same number
+/// afterwards. [`Renumber`] assigns new ones.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Move {
     id: String,
@@ -42,8 +39,8 @@ impl Move {
 impl Transformation for Move {
     /// # Errors
     ///
-    /// If the entry or the place does not exist, the place is in the entry
-    /// itself, or it is not for entries of this kind; see [`Insert`].
+    /// If the entry or the place does not exist, the place is inside the entry,
+    /// or it does not accept entries of this kind; see [`Insert`].
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
         let content = &mut bill(&mut document)?.content;
         let entry = content.take(&self.id)?;
@@ -70,9 +67,9 @@ impl Insert {
 impl Transformation for Insert {
     /// # Errors
     ///
-    /// If the place does not exist or is not for entries of this kind: the
-    /// schema allows either categories or items in a category, and both with
-    /// remarks and performance descriptions.
+    /// If the place does not exist or does not accept entries of this kind. A
+    /// category contains either categories or items, never both. Remarks and
+    /// performance descriptions can go anywhere.
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
         let content = &mut bill(&mut document)?.content;
         content.insert(self.entry.clone(), &self.at)?;
@@ -80,7 +77,7 @@ impl Transformation for Insert {
     }
 }
 
-/// Removes an entry with everything in it.
+/// Removes an entry and everything in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Remove {
     id: String,
@@ -104,21 +101,23 @@ impl Transformation for Remove {
     }
 }
 
-/// Numbers categories, items and markup items by their order, as the
-/// breakdown of the bill says: with leading zeros up to the length of the
-/// level. An index is dropped, for each entry has a number of its own then.
+/// Renumbers categories, items and markup items in their current order. The
+/// numbers get leading zeros up to the length that the breakdown of the bill
+/// defines. Indices are removed, because every entry then has a number of its
+/// own.
 ///
-/// Only for bills that nobody else has yet: GAEB demands that the numbers of a
-/// tender (83) stay the same in the bid (84), and those of an order (86) up to
-/// the invoice.
+/// Use it only before the bill is sent to anyone. GAEB requires the numbers of
+/// a tender (83) to stay the same in the bid (84), and those of an order (86)
+/// up to the invoice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Renumber {
     step: u32,
 }
 
 impl Renumber {
-    /// Numbers items in steps of `step`, e.g. 10, so that others fit in
-    /// between later; categories always in steps of 1.
+    /// Creates the transformation. `step` is the distance between the numbers
+    /// of two items, e.g. 10 to leave room for later additions. Categories are
+    /// always numbered in steps of 1.
     #[must_use]
     pub fn new(step: u32) -> Self {
         Self { step }
@@ -128,8 +127,8 @@ impl Renumber {
 impl Transformation for Renumber {
     /// # Errors
     ///
-    /// If the step is 0, or the breakdown has no level for an entry or one
-    /// that is too short for its number.
+    /// If the step is 0, the breakdown has no level for an entry, or a number
+    /// does not fit into its level.
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
         if self.step == 0 {
             return Err(refuse("numbers need a step of at least 1"));
@@ -197,7 +196,7 @@ impl Levels<'_> {
     }
 }
 
-/// The number with as many characters as the level has.
+/// The number, with leading zeros up to the length of the level.
 fn number(number: u64, level: Option<&Breakdown>, of: &str) -> Result<String, Error> {
     let level = level.ok_or_else(|| refuse(format!("no level of the breakdown for {of}")))?;
     let length = level.length.as_deref().unwrap_or_default();
@@ -219,7 +218,7 @@ fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
     bill.ok_or_else(|| refuse("missing"))
 }
 
-/// The tree of entries: how one is found by its identifier, taken out and put in.
+/// Finding, removing and inserting entries by their identifier.
 impl Content {
     /// The contents of the categories directly in this one.
     fn below(&mut self) -> impl Iterator<Item = &mut Self> {
@@ -236,7 +235,7 @@ impl Content {
         entries.position(|entry| entry.id() == Some(id))
     }
 
-    /// Takes the entry `id` out, wherever it is.
+    /// Removes the entry `id`, at any depth, and returns it.
     fn take(&mut self, id: &str) -> Result<Entry, Error> {
         let (content, position) =
             (self.around(id)).ok_or_else(|| refuse(format!("no entry with the ID {id:?}")))?;
@@ -271,7 +270,8 @@ impl Content {
         }
     }
 
-    /// The content that has the entry `id`, and the position of the entry in it.
+    /// The content that holds the entry `id`, and the position of the entry in
+    /// it.
     fn around(&mut self, id: &str) -> Option<(&mut Self, usize)> {
         match self.position(id) {
             Some(position) => Some((self, position)),
@@ -279,8 +279,8 @@ impl Content {
         }
     }
 
-    /// Makes it a content for the kind of `entry`, if nothing in it is against
-    /// that.
+    /// Switches to categories or items, whichever `entry` needs. Fails if the
+    /// content already has entries of the other kind.
     fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
         let is_category = |entry: &Entry| matches!(entry, Entry::Category(_));
         let is_item = |entry: &Entry| matches!(entry, Entry::Item(_) | Entry::MarkupItem(_));

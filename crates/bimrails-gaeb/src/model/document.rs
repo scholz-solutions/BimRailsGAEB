@@ -1,4 +1,4 @@
-//! The document: exchange information, the project and the award frame.
+//! The document: information about the file, the project and the award.
 
 use bimrails_gaeb_derive::Gaeb;
 
@@ -8,7 +8,7 @@ use super::{
 };
 use crate::node::{self, Part};
 
-/// A GAEB DA XML document of an exchange phase of a bill of quantities.
+/// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[gaeb(
     root = "GAEB",
@@ -40,7 +40,7 @@ pub struct Document {
     /// The client (Auftraggeber).
     #[gaeb(path = "Award/OWN", forbidden = "84 | 3.2.. 85")]
     pub owner: Option<ContractParty>,
-    /// The parties that need the work (Bedarfsträger).
+    /// The parties for whom the work is done (Bedarfsträger).
     #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
     pub requesters: Vec<NamedAddress>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
@@ -61,15 +61,17 @@ pub struct Document {
     /// Additional texts of the document.
     #[gaeb(path = "AddText", forbidden = "84")]
     pub additional_texts: Vec<AdditionalText>,
-    /// Whether white space in the document's texts is kept (`preserve`) or
-    /// not (`default`); without it, it is kept in 3.1.
+    /// Whether white space in the texts is kept (`preserve`) or not
+    /// (`default`). Exists only in 3.1, where white space is kept if this is
+    /// missing.
     #[gaeb(path = "@xml:space", until = "3.1", values = "default preserve")]
     pub white_space: Option<String>,
 }
 
 impl Document {
-    /// Changes every value of one type, wherever it is in the document: the
-    /// type of the parameter says which. Values within others come first.
+    /// Changes every value of type `T` in the document, at any depth. `T` is
+    /// the type of the closure's parameter. Inner values are changed before the
+    /// values that contain them.
     ///
     /// # Examples
     ///
@@ -84,7 +86,7 @@ impl Document {
         node::edit(self, &mut change);
     }
 
-    /// All values of one type, wherever they are in the document.
+    /// Returns all values of type `T` in the document, at any depth.
     ///
     /// # Examples
     ///
@@ -144,28 +146,29 @@ impl Version {
 /// Exchange phase of a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]
 pub enum Phase {
-    /// 80 LV-Katalog; not in 3.1.
+    /// 80, catalogue (LV-Katalog); not in 3.1.
     #[gaeb(value = "80", since = "3.2")]
     Catalogue,
-    /// 81 Leistungsbeschreibung
+    /// 81, description of works (Leistungsbeschreibung).
     #[gaeb(value = "81")]
     TenderSpecification,
-    /// 82 Kostenanschlag
+    /// 82, cost estimate (Kostenanschlag).
     #[gaeb(value = "82")]
     CostEstimate,
-    /// 83 Angebotsaufforderung
+    /// 83, request for bids, also called tender (Angebotsaufforderung).
     #[gaeb(value = "83")]
     RequestForBids,
-    /// 84 Angebotsabgabe
+    /// 84, bid (Angebotsabgabe).
     #[gaeb(value = "84")]
     Bid,
-    /// 85 Nebenangebot
+    /// 85, alternative bid (Nebenangebot).
     #[gaeb(value = "85")]
     AlternativeBid,
-    /// 86 Auftragserteilung
+    /// 86, contract award, also called order (Auftragserteilung).
     #[gaeb(value = "86")]
     ContractAward,
-    /// 87 Auftragsbestätigung; not in 3.1 edition 2007-11.
+    /// 87, order confirmation (Auftragsbestätigung); not in 3.1 edition
+    /// 2007-11.
     #[gaeb(value = "87", since = "3.1-2009")]
     OrderConfirmation,
 }
@@ -200,7 +203,7 @@ pub struct Project {
     /// Additional texts.
     #[gaeb(path = "AddText", forbidden = "84")]
     pub additional_texts: Vec<AdditionalText>,
-    /// Unit prices are given with 2 or 3 decimals.
+    /// Number of decimals of the unit prices, 2 or 3.
     #[gaeb(path = "UPFracDig", forbidden = "84 | 3.2.. 85")]
     pub unit_price_decimals: Option<String>,
     /// Assignments to catalogues.
@@ -228,13 +231,13 @@ pub struct Creation {
     /// Time, e.g. `14:00:00`.
     #[gaeb(path = "Time")]
     pub time: Option<String>,
-    /// Programmsystem.
+    /// The program that created the document (Programmsystem).
     #[gaeb(path = "ProgSystem")]
     pub software: Option<String>,
-    /// Umsetzprogramm.
+    /// The program that converted it to GAEB (Umsetzprogramm).
     #[gaeb(path = "ProgName")]
     pub converter: Option<String>,
-    /// `Available` if there is a certificate for the used GAEB version.
+    /// `Available` if the program has a certificate for this GAEB version.
     #[gaeb(path = "Certific", values = "Available")]
     pub certificate: Option<String>,
 }

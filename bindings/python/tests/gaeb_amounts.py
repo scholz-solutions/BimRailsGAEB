@@ -1,7 +1,7 @@
-"""The amounts of a GAEB file, calculated a second time.
+"""Calculates the amounts of a GAEB file independently of the library.
 
-This follows the documentation of GAEB (chapters 4.5 and 4.6, and the rules for
-markup items) on the XML, with exact fractions and independent of the library.
+It works directly on the XML, uses exact fractions and follows the documentation
+of GAEB (chapters 4.5 and 4.6, and the rules for markup items).
 """
 
 from collections.abc import Callable, Iterator
@@ -16,7 +16,7 @@ from lxml import etree
 Node = etree._Element
 Parts = dict[Fraction | None, Fraction]
 
-# What belongs behind the amounts in the XML.
+# The elements that follow an amount in the schema, to insert it at the right place.
 BEHIND = {
     ("Item", "IT"): "VAT PriceInfo TimeQu Description BidComm SumDescr SubDescr "
     "Product AlterBidStatus CostApproach QtyDeterm Sustainability",
@@ -63,7 +63,7 @@ def number(node: Node | None, path: str) -> Fraction | None:
 
 
 def rounded(amount: Fraction) -> Fraction:
-    """To the cent; a half cent away from zero."""
+    """Rounds to the cent, with half a cent rounded away from zero."""
     cents = floor(abs(amount) * 100 + Fraction(1, 2))
     if cents >= 10**13:
         raise TooLargeError
@@ -75,7 +75,7 @@ def less(amount: Fraction, percent: Fraction | None) -> Fraction:
 
 
 def split(parts: Parts, amount: Fraction, rate: Fraction | None) -> Parts:
-    """The amount in the proportions of the parts, without a cent too much."""
+    """Splits the amount in proportion to the parts, so that the cents add up."""
     total = sum(parts.values())
     if parts and total == amount:
         return parts
@@ -84,7 +84,7 @@ def split(parts: Parts, amount: Fraction, rate: Fraction | None) -> Parts:
     exact = {key: part * amount / total * 100 for key, part in parts.items()}
     cents = {key: floor(share) for key, share in exact.items()}
     left = int(amount * 100 - sum(cents.values()))
-    # `sorted` keeps the order of equal ones.
+    # `sorted` is stable, so parts with equal remainders keep their order.
     for key in sorted(exact, key=lambda key: cents[key] - exact[key])[:left]:
         cents[key] += 1
     return {key: Fraction(count, 100) for key, count in cents.items()}
@@ -101,13 +101,13 @@ class Bill:
     def __init__(self, document: Node) -> None:
         self.root = document.find("{*}Award/{*}BoQ")
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
-        # Tenders have a place for amounts only in version 3.1.
+        # Only version 3.1 allows amounts in a tender.
         self.has_amounts = self.is_3_1 or text(document, "Award/DP") != "83"
         nodes = [] if self.root is None else self.root.iter("{*}Item", "{*}BoQCtgy")
         self.by_id = {node.get("ID"): node for node in nodes}
 
     def rate(self, node: Node | None) -> Fraction | None:
-        """The VAT rate of an entry: its own, or the next one above."""
+        """The VAT rate of an entry: its own, or else the inherited one."""
         if node is None:
             return None
         own = {"Item": "VAT", "BoQ": "BoQInfo/Totals/VAT"}
@@ -150,7 +150,7 @@ class Bill:
             return None if total is None else {self.rate(node): total}
         markup = number(node, "Markup")
         if markup is None or not self.counts(node):
-            # Nothing is added, even if what it applies to is too large.
+            # It adds nothing, even if the items it applies to are too large to sum up.
             return {}
         marked = self.marked(node)
         total = rounded(rounded(Fraction(sum(marked.values()))) * markup / 100)
@@ -248,11 +248,11 @@ class Bill:
 
 
 def calculated(document: Node) -> Node:
-    """The document with all amounts as they have to be."""
+    """Returns a copy of the document with the correct amounts."""
     old, new = Bill(document), deepcopy(document)
     if old.root is None:
         return new
-    # The amounts depend on the old elements, so these stay until the end.
+    # The amounts are calculated from the original, which is not changed.
     copy = next(new.iterfind("{*}Award/{*}BoQ"))
     nodes = [*zip(old.root.iter("*"), copy.iter("*"), strict=True)]
     for before, node in nodes:
@@ -349,7 +349,7 @@ def _add_vat(totals: Node, sums: Sums, *, is_3_1: bool) -> None:
 
 
 def _taxes(sums: Sums) -> dict[Fraction, Fraction]:
-    """The VAT of each rate, unless something has no rate or the VAT no place."""
+    """The VAT of each rate; empty if a part has no rate or the VAT is too large."""
     parts = {rate: net for rate, net in sums.parts.items() if rate is not None or net}
     taxes = {}
     with suppress(TooLargeError):

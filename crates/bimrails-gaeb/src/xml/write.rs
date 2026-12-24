@@ -1,4 +1,4 @@
-//! Export: writes the model as GAEB XML.
+//! Writes the model as GAEB XML.
 
 use super::binding::{Binding, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
@@ -7,28 +7,23 @@ use crate::calc::{Amount, Computed};
 use crate::model::Document;
 use crate::rules::{Cx, Holds, holds, value};
 
-/// Writes a document as GAEB XML in its version and phase, following
-/// Canonical XML 1.0.
+/// Writes a document as GAEB XML in its version and phase.
 ///
-/// The library does not validate: it writes what is in the document, also if
-/// something is still missing. So work can be saved at any time, and
-/// [`read_str`](crate::read_str) reads all of it again.
-/// [`Convert`](crate::Convert) leaves out what the version and phase have no
-/// place for.
+/// All amounts are calculated first, as by [`Document::calculate`].
 ///
-/// All amounts are calculated anew, as [`Document::calculate`] does.
+/// The document is not validated. It can be saved while it is still incomplete,
+/// and [`read_str`](crate::read_str) reads all of it again. Use
+/// [`Convert`](crate::Convert) to leave out what the version and phase do not
+/// allow.
 ///
-/// The output has no XML declaration and is UTF-8. Empty elements are
-/// written as start and end tag. The namespace declaration comes first, and
-/// the other attributes follow sorted, in double quotes. `&`, `<`, `>` and
-/// carriage returns are escaped in text, and `&`, `<`, `"`, tabs and line
-/// breaks in attributes.
+/// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
+/// elements as start and end tag, and sorted attributes in double quotes.
 ///
 /// # Errors
 ///
-/// [`Error::Invalid`] if content would get lost, because XML has no way to say
-/// it: a control character, or a part of a repeated group without its last
-/// field.
+/// [`Error::Invalid`] if XML cannot represent the content. This is the case for
+/// control characters, and for a repeated group that lacks its last field,
+/// because a reader would merge it with the next one.
 pub fn write_string(document: &Document) -> Result<String, Error> {
     let mut document = document.clone();
     document.calculate();
@@ -63,14 +58,14 @@ impl Error {
     }
 }
 
-/// A type written into an element; a choice adds its child to it.
+/// A type that can be written into an element. A choice adds a child element.
 pub(crate) trait Write {
     fn write(&self, element: &mut Element, cx: &Cx<'_>) -> Result<(), Error>;
 }
 
 /// The values of a field to write.
 pub(crate) trait WriteField {
-    /// The values with their numbers.
+    /// The values with their indices.
     fn values(&self) -> Vec<(usize, &dyn Write)>;
 }
 
@@ -142,8 +137,8 @@ pub(crate) fn write_variant(
     })
 }
 
-/// Writes a value as the texts of several elements: `text` has them all,
-/// separated by spaces.
+/// Writes a value that is spread over the texts of several elements. `text`
+/// contains them separated by spaces.
 pub(crate) fn write_texts(element: &mut Element, names: &[&'static str], text: &str) {
     for (name, text) in names.iter().zip(text.split(' ')) {
         element.children.push(Element {
@@ -153,8 +148,8 @@ pub(crate) fn write_texts(element: &mut Element, names: &[&'static str], text: &
     }
 }
 
-/// Writes the values of a member into `element`. Errors
-/// of a variant are without its name, which only [`write_variant`] can number.
+/// Writes the values of a member into `element`. Errors of a variant do not
+/// contain its name, because only [`write_variant`] knows its number.
 fn write_member(
     binding: &Binding,
     values: &[(usize, &dyn Write)],
@@ -195,7 +190,7 @@ fn write_member(
     Ok(())
 }
 
-/// Writes one value of a member; errors are without its name.
+/// Writes one value of a member. Errors do not contain the name of the member.
 fn write_value(
     binding: &Binding,
     number: usize,
@@ -235,7 +230,8 @@ fn write_value(
     Ok(())
 }
 
-/// Removes the last ones of these elements, one in the other, if they are empty.
+/// Removes the last child if it has the first of these names and is empty,
+/// after doing the same inside it with the remaining names.
 fn prune(element: &mut Element, names: &[&'static str]) {
     let Some((name, below)) = names.split_first() else {
         return;
@@ -248,8 +244,9 @@ fn prune(element: &mut Element, names: &[&'static str]) {
     }
 }
 
-/// Turns an element whose children may be left out into its text. Children with
-/// attributes stay, or the formatting would be lost.
+/// Replaces the children of an element by their text, if all of them can be
+/// left out. Children with attributes stay, because their formatting would be
+/// lost.
 fn make_plain(element: &mut Element) {
     let plain = |c: &Element| c.bare && c.children.is_empty();
     if element.children.iter().all(plain) {
@@ -275,14 +272,14 @@ impl<T: Write> Write for Box<T> {
     }
 }
 
-/// The content of an empty element, e.g. a line break.
+/// An empty element, e.g. a line break.
 impl Write for () {
     fn write(&self, _: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         Ok(())
     }
 }
 
-/// Writes the text; some control characters cannot be written in XML at all.
+/// Writes a text. Fails for control characters, which XML cannot represent.
 pub(crate) fn write_text(element: &mut Element, text: &str) -> Result<(), Error> {
     if let Some(c) = text.chars().find(|c| !is_xml_char(*c)) {
         return Err(Error::invalid(

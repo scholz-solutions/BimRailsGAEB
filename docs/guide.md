@@ -1,0 +1,232 @@
+# User guide
+
+The examples are in Python. The Rust API has the same functions; the differences are
+described [at the end](#rust).
+
+- [Read, change and write a file](#read-change-and-write-a-file)
+- [Find and edit values](#find-and-edit-values)
+- [Amounts](#amounts)
+- [Change the structure of a bill](#change-the-structure-of-a-bill)
+- [Convert to another version or phase](#convert-to-another-version-or-phase)
+- [From the tender to the order](#from-the-tender-to-the-order)
+- [Work on a bid over several days](#work-on-a-bid-over-several-days)
+- [Python details](#python-details)
+- [Rust](#rust)
+
+## Read, change and write a file
+
+`read_str` turns the text of a file into a `Document`, and `write_string` turns it back
+into XML:
+
+```python
+import bimrails_gaeb as gaeb
+
+document = gaeb.read_str(xml)
+creation = document.creation.__replace__(software="My program")
+document = document.__replace__(creation=creation)
+xml = gaeb.write_string(document)
+```
+
+All objects are immutable. `__replace__` returns a copy with other values; from
+Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
+
+`read_str` accepts as much as possible, including files with small errors in the XML. It
+raises a `ValueError` only if it cannot make sense of the text.
+
+The library does not validate. You can save a document that is still incomplete, or
+that contains more than its phase allows, and read it again later.
+
+## Find and edit values
+
+Items are nested in lots and sections, so you rarely want to walk through the bill
+yourself. `find` returns all values of a class, wherever they are in the document:
+
+```python
+without_price = [item for item in gaeb.find(document, gaeb.Item) if item.price is None]
+```
+
+`edit` replaces them:
+
+```python
+def remove_discount(price: gaeb.Price) -> gaeb.Price:
+    return price.__replace__(discount_percent=None)
+
+
+document = gaeb.edit(document, gaeb.Price, remove_discount)
+```
+
+## Amounts
+
+Totals are always calculated, never entered. This also applies to totals in a file you
+read: if the sender calculated something else, the amounts will differ.
+
+```python
+totals = document.bill_of_quantities.totals
+print(totals.total_net, totals.vat_amount, totals.total_gross)
+```
+
+Amounts are of the type `Decimal`. An amount is `None` if it cannot be calculated, for
+example because a price is not a number.
+
+| Amount | Calculation |
+| --- | --- |
+| Item | quantity × unit price, less the discount |
+| Markup item | percentage of the items it applies to, less the discount |
+| Category, lot group, bill | sum of the content, less the discount, or the agreed lump sum |
+| VAT | percentage of the net total for each VAT rate |
+
+Every result is rounded to the cent, with half a cent rounded away from zero. VAT is
+rounded once per rate and not per item.
+
+Alternatives and provisional items without total count only if they are awarded.
+
+> [!IMPORTANT]
+> Do not rely on the totals of a bid (84) if the tender contains alternatives,
+> provisional items or markup items. A bid does not say which items these are, so the
+> library cannot take it into account. Combine the bid with its tender first, using
+> [`take_over_bid`](#from-the-tender-to-the-order).
+
+## Change the structure of a bill
+
+Entries are addressed by their identifier (`id`), not by their number:
+
+```python
+document = gaeb.move_entry(document, item_id, into=category_id)
+document = gaeb.insert_entry(document, gaeb.Entry.Item(new_item), before=item_id)
+document = gaeb.remove_entry(document, other_id)
+document = gaeb.renumber(document, step=10)
+```
+
+Without `before` or `into`, an entry goes to the end of the top level. Moving and
+inserting do not change any numbers; `renumber` assigns new ones to all entries.
+
+Renumber only before you send the bill to anyone. GAEB requires the numbers of a tender
+to stay the same in the bid, and those of an order up to the invoice.
+
+## Convert to another version or phase
+
+```python
+document, losses = gaeb.convert(document, version=gaeb.Version.V3_2, phase="83")
+for loss in losses:
+    print(loss)  # e.g. "project.id: left out"
+```
+
+`convert` leaves out what the target does not allow and lists it in `losses`. You can
+give only a version, only a phase, or both.
+
+It never adds anything. If the new phase requires more, such as the client of an order,
+you have to add it, and you should also update `document.creation`. Texts that are too
+long for an older version are not shortened either.
+
+## From the tender to the order
+
+A bid (84) contains prices, but hardly any descriptions. For the order, the client
+therefore needs both the tender and the bid:
+
+```python
+# The bidder turns the tender into a bid and adds the prices.
+bid, losses = gaeb.convert(tender, phase="84")
+
+
+def add_price(item: gaeb.Item) -> gaeb.Item:
+    return item.__replace__(price=gaeb.Price(unit=prices[item.id]))
+
+
+bid = gaeb.edit(bid, gaeb.Item, add_price)
+
+# The client copies the prices into the tender and turns it into the order.
+priced_tender = gaeb.take_over_bid(tender, bid)
+order, losses = gaeb.convert(priced_tender, phase="86")
+```
+
+`take_over_bid` copies everything the bidder may fill in, for example prices, products
+and text complements. The rest stays as in the tender. It raises a `ValueError` if the
+bid belongs to another tender.
+
+## Work on a bid over several days
+
+After `convert`, a bid no longer contains the short texts of the tender. If the bidder
+wants to see them while working on the prices, change only the phase and convert at the
+end:
+
+```python
+work = gaeb.read_str(tender_xml).__replace__(phase="84")
+work = gaeb.edit(work, gaeb.Item, add_price)
+draft = gaeb.write_string(work)  # save the draft and continue later
+
+open_items = [
+    item
+    for item in gaeb.find(work, gaeb.Item)
+    if item.price is None and item.flags.not_offered is None
+]
+
+# When everything is filled in, remove what a bid must not contain.
+bid, losses = gaeb.convert(work, phase="84")
+```
+
+## Python details
+
+### Types
+
+| Rust | Python |
+| --- | --- |
+| struct | immutable class; the constructor takes keyword arguments |
+| enum with content, e.g. `Entry` | one class per variant, e.g. `Entry.Item(item)` |
+| value list, e.g. `YesNo`, `Phase` | `str` with the text used in the XML, e.g. `"Yes"`, `"83"` |
+| `Vec`, array | `tuple` |
+| `Amount` | `Decimal` |
+| `Error` | `ValueError` |
+
+The fields `class` and `from` are called `class_` and `from_`, because both names are
+keywords in Python.
+
+### Performance
+
+Reading a field copies its value. In a loop, store large values such as
+`document.bill_of_quantities` in a variable first.
+
+Reading, writing and converting release the GIL, so other threads can run in the
+meantime. In `asyncio`, use a thread to avoid blocking the event loop:
+
+```python
+document = await asyncio.to_thread(gaeb.read_str, xml)
+```
+
+## Rust
+
+| Python | Rust |
+| --- | --- |
+| `find`, `edit` | `Document::find`, `Document::edit` |
+| `convert` | `Convert` |
+| `take_over_bid` | `TakeOverBid` |
+| `move_entry`, `insert_entry`, `remove_entry` | `Move`, `Insert`, `Remove` |
+| `renumber` | `Renumber` |
+
+In Rust, documents are mutable. Reading and writing calculate the amounts; after any
+other change, call `Document::calculate` if you need them.
+
+Conversions and structural changes implement the trait `Transformation`. So do closures
+that change a document, and you can apply several steps as a slice:
+
+```rust
+use bimrails_gaeb::{
+    Convert, Document, Error, Phase, Project, TakeOverBid, Transformation, Transformed,
+};
+
+fn order(tender: Document, bid: Document) -> Result<Transformed, Error> {
+    let rename = |document: &mut Document| {
+        document.edit(|project: &mut Project| {
+            project.name = Some("New building".to_owned());
+        });
+    };
+    let steps: [&dyn Transformation; 3] = [
+        &TakeOverBid::new(bid)?,
+        &rename,
+        &Convert::to_phase(Phase::ContractAward),
+    ];
+    steps.apply(tender)
+}
+```
+
+For the full Rust documentation, run `cargo doc --open -p bimrails-gaeb` in the
+repository.

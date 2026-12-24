@@ -1,5 +1,5 @@
-//! Which field of a bill is calculated from what, by the rules of GAEB. The
-//! calculations themselves are those of [`crate::calc`].
+//! Defines which amounts of a bill are calculated from what, by the rules of
+//! GAEB. The arithmetic is in [`crate::calc`].
 
 use std::collections::HashMap;
 
@@ -11,23 +11,28 @@ use super::{
 use crate::calc::{Amount, Computed, Known, Number, Parts, Reduction, Tax, Unknown};
 
 impl Document {
-    /// Calculates all amounts of the bill of quantities anew:
+    /// Calculates all amounts of the bill of quantities:
     ///
     /// - An item is its quantity times the unit price, less the discount.
-    /// - A markup item is a percentage of the items it applies to.
-    /// - Categories, lot groups and the bill are the sums of what is in them, less
-    ///   their discounts.
+    /// - A markup item is a percentage of the items it applies to, less the
+    ///   discount.
+    /// - Categories, lot groups and the bill are the sums of their content,
+    ///   less their discounts.
     /// - VAT is a percentage of the net total of each rate. A discount on a sum
     ///   lowers the net totals of all rates in proportion.
     ///
-    /// Every result is rounded to the cent; a half cent is rounded away from zero
-    /// (commercial rounding). VAT is rounded once for each rate and not for each
-    /// item. Alternatives, provisional items without total and dropped items do
-    /// not count, unless they are awarded. An amount is none if something it
-    /// depends on is no number, or if it has more digits than GAEB allows.
+    /// Every result is rounded to the cent, with half a cent rounded away from
+    /// zero (commercial rounding). VAT is rounded once per rate and not per
+    /// item.
     ///
-    /// Reading and writing do this too. After other changes, call it to see the
-    /// new amounts.
+    /// Alternatives and provisional items without total count only if they are
+    /// awarded. Dropped items never count.
+    ///
+    /// An amount is `None` if something it depends on is not a number, or if it
+    /// has more digits than GAEB allows.
+    ///
+    /// Reading and writing call this method. After any other change, call it to
+    /// update the amounts.
     ///
     /// # Examples
     ///
@@ -54,11 +59,11 @@ fn number(text: Option<&String>) -> Rate {
     text.map(|text| Number::parse(text)).transpose()
 }
 
-/// What a sum consists of.
+/// A sum, split by VAT rate and by unit price component.
 #[derive(Clone, Default)]
 struct Sums {
     parts: Parts,
-    /// What belongs to the components of the unit prices.
+    /// The share of each unit price component.
     components: [Option<Amount>; 6],
 }
 
@@ -74,7 +79,7 @@ impl Sums {
     }
 }
 
-/// Adds to a sum; it is unknown from the first unknown summand on.
+/// Adds to a sum. One unknown summand makes the whole sum unknown.
 fn add(sum: &mut Known<Sums>, other: &Known<Sums>) {
     let added = match (sum.as_mut(), other) {
         (Ok(sum), Ok(other)) => sum.add(other),
@@ -85,7 +90,7 @@ fn add(sum: &mut Known<Sums>, other: &Known<Sums>) {
     }
 }
 
-/// What applies to an entry because of the categories above it.
+/// What an entry inherits from the categories above it.
 #[derive(Clone, Copy)]
 struct Above {
     rate: Rate,
@@ -93,7 +98,7 @@ struct Above {
 }
 
 impl Above {
-    /// The VAT rate of an entry: its own, or the one above.
+    /// The VAT rate of an entry: its own, or else the inherited one.
     fn rate_of(&self, own: Option<&String>) -> Rate {
         if own.is_some() {
             number(own)
@@ -131,8 +136,8 @@ impl Above {
     }
 }
 
-/// Whether it is an alternative that is not awarded, a base that another one
-/// replaces, or dropped.
+/// Whether an entry does not count because it is an alternative that was not
+/// awarded, a base that was replaced by an alternative, or dropped.
 fn is_out(alternative: Option<&Alternative>, status: Option<&AlternativeBidStatus>) -> bool {
     let is_replaced = alternative.is_some_and(|it| match it.accepted {
         Some(Acceptance::BaseRejected) => true,
@@ -143,7 +148,7 @@ fn is_out(alternative: Option<&Alternative>, status: Option<&AlternativeBidStatu
     is_replaced || status == Some(&AlternativeBidStatus::NotApplicable)
 }
 
-/// What the total of an item is calculated from.
+/// The inputs for the total of an item.
 struct Priced {
     quantity: Option<Number>,
     unit: Option<Number>,
@@ -170,8 +175,8 @@ impl Priced {
         })
     }
 
-    /// The total for a quantity, or for the one of the item; none if there is
-    /// no quantity or price.
+    /// The total for `quantity`, or for the quantity of the item if that is
+    /// `None`. There is no total without a quantity and a price.
     fn total(&self, quantity: Option<Number>) -> Known<Option<Sums>> {
         let (Some(quantity), Some(unit)) = (quantity.or(self.quantity), self.unit) else {
             return Ok(None);
@@ -184,10 +189,11 @@ impl Priced {
     }
 }
 
-/// What the entries of a bill need to know of each other, by identifiers.
+/// Items and categories by their identifiers, for the markup items and lot
+/// groups that refer to them.
 #[derive(Default)]
 struct Index {
-    /// The items that count.
+    /// Only the items that count.
     items: HashMap<String, Known<Priced>>,
     categories: HashMap<String, Known<Sums>>,
 }
@@ -277,7 +283,8 @@ impl Index {
         sum
     }
 
-    /// The listed items, with the listed quantities if there are any.
+    /// The sum of the listed items. A listed quantity replaces the quantity of
+    /// the item.
     fn listed(&self, quantities: &[MarkedQuantity]) -> Known<Sums> {
         let mut sum = Sums::default();
         for it in quantities {
@@ -293,7 +300,6 @@ impl Index {
 }
 
 impl Item {
-    /// Quantity times unit price, less the discount.
     fn calculate(&mut self, above: Above) -> Known<Sums> {
         self.total = Computed::default();
         if !above.counts_item(self) {
@@ -309,7 +315,6 @@ impl Item {
 }
 
 impl MarkupItem {
-    /// A percentage of what the markup applies to, less the discount.
     fn calculate(&mut self, marked: Known<Sums>, above: Above) -> Known<Sums> {
         let marked = marked.map(|sums| sums.parts);
         let amount = |parts: &Known<Parts>| parts.as_ref().ok()?.sum().ok();
@@ -335,13 +340,14 @@ impl MarkupItem {
     }
 }
 
-/// The items of a category that a markup item further down may apply to.
+/// The items of a category up to the current entry, for the markup items that
+/// follow.
 struct Marks {
     all: Known<Sums>,
-    /// Those marked for it, down from the markup item before.
+    /// The items marked for a markup, starting after the previous markup items.
     marked: Known<Sums>,
-    /// Whether a markup item follows. The next one has the same items, unless
-    /// there are others in between.
+    /// The last entry was a markup item. Another one directly after it applies
+    /// to the same items; the next item starts a new selection.
     is_complete: bool,
 }
 
@@ -366,7 +372,7 @@ impl Marks {
         }
     }
 
-    /// What the markup item applies to.
+    /// The sum of the items that the markup item applies to.
     fn of(&mut self, it: &MarkupItem, index: &Index) -> Known<Sums> {
         self.is_complete = true;
         match it.kind {
@@ -379,7 +385,7 @@ impl Marks {
 }
 
 impl Totals {
-    /// Calculates the totals of this sum and returns what is left of it.
+    /// Fills in the totals and returns the sum after the discount.
     fn calculate(&mut self, sums: Known<Sums>, rate: Rate) -> Known<Sums> {
         *self = Self {
             discount_percent: self.discount_percent.take(),
@@ -406,7 +412,7 @@ impl Totals {
         Ok(Sums { parts, components })
     }
 
-    /// What is agreed instead of the sum.
+    /// The agreed lump sum or discount. A lump sum has priority.
     fn reduction(&self) -> Known<Reduction> {
         let amount = |text: &Option<String>| match number(text.as_ref())? {
             Some(number) => number.times(Number::ONE).map(Some),

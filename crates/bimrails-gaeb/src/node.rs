@@ -1,52 +1,49 @@
-//! Access to the values within a value of the model, to find and change them.
-//!
-//! `#[derive(Gaeb)]` implements [`Node`] for each type. What is searched for or
-//! changed is up to the caller; so a new kind of change needs no change here or
-//! in the model.
+//! Generic access to the values inside a value of the model, for searching and
+//! editing. `#[derive(Gaeb)]` implements [`Node`] for each type.
 
 use std::any::Any;
 
 use crate::calc::Computed;
 use crate::rules::{Clause, Cond, Holds, Member};
 
-/// A type of the model that
-/// [`Document::edit`](crate::Document::edit) finds. It is sealed: only the
-/// types of this crate implement it.
+/// A type of the model that [`Document::edit`](crate::Document::edit) and
+/// [`Document::find`](crate::Document::find) can look for. The trait is sealed:
+/// only the types of this crate implement it.
 pub trait Part: Any + Sealed {}
 
 /// Keeps other crates from implementing [`Part`]; not exported.
 pub trait Sealed {}
 
-/// A value of the model with the values in it.
+/// A value of the model and the values inside it.
 pub(crate) trait Node: Any {
-    /// The fields, or the content of a choice, in the order of their
+    /// The fields of a struct or the content of a choice, in the order of their
     /// declaration.
     fn parts(&self) -> Vec<&dyn Slot> {
         Vec::new()
     }
 
-    /// The same with their annotations, to change them.
+    /// The same values for editing, each with its annotations.
     fn parts_mut(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
         Vec::new()
     }
 
-    /// The annotations of the variant, if the type is a choice.
+    /// The annotations of the current variant, if the type is a choice.
     fn variant(&self) -> Option<&'static Member> {
         None
     }
 
-    /// The text of a value without parts.
+    /// The text of a value that has no parts.
     fn text(&self) -> Option<&str> {
         None
     }
 
-    /// Where the value of a value list has a place.
+    /// Where a value of a value list may be written.
     fn allowed(&self) -> Cond {
         &[Clause::ALWAYS]
     }
 
-    /// Turns the value of a value list into the one that the annotation
-    /// `instead` names; false if there is none.
+    /// Replaces a value of a value list by the one named in its annotation
+    /// `instead`. Returns false if it has none.
     fn substitute(&mut self) -> bool {
         false
     }
@@ -58,18 +55,19 @@ impl Node for String {
     }
 }
 
-/// A field: one value or a container of values.
+/// The content of a field: one value or a container of values.
 pub(crate) trait Slot {
     fn values(&self) -> Vec<&dyn Node>;
 
     fn is_empty(&self) -> bool;
 
-    /// Visits the values with their numbers and removes those for which `keep`
-    /// is false. A value that is always there stays.
+    /// Calls `keep` with the index of each value and the value, and removes
+    /// those for which it returns false. A field that always has a value keeps
+    /// it.
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool);
 }
 
-/// How many values a type of a field holds.
+/// How many values a field of this type holds.
 pub(crate) trait Field {
     const HOLDS: Holds;
 }
@@ -154,7 +152,7 @@ impl<T> Field for Computed<T> {
     const HOLDS: Holds = Holds::Computed;
 }
 
-/// Nothing to find or change: it follows from the other fields.
+/// Calculated fields are invisible to searching and editing.
 impl<T> Slot for Computed<T> {
     fn values(&self) -> Vec<&dyn Node> {
         Vec::new()
@@ -167,8 +165,9 @@ impl<T> Slot for Computed<T> {
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
 }
 
-/// Calls `change` for every value of type `T` in `node` and for `node` itself,
-/// inner ones first: so what a change puts in is not changed again.
+/// Calls `change` for every value of type `T` in `node`, including `node`
+/// itself. Inner values come first, so that a value inserted by `change` is not
+/// changed again.
 pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T)) {
     for (_, slot) in node.parts_mut() {
         slot.retain(&mut |_, value| {
@@ -182,8 +181,8 @@ pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T))
     }
 }
 
-/// Every value of type `T` in `node` and `node` itself, in the order of
-/// [`edit`].
+/// Returns every value of type `T` in `node`, including `node` itself, in the
+/// order of [`edit`].
 pub(crate) fn find<T: Part>(node: &dyn Node) -> Vec<&T> {
     let mut found = Vec::new();
     collect(node, &mut found);

@@ -36,7 +36,7 @@ pub struct AwardInfo {
     /// End of the period for the award (Zuschlagsfrist).
     #[gaeb(path = "EvalEnd", forbidden = "84 | 3.2.. 85 86 87")]
     pub award_period_end: Option<String>,
-    /// Place to hand in the bids.
+    /// Place to submit the bids.
     #[gaeb(path = "SubmLoc", forbidden = "84 | 3.2.. 85 86 87")]
     pub submission_place: Option<String>,
     /// Expected start of the construction.
@@ -270,7 +270,7 @@ pub struct Maintenance {
     pub urgency: Option<Urgency>,
 }
 
-/// Kind of a maintenance.
+/// Kind of maintenance.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum MaintenanceKind {
     /// Maintenance.
@@ -353,7 +353,7 @@ pub enum Urgency {
 /// A master agreement (Rahmenvertrag).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MasterAgreement {
-    /// Bids above or below the prices are asked for (Auf- und
+    /// Bidders offer a markup or markdown on given prices (Auf- und
     /// Abgebotsverfahren).
     #[gaeb(path = "BidUpDown", values = "3.2..: Yes")]
     pub bidding_up_down: Option<YesNo>,
@@ -384,13 +384,13 @@ pub struct MasterAgreement {
     /// Total value of the orders.
     #[gaeb(path = "TotContrVal")]
     pub total_value: Option<String>,
-    /// Least value of an order, the limit for very small orders.
+    /// Minimum value of an order. Smaller orders are charged `minimum_markup`.
     #[gaeb(path = "MinContrVal")]
     pub minimum_value: Option<String>,
     /// Markup for very small orders, in percent.
     #[gaeb(path = "MinContrAwd")]
     pub minimum_markup: Option<String>,
-    /// Greatest value of an order.
+    /// Maximum value of an order.
     #[gaeb(path = "MaxContrVal")]
     pub maximum_value: Option<String>,
     /// Share of the orders per master agreement, in percent.
@@ -402,7 +402,7 @@ pub struct MasterAgreement {
     /// Address of the awarding agency.
     #[gaeb(path = "AwardAgencyAdr", since = "3.2")]
     pub awarding_agency: Option<Address>,
-    /// The party that needs the work (Bedarfsträger).
+    /// The party for whom the work is done (Bedarfsträger).
     #[gaeb(path = "CostResponsible", since = "3.2")]
     pub requester: Option<Text>,
 }
@@ -453,7 +453,7 @@ pub enum DayKind {
 /// (Einzelauftrag).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct IndividualOrder {
-    /// Who gives information.
+    /// Contact person.
     #[gaeb(path = "InfoPerson")]
     pub contact: Option<String>,
     /// Who signs the time sheets (Stundenlohnzettel).

@@ -1,9 +1,9 @@
-//! Another version or phase: the document without what has no place there, and
-//! the rest in the words of that version.
+//! Conversion to another version or phase.
 //!
-//! The annotations of the model say what has a place; [`Fitting`] needs no
-//! change for a new field, version or phase. They do not say how versions
-//! write the same in different ways. That is in [`simplify`] and [`adapt`].
+//! [`Fitting`] leaves out what the target does not allow. It reads the rules
+//! from the annotations of the model and needs no change for a new field,
+//! version or phase. The annotations do not cover content that the versions
+//! express in different ways; [`simplify`] and [`adapt`] convert that.
 
 use std::any::Any;
 use std::{fmt, mem};
@@ -19,30 +19,38 @@ use crate::model::{
 use crate::node::{Node, Slot, find};
 use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 
-/// Takes a document to another version, phase or both.
+/// Converts a document to another version, phase or both.
 ///
-/// Content that the version or phase has no place for is left out and
-/// reported as [`Loss`]. This is what makes one phase out of another: a tender
-/// (83) made from a cost estimate (82) has no prices, and a bid (84) made from
-/// a tender has the ordinal numbers, quantities and text complements to
-/// answer, but no short texts.
+/// Content that the target does not allow is left out and reported as a
+/// [`Loss`]. This is also how one phase becomes another: a tender (83) made
+/// from a cost estimate (82) has no prices. A bid (84) made from a tender keeps
+/// the ordinal numbers, the quantities and the text complements to fill in, but
+/// not the short texts.
+///
+/// Some content is only written differently in another version, e.g. nested
+/// lists, or text complements within a paragraph. It is rewritten and not
+/// reported. Formatting that an older version lacks is simplified, and the text
+/// stays.
+///
+/// # What the caller has to do
+///
+/// `Convert` never adds or shortens content. If the target requires more, such
+/// as the bidder of a bid, or allows less, such as a shorter name, the caller
+/// has to change the document. The same applies to [`Document::creation`],
+/// which says who wrote a file and when.
+///
+/// # Amounts
+///
+/// Amounts are calculated from what the new document contains. If the target
+/// cannot mark an item as an alternative, for example, that item counts like
+/// any other.
+///
+/// # Version 3.1
 ///
 /// Version 3.1 allows nearly the same content in all phases, even prices in a
-/// tender. So a document of 3.1 that is taken to a phase keeps only what 3.2
-/// allows there, also if it is in that phase already: while someone works on it,
-/// it may have more. Only [`Convert::to_version`] leaves the phase alone.
-///
-/// The amounts depend only on what is in the document. Without the marks of an
-/// alternative, for one, an item counts like any other.
-///
-/// What versions say in different ways is not lost and not reported: e.g.
-/// nested lists, or text complements within a paragraph. Formatting that an
-/// older version lacks becomes simpler there; the text stays.
-///
-/// Content is never made up or cut off. What the new version or phase requires
-/// in addition, such as the bidder of a bid, or limits more, such as the
-/// length of a name, is left to the caller. The same goes for
-/// [`Document::creation`], which says who wrote a file and when.
+/// tender. When a phase is given, the rules of version 3.2 decide what a
+/// document of 3.1 may contain. [`Convert::to_version`] keeps everything that
+/// 3.1 allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Convert {
     version: Option<Version>,
@@ -50,7 +58,8 @@ pub struct Convert {
 }
 
 impl Convert {
-    /// To a version and phase.
+    /// Converts to a version and phase. Giving the current ones removes
+    /// everything that they do not allow.
     #[must_use]
     pub fn to(version: Version, phase: Phase) -> Self {
         Self {
@@ -59,7 +68,8 @@ impl Convert {
         }
     }
 
-    /// To a version. The phase stays, with all that the version allows in it.
+    /// Converts to a version. The phase stays, with everything the version
+    /// allows in it.
     #[must_use]
     pub fn to_version(version: Version) -> Self {
         Self {
@@ -68,7 +78,7 @@ impl Convert {
         }
     }
 
-    /// To a phase, in the same version.
+    /// Converts to a phase of the same version.
     #[must_use]
     pub fn to_phase(phase: Phase) -> Self {
         Self {
@@ -90,8 +100,8 @@ impl Transformation for Convert {
             let reason = format!("{:?} is not in version {}", phase.code(), version.number());
             return Err(Error::invalid("phase", reason));
         }
-        // The schema of 3.1 is the same for all phases but 84. So it does not say
-        // what belongs to a phase, but that of 3.2 does.
+        // Version 3.1 has a single schema for all phases but 84, so it does not
+        // say what belongs to a phase. The schemas of 3.2 do.
         if self.phase.is_some() && phase != Phase::Bid {
             cx.phases_of = version.max(Version::V3_2);
         }
@@ -107,16 +117,16 @@ impl Transformation for Convert {
     }
 }
 
-/// Fits the values of a document into a version and phase.
+/// Leaves out what a version and phase do not allow, and records it.
 #[derive(Default)]
 struct Fitting {
     losses: Vec<Loss>,
 }
 
 impl Fitting {
-    /// Leaves out the parts of the value at `path` that have no place.
+    /// Fits the parts of `node`, which is at `path`.
     fn fit(&mut self, node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>) {
-        // The path says where a value is, not which variant it is.
+        // Variants do not appear in paths.
         let is_choice = node.variant().is_some();
         let mut fields: Vec<_> = (node.parts_mut().into_iter())
             .map(|(member, slot)| Field {
@@ -149,7 +159,8 @@ impl Fitting {
         }
     }
 
-    /// Leaves out all values of a field, and what is known of their parts.
+    /// Leaves out a whole field. This replaces the losses recorded for its
+    /// parts.
     fn leave_out(&mut self, field: &mut Field<'_>) {
         let (member, path) = (field.member, &field.path);
         let outer = path.to_string();
@@ -172,7 +183,8 @@ impl Fitting {
         });
     }
 
-    /// Fits a value of the field or variant `member`; false if it has no place.
+    /// Fits a value of the field or variant `member`. Returns false if the
+    /// value has to be left out.
     fn keep(
         &mut self,
         member: &Member,
@@ -182,14 +194,14 @@ impl Fitting {
     ) -> bool {
         let mut inner = member.cx(cx);
         if member.holds == Holds::Variant {
-            // Whether the variant has a place is known from the field it is in.
+            // Already decided for the field that holds the choice, see below.
             inner.has_place = cx.has_place;
         } else if let Some(variant) = value.variant() {
             let node = (value as &dyn Any).downcast_ref::<TextNode>();
             let moves = inner.has_place && node.is_some_and(moves);
             inner.has_place = moves || variant.cx(&inner).has_place;
         }
-        // Of a value that is always there, only the parts are left out.
+        // A value that always exists cannot be left out; only its parts can.
         if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
             self.lose(path, None);
             return false;
@@ -209,24 +221,24 @@ impl Fitting {
     }
 }
 
-/// A field of a value that is fitted.
+/// A field of the value being fitted.
 struct Field<'a> {
     member: &'static Member,
     slot: &'a mut dyn Slot,
     path: Path<'a>,
-    /// It had a value, which has no place.
+    /// The field had a value, which was left out.
     is_lost: bool,
 }
 
 impl Field<'_> {
-    /// A value that is always there stays even if it is lost.
+    /// A field that always has a value keeps it even if it is lost.
     fn is_present(&self) -> bool {
         !self.is_lost && !self.slot.is_empty()
     }
 }
 
-/// A field that has no place because of another one: it needs one that was
-/// lost, or comes after one that excludes it.
+/// Finds a field that has to be left out because of another one: it requires a
+/// field that was lost, or another field excludes it.
 fn conflict(fields: &[Field<'_>], cx: &Cx<'_>) -> Option<usize> {
     let present = |i: &usize| fields[*i].is_present();
     (0..fields.len()).filter(present).find_map(|own| {
@@ -242,7 +254,7 @@ fn conflict(fields: &[Field<'_>], cx: &Cx<'_>) -> Option<usize> {
     })
 }
 
-/// The way from the document to a value.
+/// The path from the document to a value.
 #[derive(Clone, Copy)]
 enum Path<'a> {
     Document,
@@ -252,7 +264,7 @@ enum Path<'a> {
 }
 
 impl Path<'_> {
-    /// The path of a value of the field `member`, which is at this path.
+    /// The path of one value of `member`, whose own path this is.
     fn of_value(&self, member: &Member, number: usize) -> Path<'_> {
         match member.holds {
             Holds::Many => Path::Number(self, number),
@@ -272,21 +284,20 @@ impl fmt::Display for Path<'_> {
     }
 }
 
-/// Whether the version has another place for a part of a text, to which
-/// [`adapt`] moves it, or what it contains.
+/// Whether [`adapt`] moves the node, or text complements in it, to a place that
+/// the version allows. Such a node must not be left out.
 fn moves(node: &TextNode) -> bool {
-    // A text itself has no place in a bid, but its complements have.
+    // A bid does not allow the text itself, but the complements in it.
     let may_answer = matches!(node, TextNode::Complement(_) | TextNode::Text(_));
     is_list(node) || (may_answer && !find::<TextComplement>(node).is_empty())
 }
 
-/// Simplifies what would have no place in the version of the document, before
-/// it is left out.
+/// Simplifies content that would otherwise be left out in versions before 3.2.
 fn simplify(document: &mut Document) {
     if document.version >= Version::V3_2 {
         return;
     }
-    // The name of a master agreement is plain text.
+    // Before 3.2 the name of a master agreement is plain text.
     document.edit(|agreement: &mut MasterAgreement| {
         if let Some(label) = &mut agreement.label {
             let text = plain(&label.content);
@@ -299,8 +310,8 @@ fn simplify(document: &mut Document) {
             };
         }
     });
-    // A free quantity is a request for the quantity: 3.1 has either of both, and
-    // a bid neither.
+    // A free quantity (freie Menge) is always a requested quantity. 3.1 allows
+    // only one of the two marks, and a bid neither.
     if document.phase != Phase::Bid {
         document.edit(|sub: &mut SubDescription| {
             if sub.quantity_to_be_determined == Some(YesNo::Yes) {
@@ -310,21 +321,22 @@ fn simplify(document: &mut Document) {
     }
 }
 
-/// Says the content of a document as its version and phase do. The content has
-/// a place there, or [`moves`] is true for it.
+/// Rewrites content the way its version and phase write it. Everything still in
+/// the document is allowed there, or [`moves`] is true for it.
 fn adapt(document: &mut Document) {
     let (version, phase) = (document.version, document.phase);
     if phase == Phase::Bid {
-        // A bid has long texts only, so there has to be one for the answers. It
-        // keeps the identifier of the description, by which both sides find it.
+        // A bid has only long texts, so one is needed to hold the answers. The
+        // description keeps its identifier, which links tender and bid.
         document.edit(|description: &mut Description| {
             description.detail.get_or_insert_default();
         });
     }
-    // The bidder gets back only the text complements, without the text around.
+    // Up to 3.2, a bid contains only the text complements and not the text
+    // around them.
     let only_complements = phase == Phase::Bid && version <= Version::V3_2;
     if only_complements || version < Version::V3_2 {
-        // Text complements are between texts, not within them.
+        // Here text complements stand between texts, not inside them.
         document.edit(|description: &mut Description| {
             if let Some(text) = &mut description.detail {
                 let nodes = mem::take(&mut text.content).into_iter();
@@ -336,13 +348,13 @@ fn adapt(document: &mut Document) {
     }
     if version < Version::V3_2 {
         if !only_complements {
-            // There is a text before and after a complement, even if it is empty.
+            // A complement needs a text before and after it, even an empty one.
             document.edit(|complement: &mut TextComplement| {
                 complement.caption.get_or_insert_default();
                 complement.tail.get_or_insert_default();
             });
         }
-        // A cell has the same list only as paragraphs.
+        // Cells cannot contain lists, so list items become paragraphs.
         document.edit(|node: &mut TextNode| {
             if let TextNode::Cell(text) | TextNode::HeaderCell(text) = node {
                 text.content = without_lists(mem::take(&mut text.content));
@@ -352,18 +364,18 @@ fn adapt(document: &mut Document) {
         return;
     }
     document.edit(put_lists_into_items);
-    // A list has at least one item.
+    // A list needs at least one item.
     document.edit(|text: &mut Text| {
         text.content.retain(|node| match node {
             TextNode::List(list) | TextNode::OrderedList(list) => !list.content.is_empty(),
             _ => true,
         });
     });
-    // 3.1 does not say what a unit price component holds; so it is unknown.
+    // 3.1 does not record the kind of a unit price component.
     document.edit(|label: &mut ComponentLabel| {
         label.kind.get_or_insert(ComponentKind::Unknown);
     });
-    // A free quantity is a request for the quantity, and both are given.
+    // Since 3.2 a free quantity is also marked as requested.
     document.edit(|sub: &mut SubDescription| {
         if sub.quantity_to_be_determined == Some(YesNo::Yes) {
             sub.quantity_requested = Some(YesNo::Yes);
@@ -371,7 +383,7 @@ fn adapt(document: &mut Document) {
     });
 }
 
-/// A list in a list item comes after the item.
+/// Moves lists out of list items: before 3.2 a nested list follows the item.
 fn put_lists_between_items(node: &mut TextNode) {
     if let TextNode::List(list) | TextNode::OrderedList(list) = node {
         let items = mem::take(&mut list.content).into_iter();
@@ -393,7 +405,7 @@ fn put_lists_between_items(node: &mut TextNode) {
     }
 }
 
-/// A list after a list item belongs into the item.
+/// Moves nested lists into the list item before them, as required since 3.2.
 fn put_lists_into_items(node: &mut TextNode) {
     if let TextNode::List(list) | TextNode::OrderedList(list) = node {
         for inner in mem::take(&mut list.content) {
@@ -413,7 +425,7 @@ fn is_list(node: &TextNode) -> bool {
     matches!(node, TextNode::List(_) | TextNode::OrderedList(_))
 }
 
-/// The text of a node that is nothing but a text.
+/// The text of a node that consists of nothing else.
 fn text_of_mut(node: &mut TextNode) -> Option<&mut Text> {
     match node {
         TextNode::Text(text)
@@ -428,7 +440,7 @@ fn text_of_mut(node: &mut TextNode) -> Option<&mut Text> {
     }
 }
 
-/// A part of the content of a node that is split.
+/// A part of the content of a node that is being split.
 #[expect(
     clippy::large_enum_variant,
     reason = "short-lived, and most parts are nodes too"
@@ -436,12 +448,12 @@ fn text_of_mut(node: &mut TextNode) -> Option<&mut Text> {
 enum Piece<T> {
     /// Stays in the node.
     Inside(T),
-    /// Has to be outside of it.
+    /// Has to be placed outside the node.
     Outside(TextNode),
 }
 
-/// Splits the content of a node: consecutive parts that stay go into a copy of
-/// it, made by `node`, and the others between these copies.
+/// Splits a node at the parts that have to be outside of it. Each run of parts
+/// in between goes into a copy of the node, made by `node`.
 fn around<T>(
     parts: impl Iterator<Item = Piece<T>>,
     node: impl Fn(Vec<T>) -> TextNode,
@@ -464,11 +476,12 @@ fn around<T>(
     nodes
 }
 
-/// The node without the text complements in it, which are between its pieces.
+/// Splits a node at the text complements in it, which are placed between the
+/// pieces.
 fn split_at_complements(mut node: TextNode) -> Vec<TextNode> {
     if let TextNode::Table(table) = &mut node {
         let rows = mem::take(&mut table.rows).into_iter();
-        // A row is no node of its own; any node of a text stands for it.
+        // A row is not a node, so a `Division` stands in for it.
         let pieces = rows.flat_map(|row| split_at_complements(TextNode::Division(row)));
         let pieces = pieces.map(|piece| match piece {
             TextNode::Division(row) => Inside(row),
@@ -498,7 +511,7 @@ fn split_at_complements(mut node: TextNode) -> Vec<TextNode> {
     })
 }
 
-/// The nodes with a paragraph for each list item.
+/// Replaces lists by one paragraph per list item.
 fn without_lists(nodes: Vec<TextNode>) -> Vec<TextNode> {
     let paragraphs = |node| match node {
         TextNode::List(list) | TextNode::OrderedList(list) => {
@@ -524,7 +537,7 @@ fn without_lists(nodes: Vec<TextNode>) -> Vec<TextNode> {
     nodes.into_iter().flat_map(paragraphs).collect()
 }
 
-/// The text of the nodes, with a space where a new line starts.
+/// The plain text of the nodes, with a space wherever a new line starts.
 fn plain(nodes: &[TextNode]) -> String {
     let mut text = String::new();
     for node in nodes {

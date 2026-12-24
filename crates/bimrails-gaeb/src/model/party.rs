@@ -17,9 +17,9 @@ pub struct ContractParty {
     /// Number of the award (Vergabenummer).
     #[gaeb(path = "AwardNo")]
     pub award_number: Option<String>,
-    /// Number of the account of the party at the other: accounts receivable
-    /// of the client (Debitorennummer), accounts payable of the contractor
-    /// (Kreditorennummer).
+    /// Account number of the party in the books of the other one: the debtor
+    /// number of the client (Debitorennummer) or the creditor number of the
+    /// contractor (Kreditorennummer).
     #[gaeb(path = "<owner>: AcctRecNo | AcctsPayNo")]
     pub account_number: Option<String>,
     /// Number of the bidder.
@@ -28,7 +28,7 @@ pub struct ContractParty {
     /// Kind of the country.
     #[gaeb(path = "CntryType")]
     pub country_kind: Option<CountryKind>,
-    /// Country, as international vehicle registration code.
+    /// Country, as its international vehicle registration code.
     #[gaeb(path = "CntryName", requires = "country_kind")]
     pub country: Option<String>,
     /// Sector of the bidder.
@@ -49,7 +49,7 @@ pub struct ContractParty {
     pub additional_texts: Vec<AdditionalText>,
 }
 
-/// The part someone plays in an award.
+/// The role of a party in an award.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum PartyRole {
     /// The client.
@@ -172,8 +172,8 @@ pub struct Site {
 }
 
 /// A named place or party with its address: a construction site
-/// (Ausführungsort), a place to notify (Benachrichtigungsort) or a party that
-/// needs the work (Bedarfsträger).
+/// (Ausführungsort), a place to notify (Benachrichtigungsort) or a party for
+/// whom the work is done (Bedarfsträger).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct NamedAddress {
     /// Address.
