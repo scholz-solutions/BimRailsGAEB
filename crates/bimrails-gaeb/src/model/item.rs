@@ -38,7 +38,7 @@ pub struct Item {
     #[gaeb(
         path = "QtyTBD",
         forbidden = "84 | 3.2.. 85",
-        excludes = "quantity_splits",
+        excludes = "quantity_splits; 3.2.. 83: quantity",
         values = "Yes"
     )]
     pub quantity_to_be_determined: Option<YesNo>,
