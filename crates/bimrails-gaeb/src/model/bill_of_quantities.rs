@@ -7,8 +7,9 @@ use super::{
     MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
 use crate::Error;
-use crate::fields::{Read, Write, variant};
-use crate::rules::Cx;
+use crate::fields::{Holds, Member, Read, Write, variant};
+use crate::parts::{Node, Part, Sealed, Slot};
+use crate::rules::{Clause, Cx};
 use crate::xml::Element;
 
 /// A bill of quantities (Leistungsverzeichnis).
@@ -291,6 +292,27 @@ impl Write for Content {
         }
     }
 }
+
+impl Node for Content {
+    fn parts(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
+        const MANY: Member = Member {
+            holds: Holds::Many,
+            ..Member::NEW
+        };
+        const LISTED: Member = Member {
+            path: &[(Clause::ALWAYS, &[ITEMS, "."])],
+            ..MANY
+        };
+        match self {
+            Self::Categories(entries) => vec![(&MANY, entries)],
+            Self::Items(entries) => vec![(&LISTED, entries)],
+        }
+    }
+}
+
+impl Sealed for Content {}
+
+impl Part for Content {}
 
 /// An entry of the content of a bill or category.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]

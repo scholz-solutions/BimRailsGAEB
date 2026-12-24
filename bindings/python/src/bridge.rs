@@ -1,5 +1,6 @@
 //! Conversion of the values of the model to Python and back.
 
+use bimrails_gaeb::{Document, Part};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -79,6 +80,12 @@ impl<T> Default for Tuple<T> {
     }
 }
 
+impl<T> FromIterator<T> for Tuple<T> {
+    fn from_iter<I: IntoIterator<Item = T>>(values: I) -> Self {
+        Self(values.into_iter().collect())
+    }
+}
+
 impl<'py, T: IntoPyObject<'py>> IntoPyObject<'py> for Tuple<T> {
     type Target = PyTuple;
     type Output = Bound<'py, PyTuple>;
@@ -133,6 +140,24 @@ impl<'py> Changes<'py> {
             None => Ok(()),
         }
     }
+}
+
+/// Replaces every value of a type in the document by what `change` makes of it,
+/// up to the first exception.
+pub fn edit_values<'py, T>(document: &mut Document, change: &Bound<'py, PyAny>) -> PyResult<()>
+where
+    T: Part + Clone + Bridge<Object: IntoPyObject<'py> + FromPyObjectOwned<'py>>,
+{
+    let mut result = Ok(());
+    document.edit(|value: &mut T| {
+        if result.is_ok() {
+            result = change
+                .call1((value.clone().to_python(),))
+                .and_then(|new| T::from_python(new.extract().map_err(Into::into)?))
+                .map(|new| *value = new);
+        }
+    });
+    result
 }
 
 /// An error of the library, in Python a `ValueError`.

@@ -3,10 +3,9 @@
 import bimrails_gaeb
 from gaeb_documents import documents
 from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
-from gaeb_xml import canonical, expected
+from gaeb_xml import as_other, canonical, expected, text
 from hypothesis import given, note
 from hypothesis import strategies as st
-from lxml import etree
 
 
 @each_version_and_phase
@@ -28,20 +27,11 @@ def test_the_partner_gets_a_valid_and_complete_file_or_none(
         note(f"refused: {error}")
 
     # The same change in the XML, which the schema judges.
-    xml = canonical(source).replace(
-        own_edition.namespace(own_phase), edition.namespace(phase), 1
-    )
-    wanted = etree.fromstring(xml)
-    for name, text in edition.header(phase).items():
-        next(wanted.iter(f"{{*}}{name}")).text = text
+    wanted = as_other(source, (own_edition, own_phase), (edition, phase))
     schema = schemas.load(edition, phase)
     if schema.problem(canonical(wanted)) is None:
         assert written == expected(wanted)
     elif written is not None:
         # The library may write the same text in the way of the other version.
         assert schema.problem(written) is None
-        texts = [
-            "".join("".join(etree.fromstring(x).itertext()).split())
-            for x in (written, expected(wanted))
-        ]
-        assert texts[0] == texts[1]
+        assert text(written) == text(expected(wanted))

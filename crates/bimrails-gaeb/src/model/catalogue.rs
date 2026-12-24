@@ -66,10 +66,18 @@ pub enum CatalogueKind {
     #[gaeb(value = "cost group DIN 276-06")]
     CostGroupDin276_2006,
     /// Cost groups of DIN 276-1, 2008-12.
-    #[gaeb(value = "cost group DIN 276-1 2008-12", since = "3.1-2009")]
+    #[gaeb(
+        value = "cost group DIN 276-1 2008-12",
+        since = "3.1-2009",
+        instead = "Miscellaneous"
+    )]
     CostGroupDin276_2008,
     /// Cost groups of DIN 276, 2018-12.
-    #[gaeb(value = "cost group DIN 276 2018-12", since = "3.3")]
+    #[gaeb(
+        value = "cost group DIN 276 2018-12",
+        since = "3.3",
+        instead = "Miscellaneous"
+    )]
     CostGroupDin276_2018,
     /// Locality.
     #[gaeb(value = "locality")]
@@ -81,13 +89,13 @@ pub enum CatalogueKind {
     #[gaeb(value = "cost unit")]
     CostUnit,
     /// Building information model.
-    #[gaeb(value = "BIM", since = "3.3")]
+    #[gaeb(value = "BIM", since = "3.3", instead = "Miscellaneous")]
     Bim,
     /// Miscellaneous.
     #[gaeb(value = "miscellaneous")]
     Miscellaneous,
     /// Any other kind; written from 3.3.
-    #[gaeb(other = "3.3..")]
+    #[gaeb(other = "3.3..", instead = "Miscellaneous")]
     Other(String),
 }
 

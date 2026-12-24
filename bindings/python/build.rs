@@ -8,6 +8,8 @@
 //! | enum with `#[gaeb(value)]` | `str`, the text of the XML |
 //! | other enum | enum class |
 //!
+//! The function `edit` finds the type of the model for a class.
+//!
 //! The class of `Item` is `PyItem` in Rust and `Item` in Python. Its fields
 //! are of the types that `Bridge` in `src/bridge.rs` names for those of the
 //! model; `Bridge` also converts the values.
@@ -24,7 +26,9 @@ use std::{env, fs};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Field, Fields, Item, ItemEnum, ItemStruct, Meta, Token, Type, Visibility};
+use syn::{
+    Attribute, Field, Fields, Ident, Item, ItemEnum, ItemStruct, Meta, Token, Type, Visibility,
+};
 
 const MODEL: &str = "../../crates/bimrails-gaeb/src/model";
 
@@ -36,7 +40,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         paths.push(entry?.path());
     }
     paths.sort();
-    let mut code = String::new();
+    let (mut code, mut parts) = (String::new(), Vec::new());
     for path in paths {
         for item in syn::parse_file(&fs::read_to_string(path)?)?.items {
             let class = match &item {
@@ -45,14 +49,23 @@ fn main() -> Result<(), Box<dyn Error>> {
                 {
                     continue;
                 }
-                Item::Struct(item) => structure(item),
+                Item::Struct(item) => {
+                    parts.push(item.ident.clone());
+                    structure(item)
+                }
                 Item::Enum(item) if is_value_list(item)? => value_list(item),
-                Item::Enum(item) => enumeration(item),
+                Item::Enum(item) => {
+                    if !is_plain(item) {
+                        parts.push(item.ident.clone());
+                    }
+                    enumeration(item)
+                }
                 _ => continue,
             };
             code += &class.to_string();
         }
     }
+    code += &edit(&parts).to_string();
     fs::write(Path::new(&env::var("OUT_DIR")?).join("model.rs"), code)?;
     Ok(())
 }
@@ -161,7 +174,7 @@ fn value_list(item: &ItemEnum) -> TokenStream {
 fn enumeration(item: &ItemEnum) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
-    let is_plain = item.variants.iter().all(|v| v.fields == Fields::Unit);
+    let is_plain = is_plain(item);
     let (mut variants, mut to_python, mut from_python) = (Vec::new(), Vec::new(), Vec::new());
     for variant in &item.variants {
         let (ident, docs) = (&variant.ident, self::docs(&variant.attrs));
@@ -212,6 +225,31 @@ fn enumeration(item: &ItemEnum) -> TokenStream {
             }
         }
     }
+}
+
+/// Changes the values of the type that a class stands for.
+fn edit(parts: &[Ident]) -> TokenStream {
+    let classes = parts.iter().map(|name| format_ident!("Py{name}"));
+    quote! {
+        pub fn edit<'py>(
+            document: &mut Document,
+            kind: &Bound<'py, PyType>,
+            change: &Bound<'py, PyAny>,
+        ) -> PyResult<()> {
+            type Edit<'py> = fn(&mut Document, &Bound<'py, PyAny>) -> PyResult<()>;
+            let py = kind.py();
+            let edits = [#((py.get_type::<#classes>(), edit_values::<#parts> as Edit<'py>)),*];
+            if let Some((_, edit)) = edits.iter().find(|(class, _)| kind.is(class)) {
+                return edit(document, change);
+            }
+            Err(PyTypeError::new_err(format!("{kind} is no class of the model")))
+        }
+    }
+}
+
+/// Whether no variant has content.
+fn is_plain(item: &ItemEnum) -> bool {
+    item.variants.iter().all(|v| v.fields == Fields::Unit)
 }
 
 /// Whether the variants stand for texts of the XML: `#[gaeb(value = "…")]`.

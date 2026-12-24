@@ -6,7 +6,7 @@ from _typeshed import SupportsGetItem
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ComponentTotals", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "read_str", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ComponentTotals", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "read_str", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -1733,6 +1733,27 @@ class LifeCycleStage:
         """
 
 @final
+class Loss:
+    """
+    Content that `convert` left out or replaced.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    def __str__(self, /) -> str: ...
+    @property
+    def path(self, /) -> str:
+        """
+        Path of the element or attribute in the document before, e.g.
+        `GAEB/PrjInfo/CtlgAssign[2]`.
+        """
+    @property
+    def replacement(self, /) -> str | None:
+        """
+        The value that is there instead; none if there is nothing.
+        """
+
+@final
 class LotGroup:
     """
     A lot group (Losgruppe): lots that are awarded together.
@@ -3424,6 +3445,28 @@ class WageChangePart:
         def __len__(self, /) -> int: ...
         def __new__(cls, /, _0: str) -> WageChangePart.LotGroup: ...
 
+def convert(document: Document, *, version: Version | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
+    """
+    Takes a document to another version, phase or both.
+
+    Content that the version or phase has no place for is left out, e.g. the
+    prices of a cost estimate (82) in a tender (83). What the new version or
+    phase requires in addition, such as the bidder of a bid, is left to the
+    caller; `write_string` names it.
+
+    Returns:
+        The new document, and what was left out or replaced.
+
+    Raises:
+        ValueError: The version does not have the phase.
+    """
+
+def edit(document: Document, kind: type, change: Any) -> Document:
+    """
+    Replaces every value of the class `kind` by what `change` returns for it.
+    The function of the package adds the types.
+    """
+
 def read_str(text: str) -> Document:
     """
     Reads a GAEB XML document of any version.
@@ -3434,6 +3477,17 @@ def read_str(text: str) -> Document:
     Raises:
         ValueError: The text is not well-formed XML or nested too deeply, or
             its version or phase is missing or unknown.
+    """
+
+def take_over_bid(tender: Document, bid: Document) -> Document:
+    """
+    Puts the answers of a bid (84) into the tender it answers: the bidder,
+    prices, text complements and so on. All else stays as in the tender.
+
+    The result keeps the phase of the tender; `convert` makes the order (86).
+
+    Raises:
+        ValueError: The bid is of another phase or answers another tender.
     """
 
 def version() -> str:

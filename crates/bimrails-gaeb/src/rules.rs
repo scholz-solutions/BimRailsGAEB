@@ -189,6 +189,7 @@ pub(crate) struct Link {
     pub(crate) others: &'static [usize],
 }
 
+#[derive(PartialEq, Eq)]
 pub(crate) enum LinkKind {
     /// One of the others is present too.
     Requires,
@@ -214,7 +215,7 @@ impl Rules {
     };
 
     /// Whether the field may have a value at all.
-    fn check_place(&self, element: &Element, cx: &Cx<'_>) -> Result<(), String> {
+    pub(crate) fn check_place(&self, element: &Element, cx: &Cx<'_>) -> Result<(), String> {
         if !holds(self.only, element, cx) {
             return Err("not available in this version or element".to_owned());
         }
@@ -278,6 +279,12 @@ impl Rules {
         Ok(())
     }
 
+    /// Whether a text is one of the `values`, if there are any. Like all texts
+    /// it keeps the white space around it.
+    pub(crate) fn lists(&self, text: &str, element: &Element, cx: &Cx<'_>) -> bool {
+        value(self.values, element, cx).is_none_or(|values| values.contains(&text))
+    }
+
     /// Checks the text of a value and notes IDs and references to them.
     pub(crate) fn check_text(&self, written: &Element, cx: &Cx<'_>) -> Result<(), String> {
         let text = &written.text;
@@ -301,10 +308,7 @@ impl Rules {
                 _ => {}
             }
         }
-        // Like all texts a value of a list keeps the white space around it.
-        if let Some(values) = value(self.values, written, cx)
-            && !values.contains(&text.as_str())
-        {
+        if !self.lists(text, written, cx) {
             return Err(value_not_allowed(text));
         }
         if let Some(digits) = value(self.digits, written, cx) {

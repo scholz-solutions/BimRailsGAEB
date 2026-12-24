@@ -46,8 +46,8 @@ The crate `bindings/python` makes the library available in Python. The library
 itself knows nothing of Python; PyO3 is a dependency of the bindings only.
 
 - `build.rs` generates a class for each type of the model from its Rust source.
-- `src/functions.rs` wraps the functions, `src/lib.rs` lists what the module
-  exports.
+- `src/functions.rs` and `src/transform.rs` wrap the functions, `src/lib.rs` lists
+  what the module exports.
 - `just stubs` generates `_core.pyi` from the compiled module. It shows the
   whole Python API with types and documentation. CI fails if it is out of date.
 
@@ -78,6 +78,54 @@ writes. In `asyncio`, call them in a thread to keep the event loop running:
 
 ```python
 document = await asyncio.to_thread(gaeb.read_str, xml)
+```
+
+## Transformations
+
+A transformation makes a new document out of an old one. The model covers all
+versions and phases, so there is no converter for each pair of them:
+
+| Task | Rust | Python |
+| --- | --- | --- |
+| Another version or phase | `Convert` | `convert(document, version=…, phase=…)` |
+| The answers of a bid (84) in the tender (83) | `TakeOverBid` | `take_over_bid(tender, bid)` |
+| Change all values of a class | `Document::edit` | `edit(document, Price, change)` |
+
+`Convert` uses the `gaeb` annotations of the model, the same ones that are checked
+when a file is written. It leaves out what has no place in the version or phase and
+returns a `Loss` for each such entry. It makes nothing up: if the new phase requires
+more, such as the client of an order, `write_string` names it. Creation date and
+program are up to the caller too, and no totals are calculated.
+
+From the tender to the order:
+
+```python
+import bimrails_gaeb as gaeb
+from bimrails_gaeb import Item, Price
+
+# Bidder: the bid has the numbers of the items; the prices are up to the bidder.
+bid, losses = gaeb.convert(tender, phase="84")
+bid = gaeb.edit(bid, Item, lambda i: i.__replace__(price=Price(unit=prices[i.id])))
+
+# Client: the prices go into the tender, which becomes the order.
+order, losses = gaeb.convert(gaeb.take_over_bid(tender, bid), phase="86")
+for loss in losses:
+    print(loss)  # GAEB/Award/AwardInfo/OpenDate: left out
+```
+
+In Rust, each `Fn(&mut Document)` is a `Transformation` too, and a slice of them
+applies one after the other. So a new transformation needs no change of the library:
+
+```rust
+let rename = |document: &mut Document| {
+    document.edit(|project: &mut Project| project.name = Some("New building".to_owned()));
+};
+let steps: [&dyn Transformation; 3] = [
+    &TakeOverBid::new(bid)?,
+    &rename,
+    &Convert::to_phase(Phase::ContractAward),
+];
+let Transformed { document, losses } = steps.apply(tender)?;
 ```
 
 ## Tests

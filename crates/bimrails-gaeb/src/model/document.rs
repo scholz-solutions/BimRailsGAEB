@@ -8,6 +8,7 @@ use super::{
 };
 use crate::Error;
 use crate::fields::{Read, Write};
+use crate::parts::Node;
 use crate::rules::Cx;
 use crate::xml::{Element, trim};
 
@@ -158,6 +159,9 @@ impl Write for Version {
         Ok(())
     }
 }
+
+/// The version of a document may be any.
+impl Node for Version {}
 
 /// Exchange phase of a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]

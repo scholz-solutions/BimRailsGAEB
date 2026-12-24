@@ -1,4 +1,5 @@
-//! `#[derive(Gaeb)]`: reads and writes a type of the model as GAEB XML.
+//! `#[derive(Gaeb)]`: reads and writes a type of the model as GAEB XML, and
+//! gives access to the values in it (`crate::parts`).
 //!
 //! The derive turns the `#[gaeb(...)]` annotations into a static table of
 //! rules (`crate::fields::Member`), which `crate::fields` interprets for the
@@ -21,7 +22,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Result};
 
-/// Implements reading and writing by the `#[gaeb(...)]` annotations.
+/// Implements reading, writing and changing by the `#[gaeb(...)]` annotations.
 #[proc_macro_derive(Gaeb, attributes(gaeb))]
 pub fn derive_gaeb(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = syn::parse_macro_input!(input as DeriveInput);
@@ -31,7 +32,8 @@ pub fn derive_gaeb(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 
 fn expand(input: &DeriveInput) -> Result<TokenStream> {
-    match &input.data {
+    let name = &input.ident;
+    let implementation = match &input.data {
         Data::Struct(data) => {
             let fields = data.fields.iter().map(Field::from_field);
             structure(input, &fields.collect::<darling::Result<Vec<_>>>()?)
@@ -46,7 +48,14 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
             }
         }
         Data::Union(_) => Err(syn::Error::new_spanned(input, "unions are not supported")),
-    }
+    }?;
+    Ok(quote! {
+        #implementation
+
+        impl crate::parts::Sealed for #name {}
+
+        impl crate::parts::Part for #name {}
+    })
 }
 
 fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
@@ -88,6 +97,14 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
                 crate::fields::write_struct(members, &[#(&self.#idents),*], element, cx)
             }
         }
+
+        impl crate::parts::Node for #name {
+            fn parts(&mut self) -> Vec<(&'static crate::fields::Member, &mut dyn crate::parts::Slot)> {
+                let members = <Self as crate::fields::Read>::members();
+                let fields: Vec<&mut dyn crate::parts::Slot> = vec![#(&mut self.#idents),*];
+                members.iter().zip(fields).collect()
+            }
+        }
     })
 }
 
@@ -96,6 +113,7 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     let members = variants.iter().map(Variant::member);
     let members = members.collect::<Result<Vec<_>>>()?;
     let (mut reads, mut writes) = (Vec::new(), Vec::new());
+    let (mut positions, mut parts) = (Vec::new(), Vec::new());
     for (i, variant) in variants.iter().enumerate() {
         let ident = &variant.ident;
         let (read, pattern, value) = if variant.ty().is_some() {
@@ -107,6 +125,9 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
         } else {
             (quote!(Ok(Self::#ident)), quote!(Self::#ident), quote!(&()))
         };
+        let content = variant.ty().map(|_| quote!((&members[#i], value)));
+        positions.push(quote!(Self::#ident { .. } => #i));
+        parts.push(quote!(#pattern => vec![#content]));
         reads.push(quote!(Some(#i) => #read));
         writes.push(quote!(#pattern => {
             crate::fields::write_variant(&members[#i], #value, element, cx)
@@ -143,6 +164,22 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 }
             }
         }
+
+        impl crate::parts::Node for #name {
+            fn variant(&self) -> Option<&'static crate::fields::Member> {
+                let position: usize = match self {
+                    #(#positions,)*
+                };
+                <Self as crate::fields::Read>::members().get(position)
+            }
+
+            fn parts(&mut self) -> Vec<(&'static crate::fields::Member, &mut dyn crate::parts::Slot)> {
+                let members = <Self as crate::fields::Read>::members();
+                match self {
+                    #(#parts,)*
+                }
+            }
+        }
     })
 }
 
@@ -172,6 +209,7 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
             }
         }
     }
+    let substitute = substitute(variants)?;
     Ok(quote! {
         impl #name {
             /// The text as in the XML.
@@ -210,11 +248,46 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
                 element: &mut crate::xml::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let allowed: crate::rules::Cond = match self {
-                    #(#conditions,)*
-                };
+                let allowed = crate::parts::Node::allowed(self);
                 crate::fields::write_code(self.code(), allowed, element, cx)
             }
         }
+
+        impl crate::parts::Node for #name {
+            fn text(&self) -> Option<&str> {
+                Some(self.code())
+            }
+
+            fn allowed(&self) -> crate::rules::Cond {
+                match self {
+                    #(#conditions,)*
+                }
+            }
+
+            #substitute
+        }
     })
+}
+
+/// `Node::substitute` of a value list, if a variant has the annotation
+/// `instead`.
+fn substitute(variants: &[Variant]) -> Result<Option<TokenStream>> {
+    let mut arms = Vec::new();
+    for variant in variants {
+        let ident = &variant.ident;
+        if let Some(substitute) = variant.substitute()? {
+            arms.push(quote!(Self::#ident { .. } => Some(Self::#substitute)));
+        }
+    }
+    Ok((!arms.is_empty()).then(|| {
+        quote! {
+            fn substitute(&mut self) -> bool {
+                let other = match self {
+                    #(#arms,)*
+                    _ => None,
+                };
+                other.map(|other| *self = other).is_some()
+            }
+        }
+    }))
 }

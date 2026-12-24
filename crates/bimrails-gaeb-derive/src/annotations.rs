@@ -77,6 +77,8 @@ pub(crate) struct Variant {
     /// The variant takes all other texts; they are written where the
     /// condition holds.
     pub(crate) other: Option<Override<String>>,
+    /// The variant that stands for this one where it may not be written.
+    pub(crate) instead: Option<String>,
     #[darling(flatten)]
     place: Place,
     forbidden: Option<String>,
@@ -267,6 +269,18 @@ impl Variant {
             },
             ..crate::fields::Member::NEW
         }))
+    }
+
+    /// The variant of the annotation `instead`.
+    pub(crate) fn substitute(&self) -> Result<Option<syn::Ident>> {
+        let name = self.instead.as_deref();
+        name.map(|name| {
+            syn::parse_str(name).map_err(|_| {
+                let message = format!("`{name}` is not a variant");
+                Error::new(self.ident.span(), message)
+            })
+        })
+        .transpose()
     }
 
     /// Where the text of a variant of a value list may be written.

@@ -84,13 +84,13 @@ impl Member {
         rules: Rules::NONE,
     };
 
-    fn path(&self, element: &Element, cx: &Cx<'_>) -> &'static [&'static str] {
+    pub(crate) fn path(&self, element: &Element, cx: &Cx<'_>) -> &'static [&'static str] {
         value(self.path, element, cx).unwrap_or_default()
     }
 
     /// The path as in the XML, for errors; with the number of one of several
     /// values. Elements with numbered names are named after the first one.
-    fn label(&self, element: &Element, cx: &Cx<'_>, number: Option<usize>) -> String {
+    pub(crate) fn label(&self, element: &Element, cx: &Cx<'_>, number: Option<usize>) -> String {
         let path = self.path(element, cx).join("/");
         if let Some(path) = path.strip_suffix('.') {
             return path.trim_end_matches('/').to_owned();
@@ -100,13 +100,17 @@ impl Member {
             _ if path.is_empty() => path,
             (Some(path), number) => format!("{path}{}", number.unwrap_or_default() + 1),
             (None, None) => path,
-            (None, Some(number)) => format!("{path}[{}]", number + 1),
+            // Each of several attributes is in an element of its own.
+            (None, Some(number)) => match path.rsplit_once("/@") {
+                Some((own, attribute)) => format!("{own}[{}]/@{attribute}", number + 1),
+                None => format!("{path}[{}]", number + 1),
+            },
         }
     }
 
     /// The context of the values of this field in `element`. The role stays
     /// within an element and its variants; other elements lose it.
-    fn cx<'a>(&self, element: &Element, cx: &Cx<'a>) -> Cx<'a> {
+    pub(crate) fn cx<'a>(&self, element: &Element, cx: &Cx<'a>) -> Cx<'a> {
         let inherits =
             self.holds == Holds::Variant || matches!(self.path(element, cx), [] | [.., "."]);
         let inherited = if inherits { cx.role } else { "" };
@@ -180,7 +184,7 @@ impl Member {
 }
 
 /// The name with the number of an array element, e.g. `UPComp1`.
-fn numbered(name: &'static str, number: usize) -> std::borrow::Cow<'static, str> {
+pub(crate) fn numbered(name: &'static str, number: usize) -> std::borrow::Cow<'static, str> {
     match name.strip_suffix('#') {
         Some(name) => format!("{name}{}", number + 1).into(),
         None => name.into(),

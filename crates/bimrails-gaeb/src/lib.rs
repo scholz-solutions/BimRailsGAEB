@@ -1,4 +1,4 @@
-//! Reading and writing GAEB DA XML through a central model.
+//! Reading, writing and transforming GAEB DA XML through a central model.
 
 #![forbid(unsafe_code)]
 
@@ -7,6 +7,9 @@
 // - `model`: what GAEB data means, and by annotations where it is in the XML
 //   and which rules apply to it.
 // - `fields`: how values are found in and put into the XML by the annotations.
+// - `parts`: how values within others are found and changed.
+// - `transform`: what turns one document into another: a phase, a version, the
+//   answers of a bid.
 // - `rules`: which conditions and rules an annotation can state.
 // - `datatypes`: which texts are dates, numbers, IBANs and so on.
 // - `xml`: XML itself; knows nothing of GAEB.
@@ -14,14 +17,18 @@
 mod datatypes;
 mod fields;
 mod model;
+mod parts;
 mod rules;
+mod transform;
 mod xml;
 
 use std::fmt;
 
 use fields::{Read, Write};
 pub use model::*;
+pub use parts::Part;
 use rules::{Cx, Ids};
+pub use transform::{Convert, Loss, TakeOverBid, Transformation, Transformed};
 use xml::Element;
 
 /// Returns the version of this crate.
