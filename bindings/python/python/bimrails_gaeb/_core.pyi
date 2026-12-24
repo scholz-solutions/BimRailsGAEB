@@ -3509,7 +3509,7 @@ def read_str(text: str) -> Document:
     style sheets and rows of quantity takeoffs.
 
     Raises:
-        ValueError: The text is not well-formed XML or nested too deeply, or
+        ValueError: The text cannot be read as XML or is nested too deeply, or
             its version or phase is missing or unknown.
     """
 

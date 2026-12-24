@@ -24,7 +24,7 @@ use crate::model::{self, PyDocument, PyEntry, PyVersion};
 /// style sheets and rows of quantity takeoffs.
 ///
 /// Raises:
-///     ValueError: The text is not well-formed XML or nested too deeply, or
+///     ValueError: The text cannot be read as XML or is nested too deeply, or
 ///         its version or phase is missing or unknown.
 #[pyfunction]
 pub fn read_str(py: Python<'_>, text: &str) -> PyResult<PyDocument> {

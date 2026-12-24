@@ -6,7 +6,7 @@ use std::fmt;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
-    /// The document is not well-formed XML.
+    /// The text cannot be read as XML.
     Read(Box<dyn std::error::Error + Send + Sync>),
     /// A required element or attribute is missing while reading.
     Missing(String),

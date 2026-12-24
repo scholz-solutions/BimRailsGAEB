@@ -21,7 +21,7 @@ use crate::rules::{Cx, Holds};
 ///
 /// # Errors
 ///
-/// If the text is not well-formed XML or nested too deeply, or the version or
+/// If the text cannot be read as XML or is nested too deeply, or the version or
 /// phase is missing or unknown.
 pub fn read_str(text: &str) -> Result<Document, Error> {
     let root = tree::parse(text)?;
