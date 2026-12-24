@@ -148,9 +148,11 @@ class Bill:
         if name(node) == "Item":
             total = self.priced(node, self.quantity(node))
             return None if total is None else {self.rate(node): total}
-        marked, markup = self.marked(node), number(node, "Markup")
+        markup = number(node, "Markup")
         if markup is None or not self.counts(node):
+            # Nothing is added, even if what it applies to is too large.
             return {}
+        marked = self.marked(node)
         total = rounded(rounded(Fraction(sum(marked.values()))) * markup / 100)
         discount = number(node, "DiscountPcnt")
         return split(marked, less(total, discount), self.rate(node))

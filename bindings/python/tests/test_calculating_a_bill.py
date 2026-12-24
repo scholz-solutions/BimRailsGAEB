@@ -32,7 +32,9 @@ from lxml import etree
 YES = st.sampled_from([None, None, None, "Yes"])
 # Many of these lead to half cents and to cents left over.
 QUANTITIES = st.sampled_from(["1", "3", "0.5", "73.789", "0.001", "12.345"])
-PRICES = st.sampled_from(["9.77", "0.01", "0.005", "150", "333.33", "-20.5"])
+USUAL = ["9.77", "0.01", "0.005", "150", "333.33", "-20.5"]
+# With the last one, some totals have more digits than GAEB allows.
+PRICES = st.sampled_from([*USUAL * 3, "9999999999.99"])
 AMOUNTS = st.sampled_from(["0.01", "150", "333.33", "-20.5"])
 PERCENT = st.sampled_from(["1.5", "10", "33.333333", "-5", "0"])
 RATES = st.sampled_from([None, None, "19", "19.00", "7"])
